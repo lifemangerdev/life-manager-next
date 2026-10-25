@@ -151,7 +151,7 @@ const REPEAT_F: Field[] = [
 ];
 // what a task is about: people, anything in Lists, jobs, clients and businesses (pick several, or type your own)
 const RELATED_F = f('rel', 'Related to', '🔗', 'chips', {
-  opt: true, noCol: true, ph: 'Search people, books, places, courses…',
+  opt: true, ph: 'Search people, books, places, courses…',
   from: [
     ['con', 'name', '👤 Contact'], ['bk', 'title', '📖 Book'], ['mv', 'title', '🎬 Movie'], ['mus', 'title', '🎵 Music'], ['word', 'word', '🔤 Word'],
     ['dcm', 'title', '📽️ Documentary'], ['crs', 'title', '🎓 Course'], ['video', 'title', '▶️ Video'], ['plc', 'title', '📍 Place'],
