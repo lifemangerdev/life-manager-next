@@ -338,3 +338,4 @@ nav .ninstall{margin:14px 0 4px;padding-top:10px;border-top:1px solid var(--bd)}
 .cover-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.55);color:#fff;padding:6px 12px;border-radius:999px;font-size:13px;pointer-events:none;backdrop-filter:blur(4px)}
 .cover-act button.on{background:var(--ac)}
 .hdiv{grid-column:1/-1;display:flex;align-items:center;gap:10px;color:var(--mu);font-size:12px;margin:2px 0}.hdiv::before,.hdiv::after{content:'';flex:1;border-top:1px dashed var(--bd)}
+tr.hdivrow td{padding:6px 0;border:0;background:none}

@@ -7,7 +7,7 @@ import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode } 
 import { Crud, Hint, setFieldValue } from '../Crud';
 import { useUsage } from '@/lib/usage';
 import { jobLabel } from '@/lib/config';
-import { activeHabits } from './planner';
+import { activeHabits, isNoHabit } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 
 export const RUN_KEY = 'ttRun'; // the running timer lives in the store so it survives reloads
@@ -49,7 +49,7 @@ export function startTimerForHabit(h: any, run: any, add: (k: string, row: any) 
 /** What a timer can be linked to: Todo tasks (open ones unless `all`) and active habits, as { id, text, cat }. */
 const linkables = (list: (k: string) => any[], all = false): { id: string; text: string; cat: string; hab?: boolean }[] => [
   ...list('todo').filter((t: any) => all || t.status !== 'Completed').map((t: any) => ({ id: String(t.id), text: t.text, cat: t.cat })),
-  ...activeHabits(list('hab')).map((h: any) => ({ id: habLink(h), text: h.name, cat: h.cat, hab: true })),
+  ...activeHabits(list('hab')).filter((h: any) => !isNoHabit(h)).map((h: any) => ({ id: habLink(h), text: h.name, cat: h.cat, hab: true })),
 ];
 
 const syncTodoFields = (form: HTMLFormElement, name: string, todos: any[]) => {

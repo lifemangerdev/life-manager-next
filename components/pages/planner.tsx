@@ -1,5 +1,5 @@
 'use client';
-import { FormEvent, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Field, FIXED_DAYS, festivalOn, REPEAT, timeOfDay, todoOpen } from '@/lib/config';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
@@ -331,6 +331,8 @@ export const habArchived = (h: any, all: any[]) => {
   return false;
 };
 export const activeHabits = (all: any[]) => all.filter((h: any) => !habArchived(h, all));
+/** "No sugar", "No phone after 10 pm": habits of not doing something (listed after the others, and never timed). */
+export const isNoHabit = (h: any) => /^\s*no\b/i.test(String(h?.name || ''));
 
 export function Habits() {
   const { S, list, patch, add, setKey } = useStore();
@@ -340,7 +342,7 @@ export function Habits() {
   const timing = (h: any) => String(S[RUN_KEY]?.todoId || '') === habLink(h);
   const startTimer = (h: any) => { startTimerForHabit(h, S[RUN_KEY], add, setKey); nav('timer', 'x'); };
   const tracked = (h: any) => list('tt').filter((r: any) => String(r.todoId) === habLink(h));
-  const play = (h: any) => timing(h)
+  const play = (h: any) => isNoHabit(h) ? null : timing(h)
     ? <span className="mu" style={{ fontSize: 12 }} title="The timer is running on this habit">⏺</span>
     : <button type="button" className="ttplay" title={`Start the timer on “${h.name}”`} aria-label={`Start the timer on ${h.name}`} onClick={() => startTimer(h)}>▶</button>;
   // active habits in parent → sub-habit order, with each one's depth for indenting
@@ -355,10 +357,17 @@ export function Habits() {
     all.forEach((h: any) => { const p = String(h.parent ?? ''); if (p && p !== String(h.id) && ids.has(p)) kids.set(p, [...(kids.get(p) || []), h]); else tops.push(h); });
     const out: any[] = [], seen = new Set<string>();
     const walk = (h: any, d: number) => { if (seen.has(String(h.id))) return; seen.add(String(h.id)); hDepth.set(h.id, d); out.push(h); (kids.get(String(h.id)) || []).forEach((c) => walk(c, d + 1)); };
-    tops.forEach((h) => walk(h, 0));
+    // regular habits first, then the "No …" ones (sub-habits stay under their main habit)
+    [...tops.filter((h) => !isNoHabit(h)), ...tops.filter(isNoHabit)].forEach((h) => walk(h, 0));
     all.forEach((h: any) => { if (!seen.has(String(h.id))) walk(h, 0); });
     return out;
   })();
+  // where the "No …" habits start (a small divider goes there), and how many there are
+  const noTop = new Set<any>();
+  { let inNo = false; hs.forEach((h: any) => { if (!hDepth.get(h.id)) inNo = isNoHabit(h); if (inNo) noTop.add(h.id); }); }
+  const noStart = hs.findIndex((h: any) => noTop.has(h.id));
+  const noDivider = (key: string) => <div key={key} className="hdiv" role="separator"><span>🚫 “No” habits ({hs.length - noStart})</span></div>;
+  const dividerAt = (i: number) => i === noStart && noStart > 0;
   const t = today();
 
   // the tracker and the list of habits are two tabs of this page; the list shows active or archived habits
@@ -431,9 +440,9 @@ export function Habits() {
   };
   // edit / delete from any view go through the Manage habits list (its form and its "Are you sure?"), mounted on both tabs
   const habApi = useRef<{ edit: (r: any) => void; remove: (r: any) => void } | null>(null);
-  const acts = (h: any, timer = true) => (
+  const acts = (h: any) => (
     <span className="hacts">
-      {timer ? play(h) : null}
+      {play(h)}
       <button type="button" className="x" title={`Archive “${h.name}” (pause it; its history is kept)`} aria-label={`Archive ${h.name}`} onClick={() => patch('hab', h.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
       <button type="button" className="x" title={`Edit “${h.name}”`} aria-label={`Edit ${h.name}`} onClick={() => habApi.current?.edit(h)}>✏️</button>
       <button type="button" className="x" title={`Delete “${h.name}”`} aria-label={`Delete ${h.name}`} onClick={() => habApi.current?.remove(h)}>✕</button>
@@ -462,23 +471,18 @@ export function Habits() {
   let body: ReactNode = null;
   if (!hs.length) body = <Empty>No habits yet. <button type="button" className="fclear" onClick={() => setHtab('manage')}>🎯 Add your first habit</button></Empty>;
   else if (view === 'day') {
-    // habits due that day first, then a small divider and the ones that aren't
     const card = (h: any, due: boolean) => (
       <div key={h.id} className={'card hday-c' + (hDone(h, sel) ? ' done' : '') + (!due ? ' off' : '')}>
         <div style={{ minWidth: 0 }}>
-          {/* no timer on a habit that isn't due that day */}
-          <div style={{ fontWeight: 600 }}>{habitName(h)}{acts(h, due)}</div>
+          <div style={{ fontWeight: 600 }}>{habitName(h)}{acts(h)}</div>
           <small className="mu">🔥 {hStreak(h)} day streak{!due ? ' · not due this day' : ''}</small>
         </div>
         {tick(h, sel, 'big')}
       </div>
     );
-    const dueHs = hs.filter((h: any) => dueOn(h, sel)), offHs = hs.filter((h: any) => !dueOn(h, sel));
     body = (
       <div className="hday">
-        {dueHs.map((h: any) => card(h, true))}
-        {dueHs.length && offHs.length ? <div className="hdiv" role="separator"><span>💤 Not due {sel === t ? 'today' : 'this day'} ({offHs.length})</span></div> : null}
-        {offHs.map((h: any) => card(h, false))}
+        {hs.map((h: any, i: number) => [dividerAt(i) ? noDivider('div') : null, card(h, dueOn(h, sel))])}
       </div>
     );
   } else if (view === 'week' || view === 'month') {
@@ -501,15 +505,18 @@ export function Habits() {
             </tr>
           </thead>
           <tbody>
-            {hs.map((h: any) => {
+            {hs.map((h: any, i: number) => {
               const sc = score(h);
               return (
-                <tr key={h.id}>
+                <Fragment key={h.id}>
+                {dividerAt(i) ? <tr className="hdivrow"><td colSpan={dates.length + 3}>{noDivider('div')}</td></tr> : null}
+                <tr>
                   <td className="hname">{habitName(h)}{acts(h)}</td>
                   {dates.map((d) => <td key={d} style={{ textAlign: 'center', padding: sm ? '4px 1px' : undefined }}>{tick(h, d, sm ? 'sm' : '')}</td>)}
                   <td style={{ whiteSpace: 'nowrap' }}>🔥 {hStreak(h)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{sc.done}/{sc.due}</td>
                 </tr>
+                </Fragment>
               );
             })}
           </tbody>
@@ -522,10 +529,12 @@ export function Habits() {
     const monthStarts = dates.map((d, i) => ({ d, col: Math.floor((i + lead) / 7) })).filter((x) => x.d.endsWith('-01'));
     body = (
       <div className="hheat">
-        {hs.map((h: any) => {
+        {hs.map((h: any, i: number) => {
           const sc = score(h);
           return (
-            <div key={h.id} className="card">
+            <Fragment key={h.id}>
+            {dividerAt(i) ? noDivider('div') : null}
+            <div className="card">
               <div className="row" style={{ marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
                 <span style={{ fontWeight: 600 }}>{habitName(h)}{acts(h)}</span>
                 <span className="mu" style={{ fontSize: 13 }}>✓ {sc.done}/{sc.due} due days · <b style={{ color: 'var(--tx)' }}>{sc.pct}%</b> · 🔥 {hStreak(h)}</span>
@@ -540,6 +549,7 @@ export function Habits() {
                 </div>
               </div>
             </div>
+            </Fragment>
           );
         })}
         <div className="hlegend mu">
