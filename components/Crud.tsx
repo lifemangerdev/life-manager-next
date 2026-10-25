@@ -567,6 +567,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   // editing a row saved as "not sure" opens with the box ticked
   if (f.unsure) return <UnsureInput f={f} t={t} def={String(def)} startUnsure={!!defaults && f.n in defaults && defaults[f.n] === ''} />;
   if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" />;
+  if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} />;
   if (f.n === 'notes') return <NotesInput name={f.n} def={String(def)} ph={f.ph} />;
   return (
     <input
@@ -605,6 +606,88 @@ function NotesInput({ name, def, ph }: { name: string; def: string; ph?: string 
   );
 }
 
+/* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's notes ---------- */
+
+type CheckItem = { t: string; d?: boolean; s?: 1 }; // text, done, sub-item
+/** A stored checklist; notes saved as plain text before become one unticked item per line. */
+export const checkItems = (v: any): CheckItem[] =>
+  Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
+  : typeof v === 'string' ? v.split('\n').map((t) => t.trim()).filter(Boolean).map((t) => ({ t }))
+  : [];
+/** Tick or untick item i: a main item takes its sub-items with it; ticking a parent's last sub-item ticks the parent. */
+const tick = (items: CheckItem[], i: number, d: boolean) => {
+  const n = items.map((x) => ({ ...x }));
+  n[i].d = d;
+  if (!n[i].s) for (let j = i + 1; j < n.length && n[j].s; j++) n[j].d = d;
+  else {
+    let p = i; while (p > 0 && n[p].s) p--;
+    if (!n[p].s) { let all = true; for (let j = p + 1; j < n.length && n[j].s; j++) all = all && !!n[j].d; n[p].d = all; }
+  }
+  return n;
+};
+
+function ChecklistInput({ name, initial }: { name: string; initial: any }) {
+  const blank = (s?: boolean): CheckItem => (s ? { t: '', s: 1 } : { t: '' });
+  const [items, setItems] = useState<CheckItem[]>(() => { const x = checkItems(initial); return x.length ? x : [blank()]; });
+  const boxes = useRef<(HTMLInputElement | null)[]>([]);
+  const [focus, setFocus] = useState<number | null>(null);
+  useEffect(() => { if (focus !== null) { boxes.current[focus]?.focus(); setFocus(null); } }, [focus, items]);
+  const set = (i: number, ch: Partial<CheckItem>) => setItems(items.map((x, j) => { if (j !== i) return x; const y = { ...x, ...ch }; if (!y.s) delete y.s; return y; }));
+  const insert = (i: number, sub: boolean) => { const n = [...items]; n.splice(i + 1, 0, blank(sub)); setItems(n); setFocus(i + 1); };
+  const remove = (i: number) => {
+    const n = items.filter((_, j) => j !== i);
+    if (n[0]?.s) delete n[0].s; // the first item can't be a sub-item
+    setItems(n.length ? n : [blank()]);
+    setFocus(Math.max(0, i - 1));
+  };
+  const saved = items.filter((x) => x.t.trim()).map((x) => ({ ...x, t: x.t.trim() }));
+  return (
+    <div className="chk-ed">
+      <input type="hidden" name={name} value={saved.length ? JSON.stringify(saved) : ''} />
+      {items.map((x, i) => (
+        <div key={i} className={'chk-row' + (x.s ? ' sub' : '')}>
+          <input type="checkbox" checked={!!x.d} onChange={(e) => setItems(tick(items, i, e.target.checked))} aria-label={`Done: ${x.t || 'item'}`} />
+          <input
+            ref={(el) => { boxes.current[i] = el; }}
+            value={x.t}
+            onChange={(e) => set(i, { t: e.target.value })}
+            placeholder={x.s ? 'Sub-item' : i ? 'Item' : 'First item'}
+            onKeyDown={(e) => {
+              if (e.nativeEvent.isComposing) return;
+              if (e.key === 'Enter') { e.preventDefault(); insert(i, !!x.s); }
+              else if (e.key === 'Tab' && !e.shiftKey && i > 0 && !x.s) { e.preventDefault(); set(i, { s: 1 }); }
+              else if (e.key === 'Tab' && e.shiftKey && x.s) { e.preventDefault(); set(i, { s: undefined }); }
+              else if (e.key === 'Backspace' && !x.t && items.length > 1) { e.preventDefault(); remove(i); }
+            }}
+          />
+          <button type="button" className="x" disabled={!x.s && i === 0} title={x.s ? 'Make it a main item' : 'Make it a sub-item of the one above'} onClick={() => set(i, { s: x.s ? undefined : 1 })}>{x.s ? '⇤' : '⇥'}</button>
+          <button type="button" className="x" aria-label="Remove item" onClick={() => remove(i)}>✕</button>
+        </div>
+      ))}
+      <div className="chk-add">
+        <button type="button" className="fclear" onClick={() => insert(items.length - 1, false)}>＋ Add item</button>
+        <span className="mu">Enter: next item · Tab: sub-item · Shift + Tab: back out</span>
+      </div>
+    </div>
+  );
+}
+
+/** A checklist shown in a list; with `onSet` its boxes can be ticked right there. */
+export function ChecklistView({ v, onSet }: { v: any; onSet?: (items: CheckItem[]) => void }) {
+  const items = checkItems(v);
+  if (!items.length) return null;
+  const done = items.filter((x) => x.d).length;
+  return (
+    <ul className="chk-view" title={`${done} of ${items.length} done`}>
+      {items.map((x, i) => (
+        <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '')}>
+          <label><input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} /><span>{x.t}</span></label>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /** A 'ref' field's extra choices besides its referenced rows: fixed (e.g. Cash) or read from the store (e.g. businesses). */
 export const refExtras = (f: Field, list: (k: string) => any[]): [string, string][] =>
   typeof f.refExtra === 'function' ? f.refExtra(list) : f.refExtra || [];
@@ -615,6 +698,7 @@ export const fieldVal = (f: Field, r: any) => (f.derive ? f.derive(r) : r[f.n]);
 function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   const { list } = useStore();
   const v = fieldVal(f, r);
+  if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} />;
   if (f.t === 'ref') {
     const extra = refExtras(f, list).find(([e]) => e === String(v));
     if (extra) return <>{extra[1]}</>;
@@ -768,6 +852,7 @@ function applyFilters(fields: Field[], rows: any[], flt: Record<string, string>,
         .filter((f) => !SEARCH_SKIP.includes(f.t || 'text') && !f.mask)
         .map((f) => {
           if (f.t === 'ref') { const e = refExtras(f, list).find(([v]) => v === String(r[f.n])); if (e) return e[1]; const x = list(f.ref!).find((y: any) => String(y.id) === String(r[f.n])); return x && f.rl ? f.rl(x) : ''; }
+          if (f.t === 'checklist') return checkItems(r[f.n]).map((x) => x.t).join(' ');
           return [].concat(fieldVal(f, r) ?? '').join(' ');
         })
         .join(' ')
@@ -1088,6 +1173,7 @@ export function Crud({
   const titleF = nameF || c.f[0];
   const photoF = c.f.find((f) => f.t === 'file' && f.img);
   /** A yes-no switch or inline status changed from the list counts as an edit, so the list's onEdited hook (e.g. syncing linked rows) runs. */
+  const notesF = c.f.find((f) => f.n === 'notes');
   const flip = (r: any, f: Field, v: any) => {
     const after = { ...r, [f.n]: v, edited: new Date().toISOString() };
     patch(k, r.id, after);
@@ -1121,7 +1207,8 @@ export function Crud({
         {extrasAfter(undefined).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
       </dl>
       {c.f.some((f) => f.mini) ? <div className="minis">{c.f.filter((f) => f.mini).map((f) => <Cell key={f.n} f={f} r={r} onSet={(v) => flip(r, f, v)} />)}</div> : null}
-      {r.notes ? <p style={{ margin: 0, fontSize: 13, whiteSpace: 'pre-line' }}>{r.notes}</p> : null}
+      {notesF?.t === 'checklist' ? <ChecklistView v={r.notes} onSet={(v) => flip(r, notesF, v)} />
+        : r.notes ? <p style={{ margin: 0, fontSize: 13, whiteSpace: 'pre-line' }}>{r.notes}</p> : null}
     </>
   );
   const [flt, setFlt] = useState<Record<string, string>>({});
@@ -1256,6 +1343,7 @@ export function Crud({
       else if (f.t === 'tags') row[f.n] = [...new Set(String(fd.get(f.n) || '').split(',').map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
       else if (f.t === 'checkbox') row[f.n] = !!fd.get(f.n);
       else if (f.t === 'number') row[f.n] = +(fd.get(f.n) as string) || 0;
+      else if (f.t === 'checklist') { try { row[f.n] = JSON.parse(String(fd.get(f.n) || '[]')); } catch { row[f.n] = []; } }
       else {
         let v = String(fd.get(f.n) ?? '');
         if (f.up) v = v.toUpperCase();
@@ -1316,7 +1404,9 @@ export function Crud({
           return f.t === 'multi' ? (
             <div className="mf" key={f.n} data-f={f.n}>{body}</div>
           ) : (
-            <label key={f.n} data-f={f.n} className={f.t === 'phone' ? 'fphone' : f.wide ? 'fnotes fwide' : f.n === 'notes' || f.maps ? 'fnotes' : f.t === 'file' ? 'ffile' : undefined}>{body}</label>
+            // a checklist holds several boxes, so it isn't a <label> (a click on its blank space would tick the first one)
+            f.t === 'checklist' ? <div key={f.n} data-f={f.n} className="mf fchk">{body}</div>
+            : <label key={f.n} data-f={f.n} className={f.t === 'phone' ? 'fphone' : f.wide ? 'fnotes fwide' : f.n === 'notes' || f.maps ? 'fnotes' : f.t === 'file' ? 'ffile' : undefined}>{body}</label>
           );
         })}
         <div className="modal-act" style={{ flexBasis: '100%' }}>
@@ -1380,7 +1470,8 @@ export function Crud({
                     .map((f) => (
                       <span key={f.n} className="line-m" title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></>}</span>
                     ))}
-                  {r.notes ? <span className="line-n" style={{ whiteSpace: 'pre-line' }}>{r.notes}</span> : null}
+                  {notesF?.t === 'checklist' ? <span className="line-n"><ChecklistView v={r.notes} onSet={(v) => flip(r, notesF, v)} /></span>
+                    : r.notes ? <span className="line-n" style={{ whiteSpace: 'pre-line' }}>{r.notes}</span> : null}
                 </div>
                 <span className="ract">
                   {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => duplicate(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}

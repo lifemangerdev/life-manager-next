@@ -8,7 +8,7 @@ export type Field = {
   ic?: string; // icon shown before the label
   // ref = pick a row from another collection, combo = text with suggestions from earlier rows, chips = searchable multi-pick that also takes new values,
   // tags = comma-separated list, file = image / PDF
-  t?: 'text' | 'number' | 'date' | 'time' | 'email' | 'url' | 'password' | 'checkbox' | 'select' | 'multi' | 'phone' | 'ref' | 'combo' | 'chips' | 'tags' | 'file';
+  t?: 'text' | 'number' | 'date' | 'time' | 'email' | 'url' | 'password' | 'checkbox' | 'select' | 'multi' | 'phone' | 'ref' | 'combo' | 'chips' | 'tags' | 'file' | 'checklist'; // checklist: tickable items and sub-items
   o?: any[]; // options for select / multi (strings or {g, o, self?} groups)
   opts?: (list: (k: string) => any[]) => any[]; // options read from the store instead of `o`
   vic?: (list: (k: string) => any[], v: string) => string; // icon shown before a 'select' value (in the dropdown, table and filters)
@@ -154,7 +154,7 @@ const IDEAL_F = (lock: string[] = [], times = true) => f('ideal', 'From ideal sc
   ref: 'schi', none: '— Not linked —', rl: (r) => `${r.title}${times && r.from ? ` · ${r.from}${r.to ? '–' + r.to : ''}` : ''}`, rimg: 'photo',
   pull: { fill: ['from', 'to'], lock: [...lock, 'cat', 'photo'] }, noCol: true,
 });
-const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), f('notes', 'Notes', '🗒️')];
+const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), f('notes', 'Notes', '🗒️', 'checklist')];
 
 export const C: Record<string, Collection> = {
   /* ---------- Finance ---------- */
