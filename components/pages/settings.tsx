@@ -11,7 +11,6 @@ import { PROD_CATS_KEY } from '@/lib/categories';
 import { readUsage, writeUsage } from '@/lib/usage';
 import { WeatherLocation } from '../Weather';
 import { APP_LANGS } from '@/lib/i18n';
-import { DietGoals } from './health';
 
 const TIME_ZONES = (() => {
   const intl = Intl as typeof Intl & { supportedValuesOf?: (key: 'timeZone') => string[] };
@@ -538,10 +537,6 @@ export function Settings() {
         <WeatherLocation />
         <p className="mu" style={{ marginBottom: 0 }}>Used by the weather card on the Overview page. Forecasts come from Open-Meteo (free, no account); only this place is sent to it.</p>
       </Card>
-      <Card title="🥗 Diet goals">
-        <DietGoals />
-        <p className="mu" style={{ marginBottom: 0 }}>The Diet page compares today’s meals with these goals.</p>
-      </Card>
       <Card title="⏳ Life expectancy">
         <form onSubmit={saveLook}>
           <label>
@@ -566,7 +561,7 @@ export function Settings() {
       </Card>
       <Card title="Data">
         <p className="mu" style={{ marginTop: 0 }}>
-          Your data is stored in this browser. Export a backup, or import one to replace what’s here. Backups from the earlier single-page
+          Your data is saved to your account. Export a backup, or import one to replace what’s there. Backups from the earlier single-page
           version of this app can be imported too.
         </p>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>

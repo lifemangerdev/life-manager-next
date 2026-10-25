@@ -137,6 +137,8 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
   const gigs = list('frl').filter((x: any) => !['Completed', 'Cancelled'].includes(x.status));
   const run = S[RUN_KEY];
   const [now, setNow] = useState(Date.now());
+  // the category picked in the start form (picking a task or habit sets it too); Subcategory shows only for Work
+  const [cat, setCat] = useState(() => (cats.includes('Work') ? 'Work' : cats[0]));
   useEffect(() => {
     if (!run) return;
     const i = setInterval(() => setNow(Date.now()), 1000);
@@ -151,7 +153,7 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
       task: String(selectedTodo?.text || fd.get('task') || '').trim() || 'Untitled',
       todoId: selectedTodo ? String(selectedTodo.id) : '',
       cat: selectedTodo?.cat || String(fd.get('cat') || 'Other'),
-      work: String(fd.get('work') || ''),
+      work: cat === 'Work' ? String(fd.get('work') || '') : '',
       start: new Date().toISOString(),
     });
   };
@@ -203,11 +205,12 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
       </label>
       <label style={{ flex: '1 1 140px' }}>
         🏷️ Category
-        <select name="cat" defaultValue={cats.includes('Work') ? 'Work' : cats[0]}>{cats.map((c) => <option key={c} value={c}>{prodLabel(list(PROD_CATS_KEY), c)}</option>)}</select>
+        <select name="cat" value={cat} onChange={(e) => setCat(e.target.value)}>{cats.map((c) => <option key={c} value={c}>{prodLabel(list(PROD_CATS_KEY), c)}</option>)}</select>
       </label>
-      {jobs.length || bizs.length || gigs.length ? (
+      {/* the job / business / client, only for Work time */}
+      {cat === 'Work' && (jobs.length || bizs.length || gigs.length) ? (
         <label style={{ flex: '1 1 160px' }}>
-          💼 Work
+          💼 Subcategory
           <select name="work" defaultValue="">
             <option value="">—</option>
             {jobs.map((j: any) => <option key={j.id} value={String(j.id)}>{jobLabel(j)}</option>)}

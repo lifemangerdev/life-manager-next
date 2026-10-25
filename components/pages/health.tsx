@@ -57,7 +57,6 @@ export function DietGoals() {
 
 export function Diet() {
   const { S, list } = useStore();
-  const nav = useContext(NavCtx);
   const goal = S.goal || 2000;
   const t = today();
   const kcal = sumOf(list('meal'), 'cal', (r) => r.date === t);
@@ -78,7 +77,10 @@ export function Diet() {
             );
           })}
         </div>
-        <p className="mu" style={{ margin: '12px 0 0', fontSize: 13 }}>Diet type, calorie and macro goals are set in <button type="button" className="lk" onClick={() => nav('set', 'x')}>Settings › Diet goals</button>.</p>
+      </Card>
+      <Card title="🥗 Diet goals">
+        <DietGoals />
+        <p className="mu" style={{ marginBottom: 0 }}>Today’s meals above are compared with these goals.</p>
       </Card>
       <Crud k="meal" empty="Log your first meal." />
     </>
@@ -257,7 +259,7 @@ function ProgressPhotos() {
         </div>
       )}
       <p className="mu" style={{ fontSize: 12, margin: '8px 0 0' }}>
-        Same spot, light and pose each week makes changes easier to see. The photos are kept in this browser, in the <button type="button" className="lk" onClick={() => nav('photos', 'x')}>Photos tab</button> album “{PROGRESS_ALBUM}”.
+        Same spot, light and pose each week makes changes easier to see. The photos are kept in your account, in the <button type="button" className="lk" onClick={() => nav('photos', 'x')}>Photos tab</button> album “{PROGRESS_ALBUM}”.
       </p>
       {view ? (
         <div className="lbw">

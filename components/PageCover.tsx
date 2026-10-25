@@ -1,9 +1,20 @@
 'use client';
 import { useRef, useState } from 'react';
-import { attDB, shrinkImage, useStore } from '@/lib/store';
+import { attDB, photoToAlbum, shrinkImage, useStore } from '@/lib/store';
+import { NAV } from '@/lib/config';
 import { AttImg, isUrl } from './Crud';
 
-const COVERS_KEY = 'covers'; // { [page key]: { id, name, type } | { id, url } | false (hidden) }
+export const COVERS_KEY = 'covers'; // { [page key]: { id, name, type } | { id, url } | false (hidden) }
+
+/** "fin:exp" → "Finance › Expenses" (just "Diet" for a one-page section). */
+const pageName = (page: string) => {
+  const [tk, sk] = page.split(':');
+  const n = NAV.find((x) => x.k === tk), s = n?.subs.find((x) => x.k === sk);
+  return n ? (n.subs.length > 1 && s ? `${n.t} › ${s.t}` : n.t) : page;
+};
+/** Your own cover photos are also kept in Photos › Productivity (each picture once). */
+export const coverToAlbum = (page: string, cover: any, known?: any[]) =>
+  cover ? photoToAlbum(cover, 'Productivity', `${pageName(page)} cover`, [pageName(page), 'Cover'], {}, known) : Promise.resolve(true);
 
 /* ---------- Built-in covers: a gradient in the page's colours with its emoji, no downloads ---------- */
 
@@ -102,6 +113,7 @@ export function PageCover({ page }: { page: string }) {
       const meta = { id: `cover-${page}-${Date.now()}`, name: f.name, type: 'image/jpeg' };
       await attDB.put({ ...meta, data });
       set(meta);
+      coverToAlbum(page, meta);
       setErr('');
     } catch {
       setErr('Could not read that photo, or browser storage is full.');
@@ -112,7 +124,9 @@ export function PageCover({ page }: { page: string }) {
     const u = window.prompt('Paste a link to a photo (https://…)');
     if (u === null) return;
     if (!isUrl(u.trim())) { setErr('The link must start with http:// or https://'); return; }
-    set({ id: `cover-${page}-${Date.now()}`, url: u.trim(), type: 'link' });
+    const link = { id: `cover-${page}-${Date.now()}`, url: u.trim(), type: 'link' };
+    set(link);
+    coverToAlbum(page, link);
     setErr('');
   };
   // removing your own photo goes back to the built-in cover

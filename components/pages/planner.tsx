@@ -3,6 +3,7 @@ import { FormEvent, ReactNode, useContext, useEffect, useRef, useState } from 'r
 import { Field, FIXED_DAYS, festivalOn, REPEAT, timeOfDay, todoOpen } from '@/lib/config';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
+import { COVERS_KEY, coverToAlbum } from '../PageCover';
 import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, today, todayName, hijri, weekDays, weekPos, weekStartOf } from '@/lib/util';
@@ -932,22 +933,31 @@ const toAlbum = (where: string) => (r: any, known?: any[]) => photoToAlbum(r.pho
 const schToAlbum = toAlbum('Schedule'), idealToAlbum = toAlbum('Ideal schedule'), habToAlbum = toAlbum('Habit');
 
 /**
- * Photos added to schedules and habits before they were copied to Productivity: copied once, the first time the app
- * opens. Marked done only when every copy worked, so a failure (e.g. offline) tries again next time.
+ * Photos added to schedules, habits and page covers before they were copied to Productivity: copied once, the first
+ * time the app opens. Each part is marked done only when every copy worked, so a failure (e.g. offline) tries again.
  */
 let backfilling = false;
 export function ProductivityAlbumBackfill() {
   const { S, list, setKey } = useStore();
   useEffect(() => {
-    if (S.prodAlbumFilled || backfilling) return;
+    if ((S.prodAlbumFilled && S.coverAlbumFilled) || backfilling) return;
     backfilling = true;
     (async () => {
-      let ok = true, known: any[];
+      let known: any[];
       try { known = await photoDB.where('album', PROD_ALBUM); } catch { return; }
-      for (const [k, copy] of [['sch', schToAlbum], ['schi', idealToAlbum], ['hab', habToAlbum]] as const) {
-        for (const r of list(k)) if (r.photo) ok = (await copy(r, known)) && ok;
+      if (!S.prodAlbumFilled) {
+        let ok = true;
+        for (const [k, copy] of [['sch', schToAlbum], ['schi', idealToAlbum], ['hab', habToAlbum]] as const) {
+          for (const r of list(k)) if (r.photo) ok = (await copy(r, known)) && ok;
+        }
+        if (ok) setKey('prodAlbumFilled', true);
       }
-      if (ok) setKey('prodAlbumFilled', true);
+      // page covers you set yourself (uploaded or linked)
+      if (!S.coverAlbumFilled) {
+        let ok = true;
+        for (const [page, cover] of Object.entries(S[COVERS_KEY] || {})) ok = (await coverToAlbum(page, cover, known)) && ok;
+        if (ok) setKey('coverAlbumFilled', true);
+      }
     })().finally(() => { backfilling = false; });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);

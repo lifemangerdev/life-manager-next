@@ -31,6 +31,7 @@ export type Field = {
   refExtra?: [string, string][] | ((list: (k: string) => any[]) => [string, string][]); // extra [value, label] choices in a 'ref' dropdown besides the referenced rows, e.g. Cash, or businesses
   unsure?: string; // label of a tick box next to a date / time box that saves no value instead (e.g. "Not sure")
   hideWhen?: [string, string[]]; // hidden (and cleared) in the form while another field has one of these values
+  showWhen?: [string, string[]]; // the other way round: only shown while another field has one of these values
   noCol?: boolean; // left out of the table view (still in the form and on cards)
   derive?: (row: any) => any; // worked out from the row (not asked, not stored), e.g. time of day from the start time
   fallbackIc?: (list: (k: string) => any[], row: any) => string; // photo field: icon shown when the row has no photo (e.g. its category's)
@@ -136,7 +137,8 @@ const TOD_F = (from: string) => f('tod', 'Time of day', '🕰️', 'select', { o
 /** "💼 Acme · Developer" for a job (Work › Job). */
 export const jobLabel = (r: any) => `💼 ${r.company || 'Job'}${r.role ? ' · ' + r.role : ''}`;
 /** Work an entry is for: a job (stored as its id) or a business (stored as "biz:<id>"). */
-export const WORK_F = f('work', 'Work', '💼', 'ref', { ref: 'wk', rl: jobLabel, none: '—', refExtra: (l) => [...l('biz').map((b: any) => [`biz:${b.id}`, `🏢 ${b.name}`] as [string, string]), ...l('frl').map((x: any) => [`frl:${x.id}`, `🤝 ${x.client}${x.prof ? ` · ${x.prof}` : ''}`] as [string, string])] });
+// the job / business / client a Work-category time entry is for (asked only when the category is Work)
+export const WORK_F = f('work', 'Subcategory', '💼', 'ref', { showWhen: ['cat', ['Work']], ref: 'wk', rl: jobLabel, none: '—', refExtra: (l) => [...l('biz').map((b: any) => [`biz:${b.id}`, `🏢 ${b.name}`] as [string, string]), ...l('frl').map((x: any) => [`frl:${x.id}`, `🤝 ${x.client}${x.prof ? ` · ${x.prof}` : ''}`] as [string, string])] });
 
 // how often a schedule activity or habit repeats; shared (rolled up) between an activity and its linked habit
 export const REPEAT = ['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
