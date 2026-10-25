@@ -1,5 +1,6 @@
 'use client';
 import { ReactNode, useEffect, useState } from 'react';
+import { iconOnly, withIcon } from '@/lib/chartIcons';
 
 /**
  * Ctrl/⌘+V a copied photo into the photo picker you're working in: the file box in the focused form, pop-up or section
@@ -255,7 +256,7 @@ export const ChartModeToggle = ({ mode, setMode }: { mode: ChartMode; setMode: (
 );
 
 /** Counts as horizontal bars, largest first, in one hue (the labels carry identity). Up to 12 rows, then "Other". */
-function CountBars({ data, fmt = String }: { data: Record<string, number>; fmt?: (v: number) => string }) {
+function CountBars({ data, fmt = String, title }: { data: Record<string, number>; fmt?: (v: number) => string; title?: string }) {
   let e = Object.entries(data).sort((a, b) => b[1] - a[1]);
   if (e.length > 12) e = [...e.slice(0, 11), ['Other', e.slice(11).reduce((a, x) => a + x[1], 0)]];
   const tot = e.reduce((a, x) => a + x[1], 0), top = Math.max(...e.map((x) => x[1]), 1);
@@ -265,7 +266,7 @@ function CountBars({ data, fmt = String }: { data: Record<string, number>; fmt?:
         const tip = `${k}: ${fmt(v)} (${Math.round((v / tot) * 100)}%)`;
         return (
           <div className="hb-row cnt" key={k} title={tip} tabIndex={0} aria-label={tip}>
-            <span className="hb-l">{k}</span>
+            <span className="hb-l">{withIcon(k, title)}</span>
             <span className="hb-track"><i style={{ width: `${(v / top) * 100}%`, background: k === 'Other' ? 'var(--s-other)' : 'var(--s1)' }} /></span>
             <span className="hb-v"><b>{fmt(v)}</b> <small className="mu">{Math.round((v / tot) * 100)}%</small></span>
           </div>
@@ -276,7 +277,7 @@ function CountBars({ data, fmt = String }: { data: Record<string, number>; fmt?:
 }
 
 export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string; data: Record<string, number>; mode?: ChartMode; fmt?: (v: number) => string }) {
-  if (mode === 'bar') return <Card title={title}>{Object.keys(data).length ? <CountBars data={data} fmt={fmt} /> : <Empty>No data yet.</Empty>}</Card>;
+  if (mode === 'bar') return <Card title={title}>{Object.keys(data).length ? <CountBars data={data} fmt={fmt} title={title} /> : <Empty>No data yet.</Empty>}</Card>;
   let e = Object.entries(data).sort((a, b) => b[1] - a[1]);
   if (e.length > 8) {
     const rest = e.slice(7).reduce((a, x) => a + x[1], 0);
@@ -285,6 +286,8 @@ export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string
   const colorOf = (k: string, i: number) => (k === 'Other' && i === e.length - 1 && e.length === 8 ? OTHER_COLOR : PIE_COLORS[i]);
   const tot = e.reduce((a, x) => a + x[1], 0);
   let a = -Math.PI / 2;
+  // each slice big enough to hold one shows its label's icon
+  const marks: ReactNode[] = [];
   const slices = e.map(([k, v], i) => {
     const frac = v / tot;
     const b = a + frac * 2 * Math.PI;
@@ -301,6 +304,10 @@ export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string
         </path>
       );
     }
+    if (frac >= 0.08) {
+      const mid = frac >= 0.9999 ? -Math.PI / 2 : (a + b) / 2, r = frac >= 0.9999 ? 0 : 58;
+      marks.push(<text key={'ic' + k} x={(100 + r * Math.cos(mid)).toFixed(1)} y={(100 + r * Math.sin(mid)).toFixed(1)} textAnchor="middle" dominantBaseline="central" fontSize={frac > 0.25 ? 26 : 19} aria-hidden="true" style={{ pointerEvents: 'none' }}>{iconOnly(k, title)}</text>);
+    }
     a = b;
     return node;
   });
@@ -308,12 +315,12 @@ export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string
     <Card title={title}>
       {tot ? (
         <div className="pw">
-          <svg viewBox="0 0 200 200" width="170" height="170">{slices}</svg>
+          <svg viewBox="0 0 200 200" width="170" height="170">{slices}{marks}</svg>
           <div className="lg">
             {e.map(([k, v], i) => (
               <div key={k}>
                 <i style={{ background: colorOf(k, i) }} />
-                {k} <b>{fmt(v)}</b> <span className="mu">({Math.round((v / tot) * 100)}%)</span>
+                {withIcon(k, title)} <b>{fmt(v)}</b> <span className="mu">({Math.round((v / tot) * 100)}%)</span>
               </div>
             ))}
           </div>

@@ -8,6 +8,7 @@ import { Crud, Hint, setFieldValue } from '../Crud';
 import { useUsage } from '@/lib/usage';
 import { jobLabel } from '@/lib/config';
 import { activeHabits } from './planner';
+import { withIcon } from '@/lib/chartIcons';
 
 export const RUN_KEY = 'ttRun'; // the running timer lives in the store so it survives reloads
 
@@ -225,7 +226,7 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
 }
 
 /** Bars of minutes per key, largest first. */
-function TimeBars({ rows }: { rows: any[] }) {
+function TimeBars({ rows, title }: { rows: any[]; title?: string }) {
   if (!rows.length) return <Empty>Nothing tracked in this period.</Empty>;
   const top = Math.max(...rows.map((r) => r[1]), 1), total = rows.reduce((a, r) => a + r[1], 0);
   return (
@@ -234,7 +235,7 @@ function TimeBars({ rows }: { rows: any[] }) {
         const tip = `${k}: ${fmtDur(v)} · ${Math.round((v / total) * 100)}%`;
         return (
           <div className="hb-row" key={k} title={tip} tabIndex={0} aria-label={tip}>
-            <span className="hb-l">{k}</span>
+            <span className="hb-l">{withIcon(k, title)}</span>
             <span className="hb-track"><i style={{ width: `${(v / top) * 100}%` }} /></span>
             <span className="hb-v">{fmtDur(v)} <small className="mu">{Math.round((v / total) * 100)}%</small></span>
           </div>
@@ -247,7 +248,7 @@ function TimeBars({ rows }: { rows: any[] }) {
 /** Minutes per key as bars or a pie, whichever the Analytics toggle is set to. */
 function TimeChart({ title, rows, mode }: { title: string; rows: [string, number][]; mode: 'pie' | 'bar' }) {
   if (mode === 'pie') return rows.length ? <Pie title={title} mode="pie" fmt={fmtDur} data={Object.fromEntries(rows)} /> : <Card title={title}><Empty>Nothing tracked in this period.</Empty></Card>;
-  return <Card title={title}><TimeBars rows={rows} /></Card>;
+  return <Card title={title}><TimeBars rows={rows} title={title} /></Card>;
 }
 
 function TimeAnalytics() {
@@ -395,14 +396,14 @@ export function AppUsage() {
           })}
         </div>
       </Card>
-      <Card title="By section">
+      <Card title="🧭 By section">
         {secRows.length ? (
           <div className="hb">
             {secRows.map(([k, v]) => {
               const tip = `${k}: ${secsDur(v)} · ${Math.round((v / total) * 100)}%`;
               return (
                 <div className="hb-row" key={k} title={tip} tabIndex={0} aria-label={tip}>
-                  <span className="hb-l">{k}</span>
+                  <span className="hb-l">{withIcon(k, '🧭 By section')}</span>
                   <span className="hb-track"><i style={{ width: `${(v / secTop) * 100}%` }} /></span>
                   <span className="hb-v">{secsDur(v)} <small className="mu">{Math.round((v / total) * 100)}%</small></span>
                 </div>

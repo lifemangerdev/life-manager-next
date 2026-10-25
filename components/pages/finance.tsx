@@ -6,6 +6,7 @@ import { cm, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { AttImg, Crud, fmtStamp, Hint, setFieldValue } from '../Crud';
 import { occursOn } from './planner';
+import { withIcon } from '@/lib/chartIcons';
 
 /* ---------- Earning goal: a monthly target broken down per week, day and working hour (hours from the Ideal Schedule) ---------- */
 
@@ -260,11 +261,11 @@ const groupSum = (rows: any[], key: (r: any) => string) => {
 /** A spending breakdown as bars or a pie, whichever the Analytics toggle is set to. */
 function Breakdown({ title, rows, total, mode }: { title: string; rows: [string, number, number][]; total: number; mode: ChartMode }) {
   if (mode === 'pie') return <Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([k, v]) => [k, v]))} />;
-  return <Card title={title}><HBars rows={rows} total={total} /></Card>;
+  return <Card title={title}><HBars rows={rows} total={total} title={title} /></Card>;
 }
 
 /** Horizontal bars, one hue: label · bar · amount and share. Hover (or focus) a row for the exact figures. */
-function HBars({ rows, total, max = 8 }: { rows: [string, number, number][]; total: number; max?: number }) {
+function HBars({ rows, total, max = 8, title }: { rows: [string, number, number][]; total: number; max?: number; title?: string }) {
   if (!rows.length) return <Empty>No expenses in this period.</Empty>;
   // long tails fold into "Other" so the list stays readable
   const shown = rows.length > max ? [...rows.slice(0, max - 1), ['Other', rows.slice(max - 1).reduce((a, r) => a + r[1], 0), rows.slice(max - 1).reduce((a, r) => a + r[2], 0)] as [string, number, number]] : rows;
@@ -276,7 +277,7 @@ function HBars({ rows, total, max = 8 }: { rows: [string, number, number][]; tot
         const tip = `${k}: ${money(v)} · ${n} expense${n === 1 ? '' : 's'} · ${pct}% of total`;
         return (
           <div className="hb-row" key={k} title={tip} tabIndex={0} aria-label={tip}>
-            <span className="hb-l">{k}</span>
+            <span className="hb-l">{withIcon(k, title)}</span>
             <span className="hb-track"><i style={{ width: `${(v / top) * 100}%` }} /></span>
             <span className="hb-v">{money(v)} <small className="mu">{pct}%</small></span>
           </div>
@@ -471,9 +472,9 @@ function MoneyInAnalytics() {
       </Card>
 
       <div className="an-grid">
-        <Breakdown mode={chart} title="By type" rows={groupSum(rows, (r) => topCat(typeOf(r)))} total={total} />
+        <Breakdown mode={chart} title="🏷️ By type" rows={groupSum(rows, (r) => topCat(typeOf(r)))} total={total} />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
-        <Breakdown mode={chart} title="From parents" rows={groupSum(rows.filter((r: any) => topCat(typeOf(r)) === 'Parents'), (r) => (typeOf(r).split(' › ')[1] || 'Parents (not specified)'))} total={sumOf(rows.filter((r: any) => topCat(typeOf(r)) === 'Parents'), 'amt')} />
+        <Breakdown mode={chart} title="👪 From parents" rows={groupSum(rows.filter((r: any) => topCat(typeOf(r)) === 'Parents'), (r) => (typeOf(r).split(' › ')[1] || 'Parents (not specified)'))} total={sumOf(rows.filter((r: any) => topCat(typeOf(r)) === 'Parents'), 'amt')} />
       </div>
     </>
   );
