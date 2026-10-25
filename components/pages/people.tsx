@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { contactsToCSV, contactsToVCard, downloadText, importContacts } from '@/lib/contacts-io';
-import { attDB, photoDB, shrinkImage, useStore } from '@/lib/store';
+import { photoToAlbum, useStore } from '@/lib/store';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, Crud, Hint, isUrl } from '../Crud';
@@ -256,29 +256,8 @@ export function NotMet() {
   );
 }
 
-/**
- * Keep a copy of a contact's profile photo in the Photos tab (album "Contacts", tagged with the contact's name).
- * The same picture is only added once; a new picture is added alongside the earlier ones.
- */
-async function photoToGallery(c: any) {
-  const p = c.photo;
-  if (!p) return;
-  try {
-    const mine = (await photoDB.all()).filter((x: any) => x.con === c.id);
-    const base = { id: Date.now(), date: today(), album: 'Contacts', caption: c.name, tags: [c.name], con: c.id };
-    if (p.url) {
-      if (!mine.some((x: any) => x.url === p.url)) await photoDB.put({ ...base, url: p.url });
-      return;
-    }
-    const a = await attDB.get(p.id);
-    if (!a?.data || mine.some((x: any) => x.data === a.data)) return;
-    const blob = await (await fetch(a.data)).blob();
-    const { th } = await shrinkImage(new File([blob], p.name || 'photo.jpg', { type: blob.type }));
-    await photoDB.put({ ...base, data: a.data, th });
-  } catch {
-    // the contact is saved either way; the gallery copy is a convenience
-  }
-}
+/** Keep a copy of a contact's profile photo in Photos (album "Contacts", tagged with their name); each picture once per contact. */
+const photoToGallery = (c: any) => photoToAlbum(c.photo, 'Contacts', c.name, [c.name], { con: c.id });
 
 /** Import a Google Contacts export (CSV or vCard) and export the saved contacts in the same formats. */
 function ContactsIO() {

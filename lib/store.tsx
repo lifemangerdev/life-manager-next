@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
-import { setCurrency, setDateFormat } from './util';
+import { setCurrency, setDateFormat, today } from './util';
 import { setLang } from './i18n';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
 import { emailPhone, phoneEmail, supabase, supabaseConfigured } from './supabase';
@@ -283,6 +283,12 @@ function files(store: 'p' | 'att') {
         if (data.length < PAGE) return out;
       }
     },
+    /** the items whose `field` is `value` (e.g. the photos in one album) */
+    where: async (field: string, value: string) => {
+      const { data, error } = await supabase.from('user_files').select('value').eq('store', store).eq(`value->>${field}`, value);
+      if (error) throw error;
+      return data.map((r) => r.value);
+    },
     get: async (id: string | number) => {
       const { data, error } = await supabase.from('user_files').select('value').eq('store', store).eq('id', String(id)).maybeSingle();
       if (error) throw error;
@@ -361,6 +367,30 @@ export function usePhotos() {
     load();
   }, [load]);
   return { photos, reload: load };
+}
+
+/**
+ * Keep a copy of a row's photo in the Photos tab, in `album`. The same picture is added once: per `link` (e.g. one
+ * contact, `{ con: id }`) when given, otherwise once in the whole album. A link photo is kept as a link.
+ * Never throws: the row is saved either way, the gallery copy is a convenience.
+ */
+export async function photoToAlbum(p: any, album: string, caption: string, tags: string[], link: Record<string, any> = {}) {
+  if (!p) return;
+  try {
+    const same = (await photoDB.where('album', album)).filter((x: any) => Object.entries(link).every(([k, v]) => x[k] === v));
+    const base = { id: Date.now(), date: today(), album, caption, tags: tags.filter(Boolean), ...link };
+    if (p.url) {
+      if (!same.some((x: any) => x.url === p.url)) await photoDB.put({ ...base, url: p.url });
+      return;
+    }
+    const a = await attDB.get(p.id);
+    if (!a?.data || same.some((x: any) => x.data === a.data)) return;
+    const blob = await (await fetch(a.data)).blob();
+    const { th } = await shrinkImage(new File([blob], p.name || 'photo.jpg', { type: blob.type }));
+    await photoDB.put({ ...base, data: a.data, th });
+  } catch (err) {
+    console.error('Could not copy the photo to Photos.', err);
+  }
 }
 
 /** Resize an image file into a full-size (1280px) and thumbnail (320px) JPEG data URL. */
