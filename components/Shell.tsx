@@ -71,7 +71,7 @@ function Clock() {
     return () => clearInterval(i);
   }, []);
   const h = n.getHours();
-  const greet = t(h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
+  const greet = t(h < 12 ? 'Good morning' : h < 16 ? 'Good afternoon' : 'Good evening');
   const { S } = useStore();
   return (
     // greeting and clock, above the page cover
