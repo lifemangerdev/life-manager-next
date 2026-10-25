@@ -47,6 +47,7 @@ export function Todo() {
         <div className="mu" style={{ fontSize: 13 }}>
           {[task.cat, task.due ? `Due ${fmtDate(task.due)}` : '', task.pri ? `${task.pri} priority` : '', task.status || 'Not started'].filter(Boolean).join(' · ')}
         </div>
+        {[].concat(task.rel || []).length ? <div style={{ fontSize: 13, marginTop: 4 }}>🔗 {[].concat(task.rel || []).map((r: string) => <span key={r} className="tag">{r}</span>)}</div> : null}
         <div className="row"><span className="mu">⏱️ Time tracked</span><b>{fmtDur(totalMins(entries))}</b></div>
         <small className="mu">{entries.length} linked time {entries.length === 1 ? 'entry' : 'entries'}</small>
         <div style={{ marginTop: 8 }}>
