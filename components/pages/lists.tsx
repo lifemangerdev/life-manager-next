@@ -32,21 +32,24 @@ export function useNotMet() {
   };
 }
 
-function StatusList({ k, label, statuses, empty, tabs, onChange, extra, person, afterSave, onOpen, sortFields }: { k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[] }) {
+function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields }: { k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
   const { list } = useStore();
   const rows = list(k);
-  const [tab, setTab] = useState(tabs ? tabs[0][0] : '');
+  // allFirst: the All tab comes first and is the one that opens
+  const [tab, setTab] = useState(tabs && !allFirst ? tabs[0][0] : '');
   const count = (s: string) => rows.filter((r: any) => r.status === s).length;
+  const all = <button className={tab === '' ? 'on' : ''} onClick={() => setTab('')}>{allFirst ? `🗂️ All ${label.toLowerCase()}` : 'All'} ({rows.length})</button>;
   const main = tabs ? (
     <>
       <div className="sub">
+        {allFirst ? all : null}
         {tabs.map(([s, l]) => (
           <button key={s} className={tab === s ? 'on' : ''} onClick={() => setTab(s)}>{l} ({count(s)})</button>
         ))}
-        <button className={tab === '' ? 'on' : ''} onClick={() => setTab('')}>All ({rows.length})</button>
+        {allFirst ? null : all}
       </div>
       {/* keyed by tab so the add form starts on that tab's status */}
       <Crud
@@ -520,7 +523,7 @@ export function Places() {
   }];
   return (
     <>
-      <StatusList k="plc" label="Places" statuses={['Want to visit', 'Visited']} empty="No places yet." onChange={syncLastVisit} extra={extra} afterSave={locate} onOpen={setOpen} />
+      <StatusList k="plc" label="Places" statuses={['Want to visit', 'Visited']} empty="No places yet." tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} allFirst onChange={syncLastVisit} extra={extra} afterSave={locate} onOpen={setOpen} />
       {open ? (
         <Popup title={<>📍 {open.title} · Time spent here</>} onClose={() => setOpen(null)}>
           <TimeSpent rows={timeAtPlace(list, open.id)} empty={`No time logged at ${open.title} yet. In the Time Tracker, pick it as the Place on an entry.`} />
