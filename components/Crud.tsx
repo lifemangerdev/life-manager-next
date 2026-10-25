@@ -189,11 +189,11 @@ function useSuggestions(f: Field, k: string): Sug[] {
   const out = new Map<string, Sug>();
   // a combo with fixed options (e.g. countries) suggests those, plus anything already typed in this list
   (f.o || []).forEach((v: string) => out.set(v.toLowerCase(), { v }));
-  (f.from || [[k, f.n]]).forEach(([c, n]) =>
+  (f.from || [[k, f.n]]).forEach(([c, n, label]) =>
     list(c).forEach((r: any) =>
       [].concat(r[n] || []).forEach((v: string) => {
         const key = String(v).trim().toLowerCase();
-        if (key && !out.has(key)) out.set(key, { v, hint: f.sl ? f.sl(r) : undefined });
+        if (key && !out.has(key)) out.set(key, { v, hint: f.sl ? f.sl(r) : label });
       })
     )
   );
