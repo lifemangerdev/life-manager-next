@@ -431,9 +431,9 @@ export function Habits() {
   };
   // edit / delete from any view go through the Manage habits list (its form and its "Are you sure?"), mounted on both tabs
   const habApi = useRef<{ edit: (r: any) => void; remove: (r: any) => void } | null>(null);
-  const acts = (h: any) => (
+  const acts = (h: any, timer = true) => (
     <span className="hacts">
-      {play(h)}
+      {timer ? play(h) : null}
       <button type="button" className="x" title={`Archive “${h.name}” (pause it; its history is kept)`} aria-label={`Archive ${h.name}`} onClick={() => patch('hab', h.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
       <button type="button" className="x" title={`Edit “${h.name}”`} aria-label={`Edit ${h.name}`} onClick={() => habApi.current?.edit(h)}>✏️</button>
       <button type="button" className="x" title={`Delete “${h.name}”`} aria-label={`Delete ${h.name}`} onClick={() => habApi.current?.remove(h)}>✕</button>
@@ -466,7 +466,8 @@ export function Habits() {
     const card = (h: any, due: boolean) => (
       <div key={h.id} className={'card hday-c' + (hDone(h, sel) ? ' done' : '') + (!due ? ' off' : '')}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ fontWeight: 600 }}>{habitName(h)}{acts(h)}</div>
+          {/* no timer on a habit that isn't due that day */}
+          <div style={{ fontWeight: 600 }}>{habitName(h)}{acts(h, due)}</div>
           <small className="mu">🔥 {hStreak(h)} day streak{!due ? ' · not due this day' : ''}</small>
         </div>
         {tick(h, sel, 'big')}
