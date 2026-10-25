@@ -34,13 +34,15 @@ It also deploys as-is to Vercel (import the folder, no settings needed).
 * Passwords and ID numbers you keep in the app are stored as plain text in your rows and appear in backups. Keep
   backup files private.
 
-### Supabase setup (once)
+### Supabase setup
 
-1. Create a project at [supabase.com](https://supabase.com).
-2. **SQL Editor** → paste and run [`supabase/schema.sql`](supabase/schema.sql).
-3. **Authentication → Sign In / Providers → Email**: keep Email enabled and turn **off** "Confirm email".
-4. **Project Settings → API**: copy the Project URL and the anon / publishable key into `.env.local`
-   (see `.env.example`) and into your host's environment variables (e.g. Vercel), then restart `npm run dev`.
+The project is linked with the Supabase CLI (`npx supabase`, project `ouxearoxkqoivwrbmhmv`).
+
+* **Change the database:** add a file to `supabase/migrations/`, then `npx supabase db push --linked`.
+* **Keys:** `.env.local` holds `NEXT_PUBLIC_SUPABASE_URL` and the publishable key (`npx supabase projects api-keys`);
+  set the same two on your host (e.g. Vercel). See `.env.example`.
+* "Confirm email" must stay **off** in Authentication (phone logins have no real inbox). `supabase/config.toml` is
+  the CLI's local default config; don't `config push` it blindly, as it would also turn off MFA and change the site URL.
 
 ## Project layout
 
@@ -49,7 +51,7 @@ app/                 layout, page, global CSS
 lib/config.ts        every list/form definition (fields, icons, options), navigation tree, themes, festivals
 lib/store.tsx        Supabase-backed store, sign-in, photo/attachment helpers
 lib/supabase.ts      Supabase client
-supabase/schema.sql  tables + row-level security
+supabase/migrations/ tables + row-level security
 lib/util.ts          dates, money, helpers
 components/Shell.tsx sidebar tree, theme/font, header, page routing
 components/Crud.tsx  generic add-form + table used by most pages

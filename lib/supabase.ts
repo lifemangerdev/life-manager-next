@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 
 /*
  * The Supabase connection. The URL and anon (publishable) key are public by design: what keeps data private is the
- * row-level security in supabase/schema.sql, which only lets a signed-in user reach their own rows.
+ * row-level security in supabase/migrations, which only lets a signed-in user reach their own rows.
  */
 const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
 const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';

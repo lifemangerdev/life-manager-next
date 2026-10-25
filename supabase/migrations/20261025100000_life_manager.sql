@@ -1,4 +1,4 @@
--- Life Manager database. Run once in Supabase › SQL Editor (safe to run again).
+-- Life Manager database (applied with: npx supabase db push --linked).
 -- Every row belongs to the signed-in user; row-level security stops anyone reading or changing another user's rows.
 
 -- One row per section of the app (todo, hab, fin, prof, …), holding that section's JSON exactly as the app uses it.
