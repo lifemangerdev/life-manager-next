@@ -2,7 +2,7 @@
 import { catCovers, catLabel, FIN_CATS_KEY, renameCat, topCat } from '@/lib/categories';
 import { useState } from 'react';
 import { useStore } from '@/lib/store';
-import { cm, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym } from '@/lib/util';
+import { cm, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { AttImg, Crud, fmtStamp, Hint, setFieldValue } from '../Crud';
 import { occursOn } from './planner';
@@ -82,7 +82,7 @@ function GoalBreakdown({ goalKey, title, ask }: { goalKey: string; title: string
   // what you actually earned: Money In entries of type "Earning", per period
   const earn = list('inc').filter((r: any) => r.type === 'Earning');
   const sumIf = (fn: (d: string) => boolean) => sumOf(earn, 'amt', (r) => !!r.date && fn(r.date));
-  const q = Math.floor(mo / 3), monday = (() => { const d = new Date(t + 'T12:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ld(d); })();
+  const q = Math.floor(mo / 3), monday = weekStartOf(t);
   const earned = sumIf((d) => ym(d) === cm());
   const rateSoFar = minsSoFar ? earned / (minsSoFar / 60) : null;
   // [icon, label, target, how the target is worked out, earned (or rate) so far, what that is]
@@ -207,7 +207,7 @@ export function budgetPeriod(b: any): [string, string] {
   switch (b.rec || 'Monthly') {
     case 'One-time': return ['', 'in total'];
     case 'Daily': return [today(), 'today'];
-    case 'Weekly': return [ld(new Date(y, mo, t.getDate() - ((t.getDay() + 6) % 7))), 'this week'];
+    case 'Weekly': return [ld(new Date(y, mo, t.getDate() - weekPos(t))), 'this week'];
     case 'Quarterly': return [ld(new Date(y, mo - (mo % 3), 1)), 'this quarter'];
     case 'Yearly': return [`${y}-01-01`, 'this year'];
     case 'Every 5 years': {
@@ -234,7 +234,7 @@ const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct
 /** [from, to] date strings (inclusive) for a period; '' means open-ended. */
 function periodRange(p: string): [string, string] {
   const t = new Date(today() + 'T12:00'), y = t.getFullYear(), m = t.getMonth(), d = t.getDate();
-  const monday = d - ((t.getDay() + 6) % 7); // weeks start on Monday, as for weekly budgets
+  const monday = d - weekPos(t); // weeks start on the day chosen in Settings, as for weekly budgets
   if (p === 'today') return [today(), today()];
   if (p === 'yday' || p === 'yday-prev') { const x = ld(new Date(y, m, d - (p === 'yday' ? 1 : 2))); return [x, x]; }
   if (p === 'week') return [ld(new Date(y, m, monday)), today()];

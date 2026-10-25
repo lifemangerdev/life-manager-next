@@ -24,6 +24,20 @@ export const ym = (d?: string) => (d || '').slice(0, 7);
 export const cm = () => today().slice(0, 7);
 export const todayName = () => DAYS[(new Date().getDay() + 6) % 7];
 
+/*
+ * The first day of the week, from Settings (Monday unless changed); the store calls setWeekStart when it changes.
+ * Day names are always stored as DAYS ('Mon'…'Sun'); only the order shown and where weeks begin follow this.
+ */
+let weekStartJs = 1; // as Date.getDay(): 0 = Sunday … 6 = Saturday
+export const WEEK_STARTS: [string, string][] = [['Mon', 'Monday'], ['Sun', 'Sunday'], ['Sat', 'Saturday']];
+export const setWeekStart = (d?: string) => { weekStartJs = { Sun: 0, Mon: 1, Sat: 6 }[d || 'Mon'] ?? 1; };
+/** A date's place in the week, 0 = the first day. */
+export const weekPos = (d: Date | string) => ((typeof d === 'string' ? new Date(d + 'T12:00') : d).getDay() - weekStartJs + 7) % 7;
+/** The first day of the week a date falls in. */
+export const weekStartOf = (d: string) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - weekPos(x)); return ld(x); };
+/** DAYS in week order, from the first day. */
+export const weekDays = () => { const i = (weekStartJs + 6) % 7; return [...DAYS.slice(i), ...DAYS.slice(0, i)]; };
+
 // Currency comes from Settings; the store calls setCurrency whenever it changes
 let fmt = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
 let curCode = 'INR';

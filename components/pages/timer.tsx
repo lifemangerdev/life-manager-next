@@ -2,7 +2,7 @@
 import { FormEvent, useEffect, useState } from 'react';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { useStore } from '@/lib/store';
-import { fmtDate, fmtTime, ld, today } from '@/lib/util';
+import { fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { Crud, Hint, setFieldValue } from '../Crud';
 import { useUsage } from '@/lib/usage';
@@ -252,7 +252,7 @@ function TimeAnalytics() {
   const [p, setP] = useState<'today' | 'yesterday' | 'week' | 'month' | 'quarter' | 'year' | 'all'>('week');
   const [chart, setChart] = useChartMode('timetracker', 'bar');
   const t = new Date(today() + 'T12:00');
-  const monday = ld(new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7)));
+  const monday = ld(new Date(t.getFullYear(), t.getMonth(), t.getDate() - weekPos(t))); // the week's first day (Settings)
   const yesterday = ld(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1));
   const quarter = ld(new Date(t.getFullYear(), Math.floor(t.getMonth() / 3) * 3, 1));
   const year = `${t.getFullYear()}-01-01`;
@@ -347,7 +347,7 @@ export function AppUsage() {
   const u = useUsage();
   const [p, setP] = useState<'today' | 'week' | 'month' | 'all'>('week');
   const t = new Date(today() + 'T12:00');
-  const monday = ld(new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7)));
+  const monday = ld(new Date(t.getFullYear(), t.getMonth(), t.getDate() - weekPos(t))); // the week's first day (Settings)
   const from = p === 'today' ? today() : p === 'week' ? monday : p === 'month' ? today().slice(0, 8) + '01' : '';
   const days = Object.entries(u).filter(([d]) => !from || d >= from);
   const total = days.reduce((a, [, x]) => a + x.t, 0);

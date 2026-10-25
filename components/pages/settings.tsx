@@ -2,7 +2,7 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { COUNTRY_CODES, CURRENCIES, Field, FONTS, LANGUAGES, THEMES } from '@/lib/config';
 import { attDB, photoDB, useStore } from '@/lib/store';
-import { daysUntilAnnual, today, DATE_FORMATS, fmtDate } from '@/lib/util';
+import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
 import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
 import { InstallButton, useInstall } from '../InstallApp';
@@ -502,7 +502,7 @@ export function Settings() {
         ))}
         <p className="mu" style={{ marginBottom: 0, fontSize: 12 }}>National days and other festivals always show. Changes apply straight away.</p>
       </Card>
-      <Card title="📅 Date & time format">
+      <Card title="📅 Date, time & week">
         <form onSubmit={saveLook}>
           <label>
             📅 Date format
@@ -515,6 +515,12 @@ export function Settings() {
             <select name="tfmt" defaultValue={p.tfmt || '12h'}>
               <option value="12h">12-hour — e.g. 10:30 pm</option>
               <option value="24h">24-hour — e.g. 22:30</option>
+            </select>
+          </label>
+          <label>
+            📆 Start week on
+            <select name="wstart" defaultValue={p.wstart || 'Mon'}>
+              {WEEK_STARTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
             </select>
           </label>
           <label>

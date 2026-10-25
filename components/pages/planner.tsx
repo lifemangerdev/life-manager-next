@@ -5,7 +5,7 @@ import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
 import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
-import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, today, todayName, hijri } from '@/lib/util';
+import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, today, todayName, hijri, weekDays, weekPos, weekStartOf } from '@/lib/util';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection } from '../ui';
 import { AttImg, copyAtt, createdIso, Crud, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
 import { fmtDur, habLink, RUN_KEY, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
@@ -128,7 +128,7 @@ function TodoAnalytics() {
   // Eisenhower matrix of open tasks
   const q = (imp: boolean, urg: boolean) => open.filter((x: any) => !!x.important === imp && !!x.urgent === urg).length;
   // finished per week, last 8 weeks (dated by when the task was last edited, i.e. marked Completed)
-  const monday = (d: string) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return ld(x); };
+  const monday = weekStartOf; // weeks start on the day chosen in Settings
   const weeks = Array.from({ length: 8 }, (_, i) => { const d = new Date(monday(t) + 'T12:00'); d.setDate(d.getDate() - 7 * (7 - i)); return ld(d); });
   const doneAt = (x: any) => String(x.edited || x.created || '').slice(0, 10);
   const perWeek = weeks.map((w, i) => done.filter((x: any) => { const d = doneAt(x); return d && monday(d) === w; }).length);
@@ -381,7 +381,7 @@ export function Habits() {
   };
   const [from, to] =
     view === 'day' ? [sel, sel]
-    : view === 'week' ? [at(y, m, s.getDate() - ((s.getDay() + 6) % 7)), at(y, m, s.getDate() - ((s.getDay() + 6) % 7) + 6)]
+    : view === 'week' ? [at(y, m, s.getDate() - weekPos(s)), at(y, m, s.getDate() - weekPos(s) + 6)]
     : view === 'month' ? [at(y, m, 1), at(y, m + 1, 0)]
     : view === 'quarter' ? [at(y, q * 3, 1), at(y, q * 3 + 3, 0)]
     : [at(y, 0, 1), at(y, 11, 31)];
@@ -513,8 +513,8 @@ export function Habits() {
       </div>
     );
   } else {
-    // quarter / year: a heat map per habit — one square per day, weeks as columns (Mon at the top)
-    const lead = (new Date(from + 'T12:00').getDay() + 6) % 7;
+    // quarter / year: a heat map per habit — one square per day, weeks as columns (the week's first day at the top)
+    const lead = weekPos(from);
     const monthStarts = dates.map((d, i) => ({ d, col: Math.floor((i + lead) / 7) })).filter((x) => x.d.endsWith('-01'));
     body = (
       <div className="hheat">
@@ -682,7 +682,7 @@ export function Calendar() {
     else if (view === 'quarter') setSel(iso(y, q * 3 + 3 * n, 1));
     else setSel(iso(y, m + n, 1));
   };
-  const monday = new Date(y, m, s.getDate() - ((s.getDay() + 6) % 7));
+  const monday = new Date(y, m, s.getDate() - weekPos(s)); // the week's first day (Settings › Start week on)
   const week = Array.from({ length: 7 }, (_, i) => iso(monday.getFullYear(), monday.getMonth(), monday.getDate() + i));
   const title =
     view === 'year' ? String(y) : view === 'quarter' ? `Q${q + 1} ${y}` : view === 'week' ? `${fmtDate(week[0])} – ${fmtDate(week[6])}` : `${MONTH_NAMES[m]} ${y}`;
@@ -720,10 +720,10 @@ export function Calendar() {
   );
 
   const monthGrid = (yy: number, mm: number, mini: boolean) => {
-    const off = (new Date(yy, mm, 1).getDay() + 6) % 7, dim = new Date(yy, mm + 1, 0).getDate();
+    const off = weekPos(new Date(yy, mm, 1)), dim = new Date(yy, mm + 1, 0).getDate();
     return (
       <div className={mini ? 'cal mini' : 'cal'}>
-        {DAYS.map((d) => <div key={d} className="h">{mini ? d[0] : d}</div>)}
+        {weekDays().map((d) => <div key={d} className="h">{mini ? d[0] : d}</div>)}
         {[...Array(off)].map((_, i) => <div key={'o' + i} />)}
         {[...Array(dim)].map((_, i) => {
           const ds = iso(yy, mm, i + 1), it = items(ds);
@@ -770,7 +770,7 @@ export function Calendar() {
               const it = items(ds);
               return (
                 <div key={ds} className={`wkd ${ds === today() ? 't' : ''} ${ds === sel ? 's' : ''}`} onClick={() => setSel(ds)}>
-                  <div className="wkh"><span className="mu">{DAYS[i]}</span> <b>{fmtDate(ds)}</b>{showHijri ? <div className="mu" style={{ fontSize: 11 }}>☪ {hijri(ds)}</div> : null}</div>
+                  <div className="wkh"><span className="mu">{weekDays()[i]}</span> <b>{fmtDate(ds)}</b>{showHijri ? <div className="mu" style={{ fontSize: 11 }}>☪ {hijri(ds)}</div> : null}</div>
                   {it.length ? it.map((x, j) => <Chip key={j} x={x} />) : <span className="mu" style={{ fontSize: 12 }}>—</span>}
                 </div>
               );

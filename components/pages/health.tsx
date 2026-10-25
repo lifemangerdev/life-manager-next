@@ -2,7 +2,7 @@
 import { FormEvent, useContext, useState } from 'react';
 import { NavCtx } from './home';
 import { photoDB, shrinkImage, usePhotos, useStore } from '@/lib/store';
-import { fmtDate, ld, sumOf, today, todayName } from '@/lib/util';
+import { fmtDate, ld, sumOf, today, todayName, weekStartOf } from '@/lib/util';
 import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
 import { Crud } from '../Crud';
 import { fmtDur, minsOf } from './timer';
@@ -119,8 +119,8 @@ export function Workout() {
 const whtrLabel = (v: number) => (v < 0.4 ? ['Very low', 'high'] : v < 0.5 ? ['Healthy', 'ok'] : v < 0.6 ? ['Increased risk', 'high'] : ['High risk', 'low']);
 const bmiLabel = (v: number) => (v < 18.5 ? 'Underweight' : v < 25 ? 'Healthy range' : v < 30 ? 'Overweight' : 'Obese');
 const newest = (rows: any[]) => rows.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
-/** Monday of the week a date falls in. */
-const weekOf = (d: string) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return ld(x); };
+/** The first day (Settings › Start week on) of the week a date falls in. */
+const weekOf = weekStartOf;
 
 /** Latest height and weight, and BMI from them (used by the Overview card too). */
 export function useBody() {
@@ -216,7 +216,7 @@ function ProgressPhotos() {
     setBusy(wk + pose);
     try {
       const s = await shrinkImage(file);
-      // a photo for a past week is dated that week's Monday; this week's, today
+      // a photo for a past week is dated that week's first day; this week's, today
       const date = wk === thisWeek ? t : wk;
       const old = at(wk, pose);
       await photoDB.put({ id: Date.now(), album: PROGRESS_ALBUM, date, pose, caption: `${label} · week of ${fmtDate(wk)}`, tags: ['progress', pose], data: s.data, th: s.th });

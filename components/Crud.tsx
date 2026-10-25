@@ -1,7 +1,7 @@
 'use client';
 import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
 import { C, COUNTRY_CODES, Field } from '@/lib/config';
-import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today } from '@/lib/util';
+import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays } from '@/lib/util';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { isMapsLink, parseMapsLink } from '@/lib/geo';
 import { appLang, t } from '@/lib/i18n';
@@ -99,7 +99,8 @@ function UnsureInput({ f, t, def, startUnsure }: { f: Field; t: string; def: str
 
 /** Tick-boxes for a 'multi' field (e.g. days of the week), with "Select all" in front. */
 function MultiCheck({ f, initial }: { f: Field; initial: string[] }) {
-  const opts = f.o as string[];
+  // weekday pickers list the days from the week's first day (Settings)
+  const opts = f.o === DAYS ? weekDays() : (f.o as string[]);
   const [sel, setSel] = useState<string[]>(initial.filter((o) => opts.includes(o)));
   const all = sel.length === opts.length, some = sel.length > 0 && !all;
   return (
@@ -1229,7 +1230,7 @@ export function Crud({
     // your dragged order first (rows never dragged go after, in the usual order)
     if (reorderable && (a.ord != null || b.ord != null)) { const d = (a.ord ?? 1e9) - (b.ord ?? 1e9); if (d) return d; }
     let x: any = a[c.sort || ''] ?? '', y: any = b[c.sort || ''] ?? '';
-    if (c.sort === 'day') { x = DAYS.indexOf(x); y = DAYS.indexOf(y); }
+    if (c.sort === 'day') { x = weekDays().indexOf(x); y = weekDays().indexOf(y); }
     if (!c.sort) return b.id - a.id;
     const cmp = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
     return (c.asc ? cmp : -cmp) || b.id - a.id;

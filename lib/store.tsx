@@ -1,6 +1,6 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
-import { setCurrency, setDateFormat, today } from './util';
+import { setCurrency, setDateFormat, setWeekStart, today } from './util';
 import { setLang } from './i18n';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
 import { emailPhone, phoneEmail, supabase, supabaseConfigured } from './supabase';
@@ -260,6 +260,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   setCurrency(S.prof && S.prof.cur);
   setLang(S.prof && S.prof.appLang);
   setDateFormat(S.prof && S.prof.dfmt, S.prof && S.prof.tfmt);
+  setWeekStart(S.prof && S.prof.wstart);
   const list = (k: string) => S[k] || [];
   return (
     <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, logout, saveError, loginPhone, add, del, patch, setKey, replaceAll, list }}>
