@@ -39,6 +39,8 @@ const readDataUrl = (file: File) =>
   });
 
 /** Open a stored attachment in a new tab (browsers block opening data: URLs directly). */
+let ignorePopUntil = 0;
+
 /** "@asha", "asha/" or "https://www.instagram.com/asha?igsh=…" → "asha". */
 const toHandle = (f: Field, v: string) => {
   const m = v.trim().match(f.link!.from);
@@ -565,6 +567,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   // editing a row saved as "not sure" opens with the box ticked
   if (f.unsure) return <UnsureInput f={f} t={t} def={String(def)} startUnsure={!!defaults && f.n in defaults && defaults[f.n] === ''} />;
   if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" />;
+  if (f.n === 'notes') return <NotesInput name={f.n} def={String(def)} ph={f.ph} />;
   return (
     <input
       name={f.n}
@@ -577,6 +580,27 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
       title={f.ph}
       placeholder={f.ph}
       style={f.up ? { textTransform: 'uppercase' } : undefined}
+    />
+  );
+}
+
+/** Notes: grows as you type; Enter saves the form like any other box, Shift + Enter starts a new line. */
+function NotesInput({ name, def, ph }: { name: string; def: string; ph?: string }) {
+  const grow = (el: HTMLTextAreaElement) => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; };
+  return (
+    <textarea
+      name={name}
+      defaultValue={def}
+      placeholder={ph || 'Shift + Enter for a new line'}
+      rows={1}
+      className="notes-in"
+      ref={(el) => { if (el) grow(el); }}
+      onInput={(e) => grow(e.currentTarget)}
+      onKeyDown={(e) => {
+        if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
+        e.preventDefault();
+        e.currentTarget.form?.requestSubmit();
+      }}
     />
   );
 }
@@ -925,6 +949,26 @@ export function Crud({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   });
+  // reloading or closing the tab also asks, and the phone's Back button asks instead of leaving
+  const formOpen = !!(edit || adding);
+  useEffect(() => {
+    if (!formOpen) return;
+    const warn = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', warn);
+    if (!history.state?.lmForm) history.pushState({ ...history.state, lmForm: 1 }, '');
+    const back = () => {
+      if (Date.now() < ignorePopUntil) return;
+      history.pushState({ ...history.state, lmForm: 1 }, '');
+      setAskExit(true);
+    };
+    window.addEventListener('popstate', back);
+    return () => {
+      window.removeEventListener('beforeunload', warn);
+      window.removeEventListener('popstate', back);
+      // drop the history entry added for Back (its popstate isn't a Back press)
+      if (history.state?.lmForm) { ignorePopUntil = Date.now() + 500; history.back(); }
+    };
+  }, [formOpen]);
   const remove = (r: any) => {
     if (edit?.id === r.id) setEdit(null);
     // a deleted row's children move up to its own parent (or the top level)
@@ -1077,7 +1121,7 @@ export function Crud({
         {extrasAfter(undefined).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
       </dl>
       {c.f.some((f) => f.mini) ? <div className="minis">{c.f.filter((f) => f.mini).map((f) => <Cell key={f.n} f={f} r={r} onSet={(v) => flip(r, f, v)} />)}</div> : null}
-      {r.notes ? <p style={{ margin: 0, fontSize: 13 }}>{r.notes}</p> : null}
+      {r.notes ? <p style={{ margin: 0, fontSize: 13, whiteSpace: 'pre-line' }}>{r.notes}</p> : null}
     </>
   );
   const [flt, setFlt] = useState<Record<string, string>>({});
@@ -1336,7 +1380,7 @@ export function Crud({
                     .map((f) => (
                       <span key={f.n} className="line-m" title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></>}</span>
                     ))}
-                  {r.notes ? <span className="line-n">{r.notes}</span> : null}
+                  {r.notes ? <span className="line-n" style={{ whiteSpace: 'pre-line' }}>{r.notes}</span> : null}
                 </div>
                 <span className="ract">
                   {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => duplicate(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
@@ -1402,7 +1446,7 @@ export function Crud({
                   ) : null}
                   {c.f.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF)).map((f, fi) => (
                     // the name column has room to wrap (and the sub-item arrow beside it); long text wraps; short values stay on one line
-                    <td key={f.n} className={fi === 0 ? 'tname' : f.n === 'notes' || f.wide || f.t === 'tags' || f.t === 'chips' || f.t === 'multi' ? 'twrap' : undefined} style={fi === 0 && ind(r) ? { paddingLeft: 10 + ind(r) * 24 } : undefined}>
+                    <td key={f.n} className={fi === 0 ? 'tname' : f.n === 'notes' ? 'twrap tnotes' : f.wide || f.t === 'tags' || f.t === 'chips' || f.t === 'multi' ? 'twrap' : undefined} style={fi === 0 && ind(r) ? { paddingLeft: 10 + ind(r) * 24 } : undefined}>
                       <span className={fi === 0 ? 'tname-in' : undefined}>
                         {fi === 0 && ind(r) ? <span className="subarrow" aria-hidden="true">↳</span> : null}
                         {photoInTitle && f === titleF && photoF ? (
