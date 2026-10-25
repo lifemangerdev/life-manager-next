@@ -1,14 +1,14 @@
 'use client';
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { COUNTRY_CODES, CURRENCIES, Field, FONTS, LANGUAGES, THEMES } from '@/lib/config';
-import { attDB, photoDB, useStore } from '@/lib/store';
+import { backupDB, useStore } from '@/lib/store';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
 import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
 import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
 import { PROD_CATS_KEY } from '@/lib/categories';
-import { readUsage, writeUsage } from '@/lib/usage';
+import { applyBackup, BAK_FREQS, BAK_KEEP, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, takeBackup } from '@/lib/backup';
 import { WeatherLocation } from '../Weather';
 import { APP_LANGS } from '@/lib/i18n';
 
@@ -335,6 +335,101 @@ export function Profile() {
   );
 }
 
+/* ---------- Backups ---------- */
+
+/** Settings › Backups: how often a backup is saved to your account, how many are kept, and the saved ones. */
+function Backups({ onNote }: { onNote: (s: string) => void }) {
+  const { S, setKey, replaceAll } = useStore();
+  const b = bakSettings(S);
+  const [saved, setSaved] = useState<Awaited<ReturnType<typeof backupDB.list>> | null>(null);
+  const [busy, setBusy] = useState('');
+  const [ask, setAsk] = useState<{ id: string; at: string } | null>(null);
+  const load = () => backupDB.list().then(setSaved).catch(() => setSaved([]));
+  useEffect(() => { load(); }, [b.last]); // eslint-disable-line react-hooks/exhaustive-deps
+  const set = (ch: Partial<typeof b>) => setKey(BAK_KEY, { ...b, ...ch });
+  const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit' });
+  const now = async () => {
+    setBusy('Backing up…');
+    try { const at = await takeBackup(S, b, false); set({ last: at, err: '' }); onNote('Backup saved ✓'); }
+    catch (e) { console.error(e); onNote(b.photos ? 'Backup failed. With photos included it may be too large: try without photos.' : 'Backup failed. Check your internet connection.'); }
+    setBusy(''); load();
+  };
+  const download = async (id: string, at: string) => {
+    setBusy('Downloading…');
+    try { const x = await backupDB.get(id); if (x) downloadBackup(x.data, `life-manager-backup-${at.slice(0, 16).replace('T', '-').replace(':', '')}.json`); }
+    catch { onNote('Could not download that backup.'); }
+    setBusy('');
+  };
+  const restore = async (id: string) => {
+    setAsk(null); setBusy('Restoring…');
+    try { const x = await backupDB.get(id); await applyBackup(x?.data, replaceAll, S[BAK_KEY]); onNote(`Restored the backup from ${when(x.at)} ✓`); }
+    catch { onNote('Could not restore that backup.'); }
+    setBusy('');
+  };
+  const remove = async (id: string) => { try { await backupDB.remove(id); } catch {} load(); };
+  const next = b.freq === 'off' ? '' : !b.last ? 'within the hour' : when(new Date(new Date(b.last).getTime() + { daily: 1, weekly: 7, monthly: 30 }[b.freq] * 864e5).toISOString());
+  return (
+    <Card title="🗄️ Backups">
+      <p className="mu" style={{ marginTop: 0 }}>
+        A copy of all your data is saved in your account on a schedule, so you can go back to it if something is deleted or changed by mistake.
+        Backups are taken while the app is open.
+      </p>
+      <form onSubmit={(e) => e.preventDefault()} style={{ alignItems: 'flex-end' }}>
+        <label>
+          🔁 Back up automatically
+          <select value={b.freq} onChange={(e) => set({ freq: e.target.value as any })}>{BAK_FREQS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
+        </label>
+        <label>
+          🗂️ Keep the last
+          <select value={b.keep} onChange={(e) => set({ keep: +e.target.value })}>{BAK_KEEP.map((n) => <option key={n} value={n}>{n} backups</option>)}</select>
+        </label>
+        <label className="fcheck"><input type="checkbox" checked={b.photos} onChange={(e) => set({ photos: e.target.checked })} /><span>🖼️ Include photos and files (much larger)</span></label>
+        <label className="fcheck"><input type="checkbox" checked={b.dl} onChange={(e) => set({ dl: e.target.checked })} /><span>⬇ Also download a copy to this device</span></label>
+      </form>
+      <p className="mu" style={{ fontSize: 13 }}>
+        {b.last ? <>Last backup: <b style={{ color: 'var(--tx)' }}>{when(b.last)}</b>. </> : 'No backup yet. '}
+        {next ? <>Next: {next}.</> : 'Automatic backups are off.'}
+        {b.err ? <span style={{ color: 'var(--rd)', display: 'block' }}>⚠️ {b.err}</span> : null}
+      </p>
+      <button type="button" className="btn" disabled={!!busy} onClick={now}>{busy === 'Backing up…' ? busy : '🗄️ Back up now'}</button>
+      {busy && busy !== 'Backing up…' ? <span className="mu" style={{ marginLeft: 10 }}>{busy}</span> : null}
+      {saved && saved.length ? (
+        <div className="tw" style={{ marginTop: 12 }}>
+          <table>
+            <thead><tr><th>Saved</th><th>Size</th><th>Contents</th><th /></tr></thead>
+            <tbody>
+              {saved.map((x) => (
+                <tr key={x.id}>
+                  <td>{when(x.at)} <span className="mu" style={{ fontSize: 12 }}>{x.auto ? '· automatic' : '· by you'}</span></td>
+                  <td>{fmtSize(x.size)}</td>
+                  <td>{x.photos ? '📄 Data + 🖼️ photos' : '📄 Data'}</td>
+                  <td style={{ whiteSpace: 'nowrap', textAlign: 'right' }}>
+                    <button type="button" className="fclear" disabled={!!busy} onClick={() => download(x.id, x.at)}>⬇ Download</button>{' '}
+                    <button type="button" className="fclear" disabled={!!busy} onClick={() => setAsk(x)}>↩ Restore</button>{' '}
+                    <button type="button" className="x" disabled={!!busy} title="Delete this backup" aria-label="Delete this backup" onClick={() => remove(x.id)}>✕</button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : saved ? <p className="mu" style={{ marginBottom: 0 }}>No saved backups yet.</p> : null}
+      {ask ? (
+        <div className="modal-bg" onClick={() => setAsk(null)}>
+          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="rs-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="rs-title">Restore this backup?</h3>
+            <p>Everything in the app goes back to how it was on <b>{when(ask.at)}</b>. Changes made since then will be lost, so you may want to <b>Back up now</b> first.</p>
+            <div className="modal-act">
+              <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setAsk(null)}>Cancel</button>
+              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => restore(ask.id)}>Restore</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </Card>
+  );
+}
+
 /* ---------- Settings ---------- */
 
 export function Settings() {
@@ -350,15 +445,9 @@ export function Settings() {
   };
 
   const exportData = async () => {
-    let photos: any[] = [], atts: any[] = [];
-    try { photos = await photoDB.all(); } catch {}
-    try { atts = await attDB.all(); } catch {}
-    const blob = new Blob([JSON.stringify({ ...S, __photos: photos, __att: atts, __usage: readUsage() }, null, 2)], { type: 'application/json' });
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
-    a.download = `life-manager-backup-${today()}.json`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+    let o: any;
+    try { o = await buildBackup(S, true); } catch { o = await buildBackup(S, false); }
+    downloadBackup(o);
     setNote('Backup downloaded ✓');
   };
 
@@ -366,24 +455,7 @@ export function Settings() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
-      const o = JSON.parse(await file.text());
-      if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('bad');
-      const photos = Array.isArray(o.__photos) ? o.__photos.filter((x: any) => x && x.id && (String(x.data).startsWith('data:image/') || /^https?:\/\//.test(String(x.url)))) : null;
-      const atts = Array.isArray(o.__att) ? o.__att.filter((x: any) => x && x.id && /^data:(image\/|application\/pdf)/.test(String(x.data))) : null;
-      delete o.__photos;
-      delete o.__att;
-      const usage = o.__usage && typeof o.__usage === 'object' && !Array.isArray(o.__usage) ? o.__usage : null;
-      delete o.__usage;
-      if (usage) writeUsage(usage);
-      replaceAll(o);
-      if (photos) {
-        await photoDB.clear();
-        for (const x of photos) await photoDB.put(x);
-      }
-      if (atts) {
-        await attDB.clear();
-        for (const x of atts) await attDB.put(x);
-      }
+      await applyBackup(JSON.parse(await file.text()), replaceAll, S[BAK_KEY]);
       setNote(`Data imported ✓ (${file.name})`);
     } catch {
       setNote('Import failed: not a valid backup file.');
@@ -559,6 +631,7 @@ export function Settings() {
         </form>
         <p className="mu" style={{ marginBottom: 0 }}>Changes the symbol and formatting of every amount in the app. Amounts are not converted.</p>
       </Card>
+      <Backups onNote={setNote} />
       <Card title="Data">
         <p className="mu" style={{ marginTop: 0 }}>
           Your data is saved to your account. Export a backup, or import one to replace what’s there. Backups from the earlier single-page

@@ -10,6 +10,7 @@ import { Reminders } from './Reminders';
 import { PageCover } from './PageCover';
 import { Logo } from './Logo';
 import { InstallButton } from './InstallApp';
+import { AutoBackup } from './AutoBackup';
 import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest } from './pages/finance';
 import { Diet, PhysicalLogger, Workout } from './pages/health';
 import { Business, Freelance, Jobs } from './pages/work';
@@ -274,6 +275,7 @@ function AppShell() {
     <NavCtx.Provider value={go}>
       <JournalDailyScheduler />
       <ProductivityAlbumBackfill />
+      <AutoBackup />
       <Reminders />
       <header className="mbar">
         <button type="button" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>☰</button>

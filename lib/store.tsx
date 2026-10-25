@@ -273,7 +273,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
 const PAGE = 500;
 
-function files(store: 'p' | 'att') {
+function files(store: 'p' | 'att' | 'bak') {
   return {
     all: async () => {
       const out: any[] = [];
@@ -314,6 +314,17 @@ export const photoDB = files('p');
 
 /** Attachments: { id, name, type, data (data URL) }. Rows keep only { id, name, type }. */
 export const attDB = files('att');
+
+/** Backups (Settings › Backups): { id, at, size, photos, data } where data is an export file's contents. */
+export const backupDB = {
+  ...files('bak'),
+  /** newest first, without their (large) contents */
+  list: async (): Promise<{ id: string; at: string; size: number; photos: boolean; auto: boolean }[]> => {
+    const { data, error } = await supabase.from('user_files').select('id, at:value->>at, size:value->size, photos:value->photos, auto:value->auto').eq('store', 'bak');
+    if (error) throw error;
+    return (data as any[]).map((r) => ({ id: r.id, at: r.at, size: +r.size || 0, photos: !!r.photos, auto: !!r.auto })).sort((a, b) => b.at.localeCompare(a.at));
+  },
+};
 
 /* ---------- One-time move of data saved in this browser by earlier versions ---------- */
 
