@@ -52,11 +52,20 @@ export const BugReports = () => (
 
 /* ---------- Profile ---------- */
 
+// each takes a profile link or just the username (with or without @), which becomes the link to that profile
 const SOCIALS = [
-  { k: 'ig', t: 'Instagram', i: '📸', p: '(https?://)?(www\\.)?instagram\\.com/.+', ph: 'instagram.com/username' },
-  { k: 'li', t: 'LinkedIn', i: '💼', p: '(https?://)?([a-z]{2,3}\\.)?linkedin\\.com/.+', ph: 'linkedin.com/in/username' },
-  { k: 'x', t: 'X', i: '𝕏', p: '(https?://)?(www\\.)?(x|twitter)\\.com/.+', ph: 'x.com/username' },
+  { k: 'ig', t: 'Instagram', i: '📸', p: '(https?://)?(www\\.)?instagram\\.com/.+', tpl: 'https://www.instagram.com/', ph: 'Username or instagram.com/username' },
+  { k: 'li', t: 'LinkedIn', i: '💼', p: '(https?://)?([a-z]{2,3}\\.)?linkedin\\.com/.+', tpl: 'https://www.linkedin.com/in/', ph: 'Username or linkedin.com/in/username' },
+  { k: 'x', t: 'X', i: '𝕏', p: '(https?://)?(www\\.)?(x|twitter)\\.com/.+', tpl: 'https://x.com/', ph: 'Username or x.com/username' },
 ];
+const HANDLE = '@?[A-Za-z0-9._-]+';
+/** "@asha" → "https://www.instagram.com/asha"; a link stays a link (https:// added if missing). */
+const socialUrl = (s: (typeof SOCIALS)[number], v: string) => {
+  const x = v.trim();
+  if (!x) return '';
+  if (new RegExp(`^(${HANDLE})$`).test(x)) return s.tpl + x.replace(/^@+/, '');
+  return /^https?:\/\//i.test(x) ? x : 'https://' + x;
+};
 
 const CITY_F: Field = { n: 'bcity', l: 'Born in (city)', t: 'combo', opt: true, from: [] };
 const STATE_F: Field = { n: 'bstate', l: 'Born in (state)', t: 'combo', opt: true, o: INDIAN_STATES, from: [], ph: 'Search or type a state' };
@@ -149,12 +158,12 @@ function PhoneInput({ cc, phone }: { cc: string; phone: string }) {
 /** A social profile link field with a copy button for whatever link is in it. */
 function SocialInput({ s, initial }: { s: (typeof SOCIALS)[number]; initial: string }) {
   const [v, setV] = useState(initial);
-  const full = v.trim() && !/^https?:\/\//i.test(v.trim()) ? 'https://' + v.trim() : v.trim();
+  const full = socialUrl(s, v);
   return (
     <label>
       {s.i} {s.t} <span className="field-mark optional">(optional)</span>
       <span className="inwrap">
-        <input name={s.k} inputMode="url" autoCapitalize="off" spellCheck={false} value={v} onChange={(e) => setV(e.target.value)} placeholder={s.ph} pattern={s.p} title={`A ${s.t} profile link, e.g. ${s.ph}`} />
+        <input name={s.k} inputMode="url" autoCapitalize="off" spellCheck={false} value={v} onChange={(e) => setV(e.target.value)} placeholder={s.ph} pattern={`${HANDLE}|${s.p}`} title={`Your ${s.t} username, or a link to your ${s.t} profile`} />
         {full ? <CopyBtn text={full} label={`Copy ${s.t} link`} /> : null}
       </span>
     </label>
@@ -213,7 +222,7 @@ export function Profile() {
     const profs = fd.getAll('lprof').map(String);
     v.langs = fd.getAll('lang').map((l, i) => ({ lang: String(l).trim(), prof: profs[i] || 'Intermediate' })).filter((x) => x.lang);
     delete v.lang; delete v.lprof;
-    SOCIALS.forEach(({ k }) => v[k] && !/^https?:\/\//i.test(v[k]) && (v[k] = 'https://' + v[k]));
+    SOCIALS.forEach((x) => { if (v[x.k]) v[x.k] = socialUrl(x, v[x.k]); });
     setKey('me', { ...m, ...v });
     setNote('Profile saved ✓');
     setTimeout(() => setNote(''), 3000);
