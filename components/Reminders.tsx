@@ -3,7 +3,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { fmtTime, ld } from '@/lib/util';
 import { NavCtx } from './pages/home';
-import { occursOn } from './pages/planner';
+import { habArchived, occursOn } from './pages/planner';
 
 const LEAD = 2; // minutes before the start time
 const FIRED_KEY = 'lifemgr-reminded';
@@ -96,6 +96,7 @@ export function Reminders() {
       ([['sch', 'title', 'sched', 'week'], ['hab', 'name', 'habits', 'x']] as const).forEach(([k, nf, tab, sub]) =>
         listRef.current(k).forEach((x: any) => {
           if (!x.from || !x[nf] || !occursOn(x, day)) return;
+          if (k === 'hab' && habArchived(x, listRef.current('hab'))) return; // paused
           const [h, m] = String(x.from).split(':').map(Number);
           const until = h * 60 + m - nowM;
           if (until < 0 || until > LEAD) return;

@@ -7,7 +7,7 @@ import { useBody } from './health';
 import { Weather } from '../Weather';
 import { usePhotos, useStore } from '@/lib/store';
 import { cm, daysUntilAnnual, ld, money, sumOf, today, todayName, ym, fmtDate, fmtTime } from '@/lib/util';
-import { hDone, hStreak, dayItems, openJournalEntry } from './planner';
+import { activeHabits, hDone, hStreak, dayItems, openJournalEntry } from './planner';
 
 export const NavCtx = createContext<(tab: string, sub: string) => void>(() => {});
 
@@ -216,8 +216,8 @@ export function Home() {
         }),
       ]} />
       <HomeCard go="habits:x" icon="🔁" title="Habits" rows={[
-        ['Done today', `${list('hab').filter((h: any) => hDone(h, t)).length} / ${list('hab').length}`],
-        ['Best current streak', `${Math.max(0, ...list('hab').map(hStreak))} days`],
+        ['Done today', `${activeHabits(list('hab')).filter((h: any) => hDone(h, t)).length} / ${activeHabits(list('hab')).length}`],
+        ['Best current streak', `${Math.max(0, ...activeHabits(list('hab')).map(hStreak))} days`],
       ]} />
       <HomeCard go="cal:x" icon="📅" title="Calendar" rows={evs.length ? evs.map((e: any) => [fmtDate(e.date) + (e.time ? ' ' + fmtTime(e.time) : ''), e.title] as [string, ReactNode]) : [['Upcoming', 'Nothing scheduled']]} />
       <HomeCard go="rel:contacts" icon="👥" title="Relationships" rows={relDays.length ? relDays : [['Today & tomorrow', 'Nothing special']]} />

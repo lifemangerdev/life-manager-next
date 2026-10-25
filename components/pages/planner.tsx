@@ -321,11 +321,23 @@ type HabView = 'day' | 'week' | 'month' | 'quarter' | 'year';
 const HAB_VIEWS: HabView[] = ['day', 'week', 'month', 'quarter', 'year'];
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
+/** Archived habits are paused: off the tracker, Overview, reminders and contacts, history kept. Sub-habits follow their parent. */
+export const habArchived = (h: any, all: any[]) => {
+  for (let x = h, n = 0; x && n < 20; n++) {
+    if (x.arch) return true;
+    x = x.parent ? all.find((y: any) => String(y.id) === String(x.parent)) : null;
+  }
+  return false;
+};
+export const activeHabits = (all: any[]) => all.filter((h: any) => !habArchived(h, all));
+
 export function Habits() {
   const { list, patch } = useStore();
   const link = useSchHabLink();
-  // habits in parent → sub-habit order, with each one's depth for indenting
-  const all = list('hab');
+  // active habits in parent → sub-habit order, with each one's depth for indenting
+  const every = list('hab');
+  const all = activeHabits(every);
+  const archivedN = every.length - all.length;
   const hDepth = new Map<any, number>();
   const hs = (() => {
     const ids = new Set(all.map((h: any) => String(h.id)));
@@ -340,8 +352,9 @@ export function Habits() {
   })();
   const t = today();
 
-  // the tracker and the list of habits are two tabs of this page
+  // the tracker and the list of habits are two tabs of this page; the list shows active or archived habits
   const [htab, setHtab] = useState<'track' | 'manage'>('track');
+  const [showArch, setShowArch] = useState(false);
   // view (remembered, like the calendar's) and the selected day it's built around
   const [view, setViewState] = useState<HabView>('week');
   useEffect(() => {
@@ -411,6 +424,7 @@ export function Habits() {
   const habApi = useRef<{ edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const acts = (h: any) => (
     <span className="hacts">
+      <button type="button" className="x" title={`Archive “${h.name}” (pause it; its history is kept)`} aria-label={`Archive ${h.name}`} onClick={() => patch('hab', h.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
       <button type="button" className="x" title={`Edit “${h.name}”`} aria-label={`Edit ${h.name}`} onClick={() => habApi.current?.edit(h)}>✏️</button>
       <button type="button" className="x" title={`Delete “${h.name}”`} aria-label={`Delete ${h.name}`} onClick={() => habApi.current?.remove(h)}>✕</button>
     </span>
@@ -536,7 +550,7 @@ export function Habits() {
         <>
           <div className="sub" role="tablist" aria-label="Habits">
             <button role="tab" aria-selected={htab === 'track'} className={htab === 'track' ? 'on' : ''} onClick={() => setHtab('track')}>📈 Habit tracker</button>
-            <button role="tab" aria-selected={htab === 'manage'} className={htab === 'manage' ? 'on' : ''} onClick={() => setHtab('manage')}>🎯 Manage habits ({all.length})</button>
+            <button role="tab" aria-selected={htab === 'manage'} className={htab === 'manage' ? 'on' : ''} onClick={() => setHtab('manage')}>🎯 Manage habits ({every.length})</button>
           </div>
           {htab === 'track' ? <>
           <div className="cn">
@@ -551,12 +565,19 @@ export function Habits() {
             </div>
           </div>
           {body}
-          </> : <Hint>Tick “Also in schedule?” to add a habit to your Current schedule too. Its photo, repeat, days, start date, start / end time and category stay the same in both places.</Hint>}
+          </> : <>
+          <div className="sub" role="tablist" aria-label="Active or archived habits">
+            <button role="tab" aria-selected={!showArch} className={!showArch ? 'on' : ''} onClick={() => setShowArch(false)}>✅ Active ({all.length})</button>
+            <button role="tab" aria-selected={showArch} className={showArch ? 'on' : ''} onClick={() => setShowArch(true)}>🗄️ Archived ({archivedN})</button>
+          </div>
+          <Hint>{showArch
+            ? 'Archived habits are paused: they’re off the tracker, Overview and reminders, and their ticks and streaks are kept. Restore one to track it again.'
+            : 'Tick “Also in schedule?” to add a habit to your Current schedule too. Its photo, repeat, days, start date, start / end time and category stay the same in both places. Archive a habit to pause it without losing its history.'}</Hint>
+          </>}
           {/* always mounted: on the tracker tab only its pop-ups show, so the tracker's ✏️ / ✕ still open them */}
           <div className={htab === 'track' ? 'only-modals' : undefined}>
           <Crud
             k="hab"
-            empty="No habits yet."
             editable
             confirmDelete="habit"
             defaults={{ rec: 'Daily' }}
@@ -566,7 +587,14 @@ export function Habits() {
             controller={(api) => (habApi.current = api)}
             parentField="parent"
             childLabel="sub-habit"
-            tableHide={['tod', 'photo']}
+            tableHide={['tod', 'photo', 'arch']}
+            filter={(r) => habArchived(r, every) === showArch}
+            empty={showArch ? 'No archived habits.' : 'No habits yet.'}
+            extra={[{ l: '', cell: (r) => (
+              r.arch ? <button type="button" className="fclear" onClick={() => patch('hab', r.id, { arch: false, edited: new Date().toISOString() })}>♻️ Restore</button>
+              : habArchived(r, every) ? <span className="mu" title="Its main habit is archived">🗄️ with its main habit</span>
+              : <button type="button" className="fclear" onClick={() => patch('hab', r.id, { arch: true, edited: new Date().toISOString() })}>🗄️ Archive</button>
+            ) }]}
           />
           </div>
         </>

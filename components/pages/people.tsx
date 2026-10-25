@@ -7,6 +7,7 @@ import { Card, ChartModeToggle, Empty, InfoTip, Pie, Stat, Stats, Tabbed, useCha
 import { AttImg, Crud, Hint, isUrl } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { fmtDur, timeWith, TimeSpent, totalMins } from './timer';
+import { activeHabits } from './planner';
 
 const titleCase = (s: string) => s.trim().toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase());
 
@@ -47,7 +48,7 @@ function MonthCols({ title, months, unit }: { title: string; months: number[]; u
 function Delegated({ contact }: { contact: any }) {
   const { list } = useStore();
   const mine = (r: any) => String(r.deleg) === String(contact.id);
-  const tasks = list('todo').filter(mine), habits = list('hab').filter(mine);
+  const tasks = list('todo').filter(mine), habits = activeHabits(list('hab')).filter(mine);
   const open = tasks.filter((x: any) => x.status !== 'Completed');
   return (
     <>
