@@ -310,12 +310,12 @@ function useSchHabLink() {
   return { fromSch, fromHab, schGone, habGone };
 }
 
-/** Current-schedule activities and habits linked to an ideal activity follow its category and photo; deleting it unlinks them. */
+/** Current-schedule activities and habits linked to an ideal activity follow its category and photo (activities its name too); deleting it unlinks them. */
 function useIdealLink() {
   const { list, patch } = useStore();
   const linked = (id: number) => (['sch', 'hab'] as const).flatMap((k) => list(k).filter((r: any) => String(r.ideal) === String(id)).map((r: any) => [k, r] as const));
   const idealEdited = async (r: any) => {
-    for (const [k, x] of linked(r.id)) patch(k, x.id, { cat: r.cat ?? '', photo: await copyAtt(r.photo, `${k}-${x.id}-photo`, x.photo), edited: new Date().toISOString() });
+    for (const [k, x] of linked(r.id)) patch(k, x.id, { ...(k === 'sch' ? { title: r.title } : {}), cat: r.cat ?? '', photo: await copyAtt(r.photo, `${k}-${x.id}-photo`, x.photo), edited: new Date().toISOString() });
   };
   const idealGone = (r: any) => linked(r.id).forEach(([k, x]) => patch(k, x.id, { ideal: '' }));
   return { idealEdited, idealGone };

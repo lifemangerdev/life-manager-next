@@ -146,12 +146,13 @@ const REPEAT_F: Field[] = [
   f('days', 'Days (for weekly)', '📆', 'multi', { o: DAYS, opt: true, hideWhen: ['rec', ['Daily', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years']] }),
   f('start', 'Starts on (sets the day for monthly / quarterly / yearly)', '📅', 'date', { blank: true, hideWhen: ['rec', ['Daily']], noCol: true }),
 ];
-// link a current-schedule activity or habit to an ideal-schedule activity: times are copied in, category and photo follow it
 // a task or habit handed to someone in Contacts (their contact pop-up lists it)
 const DELEG_F = f('deleg', 'Delegated to', '🤝', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '— (me)', opt: true });
-const IDEAL_F = f('ideal', 'From ideal schedule', '✨', 'ref', {
+// link a current-schedule activity or habit to an ideal-schedule activity: times are copied in, category and photo follow it
+// (`lock` adds more, e.g. a current-schedule activity also takes its name)
+const IDEAL_F = (lock: string[] = []) => f('ideal', 'From ideal schedule', '✨', 'ref', {
   ref: 'schi', none: '— Not linked —', rl: (r) => `${r.title}${r.from ? ` · ${r.from}${r.to ? '–' + r.to : ''}` : ''}`, rimg: 'photo',
-  pull: { fill: ['from', 'to'], lock: ['cat', 'photo'] }, noCol: true,
+  pull: { fill: ['from', 'to'], lock: [...lock, 'cat', 'photo'] }, noCol: true,
 });
 const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), f('notes', 'Notes', '🗒️')];
 
@@ -304,8 +305,8 @@ export const C: Record<string, Collection> = {
   /* ---------- Todo / Calendar / Schedule ---------- */
   todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), DELEG_F, f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), f('due', 'Due date', '⏳', 'date'), f('dueT', 'Due time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('pri', 'Priority', '🚩', 'select', { o: ['High', 'Medium', 'Low'] }), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true })], sort: 'due', asc: true },
   ev: { f: [f('title', 'Event', '📌'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), TOD_F('time')], sort: 'date', asc: true },
-  sch: { f: [IDEAL_F, ...SCH_F.slice(0, -1), f('isHab', 'Also a habit?', '🎯', 'checkbox'), SCH_F[SCH_F.length - 1]], sort: 'from', asc: true },
-  hab: { f: [IDEAL_F, f('name', 'Habit', '🎯'), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), f('isSch', 'Also in schedule?', '🗓️', 'checkbox')] },
+  sch: { f: [IDEAL_F(['title']),...SCH_F.slice(0, -1), f('isHab', 'Also a habit?', '🎯', 'checkbox'), SCH_F[SCH_F.length - 1]], sort: 'from', asc: true },
+  hab: { f: [IDEAL_F(),f('name', 'Habit', '🎯'), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), f('isSch', 'Also in schedule?', '🗓️', 'checkbox')] },
   // the ideal schedule has the same fields as the current one; its page has a tab per repeat, so Repeats isn't a column
   schi: { f: SCH_F.map((x) => (x.n === 'rec' ? { ...x, noShow: true } : x)), sort: 'from', asc: true },
 

@@ -1006,6 +1006,11 @@ export function Crud({
         wrap.classList.toggle('pulled', !!src);
         wrap.title = src ? `Comes from “${f.rl ? f.rl(src) : src.id}” — change it there, or unlink to set it here` : '';
         if (src && el[n] instanceof HTMLSelectElement) el[n].value = src[n] ?? '';
+        // a locked text box shows the linked row's value and can't be typed in
+        if (el[n] instanceof HTMLInputElement && el[n].type !== 'file') {
+          if (src) el[n].value = src[n] ?? '';
+          el[n].readOnly = !!src;
+        }
       });
     });
   };
