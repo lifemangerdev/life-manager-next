@@ -438,16 +438,8 @@ export function Habits() {
     const done = dates.filter((d) => d <= t && hDone(h, d)).length;
     return { done, due: due.length, pct: due.length ? Math.round((Math.min(done, due.length) / due.length) * 100) : 0 };
   };
-  // edit / delete from any view go through the Manage habits list (its form and its "Are you sure?"), mounted on both tabs
-  const habApi = useRef<{ edit: (r: any) => void; remove: (r: any) => void } | null>(null);
-  const acts = (h: any) => (
-    <span className="hacts">
-      {play(h)}
-      <button type="button" className="x" title={`Archive “${h.name}” (pause it; its history is kept)`} aria-label={`Archive ${h.name}`} onClick={() => patch('hab', h.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
-      <button type="button" className="x" title={`Edit “${h.name}”`} aria-label={`Edit ${h.name}`} onClick={() => habApi.current?.edit(h)}>✏️</button>
-      <button type="button" className="x" title={`Delete “${h.name}”`} aria-label={`Delete ${h.name}`} onClick={() => habApi.current?.remove(h)}>✕</button>
-    </span>
-  );
+  // the tracker only ticks and times habits: editing, deleting and archiving are on the Manage habits tab
+  const acts = (h: any) => <span className="hacts">{play(h)}</span>;
   const habitName = (h: any) => (
     <>
       <span className="withpic" style={hDepth.get(h.id) ? { paddingLeft: hDepth.get(h.id)! * 22 } : undefined}>{hDepth.get(h.id) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{h.photo ? <AttImg att={h.photo} alt="" className="logo" /> : null}{h.icon ? h.icon + ' ' : ''}{h.name}</span>
@@ -597,8 +589,7 @@ export function Habits() {
             ? 'Archived habits are paused: they’re off the tracker, Overview and reminders, and their ticks and streaks are kept. Restore one to track it again.'
             : 'Tick “Also in schedule?” to add a habit to your Current schedule too. Its photo, repeat, days, start date, start / end time and category stay the same in both places. Archive a habit to pause it without losing its history.'}</Hint>
           </>}
-          {/* always mounted: on the tracker tab only its pop-ups show, so the tracker's ✏️ / ✕ still open them */}
-          <div className={htab === 'track' ? 'only-modals' : undefined}>
+          {htab === 'manage' ? (
           <Crud
             k="hab"
             editable
@@ -607,7 +598,6 @@ export function Habits() {
             onAdded={(r) => { link.fromHab(r); habToAlbum(r); }}
             onEdited={(_, r) => { link.fromHab(r); habToAlbum(r); }}
             onDeleted={link.habGone}
-            controller={(api) => (habApi.current = api)}
             parentField="parent"
             childLabel="sub-habit"
             tableHide={['tod', 'photo', 'arch']}
@@ -619,7 +609,7 @@ export function Habits() {
               : <button type="button" className="fclear" onClick={() => patch('hab', r.id, { arch: true, edited: new Date().toISOString() })}>🗄️ Archive</button>
             ) }]}
           />
-          </div>
+          ) : null}
         </>
       }
     />
