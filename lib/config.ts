@@ -249,7 +249,6 @@ export const C: Record<string, Collection> = {
       f('partners', 'Partners / co-founders', '🤝', 'chips', { opt: true, from: [['biz', 'partners'], ['con', 'name']], ph: 'Search contacts or type a name' }),
       f('status', 'Status', '🔖', 'select', { o: ['Idea', 'Active', 'Paused', 'Closed', 'Sold'], filter: true }),
       f('start', 'Started on', '🚀', 'date', { blank: true }), f('end', 'Closed / sold on', '🏁', 'date', { blank: true }),
-      f('emp', 'Employees', '👥', 'number', { opt: true }),
       f('invest', 'Money invested', '💵', 'number', { m: true, opt: true }),
       f('bank', 'Business bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: 'No bank account' }),
       f('notes', 'Notes', '🗒️'),
