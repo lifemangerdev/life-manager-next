@@ -372,24 +372,33 @@ export function usePhotos() {
 /**
  * Keep a copy of a row's photo in the Photos tab, in `album`. The same picture is added once: per `link` (e.g. one
  * contact, `{ con: id }`) when given, otherwise once in the whole album. A link photo is kept as a link.
- * Never throws: the row is saved either way, the gallery copy is a convenience.
+ * Never throws: the row is saved either way, the gallery copy is a convenience. False when the copy failed.
  */
-export async function photoToAlbum(p: any, album: string, caption: string, tags: string[], link: Record<string, any> = {}) {
-  if (!p) return;
+let lastPhotoId = 0;
+export async function photoToAlbum(p: any, album: string, caption: string, tags: string[], link: Record<string, any> = {}, known?: any[]): Promise<boolean> {
+  if (!p) return true;
   try {
-    const same = (await photoDB.where('album', album)).filter((x: any) => Object.entries(link).every(([k, v]) => x[k] === v));
-    const base = { id: Date.now(), date: today(), album, caption, tags: tags.filter(Boolean), ...link };
+    // `known`: the album's photos, when copying many at once (it's kept up to date here, so it's fetched only once)
+    const inAlbum = known || (await photoDB.where('album', album));
+    const same = inAlbum.filter((x: any) => Object.entries(link).every(([k, v]) => x[k] === v));
+    // ids are times; two copies in the same millisecond still get different ones
+    lastPhotoId = Math.max(Date.now(), lastPhotoId + 1);
+    const base = { id: lastPhotoId, date: today(), album, caption, tags: tags.filter(Boolean), ...link };
     if (p.url) {
-      if (!same.some((x: any) => x.url === p.url)) await photoDB.put({ ...base, url: p.url });
-      return;
+      if (!same.some((x: any) => x.url === p.url)) { const x = { ...base, url: p.url }; await photoDB.put(x); known?.push(x); }
+      return true;
     }
     const a = await attDB.get(p.id);
-    if (!a?.data || same.some((x: any) => x.data === a.data)) return;
+    if (!a?.data || same.some((x: any) => x.data === a.data)) return true;
     const blob = await (await fetch(a.data)).blob();
     const { th } = await shrinkImage(new File([blob], p.name || 'photo.jpg', { type: blob.type }));
-    await photoDB.put({ ...base, data: a.data, th });
+    const x = { ...base, data: a.data, th };
+    await photoDB.put(x);
+    known?.push(x);
+    return true;
   } catch (err) {
     console.error('Could not copy the photo to Photos.', err);
+    return false;
   }
 }
 

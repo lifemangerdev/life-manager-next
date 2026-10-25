@@ -2,7 +2,7 @@
 import { FormEvent, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { Field, FIXED_DAYS, festivalOn, REPEAT, timeOfDay, todoOpen } from '@/lib/config';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
-import { attDB, photoToAlbum, useStore } from '@/lib/store';
+import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
 import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, today, todayName, hijri } from '@/lib/util';
@@ -882,8 +882,31 @@ function ScheduleCompare() {
 
 // photos added to schedule activities and habits are also kept in Photos › Productivity (each picture once)
 const PROD_ALBUM = 'Productivity';
-const toAlbum = (where: string) => (r: any) => photoToAlbum(r.photo, PROD_ALBUM, r.title || r.name || '', [r.title || r.name, where]);
+const toAlbum = (where: string) => (r: any, known?: any[]) => photoToAlbum(r.photo, PROD_ALBUM, r.title || r.name || '', [r.title || r.name, where], {}, known);
 const schToAlbum = toAlbum('Schedule'), idealToAlbum = toAlbum('Ideal schedule'), habToAlbum = toAlbum('Habit');
+
+/**
+ * Photos added to schedules and habits before they were copied to Productivity: copied once, the first time the app
+ * opens. Marked done only when every copy worked, so a failure (e.g. offline) tries again next time.
+ */
+let backfilling = false;
+export function ProductivityAlbumBackfill() {
+  const { S, list, setKey } = useStore();
+  useEffect(() => {
+    if (S.prodAlbumFilled || backfilling) return;
+    backfilling = true;
+    (async () => {
+      let ok = true, known: any[];
+      try { known = await photoDB.where('album', PROD_ALBUM); } catch { return; }
+      for (const [k, copy] of [['sch', schToAlbum], ['schi', idealToAlbum], ['hab', habToAlbum]] as const) {
+        for (const r of list(k)) if (r.photo) ok = (await copy(r, known)) && ok;
+      }
+      if (ok) setKey('prodAlbumFilled', true);
+    })().finally(() => { backfilling = false; });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return null;
+}
 
 /** The day views both schedules open on: activities due today, tomorrow, the coming Saturday and Sunday (or all). */
 const addDays = (d: string, n: number) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return ld(x); };
@@ -1074,7 +1097,7 @@ export function ScheduleIdeal() {
             editable
             confirmDelete="activity"
             extra={DURATION_COL}
-            onAdded={idealToAlbum}
+            onAdded={(r) => idealToAlbum(r)}
             onEdited={(_, r) => { ideal.idealEdited(r); idealToAlbum(r); }}
             onDeleted={ideal.idealGone}
           />

@@ -14,7 +14,7 @@ import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOve
 import { Diet, PhysicalLogger, Workout } from './pages/health';
 import { Business, Freelance, Jobs } from './pages/work';
 import { Books, Clothing, Courses, Videos, Documentaries, Ideas, ListsOverview, Movies, Music, Words, Passwords, Places, Software, Vendors } from './pages/lists';
-import { Calendar, Habits, Journal, JournalDailyScheduler, NowNext, ScheduleIdeal, ScheduleWeek, Todo } from './pages/planner';
+import { Calendar, Habits, Journal, JournalDailyScheduler, NowNext, ProductivityAlbumBackfill, ScheduleIdeal, ScheduleWeek, Todo } from './pages/planner';
 import { Contacts, NotMet } from './pages/people';
 import { Photos } from './pages/photos';
 import { Notes } from './pages/notes';
@@ -273,6 +273,7 @@ function AppShell() {
   return (
     <NavCtx.Provider value={go}>
       <JournalDailyScheduler />
+      <ProductivityAlbumBackfill />
       <Reminders />
       <header className="mbar">
         <button type="button" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>☰</button>
