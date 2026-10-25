@@ -472,6 +472,28 @@ export function AttImg({ att, alt, className }: { att: any; alt: string; classNa
 export function FilePick({ f, current }: { f: Field; current?: any }) {
   const [prev, setPrev] = useState('');
   const [rm, setRm] = useState(false);
+  // documents (Aadhaar, PAN…): the number is read from the upload, on this device, into the form's number box
+  const [scan, setScan] = useState<{ msg: string; found?: string; box?: HTMLInputElement } | null>(null);
+  const readNumber = async (file: File, form: HTMLFormElement | null) => {
+    const box = form?.elements.namedItem('no');
+    if (!f.scan || !(box instanceof HTMLInputElement)) return;
+    const { scanDocument, SCAN_LABEL } = await import('@/lib/docscan');
+    const label = SCAN_LABEL[f.scan];
+    try {
+      setScan({ msg: '🔍 Looking for the ' + label + '…' });
+      const r = await scanDocument(f.scan, file, (msg) => setScan({ msg: '🔍 ' + msg }));
+      if (!r) return setScan(null);
+      const shown = (v: string) => (f.scan === 'adh' ? v.replace(/(\d{4})(?=\d)/g, '$1 ') : v);
+      if (!r.no) return setScan({ msg: `Couldn’t find a ${label} in this file. Type it in, or try a sharper, straight-on photo.` });
+      const now = box.value.replace(/\s/g, '').toUpperCase();
+      if (!now) { setFieldValue(box, r.no); return setScan({ msg: `✓ Found ${label} ${shown(r.no)}: filled in. Please check it.` }); }
+      if (now === r.no) return setScan({ msg: `✓ The ${label} matches this file.` });
+      setScan({ msg: `Found ${label} ${shown(r.no)} in this file, which differs from the one typed.`, found: r.no, box });
+    } catch (e) {
+      console.error('Could not read the document.', e);
+      setScan({ msg: `Couldn’t read this file. Type the ${label} in.` });
+    }
+  };
   useEffect(() => () => { if (prev.startsWith('blob:')) URL.revokeObjectURL(prev); }, [prev]);
   return (
     <>
@@ -482,8 +504,15 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
         onChange={(e) => {
           const file = e.target.files?.[0];
           setPrev(file && file.type.startsWith('image/') ? URL.createObjectURL(file) : '');
+          if (file) readNumber(file, e.target.form); else setScan(null);
         }}
       />
+      {scan ? (
+        <span className="mu" role="status" style={{ fontSize: 12 }}>
+          {scan.msg}
+          {scan.found ? <> <button type="button" className="fclear" style={{ padding: '2px 8px', fontSize: 12 }} onClick={() => { setFieldValue(scan.box!, scan.found!); setScan({ msg: '✓ Updated. Please check it.' }); }}>Use it</button></> : null}
+        </span>
+      ) : null}
       <input
         name={`${f.n}__url`}
         type="url"
