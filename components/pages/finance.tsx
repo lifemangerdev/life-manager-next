@@ -2,7 +2,7 @@
 import { catCovers, catLabel, FIN_CATS_KEY, renameCat, topCat } from '@/lib/categories';
 import { useState } from 'react';
 import { useStore } from '@/lib/store';
-import { cm, fmtDate, ld, money, moneyFine, sumOf, today, ym } from '@/lib/util';
+import { cm, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { AttImg, Crud, fmtStamp, Hint, setFieldValue } from '../Crud';
 import { occursOn } from './planner';
@@ -33,10 +33,35 @@ export function EarningGoal() {
   );
 }
 
+/** An amount box that adds commas as you type, keeping the cursor after the same digit. */
+function AmountInput({ value, onChange, placeholder }: { value: string; onChange: (v: string) => void; placeholder?: string }) {
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      autoComplete="off"
+      value={value}
+      placeholder={placeholder}
+      onChange={(e) => {
+        const el = e.target;
+        const caret = el.selectionStart ?? el.value.length;
+        const before = el.value.slice(0, caret).replace(/[^\d.]/g, '').length; // digits (and the point) left of the cursor
+        const next = withCommas(el.value);
+        onChange(next);
+        requestAnimationFrame(() => {
+          let i = 0, seen = 0;
+          while (i < next.length && seen < before) { if (/[\d.]/.test(next[i])) seen++; i++; }
+          el.setSelectionRange(i, i);
+        });
+      }}
+    />
+  );
+}
+
 function GoalBreakdown({ goalKey, title, ask }: { goalKey: string; title: string; ask: string }) {
   const { S, setKey, list } = useStore();
   const goal = +S[goalKey] || 0;
-  const [draft, setDraft] = useState(goal ? String(goal) : '');
+  const [draft, setDraft] = useState(goal ? withCommas(String(goal)) : '');
   const t = today(), y = +t.slice(0, 4), mo = +t.slice(5, 7) - 1;
   const days = new Date(y, mo + 1, 0).getDate();
   const monthName = new Date(y, mo, 1).toLocaleDateString('en-IN', { month: 'long' });
@@ -76,8 +101,8 @@ function GoalBreakdown({ goalKey, title, ask }: { goalKey: string; title: string
   return (
     <>
       <Card title={`${title} · per month`}>
-        <form className="eg-set" onSubmit={(e) => { e.preventDefault(); setKey(goalKey, +draft || 0); }}>
-          <label>💰 {ask}<input type="number" min={0} step="any" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. 50000" /></label>
+        <form className="eg-set" onSubmit={(e) => { e.preventDefault(); setKey(goalKey, fromCommas(draft)); }}>
+          <label>💰 {ask}<AmountInput value={draft} onChange={setDraft} placeholder={`e.g. ${withCommas('50000')}`} /></label>
           <button className="btn">Save</button>
         </form>
       </Card>

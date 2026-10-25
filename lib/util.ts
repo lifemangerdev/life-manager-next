@@ -34,6 +34,15 @@ export const setCurrency = (code?: string) => {
   fmt = new Intl.NumberFormat(code === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency: code, maximumFractionDigits: 0 });
 };
 export const money = (n: any) => fmt.format(Number(n || 0));
+/** An amount as typed, with commas: "1234567.5" → "12,34,567.5" for rupees (1,234,567.5 otherwise); up to 2 decimals. */
+export const withCommas = (v: string) => {
+  const clean = v.replace(/[^\d.]/g, '');
+  const [int, ...rest] = clean.split('.');
+  const dec = rest.length ? '.' + rest.join('').slice(0, 2) : '';
+  const n = int.replace(/^0+(?=\d)/, '');
+  return (n ? new Intl.NumberFormat(curCode === 'INR' ? 'en-IN' : 'en-US').format(BigInt(n)) : dec ? '0' : '') + dec;
+};
+export const fromCommas = (v: string) => +String(v).replace(/,/g, '') || 0;
 /** Like money, with paise / cents for small amounts (e.g. a per-minute rate). */
 export const moneyFine = (n: any, digits = 2) =>
   new Intl.NumberFormat(curCode === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency: curCode, maximumFractionDigits: digits }).format(Number(n || 0));
