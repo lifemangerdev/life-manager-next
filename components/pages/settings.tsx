@@ -5,6 +5,7 @@ import { attDB, photoDB, useStore } from '@/lib/store';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate } from '@/lib/util';
 import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
+import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
 import { PROD_CATS_KEY } from '@/lib/categories';
 import { readUsage, writeUsage } from '@/lib/usage';
@@ -318,6 +319,7 @@ export function Profile() {
 
 export function Settings() {
   const { S, setKey, replaceAll, logout } = useStore();
+  const canInstall = useInstall().show;
   const [note, setNote] = useState('');
   const p = S.prof || {};
 
@@ -372,6 +374,12 @@ export function Settings() {
   return (
     <>
       {note ? <Card style={{ color: 'var(--ac)' }}>{note}</Card> : null}
+      {canInstall ? (
+        <Card title="📲 Install app">
+          <p className="mu" style={{ marginTop: 0 }}>Install Life Manager on this device to open it from your Home Screen, Dock or Start menu in its own window, like any other app.</p>
+          <InstallButton className="btn" />
+        </Card>
+      ) : null}
       <Card title="🔐 Account">
         <p className="mu" style={{ marginTop: 0 }}>
           Your data is saved to your account in Supabase, so it is the same on every device you sign in on.

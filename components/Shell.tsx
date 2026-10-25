@@ -9,6 +9,7 @@ import { usePastePhotos } from './ui';
 import { Reminders } from './Reminders';
 import { PageCover } from './PageCover';
 import { Logo } from './Logo';
+import { InstallButton } from './InstallApp';
 import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest } from './pages/finance';
 import { Diet, PhysicalLogger, Workout } from './pages/health';
 import { Business, Freelance, Jobs } from './pages/work';
@@ -276,6 +277,7 @@ function AppShell() {
       <header className="mbar">
         <button type="button" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>☰</button>
         <b>{item.i} {t(item.subs.length > 1 ? sub.t : item.t)}</b>
+        <InstallButton compact />
         <button type="button" aria-label="Search tabs" onClick={() => { setDrawer(true); setTimeout(() => (document.querySelector('.nsearch input') as HTMLInputElement | null)?.focus(), 230); }}>🔎</button>
       </header>
       {drawer ? <div className="nav-bg" onClick={() => setDrawer(false)} aria-hidden="true" /> : null}
@@ -330,6 +332,7 @@ function AppShell() {
             </div>
           );
         })}
+        <div className="ninstall"><InstallButton compact={mini && !phone} /></div>
       </nav>
       <main>
         {saveError ? <p role="status" className="card" style={{ color: 'var(--rd)', padding: '8px 12px' }}>⚠️ {saveError}</p> : null}
