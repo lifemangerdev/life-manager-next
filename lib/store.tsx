@@ -98,7 +98,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const dirty = useRef(new Set<string>()); // sections changed since the last save
   const latest = useRef<any>(null);
   const timer = useRef<any>(null);
-  const userRef = useRef<string | null>(null);
+  // undefined until Supabase has said who is signed in (null = nobody), so the first answer is never skipped
+  const userRef = useRef<string | null | undefined>(undefined);
 
   /** Sends every changed section to Supabase; on failure they stay queued and are retried. True when all saved. */
   const flush = useCallback(async () => {
@@ -125,28 +126,33 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const load = useCallback(async (id: string) => {
-    setLoadError('');
-    setS(null);
-    const { data, error } = await supabase.from('user_data').select('key, value');
-    if (error) { console.error('Could not load from Supabase.', error); setLoadError('Could not load your data. Check your internet connection.'); return; }
-    if (userRef.current !== id) return; // signed out (or in as someone else) meanwhile
-    let raw: any = Object.fromEntries(data.map((r) => [r.key, r.value]));
-    const saved = Object.fromEntries(data.map((r) => [r.key, JSON.stringify(r.value)]));
-    const moving = !data.length && (await localData());
-    if (moving) {
-      try { await moveLocalFiles(); } catch (err) { console.error('Could not copy photos to Supabase.', err); setLoadError('Could not copy this browser’s photos to your account. Try again.'); return; }
-      raw = moving;
+    try {
+      setLoadError('');
+      setS(null);
+      const { data, error } = await supabase.from('user_data').select('key, value');
+      if (error) { console.error('Could not load from Supabase.', error); setLoadError('Could not load your data. Check your internet connection.'); return; }
+      if (userRef.current !== id) return; // signed out (or in as someone else) meanwhile
+      let raw: any = Object.fromEntries(data.map((r) => [r.key, r.value]));
+      const saved = Object.fromEntries(data.map((r) => [r.key, JSON.stringify(r.value)]));
+      const moving = !data.length && (await localData());
+      if (moving) {
+        try { await moveLocalFiles(); } catch (err) { console.error('Could not copy photos to Supabase.', err); setLoadError('Could not copy this browser’s photos to your account. Try again.'); return; }
+        raw = moving;
+      }
+      const s = upgrade(raw);
+      // sections the upgrade changed (or that are new, like the starter categories) are saved back
+      Object.keys(s).forEach((k) => { if (JSON.stringify(s[k]) !== saved[k]) dirty.current.add(k); });
+      latest.current = s;
+      if (moving) {
+        if (!(await flush())) { setLoadError('Could not copy this browser’s data to your account. Try again.'); return; }
+        try { localStorage.setItem(MOVED_KEY, id); } catch {}
+      } else timer.current = setTimeout(flush, SAVE_DELAY);
+      setS(s);
+      setAuthenticated(true);
+    } catch (err) {
+      console.error('Could not load from Supabase.', err);
+      setLoadError('Could not load your data. Check your internet connection.');
     }
-    const s = upgrade(raw);
-    // sections the upgrade changed (or that are new, like the starter categories) are saved back
-    Object.keys(s).forEach((k) => { if (JSON.stringify(s[k]) !== saved[k]) dirty.current.add(k); });
-    latest.current = s;
-    if (moving) {
-      if (!(await flush())) { setLoadError('Could not copy this browser’s data to your account. Try again.'); return; }
-      try { localStorage.setItem(MOVED_KEY, id); } catch {}
-    } else timer.current = setTimeout(flush, SAVE_DELAY);
-    setS(s);
-    setAuthenticated(true);
   }, [flush]);
 
   useEffect(() => {
