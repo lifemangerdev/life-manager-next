@@ -374,15 +374,13 @@ export function Settings() {
       {note ? <Card style={{ color: 'var(--ac)' }}>{note}</Card> : null}
       <Card title="🔐 Account">
         <p className="mu" style={{ marginTop: 0 }}>
-          You are signed in on this browser. This local login is a convenience lock only; it does not provide secure authentication or protect your data from someone with access to this browser.
+          Your data is saved to your account in Supabase, so it is the same on every device you sign in on.
         </p>
         <button type="button" className="btn" onClick={() => {
-          try {
-            logout();
-          } catch (err) {
-            console.error('Could not clear the login state.', err);
-            setNote('Could not log out. Check browser storage and try again.');
-          }
+          logout().catch((err) => {
+            console.error('Could not log out.', err);
+            setNote('Could not log out. Check your internet connection and try again.');
+          });
         }}>Log out</button>
       </Card>
       <Card title="Appearance">

@@ -22,17 +22,34 @@ It also deploys as-is to Vercel (import the folder, no settings needed).
 
 ## Data
 
-* Everything is stored **in the browser** (`localStorage` key `lifemgr`; photos in IndexedDB). The browser-only login is a convenience lock, not secure authentication: it does not protect data from someone who can access the browser or inspect the app.
+* Everything is stored in **Supabase**: one `user_data` row per section of the app (todo, habits, finance, …) and a
+  `user_files` row per photo or attachment. Row-level security means each account can only read and change its own rows.
+* Sign-in is phone number + password through Supabase Auth. Supabase needs an email, so the phone becomes a hidden
+  address (`91<phone>@phone.lifemanager.app`) that is never mailed. There is no "forgot password" by SMS or email; reset
+  a password in Supabase › Authentication › Users.
+* The first sign-in on a browser that has data from the older browser-only version copies it (photos included) into the
+  account once. The browser copy is left as it was.
+* Changes save about a second after you make them; if a save fails the app shows a warning and keeps retrying.
 * **Settings → Export data** downloads a JSON backup (photos included); **Import data** restores one.
-  Backups exported from the earlier single-page version import here too.
-* Passwords and ID numbers are stored as plain text in the browser and appear in backups. Keep backup files private.
+* Passwords and ID numbers you keep in the app are stored as plain text in your rows and appear in backups. Keep
+  backup files private.
+
+### Supabase setup (once)
+
+1. Create a project at [supabase.com](https://supabase.com).
+2. **SQL Editor** → paste and run [`supabase/schema.sql`](supabase/schema.sql).
+3. **Authentication → Sign In / Providers → Email**: keep Email enabled and turn **off** "Confirm email".
+4. **Project Settings → API**: copy the Project URL and the anon / publishable key into `.env.local`
+   (see `.env.example`) and into your host's environment variables (e.g. Vercel), then restart `npm run dev`.
 
 ## Project layout
 
 ```
 app/                 layout, page, global CSS
 lib/config.ts        every list/form definition (fields, icons, options), navigation tree, themes, festivals
-lib/store.tsx        localStorage store + IndexedDB photo helpers
+lib/store.tsx        Supabase-backed store, sign-in, photo/attachment helpers
+lib/supabase.ts      Supabase client
+supabase/schema.sql  tables + row-level security
 lib/util.ts          dates, money, helpers
 components/Shell.tsx sidebar tree, theme/font, header, page routing
 components/Crud.tsx  generic add-form + table used by most pages
@@ -55,8 +72,8 @@ components/pages/    finance, health, work, lists, planner (todo/habits/calendar
 
 ## Android app
 
-The Android app wraps the same app with [Capacitor](https://capacitorjs.com). Everything runs on the phone and data
-stays on the device, just like in the browser.
+The Android app wraps the same app with [Capacitor](https://capacitorjs.com). Data is saved to the same Supabase
+account as the website.
 
 **One-time setup:** install [Android Studio](https://developer.android.com/studio) (it brings Java and the Android SDK).
 
@@ -70,4 +87,4 @@ For the Play Store, use Android Studio's **Build › Generate Signed App Bundle 
 
 **Install from the browser instead:** once the site is deployed (`npm run build && npm start`, or any static host
 serving `out/`), open it in Chrome on Android and choose **Install app** / **Add to Home screen**. It opens full screen
-and keeps working offline.
+(it needs an internet connection to load and save your data).

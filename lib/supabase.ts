@@ -1,0 +1,17 @@
+import { createClient } from '@supabase/supabase-js';
+
+/*
+ * The Supabase connection. The URL and anon (publishable) key are public by design: what keeps data private is the
+ * row-level security in supabase/schema.sql, which only lets a signed-in user reach their own rows.
+ */
+const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '';
+const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
+export const supabaseConfigured = !!(url && key);
+export const supabase = createClient(url || 'http://localhost', key || 'missing');
+
+/*
+ * Supabase logs in with an email, so the phone number becomes an address that is never mailed:
+ * 9876543210 → 919876543210@<domain>. Turn off "Confirm email" in Supabase › Authentication › Providers › Email.
+ */
+const DOMAIN = process.env.NEXT_PUBLIC_LOGIN_EMAIL_DOMAIN || 'phone.lifemanager.app';
+export const phoneEmail = (phone: string) => `91${phone.replace(/\D/g, '').slice(-10)}@${DOMAIN}`;

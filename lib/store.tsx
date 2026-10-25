@@ -1,24 +1,77 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { setCurrency, setDateFormat } from './util';
 import { setLang } from './i18n';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
-import { isValidLogin } from './auth';
+import { phoneEmail, supabase, supabaseConfigured } from './supabase';
 
 const withTodoStatus = (rows: any[]) => rows.map((r) => (r.status ? r : { ...r, status: r.done ? 'Completed' : 'Not started' }));
 // activities and habits saved before they had a repeat: ticked days meant weekly, none meant every day
 const withRepeat = (rows: any[]) => rows.map((r) => (r.rec ? r : { ...r, rec: [].concat(r.days || []).length ? 'Weekly' : 'Daily' }));
 const REPEAT_KEYS = ['sch', 'schi', 'hab'];
 
-const KEY = 'lifemgr';
-const AUTH_KEY = 'lifemgr-authenticated';
+// Data used to live in this browser (localStorage + IndexedDB); the first sign-in copies it up to Supabase once.
+const LOCAL_KEY = 'lifemgr';
+const MOVED_KEY = 'lifemgr-moved-to-supabase';
+const SAVE_DELAY = 800;
+
+const blank = () => ({ [FIN_CATS_KEY]: seedFinCats(), [PROD_CATS_KEY]: seedProdCats() });
+
+/** Brings data saved by older versions of the app up to the current shape. */
+function upgrade(raw: any) {
+  // Migrate profile details that used to live inside Settings
+  if (!raw.me && raw.prof && (raw.prof.name || raw.prof.email || raw.prof.phone)) {
+    raw.me = { name: raw.prof.name, email: raw.prof.email, phone: raw.prof.phone, cc: raw.prof.cc };
+  }
+  // Finance categories start from the built-in list until the user edits them
+  // Todo used a done checkbox before it had a status
+  if (Array.isArray(raw.todo)) raw.todo = withTodoStatus(raw.todo);
+  // sub-tasks and sub-habits used to be plain text inside their parent: they become full tasks / habits with a parent
+  let nid = Date.now();
+  if (Array.isArray(raw.todo) && raw.todo.some((t: any) => Array.isArray(t.subtasks) && t.subtasks.length)) {
+    raw.todo = raw.todo.flatMap((t: any) => {
+      const kids = (Array.isArray(t.subtasks) ? t.subtasks : []).map((x: any) => ({
+        id: nid++, text: x.text, parent: String(t.id), status: x.done ? 'Completed' : 'Not started', cat: t.cat, created: t.created || new Date().toISOString(),
+      }));
+      const { subtasks, ...rest } = t;
+      return [rest, ...kids];
+    });
+  }
+  if (Array.isArray(raw.hab) && raw.hab.some((h: any) => Array.isArray(h.subHabits) && h.subHabits.length)) {
+    raw.hab = raw.hab.flatMap((h: any) => {
+      const kids = (Array.isArray(h.subHabits) ? h.subHabits : []).map((x: any) => ({
+        id: nid++, name: x.name, parent: String(h.id), log: x.log || {}, rec: h.rec || 'Daily', days: h.days || [], start: h.start || '', cat: h.cat || '', created: x.created || h.created || new Date().toISOString(),
+      }));
+      const { subHabits, ...rest } = h;
+      return [rest, ...kids];
+    });
+  }
+  REPEAT_KEYS.forEach((k) => { if (Array.isArray(raw[k])) raw[k] = withRepeat(raw[k]); });
+  // old combined measurements (phy) become the yearly height and weekly weight logs: every weight, the latest height of each year
+  if (Array.isArray(raw.phy) && raw.phy.length && !raw.ht && !raw.wt) {
+    const byYear: Record<string, any> = {};
+    raw.phy.forEach((x: any) => { const y = String(x.date || '').slice(0, 4); if (x.h && (!byYear[y] || x.date > byYear[y].date)) byYear[y] = x; });
+    raw.ht = Object.values(byYear).map((x: any) => ({ id: x.id, date: x.date, h: x.h, created: x.created }));
+    raw.wt = raw.phy.filter((x: any) => x.w).map((x: any) => ({ id: x.id, date: x.date, w: x.w, created: x.created }));
+  }
+  raw[FIN_CATS_KEY] = Array.isArray(raw[FIN_CATS_KEY]) ? withCatIcons(raw[FIN_CATS_KEY]) : seedFinCats();
+  raw[PROD_CATS_KEY] = Array.isArray(raw[PROD_CATS_KEY]) ? withProdIcons(raw[PROD_CATS_KEY]) : seedProdCats();
+  return raw;
+}
+
+// the signed-in user's id, for the rows written below (row-level security also checks it on the server)
+let uid = '';
 
 type Ctx = {
   S: any;
   authReady: boolean;
   authenticated: boolean;
-  login: (phone: string, password: string) => Promise<boolean>;
-  logout: () => void;
+  /** '' when signed in, otherwise what went wrong */
+  login: (phone: string, password: string) => Promise<string>;
+  signup: (phone: string, password: string) => Promise<string>;
+  logout: () => Promise<void>;
+  /** set while changes haven't reached Supabase (they keep retrying) */
+  saveError: string;
   add: (k: string, row: any) => void;
   del: (k: string, id: number) => void;
   patch: (k: string, id: number, changes: any) => void;
@@ -30,80 +83,131 @@ type Ctx = {
 const StoreCtx = createContext<Ctx>(null as any);
 export const useStore = () => useContext(StoreCtx);
 
+const authMessage = (msg: string) =>
+  /invalid login credentials/i.test(msg) ? 'Phone number or password is incorrect.'
+  : /already registered/i.test(msg) ? 'This phone number already has an account. Log in instead.'
+  : /fetch/i.test(msg) ? 'Could not reach the server. Check your internet connection.'
+  : msg;
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [S, setS] = useState<any>(null);
   const [authenticated, setAuthenticated] = useState(false);
   const [authReady, setAuthReady] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const dirty = useRef(new Set<string>()); // sections changed since the last save
+  const latest = useRef<any>(null);
+  const timer = useRef<any>(null);
+  const userRef = useRef<string | null>(null);
 
-  useEffect(() => {
+  /** Sends every changed section to Supabase; on failure they stay queued and are retried. True when all saved. */
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current);
+    const keys = [...dirty.current];
+    if (!keys.length || !uid) return true;
+    dirty.current.clear();
+    const s = latest.current || {};
+    const now = new Date().toISOString();
+    const up = keys.filter((k) => s[k] !== undefined).map((k) => ({ user_id: uid, key: k, value: s[k], updated_at: now }));
+    const gone = keys.filter((k) => s[k] === undefined);
     try {
-      setAuthenticated(localStorage.getItem(AUTH_KEY) === '1');
-      const raw = JSON.parse(localStorage.getItem(KEY) || '{}');
-      // Migrate profile details that used to live inside Settings
-      if (!raw.me && raw.prof && (raw.prof.name || raw.prof.email || raw.prof.phone)) {
-        raw.me = { name: raw.prof.name, email: raw.prof.email, phone: raw.prof.phone, cc: raw.prof.cc };
-      }
-      // Finance categories start from the built-in list until the user edits them
-      // Todo used a done checkbox before it had a status
-      if (Array.isArray(raw.todo)) raw.todo = withTodoStatus(raw.todo);
-      // sub-tasks and sub-habits used to be plain text inside their parent: they become full tasks / habits with a parent
-      let nid = Date.now();
-      if (Array.isArray(raw.todo) && raw.todo.some((t: any) => Array.isArray(t.subtasks) && t.subtasks.length)) {
-        raw.todo = raw.todo.flatMap((t: any) => {
-          const kids = (Array.isArray(t.subtasks) ? t.subtasks : []).map((x: any) => ({
-            id: nid++, text: x.text, parent: String(t.id), status: x.done ? 'Completed' : 'Not started', cat: t.cat, created: t.created || new Date().toISOString(),
-          }));
-          const { subtasks, ...rest } = t;
-          return [rest, ...kids];
-        });
-      }
-      if (Array.isArray(raw.hab) && raw.hab.some((h: any) => Array.isArray(h.subHabits) && h.subHabits.length)) {
-        raw.hab = raw.hab.flatMap((h: any) => {
-          const kids = (Array.isArray(h.subHabits) ? h.subHabits : []).map((x: any) => ({
-            id: nid++, name: x.name, parent: String(h.id), log: x.log || {}, rec: h.rec || 'Daily', days: h.days || [], start: h.start || '', cat: h.cat || '', created: x.created || h.created || new Date().toISOString(),
-          }));
-          const { subHabits, ...rest } = h;
-          return [rest, ...kids];
-        });
-      }
-      REPEAT_KEYS.forEach((k) => { if (Array.isArray(raw[k])) raw[k] = withRepeat(raw[k]); });
-      // old combined measurements (phy) become the yearly height and weekly weight logs: every weight, the latest height of each year
-      if (Array.isArray(raw.phy) && raw.phy.length && !raw.ht && !raw.wt) {
-        const byYear: Record<string, any> = {};
-        raw.phy.forEach((x: any) => { const y = String(x.date || '').slice(0, 4); if (x.h && (!byYear[y] || x.date > byYear[y].date)) byYear[y] = x; });
-        raw.ht = Object.values(byYear).map((x: any) => ({ id: x.id, date: x.date, h: x.h, created: x.created }));
-        raw.wt = raw.phy.filter((x: any) => x.w).map((x: any) => ({ id: x.id, date: x.date, w: x.w, created: x.created }));
-      }
-      raw[FIN_CATS_KEY] = Array.isArray(raw[FIN_CATS_KEY]) ? withCatIcons(raw[FIN_CATS_KEY]) : seedFinCats();
-      raw[PROD_CATS_KEY] = Array.isArray(raw[PROD_CATS_KEY]) ? withProdIcons(raw[PROD_CATS_KEY]) : seedProdCats();
-      setS(raw);
-    } catch {
-      setS({ [FIN_CATS_KEY]: seedFinCats(), [PROD_CATS_KEY]: seedProdCats() });
-    } finally {
-      setAuthReady(true);
+      if (up.length) { const { error } = await supabase.from('user_data').upsert(up); if (error) throw error; }
+      if (gone.length) { const { error } = await supabase.from('user_data').delete().eq('user_id', uid).in('key', gone); if (error) throw error; }
+      if (!dirty.current.size) setSaveError('');
+      return true;
+    } catch (err) {
+      console.error('Could not save to Supabase.', err);
+      keys.forEach((k) => dirty.current.add(k));
+      setSaveError('Changes not saved yet: retrying…');
+      timer.current = setTimeout(flush, 5000);
+      return false;
     }
   }, []);
 
-  const login = useCallback(async (phone: string, password: string) => {
-    if (!(await isValidLogin(phone, password))) return false;
-    localStorage.setItem(AUTH_KEY, '1');
+  const load = useCallback(async (id: string) => {
+    setLoadError('');
+    setS(null);
+    const { data, error } = await supabase.from('user_data').select('key, value');
+    if (error) { console.error('Could not load from Supabase.', error); setLoadError('Could not load your data. Check your internet connection.'); return; }
+    if (userRef.current !== id) return; // signed out (or in as someone else) meanwhile
+    let raw: any = Object.fromEntries(data.map((r) => [r.key, r.value]));
+    const saved = Object.fromEntries(data.map((r) => [r.key, JSON.stringify(r.value)]));
+    const moving = !data.length && (await localData());
+    if (moving) {
+      try { await moveLocalFiles(); } catch (err) { console.error('Could not copy photos to Supabase.', err); setLoadError('Could not copy this browser’s photos to your account. Try again.'); return; }
+      raw = moving;
+    }
+    const s = upgrade(raw);
+    // sections the upgrade changed (or that are new, like the starter categories) are saved back
+    Object.keys(s).forEach((k) => { if (JSON.stringify(s[k]) !== saved[k]) dirty.current.add(k); });
+    latest.current = s;
+    if (moving) {
+      if (!(await flush())) { setLoadError('Could not copy this browser’s data to your account. Try again.'); return; }
+      try { localStorage.setItem(MOVED_KEY, id); } catch {}
+    } else timer.current = setTimeout(flush, SAVE_DELAY);
+    setS(s);
     setAuthenticated(true);
-    return true;
+  }, [flush]);
+
+  useEffect(() => {
+    if (!supabaseConfigured) {
+      setLoadError('Supabase is not set up: add NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY to .env.local.');
+      setAuthReady(true);
+      return;
+    }
+    const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      const id = session?.user.id || null;
+      if (id === userRef.current) { setAuthReady(true); return; } // token refreshes etc.
+      userRef.current = id;
+      uid = id || '';
+      dirty.current.clear();
+      setSaveError('');
+      if (id) {
+        // Supabase asks not to await its own calls inside this callback
+        setTimeout(() => load(id).finally(() => setAuthReady(true)), 0);
+      } else {
+        setAuthenticated(false);
+        setS(blank());
+        setAuthReady(true);
+      }
+    });
+    return () => sub.subscription.unsubscribe();
+  }, [load]);
+
+  // save straight away when the tab is hidden or closed
+  useEffect(() => {
+    const now = () => { if (document.visibilityState === 'hidden') flush(); };
+    document.addEventListener('visibilitychange', now);
+    window.addEventListener('pagehide', flush);
+    return () => { document.removeEventListener('visibilitychange', now); window.removeEventListener('pagehide', flush); };
+  }, [flush]);
+
+  const login = useCallback(async (phone: string, password: string) => {
+    const { error } = await supabase.auth.signInWithPassword({ email: phoneEmail(phone), password });
+    return error ? authMessage(error.message) : '';
   }, []);
-  const logout = useCallback(() => {
-    localStorage.removeItem(AUTH_KEY);
-    setAuthenticated(false);
+  const signup = useCallback(async (phone: string, password: string) => {
+    const { data, error } = await supabase.auth.signUp({ email: phoneEmail(phone), password });
+    if (error) return authMessage(error.message);
+    if (!data.session) return 'Account created, but Supabase is waiting for an email confirmation. Turn off “Confirm email” in Supabase › Authentication › Sign In / Providers › Email, then log in.';
+    return '';
   }, []);
+  const logout = useCallback(async () => {
+    await flush();
+    await supabase.auth.signOut();
+  }, [flush]);
 
   const commit = useCallback((fn: (s: any) => any) => {
+    if (!uid) return;
     setS((prev: any) => {
       const next = fn(prev);
-      try {
-        localStorage.setItem(KEY, JSON.stringify(next));
-      } catch {}
+      new Set([...Object.keys(prev), ...Object.keys(next)]).forEach((k) => { if (prev[k] !== next[k]) dirty.current.add(k); });
+      latest.current = next;
+      clearTimeout(timer.current);
+      timer.current = setTimeout(flush, SAVE_DELAY);
       return next;
     });
-  }, []);
+  }, [flush]);
 
   const add = useCallback((k: string, row: any) => commit((s) => ({ ...s, [k]: [...(s[k] || []), row] })), [commit]);
   const del = useCallback(
@@ -124,52 +228,108 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         [PROD_CATS_KEY]: Array.isArray(data[PROD_CATS_KEY]) ? withProdIcons(data[PROD_CATS_KEY]) : seedProdCats(),
       })), [commit]);
 
+  if (loadError) {
+    return (
+      <main className="login-wrap">
+        <section className="card login-card">
+          <p role="alert" style={{ color: 'var(--rd)' }}>{loadError}</p>
+          {supabaseConfigured ? <button className="btn" onClick={() => userRef.current && load(userRef.current)}>Try again</button> : null}
+          {supabaseConfigured ? <button className="btn" style={{ marginLeft: 8 }} onClick={() => supabase.auth.signOut()}>Log out</button> : null}
+        </section>
+      </main>
+    );
+  }
   if (!S) return null;
   setCurrency(S.prof && S.prof.cur);
   setLang(S.prof && S.prof.appLang);
   setDateFormat(S.prof && S.prof.dfmt, S.prof && S.prof.tfmt);
   const list = (k: string) => S[k] || [];
-  return <StoreCtx.Provider value={{ S, authReady, authenticated, login, logout, add, del, patch, setKey, replaceAll, list }}>{children}</StoreCtx.Provider>;
+  return (
+    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, logout, saveError, add, del, patch, setKey, replaceAll, list }}>
+      {children}
+    </StoreCtx.Provider>
+  );
 }
 
-/* ---------- Photos and expense attachments live in IndexedDB (they are too big for localStorage) ---------- */
+/* ---------- Photos and attachments (data URLs) live in the user_files table ---------- */
 
-const idb = (): Promise<IDBDatabase> =>
-  new Promise((res, rej) => {
+const PAGE = 500;
+
+function files(store: 'p' | 'att') {
+  return {
+    all: async () => {
+      const out: any[] = [];
+      for (let from = 0; ; from += PAGE) {
+        const { data, error } = await supabase.from('user_files').select('value').eq('store', store).order('id').range(from, from + PAGE - 1);
+        if (error) throw error;
+        out.push(...data.map((r) => r.value));
+        if (data.length < PAGE) return out;
+      }
+    },
+    get: async (id: string | number) => {
+      const { data, error } = await supabase.from('user_files').select('value').eq('store', store).eq('id', String(id)).maybeSingle();
+      if (error) throw error;
+      return data ? data.value : undefined;
+    },
+    put: async (x: any) => {
+      const { error } = await supabase.from('user_files').upsert({ user_id: uid, store, id: String(x.id), value: x, updated_at: new Date().toISOString() });
+      if (error) throw error;
+    },
+    remove: async (id: string | number) => {
+      const { error } = await supabase.from('user_files').delete().eq('store', store).eq('id', String(id));
+      if (error) throw error;
+    },
+    clear: async () => {
+      const { error } = await supabase.from('user_files').delete().eq('store', store);
+      if (error) throw error;
+    },
+  };
+}
+
+export const photoDB = files('p');
+
+/** Attachments: { id, name, type, data (data URL) }. Rows keep only { id, name, type }. */
+export const attDB = files('att');
+
+/* ---------- One-time move of data saved in this browser by earlier versions ---------- */
+
+const localData = async () => {
+  try {
+    if (localStorage.getItem(MOVED_KEY)) return null;
+    const raw = JSON.parse(localStorage.getItem(LOCAL_KEY) || 'null');
+    return raw && typeof raw === 'object' && Object.keys(raw).length ? raw : null;
+  } catch {
+    return null;
+  }
+};
+
+const openLocal = (): Promise<IDBDatabase | null> =>
+  new Promise((res) => {
+    if (typeof indexedDB === 'undefined') return res(null);
     const r = indexedDB.open('lifemgr-photos', 2);
     r.onupgradeneeded = () => {
       if (!r.result.objectStoreNames.contains('p')) r.result.createObjectStore('p', { keyPath: 'id' });
       if (!r.result.objectStoreNames.contains('att')) r.result.createObjectStore('att', { keyPath: 'id' });
     };
     r.onsuccess = () => res(r.result);
-    r.onerror = () => rej(r.error);
+    r.onerror = () => res(null);
   });
 
-async function tx<T>(mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest | void, store = 'p'): Promise<T> {
-  const d = await idb();
-  return new Promise((res, rej) => {
-    const t = d.transaction(store, mode);
-    const q = fn(t.objectStore(store));
-    t.oncomplete = () => res((q ? (q as IDBRequest).result : undefined) as T);
-    t.onerror = () => rej(t.error);
+const readLocal = (d: IDBDatabase, store: string) =>
+  new Promise<any[]>((res, rej) => {
+    const q = d.transaction(store, 'readonly').objectStore(store).getAll();
+    q.onsuccess = () => res(q.result);
+    q.onerror = () => rej(q.error);
   });
+
+async function moveLocalFiles() {
+  const d = await openLocal();
+  if (!d) return;
+  for (const [store, db] of [['p', photoDB], ['att', attDB]] as const) {
+    for (const x of await readLocal(d, store)) await db.put(x);
+  }
+  d.close();
 }
-
-export const photoDB = {
-  all: () => tx<any[]>('readonly', (s) => s.getAll()),
-  put: (x: any) => tx<void>('readwrite', (s) => s.put(x)),
-  remove: (id: number) => tx<void>('readwrite', (s) => s.delete(id)),
-  clear: () => tx<void>('readwrite', (s) => s.clear()),
-};
-
-/** Attachments: { id, name, type, data (data URL) }. Rows keep only { id, name, type }. */
-export const attDB = {
-  all: () => tx<any[]>('readonly', (s) => s.getAll(), 'att'),
-  get: (id: string) => tx<any>('readonly', (s) => s.get(id), 'att'),
-  put: (x: any) => tx<void>('readwrite', (s) => s.put(x), 'att'),
-  remove: (id: string) => tx<void>('readwrite', (s) => s.delete(id), 'att'),
-  clear: () => tx<void>('readwrite', (s) => s.clear(), 'att'),
-};
 
 export function usePhotos() {
   const [photos, setPhotos] = useState<any[] | null>(null);

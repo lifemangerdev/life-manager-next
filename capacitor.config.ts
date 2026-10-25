@@ -1,6 +1,6 @@
 import type { CapacitorConfig } from '@capacitor/cli';
 
-// The Android app wraps the static build in out/ (npm run build:mobile); data stays on the phone, like in the browser.
+// The Android app wraps the static build in out/ (npm run build:mobile); data is saved to Supabase, like the website.
 const config: CapacitorConfig = {
   appId: 'com.lifemanager.app',
   appName: 'Life Manager',

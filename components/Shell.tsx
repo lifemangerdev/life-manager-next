@@ -146,22 +146,23 @@ function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => voi
 }
 
 function Login() {
-  const { login } = useStore();
+  const { login, signup } = useStore();
   const [phone, setPhone] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [creating, setCreating] = useState(false);
+  const [busy, setBusy] = useState(false);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setBusy(true);
     try {
-      if (!(await login(phone, password))) {
-        setError('Phone number or password is incorrect.');
-        return;
-      }
-      setError('');
+      setError(await (creating ? signup : login)(phone, password));
     } catch (err) {
-      console.error('Could not save the login state.', err);
-      setError('Could not save your login. Check browser storage and try again.');
+      console.error('Could not sign in.', err);
+      setError('Could not sign in. Check your internet connection and try again.');
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -169,7 +170,7 @@ function Login() {
     <main className="login-wrap">
       <section className="card login-card">
         <h2 className="login-logo"><Logo size={40} /></h2>
-        <p className="mu">Sign in to continue.</p>
+        <p className="mu">{creating ? 'Create your account.' : 'Sign in to continue.'}</p>
         <form onSubmit={submit}>
           <label>
             📱 Phone number
@@ -191,12 +192,16 @@ function Login() {
           </label>
           <label>
             🔑 Password
-            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={creating ? 'new-password' : 'current-password'} minLength={creating ? 6 : undefined} required />
           </label>
           {error ? <p role="alert" style={{ color: 'var(--rd)' }}>{error}</p> : null}
-          <button className="btn">Login</button>
+          <button className="btn" disabled={busy}>{busy ? 'Please wait…' : creating ? 'Create account' : 'Login'}</button>
         </form>
-        <p className="mu login-warning">This browser-only login is a convenience lock, not secure authentication. It does not protect data from someone who can access this browser or inspect the app.</p>
+        <p className="mu login-warning">
+          {creating ? 'Already have an account? ' : 'New here? '}
+          <a href="#" onClick={(e) => { e.preventDefault(); setCreating(!creating); setError(''); }}>{creating ? 'Log in' : 'Create an account'}</a>
+          {' '}· Your data is saved to your account, so it is the same on every device you sign in on.
+        </p>
       </section>
     </main>
   );
@@ -209,6 +214,7 @@ export default function Shell() {
 }
 
 function AppShell() {
+  const { saveError } = useStore();
   const [route, setRoute] = useState({ tab: 'home', sub: 'x' });
   // a reload (refresh, or the dev server reloading) comes back to the same page in this tab instead of Overview
   useEffect(() => {
@@ -326,6 +332,7 @@ function AppShell() {
         })}
       </nav>
       <main>
+        {saveError ? <p role="status" className="card" style={{ color: 'var(--rd)', padding: '8px 12px' }}>⚠️ {saveError}</p> : null}
         <NowNext onOpen={() => go('sched', 'week')} />
         <Clock />
         <PageCover key={'cover-' + pageKey} page={pageKey} />
