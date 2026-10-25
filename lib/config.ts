@@ -307,8 +307,8 @@ export const C: Record<string, Collection> = {
   ev: { f: [f('title', 'Event', '📌'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), TOD_F('time')], sort: 'date', asc: true },
   sch: { f: [IDEAL_F(['title'], false), ...SCH_F.slice(0, -2), f('isHab', 'Also a habit?', '🎯', 'checkbox'), ...SCH_F.slice(-2)], sort: 'from', asc: true },
   hab: { f: [IDEAL_F(), f('name', 'Habit', '🎯'), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), f('isSch', 'Also in schedule?', '🗓️', 'checkbox')] },
-  // the ideal schedule has the same fields as the current one; its page has a tab per repeat, so Repeats isn't a column
-  schi: { f: SCH_F.map((x) => (x.n === 'rec' ? { ...x, noShow: true } : x)), sort: 'from', asc: true },
+  // the ideal schedule has the same fields as the current one
+  schi: { f: SCH_F, sort: 'from', asc: true },
 
   /* ---------- Docs ---------- */
   // any other document: insurance policy, rent agreement, warranty card, certificates…

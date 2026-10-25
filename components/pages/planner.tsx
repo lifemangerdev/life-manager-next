@@ -884,9 +884,46 @@ function ScheduleCompare() {
   );
 }
 
+/** The day views both schedules open on: activities due today, tomorrow, the coming Saturday and Sunday (or all). */
+const addDays = (d: string, n: number) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() + n); return ld(x); };
+function scheduleDays(): [string, string, string][] {
+  const t = today(), dow = (new Date(t + 'T12:00').getDay() + 6) % 7; // Mon = 0 … Sun = 6
+  const next = (want: number) => addDays(t, (want - dow + 7) % 7);
+  return [['today', '☀️ Today', t], ['tomorrow', '🌅 Tomorrow', addDays(t, 1)], ['sat', '🎉 Saturday', next(5)], ['sun', '🛋️ Sunday', next(6)]];
+}
+function useScheduleDays(k: string) {
+  const { list } = useStore();
+  const [view, setView] = useState('today');
+  const days = scheduleDays();
+  const day = days.find((d) => d[0] === view);
+  const rows = list(k);
+  const due = (d: string) => rows.filter((x: any) => occursOn(x, d));
+  const short = (d: string) => new Date(d + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+  const tabs = (
+    <div className="sub" role="tablist" aria-label="Day">
+      {days.map(([v, l, d]) => (
+        <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)} title={fmtDate(d)}>
+          {l}{v === 'sat' || v === 'sun' ? ` · ${short(d)}` : ''} ({due(d).length})
+        </button>
+      ))}
+      <button role="tab" aria-selected={view === ''} className={view === '' ? 'on' : ''} onClick={() => setView('')}>All ({rows.length})</button>
+    </div>
+  );
+  const date = day ? day[2] : '';
+  // adding from Saturday / Sunday starts a weekly activity on that day; from the other views, a daily one
+  const defaults: Record<string, any> = view === 'sat' || view === 'sun' ? { rec: 'Weekly', days: [DAYS[view === 'sat' ? 5 : 6]] } : { rec: 'Daily' };
+  return {
+    view, tabs, date, defaults,
+    label: day ? `${day[1].replace(/^\S+ /, '')}${view === 'sat' || view === 'sun' ? ` (${short(date)})` : ''}` : '',
+    filter: date ? (r: any) => occursOn(r, date) : undefined,
+    rows: date ? due(date) : rows,
+  };
+}
+
 export function ScheduleWeek() {
   const { list } = useStore();
   const link = useSchHabLink();
+  const dv = useScheduleDays('sch');
   return (
     <Tabbed
       label="Current schedule"
@@ -895,7 +932,9 @@ export function ScheduleWeek() {
         <>
           <Hint>How your week actually runs. Pick how often an activity repeats (for weekly, tick its days). The Overview page shows what’s on today. Tick “Also a habit?” to track it in Habits too — photo, repeat, days, start date, start / end time and category stay the same in both.</Hint>
           <PrintBtn label="Print schedule" onClick={() => printSchedule(list, 'sch', 'Current schedule')} />
-          <Crud k="sch" nowLine="from" empty="No activities yet." editable confirmDelete="activity" extra={DURATION_COL} defaults={{ rec: 'Daily' }} onAdded={link.fromSch} onEdited={(_, r) => link.fromSch(r)} onDeleted={link.schGone} />
+          {dv.tabs}
+          {/* keyed by view so the add form starts on that view's repeat */}
+          <Crud key={dv.view} k="sch" nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={link.fromSch} onEdited={(_, r) => link.fromSch(r)} onDeleted={link.schGone} />
         </>
       }
     />
@@ -995,16 +1034,15 @@ function DayTimeline({ k }: { k: string }) {
 export function ScheduleIdeal() {
   const { list } = useStore();
   const ideal = useIdealLink();
-  const [tab, setTab] = useState('Daily');
+  const dv = useScheduleDays('schi');
   // list (table / gallery, with repeat tabs) or the 24-hour day view; remembered in this browser
   const [mode, setModeState] = useState<'list' | 'day'>('list');
   useEffect(() => { try { if (localStorage.getItem('lifemgr-schi-mode') === 'day') setModeState('day'); } catch {} }, []);
   const setMode = (m: 'list' | 'day') => { setModeState(m); try { localStorage.setItem('lifemgr-schi-mode', m); } catch {} };
   const rows = list('schi');
-  const recOf = (r: any) => r.rec || 'Daily';
   // total time of a set of activities, e.g. "480 min (8 hr)"
   const totalOf = (rs: any[]) => fmtSpan(rs.reduce((a: number, x: any) => a + spanMins(x.from, x.to), 0));
-  const inTab = tab ? rows.filter((x: any) => recOf(x) === tab) : rows;
+  const inTab = dv.rows;
   return (
     <Tabbed
       label="Ideal schedule"
@@ -1017,29 +1055,21 @@ export function ScheduleIdeal() {
               <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
               <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
             </div>
-            <button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule', tab)}>🖨️ Print {tab ? tab.toLowerCase() : 'ideal schedule'}</button>
+            <button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule')}>🖨️ Print ideal schedule</button>
           </div>
           {mode === 'day' ? <DayTimeline k="schi" /> : <>
-          <div className="sub" role="tablist" aria-label="Repeats">
-            {REPEAT.map((r) => (
-              <button key={r} role="tab" aria-selected={tab === r} className={tab === r ? 'on' : ''} onClick={() => setTab(r)}>
-                {r} ({rows.filter((x: any) => recOf(x) === r).length}{totalOf(rows.filter((x: any) => recOf(x) === r)) ? ` · ${Math.round(rows.filter((x: any) => recOf(x) === r).reduce((a: number, x: any) => a + spanMins(x.from, x.to), 0) / 6) / 10} hr` : ''})
-              </button>
-            ))}
-            <button role="tab" aria-selected={tab === ''} className={tab === '' ? 'on' : ''} onClick={() => setTab('')}>All ({rows.length})</button>
-          </div>
-          <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{tab ? ` · ${tab.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
-          {/* keyed by tab so the add form starts on that tab's repeat */}
+          {dv.tabs}
+          <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{dv.view ? ` · ${dv.label.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
+          {/* keyed by view so the add form starts on that view's repeat */}
           <Crud
-            key={tab}
+            key={dv.view}
             k="schi"
-            nowLine="from"
-            empty={tab ? `No ${tab.toLowerCase()} activities yet.` : 'No activities in your ideal schedule yet.'}
+            nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined}
+            empty={dv.view ? `Nothing in your ideal schedule for ${dv.label.toLowerCase()}.` : 'No activities in your ideal schedule yet.'}
             duplicable
             photoInTitle
-            filter={tab ? (r) => recOf(r) === tab : undefined}
-            defaults={{ rec: tab || 'Daily' }}
-            hideCols={tab && tab !== 'Weekly' ? ['days'] : undefined}
+            filter={dv.filter}
+            defaults={dv.defaults}
             editable
             confirmDelete="activity"
             extra={DURATION_COL}
