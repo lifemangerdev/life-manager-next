@@ -340,6 +340,8 @@ export function Habits() {
   })();
   const t = today();
 
+  // the tracker and the list of habits are two tabs of this page
+  const [htab, setHtab] = useState<'track' | 'manage'>('track');
   // view (remembered, like the calendar's) and the selected day it's built around
   const [view, setViewState] = useState<HabView>('week');
   useEffect(() => {
@@ -405,7 +407,7 @@ export function Habits() {
     const done = dates.filter((d) => d <= t && hDone(h, d)).length;
     return { done, due: due.length, pct: due.length ? Math.round((Math.min(done, due.length) / due.length) * 100) : 0 };
   };
-  // edit / delete from any view go through the Manage habits list below (its form and its "Are you sure?")
+  // edit / delete from any view go through the Manage habits list (its form and its "Are you sure?"), mounted on both tabs
   const habApi = useRef<{ edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const acts = (h: any) => (
     <span className="hacts">
@@ -434,7 +436,7 @@ export function Habits() {
     : 0;
 
   let body: ReactNode = null;
-  if (!hs.length) body = <Empty>Add your first habit to start tracking.</Empty>;
+  if (!hs.length) body = <Empty>No habits yet. <button type="button" className="fclear" onClick={() => setHtab('manage')}>🎯 Add your first habit</button></Empty>;
   else if (view === 'day') {
     body = (
       <div className="hday">
@@ -532,6 +534,11 @@ export function Habits() {
       }
       main={
         <>
+          <div className="sub" role="tablist" aria-label="Habits">
+            <button role="tab" aria-selected={htab === 'track'} className={htab === 'track' ? 'on' : ''} onClick={() => setHtab('track')}>📈 Habit tracker</button>
+            <button role="tab" aria-selected={htab === 'manage'} className={htab === 'manage' ? 'on' : ''} onClick={() => setHtab('manage')}>🎯 Manage habits ({all.length})</button>
+          </div>
+          {htab === 'track' ? <>
           <div className="cn">
             <button onClick={() => move(-1)} aria-label="Previous">‹</button>
             <b>{title}</b>
@@ -544,8 +551,9 @@ export function Habits() {
             </div>
           </div>
           {body}
-          <h3 style={{ margin: '18px 0 8px' }}>🎯 Manage habits</h3>
-          <Hint>Tick “Also in schedule?” to add a habit to your Current schedule too. Its photo, repeat, days, start date, start / end time and category stay the same in both places.</Hint>
+          </> : <Hint>Tick “Also in schedule?” to add a habit to your Current schedule too. Its photo, repeat, days, start date, start / end time and category stay the same in both places.</Hint>}
+          {/* always mounted: on the tracker tab only its pop-ups show, so the tracker's ✏️ / ✕ still open them */}
+          <div className={htab === 'track' ? 'only-modals' : undefined}>
           <Crud
             k="hab"
             empty="No habits yet."
@@ -560,6 +568,7 @@ export function Habits() {
             childLabel="sub-habit"
             tableHide={['tod', 'photo']}
           />
+          </div>
         </>
       }
     />
