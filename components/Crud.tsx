@@ -454,7 +454,7 @@ export async function copyAtt(att: any, id: string, old?: any) {
 }
 
 /** Shows a photo attachment: a linked one straight from its URL, an uploaded one from the attachment store. */
-export function AttImg({ att, alt, className }: { att: any; alt: string; className?: string }) {
+export function AttImg({ att, alt, className, style }: { att: any; alt: string; className?: string; style?: React.CSSProperties }) {
   const [src, setSrc] = useState(att.url || '');
   const [bad, setBad] = useState(false);
   useEffect(() => {
@@ -465,7 +465,7 @@ export function AttImg({ att, alt, className }: { att: any; alt: string; classNa
     return () => { on = false; };
   }, [att.id, att.url]);
   if (bad) return <div className={className} title="Couldn’t load this photo link">🖼️</div>;
-  return src ? <img src={src} alt={alt} className={className} referrerPolicy="no-referrer" onError={() => setBad(true)} /> : <div className={className} />;
+  return src ? <img src={src} alt={alt} className={className} style={style} referrerPolicy="no-referrer" draggable={false} onError={() => setBad(true)} /> : <div className={className} />;
 }
 
 /** File + link inputs for a 'file' field; photo fields preview the chosen file or link as you add it. */

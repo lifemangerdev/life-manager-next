@@ -98,6 +98,14 @@ export function PageCover({ page }: { page: string }) {
   const [err, setErr] = useState('');
   const covers = S[COVERS_KEY] || {};
   const cur = covers[page];
+  // repositioning your own photo: drag it (or use the arrow keys), then save; kept as the cover's `pos` [x %, y %]
+  const box = useRef<HTMLDivElement>(null);
+  const [draft, setDraft] = useState<[number, number] | null>(null);
+  const drag = useRef<{ x: number; y: number; from: [number, number] } | null>(null);
+  const pos: [number, number] = draft || (cur && cur.pos) || [50, 50];
+  const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
+  const nudge = (dx: number, dy: number) => setDraft(([x, y] = pos) => [clamp(x + dx), clamp(y + dy)]);
+  const savePos = () => { if (draft && cur) setKey(COVERS_KEY, { ...covers, [page]: { ...cur, pos: draft } }); setDraft(null); };
 
   const set = (v: any) => {
     // a stored photo is replaced, so drop the old one
@@ -153,11 +161,45 @@ export function PageCover({ page }: { page: string }) {
         {err ? <small style={{ color: 'var(--rd)' }}>{err}</small> : null}
       </div>
     );
+  if (draft && cur) {
+    return (
+      <div
+        ref={box}
+        className="cover moving"
+        tabIndex={0}
+        aria-label="Reposition the cover: drag the photo or use the arrow keys, then save"
+        onPointerDown={(e) => { if ((e.target as HTMLElement).closest('button')) return; drag.current = { x: e.clientX, y: e.clientY, from: pos }; (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); }}
+        onPointerMove={(e) => {
+          const d = drag.current, el = box.current;
+          if (!d || !el) return;
+          // dragging the photo down shows more of its top, like moving a print behind a frame
+          setDraft([clamp(d.from[0] - ((e.clientX - d.x) / el.clientWidth) * 100), clamp(d.from[1] - ((e.clientY - d.y) / el.clientHeight) * 100)]);
+        }}
+        onPointerUp={() => { drag.current = null; }}
+        onKeyDown={(e) => {
+          const step = e.shiftKey ? 10 : 2;
+          const k: Record<string, [number, number]> = { ArrowUp: [0, step], ArrowDown: [0, -step], ArrowLeft: [step, 0], ArrowRight: [-step, 0] };
+          if (k[e.key]) { e.preventDefault(); nudge(...k[e.key]); }
+          else if (e.key === 'Enter') savePos();
+          else if (e.key === 'Escape') setDraft(null);
+        }}
+      >
+        <AttImg key={cur.id} att={cur} alt="" className="cover-img" style={{ objectPosition: `${pos[0]}% ${pos[1]}%` }} />
+        <span className="cover-hint">✋ Drag the photo to reposition it</span>
+        <div className="cover-act">
+          <button type="button" onClick={() => setDraft([50, 50])} title="Centre the photo">⊙ Centre</button>
+          <button type="button" onClick={() => setDraft(null)}>Cancel</button>
+          <button type="button" className="on" onClick={savePos}>✓ Save position</button>
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="cover">
       {input}
-      {cur ? <AttImg key={cur.id} att={cur} alt="" className="cover-img" /> : <DefaultCover page={page} />}
+      {cur ? <AttImg key={cur.id} att={cur} alt="" className="cover-img" style={cur.pos ? { objectPosition: `${cur.pos[0]}% ${cur.pos[1]}%` } : undefined} /> : <DefaultCover page={page} />}
       <div className="cover-act">
+        {cur ? <button type="button" onClick={() => { setDraft(cur.pos || [50, 50]); setTimeout(() => box.current?.focus(), 0); }} title="Drag the photo to show a different part of it">↕ Reposition</button> : null}
         <button type="button" onClick={() => file.current?.click()}>🖼️ {cur ? 'Change cover' : 'Use my photo'}</button>
         <button type="button" onClick={fromLink}>🔗 Link</button>
         {cur ? <button type="button" onClick={remove} title="Go back to the built-in cover">↺ Default</button> : null}

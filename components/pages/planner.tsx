@@ -462,20 +462,22 @@ export function Habits() {
   let body: ReactNode = null;
   if (!hs.length) body = <Empty>No habits yet. <button type="button" className="fclear" onClick={() => setHtab('manage')}>🎯 Add your first habit</button></Empty>;
   else if (view === 'day') {
+    // habits due that day first, then a small divider and the ones that aren't
+    const card = (h: any, due: boolean) => (
+      <div key={h.id} className={'card hday-c' + (hDone(h, sel) ? ' done' : '') + (!due ? ' off' : '')}>
+        <div style={{ minWidth: 0 }}>
+          <div style={{ fontWeight: 600 }}>{habitName(h)}{acts(h)}</div>
+          <small className="mu">🔥 {hStreak(h)} day streak{!due ? ' · not due this day' : ''}</small>
+        </div>
+        {tick(h, sel, 'big')}
+      </div>
+    );
+    const dueHs = hs.filter((h: any) => dueOn(h, sel)), offHs = hs.filter((h: any) => !dueOn(h, sel));
     body = (
       <div className="hday">
-        {hs.map((h: any) => {
-          const due = dueOn(h, sel);
-          return (
-            <div key={h.id} className={'card hday-c' + (hDone(h, sel) ? ' done' : '') + (!due ? ' off' : '')}>
-              <div style={{ minWidth: 0 }}>
-                <div style={{ fontWeight: 600 }}>{habitName(h)}{acts(h)}</div>
-                <small className="mu">🔥 {hStreak(h)} day streak{!due ? ' · not due this day' : ''}</small>
-              </div>
-              {tick(h, sel, 'big')}
-            </div>
-          );
-        })}
+        {dueHs.map((h: any) => card(h, true))}
+        {dueHs.length && offHs.length ? <div className="hdiv" role="separator"><span>💤 Not due {sel === t ? 'today' : 'this day'} ({offHs.length})</span></div> : null}
+        {offHs.map((h: any) => card(h, false))}
       </div>
     );
   } else if (view === 'week' || view === 'month') {

@@ -334,3 +334,7 @@ nav .ninstall{margin:14px 0 4px;padding-top:10px;border-top:1px solid var(--bd)}
 .chk-view{list-style:none;margin:2px 0 0;padding:0;font-size:13px;text-align:left}.chk-view li.sub{padding-left:20px}.chk-view label{display:inline-flex;align-items:flex-start;gap:6px;cursor:pointer}.chk-view input{width:auto;margin:2px 0 0;flex:none}.chk-view li.done span{text-decoration:line-through;color:var(--mu)}
 .mf.fchk{flex-basis:100%;color:var(--tx)}.mf.fchk .field-label{color:var(--mu)}
 .only-modals>*:not(.modal-bg){display:none!important}
+.cover.moving{cursor:grab;touch-action:none;outline:2px solid var(--ac);outline-offset:-2px}.cover.moving:active{cursor:grabbing}.cover.moving .cover-act{opacity:1}
+.cover-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.55);color:#fff;padding:6px 12px;border-radius:999px;font-size:13px;pointer-events:none;backdrop-filter:blur(4px)}
+.cover-act button.on{background:var(--ac)}
+.hdiv{grid-column:1/-1;display:flex;align-items:center;gap:10px;color:var(--mu);font-size:12px;margin:2px 0}.hdiv::before,.hdiv::after{content:'';flex:1;border-top:1px dashed var(--bd)}
