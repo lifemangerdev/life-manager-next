@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, Re
 import { setCurrency, setDateFormat } from './util';
 import { setLang } from './i18n';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
-import { phoneEmail, supabase, supabaseConfigured } from './supabase';
+import { emailPhone, phoneEmail, supabase, supabaseConfigured } from './supabase';
 
 const withTodoStatus = (rows: any[]) => rows.map((r) => (r.status ? r : { ...r, status: r.done ? 'Completed' : 'Not started' }));
 // activities and habits saved before they had a repeat: ticked days meant weekly, none meant every day
@@ -61,6 +61,8 @@ function upgrade(raw: any) {
 
 // the signed-in user's id, for the rows written below (row-level security also checks it on the server)
 let uid = '';
+// the phone number they log in with: the profile's phone always matches it
+let loginPhone = '';
 
 type Ctx = {
   S: any;
@@ -72,6 +74,8 @@ type Ctx = {
   logout: () => Promise<void>;
   /** set while changes haven't reached Supabase (they keep retrying) */
   saveError: string;
+  /** the 10-digit number used to log in */
+  loginPhone: string;
   add: (k: string, row: any) => void;
   del: (k: string, id: number) => void;
   patch: (k: string, id: number, changes: any) => void;
@@ -140,6 +144,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         raw = moving;
       }
       const s = upgrade(raw);
+      if (loginPhone && (s.me?.phone !== loginPhone || s.me?.cc !== '+91')) s.me = { ...(s.me || {}), phone: loginPhone, cc: '+91' };
       // sections the upgrade changed (or that are new, like the starter categories) are saved back
       Object.keys(s).forEach((k) => { if (JSON.stringify(s[k]) !== saved[k]) dirty.current.add(k); });
       latest.current = s;
@@ -166,6 +171,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (id === userRef.current) { setAuthReady(true); return; } // token refreshes etc.
       userRef.current = id;
       uid = id || '';
+      loginPhone = emailPhone(session?.user.email);
       dirty.current.clear();
       setSaveError('');
       if (id) {
@@ -251,7 +257,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   setDateFormat(S.prof && S.prof.dfmt, S.prof && S.prof.tfmt);
   const list = (k: string) => S[k] || [];
   return (
-    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, logout, saveError, add, del, patch, setKey, replaceAll, list }}>
+    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, logout, saveError, loginPhone, add, del, patch, setKey, replaceAll, list }}>
       {children}
     </StoreCtx.Provider>
   );

@@ -15,3 +15,5 @@ export const supabase = createClient(url || 'http://localhost', key || 'missing'
  */
 const DOMAIN = process.env.NEXT_PUBLIC_LOGIN_EMAIL_DOMAIN || 'phone.lifemanager.app';
 export const phoneEmail = (phone: string) => `91${phone.replace(/\D/g, '').slice(-10)}@${DOMAIN}`;
+/** The 10-digit phone number a login email was made from ('' for any other email). */
+export const emailPhone = (email?: string) => (email && email.endsWith(`@${DOMAIN}`) ? email.split('@')[0].slice(-10) : '');

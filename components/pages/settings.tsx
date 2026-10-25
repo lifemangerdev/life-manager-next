@@ -188,7 +188,7 @@ const GENDERS = ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'];
 const MARITAL = ['Single', 'Married', 'Divorced', 'Widowed', 'Separated', 'Prefer not to say'];
 
 export function Profile() {
-  const { S, setKey } = useStore();
+  const { S, setKey, loginPhone } = useStore();
   const [note, setNote] = useState('');
   const m = S.me || {};
   let age = '';
@@ -289,7 +289,19 @@ export function Profile() {
           <h4>📇 Contact</h4>
           <div className="pf-grid">
             <label>✉️ Email <span className="field-mark optional">(optional)</span><CopyInput name="email" label="email" initial={m.email || ''} type="email" placeholder="you@example.com" autoComplete="email" /></label>
-            <label>📞 Phone number <span className="field-mark optional">(optional)</span><PhoneInput cc={m.cc} phone={m.phone || ''} /></label>
+            {loginPhone ? (
+              <label>
+                📞 Phone number <span className="field-mark optional">(your login number)</span>
+                <span className="inwrap">
+                  <input type="tel" value={`+91 ${loginPhone}`} readOnly className="calc" title="This is the number you log in with, so it can't be changed here." />
+                  <CopyBtn text={`+91 ${loginPhone}`} label="Copy phone number" />
+                </span>
+                <input type="hidden" name="cc" value="+91" />
+                <input type="hidden" name="phone" value={loginPhone} />
+              </label>
+            ) : (
+              <label>📞 Phone number <span className="field-mark optional">(optional)</span><PhoneInput cc={m.cc} phone={m.phone || ''} /></label>
+            )}
             <label className="pf-wide">🏠 Current address <span className="field-mark optional">(optional)</span><CopyInput name="addr" label="address" initial={m.addr || ''} multiline placeholder="House / flat, street, area, city, PIN" autoComplete="street-address" /></label>
           </div>
         </section>
