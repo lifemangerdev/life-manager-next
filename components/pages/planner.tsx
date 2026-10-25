@@ -189,23 +189,19 @@ function TodoAnalytics() {
   );
 }
 
-/**
- * A schedule (current or ideal) as a printable timetable, earliest first. `rec` prints only that repeat (an Ideal
- * Schedule tab); the Repeats column is left out then, except for weekly, where it lists the days.
- */
-function printSchedule(list: (k: string) => any[], k: string, title: string, rec = '') {
+/** A schedule as a printable timetable, earliest first; `showRepeat` adds how often each activity repeats. */
+function printSchedule(list: (k: string) => any[], k: string, title: string, showRepeat = true) {
   const repeat = (x: any) => {
     const days = [].concat(x.days || []) as string[];
     if (x.rec === 'Weekly' || (!x.rec && days.length)) return days.length === 7 || !days.length ? 'Every day' : days.join(', ');
     if (x.rec && x.rec !== 'Daily') return x.rec + (x.start ? ` (from ${fmtDate(x.start)})` : '');
     return 'Every day';
   };
-  const showRepeat = !rec || rec === 'Weekly';
-  const rows = list(k).filter((x: any) => !rec || (x.rec || 'Daily') === rec)
+  const rows = [...list(k)]
     .sort((a: any, b: any) => String(a.from || '99').localeCompare(String(b.from || '99')))
-    .map((x: any) => [x.from ? fmtTime(x.from) + (x.to ? ' ~ ' + fmtTime(x.to) : '') : 'Anytime', fmtSpan(spanMins(x.from, x.to)), x.title || '', ...(showRepeat ? [rec === 'Weekly' ? ([].concat(x.days || []) as string[]).join(', ') || 'Every day' : repeat(x)] : []), x.cat || '']);
-  const head = ['Time', 'Duration', 'Activity', ...(showRepeat ? [rec === 'Weekly' ? 'Days' : 'Repeats'] : []), 'Category'];
-  printTables(rec ? `${title} · ${rec}` : title, dayLong(today()), [{ head, rows, empty: 'No activities yet.' }]);
+    .map((x: any) => [x.from ? fmtTime(x.from) + (x.to ? ' ~ ' + fmtTime(x.to) : '') : 'Anytime', fmtSpan(spanMins(x.from, x.to)), x.title || '', ...(showRepeat ? [repeat(x)] : []), x.cat || '']);
+  const head = ['Time', 'Duration', 'Activity', ...(showRepeat ? ['Repeats'] : []), 'Category'];
+  printTables(title, dayLong(today()), [{ head, rows, empty: 'No activities yet.' }]);
 }
 
 /* ---------- Habits ---------- */
@@ -1060,7 +1056,7 @@ export function ScheduleIdeal() {
               <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
               <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
             </div>
-            <button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule')}>🖨️ Print ideal schedule</button>
+            <button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule', false)}>🖨️ Print ideal schedule</button>
           </div>
           {mode === 'day' ? <DayTimeline k="schi" /> : <>
           {dv.tabs}
