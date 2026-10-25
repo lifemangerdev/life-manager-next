@@ -86,7 +86,7 @@ export function Business() {
       main={
         <>
           <Hint>Businesses you own, run or have invested in. Leave “Closed / sold on” empty while it’s running.</Hint>
-          <Crud k="biz" empty="No businesses added yet." editable confirmDelete="business" defaults={{ status: 'Active' }} />
+          <Crud k="biz" empty="No businesses added yet." editable reorderable confirmDelete="business" defaults={{ status: 'Active' }} />
         </>
       }
     />
