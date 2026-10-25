@@ -7,6 +7,7 @@ import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode } 
 import { Crud, Hint, setFieldValue } from '../Crud';
 import { useUsage } from '@/lib/usage';
 import { jobLabel } from '@/lib/config';
+import { activeHabits } from './planner';
 
 export const RUN_KEY = 'ttRun'; // the running timer lives in the store so it survives reloads
 
@@ -34,6 +35,21 @@ export function startTimerForTodo(todo: any, run: any, add: (k: string, row: any
     start: new Date().toISOString(),
   });
 }
+
+/** A habit's value in a timer's / entry's link (`todoId`), next to Todo task ids. */
+export const habLink = (h: any) => `hab:${h.id}`;
+
+/** Start the timer on a habit (a running timer is stopped and saved first). */
+export function startTimerForHabit(h: any, run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
+  if (run) add('tt', entryFor(run));
+  setKey(RUN_KEY, { task: String(h.name || '').trim() || 'Untitled', todoId: habLink(h), cat: h.cat || 'Other', work: '', start: new Date().toISOString() });
+}
+
+/** What a timer can be linked to: Todo tasks (open ones unless `all`) and active habits, as { id, text, cat }. */
+const linkables = (list: (k: string) => any[], all = false): { id: string; text: string; cat: string; hab?: boolean }[] => [
+  ...list('todo').filter((t: any) => all || t.status !== 'Completed').map((t: any) => ({ id: String(t.id), text: t.text, cat: t.cat })),
+  ...activeHabits(list('hab')).map((h: any) => ({ id: habLink(h), text: h.name, cat: h.cat, hab: true })),
+];
 
 const syncTodoFields = (form: HTMLFormElement, name: string, todos: any[]) => {
   const taskInput = form.elements.namedItem('task');
@@ -130,7 +146,7 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
   const start = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const selectedTodo = list('todo').find((todo: any) => String(todo.id) === String(fd.get('todoId') || ''));
+    const selectedTodo = linkables(list).find((x) => x.id === String(fd.get('todoId') || ''));
     setKey(RUN_KEY, {
       task: String(selectedTodo?.text || fd.get('task') || '').trim() || 'Untitled',
       todoId: selectedTodo ? String(selectedTodo.id) : '',
@@ -165,14 +181,24 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
   return (
     <form className="card tt-run" onSubmit={start} onChange={(e) => {
       const target = e.target;
-      if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) syncTodoFields(e.currentTarget, target.name, list('todo'));
+      if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) syncTodoFields(e.currentTarget, target.name, linkables(list));
     }}>
-      <label style={{ flex: '2 1 240px' }}>📝 What are you working on?<input name="task" placeholder="e.g. Write report" autoComplete="off" /></label>
+      <label style={{ flex: '2 1 240px' }}>
+        📝 What are you working on?
+        <input name="task" placeholder="e.g. Write report" autoComplete="off" list="tt-names" />
+        {/* suggestions: open Todo tasks and active habits */}
+        <datalist id="tt-names">{[...new Set(linkables(list).map((x) => String(x.text || '').trim()).filter(Boolean))].map((n) => <option key={n} value={n} />)}</datalist>
+      </label>
       <label style={{ flex: '1 1 200px' }}>
-        ✅ Link Todo task
+        🔗 Link Todo task or habit
         <select name="todoId" defaultValue="">
           <option value="">— Not linked —</option>
-          {list('todo').filter((todo: any) => todo.status !== 'Completed').map((todo: any) => <option key={todo.id} value={String(todo.id)}>{todo.text}</option>)}
+          <optgroup label="✅ Todo tasks">
+            {linkables(list).filter((x) => !x.hab).map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}
+          </optgroup>
+          <optgroup label="🎯 Habits">
+            {linkables(list).filter((x) => x.hab).map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}
+          </optgroup>
         </select>
       </label>
       <label style={{ flex: '1 1 140px' }}>
@@ -303,7 +329,7 @@ export function TimeTracker() {
                 ? <span className="mu" style={{ fontSize: 12 }}>⏺ Running</span>
                 : <button type="button" className="ttplay" title={run ? `Stop “${run.task}” and start “${r.task}”` : `Start the timer on “${r.task}”`} onClick={() => resume(r)}>▶</button>,
             }]}
-            onChange={(form, name) => syncTodoFields(form, name, list('todo'))}
+            onChange={(form, name) => syncTodoFields(form, name, linkables(list, true))}
             onAdded={(r) => { if (!r.mins && r.start && r.end) patch('tt', r.id, { mins: between(r.start, r.end) }); }}
             onEdited={(_, r) => { if (r.start && r.end) patch('tt', r.id, { mins: between(r.start, r.end) }); }}
           />

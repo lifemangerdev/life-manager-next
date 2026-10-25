@@ -8,7 +8,7 @@ import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, today, todayName, hijri } from '@/lib/util';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection } from '../ui';
 import { AttImg, copyAtt, createdIso, Crud, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
-import { fmtDur, RUN_KEY, startTimerForTodo, totalMins } from './timer';
+import { fmtDur, habLink, RUN_KEY, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
 
 const PrintBtn = ({ onClick, label }: { onClick: () => void; label: string }) => (
@@ -332,8 +332,16 @@ export const habArchived = (h: any, all: any[]) => {
 export const activeHabits = (all: any[]) => all.filter((h: any) => !habArchived(h, all));
 
 export function Habits() {
-  const { list, patch } = useStore();
+  const { S, list, patch, add, setKey } = useStore();
   const link = useSchHabLink();
+  const nav = useContext(NavCtx);
+  // ▶ starts the Time Tracker on a habit, like a Todo task's (time entries link to it as "hab:<id>")
+  const timing = (h: any) => String(S[RUN_KEY]?.todoId || '') === habLink(h);
+  const startTimer = (h: any) => { startTimerForHabit(h, S[RUN_KEY], add, setKey); nav('timer', 'x'); };
+  const tracked = (h: any) => list('tt').filter((r: any) => String(r.todoId) === habLink(h));
+  const play = (h: any) => timing(h)
+    ? <span className="mu" style={{ fontSize: 12 }} title="The timer is running on this habit">⏺</span>
+    : <button type="button" className="ttplay" title={`Start the timer on “${h.name}”`} aria-label={`Start the timer on ${h.name}`} onClick={() => startTimer(h)}>▶</button>;
   // active habits in parent → sub-habit order, with each one's depth for indenting
   const every = list('hab');
   const all = activeHabits(every);
@@ -424,6 +432,7 @@ export function Habits() {
   const habApi = useRef<{ edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const acts = (h: any) => (
     <span className="hacts">
+      {play(h)}
       <button type="button" className="x" title={`Archive “${h.name}” (pause it; its history is kept)`} aria-label={`Archive ${h.name}`} onClick={() => patch('hab', h.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
       <button type="button" className="x" title={`Edit “${h.name}”`} aria-label={`Edit ${h.name}`} onClick={() => habApi.current?.edit(h)}>✏️</button>
       <button type="button" className="x" title={`Delete “${h.name}”`} aria-label={`Delete ${h.name}`} onClick={() => habApi.current?.remove(h)}>✕</button>
@@ -590,7 +599,7 @@ export function Habits() {
             tableHide={['tod', 'photo', 'arch']}
             filter={(r) => habArchived(r, every) === showArch}
             empty={showArch ? 'No archived habits.' : 'No habits yet.'}
-            extra={[{ l: '', cell: (r) => (
+            extra={[{ l: 'Time', ic: '⏱️', cell: (r) => <span className="ttime">{fmtDur(totalMins(tracked(r)))}{habArchived(r, every) ? null : play(r)}</span> }, { l: '', cell: (r) => (
               r.arch ? <button type="button" className="fclear" onClick={() => patch('hab', r.id, { arch: false, edited: new Date().toISOString() })}>♻️ Restore</button>
               : habArchived(r, every) ? <span className="mu" title="Its main habit is archived">🗄️ with its main habit</span>
               : <button type="button" className="fclear" onClick={() => patch('hab', r.id, { arch: true, edited: new Date().toISOString() })}>🗄️ Archive</button>
