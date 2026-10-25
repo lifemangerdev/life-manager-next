@@ -47,6 +47,11 @@ function upgrade(raw: any) {
     });
   }
   REPEAT_KEYS.forEach((k) => { if (Array.isArray(raw[k])) raw[k] = withRepeat(raw[k]); });
+  // schedule checklists were briefly kept in Notes: they're the Sub field now, and Notes is plain text again
+  ['sch', 'schi'].forEach((k) => {
+    if (Array.isArray(raw[k]) && raw[k].some((r: any) => Array.isArray(r.notes)))
+      raw[k] = raw[k].map((r: any) => (Array.isArray(r.notes) ? { ...r, sub: r.notes, notes: '' } : r));
+  });
   // old combined measurements (phy) become the yearly height and weekly weight logs: every weight, the latest height of each year
   if (Array.isArray(raw.phy) && raw.phy.length && !raw.ht && !raw.wt) {
     const byYear: Record<string, any> = {};

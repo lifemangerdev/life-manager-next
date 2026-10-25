@@ -606,7 +606,7 @@ function NotesInput({ name, def, ph }: { name: string; def: string; ph?: string 
   );
 }
 
-/* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's notes ---------- */
+/* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's Sub ---------- */
 
 type CheckItem = { t: string; d?: boolean; s?: 1 }; // text, done, sub-item
 /** A stored checklist; notes saved as plain text before become one unticked item per line. */
@@ -1173,7 +1173,6 @@ export function Crud({
   const titleF = nameF || c.f[0];
   const photoF = c.f.find((f) => f.t === 'file' && f.img);
   /** A yes-no switch or inline status changed from the list counts as an edit, so the list's onEdited hook (e.g. syncing linked rows) runs. */
-  const notesF = c.f.find((f) => f.n === 'notes');
   const flip = (r: any, f: Field, v: any) => {
     const after = { ...r, [f.n]: v, edited: new Date().toISOString() };
     patch(k, r.id, after);
@@ -1207,8 +1206,7 @@ export function Crud({
         {extrasAfter(undefined).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
       </dl>
       {c.f.some((f) => f.mini) ? <div className="minis">{c.f.filter((f) => f.mini).map((f) => <Cell key={f.n} f={f} r={r} onSet={(v) => flip(r, f, v)} />)}</div> : null}
-      {notesF?.t === 'checklist' ? <ChecklistView v={r.notes} onSet={(v) => flip(r, notesF, v)} />
-        : r.notes ? <p style={{ margin: 0, fontSize: 13, whiteSpace: 'pre-line' }}>{r.notes}</p> : null}
+      {r.notes ? <p style={{ margin: 0, fontSize: 13, whiteSpace: 'pre-line' }}>{r.notes}</p> : null}
     </>
   );
   const [flt, setFlt] = useState<Record<string, string>>({});
@@ -1470,8 +1468,7 @@ export function Crud({
                     .map((f) => (
                       <span key={f.n} className="line-m" title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></>}</span>
                     ))}
-                  {notesF?.t === 'checklist' ? <span className="line-n"><ChecklistView v={r.notes} onSet={(v) => flip(r, notesF, v)} /></span>
-                    : r.notes ? <span className="line-n" style={{ whiteSpace: 'pre-line' }}>{r.notes}</span> : null}
+                  {r.notes ? <span className="line-n" style={{ whiteSpace: 'pre-line' }}>{r.notes}</span> : null}
                 </div>
                 <span className="ract">
                   {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => duplicate(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
