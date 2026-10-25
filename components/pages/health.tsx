@@ -1,0 +1,373 @@
+'use client';
+import { FormEvent, useContext, useState } from 'react';
+import { NavCtx } from './home';
+import { photoDB, shrinkImage, usePhotos, useStore } from '@/lib/store';
+import { fmtDate, ld, sumOf, today, todayName } from '@/lib/util';
+import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
+import { Crud } from '../Crud';
+import { fmtDur, minsOf } from './timer';
+
+// Common diet types; Eggetarian and Jain are widely used in India
+const DIET_TYPES = [
+  'No restriction (Omnivore)', 'Flexitarian', 'Vegetarian', 'Lacto-vegetarian', 'Ovo-vegetarian', 'Eggetarian', 'Jain', 'Pescatarian',
+  'Vegan', 'Keto', 'Low-carb', 'Paleo', 'Mediterranean', 'Gluten-free', 'Diabetic-friendly',
+];
+
+// daily macro goals in the diet plan, and the meal fields that count towards them
+const MACROS: [string, string, string, string][] = [['carb', 'Carbs', '🍞', 'mCarb'], ['pro', 'Protein', '💪', 'mPro'], ['fib', 'Fiber', '🌾', 'mFib'], ['fat', 'Fats', '🥑', 'mFat']];
+
+/** Settings › Diet goals: diet type, daily calories and macros, shown against today's meals on the Diet page. */
+export function DietGoals() {
+  const { S, setKey } = useStore();
+  const [saved, setSaved] = useState(false);
+  const goal = S.goal || 2000;
+  const macros = S.macros || {};
+  return (
+        <form
+          onSubmit={(e: FormEvent<HTMLFormElement>) => {
+            e.preventDefault();
+            const fd = new FormData(e.currentTarget);
+            setKey('goal', +fd.get('g')! || 2000);
+            setKey('dtype', String(fd.get('dtype') || ''));
+            setKey('macros', Object.fromEntries(MACROS.map(([, , , g]) => [g, +(fd.get(g) as string) || 0])));
+            setKey('stepGoal', +(fd.get('stepGoal') as string) || 10000);
+            setSaved(true);
+            setTimeout(() => setSaved(false), 2500);
+          }}
+        >
+          <label>
+            🥗 Diet type
+            <select name="dtype" defaultValue={S.dtype || ''}>
+              <option value="">Select…</option>
+              {DIET_TYPES.map((d) => <option key={d}>{d}</option>)}
+            </select>
+          </label>
+          <label>🔥 Daily calorie goal<input type="number" name="g" defaultValue={goal} /></label>
+          <label>👟 Daily step goal<input type="number" name="stepGoal" min={0} step={500} defaultValue={S.stepGoal || 10000} /></label>
+          <fieldset className="macro-goals">
+            <legend>🧮 Daily macros (grams)</legend>
+            {MACROS.map(([, l, i, g]) => (
+              <label key={g}>{i} {l}<input type="number" name={g} min={0} step="any" defaultValue={macros[g] || ''} placeholder="g / day" /></label>
+            ))}
+          </fieldset>
+          <button className="btn">{saved ? 'Saved ✓' : 'Save'}</button>
+        </form>
+  );
+}
+
+export function Diet() {
+  const { S, list } = useStore();
+  const nav = useContext(NavCtx);
+  const goal = S.goal || 2000;
+  const t = today();
+  const kcal = sumOf(list('meal'), 'cal', (r) => r.date === t);
+  const eaten = (n: string) => sumOf(list('meal'), n, (r) => r.date === t);
+  const macros = S.macros || {};
+  return (
+    <>
+      <Card title={<>🍽️ Today · {kcal} / {goal} kcal{S.dtype ? <span className="tag" style={{ marginLeft: 8 }}>🥗 {S.dtype}</span> : null}</>}>
+        <Bar pct={(kcal / goal) * 100} cls={kcal > goal ? 'o' : ''} />
+        <div className="macros">
+          {MACROS.map(([n, l, i, g]) => {
+            const v = eaten(n), goalG = +macros[g] || 0;
+            return (
+              <div key={n} className="macro">
+                <div className="row"><span>{i} {l}</span><span className="mu">{Math.round(v * 10) / 10}{goalG ? ` / ${goalG}` : ''} g</span></div>
+                {goalG ? <Bar pct={(v / goalG) * 100} cls={v > goalG * 1.1 ? 'o' : ''} /> : <small className="mu">No goal set</small>}
+              </div>
+            );
+          })}
+        </div>
+        <p className="mu" style={{ margin: '12px 0 0', fontSize: 13 }}>Diet type, calorie and macro goals are set in <button type="button" className="lk" onClick={() => nav('set', 'x')}>Settings › Diet goals</button>.</p>
+      </Card>
+      <Crud k="meal" empty="Log your first meal." />
+    </>
+  );
+}
+
+export function Workout() {
+  const { list } = useStore();
+  const td = todayName();
+  const plan = list('wp').filter((r: any) => r.day === td);
+  const week = Date.now() - 7 * 864e5;
+  const mins = sumOf(list('wl'), 'min', (r) => new Date(r.date).getTime() > week);
+  return (
+    <Tabbed
+      label="Workout Plan"
+      analytics={
+        <Stats>
+          <Stat l={`Today (${td})`} v={plan.length ? plan.map((r: any) => r.ex).join(', ') : 'Rest day'} />
+          <Stat l="Minutes, last 7 days" v={mins} />
+        </Stats>
+      }
+      main={
+        <>
+          <h3 className="mu">Weekly plan</h3>
+          <Crud k="wp" empty="Build your weekly plan." />
+          <h3 className="mu">Workout log</h3>
+          <Crud k="wl" empty="No workouts logged yet." />
+        </>
+      }
+    />
+  );
+}
+
+
+/* ---------- Physical logger: height once a year, weight once a week ---------- */
+
+// waist ÷ height: under 0.5 is the usual healthy cut-off
+const whtrLabel = (v: number) => (v < 0.4 ? ['Very low', 'high'] : v < 0.5 ? ['Healthy', 'ok'] : v < 0.6 ? ['Increased risk', 'high'] : ['High risk', 'low']);
+const bmiLabel = (v: number) => (v < 18.5 ? 'Underweight' : v < 25 ? 'Healthy range' : v < 30 ? 'Overweight' : 'Obese');
+const newest = (rows: any[]) => rows.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+/** Monday of the week a date falls in. */
+const weekOf = (d: string) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return ld(x); };
+
+/** Latest height and weight, and BMI from them (used by the Overview card too). */
+export function useBody() {
+  const { list } = useStore();
+  const hs = newest(list('ht')), ws = newest(list('wt'));
+  const h = hs[0], w = ws[0];
+  const bmi = h?.h && w?.w ? w.w / Math.pow(h.h / 100, 2) : 0;
+  // the height on a date: the last one logged by then (or the first ever, for weigh-ins before any height)
+  const heightOn = (d: string) => hs.find((x: any) => x.date <= d)?.h || hs[hs.length - 1]?.h || 0;
+  const whtrOf = (r: any) => (r?.wa && heightOn(r.date) ? r.wa / heightOn(r.date) : 0);
+  return { hs, ws, h, w, bmi, whtrOf };
+}
+
+/**
+ * Recommended sleep for an age, in hours (American Academy of Sleep Medicine / National Sleep Foundation);
+ * adults' 7–9 when the date of birth isn't set.
+ */
+export function sleepNeed(dob?: string): { lo: number; hi: number; who: string } {
+  if (!dob) return { lo: 7, hi: 9, who: 'adults' };
+  const age = (Date.now() - new Date(dob + 'T12:00').getTime()) / (365.25 * 864e5);
+  if (age < 3) return { lo: 11, hi: 14, who: 'ages 1–2' };
+  if (age < 6) return { lo: 10, hi: 13, who: 'ages 3–5' };
+  if (age < 13) return { lo: 9, hi: 12, who: 'ages 6–12' };
+  if (age < 18) return { lo: 8, hi: 10, who: 'ages 13–17' };
+  if (age < 65) return { lo: 7, hi: 9, who: 'ages 18–64' };
+  return { lo: 7, hi: 8, who: 'ages 65+' };
+}
+/** Time Tracker entries that are sleep: the Sleep category, or "sleep" / "nap" in the task. */
+export const isSleep = (r: any) => /sleep/i.test(String(r.cat || '')) || /\b(sleep|slept|nap)\b/i.test(String(r.task || ''));
+
+/** Last 7 nights of sleep from the Time Tracker against the recommended hours (a night counts on the day sleep started). */
+function SleepLog() {
+  const { S, list } = useStore();
+  const nav = useContext(NavCtx);
+  const need = sleepNeed(S.me?.dob);
+  const by: Record<string, number> = {};
+  list('tt').filter(isSleep).forEach((r: any) => { if (r.date) by[r.date] = (by[r.date] || 0) + minsOf(r); });
+  const nights = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() - 1 - i); return ld(d); });
+  const logged = nights.filter((d) => by[d]);
+  const avg = logged.length ? logged.reduce((a, d) => a + by[d], 0) / logged.length : 0;
+  const verdict = (m: number) => (m < need.lo * 60 ? ['low', '↓ Too little'] : m > need.hi * 60 ? ['high', '↑ More than needed'] : ['ok', '✓ In range']);
+  const max = Math.max(need.hi * 60 + 60, ...nights.map((d) => by[d] || 0));
+  return (
+    <section className="sleep">
+      <h3>😴 Sleep <span className="mu">· from Time Tracker</span></h3>
+      <p className="mu" style={{ margin: '0 0 10px', fontSize: 13 }}>
+        Recommended: <b style={{ color: 'var(--tx)' }}>{need.lo}–{need.hi} hours</b> a night ({need.who}{S.me?.dob ? '' : ' — add your date of birth in Profile for your age'}).
+        {logged.length ? <> Last 7 nights: average <b style={{ color: 'var(--tx)' }}>{fmtDur(avg)}</b> · <span className={'sl-' + verdict(avg)[0]}>{verdict(avg)[1]}</span></> : null}
+      </p>
+      {logged.length ? (
+        <div className="sl-rows">
+          {nights.map((d) => {
+            const m = by[d] || 0, v = verdict(m);
+            return (
+              <div key={d} className="sl-row">
+                <span className="sl-d">{new Date(d + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                <span className="sl-bar" title={`Recommended ${need.lo}–${need.hi} h`}>
+                  <i className="sl-need" style={{ left: `${((need.lo * 60) / max) * 100}%`, width: `${(((need.hi - need.lo) * 60) / max) * 100}%` }} />
+                  {m ? <i className={'sl-fill sl-' + v[0]} style={{ width: `${(m / max) * 100}%` }} /> : null}
+                </span>
+                <span className="sl-v">{m ? <>{fmtDur(m)} <span className={'sl-' + v[0]}>{v[1].split(' ')[0]}</span></> : <span className="mu">Not logged</span>}</span>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <p className="mu" style={{ fontSize: 13 }}>No sleep in the Time Tracker for the last 7 nights. Log it there with the 😴 Sleep category (e.g. 23:00 – 07:00).</p>
+      )}
+      <button type="button" className="fclear" style={{ marginTop: 8 }} onClick={() => nav('timer', 'x')}>⏱️ Open Time Tracker</button>
+    </section>
+  );
+}
+
+/* ---------- Weekly progress photos: front, back, left, right; kept in the Photos tab's "Progress photos" album ---------- */
+
+export const PROGRESS_ALBUM = 'Progress photos';
+const POSES: [string, string][] = [['front', 'Front'], ['back', 'Back'], ['left', 'Left side'], ['right', 'Right side']];
+
+function ProgressPhotos() {
+  const { photos, reload } = usePhotos();
+  const nav = useContext(NavCtx);
+  const [busy, setBusy] = useState('');
+  const [view, setView] = useState<any>(null);
+  const t = today(), thisWeek = weekOf(t);
+  const mine = (photos || []).filter((x) => x.album === PROGRESS_ALBUM && x.pose);
+  // weeks with photos, newest first, plus this week so its empty slots can be filled
+  const weeks = [...new Set([thisWeek, ...mine.map((x) => weekOf(x.date))])].sort().reverse();
+  const at = (wk: string, pose: string) => mine.filter((x) => weekOf(x.date) === wk && x.pose === pose).sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id)[0];
+  const done = POSES.filter(([p]) => at(thisWeek, p)).length;
+
+  const upload = async (file: File | undefined, pose: string, label: string, wk: string) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    setBusy(wk + pose);
+    try {
+      const s = await shrinkImage(file);
+      // a photo for a past week is dated that week's Monday; this week's, today
+      const date = wk === thisWeek ? t : wk;
+      const old = at(wk, pose);
+      await photoDB.put({ id: Date.now(), album: PROGRESS_ALBUM, date, pose, caption: `${label} · week of ${fmtDate(wk)}`, tags: ['progress', pose], data: s.data, th: s.th });
+      if (old) await photoDB.remove(old.id); // one photo per angle per week: a new one replaces it
+      await reload();
+    } finally { setBusy(''); }
+  };
+
+  return (
+    <section className="prog">
+      <h3>📸 Progress photos <span className="mu">· once a week</span></h3>
+      <p className={'plog-due' + (done < 4 ? ' due' : '')}>{done === 4 ? '✓ All 4 photos taken this week' : `⏰ ${4 - done} of 4 photos left for this week (${POSES.filter(([p]) => !at(thisWeek, p)).map(([, l]) => l.toLowerCase()).join(', ')})`}</p>
+      {photos === null ? <p className="mu">Loading…</p> : (
+        <div className="prog-weeks">
+          {weeks.slice(0, 8).map((wk) => (
+            <div key={wk}>
+              <div className="prog-wk">{wk === thisWeek ? 'This week' : `Week of ${fmtDate(wk)}`}</div>
+              <div className="prog-row">
+                {POSES.map(([pose, label]) => {
+                  const x = at(wk, pose);
+                  return (
+                    <label key={pose} className={'prog-slot' + (x ? ' has' : '')} title={x ? `${label} — click to view` : `Add ${label.toLowerCase()} photo`}>
+                      {x ? (
+                        <button type="button" onClick={(e) => { e.preventDefault(); setView(x); }}><img src={x.th || x.data} alt={label} /></button>
+                      ) : (
+                        <>
+                          <span>{busy === wk + pose ? '…' : '＋'}</span>
+                          <input type="file" accept="image/*" hidden onChange={(e) => { upload(e.target.files?.[0], pose, label, wk); e.target.value = ''; }} />
+                        </>
+                      )}
+                      <small>{label}</small>
+                    </label>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+      <p className="mu" style={{ fontSize: 12, margin: '8px 0 0' }}>
+        Same spot, light and pose each week makes changes easier to see. The photos are kept in this browser, in the <button type="button" className="lk" onClick={() => nav('photos', 'x')}>Photos tab</button> album “{PROGRESS_ALBUM}”.
+      </p>
+      {view ? (
+        <div className="lbw">
+          <button className="lbk" aria-label="Close" onClick={() => setView(null)} />
+          <div className="lbp">
+            <img src={view.data} alt={view.caption} />
+            <p><b>{view.caption}</b> · {fmtDate(view.date)}</p>
+            <label className="btn" style={{ display: 'inline-block', cursor: 'pointer' }}>
+              Replace<input type="file" accept="image/*" hidden onChange={(e) => { const p = POSES.find(([k]) => k === view.pose)!; upload(e.target.files?.[0], p[0], p[1], weekOf(view.date)); setView(null); }} />
+            </label>{' '}
+            <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setView(null)}>Close</button>
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+/* ---------- Daily steps: a log per day against the step goal in Settings › Diet & activity goals ---------- */
+
+function Steps() {
+  const { S, list } = useStore();
+  const goal = +S.stepGoal || 10000;
+  const t = today();
+  const by: Record<string, number> = {};
+  list('stp').forEach((r: any) => { if (r.date) by[r.date] = (by[r.date] || 0) + (+r.steps || 0); });
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() - i); return ld(d); });
+  const logged = days.filter((d) => by[d]);
+  const avg = logged.length ? logged.reduce((a, d) => a + by[d], 0) / logged.length : 0;
+  const max = Math.max(goal * 1.25, ...days.map((d) => by[d] || 0));
+  const n = (v: number) => Math.round(v).toLocaleString('en-IN');
+  return (
+    <section className="sleep">
+      <h3>👟 Steps <span className="mu">· every day</span></h3>
+      <p className={'plog-due' + (by[t] ? '' : ' due')}>{by[t] ? `✓ ${n(by[t])} steps today${by[t] >= goal ? ' — goal reached 🎉' : ` — ${n(goal - by[t])} to go`}` : '⏰ Log today’s steps (from your phone or watch)'}</p>
+      <p className="mu" style={{ margin: '0 0 10px', fontSize: 13 }}>
+        Goal: <b style={{ color: 'var(--tx)' }}>{n(goal)} steps</b> a day.{logged.length ? <> Last 7 days: average <b style={{ color: 'var(--tx)' }}>{n(avg)}</b> · goal met on {logged.filter((d) => by[d] >= goal).length} of 7 days</> : null}
+      </p>
+      {logged.length ? (
+        <div className="sl-rows">
+          {days.map((d) => {
+            const v = by[d] || 0, ok = v >= goal;
+            return (
+              <div key={d} className="sl-row">
+                <span className="sl-d">{d === t ? 'Today' : new Date(d + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</span>
+                <span className="sl-bar" title={`Goal ${n(goal)}`}>
+                  <i className="sl-need" style={{ left: `${(goal / max) * 100}%`, width: '2px', background: 'var(--tx)', opacity: 0.4 }} />
+                  {v ? <i className={'sl-fill ' + (ok ? 'sl-ok' : 'sl-high')} style={{ width: `${(v / max) * 100}%` }} /> : null}
+                </span>
+                <span className="sl-v">{v ? <>{n(v)} {ok ? <span className="sl-ok">✓</span> : null}</> : <span className="mu">Not logged</span>}</span>
+              </div>
+            );
+          })}
+        </div>
+      ) : null}
+      <div style={{ marginTop: 10 }}>
+        <Crud k="stp" empty="No steps logged yet." editable confirmDelete="step entry" addLabel="Log steps" />
+      </div>
+    </section>
+  );
+}
+
+export function PhysicalLogger() {
+  const { hs, ws, h, w, bmi, whtrOf } = useBody();
+  const waists = ws.filter((x: any) => x.wa), lastWaist = waists[0], whtr = whtrOf(lastWaist);
+  const waistChange = waists[1] ? lastWaist.wa - waists[1].wa : 0;
+  const whtrCell = (r: any) => { const v = whtrOf(r); if (!v) return null; const [l, c] = whtrLabel(v); return <span>{v.toFixed(2)} <span className={'sl-' + c}>{l}</span></span>; };
+  const t = today();
+  const heightDue = !h || h.date.slice(0, 4) !== t.slice(0, 4);
+  const weightDue = !w || weekOf(w.date) !== weekOf(t);
+  const prevW = ws[1], change = w && prevW ? w.w - prevW.w : 0;
+  // weight change from the entry before, shown next to each weight
+  const delta = (r: any) => { const i = ws.findIndex((x: any) => x.id === r.id), p = ws[i + 1]; if (!p) return null; const d = r.w - p.w; return d ? <span style={{ color: d > 0 ? 'var(--rd)' : '#1f9d55' }}>{d > 0 ? '+' : ''}{d.toFixed(1)} kg</span> : '±0'; };
+
+  const analytics = (
+    <Stats>
+      <Stat l="Height" v={h ? `${h.h} cm` : '–'} s={h ? `Measured ${fmtDate(h.date)}` : 'Not logged yet'} />
+      <Stat l="Weight" v={w ? `${w.w} kg` : '–'} s={w ? (prevW ? `${change > 0 ? '+' : ''}${change.toFixed(1)} kg vs ${fmtDate(prevW.date)}` : `Weighed ${fmtDate(w.date)}`) : 'Not logged yet'} />
+      <Stat l="BMI" v={bmi ? bmi.toFixed(1) : '–'} s={bmi ? bmiLabel(bmi) : 'Needs a height and a weight'} />
+      <Stat l="Waist circumference" v={lastWaist ? `${lastWaist.wa} cm` : '–'} s={lastWaist ? (waists[1] ? `${waistChange > 0 ? '+' : ''}${waistChange.toFixed(1)} cm vs ${fmtDate(waists[1].date)}` : `Measured ${fmtDate(lastWaist.date)}`) : 'Add your waist to a weekly log'} />
+      <Stat l="Waist-to-height" v={whtr ? whtr.toFixed(2) : '–'} s={whtr ? `${whtrLabel(whtr)[0]} (under 0.5 is healthy) · ${fmtDate(lastWaist.date)}` : 'Add your waist to a weekly log'} />
+      <Stat l="Weigh-ins" v={ws.length} s={ws.length > 1 ? `Since ${fmtDate(ws[ws.length - 1].date)}` : ''} />
+    </Stats>
+  );
+
+  return (
+    <Tabbed
+      label="Physical Logger"
+      main={
+        <>
+          {analytics}
+          <div className="plog">
+            <section>
+              <h3>📏 Height <span className="mu">· once a year</span></h3>
+              <p className={'plog-due' + (heightDue ? ' due' : '')}>{heightDue ? `⏰ Measure your height for ${t.slice(0, 4)}` : `✓ Logged for ${t.slice(0, 4)} (${fmtDate(h.date)})`}</p>
+              <Crud k="ht" empty="No height logged yet." editable confirmDelete="height" addLabel="Log height" defaults={h ? { h: String(h.h) } : undefined} />
+            </section>
+            <section>
+              <h3>⚖️ Weight &amp; waist <span className="mu">· once a week</span></h3>
+              <p className={'plog-due' + (weightDue ? ' due' : '')}>{weightDue ? '⏰ Weigh yourself for this week' : `✓ Logged this week (${fmtDate(w.date)})`}</p>
+              <Crud k="wt" empty="No weight logged yet." editable confirmDelete="weight" addLabel="Log weight" extra={[{ l: 'Change', ic: '↕️', cell: delta, after: 'w' }, { l: 'Waist-to-height', ic: '📏', cell: whtrCell, after: 'wa' }]} />
+              <p className="mu" style={{ fontSize: 12, margin: '6px 0 0' }}>Waist-to-height ratio = waist ÷ height, both in cm, using the height you had logged then. Measure your waist at the navel, relaxed. Under 0.5 is the usual healthy cut-off.</p>
+            </section>
+          </div>
+          <Steps />
+          <ProgressPhotos />
+          <SleepLog />
+          <p className="mu" style={{ fontSize: 12 }}>BMI, waist-to-height and sleep ranges are general guidance, not medical advice.</p>
+        </>
+      }
+    />
+  );
+}

@@ -1,0 +1,480 @@
+import { DAYS } from './util';
+import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon } from './categories';
+import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from './countries';
+
+export type Field = {
+  n: string; // key stored on the row
+  l: string; // label
+  ic?: string; // icon shown before the label
+  // ref = pick a row from another collection, combo = text with suggestions from earlier rows, chips = searchable multi-pick that also takes new values,
+  // tags = comma-separated list, file = image / PDF
+  t?: 'text' | 'number' | 'date' | 'time' | 'email' | 'url' | 'password' | 'checkbox' | 'select' | 'multi' | 'phone' | 'ref' | 'combo' | 'chips' | 'tags' | 'file';
+  o?: any[]; // options for select / multi (strings or {g, o, self?} groups)
+  opts?: (list: (k: string) => any[]) => any[]; // options read from the store instead of `o`
+  vic?: (list: (k: string) => any[], v: string) => string; // icon shown before a 'select' value (in the dropdown, table and filters)
+  m?: boolean; // show as money
+  opt?: boolean; // not required
+  blank?: boolean; // date field that starts empty
+  mask?: 1 | 2; // 1 = show last 4, 2 = hide completely
+  up?: boolean; // store upper-case
+  p?: string; // input pattern
+  ph?: string; // placeholder
+  ref?: string; // collection a 'ref' field points to
+  rl?: (r: any) => string; // label for a referenced row
+  none?: string; // label of the empty choice for a 'ref' or 'select' field
+  now?: boolean; // time field that starts at the current time
+  img?: boolean; // file field that only takes photos
+  hide?: boolean; // not asked in the form (set by code), still stored and shown in the table
+  mul?: [string, string]; // [qty, price]: worked out as qty × price (qty blank = 1) and locked while a price is entered; typed in when there's no price
+  filter?: boolean; // always offered in the filter bar, even before the rows differ on it
+  ranges?: [string, number, number][]; // a number filtered by range: [label, from (inclusive), to (exclusive)]
+  refExtra?: [string, string][] | ((list: (k: string) => any[]) => [string, string][]); // extra [value, label] choices in a 'ref' dropdown besides the referenced rows, e.g. Cash, or businesses
+  unsure?: string; // label of a tick box next to a date / time box that saves no value instead (e.g. "Not sure")
+  hideWhen?: [string, string[]]; // hidden (and cleared) in the form while another field has one of these values
+  noCol?: boolean; // left out of the table view (still in the form and on cards)
+  derive?: (row: any) => any; // worked out from the row (not asked, not stored), e.g. time of day from the start time
+  fallbackIc?: (list: (k: string) => any[], row: any) => string; // photo field: icon shown when the row has no photo (e.g. its category's)
+  maps?: boolean; // address: suggestions while typing, a Google Maps link and a map preview
+  noShow?: boolean; // asked in the form but not shown as its own column / card line (the page shows it its own way)
+  addHide?: boolean; // not asked when adding (starts at its default), but can be changed when editing
+  sl?: (r: any) => string; // hint shown next to each 'combo' suggestion
+  oBy?: [string, Record<string, string[]>]; // 'combo' suggestions picked by another field's value, e.g. cities by the chosen state
+  logoFrom?: [string, string, string]; // [collection, name field, photo field]: show that row's photo next to a matching 'combo' value
+  web?: boolean; // a web address: typed without https:// is fine, it's added on save
+  link?: { tpl: string; from: RegExp }; // social handle: stored as the username (pasted links are trimmed to it), shown as a link built from `tpl`
+  rimg?: string; // photo field on the referenced row to show next to a 'ref' label (e.g. a bank logo)
+  from?: [string, string][]; // [collection, field] pairs a 'combo' / 'chips' field takes suggestions from
+  yn?: [string, string]; // labels for a ticked / unticked 'checkbox' (default Yes / No)
+  mini?: boolean; // 'checkbox' shown as a small tick, side by side with the other mini ticks on one line
+  wide?: boolean; // the main text box of a form: full width and a little larger (e.g. a task)
+  fmt?: (v: any) => string; // how the value is shown in lists (the form still takes the raw value)
+  pull?: { fill: string[]; lock: string[] }; // 'ref': picking a row copies its `fill` fields into the form (still editable) and its `lock` fields (fixed while linked)
+  inline?: boolean; // 'select' that can be changed straight from the list, without opening the form
+};
+
+export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean };
+
+const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<Field> = {}): Field => ({ n, l, ic, t, ...x });
+
+// a category dropdown over the Finance categories, showing each category's icon
+const FIN_CAT_SEL: Partial<Field> = { opts: (l) => catOptions(l(FIN_CATS_KEY)), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) };
+
+export const TODO_STATUS = ['Not started', 'In progress', 'Completed'];
+/** A task still to do. Tasks saved before Todo had a status only have `done`. */
+export const todoOpen = (r: any) => (r.status ? r.status !== 'Completed' : !r.done);
+
+export const RECUR = ['One-time', 'Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
+export const PAY_METHODS = ['UPI', 'Cash', 'Debit card', 'Credit card', 'Net banking', 'Wallet', 'Other'];
+// [code, label]
+export const CURRENCIES: [string, string][] = [
+  ['INR', '₹ Indian Rupee'], ['USD', '$ US Dollar'], ['EUR', '€ Euro'], ['GBP', '£ British Pound'], ['AED', 'AED UAE Dirham'],
+  ['SAR', 'SAR Saudi Riyal'], ['SGD', 'S$ Singapore Dollar'], ['AUD', 'A$ Australian Dollar'], ['CAD', 'C$ Canadian Dollar'],
+  ['JPY', '¥ Japanese Yen'], ['CNY', '¥ Chinese Yuan'], ['CHF', 'CHF Swiss Franc'], ['NPR', 'Rs Nepalese Rupee'], ['LKR', 'Rs Sri Lankan Rupee'], ['BDT', '৳ Bangladeshi Taka'],
+];
+export const WATCH = ['To watch', 'Watching', 'Watched'];
+// IMDb's genre list
+export const MOVIE_GENRES = [
+  'Action', 'Adventure', 'Animation', 'Biography', 'Comedy', 'Crime', 'Documentary', 'Drama', 'Family', 'Fantasy', 'History',
+  'Horror', 'Music', 'Musical', 'Mystery', 'Romance', 'Sci-Fi', 'Sport', 'Thriller', 'War', 'Western',
+];
+// language suggestions for contacts, profile, books, movies, documentaries, music and words (anything else can be typed in)
+export const LANGUAGES = ['English', 'Hindi', 'Bengali', 'Marathi', 'Telugu', 'Tamil', 'Gujarati', 'Urdu', 'Kannada', 'Odia', 'Malayalam', 'Punjabi', 'Assamese', 'Sanskrit', 'Arabic', 'French', 'German', 'Spanish', 'Japanese', 'Mandarin', 'Korean', 'Russian', 'Portuguese', 'Italian', 'Turkish', 'Persian'];
+const LANG_FROM: [string, string][] = [['mv', 'lang'], ['bk', 'lang'], ['dcm', 'lang'], ['mus', 'lang'], ['word', 'lang'], ['crs', 'lang'], ['video', 'lang']];
+const LANG_F = (x: Partial<Field> = {}) => f('lang', 'Language', '🗣️', 'combo', { opt: true, o: LANGUAGES, from: LANG_FROM, ph: 'Search or type a language', ...x });
+
+// people you know of but haven't met (Relationships › Not Met): authors, directors, artists… picked from book / movie / music forms
+export const NOT_MET_ROLES = ['Author', 'Director', 'Actor', 'Musician / Artist', 'Lyricist', 'Instructor', 'Speaker', 'Creator / YouTuber', 'Athlete', 'Entrepreneur', 'Leader', 'Other'];
+const NOT_MET_PICK: Partial<Field> = { opt: true, from: [['nm', 'name']], sl: (r) => [].concat(r.roles || []).join(', '), logoFrom: ['nm', 'name', 'photo'] };
+// Doc checklist: is a photocopy / the original ready to hand over?
+const READY_F = [
+  f('copy', 'Photo copy ready?', '🖨️', 'checkbox', { yn: ['Ready', 'Not ready'], mini: true }),
+  f('orig', 'Original card ready?', '🪪', 'checkbox', { yn: ['Ready', 'Not ready'], mini: true }),
+];
+
+export const MUSIC_GENRES = [
+  'Pop', 'Rock', 'Hip-Hop / Rap', 'R&B / Soul', 'Electronic / Dance', 'Indie', 'Jazz', 'Blues', 'Classical', 'Country', 'Folk',
+  'Metal', 'Punk', 'Reggae', 'Latin', 'K-Pop', 'Bollywood', 'Indian Classical', 'Sufi', 'Devotional', 'Lo-fi', 'Soundtrack', 'Other',
+];
+// Common bookstore genres, fiction first
+export const BOOK_GENRES = [
+  'Literary Fiction', 'Classics', 'Mystery & Thriller', 'Crime', 'Romance', 'Science Fiction', 'Fantasy', 'Horror', 'Historical Fiction',
+  'Young Adult', "Children's", 'Graphic Novel & Comics', 'Poetry', 'Short Stories',
+  'Biography & Memoir', 'Self-help', 'Business & Finance', 'History', 'Science & Technology', 'Philosophy', 'Psychology',
+  'Religion & Spirituality', 'Health & Fitness', 'Politics & Society', 'Travel', 'Cookbooks', 'Art & Design', 'Education & Reference',
+];
+export const PLATS = ['Mobile application', 'Web application', 'Desktop application'];
+export const AREAS = ['Overview', 'Finance', 'Physical', 'Diet', 'Relationships', 'Work', 'Todo', 'Habits', 'Calendar', 'Journal', 'Lists', 'Photos', 'Docs', 'Settings', 'Other'];
+export const COUNTRY_CODES: [string, string][] = [
+  ['+91', '🇮🇳'], ['+1', '🇺🇸'], ['+44', '🇬🇧'], ['+61', '🇦🇺'], ['+971', '🇦🇪'], ['+65', '🇸🇬'], ['+977', '🇳🇵'],
+  ['+94', '🇱🇰'], ['+880', '🇧🇩'], ['+92', '🇵🇰'], ['+49', '🇩🇪'], ['+33', '🇫🇷'], ['+81', '🇯🇵'], ['+86', '🇨🇳'],
+  ['+966', '🇸🇦'], ['+974', '🇶🇦'], ['+60', '🇲🇾'], ['+27', '🇿🇦'], ['+64', '🇳🇿'], ['+7', '🇷🇺'],
+];
+
+// Todo, Habits, Schedule and Time Tracker share the productivity categories from Settings
+const PROD_OPTS = (l: (k: string) => any[]) => prodCatNames(l(PROD_CATS_KEY));
+// shows each productivity category's icon in dropdowns, tables and filters
+const PROD_VIC = (l: (k: string) => any[], v: string) => prodIcon(l(PROD_CATS_KEY), v);
+
+// designations / roles saved anywhere are suggested everywhere
+const DESIG_FROM: [string, string][] = [['con', 'desig'], ['wk', 'role']];
+
+// weekly schedule activities (used by both the current and the ideal schedule)
+/* ---------- Time of day: from a start / due time ---------- */
+export const TIMES_OF_DAY = ['🌅 Morning', '☀️ Afternoon', '🌇 Evening', '🌙 Night', '🌌 Late night'];
+/** 4:00–11:59 morning · 12:00–15:59 afternoon · 16:00–20:59 evening · 21:00–23:59 night · 0:00–3:59 late night. */
+export function timeOfDay(t?: string) {
+  if (!t || !/^\d{1,2}:\d{2}/.test(t)) return '';
+  const m = +t.slice(0, t.indexOf(':')) * 60 + +t.slice(t.indexOf(':') + 1, t.indexOf(':') + 3);
+  if (m < 240) return TIMES_OF_DAY[4];
+  if (m < 720) return TIMES_OF_DAY[0];
+  if (m < 960) return TIMES_OF_DAY[1];
+  if (m < 1260) return TIMES_OF_DAY[2];
+  return TIMES_OF_DAY[3];
+}
+const TOD_F = (from: string) => f('tod', 'Time of day', '🕰️', 'select', { o: TIMES_OF_DAY, filter: true, derive: (r) => timeOfDay(r[from]) });
+
+/** "💼 Acme · Developer" for a job (Work › Job). */
+export const jobLabel = (r: any) => `💼 ${r.company || 'Job'}${r.role ? ' · ' + r.role : ''}`;
+/** Work an entry is for: a job (stored as its id) or a business (stored as "biz:<id>"). */
+export const WORK_F = f('work', 'Work', '💼', 'ref', { ref: 'wk', rl: jobLabel, none: '—', refExtra: (l) => [...l('biz').map((b: any) => [`biz:${b.id}`, `🏢 ${b.name}`] as [string, string]), ...l('frl').map((x: any) => [`frl:${x.id}`, `🤝 ${x.client}${x.prof ? ` · ${x.prof}` : ''}`] as [string, string])] });
+
+// how often a schedule activity or habit repeats; shared (rolled up) between an activity and its linked habit
+export const REPEAT = ['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
+const REPEAT_F: Field[] = [
+  f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+  f('rec', 'Repeats', '🔁', 'select', { o: REPEAT }),
+  f('days', 'Days (for weekly)', '📆', 'multi', { o: DAYS, opt: true, hideWhen: ['rec', ['Daily', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years']] }),
+  f('start', 'Starts on (sets the day for monthly / quarterly / yearly)', '📅', 'date', { blank: true, hideWhen: ['rec', ['Daily']], noCol: true }),
+];
+// link a current-schedule activity or habit to an ideal-schedule activity: times are copied in, category and photo follow it
+// a task or habit handed to someone in Contacts (their contact pop-up lists it)
+const DELEG_F = f('deleg', 'Delegated to', '🤝', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '— (me)', opt: true });
+const IDEAL_F = f('ideal', 'From ideal schedule', '✨', 'ref', {
+  ref: 'schi', none: '— Not linked —', rl: (r) => `${r.title}${r.from ? ` · ${r.from}${r.to ? '–' + r.to : ''}` : ''}`, rimg: 'photo',
+  pull: { fill: ['from', 'to'], lock: ['cat', 'photo'] }, noCol: true,
+});
+const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), f('notes', 'Notes', '🗒️')];
+
+export const C: Record<string, Collection> = {
+  /* ---------- Finance ---------- */
+  exp: {
+    f: [
+      f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure' }), f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name']], sl: (r) => r.cat, ph: 'Search budgets or type a name' }),
+      f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
+      f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
+      f('nw', 'Need or want?', '⚖️', 'select', { o: ['Need', 'Want'], none: '—' }),
+      f('bud', 'Budget', '🎯', 'ref', { ref: 'bud', rl: (r) => r.name || r.cat, none: 'No budget', hide: true }),
+      f('merch', 'Merchant', '🏪', 'combo', { opt: true, ph: 'Search vendors or type new', from: [['ven', 'name'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'] }),
+      f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
+      f('con', 'Paid to / for', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one' }),
+      f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: 'No place' }),
+      f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—' }),
+      f('att', 'Attachment', '📎', 'file', { opt: true }),
+    ],
+    sort: 'date',
+  },
+  inc: { f: [f('date', 'Date', '📅', 'date'), f('type', 'Type', '🧩', 'select', { o: [{ g: 'Parents', o: ['Mother', 'Father'], self: true }, 'Family', 'Friends', 'Bank loan', 'Earning'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one' })], sort: 'date' },
+  sav: {
+    f: [
+      f('name', 'Saving for', '🎯'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+      f('kind', 'Type', '🧩', 'select', { o: ['Emergency fund', 'Travel', 'Gadget', 'Education', 'Home', 'Vehicle', 'Wedding', 'Health', 'Retirement', 'Gift', 'Other'], none: 'Select…' }),
+      f('target', 'Target amount', '🏁', 'number', { m: true }), f('saved', 'Saved so far', '💰', 'number', { m: true, opt: true }),
+      f('by', 'Target date', '📅', 'date', { blank: true }),
+      f('bank', 'Kept in', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', refExtra: [['cash', '💵 Cash']] }),
+      f('status', 'Status', '🔖', 'select', { o: ['Saving', 'Paused', 'Reached'] }),
+      f('notes', 'Notes', '🗒️'),
+    ],
+    sort: 'by', asc: true,
+  },
+  pcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' })], sort: 'id', asc: true },
+  fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true },
+  bud: {
+    f: [
+      f('name', 'Name', '🎯'), f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not a software subscription' }),
+      f('rec', 'Recurring', '🔁', 'select', { o: RECUR }), f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL),
+      f('chan', 'Online / Offline', '🌐', 'select', { o: ['Offline', 'Online', 'Both'] }),
+      f('kind', 'Service / Goods', '📦', 'select', { o: ['Goods', 'Service', 'Both'] }),
+      f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('lim', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
+      f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'] }),
+      f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name'], ['exp', 'merch'], ['bud', 'merch']] }),
+      f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
+      f('notes', 'Description', '🗒️'),
+    ],
+  },
+  debt: {
+    f: [
+      f('direction', 'Direction', '↔️', 'text', { hide: true }),
+      f('name', 'Debt name', '💳'),
+      f('con', 'Contact', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No contact', opt: true }),
+      f('bal', 'Balance', '🧾', 'number', { m: true }),
+      f('rate', 'Interest % p.a.', '📈', 'number'),
+      f('pay', 'Payment amount', '🗓️', 'number', { m: true }),
+      f('payType', 'Payment type', '🔁', 'select', { o: ['Monthly', 'One-time', 'Yearly', 'Quarterly'] }),
+    ],
+  },
+  inv: { f: [f('name', 'Investment', '💹'), f('type', 'Type', '🧩', 'select', { o: ['Stocks', 'Mutual Fund', 'FD', 'Gold', 'Crypto', 'Real Estate', 'PPF/EPF', 'Other'] }), f('cost', 'Amount invested', '💰', 'number', { m: true }), f('val', 'Current value', '📊', 'number', { m: true })] },
+  bank: { f: [f('bank', 'Bank name', '🏦'), f('logo', 'Bank logo', '🏛️', 'file', { img: true, opt: true }), f('atype', 'Account type', '🧩', 'select', { o: ['Savings', 'Salary', 'Current', 'Fixed Deposit', 'Recurring Deposit', 'Other'] }), f('acc', 'Account number', '🔢', 'text', { mask: 1 }), f('card', 'Card number', '💳', 'text', { opt: true, mask: 1, p: '[0-9 ]{12,23}', ph: '16 digits' }),
+      f('cexp', 'Card expiry', '📆', 'text', { opt: true, p: '(0[1-9]|1[0-2])/[0-9]{2}', ph: 'MM/YY' }), f('cvv', 'CVV', '🔒', 'password', { opt: true, mask: 2, p: '[0-9]{3,4}', ph: '3–4 digits' }),
+      f('ifsc', 'IFSC code', '🔤', 'text', { opt: true, up: true, p: '[A-Za-z]{4}0[A-Za-z0-9]{6}', ph: 'HDFC0001234' }), f('branch', 'Branch', '🏢', 'text', { opt: true }), f('bal', 'Balance', '🧾', 'number', { m: true, opt: true }), f('upi', 'UPI ID', '📲', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'bank', asc: true },
+
+  /* ---------- Health ---------- */
+  meal: { f: [f('date', 'Date', '📅', 'date'), f('meal', 'Meal', '🍽️', 'select', { o: ['Breakfast', 'Lunch', 'Dinner', 'Snack'] }), f('food', 'Food', '🥗'), f('cal', 'Calories', '🔥', 'number'), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true })], sort: 'date' },
+  wp: { f: [f('day', 'Day', '📆', 'select', { o: DAYS }), f('ex', 'Exercise', '🏋️'), f('det', 'Sets × reps / duration', '🔢', 'text', { opt: true })], sort: 'day', asc: true },
+  wl: { f: [f('date', 'Date', '📅', 'date'), f('ex', 'Exercise', '🏋️'), f('det', 'Details', '🔢', 'text', { opt: true }), f('min', 'Minutes', '⏱️', 'number')], sort: 'date' },
+  chk: { f: [f('name', 'Checkup', '🩺'), f('date', 'Date', '📅', 'date'), f('doc', 'Doctor / clinic', '🏥', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', done: true, asc: true },
+
+  /* ---------- Work ---------- */
+  // Work › Profession / Freelance: one row per client or project
+  frl: {
+    f: [
+      f('client', 'Client / project', '🤝'), f('logo', 'Logo', '🖼️', 'file', { img: true, opt: true }),
+      f('prof', 'Profession / service', '🧑‍💻', 'combo', { ph: 'e.g. Graphic design, Consulting, Tutoring', from: [['frl', 'prof']] }),
+      f('plat', 'Platform', '🌐', 'combo', { opt: true, o: ['Direct', 'Upwork', 'Fiverr', 'Freelancer', 'Toptal', 'LinkedIn', 'Referral', 'Other'], from: [['frl', 'plat']], ph: 'Where the work came from' }),
+      f('rtype', 'Charged', '🧾', 'select', { o: ['Fixed price', 'Per hour', 'Per day', 'Monthly retainer'] }),
+      f('rate', 'Rate / price', '💵', 'number', { m: true, opt: true }),
+      f('start', 'Started on', '📅', 'date', { blank: true }), f('due', 'Due / ended on', '⏳', 'date', { blank: true }),
+      f('status', 'Status', '🔖', 'select', { o: ['Lead', 'Ongoing', 'Completed', 'Paused', 'Cancelled'], filter: true, inline: true }),
+      f('earned', 'Earned so far', '💰', 'number', { m: true, opt: true }),
+      f('paid', 'Payment', '💳', 'select', { o: ['Unpaid', 'Partly paid', 'Paid'], filter: true, inline: true }),
+      f('url', 'Link', '🔗', 'text', { opt: true, web: true, ph: 'Contract, profile or project link' }), f('notes', 'Notes', '🗒️'),
+    ],
+    sort: 'start',
+  },
+  biz: {
+    f: [
+      f('name', 'Business name', '🏢'), f('logo', 'Logo', '🖼️', 'file', { img: true, opt: true }),
+      f('role', 'Your role', '👤', 'select', { o: ['Founder', 'Co-founder', 'Owner', 'Partner', 'Director', 'Investor'], none: 'Select…' }),
+      f('stake', 'Ownership (%)', '📊', 'number', { opt: true, ph: '0–100' }),
+      f('partners', 'Partners / co-founders', '🤝', 'chips', { opt: true, from: [['biz', 'partners'], ['con', 'name']], ph: 'Search contacts or type a name' }),
+      f('status', 'Status', '🔖', 'select', { o: ['Idea', 'Active', 'Paused', 'Closed', 'Sold'], filter: true }),
+      f('start', 'Started on', '🚀', 'date', { blank: true }), f('end', 'Closed / sold on', '🏁', 'date', { blank: true }),
+      f('emp', 'Employees', '👥', 'number', { opt: true }),
+      f('invest', 'Money invested', '💵', 'number', { m: true, opt: true }),
+      f('bank', 'Business bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: 'No bank account' }),
+      f('notes', 'Notes', '🗒️'),
+    ],
+    sort: 'start',
+  },
+  wk: { f: [f('company', 'Company', '🏢'), f('role', 'Role', '💼', 'combo', { ph: 'Search or type a role', from: DESIG_FROM }), f('etype', 'Employment type', '🧾', 'select', { o: ['Full-time', 'Part-time', 'Contract', 'Internship', 'Freelance'] }), f('start', 'Start date', '📆', 'date', { blank: true }), f('end', 'End date', '🏁', 'date', { blank: true }), f('sal', 'Monthly salary', '💰', 'number', { m: true, opt: true }), f('loc', 'Location', '📍', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'start' },
+  prj: { f: [f('title', 'Project', '📁'), f('team', 'Client / Team', '👥', 'text', { opt: true }), f('status', 'Status', '🔖', 'select', { o: ['Not started', 'In progress', 'On hold', 'Done'] }), f('pri', 'Priority', '🚩', 'select', { o: ['High', 'Medium', 'Low'] }), f('due', 'Deadline', '⏳', 'date', { blank: true }), f('notes', 'Notes', '🗒️')], sort: 'due', asc: true },
+  tt: {
+    f: [
+      f('date', 'Date', '📅', 'date'), f('task', 'Task', '📝', 'combo', { ph: 'What did you work on?', from: [['todo', 'text'], ['tt', 'task']] }),
+      f('todoId', 'Linked Todo task', '✅', 'ref', { ref: 'todo', rl: (r) => r.text, none: 'Not linked', opt: true }),
+      f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WORK_F,
+      f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true }), f('with', 'With', '👥', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts you were with' }),
+      f('start', 'Start', '▶️', 'time', { now: true }), f('end', 'End', '⏹️', 'time'),
+      f('mins', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes · auto from start / end', fmt: (v) => (+v ? `${+v} min (${Math.round((+v / 60) * 100) / 100} hr)` : '—') }), f('notes', 'Notes', '🗒️'),
+    ],
+    sort: 'date',
+  },
+  tl: { f: [f('date', 'Date', '📅', 'date'), f('proj', 'Project', '📁'), f('hrs', 'Hours', '⏱️', 'number'), f('notes', 'Notes', '🗒️')], sort: 'date' },
+  mt: { f: [f('title', 'Meeting title', '🤝'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), f('who', 'Attendees', '👥', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', asc: true },
+  sk: { f: [f('title', 'Skill', '🛠️'), f('stype', 'Skill type', '🏷️', 'select', { o: ['Technical', 'Soft skill', 'Language', 'Tool', 'Certification'] }), f('lvl', 'Level', '📶', 'select', { o: ['Beginner', 'Intermediate', 'Advanced', 'Expert'] }), f('course', 'Course / certificate', '🎓', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+
+  /* ---------- Relationships ---------- */
+  con: {
+    f: [
+      f('name', 'Name', '👤'),
+      f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
+      f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true }),
+      f('gender', 'Gender', '⚧️', 'select', { o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
+      f('rel', 'Relation', '🤝', 'select', { o: [{ g: 'Family', o: ['Parents', 'Brother', 'Sister', 'Mama', 'Mami', 'Grandparent'] }, 'Friend', 'Co-worker', 'Brother', 'Sister', 'Girlfriend', 'Boyfriend', 'Acquaintance'] }),
+      f('desig', 'Designation', '💼', 'combo', { opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
+      f('langs', 'Languages spoken', '🗣️', 'chips', { opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
+      f('phone', 'Phone', '📞', 'phone'),
+      f('email', 'Email', '✉️', 'email'),
+      f('li', 'LinkedIn', '💼', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.linkedin.com/in/{v}', from: /linkedin\.com\/in\/([^/?#]+)/i } }),
+      f('ig', 'Instagram', '📸', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.instagram.com/{v}', from: /instagram\.com\/([^/?#]+)/i } }),
+      f('x', 'X', '𝕏', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://x.com/{v}', from: /(?:x|twitter)\.com\/([^/?#]+)/i } }),
+      f('bcountry', 'Born in (country)', '🌍', 'combo', { opt: true, o: COUNTRIES, ph: 'Search countries' }),
+      f('bstate', 'Born in (state)', '🗺️', 'combo', { opt: true, o: INDIAN_STATES, ph: 'Search or type a state' }),
+      f('bcity', 'Born in (city)', '🏙️', 'combo', { opt: true, oBy: ['bstate', INDIAN_CITIES], ph: 'Type a city' }),
+      f('bday', 'Birthday', '🎂', 'date', { blank: true }),
+      f('anniv', 'Marriage anniversary', '💍', 'date', { blank: true }),
+      f('met', 'First met in person', '👋', 'date', { blank: true }),
+      f('last', 'Last contacted', '🕒', 'date', { blank: true }),
+      f('died', 'Death anniversary', '🕊️', 'date', { blank: true }),
+      f('notes', 'Notes', '🗒️'),
+    ],
+    sort: 'name',
+    asc: true,
+  },
+
+  /* ---------- Todo / Calendar / Schedule ---------- */
+  todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), DELEG_F, f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), f('due', 'Due date', '⏳', 'date'), f('dueT', 'Due time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('pri', 'Priority', '🚩', 'select', { o: ['High', 'Medium', 'Low'] }), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true })], sort: 'due', asc: true },
+  ev: { f: [f('title', 'Event', '📌'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), TOD_F('time')], sort: 'date', asc: true },
+  sch: { f: [IDEAL_F, ...SCH_F.slice(0, -1), f('isHab', 'Also a habit?', '🎯', 'checkbox'), SCH_F[SCH_F.length - 1]], sort: 'from', asc: true },
+  hab: { f: [IDEAL_F, f('name', 'Habit', '🎯'), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), f('isSch', 'Also in schedule?', '🗓️', 'checkbox')] },
+  // the ideal schedule has the same fields as the current one; its page has a tab per repeat, so Repeats isn't a column
+  schi: { f: SCH_F.map((x) => (x.n === 'rec' ? { ...x, noShow: true } : x)), sort: 'from', asc: true },
+
+  /* ---------- Docs ---------- */
+  // any other document: insurance policy, rent agreement, warranty card, certificates…
+  cdoc: { f: [f('title', 'Document name', '📄'), f('dtype', 'Type', '🗂️', 'combo', { ph: 'e.g. Insurance, Property, Warranty', from: [['cdoc', 'dtype']] }), f('no', 'Document number', '🔢', 'text', { opt: true, mask: 1 }), f('by', 'Issued by', '🏛️', 'text', { opt: true }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('expd', 'Expiry date', '⌛', 'date', { blank: true }), ...READY_F, f('att', 'File', '📎', 'file', { opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. car, home' }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+  adh: { f: [f('no', 'Aadhaar number', '🆔', 'text', { mask: 1, p: '[0-9]{12}', ph: '12 digits' }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true }), f('notes', 'Notes', '🗒️')] },
+  pan: { f: [f('no', 'PAN number', '💳', 'text', { mask: 1, up: true, p: '[A-Za-z]{5}[0-9]{4}[A-Za-z]', ph: 'ABCDE1234F' }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true }), f('notes', 'Notes', '🗒️')] },
+  vid: { f: [f('no', 'Voter ID number', '🗳️', 'text', { mask: 1, up: true, p: '[A-Za-z]{3}[0-9]{7}', ph: 'ABC1234567' }), f('place', 'Constituency', '🏛️'), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true }), f('notes', 'Notes', '🗒️')] },
+  bcert: { f: [f('no', 'Registration number', '🔢', 'text', { opt: true }), f('bplace', 'Place of birth', '🏥', 'text', { opt: true }), f('by', 'Issued by', '🏛️', 'text', { opt: true }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true }), f('notes', 'Notes', '🗒️')] },
+  dlc: { f: [f('kind', 'Licence type', '📑', 'select', { o: ['Driving Licence', 'Learner’s Licence (LL)'] }), f('no', 'Licence number', '🪪', 'text', { mask: 1, up: true, opt: true }), f('cls', 'Vehicle class', '🚗', 'select', { o: ['LMV (Car)', 'MCWG (Motorcycle with gear)', 'MCWOG (Motorcycle without gear)', 'HMV (Heavy)', 'Other'] }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('valid', 'Valid till', '⌛', 'date', { blank: true }), f('rto', 'Issuing RTO', '🏢', 'text', { opt: true }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true }), f('notes', 'Notes', '🗒️')] },
+  psp: { f: [f('no', 'Passport number', '🛂', 'text', { mask: 1, up: true, p: '[A-Za-z][0-9]{7}', ph: 'A1234567' }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('expd', 'Expiry date', '⌛', 'date', { blank: true }), f('place', 'Place of issue', '📍', 'text', { opt: true }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true }), f('notes', 'Notes', '🗒️')] },
+  msh: { f: [f('qual', 'Qualification', '🎓', 'select', { o: ['10th (SSC)', '12th (HSC)', 'Diploma', 'Bachelor’s', 'Master’s', 'Doctorate', 'Other'] }), f('board', 'Board / University', '🏫', 'text', { opt: true }), f('year', 'Year of passing', '📅', 'number', { opt: true }), f('score', 'Score (% / CGPA)', '📊', 'text', { opt: true }), f('roll', 'Roll number', '🔢', 'text', { opt: true }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'year' },
+
+  /* ---------- Lists ---------- */
+  bk: { f: [f('title', 'Book title', '📖'), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }), f('author', 'Author', '✍️', 'combo', { ...NOT_MET_PICK, ph: 'Search Not Met people or type a name' }), f('pages', 'No. of pages', '📄', 'number', { opt: true, ph: 'e.g. 320' }), f('year', 'Year published', '📅', 'number', { opt: true, ph: 'e.g. 2018' }), LANG_F(), f('genre', 'Genre', '🎭', 'select', { o: BOOK_GENRES, none: 'Select genre' }), f('status', 'Status', '🔖', 'select', { o: ['To read', 'Reading', 'Finished'] }), f('doneOn', 'Completed reading on', '🏁', 'date', { blank: true, hideWhen: ['status', ['To read', 'Reading']] }), f('due', 'Due date', '⏳', 'date', { blank: true }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+  mv: { f: [f('title', 'Movie title', '🎬'), f('photo', 'Poster', '🖼️', 'file', { img: true, opt: true }), f('dir', 'Director', '🎥', 'combo', { ...NOT_MET_PICK, ph: 'Search Not Met people or type a name' }), f('year', 'Year of release', '📅', 'number', { opt: true, ph: 'e.g. 2023' }), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 150', fmt: (v) => (+v ? `${+v} min (${Math.floor(+v / 60)}h${+v % 60 ? ` ${+v % 60}m` : ''})` : '—') }), LANG_F(), f('genre', 'Genre', '🎭', 'select', { o: MOVIE_GENRES, none: 'Select genre' }), f('url', 'Watching link', '🔗', 'text', { opt: true, web: true, ph: 'Netflix / Prime Video / YouTube link' }), f('status', 'Status', '🔖', 'select', { o: WATCH }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+  word: { f: [f('word', 'Word', '🔤'), f('meaning', 'Meaning', '📖'), f('pos', 'Part of speech', '🧩', 'select', { o: ['Noun', 'Verb', 'Adjective', 'Adverb', 'Phrase / Idiom', 'Other'], none: '—' }), f('ex', 'Example', '✏️', 'text', { opt: true, ph: 'Use it in a sentence' }), LANG_F({ addHide: true }), f('src', 'Where I found it', '📍', 'text', { opt: true, ph: 'Book, movie, conversation…', addHide: true }), f('date', 'Date learned', '📅', 'date', { addHide: true }), f('status', 'Status', '🔖', 'select', { o: ['Learning', 'Mastered'], addHide: true }), f('notes', 'Notes', '🗒️')], sort: 'date' },
+  mus: { f: [f('title', 'Song', '🎵'), f('photo', 'Cover art', '🖼️', 'file', { img: true, opt: true }), f('artist', 'Singer', '🎤', 'combo', { ...NOT_MET_PICK, from: [['nm', 'name'], ['mus', 'artist']], ph: 'Search Not Met people or type a singer' }), f('lyr', 'Lyricist', '✍️', 'combo', { ...NOT_MET_PICK, from: [['nm', 'name'], ['mus', 'lyr']], ph: 'Search Not Met people or type a lyricist' }), f('album', 'Album', '💿', 'text', { opt: true }), f('dur', 'Duration', '⏱️', 'text', { opt: true, p: '[0-9]{1,3}:[0-5][0-9]', ph: 'm:ss, e.g. 3:45' }), f('pls', 'Playlists', '📃', 'chips', { opt: true, from: [['mpl', 'name'], ['mus', 'pls']], ph: 'Pick or type a playlist' }), f('genre', 'Genre', '🎸', 'select', { o: MUSIC_GENRES, none: 'Select genre', filter: true }), LANG_F(), f('url', 'Listen link', '🔗', 'text', { opt: true, web: true, ph: 'Spotify / YouTube link' }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+  crs: {
+    f: [
+      f('title', 'Course', '🎓'), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }),
+      f('plat', 'Platform', '🏫', 'combo', { opt: true, o: ['Udemy', 'Coursera', 'edX', 'YouTube', 'LinkedIn Learning', 'Skillshare', 'Unacademy', 'NPTEL', 'Khan Academy', 'Offline / Classroom'], from: [['crs', 'plat']], ph: 'Search or type a platform' }),
+      f('inst', 'Instructor', '👩‍🏫', 'combo', { ...NOT_MET_PICK, ph: 'Search Not Met people or type a name' }),
+      f('topic', 'Topic', '🧠', 'combo', { opt: true, from: [['crs', 'topic']], ph: 'e.g. Python, Design, Finance' }), LANG_F(),
+      f('url', 'Link', '🔗', 'text', { opt: true, web: true, ph: 'Course page' }),
+      f('price', 'Price', '💰', 'number', { m: true, opt: true }),
+      f('dur', 'Length (hours)', '⏱️', 'number', { opt: true }),
+      f('prog', 'Progress (%)', '📈', 'number', { opt: true, ph: '0–100' }),
+      f('status', 'Status', '🔖', 'select', { o: ['Want to take', 'In progress', 'Completed'] }),
+      f('due', 'Due date', '⏳', 'date', { blank: true }),
+      f('start', 'Started on', '▶️', 'date', { blank: true }), f('done', 'Completed on', '🏁', 'date', { blank: true }),
+      f('cert', 'Certificate', '📜', 'file', { opt: true }),
+      f('notes', 'Notes', '🗒️'),
+    ],
+    sort: 'title', asc: true,
+  },
+  video: {
+    f: [
+      f('title', 'Video', '▶️'), f('photo', 'Thumbnail', '🖼️', 'file', { img: true, opt: true }),
+      f('url', 'Link', '🔗', 'text', { opt: true, web: true, ph: 'YouTube / Instagram / Vimeo link' }),
+      f('creator', 'Creator / channel', '📺', 'combo', { ...NOT_MET_PICK, ph: 'Search Not Met people or type a channel', filter: true }),
+      f('plat', 'Platform', '📱', 'select', { o: ['YouTube', 'Instagram', 'Vimeo', 'Facebook', 'X', 'TED', 'Other'], none: '—', filter: true }),
+      LANG_F({ filter: true }),
+      f('dur', 'Length (min)', '⏱️', 'number', { opt: true, filter: true, ranges: [['Under 5 min', 0, 5], ['5–20 min', 5, 20], ['20–60 min', 20, 60], ['1 hour +', 60, Infinity]] }),
+      f('status', 'Status', '🔖', 'select', { o: ['To watch', 'In progress', 'Watched'], filter: true }),
+      f('due', 'Due date', '⏳', 'date', { blank: true }),
+      f('notes', 'Notes', '🗒️'),
+    ],
+    sort: 'title', asc: true,
+  },
+  dcm: { f: [f('title', 'Documentary title', '📽️'), f('photo', 'Poster', '🖼️', 'file', { img: true, opt: true }), f('topic', 'Topic', '🔎', 'text', { opt: true }), f('dir', 'Director', '🎥', 'combo', { ...NOT_MET_PICK, ph: 'Search Not Met people or type a name' }), LANG_F(), f('status', 'Status', '🔖', 'select', { o: WATCH }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+  // Physical logger: height once a year, weight once a week
+  ht: { f: [f('date', 'Measured on', '📅', 'date'), f('h', 'Height', '📏', 'number', { ph: 'cm, e.g. 172', fmt: (v) => (+v ? `${+v} cm` : '—') }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date' },
+  wt: { f: [f('date', 'Weighed on', '📅', 'date'), f('w', 'Weight', '⚖️', 'number', { ph: 'kg, e.g. 68.5', fmt: (v) => (+v ? `${+v} kg` : '—') }), f('wa', 'Waist circumference', '📐', 'number', { opt: true, ph: 'cm at the navel, e.g. 82', fmt: (v) => (+v ? `${+v} cm` : '—') }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date' },
+  stp: { f: [f('date', 'Date', '📅', 'date'), f('steps', 'Steps', '👟', 'number', { ph: 'e.g. 8500', fmt: (v) => (+v ? (+v).toLocaleString('en-IN') : '—') }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date' },
+  plc: { f: [f('title', 'Place', '📍'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search a place or paste a Google Maps link' }), f('city', 'City', '🏙️', 'combo', { hide: true, filter: true }), f('state', 'State', '🗺️', 'combo', { hide: true, filter: true }), f('country', 'Country', '🌍', 'combo', { hide: true, filter: true }), f('ptype', 'Place type', '🧭', 'select', { o: ['City', 'Beach', 'Mountain', 'Nature', 'Landmark', 'Restaurant / Cafe', 'Amusement / Water Park', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['Want to visit', 'Visited'] }), f('first', 'First time visited', '🛬', 'date', { blank: true }), f('lastv', 'Last time visited', '🔁', 'date', { blank: true }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+  shop: { f: [f('item', 'Item', '🛍️'), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('price', 'Price', '💲', 'number', { m: true, opt: true }), f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL), f('store', 'Store', '🏬', 'text', { opt: true })], done: true, sort: 'item', asc: true },
+  sw: { f: [f('name', 'Software name', '💻'), f('photo', 'Logo', '🖼️', 'file', { img: true, opt: true }), f('vendor', 'Vendor (brand)', '🏪', 'combo', { opt: true, ph: 'Search vendors or type a brand, e.g. Adobe', from: [['ven', 'name'], ['sw', 'vendor']], logoFrom: ['ven', 'name', 'logo'] }), f('plat', 'Platform type', '📱', 'multi', { o: PLATS, opt: true }),
+      f('murl', 'Mobile app link', '📱', 'text', { opt: true, web: true, ph: 'App Store / Play Store link' }),
+      f('wurl', 'Web app link', '🌐', 'text', { opt: true, web: true, ph: 'e.g. figma.com' }),
+      f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'] }),
+      f('durl', 'Desktop app link', '💻', 'text', { opt: true, web: true, ph: 'Download page link' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
+  pw: { f: [f('site', 'Website / App', '🌐', 'combo', { ph: 'Search your software list or type a site', from: [['sw', 'name'], ['pw', 'site']], logoFrom: ['sw', 'name', 'photo'] }), f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not in the software list', filter: true }), f('user', 'Username / Email', '👤', 'text', { filter: true }), f('pw', 'Password', '🔑', 'password', { mask: 2 }), f('url', 'Link', '🔗', 'url', { opt: true }), f('pcat', 'Category', '🏷️', 'select', { o: ['Social', 'Email', 'Banking', 'Shopping', 'Work', 'Entertainment', 'Other'], filter: true }), f('notes', 'Notes', '🗒️')], sort: 'site', asc: true },
+  idea: { f: [f('date', 'Date', '📅', 'date'), f('title', 'Idea', '💡'), f('itype', 'Category', '🏷️', 'select', { o: ['Business', 'App / Software', 'Project', 'Content', 'Personal', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['New', 'Exploring', 'In progress', 'Done', 'Dropped'] }), f('notes', 'Notes', '🗒️')], sort: 'date' },
+
+  ven: {
+    f: [
+      f('name', 'Vendor / Brand', '🏪'), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), f('vcat', 'Category', '🏷️', 'select', FIN_CAT_SEL),
+      f('chan', 'Online / Offline', '🌐', 'select', { o: ['Offline', 'Online', 'Both'] }),
+      f('web', 'Website', '🔗', 'url', { opt: true }), f('phone', 'Contact', '📞', 'text', { opt: true }),
+      f('addr', 'Address', '📍', 'text', { opt: true, ph: 'Search an address or place', maps: true }), f('notes', 'Notes', '🗒️'),
+    ],
+    sort: 'name',
+    asc: true,
+  },
+
+  /* ---------- Feedback ---------- */
+  fb: { f: [f('date', 'Date', '📅', 'date'), f('title', 'Feature title', '💡'), f('area', 'Area', '🧭', 'select', { o: AREAS }), f('notes', 'Description', '🗒️')], sort: 'date', done: true },
+  bug: { f: [f('date', 'Date', '📅', 'date'), f('title', 'Bug title', '🐞'), f('area', 'Area', '🧭', 'select', { o: AREAS }), f('sev', 'Severity', '🚨', 'select', { o: ['Low', 'Medium', 'High', 'Critical'] }), f('notes', 'Steps to reproduce', '🧪')], sort: 'date', done: true },
+};
+
+// Not Met people (Relationships › Not Met) take the same details as contacts — except relation and the meeting dates —
+// plus the roles they're known as and what they're known for
+C.nm = {
+  f: C.con.f.filter((x) => !['rel', 'met', 'last'].includes(x.n)).flatMap((x) =>
+    x.n === 'photo'
+      ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true }),
+          f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title']], ph: 'Search your books, movies, songs… or type a title' })]
+      : [x]
+  ),
+  sort: 'name',
+  asc: true,
+};
+
+/* ---------- Navigation tree ---------- */
+
+// `group` puts a small heading (e.g. "Life Areas") above the item in the sidebar
+export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: string; g?: string }[]; hrAfter?: boolean; group?: string };
+
+export const NAV: NavItem[] = [
+  { k: 'home', t: 'Overview', i: '🏠', subs: [{ k: 'x', t: 'Overview' }], hrAfter: true },
+  { k: 'fin', t: 'Finance', i: '💰', group: 'Life Areas', subs: [{ k: 'overview', t: 'Overview' }, { k: 'exp', t: 'Expenses' }, { k: 'inc', t: 'Money In' }, { k: 'banks', t: 'Banks' }, { k: 'budget', t: 'Budget' }, { k: 'sav', t: 'Savings' }, { k: 'cats', t: 'Categories' }, { k: 'debt', t: 'Debt' }, { k: 'invest', t: 'Investments' }, { k: 'goal', t: 'Earning Goal' }] },
+  { k: 'health', t: 'Physical', i: '🏃', subs: [{ k: 'workout', t: 'Workout Plan' }, { k: 'log', t: 'Physical Logger' }] },
+  { k: 'diet', t: 'Diet', i: '🥗', subs: [{ k: 'x', t: 'Diet' }] },
+  { k: 'work', t: 'Work', i: '💼', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
+  { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'contacts', t: 'Contacts' }, { k: 'notmet', t: 'Not Met' }], hrAfter: true },
+  { k: 'todo', t: 'Todo', i: '✅', group: 'Productivity', subs: [{ k: 'x', t: 'Todo' }] },
+  { k: 'habits', t: 'Habits', i: '🔁', subs: [{ k: 'x', t: 'Tracker' }] },
+  { k: 'cal', t: 'Calendar', i: '📅', subs: [{ k: 'x', t: 'Calendar' }] },
+  { k: 'sched', t: 'Schedule', i: '🗓️', subs: [{ k: 'week', t: 'Current Schedule' }, { k: 'ideal', t: 'Ideal Schedule' }] },
+  { k: 'timer', t: 'Time Tracker', i: '⏱️', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }] },
+  { k: 'jr', t: 'Journal', i: '📓', subs: [{ k: 'x', t: 'Journal' }], hrAfter: true },
+  { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [{ k: 'ov', t: 'Overview' }, { k: 'bk', t: 'Books' }, { k: 'mv', t: 'Movies' }, { k: 'mus', t: 'Favourite Music' }, { k: 'word', t: 'Words' }, { k: 'cloth', t: 'Clothing' }, { k: 'dcm', t: 'Documentaries' }, { k: 'crs', t: 'Courses' }, { k: 'video', t: 'Videos' }, { k: 'plc', t: 'Places' }, { k: 'sw', t: 'Software' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'ven', t: 'Vendors (Brands)' }] },
+  { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },
+  { k: 'photos', t: 'Photos', i: '🖼️', subs: [{ k: 'x', t: 'Photos' }] },
+  { k: 'docs', t: 'Docs', i: '🗂️', subs: [{ k: 'x', t: 'Docs' }], hrAfter: true },
+  { k: 'feedback', t: 'Feedback', i: '💬', subs: [{ k: 'fb', t: 'Suggest a Feature' }, { k: 'bug', t: 'Report a Bug' }] },
+  { k: 'profile', t: 'Profile', i: '🙋', subs: [{ k: 'x', t: 'Profile' }] },
+  { k: 'set', t: 'Settings', i: '⚙️', subs: [{ k: 'x', t: 'Settings' }] },
+];
+
+/* ---------- Themes & fonts ---------- */
+// [name, light accent, light tint, light button text, dark accent, dark tint, dark button text]
+export const THEMES: Record<string, string[]> = {
+  black: ['Black', '#111111', '#ececec', '#ffffff', '#f2f2f2', '#2a2a2a', '#111111'],
+  green: ['Green', '#2f7a5b', '#e3f1ea', '#ffffff', '#5cc49a', '#22362d', '#0f1f18'],
+  blue: ['Blue', '#2b6cb0', '#e3eefa', '#ffffff', '#6aa9ee', '#1e2f45', '#0b1a2b'],
+  purple: ['Purple', '#6d4bb0', '#ece6f7', '#ffffff', '#b497ee', '#2f2745', '#1a1230'],
+  orange: ['Orange', '#c2620f', '#fbeadb', '#ffffff', '#f0a050', '#3d2d1a', '#2a1500'],
+  red: ['Red', '#c0392b', '#f9e3e0', '#ffffff', '#ef7d70', '#3d2220', '#2a0a06'],
+  teal: ['Teal', '#1f8a8a', '#dff2f2', '#ffffff', '#55c7c7', '#1d3636', '#062020'],
+};
+export const FONTS: Record<string, [string, string]> = {
+  system: ['System default', 'system-ui,-apple-system,"Segoe UI",sans-serif'],
+  serif: ['Serif', 'Georgia,"Times New Roman",serif'],
+  humanist: ['Humanist', '"Trebuchet MS","Gill Sans",sans-serif'],
+  verdana: ['Verdana', 'Verdana,Geneva,sans-serif'],
+  mono: ['Monospace', 'ui-monospace,Menlo,Consolas,monospace'],
+};
+
+/* ---------- Festivals (2026 moving dates + fixed yearly days) ---------- */
+export const FIXED_DAYS: Record<string, string> = {
+  '01-01': 'New Year’s Day', '01-26': 'Republic Day', '02-14': 'Valentine’s Day', '03-08': 'Women’s Day', '04-14': 'Ambedkar Jayanti',
+  '05-01': 'Labour Day', '06-21': 'Yoga Day', '08-15': 'Independence Day', '09-05': 'Teachers’ Day', '10-02': 'Gandhi Jayanti',
+  '10-31': 'National Unity Day', '11-14': 'Children’s Day', '12-25': 'Christmas', '12-31': 'New Year’s Eve',
+};
+export const MOVING_FESTIVALS: Record<string, string> = {
+  '2026-01-13': 'Lohri', '2026-01-14': 'Makar Sankranti', '2026-01-23': 'Vasant Panchami', '2026-02-15': 'Maha Shivaratri',
+  '2026-03-03': 'Holika Dahan', '2026-03-04': 'Holi', '2026-03-20': 'Eid al-Fitr', '2026-03-26': 'Ram Navami', '2026-03-31': 'Mahavir Jayanti',
+  '2026-04-02': 'Hanuman Jayanti', '2026-04-03': 'Good Friday', '2026-04-05': 'Easter', '2026-04-19': 'Akshaya Tritiya', '2026-05-02': 'Buddha Purnima',
+  '2026-05-27': 'Eid al-Adha', '2026-06-26': 'Muharram', '2026-07-16': 'Rath Yatra', '2026-07-29': 'Guru Purnima', '2026-08-17': 'Nag Panchami',
+  '2026-08-28': 'Raksha Bandhan', '2026-09-04': 'Krishna Janmashtami', '2026-09-14': 'Ganesh Chaturthi', '2026-10-11': 'Navratri begins',
+  '2026-10-20': 'Dussehra', '2026-10-29': 'Karva Chauth', '2026-11-06': 'Dhanteras', '2026-11-07': 'Kali Puja', '2026-11-08': 'Diwali',
+  '2026-11-10': 'Govardhan Puja', '2026-11-11': 'Bhai Dooj', '2026-11-15': 'Chhath Puja',
+};
+// which moving festivals belong to the Hindu and Islamic calendars (each can be switched off in Settings)
+const HINDU_FESTIVALS = new Set([
+  'Lohri', 'Makar Sankranti', 'Vasant Panchami', 'Maha Shivaratri', 'Holika Dahan', 'Holi', 'Ram Navami', 'Hanuman Jayanti', 'Akshaya Tritiya',
+  'Rath Yatra', 'Guru Purnima', 'Nag Panchami', 'Raksha Bandhan', 'Krishna Janmashtami', 'Ganesh Chaturthi', 'Navratri begins', 'Dussehra',
+  'Karva Chauth', 'Dhanteras', 'Kali Puja', 'Diwali', 'Govardhan Puja', 'Bhai Dooj', 'Chhath Puja',
+]);
+const ISLAMIC_FESTIVALS = new Set(['Eid al-Fitr', 'Eid al-Adha', 'Muharram']);
+
+/** The moving festival on a date, unless its calendar is switched off in Settings (prof.hinduCal / prof.islamicCal = 'off'). */
+export const festivalOn = (d: string, prof?: any) => {
+  const n = MOVING_FESTIVALS[d];
+  if (!n) return undefined;
+  if (prof?.hinduCal === 'off' && HINDU_FESTIVALS.has(n)) return undefined;
+  if (prof?.islamicCal === 'off' && ISLAMIC_FESTIVALS.has(n)) return undefined;
+  return n;
+};

@@ -1,0 +1,234 @@
+'use client';
+import { FormEvent, useEffect, useRef, useState } from 'react';
+import { useStore } from '@/lib/store';
+import { AddPopup, Empty, FullView, SelAll, SelBar, useFullEditor, useSelection } from '../ui';
+import { createdIso, fmtStamp, Stamps } from '../Crud';
+import { cleanHtml, TOOLBAR } from './planner';
+import { printRich } from '@/lib/print';
+
+const plain = (html: string) => {
+  const t = document.createElement('template');
+  t.innerHTML = html || '';
+  return (t.content.textContent || '').replace(/\s+/g, ' ').trim();
+};
+const tagsOf = (v: string) => [...new Set(v.split(',').map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
+
+/** Add / edit form: title, folder, tags, pin and a rich-text body. */
+function NoteForm({ note, folders, onDone }: { note?: any; folders: string[]; onDone: () => void }) {
+  const { add, patch } = useStore();
+  const ed = useRef<HTMLDivElement | null>(null);
+  const [err, setErr] = useState('');
+  const edRef = (el: HTMLDivElement | null) => {
+    ed.current = el;
+    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = note?.html ? cleanHtml(note.html) : ''; }
+  };
+  const run = (cmd: string, arg?: string) => {
+    let a: string | undefined = undefined;
+    if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
+    document.execCommand(cmd, false, a);
+  };
+  const save = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const title = String(fd.get('title') || '').trim();
+    const html = ed.current ? cleanHtml(ed.current.innerHTML) : '';
+    if (!title && !plain(html)) return setErr('Give the note a title or write something.');
+    const v = { title, folder: String(fd.get('folder') || '').trim(), tags: tagsOf(String(fd.get('tags') || '')), pin: !!fd.get('pin'), html };
+    const now = new Date().toISOString();
+    if (note) patch('note', note.id, { ...v, edited: now });
+    else add('note', { id: Date.now(), ...v, created: now });
+    onDone();
+  };
+  return (
+    <form onSubmit={save}>
+      <label style={{ flexBasis: '100%', gridColumn: '1 / -1' }}>📝 Title<input name="title" defaultValue={note?.title || ''} placeholder="Note title" autoFocus={!note} /></label>
+      <label>
+        📁 Folder
+        <input name="folder" list="note-folders" defaultValue={note?.folder || ''} placeholder="e.g. Ideas, Work" autoComplete="off" />
+        <datalist id="note-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
+      </label>
+      <label>🔖 Tags<input name="tags" defaultValue={(note?.tags || []).join(', ')} placeholder="e.g. recipe, travel" autoComplete="off" /></label>
+      <label className="fcheck"><input type="checkbox" name="pin" defaultChecked={!!note?.pin} /><span>📌 Pin to top</span></label>
+      <div style={{ flexBasis: '100%', gridColumn: '1 / -1', fontSize: 12, color: 'var(--mu)' }}>
+        🗒️ Note
+        <div className="tb">
+          {TOOLBAR.map(([cmd, label, title, arg]) => (
+            <button key={title} type="button" className="tbb" title={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
+          ))}
+        </div>
+        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write your note…" />
+      </div>
+      {err ? <p style={{ color: 'var(--rd)', margin: 0, flexBasis: '100%', gridColumn: '1 / -1' }}>{err}</p> : null}
+      <div className="modal-act" style={{ gridColumn: '1 / -1' }}>
+        {note ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onDone}>Cancel</button> : null}
+        <button className="btn">{note ? 'Save changes' : 'Save note'}</button>
+      </div>
+    </form>
+  );
+}
+
+/** Free-form notes: pinned first, then most recently changed; search, folder and tag filters. */
+export function Notes() {
+  const { list, del, patch } = useStore();
+  const [q, setQ] = useState('');
+  const [folder, setFolder] = useState('');
+  const [tag, setTag] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [editing, setEditing] = useState<any>(null);
+  const [pendingDel, setPendingDel] = useState<any>(null);
+  const [viewId, setViewId] = useState<number | null>(null);
+  const [full, fullBtn] = useFullEditor();
+  // cards or a table, remembered in this browser
+  const [mode, setModeState] = useState<'gallery' | 'table'>('gallery');
+  useEffect(() => { try { if (localStorage.getItem('lifemgr-notes-view') === 'table') setModeState('table'); } catch {} }, []);
+  const setMode = (v: 'gallery' | 'table') => { setModeState(v); try { localStorage.setItem('lifemgr-notes-view', v); } catch {} };
+  const all = list('note');
+  const folders = [...new Set(all.map((n: any) => n.folder).filter(Boolean))].sort() as string[];
+  const tags = [...new Set(all.flatMap((n: any) => n.tags || []))].sort() as string[];
+  const at = (n: any) => n.edited || n.created || '';
+  const print = (n: any) => printRich(n.title || 'Untitled', [n.folder ? `📁 ${n.folder}` : '', ...(n.tags || []).map((t: string) => '#' + t), n.edited ? `Edited ${fmtStamp(n.edited)}` : createdIso(n) ? `Created ${fmtStamp(createdIso(n))}` : ''].filter(Boolean).join(' · '), cleanHtml(n.html || ''));
+  const rows = all
+    .filter((n: any) => !folder || n.folder === folder)
+    .filter((n: any) => !tag || (n.tags || []).includes(tag))
+    .filter((n: any) => !q.trim() || `${n.title} ${plain(n.html)} ${(n.tags || []).join(' ')} ${n.folder || ''}`.toLowerCase().includes(q.trim().toLowerCase()))
+    .sort((a: any, b: any) => Number(!!b.pin) - Number(!!a.pin) || at(b).localeCompare(at(a)));
+  const active = !!(q || folder || tag);
+  // full page view steps through the notes as they're listed (filters included)
+  const vi = rows.findIndex((n: any) => n.id === viewId), view = vi >= 0 ? rows[vi] : null;
+  const pick = useSelection(rows.map((n: any) => n.id));
+  const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+
+  return (
+    <>
+      <AddPopup label="Add note" expandable>{(done) => <NoteForm folders={folders} onDone={done} />}</AddPopup>
+      {all.length ? (
+        <div className="lbar">
+          {all.length > 1 ? <button type="button" className={'fclear' + (active ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>🔎 Filter{active ? ' (active)' : ''}</button> : null}
+          <div style={{ flex: 1 }} />
+          <div className="vtog" role="group" aria-label="View">
+            <button type="button" className={mode === 'table' ? 'on' : ''} aria-pressed={mode === 'table'} onClick={() => setMode('table')}>☰ Table</button>
+            <button type="button" className={mode === 'gallery' ? 'on' : ''} aria-pressed={mode === 'gallery'} onClick={() => setMode('gallery')}>▦ Gallery</button>
+          </div>
+        </div>
+      ) : null}
+      {all.length > 1 && filtersOpen ? (
+        <div className="fbar" role="search">
+          {all.length > 1 ? <>
+          <input type="search" placeholder="🔎 Search notes…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search notes" />
+          {folders.length ? (
+            <select value={folder} onChange={(e) => setFolder(e.target.value)} className={folder ? 'set' : ''} aria-label="Filter by folder">
+              <option value="">📁 Folder: All</option>
+              {folders.map((f) => <option key={f}>{f}</option>)}
+            </select>
+          ) : null}
+          {tags.length ? (
+            <select value={tag} onChange={(e) => setTag(e.target.value)} className={tag ? 'set' : ''} aria-label="Filter by tag">
+              <option value="">🔖 Tag: All</option>
+              {tags.map((t) => <option key={t}>{t}</option>)}
+            </select>
+          ) : null}
+          <button type="button" className="fclear" disabled={!active} onClick={() => { setQ(''); setFolder(''); setTag(''); }}>✕ Clear filters</button>
+          <span className="mu fcount">{active ? `Showing ${rows.length} of ${all.length}` : `${all.length} notes`}</span>
+          </> : null}
+        </div>
+      ) : null}
+      <SelBar n={pick.ids.length} total={rows.length} noun="note" onAll={pick.all} onClear={pick.clear} onDelete={() => { pick.ids.forEach((id) => del('note', id as number)); pick.clear(); }} />
+      {rows.length && mode === 'table' ? (
+        <div className="card tw">
+          <table>
+            <thead>
+              <tr><th className="selcol"><SelAll on={pick.allOn} some={pick.some} onChange={(v) => (v ? pick.all() : pick.clear())} /></th><th>Title</th><th>Note</th><th>Folder</th><th>Tags</th><th>Created</th><th>Edited</th><th /></tr>
+            </thead>
+            <tbody>
+              {rows.map((n: any) => {
+                const txt = plain(n.html);
+                return (
+                  <tr key={n.id} className={pick.has(n.id) ? 'picked' : ''} onClick={() => setViewId(n.id)} style={{ cursor: 'pointer' }} title="Open full page">
+                    <td className="selcol" onClick={stop}><input type="checkbox" className="selck" aria-label="Select" checked={pick.has(n.id)} onChange={() => pick.toggle(n.id)} /></td>
+                    <td style={{ fontWeight: 600 }}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</td>
+                    <td className="mu" style={{ maxWidth: 360 }}>{txt.length > 90 ? txt.slice(0, 89) + '…' : txt || '—'}</td>
+                    <td>{n.folder ? <span className="tag">📁 {n.folder}</span> : '—'}</td>
+                    <td>{(n.tags || []).length ? (n.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>) : '—'}</td>
+                    <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{createdIso(n) ? fmtStamp(createdIso(n)) : '—'}</td>
+                    <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{n.edited ? fmtStamp(n.edited) : '—'}</td>
+                    <td className="ract" style={{ whiteSpace: 'nowrap' }}>
+                      <button className="x" title={n.pin ? 'Unpin' : 'Pin to top'} onClick={(e) => { e.stopPropagation(); patch('note', n.id, { pin: !n.pin }); }}>{n.pin ? '📌' : '📍'}</button>
+                      <button className="x" title="Print" onClick={(e) => { e.stopPropagation(); print(n); }}>🖨️</button>
+                <button className="x" title="Edit" onClick={(e) => { e.stopPropagation(); setEditing(n); }}>✏️</button>
+                      <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setPendingDel(n); }}>✕</button>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : rows.length ? (
+        <div className={'cgrid' + (pick.some ? ' selmode' : '')}>
+          {rows.map((n: any) => (
+            <div key={n.id} className={'card ccard note' + (pick.has(n.id) ? ' picked' : '')} onClick={() => setViewId(n.id)} role="button" tabIndex={0} title="Open full page" onKeyDown={(e) => e.key === 'Enter' && setViewId(n.id)}>
+              <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(n.id)} onClick={stop} onKeyDown={stop} onChange={() => pick.toggle(n.id)} />
+              <div className="cact">
+                <button className="x" title={n.pin ? 'Unpin' : 'Pin to top'} onClick={(e) => { e.stopPropagation(); patch('note', n.id, { pin: !n.pin }); }}>{n.pin ? '📌' : '📍'}</button>
+                <button className="x" title="Print" onClick={(e) => { e.stopPropagation(); print(n); }}>🖨️</button>
+                <button className="x" title="Edit" onClick={(e) => { e.stopPropagation(); setEditing(n); }}>✏️</button>
+                <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setPendingDel(n); }}>✕</button>
+              </div>
+              <h4 style={{ paddingRight: 110 }}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</h4>
+              <div className="rt note-body" dangerouslySetInnerHTML={{ __html: cleanHtml(n.html || '') }} />
+              <div>
+                {n.folder ? <span className="tag">📁 {n.folder}</span> : null}
+                {(n.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}
+              </div>
+              <Stamps r={n} />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <Empty>{all.length ? 'No notes match these filters.' : 'No notes yet — jot down anything you want to keep.'}</Empty>
+      )}
+
+      {view ? (
+        <FullView
+          title={<>{view.pin ? '📌 ' : ''}{view.title || 'Untitled'}</>}
+          meta={<>
+            {view.folder ? <span className="tag">📁 {view.folder}</span> : null}
+            {(view.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}
+            <Stamps r={view} />
+          </>}
+          onClose={() => setViewId(null)}
+          onEdit={() => { setEditing(view); setViewId(null); }}
+          onPrint={() => print(view)}
+          onPrev={vi > 0 ? () => setViewId(rows[vi - 1].id) : undefined}
+          onNext={vi < rows.length - 1 ? () => setViewId(rows[vi + 1].id) : undefined}
+        >
+          <div className="rt" dangerouslySetInnerHTML={{ __html: cleanHtml(view.html || '') || '<p class="mu">This note is empty.</p>' }} />
+        </FullView>
+      ) : null}
+      {editing ? (
+        <div className={'modal-bg' + (full ? ' full' : '')}>
+          <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="note-edit-title">
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <h3 id="note-edit-title" style={{ marginRight: 'auto' }}>✏️ Edit note</h3>
+              {fullBtn}
+              <button type="button" className="x" aria-label="Close" onClick={() => setEditing(null)}>✕</button>
+            </div>
+            <NoteForm key={editing.id} note={editing} folders={folders} onDone={() => setEditing(null)} />
+          </div>
+        </div>
+      ) : null}
+      {pendingDel ? (
+        <div className="modal-bg" onClick={() => setPendingDel(null)}>
+          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="note-del-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="note-del-title">Delete note?</h3>
+            <p>Are you sure you want to delete “{pendingDel.title || 'Untitled'}”? This can’t be undone.</p>
+            <div className="modal-act">
+              <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setPendingDel(null)}>Cancel</button>
+              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => { del('note', pendingDel.id); setPendingDel(null); }}>Delete</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

@@ -1,0 +1,438 @@
+'use client';
+import { ReactNode, useEffect, useState } from 'react';
+
+/**
+ * Ctrl/⌘+V a copied photo into the photo picker you're working in: the file box in the focused form, pop-up or section
+ * (e.g. right after clicking "Change cover"), or the only one on screen. Text being pasted into a text box is left alone.
+ */
+export function usePastePhotos() {
+  useEffect(() => {
+    const takesImages = (i: HTMLInputElement) => !i.disabled && (!i.accept || /image/.test(i.accept));
+    const shown = (i: HTMLElement) => !!i.offsetParent;
+    const target = (): HTMLInputElement | null => {
+      const act = document.activeElement as HTMLElement | null;
+      // the nearest section around what you last clicked or typed in that has a photo picker
+      for (let el = act && act !== document.body ? act : null; el && el !== document.body; el = el.parentElement) {
+        const c = [...el.querySelectorAll<HTMLInputElement>('input[type=file]')].filter(takesImages);
+        if (c.length) return c.find(shown) || c[0];
+        if (el.matches('.modal, .lbp, [role=dialog]')) return null;
+      }
+      // nothing focused: the open pop-up's picker, or the only one on the page (hidden pickers behind buttons don't count)
+      const modals = document.querySelectorAll('.modal');
+      const scope: ParentNode = modals.length ? modals[modals.length - 1] : document;
+      const c = [...scope.querySelectorAll<HTMLInputElement>('input[type=file]')].filter((i) => takesImages(i) && shown(i));
+      return c.length === 1 ? c[0] : null;
+    };
+    const onPaste = (e: ClipboardEvent) => {
+      const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+      if (!files.length) return;
+      const act = document.activeElement as HTMLElement | null;
+      if (act?.isContentEditable) return;
+      if (act && (act.tagName === 'TEXTAREA' || (act.tagName === 'INPUT' && (act as HTMLInputElement).type !== 'file')) && e.clipboardData?.getData('text/plain')) return;
+      const input = target();
+      if (!input) return;
+      e.preventDefault();
+      const dt = new DataTransfer();
+      // name pasted screenshots like files, so they read well in attachments ("pasted-2026-10-25-1030.png")
+      const now = new Date(), stamp = new Date(now.getTime() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+      (input.multiple ? files : files.slice(0, 1)).forEach((f, i) => dt.items.add(new File([f], f.name && f.name !== 'image.png' ? f.name : `pasted-${stamp}${i ? '-' + i : ''}.${f.type.split('/')[1] || 'png'}`, { type: f.type })));
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      const t = document.createElement('div');
+      t.className = 'paste-toast';
+      t.textContent = `📋 ${dt.files.length > 1 ? dt.files.length + ' photos' : 'Photo'} pasted`;
+      document.body.appendChild(t);
+      setTimeout(() => t.remove(), 1800);
+    };
+    document.addEventListener('paste', onPaste);
+    return () => document.removeEventListener('paste', onPaste);
+  }, []);
+}
+
+/** Ticked rows / cards / photos in a list, kept to the ids still on screen. */
+export function useSelection(shownIds: (number | string)[]) {
+  const [sel, setSel] = useState<Set<number | string>>(new Set());
+  const ids = shownIds.filter((id) => sel.has(id));
+  const has = (id: number | string) => sel.has(id);
+  const toggle = (id: number | string) => setSel((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const all = () => setSel(new Set(shownIds));
+  const clear = () => setSel(new Set());
+  return { ids, has, toggle, all, clear, allOn: shownIds.length > 0 && ids.length === shownIds.length, some: ids.length > 0 };
+}
+
+/** Bar shown while items are ticked: how many, select all / clear, and delete them all after an "Are you sure?". */
+export function SelBar({ n, total, noun, plural, onAll, onClear, onDelete }: {
+  n: number; total: number; noun: string; plural?: string; onAll: () => void; onClear: () => void; onDelete: () => void;
+}) {
+  const [ask, setAsk] = useState(false);
+  useEffect(() => {
+    if (!ask) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && setAsk(false);
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [ask]);
+  if (!n) return null;
+  const many = plural || noun + 's';
+  return (
+    <div className="selbar" role="region" aria-label="Selected items">
+      <b>{n} {n === 1 ? noun : many} selected</b>
+      {n < total ? <button type="button" className="fclear" onClick={onAll}>Select all {total}</button> : null}
+      <button type="button" className="fclear" onClick={onClear}>Clear</button>
+      <span style={{ flex: 1 }} />
+      <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => setAsk(true)}>🗑️ Delete {n}</button>
+      {ask ? (
+        <div className="modal-bg top" onClick={() => setAsk(false)}>
+          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="bulk-del" onClick={(e) => e.stopPropagation()}>
+            <h3 id="bulk-del">Delete {n} {n === 1 ? noun : many}?</h3>
+            <p>Are you sure you want to delete {n === 1 ? `this ${noun}` : `these ${n} ${many}`}? This can’t be undone.</p>
+            <div className="modal-act">
+              <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setAsk(false)}>Cancel</button>
+              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => { setAsk(false); onDelete(); }}>Delete {n}</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** Header tick box that selects / clears every row shown. */
+export const SelAll = ({ on, some, onChange }: { on: boolean; some: boolean; onChange: (v: boolean) => void }) => (
+  <input type="checkbox" className="selck" aria-label="Select all" checked={on} ref={(el) => { if (el) el.indeterminate = some && !on; }} onChange={(e) => onChange(e.target.checked)} />
+);
+
+/** A small ⓘ that shows a tip on hover, keyboard focus or tap. */
+export const InfoTip = ({ text }: { text: string }) => (
+  <span className="itip" tabIndex={0} role="note" aria-label={text}>
+    ⓘ<span className="itip-box" aria-hidden="true">{text}</span>
+  </span>
+);
+
+/** A wide pop-up with a title and ✕; Esc or a click outside closes it. */
+export function Popup({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal wide" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
+          <h3 style={{ margin: 0 }}>{title}</h3>
+          <button type="button" className="x" aria-label="Close" onClick={onClose}>✕</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  );
+}
+
+export const Stat = ({ l, v, c, s }: { l: string; v: ReactNode; c?: string; s?: string }) => (
+  <div className="stat">
+    <small>{l}</small>
+    <b style={c ? { color: c } : undefined}>{v}</b>
+    {s ? <small>{s}</small> : null}
+  </div>
+);
+
+export const Stats = ({ children }: { children: ReactNode }) => <div className="stats">{children}</div>;
+
+export const Bar = ({ pct, cls = '' }: { pct: number; cls?: string }) => (
+  <div className="bar">
+    <i className={cls} style={{ width: Math.min(100, Math.max(0, pct)) + '%' }} />
+  </div>
+);
+
+/** Green / red switch for a yes-no field such as "In stock", flipped in place. */
+export const YNToggle = ({ on, labels, onChange }: { on: boolean; labels: [string, string]; onChange: (v: boolean) => void }) => (
+  <label className={'toggle stock' + (on ? ' on' : '')}>
+    <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+    <span className="sw" aria-hidden="true" />
+    {on ? labels[0] : labels[1]}
+  </label>
+);
+
+/** Full-screen reading view (journal entries, notes): Esc closes, ← / → move to the previous / next item. */
+export function FullView({ title, meta, children, onClose, onEdit, onPrint, onPrev, onNext }: {
+  title: ReactNode; meta?: ReactNode; children: ReactNode; onClose: () => void; onEdit?: () => void; onPrint?: () => void; onPrev?: () => void; onNext?: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowLeft' && onPrev) onPrev();
+      else if (e.key === 'ArrowRight' && onNext) onNext();
+    };
+    window.addEventListener('keydown', onKey);
+    document.body.style.overflow = 'hidden';
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
+  }, [onClose, onPrev, onNext]);
+  return (
+    <div className="fullv" role="dialog" aria-modal="true" aria-label="Full page view">
+      <div className="fullv-bar">
+        <button type="button" className="fclear" onClick={onPrev} disabled={!onPrev} aria-label="Previous">‹ Prev</button>
+        <button type="button" className="fclear" onClick={onNext} disabled={!onNext} aria-label="Next">Next ›</button>
+        <span style={{ flex: 1 }} />
+        {onPrint ? <button type="button" className="fclear" onClick={onPrint}>🖨️ Print</button> : null}
+        {onEdit ? <button type="button" className="fclear" onClick={onEdit}>✏️ Edit</button> : null}
+        <button type="button" className="fclear" onClick={onClose} aria-label="Close full page view">✕ Close</button>
+      </div>
+      <article className="fullv-page">
+        <h1>{title}</h1>
+        {meta ? <div className="fullv-meta">{meta}</div> : null}
+        {children}
+      </article>
+    </div>
+  );
+}
+
+export const Card = ({ title, children, style }: { title?: ReactNode; children: ReactNode; style?: React.CSSProperties }) => (
+  <div className="card" style={style}>
+    {title ? <h3>{title}</h3> : null}
+    {children}
+  </div>
+);
+
+export const Empty = ({ children }: { children: ReactNode }) => <div className="empty">{children}</div>;
+
+/**
+ * A page with an optional horizontal "Analytics" tab next to its main content.
+ * Pass `analytics` only when the page has numbers to summarise.
+ */
+/** Same-page tabs: the main view, any `more` tabs ([label, content]), then 📊 Analytics. */
+export function Tabbed({ label, main, analytics, more }: { label: string; main: ReactNode; analytics?: ReactNode; more?: [string, ReactNode][] }) {
+  const [tab, setTab] = useState('d');
+  if (!analytics && !more?.length) return <>{main}</>;
+  const extra = (more || []).find(([l]) => l === tab);
+  return (
+    <>
+      <div className="sub">
+        <button className={tab === 'd' ? 'on' : ''} onClick={() => setTab('d')}>{label}</button>
+        {(more || []).map(([l]) => <button key={l} className={tab === l ? 'on' : ''} onClick={() => setTab(l)}>{l}</button>)}
+        {analytics ? <button className={tab === 'an' ? 'on' : ''} onClick={() => setTab('an')}>📊 Analytics</button> : null}
+      </div>
+      {tab === 'an' ? analytics : extra ? extra[1] : main}
+    </>
+  );
+}
+
+/** Click to reveal a hidden value (IDs, passwords). */
+export function MaskCell({ value, hidden }: { value: string; hidden: string }) {
+  const [show, setShow] = useState(false);
+  return (
+    <span style={{ cursor: 'pointer' }} title="Click to show / hide" onClick={() => setShow(!show)}>
+      {show ? value : hidden}
+    </span>
+  );
+}
+
+// Categorical series colours (CSS vars --s1…--s8, validated for colour-blind separation in light and dark). Never more than 8:
+// a 9th group folds into "Other", drawn in neutral grey.
+const PIE_COLORS = Array.from({ length: 8 }, (_, i) => `var(--s${i + 1})`);
+const OTHER_COLOR = 'var(--s-other)';
+
+export type ChartMode = 'pie' | 'bar';
+
+/** Pie or bar view for a page's charts, remembered per page in this browser. */
+export function useChartMode(key: string, initial: ChartMode = 'pie'): [ChartMode, (m: ChartMode) => void] {
+  const [mode, setMode] = useState<ChartMode>(initial);
+  useEffect(() => {
+    try { const v = localStorage.getItem(`lifemgr-chart-${key}`); if (v === 'pie' || v === 'bar') setMode(v); } catch {}
+  }, [key]);
+  const set = (m: ChartMode) => {
+    setMode(m);
+    try { localStorage.setItem(`lifemgr-chart-${key}`, m); } catch {}
+  };
+  return [mode, set];
+}
+
+export const ChartModeToggle = ({ mode, setMode }: { mode: ChartMode; setMode: (m: ChartMode) => void }) => (
+  <div className="vtog" role="group" aria-label="Chart type">
+    <button type="button" className={mode === 'pie' ? 'on' : ''} aria-pressed={mode === 'pie'} onClick={() => setMode('pie')}>◔ Pie</button>
+    <button type="button" className={mode === 'bar' ? 'on' : ''} aria-pressed={mode === 'bar'} onClick={() => setMode('bar')}>▤ Bar</button>
+  </div>
+);
+
+/** Counts as horizontal bars, largest first, in one hue (the labels carry identity). Up to 12 rows, then "Other". */
+function CountBars({ data, fmt = String }: { data: Record<string, number>; fmt?: (v: number) => string }) {
+  let e = Object.entries(data).sort((a, b) => b[1] - a[1]);
+  if (e.length > 12) e = [...e.slice(0, 11), ['Other', e.slice(11).reduce((a, x) => a + x[1], 0)]];
+  const tot = e.reduce((a, x) => a + x[1], 0), top = Math.max(...e.map((x) => x[1]), 1);
+  return (
+    <div className="hb">
+      {e.map(([k, v]) => {
+        const tip = `${k}: ${fmt(v)} (${Math.round((v / tot) * 100)}%)`;
+        return (
+          <div className="hb-row cnt" key={k} title={tip} tabIndex={0} aria-label={tip}>
+            <span className="hb-l">{k}</span>
+            <span className="hb-track"><i style={{ width: `${(v / top) * 100}%`, background: k === 'Other' ? 'var(--s-other)' : 'var(--s1)' }} /></span>
+            <span className="hb-v"><b>{fmt(v)}</b> <small className="mu">{Math.round((v / tot) * 100)}%</small></span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string; data: Record<string, number>; mode?: ChartMode; fmt?: (v: number) => string }) {
+  if (mode === 'bar') return <Card title={title}>{Object.keys(data).length ? <CountBars data={data} fmt={fmt} /> : <Empty>No data yet.</Empty>}</Card>;
+  let e = Object.entries(data).sort((a, b) => b[1] - a[1]);
+  if (e.length > 8) {
+    const rest = e.slice(7).reduce((a, x) => a + x[1], 0);
+    e = [...e.slice(0, 7), ['Other', rest]];
+  }
+  const colorOf = (k: string, i: number) => (k === 'Other' && i === e.length - 1 && e.length === 8 ? OTHER_COLOR : PIE_COLORS[i]);
+  const tot = e.reduce((a, x) => a + x[1], 0);
+  let a = -Math.PI / 2;
+  const slices = e.map(([k, v], i) => {
+    const frac = v / tot;
+    const b = a + frac * 2 * Math.PI;
+    const color = colorOf(k, i);
+    let node: ReactNode;
+    if (frac >= 0.9999) {
+      node = <circle key={k} cx="100" cy="100" r="90" fill={color}><title>{`${k}: ${fmt(v)}`}</title></circle>;
+    } else {
+      const x1 = 100 + 90 * Math.cos(a), y1 = 100 + 90 * Math.sin(a);
+      const x2 = 100 + 90 * Math.cos(b), y2 = 100 + 90 * Math.sin(b);
+      node = (
+        <path key={k} d={`M100 100L${x1.toFixed(2)} ${y1.toFixed(2)}A90 90 0 ${frac > 0.5 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}Z`} fill={color} stroke="var(--sf)" strokeWidth="2">
+          <title>{`${k}: ${fmt(v)}`}</title>
+        </path>
+      );
+    }
+    a = b;
+    return node;
+  });
+  return (
+    <Card title={title}>
+      {tot ? (
+        <div className="pw">
+          <svg viewBox="0 0 200 200" width="170" height="170">{slices}</svg>
+          <div className="lg">
+            {e.map(([k, v], i) => (
+              <div key={k}>
+                <i style={{ background: colorOf(k, i) }} />
+                {k} <b>{fmt(v)}</b> <span className="mu">({Math.round((v / tot) * 100)}%)</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : (
+        <Empty>No data yet.</Empty>
+      )}
+    </Card>
+  );
+}
+
+/** Copy text to the clipboard (with a fallback for browsers without the async clipboard API). */
+export async function copyText(text: string) {
+  try {
+    await navigator.clipboard.writeText(text);
+    return true;
+  } catch {
+    const t = document.createElement('textarea');
+    t.value = text;
+    t.style.position = 'fixed';
+    t.style.opacity = '0';
+    document.body.appendChild(t);
+    t.select();
+    const ok = document.execCommand('copy');
+    t.remove();
+    return ok;
+  }
+}
+
+/** Small 📋 button that copies `text` and briefly shows ✓. */
+export function CopyBtn({ text, label = 'Copy link' }: { text: string; label?: string }) {
+  const [done, setDone] = useState<'' | 'ok' | 'fail'>('');
+  return (
+    <button
+      type="button"
+      className={'copy' + (done ? ' ' + done : '')}
+      title={done === 'ok' ? 'Copied!' : label}
+      aria-label={label}
+      onClick={async (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        setDone((await copyText(text)) ? 'ok' : 'fail');
+        setTimeout(() => setDone(''), 1500);
+      }}
+    >
+      {done === 'ok' ? '✓ Copied' : done === 'fail' ? '✕' : '📋'}
+    </button>
+  );
+}
+
+/** A link that opens in a new tab, with a copy button next to it. */
+export function LinkOut({ url, children }: { url: string; children?: ReactNode }) {
+  let label: ReactNode = children;
+  if (!label) {
+    try { const u = new URL(url); label = u.hostname.replace(/^www\./, '') + (u.pathname.length > 1 ? u.pathname : ''); } catch { label = url; }
+  }
+  return (
+    <span className="linkout">
+      <a href={url} target="_blank" rel="noopener noreferrer" title={url}>{label}</a>
+      <CopyBtn text={url} />
+    </span>
+  );
+}
+
+/**
+ * "+ Add …" button that opens its form in a pop-up. Closing without saving (✕, Escape, clicking outside) asks first.
+ * `children` gets `done` to call once the entry is saved.
+ */
+/** Editor pop-ups (journal, notes) can grow to the whole screen; the choice is remembered in this browser. */
+export function useFullEditor(): [boolean, ReactNode] {
+  const [full, setFull] = useState(false);
+  useEffect(() => { try { setFull(localStorage.getItem('lifemgr-editor-full') === '1'); } catch {} }, []);
+  const toggle = () => {
+    const v = !full;
+    setFull(v);
+    try { localStorage.setItem('lifemgr-editor-full', v ? '1' : '0'); } catch {}
+  };
+  return [full, <button key="full" type="button" className="fclear" onClick={toggle} title={full ? 'Back to a pop-up' : 'Use the whole screen'}>{full ? '🗗 Exit full page' : '⛶ Full page'}</button>];
+}
+
+export function AddPopup({ label, title, children, expandable }: { label: string; title?: string; children: (done: () => void) => ReactNode; expandable?: boolean }) {
+  const [full, fullBtn] = useFullEditor();
+  const [open, setOpen] = useState(false);
+  const [ask, setAsk] = useState(false);
+  const [n, setN] = useState(0);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') (ask ? setAsk(false) : setAsk(true)); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, ask]);
+  const close = () => { setOpen(false); setAsk(false); setN(n + 1); };
+  return (
+    <>
+      <div className="lbar"><button type="button" className="btn addbtn" onClick={() => setOpen(true)}>＋ {label}</button></div>
+      {open ? (
+        <div className={'modal-bg' + (expandable && full ? ' full' : '')} onClick={() => setAsk(true)}>
+          <div className="modal wide" role="dialog" aria-modal="true" aria-label={title || label} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+              <h3 style={{ marginRight: 'auto' }}>＋ {title || label}</h3>
+              {expandable ? fullBtn : null}
+              <button type="button" className="x" aria-label="Close" onClick={() => setAsk(true)}>✕</button>
+            </div>
+            <div key={n}>{children(close)}</div>
+          </div>
+        </div>
+      ) : null}
+      {open && ask ? (
+        <div className="modal-bg top" onClick={() => setAsk(false)}>
+          <div className="modal" role="alertdialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <h3>Exit without saving?</h3>
+            <p>Are you sure you want to exit? Any changes you made won’t be saved.</p>
+            <div className="modal-act">
+              <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setAsk(false)}>Keep editing</button>
+              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={close}>Exit</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}

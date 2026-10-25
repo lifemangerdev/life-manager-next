@@ -1,0 +1,60 @@
+'use client';
+import { ComponentType } from 'react';
+import { useStore } from '@/lib/store';
+import { Crud } from '../Crud';
+import { PassportPhotos } from './photos';
+
+type DocSection = { k: string; t: string; i: string; empty: string; page?: ComponentType };
+
+// All document types live on one page, grouped and separated by headings
+const DOC_GROUPS: { g: string; items: DocSection[] }[] = [
+  {
+    g: 'Gov Docs',
+    items: [
+      { k: 'adh', t: 'Aadhaar Card', i: '🪪', empty: 'No Aadhaar card added.' },
+      { k: 'pan', t: 'PAN Card', i: '💳', empty: 'No PAN card added.' },
+      { k: 'vid', t: 'Voter ID', i: '🗳️', empty: 'No Voter ID added.' },
+      { k: 'bcert', t: 'Birth Certificate', i: '📜', empty: 'No birth certificate added.' },
+      { k: 'dlc', t: 'Driving Licence', i: '🚗', empty: 'No driving licence added.' },
+    ],
+  },
+  {
+    g: 'Other Docs',
+    items: [
+      { k: 'psp', t: 'Passport', i: '🛂', empty: 'No passport added.' },
+      { k: 'ppp', t: 'Passport-size Photos', i: '🖼️', empty: '', page: PassportPhotos },
+      { k: 'msh', t: 'Formal Education Marksheets', i: '🎓', empty: 'No formal education marksheets added.' },
+    ],
+  },
+  {
+    g: 'Custom Docs',
+    items: [{ k: 'cdoc', t: 'My Documents', i: '📄', empty: 'No custom documents yet — add insurance policies, agreements, warranties, certificates…' }],
+  },
+];
+
+export function Docs() {
+  const { list } = useStore();
+  const jump = (k: string) => document.getElementById(`doc-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  return (
+    <>
+      <div className="sub">
+        {DOC_GROUPS.flatMap((grp) => grp.items).map((d) => (
+          <button key={d.k} onClick={() => jump(d.k)}>
+            {d.i} {d.t}{d.page ? '' : ` (${list(d.k).length})`}
+          </button>
+        ))}
+      </div>
+      {DOC_GROUPS.map((grp) => (
+        <div key={grp.g}>
+          <h2 className="dgrp">{grp.g}</h2>
+          {grp.items.map((d) => (
+            <section key={d.k} id={`doc-${d.k}`} className="dsec">
+              <h3>{d.i} {d.t}</h3>
+              {d.page ? <d.page /> : <Crud k={d.k} empty={d.empty} editable confirmDelete={d.t} />}
+            </section>
+          ))}
+        </div>
+      ))}
+    </>
+  );
+}

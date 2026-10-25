@@ -1,0 +1,389 @@
+'use client';
+import { FormEvent, useEffect, useState } from 'react';
+import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
+import { useStore } from '@/lib/store';
+import { fmtDate, fmtTime, ld, today } from '@/lib/util';
+import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
+import { Crud, Hint, setFieldValue } from '../Crud';
+import { useUsage } from '@/lib/usage';
+import { jobLabel } from '@/lib/config';
+
+export const RUN_KEY = 'ttRun'; // the running timer lives in the store so it survives reloads
+
+export const fmtDur = (mins: number) => {
+  const m = Math.round(mins);
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
+};
+const hhmm = (d: Date) => d.toTimeString().slice(0, 5);
+/** Minutes between two "HH:MM" times; an end before the start means it ran past midnight. */
+const between = (a: string, b: string) => {
+  if (!a || !b) return 0;
+  const [h1, m1] = a.split(':').map(Number), [h2, m2] = b.split(':').map(Number);
+  const d = h2 * 60 + m2 - (h1 * 60 + m1);
+  return d < 0 ? d + 1440 : d;
+};
+export const minsOf = (r: any) => +r.mins || between(r.start, r.end);
+
+export function startTimerForTodo(todo: any, run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
+  if (run) add('tt', entryFor(run));
+  setKey(RUN_KEY, {
+    task: String(todo.text || '').trim() || 'Untitled',
+    todoId: String(todo.id),
+    cat: todo.cat || 'Other',
+    work: '',
+    start: new Date().toISOString(),
+  });
+}
+
+const syncTodoFields = (form: HTMLFormElement, name: string, todos: any[]) => {
+  const taskInput = form.elements.namedItem('task');
+  const todoSelect = form.elements.namedItem('todoId');
+  const categorySelect = form.elements.namedItem('cat');
+  const setSelect = (el: Element | RadioNodeList | null, value: string) => {
+    if (!(el instanceof HTMLSelectElement) || el.value === value) return;
+    el.value = value;
+    el.dispatchEvent(new Event('change', { bubbles: true }));
+  };
+  if (name === 'todoId' && todoSelect instanceof HTMLSelectElement) {
+    const selected = todos.find((todo) => String(todo.id) === todoSelect.value);
+    if (selected) {
+      if (taskInput instanceof HTMLInputElement && taskInput.value !== selected.text) setFieldValue(taskInput, selected.text || '');
+      setSelect(categorySelect, selected.cat || 'Other');
+    }
+  } else if (name === 'task' && taskInput instanceof HTMLInputElement && todoSelect instanceof HTMLSelectElement) {
+    const matches = todos.filter((todo) => String(todo.text || '').trim().toLowerCase() === taskInput.value.trim().toLowerCase());
+    if (matches.length === 1) {
+      setSelect(todoSelect, String(matches[0].id));
+      setSelect(categorySelect, matches[0].cat || 'Other');
+    } else if (todoSelect.value) {
+      setSelect(todoSelect, '');
+    }
+  }
+};
+
+/** The finished entry for a running timer. */
+const entryFor = (run: any) => {
+  const s = new Date(run.start), e = new Date();
+  return {
+    id: Date.now(), date: ld(s), task: run.task, todoId: run.todoId || '', cat: run.cat, work: run.work || '', start: hhmm(s), end: hhmm(e),
+    mins: Math.max(1, Math.round((e.getTime() - s.getTime()) / 6e4)), notes: '', created: e.toISOString(),
+  };
+};
+
+/* ---------- Time spent at a place or with a person (Time Tracker entries' Place / With fields) ---------- */
+
+const sameName = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+export const timeAtPlace = (list: (k: string) => any[], id: any) => list('tt').filter((r: any) => r.plc && String(r.plc) === String(id));
+export const timeWith = (list: (k: string) => any[], name: string) => list('tt').filter((r: any) => [].concat(r.with || []).some((w) => sameName(w, name)));
+export const totalMins = (rows: any[]) => rows.reduce((a: number, r: any) => a + minsOf(r), 0);
+
+/** Total, visits / sessions, by category and every entry, newest first. */
+export function TimeSpent({ rows, empty }: { rows: any[]; empty: string }) {
+  if (!rows.length) return <Empty>{empty}</Empty>;
+  const total = totalMins(rows);
+  const days = new Set(rows.map((r: any) => r.date)).size;
+  const by: Record<string, number> = {};
+  rows.forEach((r: any) => { const c = r.cat || 'Other'; by[c] = (by[c] || 0) + minsOf(r); });
+  const sorted = rows.slice().sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)) || String(b.start || '').localeCompare(String(a.start || '')));
+  return (
+    <>
+      <Stats>
+        <Stat l="⏱️ Total time" v={fmtDur(total)} />
+        <Stat l="📅 Days" v={days} s={`${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`} />
+        <Stat l="🏷️ Mostly" v={Object.entries(by).sort((a, b) => b[1] - a[1])[0][0]} />
+      </Stats>
+      <div className="tw">
+        <table>
+          <thead><tr><th>Date</th><th>What</th><th>Time</th><th style={{ textAlign: 'right' }}>Duration</th></tr></thead>
+          <tbody>
+            {sorted.map((r: any) => (
+              <tr key={r.id}>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.date)}</td>
+                <td>{r.task || '—'} <span className="mu">· {r.cat || 'Other'}</span></td>
+                <td className="mu" style={{ whiteSpace: 'nowrap' }}>{r.start ? `${fmtTime(r.start)}${r.end ? ' – ' + fmtTime(r.end) : ''}` : '—'}</td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap', fontWeight: 600 }}>{fmtDur(minsOf(r))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+/** The live timer. `compact` is the Overview strip: shown only while a timer is running. */
+export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () => void }) {
+  const { S, setKey, add, list } = useStore();
+  const cats = prodCatNames(list(PROD_CATS_KEY));
+  // jobs, freelance clients and businesses a session can be logged against (Work tab); current jobs first
+  const jobs = list('wk').slice().sort((a: any, b: any) => Number(!!a.end) - Number(!!b.end));
+  const bizs = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status));
+  const gigs = list('frl').filter((x: any) => !['Completed', 'Cancelled'].includes(x.status));
+  const run = S[RUN_KEY];
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (!run) return;
+    const i = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(i);
+  }, [run]);
+
+  const start = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const selectedTodo = list('todo').find((todo: any) => String(todo.id) === String(fd.get('todoId') || ''));
+    setKey(RUN_KEY, {
+      task: String(selectedTodo?.text || fd.get('task') || '').trim() || 'Untitled',
+      todoId: selectedTodo ? String(selectedTodo.id) : '',
+      cat: selectedTodo?.cat || String(fd.get('cat') || 'Other'),
+      work: String(fd.get('work') || ''),
+      start: new Date().toISOString(),
+    });
+  };
+  const stop = () => {
+    add('tt', entryFor(run));
+    setKey(RUN_KEY, null);
+  };
+
+  if (run) {
+    const secs = Math.max(0, Math.floor((now - new Date(run.start).getTime()) / 1000));
+    const clock = [Math.floor(secs / 3600), Math.floor((secs % 3600) / 60), secs % 60].map((n) => String(n).padStart(2, '0')).join(':');
+    return (
+      <div className={'card tt-run on' + (compact ? ' compact' : '')}>
+        <div>
+          <div className="mu" style={{ fontSize: 13 }}>⏺ {compact ? 'Time tracker running' : 'Tracking'} · {prodLabel(list(PROD_CATS_KEY), run.cat)} · since {fmtTime(hhmm(new Date(run.start)))}</div>
+          <div className="tt-task">{run.task}</div>
+        </div>
+        <div className="tt-clock" aria-live="off">{clock}</div>
+        <div style={{ display: 'flex', gap: 8 }}>
+          {compact && onOpen ? <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onOpen}>Open</button> : null}
+          <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={stop}>⏹ Stop</button>
+        </div>
+      </div>
+    );
+  }
+  if (compact) return null;
+  return (
+    <form className="card tt-run" onSubmit={start} onChange={(e) => {
+      const target = e.target;
+      if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) syncTodoFields(e.currentTarget, target.name, list('todo'));
+    }}>
+      <label style={{ flex: '2 1 240px' }}>📝 What are you working on?<input name="task" placeholder="e.g. Write report" autoComplete="off" /></label>
+      <label style={{ flex: '1 1 200px' }}>
+        ✅ Link Todo task
+        <select name="todoId" defaultValue="">
+          <option value="">— Not linked —</option>
+          {list('todo').filter((todo: any) => todo.status !== 'Completed').map((todo: any) => <option key={todo.id} value={String(todo.id)}>{todo.text}</option>)}
+        </select>
+      </label>
+      <label style={{ flex: '1 1 140px' }}>
+        🏷️ Category
+        <select name="cat" defaultValue={cats.includes('Work') ? 'Work' : cats[0]}>{cats.map((c) => <option key={c} value={c}>{prodLabel(list(PROD_CATS_KEY), c)}</option>)}</select>
+      </label>
+      {jobs.length || bizs.length || gigs.length ? (
+        <label style={{ flex: '1 1 160px' }}>
+          💼 Work
+          <select name="work" defaultValue="">
+            <option value="">—</option>
+            {jobs.map((j: any) => <option key={j.id} value={String(j.id)}>{jobLabel(j)}</option>)}
+            {bizs.map((b: any) => <option key={b.id} value={`biz:${b.id}`}>🏢 {b.name}</option>)}
+            {gigs.map((x: any) => <option key={x.id} value={`frl:${x.id}`}>🤝 {x.client}{x.prof ? ` · ${x.prof}` : ''}</option>)}
+          </select>
+        </label>
+      ) : null}
+      <button className="btn">▶ Start</button>
+    </form>
+  );
+}
+
+/** Bars of minutes per key, largest first. */
+function TimeBars({ rows }: { rows: any[] }) {
+  if (!rows.length) return <Empty>Nothing tracked in this period.</Empty>;
+  const top = Math.max(...rows.map((r) => r[1]), 1), total = rows.reduce((a, r) => a + r[1], 0);
+  return (
+    <div className="hb">
+      {rows.slice(0, 8).map(([k, v]) => {
+        const tip = `${k}: ${fmtDur(v)} · ${Math.round((v / total) * 100)}%`;
+        return (
+          <div className="hb-row" key={k} title={tip} tabIndex={0} aria-label={tip}>
+            <span className="hb-l">{k}</span>
+            <span className="hb-track"><i style={{ width: `${(v / top) * 100}%` }} /></span>
+            <span className="hb-v">{fmtDur(v)} <small className="mu">{Math.round((v / total) * 100)}%</small></span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Minutes per key as bars or a pie, whichever the Analytics toggle is set to. */
+function TimeChart({ title, rows, mode }: { title: string; rows: [string, number][]; mode: 'pie' | 'bar' }) {
+  if (mode === 'pie') return rows.length ? <Pie title={title} mode="pie" fmt={fmtDur} data={Object.fromEntries(rows)} /> : <Card title={title}><Empty>Nothing tracked in this period.</Empty></Card>;
+  return <Card title={title}><TimeBars rows={rows} /></Card>;
+}
+
+function TimeAnalytics() {
+  const { list } = useStore();
+  const [p, setP] = useState<'today' | 'yesterday' | 'week' | 'month' | 'quarter' | 'year' | 'all'>('week');
+  const [chart, setChart] = useChartMode('timetracker', 'bar');
+  const t = new Date(today() + 'T12:00');
+  const monday = ld(new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7)));
+  const yesterday = ld(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1));
+  const quarter = ld(new Date(t.getFullYear(), Math.floor(t.getMonth() / 3) * 3, 1));
+  const year = `${t.getFullYear()}-01-01`;
+  const from = p === 'today' ? today()
+    : p === 'yesterday' ? yesterday
+    : p === 'week' ? monday
+    : p === 'month' ? today().slice(0, 8) + '01'
+    : p === 'quarter' ? quarter
+    : p === 'year' ? year
+    : '';
+  const to = p === 'yesterday' ? yesterday : today();
+  const rows = list('tt').filter((r: any) => (!from || r.date >= from) && r.date <= to);
+  const sum = (rs: any[]) => rs.reduce((a, r) => a + minsOf(r), 0);
+  const group = (key: (r: any) => string) => {
+    const g: Record<string, number> = {};
+    rows.forEach((r: any) => { const k = key(r) || '—'; g[k] = (g[k] || 0) + minsOf(r); });
+    return Object.entries(g).sort((a, b) => b[1] - a[1]);
+  };
+  const days = new Set(rows.map((r: any) => r.date)).size || 1;
+  return (
+    <>
+      <div className="an-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <div className="sub" role="group" aria-label="Period" style={{ margin: 0 }}>
+          {([['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['quarter', 'This quarter'], ['year', 'This year'], ['all', 'All time']] as const).map(([k, l]) => (
+            <button key={k} className={p === k ? 'on' : ''} onClick={() => setP(k)}>{l}</button>
+          ))}
+        </div>
+        <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <span className="mu" style={{ fontSize: 13 }}>Show charts as</span>
+          <ChartModeToggle mode={chart} setMode={setChart} />
+        </span>
+      </div>
+      <Stats>
+        <Stat l="Time tracked" v={fmtDur(sum(rows))} />
+        <Stat l="Entries" v={rows.length} />
+        <Stat l="Average per active day" v={fmtDur(sum(rows) / days)} s={`${days} day${days === 1 ? '' : 's'} with entries`} />
+      </Stats>
+      <div className="an-grid">
+        <TimeChart mode={chart} title="🧩 By category" rows={group((r) => (r.cat ? prodLabel(list(PROD_CATS_KEY), r.cat) : ''))} />
+        <TimeChart mode={chart} title="📝 By task" rows={group((r) => String(r.task || '').trim())} />
+      </div>
+    </>
+  );
+}
+
+export function TimeTracker() {
+  const { S, list, patch, add, setKey } = useStore();
+  const run = S[RUN_KEY];
+  // ▶ on a past entry starts the timer again on the same task and category (a running timer is stopped and saved first)
+  const resume = (r: any) => {
+    if (run) add('tt', entryFor(run));
+    setKey(RUN_KEY, { task: String(r.task || '').trim() || 'Untitled', todoId: r.todoId || '', cat: r.cat || 'Other', work: r.work || '', start: new Date().toISOString() });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const same = (r: any) => run && run.task === (String(r.task || '').trim() || 'Untitled') && run.cat === (r.cat || 'Other');
+  const todayMins = list('tt').filter((r: any) => r.date === today()).reduce((a: number, r: any) => a + minsOf(r), 0);
+  return (
+    <Tabbed
+      label="Time Tracker"
+      analytics={<TimeAnalytics />}
+      main={
+        <>
+          <Running />
+          <p className="mu" style={{ margin: '0 0 12px' }}>Today so far: <b style={{ color: 'var(--tx)' }}>{fmtDur(todayMins)}</b> · Forgot to start the timer? Add the entry below.</p>
+          <Crud
+            k="tt"
+            empty="Nothing tracked yet — start the timer above."
+            editable
+            confirmDelete="time entry"
+            fieldTotals={{ mins: (rows) => fmtDur(totalMins(rows)) }}
+            extra={[{
+              l: 'Track again', ic: '▶️',
+              cell: (r) => same(r)
+                ? <span className="mu" style={{ fontSize: 12 }}>⏺ Running</span>
+                : <button type="button" className="ttplay" title={run ? `Stop “${run.task}” and start “${r.task}”` : `Start the timer on “${r.task}”`} onClick={() => resume(r)}>▶</button>,
+            }]}
+            onChange={(form, name) => syncTodoFields(form, name, list('todo'))}
+            onAdded={(r) => { if (!r.mins && r.start && r.end) patch('tt', r.id, { mins: between(r.start, r.end) }); }}
+            onEdited={(_, r) => { if (r.start && r.end) patch('tt', r.id, { mins: between(r.start, r.end) }); }}
+          />
+        </>
+      }
+    />
+  );
+}
+
+/* ---------- App usage: time spent in Life Manager ---------- */
+
+const secsDur = (s: number) => (s < 60 ? `${Math.round(s)}s` : fmtDur(s / 60));
+
+export function AppUsage() {
+  const u = useUsage();
+  const [p, setP] = useState<'today' | 'week' | 'month' | 'all'>('week');
+  const t = new Date(today() + 'T12:00');
+  const monday = ld(new Date(t.getFullYear(), t.getMonth(), t.getDate() - ((t.getDay() + 6) % 7)));
+  const from = p === 'today' ? today() : p === 'week' ? monday : p === 'month' ? today().slice(0, 8) + '01' : '';
+  const days = Object.entries(u).filter(([d]) => !from || d >= from);
+  const total = days.reduce((a, [, x]) => a + x.t, 0);
+  const active = days.filter(([, x]) => x.t > 0).length;
+  const sections: Record<string, number> = {};
+  days.forEach(([, x]) => Object.entries(x.s || {}).forEach(([k, v]) => (sections[k] = (sections[k] || 0) + v)));
+  const secRows = Object.entries(sections).sort((a, b) => b[1] - a[1]);
+  const secTop = Math.max(...secRows.map((r) => r[1]), 1);
+  // last 14 days, oldest first
+  const last14 = Array.from({ length: 14 }, (_, i) => {
+    const d = ld(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 13 + i));
+    return { d, v: u[d]?.t || 0 };
+  });
+  const dTop = Math.max(...last14.map((x) => x.v), 1);
+  const peak = last14.reduce((a, x) => (x.v > a.v ? x : a), last14[0]);
+  return (
+    <>
+      <Hint>Time spent in Life Manager, counted while the app is open on screen and you’re using it (5 minutes without any activity pauses it).</Hint>
+      <div className="sub" role="group" aria-label="Period">
+        {([['today', 'Today'], ['week', 'This week'], ['month', 'This month'], ['all', 'All time']] as const).map(([k, l]) => (
+          <button key={k} className={p === k ? 'on' : ''} onClick={() => setP(k)}>{l}</button>
+        ))}
+      </div>
+      <Stats>
+        <Stat l="Time in app" v={secsDur(total)} />
+        <Stat l="Today" v={secsDur(u[today()]?.t || 0)} />
+        <Stat l="Average per active day" v={secsDur(active ? total / active : 0)} s={`${active} day${active === 1 ? '' : 's'} used`} />
+        <Stat l="Most used section" v={secRows[0]?.[0] || '—'} s={secRows[0] ? secsDur(secRows[0][1]) : undefined} />
+      </Stats>
+      <Card title="Last 14 days">
+        <div className="cols" style={{ height: 160 }} role="img" aria-label={'Daily time in app: ' + last14.map((x) => `${fmtDate(x.d)} ${secsDur(x.v)}`).join(', ')}>
+          {last14.map((x) => {
+            const tip = `${fmtDate(x.d)}: ${secsDur(x.v)}`;
+            const cur = x.d === today();
+            return (
+              <div className={'col' + (cur ? ' cur' : '')} key={x.d} title={tip} tabIndex={0} aria-label={tip}>
+                <span className="cv">{(cur || x === peak) && x.v ? secsDur(x.v) : ''}</span>
+                <span className="cbar"><i style={{ height: `${(x.v / dTop) * 100}%`, opacity: x.v ? undefined : 0 }} /></span>
+                <span className="cl">{+x.d.slice(8)}</span>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+      <Card title="By section">
+        {secRows.length ? (
+          <div className="hb">
+            {secRows.map(([k, v]) => {
+              const tip = `${k}: ${secsDur(v)} · ${Math.round((v / total) * 100)}%`;
+              return (
+                <div className="hb-row" key={k} title={tip} tabIndex={0} aria-label={tip}>
+                  <span className="hb-l">{k}</span>
+                  <span className="hb-track"><i style={{ width: `${(v / secTop) * 100}%` }} /></span>
+                  <span className="hb-v">{secsDur(v)} <small className="mu">{Math.round((v / total) * 100)}%</small></span>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <Empty>No usage recorded in this period yet.</Empty>
+        )}
+      </Card>
+    </>
+  );
+}

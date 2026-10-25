@@ -1,0 +1,347 @@
+'use client';
+import { ComponentType, FormEvent, useEffect, useRef, useState } from 'react';
+import { FONTS, NAV, THEMES } from '@/lib/config';
+import { useStore } from '@/lib/store';
+import { is12h } from '@/lib/util';
+import { t } from '@/lib/i18n';
+import { Crud, PasswordInput } from './Crud';
+import { usePastePhotos } from './ui';
+import { Reminders } from './Reminders';
+import { PageCover } from './PageCover';
+import { Logo } from './Logo';
+import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest } from './pages/finance';
+import { Diet, PhysicalLogger, Workout } from './pages/health';
+import { Business, Freelance, Jobs } from './pages/work';
+import { Books, Clothing, Courses, Videos, Documentaries, Ideas, ListsOverview, Movies, Music, Words, Passwords, Places, Software, Vendors } from './pages/lists';
+import { Calendar, Habits, Journal, JournalDailyScheduler, NowNext, ScheduleIdeal, ScheduleWeek, Todo } from './pages/planner';
+import { Contacts, NotMet } from './pages/people';
+import { Photos } from './pages/photos';
+import { Notes } from './pages/notes';
+import { Docs } from './pages/docs';
+import { AppUsage, TimeTracker } from './pages/timer';
+import { useUsageTracker } from '@/lib/usage';
+import { BugReports, FeatureRequests, Profile, Settings } from './pages/settings';
+import { Banner, Home, NavCtx } from './pages/home';
+
+
+const PAGES: Record<string, ComponentType> = {
+  'home:x': Home,
+  'fin:overview': FinOverview, 'fin:exp': Expenses, 'fin:inc': Income, 'fin:banks': Banks, 'fin:sav': Savings, 'fin:budget': Budget, 'fin:cats': Categories, 'fin:debt': Debt, 'fin:invest': Invest, 'fin:goal': EarningGoal,
+  'diet:x': Diet, 'health:workout': Workout, 'health:log': PhysicalLogger,
+  'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
+  'rel:contacts': Contacts, 'rel:notmet': NotMet,
+  'todo:x': Todo, 'habits:x': Habits, 'cal:x': Calendar, 'sched:week': ScheduleWeek, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
+  'lists:ov': ListsOverview, 'lists:cloth': Clothing, 'lists:bk': Books, 'lists:mv': Movies, 'lists:mus': Music, 'lists:word': Words, 'lists:dcm': Documentaries, 'lists:crs': Courses, 'lists:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': Passwords, 'lists:idea': Ideas, 'lists:ven': Vendors,
+  'notes:x': Notes,
+  'photos:x': Photos,
+  'docs:x': Docs,
+  'feedback:fb': FeatureRequests, 'feedback:bug': BugReports,
+  'profile:x': Profile, 'set:x': Settings,
+};
+
+// The Finance sub-pages use short keys in the nav tree; map them to the page keys above.
+const ALIAS: Record<string, string> = { 'fin:expenses': 'fin:exp', 'fin:income': 'fin:inc' };
+
+function useTheme() {
+  const { S } = useStore();
+  const p = S.prof || {};
+  useEffect(() => {
+    const apply = () => {
+      const r = document.documentElement;
+      const mode = p.mode || 'light';
+      r.dataset.theme = mode;
+      const dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+      const t = THEMES[p.accent] || THEMES.black;
+      r.style.setProperty('--ac', dark ? t[4] : t[1]);
+      r.style.setProperty('--acs', dark ? t[5] : t[2]);
+      r.style.setProperty('--acx', dark ? t[6] : t[3]);
+      document.body.style.fontFamily = (FONTS[p.font] || FONTS.system)[1];
+    };
+    apply();
+    const mq = matchMedia('(prefers-color-scheme: dark)');
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, [p.mode, p.accent, p.font]);
+}
+
+function Clock() {
+  const [n, setN] = useState(new Date());
+  useEffect(() => {
+    const i = setInterval(() => setN(new Date()), 1000);
+    return () => clearInterval(i);
+  }, []);
+  const h = n.getHours();
+  const greet = t(h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening');
+  const { S } = useStore();
+  return (
+    // greeting and clock, above the page cover
+    <div className="greetbar">
+      <div className="gr">🙏 {t('Namaste')} {(S.me && S.me.name) || 'Dev'}, {greet}</div>
+      <div className="clk">
+        <b>{n.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: is12h() })}</b>
+        <small>{n.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</small>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Sidebar search: type part of a tab's name (or its section's) and press Enter to open it. ↑ / ↓ move through the
+ * matches, Esc clears; Ctrl/⌘ + K or "/" jumps here from anywhere.
+ */
+function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => void; mini: boolean; expand: () => void }) {
+  const [q, setQ] = useState('');
+  const [hi, setHi] = useState(0);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName || '') || (e.target as HTMLElement)?.isContentEditable;
+      if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) {
+        e.preventDefault();
+        if (mini) expand();
+        setTimeout(() => ref.current?.focus(), 0);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [mini, expand]);
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  // every page as "Section › Tab"; all typed words must match (section or tab name)
+  const hits = words.length
+    ? NAV.flatMap((n) => n.subs.map((s) => ({ n, s, label: n.subs.length > 1 ? `${n.t} › ${s.t}` : n.t })))
+        .filter((x) => words.every((w) => x.label.toLowerCase().includes(w)))
+        .sort((a, b) => Number(!b.s.t.toLowerCase().startsWith(words[0])) - Number(!a.s.t.toLowerCase().startsWith(words[0])))
+        .slice(0, 8)
+    : [];
+  const open = (i: number) => { const x = hits[i]; if (!x) return; go(x.n.k, x.s.k); setQ(''); setHi(0); ref.current?.blur(); };
+  if (mini) return <button className="nsearch-mini" title="Search tabs (Ctrl/⌘ K)" aria-label="Search tabs" onClick={() => { expand(); setTimeout(() => ref.current?.focus(), 0); }}>🔎</button>;
+  return (
+    <div className="nsearch">
+      <input
+        ref={ref}
+        type="search"
+        value={q}
+        placeholder={`🔎 ${t('Go to…')}  (Ctrl/⌘ K)`}
+        aria-label="Search tabs"
+        aria-controls="nsearch-list"
+        onChange={(e) => { setQ(e.target.value); setHi(0); }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(h + 1, hits.length - 1)); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+          else if (e.key === 'Enter') { e.preventDefault(); open(hi); }
+          else if (e.key === 'Escape') { setQ(''); ref.current?.blur(); }
+        }}
+      />
+      {words.length ? (
+        <div id="nsearch-list" className="nsearch-list" role="listbox">
+          {hits.length ? hits.map((x, i) => (
+            <button key={x.n.k + x.s.k} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); open(i); }}>
+              {x.n.i} {x.label}
+            </button>
+          )) : <div className="mu" style={{ fontSize: 12, padding: '6px 10px' }}>No tab matches “{q.trim()}”</div>}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function Login() {
+  const { login } = useStore();
+  const [phone, setPhone] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    try {
+      if (!(await login(phone, password))) {
+        setError('Phone number or password is incorrect.');
+        return;
+      }
+      setError('');
+    } catch (err) {
+      console.error('Could not save the login state.', err);
+      setError('Could not save your login. Check browser storage and try again.');
+    }
+  };
+
+  return (
+    <main className="login-wrap">
+      <section className="card login-card">
+        <h2 className="login-logo"><Logo size={40} /></h2>
+        <p className="mu">Sign in to continue.</p>
+        <form onSubmit={submit}>
+          <label>
+            📱 Phone number
+            <span className="login-phone-control">
+              <span className="login-country-code" aria-label="Country code">+91</span>
+              <input
+                type="tel"
+                inputMode="numeric"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                autoComplete="tel-national"
+                maxLength={10}
+                pattern="[0-9]{10}"
+                title="Enter your 10-digit phone number"
+                placeholder="10-digit phone number"
+                required
+              />
+            </span>
+          </label>
+          <label>
+            🔑 Password
+            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="current-password" required />
+          </label>
+          {error ? <p role="alert" style={{ color: 'var(--rd)' }}>{error}</p> : null}
+          <button className="btn">Login</button>
+        </form>
+        <p className="mu login-warning">This browser-only login is a convenience lock, not secure authentication. It does not protect data from someone who can access this browser or inspect the app.</p>
+      </section>
+    </main>
+  );
+}
+
+export default function Shell() {
+  const { authReady, authenticated } = useStore();
+  if (!authReady) return null;
+  return authenticated ? <AppShell /> : <Login />;
+}
+
+function AppShell() {
+  const [route, setRoute] = useState({ tab: 'home', sub: 'x' });
+  // a reload (refresh, or the dev server reloading) comes back to the same page in this tab instead of Overview
+  useEffect(() => {
+    try {
+      const r = JSON.parse(sessionStorage.getItem('lifemgr-route') || 'null');
+      const n = r && NAV.find((x) => x.k === r.tab);
+      if (n) setRoute({ tab: n.k, sub: n.subs.some((x) => x.k === r.sub) ? r.sub : n.subs[0].k });
+    } catch {}
+  }, []);
+  const [open, setOpen] = useState<Record<string, boolean>>({});
+  // collapsed sidebar (icons only) is a per-browser preference
+  const [mini, setMini] = useState(false);
+  useEffect(() => {
+    try { setMini(localStorage.getItem('lifemgr-nav-mini') === '1'); } catch {}
+  }, []);
+  // phones: the sidebar is a drawer opened from the top bar
+  const [drawer, setDrawer] = useState(false);
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia('(max-width: 720px)');
+    const apply = () => { setPhone(mq.matches); if (!mq.matches) setDrawer(false); };
+    apply();
+    mq.addEventListener('change', apply);
+    return () => mq.removeEventListener('change', apply);
+  }, []);
+  useEffect(() => {
+    if (!drawer) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && setDrawer(false);
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [drawer]);
+  const toggleMini = () => {
+    const v = !mini;
+    setMini(v);
+    try { localStorage.setItem('lifemgr-nav-mini', v ? '1' : '0'); } catch {}
+  };
+  useTheme();
+  usePastePhotos();
+
+  const go = (tab: string, sub: string) => {
+    setRoute({ tab, sub });
+    try { sessionStorage.setItem('lifemgr-route', JSON.stringify({ tab, sub })); } catch {}
+    setDrawer(false);
+    window.scrollTo({ top: 0 });
+    const item = NAV.find((n) => n.k === tab);
+    if (item && item.subs.length > 1) setOpen((o) => ({ ...o, [tab]: true }));
+  };
+
+  const item = NAV.find((n) => n.k === route.tab)!;
+  useUsageTracker(item.t);
+  const sub = item.subs.find((s) => s.k === route.sub) || item.subs[0];
+  const pageKey = ALIAS[`${item.k}:${sub.k}`] || `${item.k}:${sub.k}`;
+  const Page = PAGES[pageKey] || (() => null);
+
+  return (
+    <NavCtx.Provider value={go}>
+      <JournalDailyScheduler />
+      <Reminders />
+      <header className="mbar">
+        <button type="button" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>☰</button>
+        <b>{item.i} {t(item.subs.length > 1 ? sub.t : item.t)}</b>
+        <button type="button" aria-label="Search tabs" onClick={() => { setDrawer(true); setTimeout(() => (document.querySelector('.nsearch input') as HTMLInputElement | null)?.focus(), 230); }}>🔎</button>
+      </header>
+      {drawer ? <div className="nav-bg" onClick={() => setDrawer(false)} aria-hidden="true" /> : null}
+      <nav className={(mini && !phone ? 'mini' : '') + (drawer ? ' open' : '')} aria-label="Sections">
+        <div className="nh">
+          <h1 className="nav-logo"><Logo size={26} compact={mini && !phone} /></h1>
+          <button className="ntog" onClick={toggleMini} title={mini ? 'Expand sidebar' : 'Collapse sidebar'} aria-label={mini ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!mini}>
+            {mini ? '»' : '«'}
+          </button>
+        </div>
+        <NavSearch go={go} mini={mini && !phone} expand={toggleMini} />
+        {!(mini && !phone) ? (
+          <div className="ncoll">
+            {Object.values(open).some(Boolean) ? (
+              <button type="button" onClick={() => setOpen({})} title="Close every section's sub-tabs">⊟ {t('Collapse all')}</button>
+            ) : (
+              <button type="button" onClick={() => setOpen(Object.fromEntries(NAV.filter((n) => n.subs.length > 1).map((n) => [n.k, true])))} title="Show every section's sub-tabs">⊞ {t('Expand all')}</button>
+            )}
+          </div>
+        ) : null}
+        {NAV.map((n) => {
+          const multi = n.subs.length > 1;
+          const isOpen = multi && open[n.k];
+          return (
+            <div key={n.k}>
+              {n.group ? <div className="g">{t(n.group)}</div> : null}
+              <button
+                className={route.tab === n.k && (!multi || mini) ? 'on' : ''}
+                style={route.tab === n.k && multi && !mini ? { fontWeight: 600 } : undefined}
+                title={mini ? n.t : undefined}
+                onClick={() => {
+                  // collapsed: a second click on a section with sub-pages opens the sidebar to show them
+                  if (mini && multi && route.tab === n.k) { toggleMini(); setOpen({ ...open, [n.k]: true }); }
+                  else if (multi && route.tab === n.k) setOpen({ ...open, [n.k]: !open[n.k] });
+                  else go(n.k, n.subs[0].k);
+                }}
+              >
+                {n.i}<span className="lbl"> {t(n.t)}</span>
+                {multi ? <span className="ch">{isOpen ? '▾' : '▸'}</span> : null}
+              </button>
+              {isOpen ? (
+                <div className="kids">
+                  {n.subs.map((s, i) => (
+                    <div key={s.k}>
+                      {s.g && s.g !== (i ? n.subs[i - 1].g : '') ? <div className="kg">{s.g}</div> : null}
+                      <button className={'nk ' + (route.tab === n.k && sub.k === s.k ? 'on' : '')} onClick={() => go(n.k, s.k)}>{t(s.t)}</button>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              {n.hrAfter ? <hr /> : null}
+            </div>
+          );
+        })}
+      </nav>
+      <main>
+        <NowNext onOpen={() => go('sched', 'week')} />
+        <Clock />
+        <PageCover key={'cover-' + pageKey} page={pageKey} />
+        {item.k === 'home' ? <Banner /> : null}
+        <div className="hd">
+          <h2>{item.i} {t(item.t)}{item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}</h2>
+        </div>
+        <div style={{ height: 14 }} />
+        {item.subs.length > 1 ? (
+          // phones: this section's tabs, one tap away
+          <div className="msubs" role="tablist" aria-label={`${item.t} tabs`}>
+            {item.subs.map((s) => <button key={s.k} role="tab" aria-selected={sub.k === s.k} className={sub.k === s.k ? 'on' : ''} onClick={() => go(item.k, s.k)}>{t(s.t)}</button>)}
+          </div>
+        ) : null}
+        <Page key={pageKey} />
+      </main>
+    </NavCtx.Provider>
+  );
+}

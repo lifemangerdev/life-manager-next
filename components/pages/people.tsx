@@ -1,0 +1,486 @@
+'use client';
+import { useEffect, useRef, useState } from 'react';
+import { contactsToCSV, contactsToVCard, downloadText, importContacts } from '@/lib/contacts-io';
+import { attDB, photoDB, shrinkImage, useStore } from '@/lib/store';
+import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
+import { Card, ChartModeToggle, Empty, InfoTip, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
+import { AttImg, Crud, Hint, isUrl } from '../Crud';
+import { guessGender } from '@/lib/gender-guess';
+import { fmtDur, timeWith, TimeSpent, totalMins } from './timer';
+
+const titleCase = (s: string) => s.trim().toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase());
+
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** Twelve columns in calendar order (one hue); the busiest month is labelled, hover any month for its count. */
+function MonthCols({ title, months, unit }: { title: string; months: number[]; unit: [string, string] }) {
+  const top = Math.max(...months, 1), total = months.reduce((a, b) => a + b, 0);
+  const peak = months.indexOf(Math.max(...months));
+  const cur = new Date().getMonth();
+  return (
+    <Card title={title}>
+      {total ? (
+        <div className="cols" style={{ height: 150 }} role="img" aria-label={`${title}: ` + months.map((n, i) => `${MONTHS[i]} ${n}`).join(', ')}>
+          {months.map((n, i) => {
+            const tip = `${MONTHS[i]}: ${n} ${unit[n === 1 ? 0 : 1]}`;
+            return (
+              <div className={'col' + (i === cur ? ' cur' : '')} key={i} title={tip} tabIndex={0} aria-label={tip}>
+                <span className="cv">{i === peak && n ? n : ''}</span>
+                <span className="cbar"><i style={{ height: `${(n / top) * 100}%`, opacity: n ? undefined : 0 }} /></span>
+                <span className="cl">{MONTHS[i]}</span>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <Empty>No dates added yet.</Empty>
+      )}
+    </Card>
+  );
+}
+
+/**
+ * A contact's money ledger: Money In received from them (+) and expenses paid to / for them (−), oldest first with a
+ * running balance, plus totals. Linked from Finance › Expenses "Paid to / for" and Money In "Received from".
+ */
+/** Open tasks and habits delegated to a contact (Todo / Habits › Delegated to). */
+function Delegated({ contact }: { contact: any }) {
+  const { list } = useStore();
+  const mine = (r: any) => String(r.deleg) === String(contact.id);
+  const tasks = list('todo').filter(mine), habits = list('hab').filter(mine);
+  const open = tasks.filter((x: any) => x.status !== 'Completed');
+  return (
+    <>
+      <h3 style={{ margin: '18px 0 8px' }}>🤝 Delegated to {contact.name}</h3>
+      {tasks.length || habits.length ? (
+        <div className="deleg">
+          {tasks.length ? <p className="mu" style={{ margin: '0 0 4px', fontSize: 13 }}>✅ Tasks · {open.length} open of {tasks.length}</p> : null}
+          {tasks.slice().sort((a: any, b: any) => Number(a.status === 'Completed') - Number(b.status === 'Completed') || String(a.due || '9').localeCompare(String(b.due || '9'))).map((x: any) => (
+            <div key={'t' + x.id} className={'row' + (x.status === 'Completed' ? ' done' : '')}>
+              <span>{x.text}</span>
+              <span className="mu" style={{ whiteSpace: 'nowrap' }}>{x.due ? `⏳ ${fmtDate(x.due)} · ` : ''}{x.status || 'Not started'}</span>
+            </div>
+          ))}
+          {habits.length ? <p className="mu" style={{ margin: '10px 0 4px', fontSize: 13 }}>🔁 Habits</p> : null}
+          {habits.map((h: any) => {
+            const done = Object.keys(h.log || {}).filter((d) => (h.log || {})[d] === 1 || (h.log || {})[d] === true);
+            return (
+              <div key={'h' + h.id} className="row">
+                <span>{h.icon ? h.icon + ' ' : ''}{h.name}</span>
+                <span className="mu" style={{ whiteSpace: 'nowrap' }}>{h.rec || 'Daily'} · {done.includes(today()) ? '✓ done today' : 'not done today'}</span>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <Empty>Nothing delegated to {contact.name}. In Todo or Habits, pick them under “Delegated to”.</Empty>
+      )}
+    </>
+  );
+}
+
+/**
+ * Money in and out with a contact, or (`vendor`) every expense whose Merchant is this vendor, with a running balance.
+ * `contact` is the contact, or a vendor as { id, name, photo }.
+ */
+export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: () => void; vendor?: boolean }) {
+  const { list } = useStore();
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+  }, [onClose]);
+  const same = (v: any) => String(v || '').trim().toLowerCase() === String(contact.name || '').trim().toLowerCase();
+  const mine = (r: any) => (vendor ? same(r.merch) : String(r.con) === String(contact.id));
+  const rows = [
+    ...(vendor ? [] : list('inc')).filter(mine).map((r: any) => ({ id: 'i' + r.id, date: r.date, what: r.type || 'Money in', pay: r.pay, amt: +r.amt || 0 })),
+    ...list('exp').filter(mine).map((r: any) => ({ id: 'e' + r.id, date: r.date, what: r.desc || r.cat || 'Expense', pay: r.pay, amt: -(+r.amt || 0) })),
+  ].sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.id.localeCompare(b.id));
+  let bal = 0;
+  const withBal = rows.map((r) => ({ ...r, bal: (bal += r.amt) }));
+  const got = rows.filter((r) => r.amt > 0).reduce((a, r) => a + r.amt, 0);
+  const gave = -rows.filter((r) => r.amt < 0).reduce((a, r) => a + r.amt, 0);
+  const linkedDebts = vendor ? [] : list('debt').filter((r: any) => String(r.con) === String(contact.id));
+  const owedToContact = linkedDebts.filter((r: any) => r.direction === 'Lent').reduce((a: number, r: any) => a + (+r.bal || 0), 0);
+  const owedByContact = linkedDebts.filter((r: any) => !r.direction || r.direction === 'Owed').reduce((a: number, r: any) => a + (+r.bal || 0), 0);
+  return (
+    <div className="modal-bg" onClick={onClose}>
+      <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="ledger-title" onClick={(e) => e.stopPropagation()}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+          <h3 id="ledger-title" className="withpic" style={{ margin: 0 }}>{contact.photo ? <AttImg att={contact.photo} alt="" className="logo" /> : '📒'} {contact.name} · {vendor ? 'Ledger' : 'Ledger & time'}</h3>
+          <button type="button" className="x" aria-label="Close" onClick={onClose}>✕</button>
+        </div>
+        {vendor ? (
+          <Stats>
+            <Stat l="💸 Paid to them" v={money(gave)} c="var(--rd)" />
+            <Stat l="🗓️ This month" v={money(-rows.filter((r) => ym(r.date) === cm()).reduce((a, r) => a + r.amt, 0))} />
+            <Stat l="🧾 Purchases" v={rows.length} s={rows.length ? `Avg ${money(gave / rows.length)}` : ''} />
+          </Stats>
+        ) : (
+          <Stats>
+            <Stat l="💰 Received from them" v={money(got)} c="var(--ac)" />
+            <Stat l="💸 Paid to / for them" v={money(gave)} c="var(--rd)" />
+            <Stat l={got - gave >= 0 ? '⬆️ Net received' : '⬇️ Net paid'} v={money(Math.abs(got - gave))} />
+          </Stats>
+        )}
+        {rows.length ? (
+          <div className="tw">
+            <table>
+              <thead><tr><th>Date</th><th>What</th><th>Payment</th><th style={{ textAlign: 'right' }}>Amount</th><th style={{ textAlign: 'right' }}>{vendor ? 'Total so far' : 'Balance'}</th></tr></thead>
+              <tbody>
+                {withBal.map((r) => (
+                  <tr key={r.id}>
+                    <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.date)}</td>
+                    <td>{r.amt > 0 ? '💰' : '💸'} {r.what}</td>
+                    <td className="mu">{r.pay || '—'}</td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap', color: r.amt > 0 ? 'var(--ac)' : 'var(--rd)', fontWeight: 600 }}>{r.amt > 0 ? '+' : '−'}{money(Math.abs(r.amt))}</td>
+                    <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{r.bal < 0 && !vendor ? '−' : ''}{money(Math.abs(r.bal))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <Empty>{vendor ? `No expenses with “${contact.name}” as the Merchant yet.` : `Nothing linked to ${contact.name} yet. In Finance, pick them as “Paid to / for” on an expense or “Received from” in Money In.`}</Empty>
+        )}
+        {linkedDebts.length ? (
+          <>
+            <h3 style={{ margin: '18px 0 8px' }}>💳 Linked debts</h3>
+            <Stats>
+              <Stat l="🤝 Lent to them" v={money(owedToContact)} />
+              <Stat l="💸 Owed to them" v={money(owedByContact)} c={owedByContact ? 'var(--rd)' : undefined} />
+            </Stats>
+            <div className="tw">
+              <table>
+                <thead><tr><th>Direction</th><th>Debt</th><th style={{ textAlign: 'right' }}>Balance</th><th>Payment type</th><th style={{ textAlign: 'right' }}>Payment amount</th></tr></thead>
+                <tbody>
+                  {linkedDebts.map((r: any) => (
+                    <tr key={r.id}>
+                      <td>{r.direction === 'Lent' ? '🤝 Lent' : '💸 Owed'}</td>
+                      <td>{r.name}</td>
+                      <td style={{ textAlign: 'right' }}>{money(r.bal)}</td>
+                      <td>{r.payType || 'Monthly'}</td>
+                      <td style={{ textAlign: 'right' }}>{money(r.pay)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </>
+        ) : null}
+        {vendor ? null : <Delegated contact={contact} />}
+        {vendor ? null : (
+          <>
+            <h3 style={{ margin: '18px 0 8px' }}>⏱️ Time together</h3>
+            <TimeSpent rows={timeWith(list, contact.name)} empty={`No time logged with ${contact.name} yet. In the Time Tracker, add them under “With” on an entry.`} />
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** People you know of but haven't met — authors, directors, artists… — with what of theirs is in your lists. */
+export function NotMet() {
+  const { list, setKey, patch } = useStore();
+  const people = list('nm');
+  const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const WORKS: [string, string, string][] = [['bk', 'author', '📖'], ['mv', 'dir', '🎬'], ['dcm', 'dir', '📽️'], ['mus', 'artist', '🎵'], ['crs', 'inst', '🎓'], ['video', 'creator', '▶️']];
+  // every credit that links a list item to a person (lyricists too); "Known for" titles only fill the main credit above
+  const CREDITS: [string, string, string][] = [...WORKS, ['mus', 'lyr', '✍️']];
+  /**
+   * "Known for": every book / movie / documentary / song credited to this person by name, plus titles picked on the
+   * person that aren't in your lists (shown without an icon).
+   */
+  const works = (p: any) => {
+    const linked = CREDITS.flatMap(([k, f, i]) => list(k).filter((r: any) => same(r[f], p.name)).map((r: any) => ({ id: k + r.id, i, t: r.title })));
+    const extra = ([].concat(p.known || []) as string[]).filter((t) => !linked.some((w) => same(w.t, t))).map((t) => ({ id: 'k' + t, i: '🏆', t }));
+    return [...linked, ...extra];
+  };
+  // picking a title in "Known for" credits this person on it, where nobody is credited yet
+  const credit = (p: any) => {
+    ([].concat(p.known || []) as string[]).forEach((t) =>
+      WORKS.forEach(([k, f]) => list(k).filter((r: any) => same(r.title, t) && !String(r[f] || '').trim()).forEach((r: any) => patch(k, r.id, { [f]: p.name })))
+    );
+  };
+  // names already in your lists that aren't here yet, with the role they'd get
+  const ROLE_OF: Record<string, string> = { bk: 'Author', mv: 'Director', dcm: 'Director', mus: 'Musician / Artist', 'mus:lyr': 'Lyricist', crs: 'Instructor', video: 'Creator / YouTuber' };
+  const missing = new Map<string, { name: string; roles: Set<string>; known: string[] }>();
+  CREDITS.forEach(([k, f]) => list(k).forEach((r: any) => {
+    const name = String(r[f] || '').trim();
+    if (!name || people.some((p: any) => same(p.name, name))) return;
+    const m = missing.get(name.toLowerCase()) || { name, roles: new Set<string>(), known: [] as string[] };
+    m.roles.add(ROLE_OF[`${k}:${f}`] || ROLE_OF[k]);
+    if (!m.known.includes(r.title)) m.known.push(r.title);
+    missing.set(name.toLowerCase(), m);
+  }));
+  const importMissing = () => {
+    const base = Date.now(), now = new Date().toISOString();
+    setKey('nm', [...list('nm'), ...[...missing.values()].map((m, i) => ({ id: base + i, name: m.name, photo: null, roles: [...m.roles], known: m.known, notes: '', created: now }))]);
+  };
+  const roles: Record<string, number> = {};
+  people.forEach((p: any) => [].concat(p.roles || []).forEach((r: string) => (roles[r] = (roles[r] || 0) + 1)));
+  return (
+    <Tabbed
+      label="Not Met"
+      analytics={
+        <Stats>
+          <Stat l="🌟 People" v={people.length} />
+          {Object.entries(roles).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([r, n]) => <Stat key={r} l={r} v={n} />)}
+        </Stats>
+      }
+      main={
+        <>
+          <Hint>People you know of but haven’t met — authors, directors, artists, speakers… Books, Movies, Documentaries and Music pick their author / director / artist from here, and a new name typed there is added here automatically. “Known for” lists everything of theirs in your lists — pick a title there to credit them on it.</Hint>
+          {missing.size ? (
+            <div className="card" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
+              <span>📥 {missing.size} author{missing.size === 1 ? '' : 's'} / director{missing.size === 1 ? '' : 's'} / artist{missing.size === 1 ? '' : 's'} in your lists aren’t here yet.</span>
+              <button type="button" className="btn" onClick={importMissing}>Add them</button>
+            </div>
+          ) : null}
+          <Crud
+            k="nm"
+            empty="No one here yet — add a favourite author, director or artist."
+            editable
+            confirmDelete="person"
+            onAdded={credit}
+            onEdited={(_, p) => credit(p)}
+            extra={[{
+              l: 'Known for', ic: '🏆',
+              cell: (p) => { const w = works(p); return w.length ? <>{w.slice(0, 6).map((x) => <div key={x.id}>{x.i} {x.t}</div>)}{w.length > 6 ? <small className="mu">+{w.length - 6} more</small> : null}</> : null; },
+            }]}
+          />
+        </>
+      }
+    />
+  );
+}
+
+/**
+ * Keep a copy of a contact's profile photo in the Photos tab (album "Contacts", tagged with the contact's name).
+ * The same picture is only added once; a new picture is added alongside the earlier ones.
+ */
+async function photoToGallery(c: any) {
+  const p = c.photo;
+  if (!p) return;
+  try {
+    const mine = (await photoDB.all()).filter((x: any) => x.con === c.id);
+    const base = { id: Date.now(), date: today(), album: 'Contacts', caption: c.name, tags: [c.name], con: c.id };
+    if (p.url) {
+      if (!mine.some((x: any) => x.url === p.url)) await photoDB.put({ ...base, url: p.url });
+      return;
+    }
+    const a = await attDB.get(p.id);
+    if (!a?.data || mine.some((x: any) => x.data === a.data)) return;
+    const blob = await (await fetch(a.data)).blob();
+    const { th } = await shrinkImage(new File([blob], p.name || 'photo.jpg', { type: blob.type }));
+    await photoDB.put({ ...base, data: a.data, th });
+  } catch {
+    // the contact is saved either way; the gallery copy is a convenience
+  }
+}
+
+/** Import a Google Contacts export (CSV or vCard) and export the saved contacts in the same formats. */
+function ContactsIO() {
+  const { list, setKey } = useStore();
+  const file = useRef<HTMLInputElement>(null);
+  const [note, setNote] = useState('');
+  const cs = list('con');
+  const onFile = async (f: File | undefined) => {
+    if (!f) return;
+    try {
+      const { rows, dupes, skipped } = importContacts(await f.text(), cs);
+      if (rows.length) setKey('con', [...list('con'), ...rows]);
+      setNote(
+        `Imported ${rows.length} contact${rows.length === 1 ? '' : 's'}` +
+        (dupes ? ` · ${dupes} already saved, skipped` : '') + (skipped ? ` · ${skipped} without a name, skipped` : '') +
+        (rows.length ? '. Set their relation by editing each one.' : '.')
+      );
+    } catch {
+      setNote('Could not read that file. Export from Google Contacts as Google CSV or vCard and try again.');
+    }
+    if (file.current) file.current.value = '';
+  };
+  return (
+    <div className="card">
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+        <button type="button" className="btn" onClick={() => file.current?.click()}>📥 Import Google contacts</button>
+        <input ref={file} type="file" accept=".csv,.vcf,text/csv,text/vcard,text/x-vcard" hidden onChange={(e) => onFile(e.target.files?.[0])} />
+        <button type="button" className="fclear" disabled={!cs.length} onClick={() => downloadText(contactsToCSV(cs), `contacts-${today()}.csv`, 'text/csv')}>📤 Export CSV (Google)</button>
+        <button type="button" className="fclear" disabled={!cs.length} onClick={() => downloadText(contactsToVCard(cs), `contacts-${today()}.vcf`, 'text/vcard')}>📤 Export vCard</button>
+        <InfoTip text="In Google Contacts, choose Export → Google CSV or vCard, then import that file here. Contacts already saved here (same name, phone and email) are skipped. Exports open in Google Contacts, iPhone and Android." />
+      </div>
+      {note ? <p className="mu" style={{ margin: 0, fontSize: 13 }}>{note}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * Contact form: the name and photo suggest a gender while the Gender box is empty (or still holds an earlier suggestion).
+ * The suggestion says what it's based on and "please check"; a gender picked by hand is never replaced.
+ */
+const genderTimers = new WeakMap<HTMLFormElement, ReturnType<typeof setTimeout>>();
+const genderRuns = new WeakMap<HTMLFormElement, number>();
+function suggestGender(form: HTMLFormElement, name: string) {
+  const sel = form.elements.namedItem('gender') as HTMLSelectElement | null;
+  if (!sel) return;
+  if (name === 'gender') { delete sel.dataset.auto; genderNote(sel, ''); return; }
+  if (!['name', 'photo', 'photo__url'].includes(name)) return;
+  // wait until typing stops, so a name typed letter by letter is looked up once
+  clearTimeout(genderTimers.get(form));
+  genderTimers.set(form, setTimeout(() => suggestGenderNow(form, sel), name === 'name' ? 600 : 0));
+}
+function genderNote(sel: HTMLSelectElement, t: string) {
+  const wrap = sel.closest('label') as HTMLElement | null;
+  let n = wrap?.querySelector('.gguess') as HTMLElement | null;
+  if (!t) { n?.remove(); return; }
+  if (!n && wrap) { n = document.createElement('small'); n.className = 'gguess'; wrap.appendChild(n); }
+  if (n) n.textContent = t;
+}
+async function suggestGenderNow(form: HTMLFormElement, sel: HTMLSelectElement) {
+  if (sel.value && !sel.dataset.auto) return;
+  const el = (n: string) => form.elements.namedItem(n) as HTMLInputElement | null;
+  const nm = String(el('name')?.value || '').trim();
+  const file = el('photo')?.files?.[0];
+  const link = String(el('photo__url')?.value || '').trim();
+  const photo = file && file.type.startsWith('image/') ? file : isUrl(link) ? link : null;
+  if (!nm && !photo) return;
+  const run = (genderRuns.get(form) || 0) + 1;
+  genderRuns.set(form, run);
+  genderNote(sel, photo ? '🤖 Checking the name and photo…' : '🤖 Checking the name…');
+  const r = await guessGender(nm, photo);
+  if (genderRuns.get(form) !== run) return; // a newer name / photo is being checked
+  if (sel.value && !sel.dataset.auto) { genderNote(sel, ''); return; } // picked by hand while it was checking
+  if (!r || 'conflict' in r) {
+    // an earlier suggestion doesn't stay behind when the new name / photo can't settle it
+    if (sel.dataset.auto) { sel.value = ''; delete sel.dataset.auto; }
+    genderNote(sel, r && 'conflict' in r ? `🤖 The name looks ${r.name.toLowerCase()} but the photo looks ${r.photo.toLowerCase()} — choose yourself` : `🤖 Can’t tell from the ${nm && photo ? 'name or photo' : photo ? 'photo' : 'name'} — choose a gender yourself`);
+    return;
+  }
+  sel.value = r.gender;
+  sel.dataset.auto = '1';
+  genderNote(sel, `🤖 Guessed ${r.why} — please check`);
+}
+
+export function Contacts() {
+  const { list, add, del } = useStore();
+  const [ledger, setLedger] = useState<any>(null);
+  // a business saved as a contact (e.g. from a phone import) moves to Lists › Vendors
+  const [toVendor, setToVendor] = useState<any>(null);
+  const moveToVendor = (c: any) => {
+    const phone = c.phone ? `${c.cc && !String(c.phone).startsWith('+') ? c.cc + ' ' : ''}${c.phone}` : '';
+    add('ven', { id: Date.now(), name: c.name, phone, chan: 'Offline', notes: [c.notes, c.email ? `Email: ${c.email}` : ''].filter(Boolean).join('\n'), created: new Date().toISOString() });
+    del('con', c.id);
+    setToVendor(null);
+  };
+  const ledgerOf = (c: any) => [...list('inc'), ...list('exp')].filter((r: any) => String(r.con) === String(c.id));
+  const [chartMode, setChartMode] = useChartMode('rel');
+  const cs = list('con');
+  const soon = cs
+    .filter((c: any) => c.bday && !c.died)
+    .map((c: any) => ({ n: c.name, d: daysUntilAnnual(c.bday) }))
+    .filter((x: any) => x.d <= 30)
+    .sort((a: any, b: any) => a.d - b.d);
+
+  const count = (get: (c: any) => string, norm?: boolean) => {
+    const o: Record<string, number> = {};
+    cs.forEach((c: any) => {
+      let v = String(get(c) || '').trim();
+      if (!v) return;
+      if (norm) v = titleCase(v);
+      o[v] = (o[v] || 0) + 1;
+    });
+    return o;
+  };
+  const countries = count((c) => c.bcountry, true);
+  const states = count((c) => c.bstate, true);
+  const cities = count((c) => c.bcity, true);
+  const desigs = count((c) => c.desig, true);
+  const relations = count((c) => c.rel);
+  const genders = count((c) => c.gender);
+  const alive = { Living: cs.filter((c: any) => !c.died).length, 'Passed away': cs.filter((c: any) => c.died).length };
+  const byMonth = (field: string, skip?: (c: any) => boolean) => {
+    const m = Array(12).fill(0);
+    cs.forEach((c: any) => { if (c[field] && !skip?.(c)) m[+c[field].slice(5, 7) - 1]++; });
+    return m;
+  };
+  // ages of living contacts with a birthday
+  const t = new Date(today() + 'T12:00');
+  const ages = cs
+    .filter((c: any) => c.bday && !c.died)
+    .map((c: any) => {
+      const b = new Date(c.bday + 'T12:00');
+      return t.getFullYear() - b.getFullYear() - (t < new Date(t.getFullYear(), b.getMonth(), b.getDate()) ? 1 : 0);
+    })
+    .filter((a: number) => a >= 0);
+  const avgAge = ages.length ? ages.reduce((a: number, b: number) => a + b, 0) / ages.length : 0;
+
+  return (
+    <Tabbed
+      label="Contacts"
+      analytics={
+        <>
+          <div className="an-bar">
+            <span className="mu" style={{ fontSize: 13 }}>Show charts as</span>
+            <ChartModeToggle mode={chartMode} setMode={setChartMode} />
+          </div>
+          <Stats>
+            <Stat l="Contacts" v={cs.length} />
+            <Stat l="Average age" v={ages.length ? `${avgAge.toFixed(1)} yrs` : '—'} s={ages.length ? `youngest ${Math.min(...ages)} · oldest ${Math.max(...ages)} · ${ages.length} with a birthday` : 'Add birthdays to see this'} />
+            <Stat l="Countries" v={Object.keys(countries).length} />
+            <Stat l="States" v={Object.keys(states).length} />
+            <Stat l="Cities" v={Object.keys(cities).length} />
+          </Stats>
+          <div className="pie-grid">
+            <Pie mode={chartMode} title="🌍 By country" data={countries} />
+            <Pie mode={chartMode} title="🗺️ By state" data={states} />
+            <Pie mode={chartMode} title="🏙️ By city" data={cities} />
+            <Pie mode={chartMode} title="💼 By designation" data={desigs} />
+            <Pie mode={chartMode} title="🤝 By relationship type" data={relations} />
+            <Pie mode={chartMode} title="⚧️ By gender" data={genders} />
+            <Pie mode={chartMode} title="🕊️ Living vs passed away" data={cs.length ? alive : {}} />
+          </div>
+          <div className="an-grid">
+            <MonthCols title="🎂 Birthdays by month" months={byMonth('bday', (c) => !!c.died)} unit={['birthday', 'birthdays']} />
+            <MonthCols title="💍 Marriage anniversaries by month" months={byMonth('anniv')} unit={['anniversary', 'anniversaries']} />
+          </div>
+          <p className="mu" style={{ fontSize: 12 }}>Each chart leaves out contacts with that detail empty. Average age counts living contacts with a birthday.</p>
+        </>
+      }
+      main={
+        <>
+          {soon.length ? (
+            <Card title="🎂 Upcoming birthdays">
+              {soon.map((x: any) => <div key={x.n + x.d}>{x.n} — {x.d ? `in ${x.d} days` : 'today!'}</div>)}
+            </Card>
+          ) : null}
+          <ContactsIO />
+          <Crud
+            k="con"
+            empty="Add the people who matter."
+            editable
+            confirmDelete="contact"
+            onAdded={photoToGallery}
+            onEdited={(_, c) => photoToGallery(c)}
+            onChange={(form, name) => { suggestGender(form, name); }}
+            onOpen={(c) => setLedger(c)}
+            extra={[{ l: 'Ledger', ic: '📒', cell: (c) => { const n = ledgerOf(c).length; return <button type="button" className="fclear" onClick={() => setLedger(c)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }, { l: 'Time together', ic: '⏱️', cell: (c) => { const t = timeWith(list, c.name); return t.length ? <button type="button" className="fclear" onClick={() => setLedger(c)}>⏱️ {fmtDur(totalMins(t))}</button> : null; } }, { l: 'Business?', ic: '🏪', cell: (c) => <button type="button" className="fclear" title="This is a shop or business, not a person" onClick={() => setToVendor(c)}>🏪 Move to Vendors</button> }]}
+          />
+          {ledger ? <Ledger contact={ledger} onClose={() => setLedger(null)} /> : null}
+          {toVendor ? (
+            <div className="modal-bg" onClick={() => setToVendor(null)}>
+              <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="ven-title" onClick={(e) => e.stopPropagation()}>
+                <h3 id="ven-title">Move “{toVendor.name}” to Vendors?</h3>
+                <p>It will be removed from Contacts and added to Lists › Vendors with its name, phone, email and notes.{ledgerOf(toVendor).length ? ` Its ${ledgerOf(toVendor).length} money entr${ledgerOf(toVendor).length === 1 ? 'y' : 'ies'} will no longer be linked to it.` : ''}</p>
+                <div className="modal-act">
+                  <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setToVendor(null)}>Cancel</button>
+                  <button className="btn" onClick={() => moveToVendor(toVendor)}>🏪 Move</button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </>
+      }
+    />
+  );
+}

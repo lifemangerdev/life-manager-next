@@ -1,0 +1,890 @@
+'use client';
+import { catCovers, catLabel, FIN_CATS_KEY, renameCat, topCat } from '@/lib/categories';
+import { useState } from 'react';
+import { useStore } from '@/lib/store';
+import { cm, fmtDate, ld, money, moneyFine, sumOf, today, ym } from '@/lib/util';
+import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
+import { AttImg, Crud, fmtStamp, Hint, setFieldValue } from '../Crud';
+import { occursOn } from './planner';
+
+/* ---------- Earning goal: a monthly target broken down per week, day and working hour (hours from the Ideal Schedule) ---------- */
+
+// Ideal Schedule activities in a work category count as working time
+const isWork = (x: any) => /work|job|office|business|freelanc|client/i.test(String(x.cat || ''));
+const spanOf = (from?: string, to?: string) => {
+  if (!from || !to) return 0;
+  const [h1, m1] = from.split(':').map(Number), [h2, m2] = to.split(':').map(Number);
+  const d = h2 * 60 + m2 - (h1 * 60 + m1);
+  return d < 0 ? d + 1440 : d;
+};
+
+// the two goals, each its own monthly amount: what you aim for, and the least you need
+const GOALS: [string, string, string][] = [['earnGoal', '🎯 Ideal goal', 'I want to earn per month'], ['earnMin', '🛟 Minimum goal', 'I need to earn at least, per month']];
+
+export function EarningGoal() {
+  const [tab, setTab] = useState(0);
+  return (
+    <>
+      <div className="sub">
+        {GOALS.map(([, l], i) => <button key={l} className={tab === i ? 'on' : ''} onClick={() => setTab(i)}>{l}</button>)}
+      </div>
+      <GoalBreakdown key={tab} goalKey={GOALS[tab][0]} title={GOALS[tab][1]} ask={GOALS[tab][2]} />
+    </>
+  );
+}
+
+function GoalBreakdown({ goalKey, title, ask }: { goalKey: string; title: string; ask: string }) {
+  const { S, setKey, list } = useStore();
+  const goal = +S[goalKey] || 0;
+  const [draft, setDraft] = useState(goal ? String(goal) : '');
+  const t = today(), y = +t.slice(0, 4), mo = +t.slice(5, 7) - 1;
+  const days = new Date(y, mo + 1, 0).getDate();
+  const monthName = new Date(y, mo, 1).toLocaleDateString('en-IN', { month: 'long' });
+  // working minutes this month: every Ideal Schedule work activity on each day it falls on
+  const work = list('schi').filter(isWork);
+  let mins = 0;
+  for (let d = 1; d <= days; d++) {
+    const iso = ld(new Date(y, mo, d, 12));
+    work.forEach((x: any) => { if (occursOn(x, iso)) mins += spanOf(x.from, x.to); });
+  }
+  const hours = mins / 60;
+  // working hours from the 1st up to today, for the actual hourly rate so far
+  let minsSoFar = 0;
+  for (let d = 1; d <= +t.slice(8); d++) {
+    const iso = ld(new Date(y, mo, d, 12));
+    work.forEach((x: any) => { if (occursOn(x, iso)) minsSoFar += spanOf(x.from, x.to); });
+  }
+  // what you actually earned: Money In entries of type "Earning", per period
+  const earn = list('inc').filter((r: any) => r.type === 'Earning');
+  const sumIf = (fn: (d: string) => boolean) => sumOf(earn, 'amt', (r) => !!r.date && fn(r.date));
+  const q = Math.floor(mo / 3), monday = (() => { const d = new Date(t + 'T12:00'); d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return ld(d); })();
+  const earned = sumIf((d) => ym(d) === cm());
+  const rateSoFar = minsSoFar ? earned / (minsSoFar / 60) : null;
+  // [icon, label, target, how the target is worked out, earned (or rate) so far, what that is]
+  const rows: [string, string, number | null, string, number | null, string][] = [
+    ['📆', 'Per year', goal * 12, 'Month × 12', sumIf((d) => d.startsWith(String(y))), `earned in ${y}`],
+    ['🗂️', 'Per quarter', goal * 3, 'Month × 3', sumIf((d) => d.startsWith(String(y)) && Math.floor((+d.slice(5, 7) - 1) / 3) === q), `earned in Q${q + 1}`],
+    ['📅', 'Per month', goal, 'Your target (reference)', earned, `earned in ${monthName}`],
+    ['🗓️', 'Per week', goal / 4, 'Month ÷ 4', sumIf((d) => d >= monday && d <= t), 'earned this week'],
+    ['☀️', 'Per day', goal / days, `Month ÷ ${days} days in ${monthName}`, sumIf((d) => d === t), 'earned today'],
+    ['⏱️', 'Per hour', hours ? goal / hours : null, hours ? `Month ÷ ${Math.round(hours * 10) / 10} working hours in ${monthName} (Ideal Schedule)` : 'Add work activities to your Ideal Schedule', rateSoFar, `an hour so far in ${monthName}`],
+    ['⏲️', 'Per minute', hours ? goal / hours / 60 : null, hours ? 'Hour ÷ 60 (working minutes)' : 'Needs working hours, as above', rateSoFar === null ? null : rateSoFar / 60, `a minute so far in ${monthName}`],
+    ['⚡', 'Per second', hours ? goal / hours / 3600 : null, hours ? 'Minute ÷ 60 (working seconds)' : 'Needs working hours, as above', rateSoFar === null ? null : rateSoFar / 3600, `a second so far in ${monthName}`],
+  ];
+  // whole rupees for big amounts, paise for small ones, and a little more precision below ₹1 (per-second rates)
+  const fm = (v: number) => (v < 1 ? moneyFine(v, 3) : v < 100 ? moneyFine(v) : money(Math.round(v)));
+  return (
+    <>
+      <Card title={`${title} · per month`}>
+        <form className="eg-set" onSubmit={(e) => { e.preventDefault(); setKey(goalKey, +draft || 0); }}>
+          <label>💰 {ask}<input type="number" min={0} step="any" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder="e.g. 50000" /></label>
+          <button className="btn">Save</button>
+        </form>
+      </Card>
+      {goal ? (
+        <>
+          <div className="eg-grid">
+            {rows.map(([i, l, v, how, got, gotL]) => {
+              const diff = v !== null && got !== null ? got - v : null;
+              return (
+                <div key={l} className="card eg">
+                  <small>{i} {l}</small>
+                  <b>{v === null ? '—' : fm(v)}</b>
+                  <span className="mu">{how}</span>
+                  {diff !== null ? (
+                    <div className="eg-vs">
+                      <span>{fm(got!)} {gotL}</span>
+                      <span className={diff >= 0 ? 'eg-up' : 'eg-down'}>{diff >= 0 ? `✓ You're ${fm(diff)} higher` : `You're short of ${fm(-diff)}`}</span>
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+          <Card title={`📈 ${monthName} so far`}>
+            <div className="row"><span>Earned (Money In marked “Earning”)</span><b>{money(earned)} of {money(goal)}</b></div>
+            <Bar pct={(earned / goal) * 100} />
+            <small className="mu">{earned >= goal ? '🎉 Goal reached this month' : `${money(goal - earned)} to go · about ${money(Math.ceil((goal - earned) / Math.max(1, days - +t.slice(8) + 1)))} a day for the rest of ${monthName}`}</small>
+          </Card>
+        </>
+      ) : (
+        <Empty>Set a monthly amount above to see it per year, quarter, week, day and working hour.</Empty>
+      )}
+    </>
+  );
+}
+
+export function FinOverview() {
+  const { list } = useStore();
+  const m = cm();
+  const inc = sumOf(list('inc'), 'amt', (r) => ym(r.date) === m);
+  const exp = sumOf(list('exp'), 'amt', (r) => ym(r.date) === m);
+  const assets = sumOf(list('inv'), 'val'), cost = sumOf(list('inv'), 'cost');
+  const debts = list('debt');
+  const owed = sumOf(debts.filter((r: any) => !r.direction || r.direction === 'Owed'), 'bal');
+  const lent = sumOf(debts.filter((r: any) => r.direction === 'Lent'), 'bal');
+  const bank = sumOf(list('bank'), 'bal');
+  // cash in hand: everything received in cash minus everything paid in cash (Payment method = Cash)
+  const cash = sumOf(list('inc'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('exp'), 'amt', (r) => r.pay === 'Cash');
+  const cashSaved = sumOf(list('sav'), 'saved', (r) => r.bank === 'cash');
+  const by: Record<string, number> = {};
+  list('exp').filter((r) => ym(r.date) === m).forEach((r) => (by[r.cat] = (by[r.cat] || 0) + (+r.amt || 0)));
+  const mx = Math.max(1, ...Object.values(by));
+  return (
+    <>
+      <Stats>
+        <Stat l="💰 Income (this month)" v={money(inc)} c="var(--ac)" />
+        <Stat l="💸 Expenses (this month)" v={money(exp)} c="var(--rd)" />
+        <Stat l={(inc - exp < 0 ? '⚠️' : '🐖') + ' Savings'} v={money(inc - exp)} c={inc - exp < 0 ? 'var(--rd)' : undefined} />
+        <Stat l="🏛️ Net worth" v={money(assets + bank + Math.max(0, cash) + lent - owed)} />
+      </Stats>
+      <Stats>
+        <Stat l="🏦 Bank balance" v={money(bank)} />
+        <Stat l="💵 Cash in hand" v={money(cash)} c={cash < 0 ? 'var(--rd)' : undefined} s={cash < 0 ? 'more paid in cash than received' : cashSaved ? `${money(cashSaved)} of it set aside as savings` : 'cash received − cash spent'} />
+        <Stat l="💹 Investments" v={money(assets)} />
+        <Stat l={(assets < cost ? '📉' : '📈') + ' Return'} v={cost ? (((assets - cost) / cost) * 100).toFixed(1) + '%' : '–'} />
+        <Stat l="💳 Owed to others" v={money(owed)} c={owed ? 'var(--rd)' : undefined} />
+        <Stat l="🎯 Savings rate" v={inc ? Math.round(((inc - exp) / inc) * 100) + '%' : '–'} />
+      </Stats>
+      <Stats>
+        <Stat l="🤝 Lent to others" v={money(lent)} />
+        <Stat l="⚖️ Net debt" v={money(owed - lent)} c={owed > lent ? 'var(--rd)' : undefined} s="owed minus lent" />
+      </Stats>
+      <Card title="📊 Spending by category — this month">
+        {Object.keys(by).length ? (
+          Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
+            <div key={k}>
+              <div className="row"><span>{catLabel(list(FIN_CATS_KEY), k)}</span><span>{money(v)}</span></div>
+              <Bar pct={(v / mx) * 100} />
+            </div>
+          ))
+        ) : (
+          <Empty>🧾 Add expenses to see your breakdown.</Empty>
+        )}
+      </Card>
+    </>
+  );
+}
+
+/** The budget an expense counts against: the one picked on the expense, or (for older expenses) the one for its category. */
+export const budgetOf = (r: any, buds: any[]) =>
+  r.bud !== undefined ? buds.find((b) => String(b.id) === String(r.bud)) : catBudget(r.cat, buds);
+
+/** Need or want: what the expense says, else what its budget says. */
+export const needOrWant = (r: any, buds: any[]): string => r.nw || budgetOf(r, buds)?.nw || '';
+
+/** The best budget for a category: one set for that exact (sub-)category, else one for its main category. */
+export const catBudget = (cat: string, buds: any[]) => buds.find((b) => b.cat === cat) || buds.find((b) => catCovers(b.cat, cat));
+
+/** Start date (inclusive) and label of a budget's current period. One-time budgets count everything. */
+export function budgetPeriod(b: any): [string, string] {
+  const t = new Date(today() + 'T12:00'), y = t.getFullYear(), mo = t.getMonth();
+  switch (b.rec || 'Monthly') {
+    case 'One-time': return ['', 'in total'];
+    case 'Daily': return [today(), 'today'];
+    case 'Weekly': return [ld(new Date(y, mo, t.getDate() - ((t.getDay() + 6) % 7))), 'this week'];
+    case 'Quarterly': return [ld(new Date(y, mo - (mo % 3), 1)), 'this quarter'];
+    case 'Yearly': return [`${y}-01-01`, 'this year'];
+    case 'Every 5 years': {
+      // 5-year blocks counted from the day the budget was created
+      const s = new Date((b.created || today()).slice(0, 10) + 'T12:00');
+      while (new Date(s.getFullYear() + 5, s.getMonth(), s.getDate()) <= t) s.setFullYear(s.getFullYear() + 5);
+      return [ld(s), 'this 5-year period'];
+    }
+    default: return [cm() + '-01', 'this month'];
+  }
+}
+
+/** What has been spent against a budget in its current period. */
+export const budgetSpent = (b: any, exps: any[], buds: any[]) => {
+  const [from] = budgetPeriod(b);
+  return exps.filter((r) => r.date >= from && budgetOf(r, buds)?.id === b.id).reduce((a, r) => a + (+r.amt || 0), 0);
+};
+
+/* ---------- Expense analytics ---------- */
+
+const PERIODS: [string, string][] = [['today', 'Today'], ['yday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['last', 'Last month'], ['3m', 'Last 3 months'], ['year', 'This year'], ['all', 'All time']];
+const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+/** [from, to] date strings (inclusive) for a period; '' means open-ended. */
+function periodRange(p: string): [string, string] {
+  const t = new Date(today() + 'T12:00'), y = t.getFullYear(), m = t.getMonth(), d = t.getDate();
+  const monday = d - ((t.getDay() + 6) % 7); // weeks start on Monday, as for weekly budgets
+  if (p === 'today') return [today(), today()];
+  if (p === 'yday' || p === 'yday-prev') { const x = ld(new Date(y, m, d - (p === 'yday' ? 1 : 2))); return [x, x]; }
+  if (p === 'week') return [ld(new Date(y, m, monday)), today()];
+  if (p === 'week-prev') return [ld(new Date(y, m, monday - 7)), ld(new Date(y, m, monday - 1))];
+  if (p === 'month') return [ld(new Date(y, m, 1)), today()];
+  if (p === 'last') return [ld(new Date(y, m - 1, 1)), ld(new Date(y, m, 0))];
+  if (p === '3m') return [ld(new Date(y, m - 2, 1)), today()];
+  if (p === 'year') return [`${y}-01-01`, today()];
+  return ['', ''];
+}
+
+// payment methods with an icon, for analytics labels
+const PAY_ICONS: Record<string, string> = { UPI: '📲', Cash: '💵', 'Debit card': '💳', 'Credit card': '💳', 'Net banking': '🏦', Wallet: '👛', Other: '🔹' };
+const payLabel = (p: string) => (p ? `${PAY_ICONS[p] || '💳'} ${p}` : '❔ Not set');
+
+/** Sum amounts by a key, largest first: [key, total, count]. */
+const groupSum = (rows: any[], key: (r: any) => string) => {
+  const g = new Map<string, [number, number]>();
+  rows.forEach((r) => { const k = key(r) || '—'; const v = g.get(k) || [0, 0]; g.set(k, [v[0] + (+r.amt || 0), v[1] + 1]); });
+  return [...g.entries()].map(([k, [v, n]]) => [k, v, n] as [string, number, number]).sort((a, b) => b[1] - a[1]);
+};
+
+/** A spending breakdown as bars or a pie, whichever the Analytics toggle is set to. */
+function Breakdown({ title, rows, total, mode }: { title: string; rows: [string, number, number][]; total: number; mode: ChartMode }) {
+  if (mode === 'pie') return <Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([k, v]) => [k, v]))} />;
+  return <Card title={title}><HBars rows={rows} total={total} /></Card>;
+}
+
+/** Horizontal bars, one hue: label · bar · amount and share. Hover (or focus) a row for the exact figures. */
+function HBars({ rows, total, max = 8 }: { rows: [string, number, number][]; total: number; max?: number }) {
+  if (!rows.length) return <Empty>No expenses in this period.</Empty>;
+  // long tails fold into "Other" so the list stays readable
+  const shown = rows.length > max ? [...rows.slice(0, max - 1), ['Other', rows.slice(max - 1).reduce((a, r) => a + r[1], 0), rows.slice(max - 1).reduce((a, r) => a + r[2], 0)] as [string, number, number]] : rows;
+  const top = Math.max(...shown.map((r) => r[1]), 1);
+  return (
+    <div className="hb">
+      {shown.map(([k, v, n]) => {
+        const pct = total ? Math.round((v / total) * 100) : 0;
+        const tip = `${k}: ${money(v)} · ${n} expense${n === 1 ? '' : 's'} · ${pct}% of total`;
+        return (
+          <div className="hb-row" key={k} title={tip} tabIndex={0} aria-label={tip}>
+            <span className="hb-l">{k}</span>
+            <span className="hb-track"><i style={{ width: `${(v / top) * 100}%` }} /></span>
+            <span className="hb-v">{money(v)} <small className="mu">{pct}%</small></span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ExpenseAnalytics() {
+  const { list } = useStore();
+  const [chart, setChart] = useChartMode('expenses', 'bar');
+  const [p, setP] = useState('month');
+  const exps = list('exp'), buds = list('bud');
+  const [from, to] = periodRange(p);
+  const rows = exps.filter((r: any) => (!from || r.date >= from) && (!to || r.date <= to));
+  const total = sumOf(rows, 'amt');
+  // days covered, for the daily average
+  const first = from || rows.reduce((a: string, r: any) => (r.date && r.date < a ? r.date : a), today());
+  const days = Math.max(1, Math.round((new Date(to || today()).getTime() - new Date(first).getTime()) / 864e5) + 1);
+  const biggest = rows.reduce((a: any, r: any) => (!a || +r.amt > +a.amt ? r : a), null);
+  // planned = counted against one of your budgets; unplanned = no budget covers it
+  const unplanned = rows.filter((r: any) => !budgetOf(r, buds));
+  const unplannedTotal = sumOf(unplanned, 'amt');
+  // the bank account an expense was paid from, as "HDFC ••1234"
+  const bankLabel = (id: any) => {
+    const b = id ? list('bank').find((x: any) => String(x.id) === String(id)) : null;
+    return b ? `🏦 ${b.bank}${b.acc ? ' ••' + String(b.acc).slice(-4) : ''}` : 'No account';
+  };
+  const wantsTotal = sumOf(rows.filter((r: any) => needOrWant(r, buds) === 'Want'), 'amt');
+  // compare with the period just before: today vs yesterday, this week vs last week, this month vs last month
+  const prev: Record<string, [string, string]> = { today: ['yday', 'yesterday'], yday: ['yday-prev', 'the day before'], week: ['week-prev', 'last week'], month: ['last', 'last month'] };
+  const [pf, pt] = prev[p] ? periodRange(prev[p][0]) : ['', ''];
+  const prevTotal = prev[p] ? sumOf(exps, 'amt', (r) => r.date >= pf && r.date <= pt) : 0;
+  const change = prev[p] && prevTotal ? Math.round(((total - prevTotal) / prevTotal) * 100) : null;
+
+
+  return (
+    <>
+      <div className="an-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <div className="sub" role="group" aria-label="Period" style={{ margin: 0 }}>
+          {PERIODS.map(([k, l]) => <button key={k} className={p === k ? 'on' : ''} onClick={() => setP(k)}>{l}</button>)}
+        </div>
+        <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <span className="mu" style={{ fontSize: 13 }}>Show charts as</span>
+          <ChartModeToggle mode={chart} setMode={setChart} />
+        </span>
+      </div>
+      <Stats>
+        <Stat l={change !== null && change > 0 ? "📈 Total spent" : change !== null && change < 0 ? "📉 Total spent" : "💸 Total spent"} v={money(total)} s={change === null ? (prev[p] ? `${money(prevTotal)} ${prev[p][1]}` : undefined) : `${change > 0 ? '▲' : change < 0 ? '▼' : '='} ${Math.abs(change)}% vs ${prev[p][1]}`} c={change !== null && change > 0 ? 'var(--rd)' : undefined} />
+        <Stat l="🧾 Expenses" v={rows.length} />
+        <Stat l="📅 Daily average" v={money(total / days)} s={`over ${days} day${days === 1 ? '' : 's'}`} />
+        <Stat l="🏆 Biggest expense" v={biggest ? money(biggest.amt) : '—'} s={biggest ? biggest.desc : undefined} />
+        <Stat l="🛍️ Spent on wants" v={money(wantsTotal)} s={total ? `${Math.round((wantsTotal / total) * 100)}% of spending` : undefined} />
+        <Stat l="⚠️ Unplanned" v={money(unplannedTotal)} s={total ? `${Math.round((unplannedTotal / total) * 100)}% of spending · ${unplanned.length} expense${unplanned.length === 1 ? '' : 's'}` : undefined} c={unplannedTotal ? 'var(--am)' : undefined} />
+      </Stats>
+
+
+      <div className="an-grid">
+        <Breakdown mode={chart} title="🎯 Planned vs unplanned" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Planned (in a budget)' : '⚠️ Unplanned (no budget)'))} total={total} />
+        <Breakdown mode={chart} title="🏷️ By category" rows={groupSum(rows, (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)))} total={total} />
+        <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
+        <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r.bank))} total={total} />
+        <Breakdown mode={chart} title="🏪 Top merchants" rows={groupSum(rows, (r) => (String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() : '❔ No merchant'))} total={total} />
+        <Breakdown mode={chart} title="⚖️ Need vs want" rows={groupSum(rows, (r) => ({ Need: '🧺 Need', Want: '🛍️ Want' } as Record<string, string>)[needOrWant(r, buds)] || '❔ Not set')} total={total} />
+      </div>
+    </>
+  );
+}
+
+export function Expenses() {
+  const { list, add } = useStore();
+  const [linked, setLinked] = useState<any>(null);
+  const budgetNamed = (n: string) => list('bud').find((b: any) => String(b.name || '').trim().toLowerCase() === n.trim().toLowerCase() && n.trim());
+  return (
+    <Tabbed
+      label="Expenses"
+      analytics={<ExpenseAnalytics />}
+      main={
+        <Crud
+          k="exp"
+          empty="No expenses yet."
+          exportable="Expenses"
+          hideSorts={['za']}
+          extra={[{ l: 'Planned?', ic: '🎯', cell: (r) => { const b = budgetOf(r, list('bud')); return b ? <span className="tag">🎯 {b.name || b.cat}</span> : <span className="tag" style={{ color: 'var(--am)' }}>⚠️ Unplanned</span>; } }]}
+          defaults={{ qty: '1' }}
+          editable
+          confirmDelete="expense"
+          note={
+            linked ? (
+              <p className="mu" style={{ marginTop: 0 }}>🎯 Counts towards budget <b>{linked.name}</b> · {catLabel(list(FIN_CATS_KEY), linked.cat)}</p>
+            ) : (
+              <p className="mu" style={{ marginTop: 0 }}>⚠️ <b>Unplanned</b> — not in any budget yet. Start typing a budget’s name to link it (its category is filled in for you); otherwise it counts as unplanned in Analytics.</p>
+            )
+          }
+          onFormReset={() => setLinked(null)}
+          onAdded={(r) => {
+            // keep the vendor list in step with merchants used on expenses
+            const m = String(r.merch || '').trim();
+            if (m && !list('ven').some((v: any) => String(v.name).trim().toLowerCase() === m.toLowerCase()))
+              add('ven', { id: Date.now() + 1, name: m, logo: null, vcat: r.cat, chan: '', web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
+          }}
+          prepEdit={(r) => {
+            const row = r.bud === undefined ? { ...r, bud: String(budgetOf(r, list('bud'))?.id ?? '') } : r;
+            setLinked(list('bud').find((b: any) => String(b.id) === String(row.bud)) || null);
+            return row;
+          }}
+          onChange={(form, name) => {
+            if (name !== 'desc') return;
+            // the expense is linked to the budget whose name it matches, and takes that budget's category
+            const el = form.elements as any;
+            const b = budgetNamed(el.desc.value);
+            const prev = list('bud').find((x: any) => String(x.id) === el.bud.value);
+            setLinked(b || null);
+            el.bud.value = b ? String(b.id) : '';
+            // the expense carries the linked budget's tags; switching budgets swaps them
+            if (prev !== b) {
+              const drop = [].concat(prev?.tags || []) as string[];
+              const own = String(el.tags.value).split(',').map((x) => x.trim().replace(/^#/, '')).filter((x) => x && !drop.includes(x));
+              el.tags.value = [...new Set([...own, ...[].concat(b?.tags || [])])].join(', ');
+            }
+            if (!b) return;
+            el.cat.value = b.cat;
+            // the budget's need / want is the starting answer for its expenses
+            if (b.nw && el.nw && !el.nw.value) el.nw.value = b.nw;
+            // and its price per piece (the budget's own, or its amount ÷ its qty), so Qty × price works out the total —
+            // only while the expense's price and amount are still empty
+            const unit = +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
+            if (unit && !el.amt.value && !el.unit.value) setFieldValue(el.unit, String(unit));
+            const ms = [].concat(b.merch || []);
+            if (ms.length === 1 && !el.merch.value) setFieldValue(el.merch, ms[0]);
+          }}
+        />
+      }
+    />
+  );
+}
+/** Money In analytics: totals for a period, money in vs money out, the last 6 months, and where it came from. */
+function MoneyInAnalytics() {
+  const { list } = useStore();
+  const [chart, setChart] = useChartMode('moneyin', 'pie');
+  const [p, setP] = useState('month');
+  const all = list('inc');
+  const [from, to] = periodRange(p);
+  const inRange = (r: any) => (!from || r.date >= from) && (!to || r.date <= to);
+  const rows = all.filter(inRange);
+  const total = sumOf(rows, 'amt');
+  const out = sumOf(list('exp').filter(inRange), 'amt');
+  const biggest = rows.reduce((a: any, r: any) => (!a || +r.amt > +a.amt ? r : a), null);
+  const typeOf = (r: any) => String(r.type || 'Not set');
+
+  const t = new Date(today() + 'T12:00');
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(t.getFullYear(), t.getMonth() - 5 + i, 1);
+    const key = ld(d).slice(0, 7);
+    return { key, label: MON[d.getMonth()], v: sumOf(all, 'amt', (r) => ym(r.date) === key), o: sumOf(list('exp'), 'amt', (r) => ym(r.date) === key) };
+  });
+  const mTop = Math.max(...months.map((x) => Math.max(x.v, x.o)), 1);
+
+  return (
+    <>
+      <div className="an-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <div className="sub" role="group" aria-label="Period" style={{ margin: 0 }}>
+          {PERIODS.map(([k, l]) => <button key={k} className={p === k ? 'on' : ''} onClick={() => setP(k)}>{l}</button>)}
+        </div>
+        <span style={{ marginLeft: 'auto', display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+          <span className="mu" style={{ fontSize: 13 }}>Show charts as</span>
+          <ChartModeToggle mode={chart} setMode={setChart} />
+        </span>
+      </div>
+      <Stats>
+        <Stat l="💰 Money in" v={money(total)} c="var(--ac)" s={`${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`} />
+        <Stat l="💸 Money out" v={money(out)} c="var(--rd)" s="expenses in the same period" />
+        <Stat l={total - out < 0 ? '⚠️ Shortfall' : '🐖 Left over'} v={money(Math.abs(total - out))} c={total - out < 0 ? 'var(--rd)' : undefined} s={total ? `${Math.round(((total - out) / total) * 100)}% of money in` : undefined} />
+        <Stat l="🏆 Biggest" v={biggest ? money(biggest.amt) : '—'} s={biggest ? `${typeOf(biggest)} · ${fmtDate(biggest.date)}` : undefined} />
+      </Stats>
+
+      <Card title="Last 6 months — money in vs out">
+        <div className="cols io" role="img" aria-label={'Money in and out: ' + months.map((x) => `${x.label} in ${money(x.v)}, out ${money(x.o)}`).join('; ')}>
+          {months.map((x) => {
+            const tip = `${x.label} ${x.key.slice(0, 4)}: in ${money(x.v)} · out ${money(x.o)}`;
+            return (
+              <div className={'col' + (x.key === cm() ? ' cur' : '')} key={x.key} title={tip} tabIndex={0} aria-label={tip}>
+                <span className="cv">{x.key === cm() ? money(x.v) : ''}</span>
+                <span className="cbar io2"><i style={{ height: `${(x.v / mTop) * 100}%` }} /><i className="out" style={{ height: `${(x.o / mTop) * 100}%` }} /></span>
+                <span className="cl">{x.label}</span>
+              </div>
+            );
+          })}
+        </div>
+        <div className="clegend"><span><i style={{ background: 'var(--ac)' }} />Money in</span><span><i style={{ background: 'var(--rd)' }} />Money out</span></div>
+      </Card>
+
+      <div className="an-grid">
+        <Breakdown mode={chart} title="By type" rows={groupSum(rows, (r) => topCat(typeOf(r)))} total={total} />
+        <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
+        <Breakdown mode={chart} title="From parents" rows={groupSum(rows.filter((r: any) => topCat(typeOf(r)) === 'Parents'), (r) => (typeOf(r).split(' › ')[1] || 'Parents (not specified)'))} total={sumOf(rows.filter((r: any) => topCat(typeOf(r)) === 'Parents'), 'amt')} />
+      </div>
+    </>
+  );
+}
+
+export const Income = () => <Tabbed label="Money In" analytics={<MoneyInAnalytics />} main={<Crud k="inc" exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']} />} />;
+
+/** Savings goals with progress, plus what's actually being saved each month (money in − money out). */
+/**
+ * Emergency fund: essential spending × months to cover, against what's saved in "Emergency fund" savings goals.
+ * Essentials are the average of the last 3 full months of expenses marked Need (all expenses if none are marked).
+ */
+function EmergencyFund() {
+  const { S, setKey, list } = useStore();
+  const exp = list('exp');
+  const t = new Date(today() + 'T12:00');
+  const last3 = Array.from({ length: 3 }, (_, i) => ld(new Date(t.getFullYear(), t.getMonth() - 1 - i, 1)).slice(0, 7));
+  const anyNeed = exp.some((r: any) => r.nw === 'Need');
+  const auto = Math.round(last3.reduce((a, m) => a + sumOf(exp, 'amt', (r) => ym(r.date) === m && (!anyNeed || r.nw === 'Need')), 0) / 3);
+  const monthly = +S.efMonthly || auto;
+  const months = +S.efMonths || 6;
+  const target = monthly * months;
+  const goals = list('sav').filter((g: any) => g.kind === 'Emergency fund');
+  const saved = sumOf(goals, 'saved');
+  const covered = monthly ? saved / monthly : 0;
+  const left = Math.max(0, target - saved);
+  const [draft, setDraft] = useState(S.efMonthly ? String(S.efMonthly) : '');
+  return (
+    <>
+      <Card title="🛟 Your emergency fund">
+        <form className="eg-set" onSubmit={(e) => { e.preventDefault(); setKey('efMonthly', +draft || 0); }}>
+          <label>🧾 Essential spending a month
+            <input type="number" min={0} step="any" value={draft} onChange={(e) => setDraft(e.target.value)} placeholder={auto ? `${auto} (from your Need expenses)` : 'e.g. 25000'} />
+          </label>
+          <label style={{ maxWidth: 200 }}>📆 Months to cover
+            <select value={months} onChange={(e) => setKey('efMonths', +e.target.value)}>
+              {[3, 6, 9, 12].map((m) => <option key={m} value={m}>{m} months</option>)}
+            </select>
+          </label>
+          <button className="btn">Save</button>
+        </form>
+        <p className="mu" style={{ margin: '8px 0 0', fontSize: 12.5 }}>
+          {S.efMonthly ? 'Using the amount you typed. Clear it and save to go back to the automatic figure.' : auto ? `Worked out from your ${anyNeed ? 'expenses marked “Need”' : 'expenses'} in the last 3 full months (${money(auto)} a month on average).` : 'Add expenses (marked Need / Want) or type your essential monthly spending.'} Most advice is 3–6 months; 6–12 if your income is irregular.
+        </p>
+      </Card>
+      {monthly ? (
+        <>
+          <div className="eg-grid">
+            <div className="card eg"><small>🎯 Target</small><b>{money(target)}</b><span className="mu">{money(monthly)} × {months} months</span></div>
+            <div className="card eg"><small>💰 Saved</small><b>{money(saved)}</b><span className="mu">{goals.length ? `In ${goals.map((g: any) => g.name).join(', ')}` : 'No “Emergency fund” savings goal yet'}</span></div>
+            <div className="card eg"><small>🗓️ Covers</small><b>{covered.toFixed(1)} months</b><span className="mu">of essential spending</span></div>
+            <div className="card eg"><small>{left ? '⏳ Still needed' : '✅ Fully funded'}</small><b>{money(left)}</b><span className="mu">{left ? `≈ ${money(Math.ceil(left / 12))} a month to finish in a year` : 'Keep it topped up after you use it'}</span></div>
+          </div>
+          <Card>
+            <div className="row"><span>Progress</span><b>{Math.min(100, Math.round((saved / target) * 100))}%</b></div>
+            <Bar pct={(saved / target) * 100} />
+            <small className="mu">The fund is what you’ve saved in savings goals of type “Emergency fund” (Savings tab → Add, Type: Emergency fund). Keep it somewhere you can get to quickly, like a savings account or liquid fund.</small>
+          </Card>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+export function Savings() {
+  const { list } = useStore();
+  const goals = list('sav');
+  const open = goals.filter((g: any) => g.status !== 'Reached');
+  const saved = sumOf(goals, 'saved'), target = sumOf(goals, 'target');
+  const t = new Date(today() + 'T12:00');
+  // money in − money out for each of the last 6 months
+  const months = Array.from({ length: 6 }, (_, i) => {
+    const d = new Date(t.getFullYear(), t.getMonth() - 5 + i, 1), key = ld(d).slice(0, 7);
+    const v = sumOf(list('inc'), 'amt', (r) => ym(r.date) === key) - sumOf(list('exp'), 'amt', (r) => ym(r.date) === key);
+    return { key, label: MON[d.getMonth()], v };
+  });
+  const thisMonth = months[5].v, avg = months.reduce((a, x) => a + x.v, 0) / 6;
+  const mTop = Math.max(...months.map((x) => Math.abs(x.v)), 1);
+  /** How much a goal still needs each month to reach its target by its date. */
+  const perMonth = (g: any) => {
+    const left = Math.max(0, (+g.target || 0) - (+g.saved || 0));
+    if (!g.by || !left) return 0;
+    const end = new Date(g.by + 'T12:00');
+    const mths = Math.max(1, (end.getFullYear() - t.getFullYear()) * 12 + end.getMonth() - t.getMonth());
+    return left / mths;
+  };
+  const card = (g: any) => {
+    const pct = g.target ? Math.min(100, ((+g.saved || 0) / +g.target) * 100) : 0;
+    const need = perMonth(g), late = g.by && g.by < today() && pct < 100;
+    return (
+      <>
+        {g.photo ? <AttImg att={g.photo} alt={g.name} className="cph" /> : <div className="cph">{pct >= 100 ? '🎉' : '🐖'}</div>}
+        <h4>{g.name}</h4>
+        <div className="mu" style={{ fontSize: 13 }}>{[g.kind, g.status, g.by ? `by ${fmtDate(g.by)}` : ''].filter(Boolean).join(' · ')}</div>
+        <div className="row"><b>{money(+g.saved || 0)}</b><span className="mu">of {money(+g.target || 0)} · {Math.round(pct)}%</span></div>
+        <Bar pct={pct} cls={pct >= 100 ? '' : late ? 'o' : 'w'} />
+        {pct >= 100 ? <small style={{ color: 'var(--ac)' }}>🎉 Goal reached</small>
+          : late ? <small style={{ color: 'var(--rd)' }}>⚠️ Past the target date · {money((+g.target || 0) - (+g.saved || 0))} to go</small>
+          : need ? <small className="mu">Save about <b>{money(need)}</b> a month to get there on time</small> : null}
+        {g.notes ? <p style={{ margin: 0, fontSize: 13 }}>{g.notes}</p> : null}
+      </>
+    );
+  };
+  return (
+    <Tabbed
+      label="Savings"
+      more={[['🛟 Emergency fund', <EmergencyFund key="ef" />]]}
+      analytics={
+        <>
+          <Stats>
+            <Stat l="🐖 Saved towards goals" v={money(saved)} s={target ? `${Math.round((saved / target) * 100)}% of ${money(target)}` : undefined} />
+            <Stat l="🎯 Still to save" v={money(Math.max(0, target - saved))} s={`${open.length} goal${open.length === 1 ? '' : 's'} in progress`} />
+            <Stat l="📅 Needed per month" v={money(open.reduce((a: number, g: any) => a + perMonth(g), 0))} s="to reach every goal on time" />
+            <Stat l={thisMonth < 0 ? '⚠️ This month' : '💰 Saved this month'} v={money(Math.abs(thisMonth))} c={thisMonth < 0 ? 'var(--rd)' : 'var(--ac)'} s="money in − money out" />
+            <Stat l="📈 Monthly average" v={money(avg)} s="last 6 months" />
+          </Stats>
+          <Card title="Saved each month (money in − money out)">
+            <div className="cols" role="img" aria-label={'Saved per month: ' + months.map((x) => `${x.label} ${money(x.v)}`).join(', ')}>
+              {months.map((x) => {
+                const tip = `${x.label} ${x.key.slice(0, 4)}: ${x.v < 0 ? 'overspent ' : 'saved '}${money(Math.abs(x.v))}`;
+                return (
+                  <div className={'col' + (x.key === cm() ? ' cur' : '')} key={x.key} title={tip} tabIndex={0} aria-label={tip}>
+                    <span className="cv">{x.key === cm() ? money(x.v) : ''}</span>
+                    <span className="cbar"><i style={{ height: `${(Math.abs(x.v) / mTop) * 100}%`, background: x.v < 0 ? 'var(--rd)' : undefined }} /></span>
+                    <span className="cl">{x.label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </Card>
+        </>
+      }
+      main={
+        <>
+          <Hint>Set a goal, how much it needs and by when — each card shows how much to put aside a month. Update “Saved so far” as you go.</Hint>
+          <Crud k="sav" empty="No savings goals yet — add your first one." editable confirmDelete="savings goal" defaults={{ status: 'Saving' }} card={card} />
+        </>
+      }
+    />
+  );
+}
+
+export function Banks() {
+  const { list } = useStore();
+  const r = list('bank');
+  const sv = sumOf(r, 'bal', (x) => x.atype === 'Savings' || x.atype === 'Salary');
+  return (
+    <Tabbed
+      label="Banks"
+      analytics={
+        <Stats>
+          <Stat l="Accounts" v={r.length} />
+          <Stat l="Total balance" v={money(sumOf(r, 'bal'))} />
+          <Stat l="Savings + Salary" v={money(sv)} />
+        </Stats>
+      }
+      main={
+        <>
+          <Hint>Account numbers show only the last 4 digits — click one to show it. Balances count toward your net worth.</Hint>
+          <Crud
+            k="bank"
+            empty="No bank accounts added yet."
+            editable
+            confirmDelete="bank account"
+            // businesses (Work › Business) that use this account
+            extra={[{ l: 'Business', ic: '🏢', cell: (b) => { const bs = list('biz').filter((x: any) => String(x.bank) === String(b.id)); return bs.length ? bs.map((x: any) => <span key={x.id} className="tag">🏢 {x.name}</span>) : null; } }]}
+          />
+        </>
+      }
+    />
+  );
+}
+
+/* ---------- A budget's cost broken down into smaller periods (calendar time: 365 days a year) ---------- */
+
+// days in each repeat, and the smaller periods shown for it
+const PERIOD_DAYS: Record<string, number> = { Yearly: 365, Quarterly: 365 / 4, Monthly: 365 / 12, Weekly: 7 };
+const COST_PERIODS: [string, string, number][] = [['quarter', 'Per quarter', 365 / 4], ['month', 'Per month', 365 / 12], ['week', 'Per week', 7], ['day', 'Per day', 1], ['hour', 'Per hour', 1 / 24], ['minute', 'Per minute', 1 / 1440], ['second', 'Per second', 1 / 86400]];
+/** [label, cost] for every period shorter than the budget's repeat; empty for one-time / daily / 5-yearly budgets. */
+export function costBreakdown(b: any): [string, number][] {
+  const days = PERIOD_DAYS[b.rec || 'Monthly'], amt = +b.lim || 0;
+  if (!days || !amt) return [];
+  return COST_PERIODS.filter(([, , d]) => d < days - 0.01).map(([, l, d]) => [l, (amt / days) * d]);
+}
+// whole rupees for big amounts, paise below ₹100, and below ₹1 enough decimals to show 2–3 real digits (per-second costs)
+const fmAmt = (v: number) => (v <= 0 ? money(0) : v < 1 ? moneyFine(v, Math.max(3, 2 - Math.floor(Math.log10(v)))) : v < 100 ? moneyFine(v) : money(Math.round(v)));
+const CostBreakdown = ({ b }: { b: any }) => {
+  const rows = costBreakdown(b);
+  return rows.length ? (
+    <div className="cbd" title={`${money(b.lim)} ${String(b.rec || 'Monthly').toLowerCase()}, broken down`}>
+      {rows.map(([l, v]) => <span key={l}><small>{l.replace('Per ', '')}</small>{fmAmt(v)}</span>)}
+    </div>
+  ) : null;
+};
+
+function BudgetAnalytics({ budgets }: { budgets: any[] }) {
+  const { list } = useStore();
+  const [chart, setChart] = useChartMode('budget', 'pie');
+  const group = (key: (budget: any) => string) => {
+    const totals: Record<string, number> = {};
+    budgets.forEach((budget) => {
+      const label = key(budget) || 'Not set';
+      totals[label] = (totals[label] || 0) + (+budget.lim || 0);
+    });
+    return totals;
+  };
+  const byMerchant: Record<string, number> = {};
+  budgets.forEach((budget) => {
+    const merchants = [...new Set([].concat(budget.merch || []).map((m: any) => String(m).trim()).filter(Boolean))];
+    const allocated = (+budget.lim || 0) / (merchants.length || 1);
+    (merchants.length ? merchants : ['No merchant']).forEach((merchant) => {
+      byMerchant[merchant] = (byMerchant[merchant] || 0) + allocated;
+    });
+  });
+  return (
+    <>
+      <div className="an-bar" style={{ justifyContent: 'flex-end', marginBottom: 12 }}>
+        <span className="mu" style={{ fontSize: 13 }}>Show charts as</span>
+        <ChartModeToggle mode={chart} setMode={setChart} />
+      </div>
+      <div className="an-grid">
+        <Pie title="🔁 By recurring" mode={chart} fmt={money} data={group((b) => b.rec || 'Monthly')} />
+        <Pie title="🏷️ By category" mode={chart} fmt={money} data={group((b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} />
+        <Pie title="🌐 Online / Offline" mode={chart} fmt={money} data={group((b) => b.chan || 'Not set')} />
+        <Pie title="📦 Service / Goods" mode={chart} fmt={money} data={group((b) => b.kind || 'Not set')} />
+        <Pie title="🏪 By merchant" mode={chart} fmt={money} data={byMerchant} />
+      </div>
+      <p className="mu" style={{ fontSize: 12 }}>Charts show budgeted amounts (not spending). Budgets with multiple merchants are split evenly across those merchants.</p>
+    </>
+  );
+}
+
+export function Budget() {
+  const { list, patch } = useStore();
+  // a budget linked to software stays Online, whatever was picked
+  const keepOnline = (r: any) => { if (r.sw && r.chan !== 'Online') patch('bud', r.id, { chan: 'Online' }); };
+  const buds = list('bud'), exps = list('exp');
+  // a budget linked to software shares its stock status with that software and the software's other budgets
+  const syncStock = (r: any) => {
+    if (!r.sw) return;
+    const sw = list('sw').find((x: any) => String(x.id) === String(r.sw));
+    if (sw && !!sw.stock !== !!r.stock) patch('sw', sw.id, { stock: !!r.stock });
+    buds.filter((b: any) => b.id !== r.id && String(b.sw) === String(r.sw) && !!b.stock !== !!r.stock).forEach((b: any) => patch('bud', b.id, { stock: !!r.stock }));
+  };
+  const usage = (b: any) => {
+    const s = budgetSpent(b, exps, buds), p = b.lim ? (s / b.lim) * 100 : 0;
+    return { s, p, cls: p > 100 ? 'o' : p > 80 ? 'w' : '', label: budgetPeriod(b)[1] };
+  };
+  const card = (b: any) => {
+    const u = usage(b);
+    // the budget's own photo, else the logo of the software it's linked to
+    const sw = b.sw ? list('sw').find((x: any) => String(x.id) === String(b.sw)) : null;
+    const pic = b.photo || sw?.photo;
+    return (
+      <>
+        {pic ? <AttImg att={pic} alt={b.name || b.cat} className="cph fit" /> : <div className="cph">🎯</div>}
+        <h4>{b.name || b.cat}</h4>
+        {b.sw && list('sw').find((x: any) => String(x.id) === String(b.sw)) ? (
+          <div style={{ fontSize: 13 }}>💻 {list('sw').find((x: any) => String(x.id) === String(b.sw)).name} subscription</div>
+        ) : null}
+        <div className="mu" style={{ fontSize: 13 }}>
+          {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.chan ? ` · ${b.chan}` : ''}{b.kind ? ` · ${b.kind}` : ''}
+        </div>
+        <YNToggle on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
+        <div className="row"><b>{money(u.s)}</b><span className="mu">of {money(b.lim)} {u.label}</span></div>
+        {+b.qty > 1 && +b.unit ? <div className="mu" style={{ fontSize: 12 }}>🔢 {b.qty} × {money(b.unit)} = {money(b.lim)}</div> : null}
+        <Bar pct={u.p} cls={u.cls} />
+        <CostBreakdown b={b} />
+        {[].concat(b.merch || []).length ? <div>{[].concat(b.merch).map((m: string) => <span key={m} className="tag">🏪 {m}</span>)}</div> : null}
+        {[].concat(b.tags || []).length ? <div>{[].concat(b.tags).map((t: string) => <span key={t} className="tag">#{t}</span>)}</div> : null}
+        {b.notes ? <p style={{ margin: 0, fontSize: 13 }}>{b.notes}</p> : null}
+        <small className="mu">
+          {b.created ? `Created ${fmtStamp(b.created)}` : 'Created —'}
+          {b.edited ? <><br />Edited {fmtStamp(b.edited)}</> : null}
+        </small>
+      </>
+    );
+  };
+  return (
+    <Tabbed
+      label="Budget"
+      analytics={
+        buds.length ? (
+          <>
+            <Card title="Spending in each budget's current period">
+              {buds.map((b: any) => {
+                const u = usage(b);
+                return (
+                  <div key={b.id}>
+                    <div className="row"><span>{b.name || b.cat} <span className="mu">· {u.label}</span></span><span className="mu">{money(u.s)} / {money(b.lim)}</span></div>
+                    <Bar pct={u.p} cls={u.cls} />
+                  </div>
+                );
+              })}
+            </Card>
+            <BudgetAnalytics budgets={buds} />
+          </>
+        ) : (
+          <Empty>Add a budget first.</Empty>
+        )
+      }
+      main={
+        <Crud
+          k="bud"
+          empty="No budgets yet."
+          editable
+          confirmDelete="budget"
+          defaults={{ rec: 'Monthly', qty: '1' }}
+          card={card}
+          extra={[{ l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' }]}
+          onChange={(form, name) => {
+            if (name !== 'sw') return;
+            const el = form.elements as any;
+            const sw = list('sw').find((x: any) => String(x.id) === el.sw.value);
+            if (!sw) return;
+            // software subscriptions are always online; a blank name takes the software's
+            el.chan.value = 'Online';
+            if (!el.name.value.trim()) el.name.value = sw.name;
+          }}
+          onAdded={(r) => { keepOnline(r); syncStock(r); }}
+          onEdited={(_, r) => { keepOnline(r); syncStock(r); }}
+        />
+      }
+    />
+  );
+}
+
+/** The shared category list used by Expenses, Budgets and Vendors. */
+export function Categories() {
+  const { list, setKey } = useStore();
+  const used = (name: string) => list('exp').filter((r: any) => topCat(r.cat) === name).length;
+  return (
+    <>
+      <Hint>
+        These categories are used everywhere money is tagged: Expenses, Budgets and Vendors. Renaming a category also updates everything
+        already filed under it.
+      </Hint>
+      <Crud
+        k={FIN_CATS_KEY}
+        empty="No categories — add one above."
+        editable
+        confirmDelete="category"
+        card={(c) => (
+          <>
+            <h4>{c.icon ? c.icon + ' ' : ''}{c.name}</h4>
+            <div>{(c.subs || []).length ? c.subs.map((s: string) => <span key={s} className="tag">{s}</span>) : <span className="mu">No sub-categories</span>}</div>
+            <small className="mu">{used(c.name)} expense{used(c.name) === 1 ? '' : 's'}</small>
+          </>
+        )}
+        onEdited={(before, after) => {
+          if (before.name === after.name) return;
+          const fix = (k: string, field: string) =>
+            setKey(k, list(k).map((r: any) => (r[field] ? { ...r, [field]: renameCat(r[field], before.name, after.name) } : r)));
+          fix('exp', 'cat');
+          fix('bud', 'cat');
+          fix('ven', 'vcat');
+          fix('shop', 'cat');
+        }}
+      />
+    </>
+  );
+}
+
+export function Debt() {
+  const { list } = useStore();
+  const [tab, setTab] = useState<'Owed' | 'Lent'>('Owed');
+  const debts = list('debt');
+  const owed = debts.filter((r: any) => !r.direction || r.direction === 'Owed');
+  const lent = debts.filter((r: any) => r.direction === 'Lent');
+  const rows = tab === 'Owed' ? owed : lent;
+  const t = sumOf(rows, 'bal');
+  const monthlyPayment = rows.reduce((total: number, debt: any) => {
+    const amount = +debt.pay || 0;
+    switch (debt.payType || 'Monthly') {
+      case 'Quarterly': return total + amount / 3;
+      case 'Yearly': return total + amount / 12;
+      case 'One-time': return total;
+      default: return total + amount;
+    }
+  }, 0);
+  const oneTimePayments = sumOf(rows.filter((r: any) => r.payType === 'One-time'), 'pay');
+  return (
+    <Tabbed
+      label="Debt"
+      analytics={
+        <>
+          <Stats>
+            <Stat l={tab === 'Owed' ? 'Total owed' : 'Total lent'} v={money(t)} c={tab === 'Owed' ? 'var(--rd)' : undefined} />
+            <Stat l="Recurring payments (monthly equivalent)" v={money(monthlyPayment)} />
+            <Stat l="One-time payments" v={money(oneTimePayments)} />
+            <Stat l="Est. months at recurring rate" v={monthlyPayment ? Math.ceil(t / monthlyPayment) : '–'} />
+          </Stats>
+          <p className="mu" style={{ marginTop: 0, fontSize: 12 }}>The monthly equivalent converts yearly and quarterly payments; one-time payments are excluded from recurring estimates.</p>
+        </>
+      }
+      main={
+        <>
+          <div className="sub" role="tablist" aria-label="Debt direction">
+            {(['Owed', 'Lent'] as const).map((direction) => (
+              <button key={direction} role="tab" aria-selected={tab === direction} className={tab === direction ? 'on' : ''} onClick={() => setTab(direction)}>
+                {direction === 'Owed' ? '💸 Owed' : '🤝 Lent'}
+              </button>
+            ))}
+          </div>
+          <Crud
+            k="debt"
+            empty={tab === 'Owed' ? 'No money owed yet.' : 'No money lent yet.'}
+            editable
+            confirmDelete="debt"
+            filter={(r: any) => tab === 'Owed' ? !r.direction || r.direction === 'Owed' : r.direction === 'Lent'}
+            defaults={{ direction: tab }}
+            fieldTotals={{
+              bal: (shown) => money(sumOf(shown, 'bal')),
+              pay: (shown) => money(sumOf(shown, 'pay')),
+            }}
+          />
+        </>
+      }
+    />
+  );
+}
+
+export function Invest() {
+  const { list } = useStore();
+  const c = sumOf(list('inv'), 'cost'), v = sumOf(list('inv'), 'val');
+  return (
+    <Tabbed
+      label="Investments"
+      analytics={
+        <Stats>
+          <Stat l="Invested" v={money(c)} />
+          <Stat l="Current value" v={money(v)} />
+          <Stat l="Gain / loss" v={money(v - c)} c={v >= c ? 'var(--ac)' : 'var(--rd)'} />
+        </Stats>
+      }
+      main={<Crud k="inv" empty="Nothing here yet." />}
+    />
+  );
+}

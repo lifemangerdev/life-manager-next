@@ -1,0 +1,763 @@
+'use client';
+import { ReactNode, useState } from 'react';
+import { PLATS, WATCH } from '@/lib/config';
+import { useStore } from '@/lib/store';
+import { cm, money, sumOf, today, ym } from '@/lib/util';
+import { Card, Empty, InfoTip, Popup, Stat, Stats, Tabbed } from '../ui';
+import { AttImg, Crud, fmtStamp, Hint, setFieldValue } from '../Crud';
+import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
+import { HomeCard } from './home';
+import { regionOfPlace } from '@/lib/geo';
+import { Ledger } from './people';
+import { fmtDur, timeAtPlace, TimeSpent, totalMins } from './timer';
+
+type Extra = { l: string; ic?: string; cell: (row: any) => ReactNode };
+
+/**
+ * A list with a status field: Total + one card per status in the Analytics tab.
+ * With `tabs` ([status, label] pairs) the list also gets one sub-tab per status, plus All.
+ */
+/**
+ * A name typed as a book's author, a movie's director or a song's artist is added to Relationships › Not Met
+ * (or gets that role added), so the next form can pick it.
+ */
+export function useNotMet() {
+  const { list, add, patch } = useStore();
+  return (role: string, field: string) => (r: any) => {
+    const name = String(r[field] || '').trim();
+    if (!name) return;
+    const p = list('nm').find((x: any) => String(x.name || '').trim().toLowerCase() === name.toLowerCase());
+    if (!p) add('nm', { id: Date.now() + 2, name, photo: null, roles: [role], known: r.title ? [String(r.title)] : [], notes: '', created: new Date().toISOString() });
+    else if (![].concat(p.roles || []).includes(role as never)) patch('nm', p.id, { roles: [...[].concat(p.roles || []), role] });
+  };
+}
+
+function StatusList({ k, label, statuses, empty, tabs, onChange, extra, person, afterSave, onOpen, sortFields }: { k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[] }) {
+  const notMet = useNotMet();
+  const toPerson = person ? notMet(person[0], person[1]) : undefined;
+  const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
+  const { list } = useStore();
+  const rows = list(k);
+  const [tab, setTab] = useState(tabs ? tabs[0][0] : '');
+  const count = (s: string) => rows.filter((r: any) => r.status === s).length;
+  const main = tabs ? (
+    <>
+      <div className="sub">
+        {tabs.map(([s, l]) => (
+          <button key={s} className={tab === s ? 'on' : ''} onClick={() => setTab(s)}>{l} ({count(s)})</button>
+        ))}
+        <button className={tab === '' ? 'on' : ''} onClick={() => setTab('')}>All ({rows.length})</button>
+      </div>
+      {/* keyed by tab so the add form starts on that tab's status */}
+      <Crud
+        key={tab}
+        k={k}
+        empty={tab ? `Nothing in “${tabs.find((t) => t[0] === tab)![1]}” yet.` : empty}
+        filter={tab ? (r) => r.status === tab : undefined}
+        defaults={tab ? { status: tab } : undefined}
+        editable
+        confirmDelete={label.toLowerCase().replace(/s$/, '')}
+        onChange={onChange}
+        extra={extra}
+        onAdded={onSaved}
+        onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined}
+        onOpen={onOpen}
+        sortFields={sortFields}
+      />
+    </>
+  ) : (
+    <Crud k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} />
+  );
+  return (
+    <Tabbed
+      label={label}
+      analytics={
+        <Stats>
+          <Stat l="Total" v={rows.length} />
+          {statuses.map((s) => <Stat key={s} l={s} v={rows.filter((r: any) => r.status === s).length} />)}
+        </Stats>
+      }
+      main={main}
+    />
+  );
+}
+
+/** Every list at a glance: what's in each, what's done, and what was added lately. */
+export function ListsOverview() {
+  const { list, S } = useStore();
+  const n = (k: string, st?: string) => list(k).filter((x: any) => !st || x.status === st).length;
+  const of = (k: string, st: string) => `${n(k, st)} / ${n(k)}`;
+  const ideas = list('idea').filter((x: any) => !['Done', 'Dropped'].includes(x.status)).length;
+  const inStock = list('sw').filter((x: any) => x.stock).length;
+  // newest items across every list
+  const LISTS: [string, string, string, string][] = [
+    ['bk', '📖', 'Books', 'title'], ['mv', '🎬', 'Movies', 'title'], ['mus', '🎵', 'Music', 'title'], ['word', '🔤', 'Words', 'word'], ['dcm', '📽️', 'Documentaries', 'title'], ['crs', '🎓', 'Courses', 'title'], ['video', '▶️', 'Videos', 'title'],
+    ['plc', '📍', 'Places', 'title'], ['sw', '💻', 'Software', 'name'], ['pw', '🔑', 'Passwords', 'site'],
+    ['idea', '💡', 'Ideas', 'title'], ['ven', '🏪', 'Vendors', 'name'],
+  ];
+  const recent = LISTS.flatMap(([k, i, l, nf]) => list(k).map((x: any) => ({ k, i, l, name: x[nf], at: x.created || '' })))
+    .filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
+  const total = LISTS.reduce((a, [k]) => a + n(k), 0);
+  return (
+    <>
+      <Stats>
+        <Stat l="📋 Items in all lists" v={total} />
+        <Stat l="📖 Reading now" v={n('bk', 'Reading')} />
+        <Stat l="▶️ Watching now" v={n('mv', 'Watching') + n('dcm', 'Watching')} />
+        <Stat l="💡 Open ideas" v={ideas} />
+      </Stats>
+      <div className="hg">
+        <HomeCard go="lists:bk" icon="📖" title="Books" rows={[['Finished', of('bk', 'Finished')], ['Reading', n('bk', 'Reading')], ['To read', n('bk', 'To read')]]} />
+        <HomeCard go="lists:mv" icon="🎬" title="Movies" rows={[['Watched', of('mv', 'Watched')], ['Watching', n('mv', 'Watching')], ['To watch', n('mv', 'To watch')]]} />
+        <HomeCard go="lists:mus" icon="🎵" title="Favourite Music" rows={[['Songs', n('mus')], ['Singers', new Set(list('mus').map((x: any) => String(x.artist || '').trim()).filter(Boolean)).size]]} />
+        <HomeCard go="lists:cloth" icon="👕" title="Clothing" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} />
+        <HomeCard go="lists:word" icon="🔤" title="Words" rows={[['Words', n('word')], ['Mastered', of('word', 'Mastered')], ['Learning', n('word', 'Learning')], ['Latest', list('word').slice().sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)))[0]?.word || '—']]} />
+        <HomeCard go="lists:crs" icon="🎓" title="Courses" rows={[['Completed', of('crs', 'Completed')], ['In progress', n('crs', 'In progress')], ['Want to take', n('crs', 'Want to take')]]} />
+        <HomeCard go="lists:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
+        <HomeCard go="lists:dcm" icon="📽️" title="Documentaries" rows={[['Watched', of('dcm', 'Watched')], ['To watch', n('dcm', 'To watch')]]} />
+        <HomeCard go="lists:plc" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
+        <HomeCard go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['In stock', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
+        <HomeCard go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
+        <HomeCard go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
+        <HomeCard go="lists:ven" icon="🏪" title="Vendors (Brands)" rows={[['Vendors', n('ven')]]} />
+      </div>
+      <Card title="🕒 Recently added">
+        {recent.length ? recent.map((x, i) => (
+          <div className="row" key={i}><span>{x.i} {x.name || '—'} <span className="mu">· {x.l}</span></span><span className="mu" style={{ fontSize: 12 }}>{fmtStamp(x.at)}</span></div>
+        )) : <span className="mu">Nothing added yet.</span>}
+      </Card>
+    </>
+  );
+}
+
+// marking a book Finished fills "Completed reading on" with today (change it if you finished earlier)
+const fillFinished = (form: HTMLFormElement, name: string) => {
+  const el = form.elements as any;
+  if (name === 'status' && el.status?.value === 'Finished' && el.doneOn && !el.doneOn.value) el.doneOn.value = today();
+};
+export const Books = () => (
+  <StatusList k="bk" label="Books" statuses={['To read', 'Reading', 'Finished']} empty="No books yet." tabs={[['To read', '📚 To read'], ['Reading', '📖 Reading'], ['Finished', '✅ Done']]} person={['Author', 'author']} onChange={fillFinished} />
+);
+const WATCH_TABS: [string, string][] = [['To watch', '🍿 To watch'], ['Watching', '▶️ Watching'], ['Watched', '✅ Done']];
+export const Movies = () => <StatusList k="mv" label="Movies" statuses={WATCH} empty="No movies yet." tabs={WATCH_TABS} person={['Director', 'dir']} />;
+export const Words = () => (
+  <StatusList k="word" label="Words" statuses={['Learning', 'Mastered']} empty="No words yet — add a new word you came across." tabs={[['Learning', '🧠 Learning'], ['Mastered', '✅ Mastered']]} sortFields={['pos']} />
+);
+
+/**
+ * Song name and artist from a YouTube title and channel:
+ * "Ed Sheeran - Shape of You (Official Video)" → Shape of You · Ed Sheeran; a "… - Topic" / VEVO channel is the artist;
+ * film-song titles ("Kesariya - Brahmāstra | Ranbir Kapoor | …", "Tum Hi Ho (Full Song) Aashiqui 2") put the song first
+ * and the movie after it, so the movie is dropped and no artist is guessed; music labels' channels (T-Series, Saregama…)
+ * aren't artists and title songs "Song - Singer".
+ */
+export function songFromYouTube(title: string, channel: string) {
+  const ch = channel.replace(/\s*-\s*Topic$/i, '').replace(/VEVO$/i, '').trim();
+  let artist = /-\s*Topic$|VEVO$/i.test(channel) ? ch : '';
+  const film = /\s[|｜]\s/.test(title);
+  // music-label channels (T-Series, Saregama, Zee Music…) title songs "Song - Singer" or "Song - Movie"
+  const label = /\b(music|records|series|saregama|zee|tips|sony|speed|yrf|eros|venus|shemaroo|desi|times|label)\b/i.test(ch) || /-series/i.test(ch);
+  let t = title.split(/\s*[|｜]\s*/)[0];
+  // '"Tum Hi Ho" Aashiqui 2 Full Song…': the quoted part is the song
+  const q = t.match(/^\s*["“']([^"”']+)["”']/);
+  if (q) t = q[1];
+  // unbracketed tails: "Full Song With Lyrics", "Official Video", "Lyrical"…
+  t = t.replace(/\s+(full song|full video|with lyrics|lyrical|lyric video|official (music )?video|official audio|video song|audio song)\b.*$/i, '');
+  // "(Official Video)", "[Lyrics]", "(Full Song)"…: dropped, and so is anything after one (usually the movie / album)
+  const tag = /\s*[(\[][^)\]]*\b(official|video|audio|lyric|lyrics|full song|full video|hd|4k|visualizer|song|remastered)\b[^)\]]*[)\]]/i;
+  const at = t.search(tag);
+  if (at > 0) t = t.slice(0, at);
+  t = t.replace(new RegExp(tag.source, 'gi'), '').replace(/\s{2,}/g, ' ').trim();
+  const m = t.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  if (m) {
+    const has = (x: string) => !!ch && x.toLowerCase().includes(ch.toLowerCase());
+    if (has(m[1]) && !has(m[2])) { t = m[2]; artist ||= m[1]; } // "Artist - Song" by the artist's own channel
+    else if (has(m[2]) && !has(m[1])) { t = m[1]; artist ||= m[2]; } // "Song - Artist"
+    else if (film) t = m[1]; // "Song - Movie | cast…"
+    else if (label) { t = m[1]; artist ||= m[2]; } // "Song - Singer" from a label's channel
+    else { t = m[2]; artist ||= m[1]; } // the usual "Artist - Song"
+  }
+  return { song: t.replace(/^["'“]|["'”]$/g, '').trim(), artist: artist.trim() };
+}
+
+// labels whose uploads are mostly Hindi film / pop songs
+const HINDI_LABELS = /t-series|sony music india|saregama|zee music|tips (official|music)|yrf|eros now|venus|shemaroo|times music/i;
+const HINDI_WORDS = new Set('tum tu hai hain ho mera meri mere tera teri tere dil pyaar pyar ishq jaana jaane kya nahi nahin main hum yeh woh sajna saiyaan mahi rabba aaj raat zindagi kabhi phir bhi gale lag ja tujhe mujhe tujhse mujhse chal na hua hui'.split(' '));
+const LANG_NAMES = ['Hindi', 'Punjabi', 'Tamil', 'Telugu', 'Marathi', 'Bengali', 'Gujarati', 'Kannada', 'Malayalam', 'Bhojpuri', 'Haryanvi', 'Urdu', 'Korean', 'Spanish'];
+/**
+ * A song's language: the script of its title (Devanagari → Hindi…), a language named in the title ("Punjabi Song"),
+ * then Hindi for English-letter titles that use Hindi words or come from Hindi music labels; else English.
+ */
+export function songLanguage(title: string, channel: string) {
+  const byScript = guessLanguage(title);
+  if (byScript && byScript !== 'English') return byScript;
+  const named = LANG_NAMES.find((l) => new RegExp(`\\b${l}\\b`, 'i').test(title));
+  if (named) return named;
+  const words = title.toLowerCase().split(/[^a-z]+/);
+  if (HINDI_LABELS.test(channel) || words.filter((w) => HINDI_WORDS.has(w)).length >= 2) return 'Hindi';
+  return byScript;
+}
+
+/** Pasting a YouTube or Spotify link on a song fills the blanks: name, artist (when clear), album, length, language, cover. */
+const fillSong = (form: HTMLFormElement, name: string) => {
+  if (name !== 'url') return;
+  const el = form.elements as any;
+  const field = (n: string) => el.namedItem(n) as HTMLInputElement | null;
+  const url = field('url')?.value.trim() || '', id = ytId(url), spotify = isSpotifyTrack(url);
+  if ((!id && !spotify) || form.dataset.link === url) return;
+  form.dataset.link = url; // once per link, not on every keystroke
+  const blank = (n: string) => { const x = field(n); return !!x && !x.value.trim(); };
+  const set = (n: string, v: string) => { if (v && blank(n) && form.dataset.link === url) setFieldValue(field(n)!, v); };
+  const setCover = (v: string) => { if (!field('photo')?.files?.length) set('photo__url', v); };
+  if (spotify) {
+    spotifyTrack(url).then((t) => {
+      if (!t) return;
+      set('title', t.title); set('artist', t.artist); set('album', t.album);
+      if (t.secs) set('dur', mmss(t.secs));
+      setCover(t.image);
+      set('lang', songLanguage(t.title, ''));
+    });
+    return;
+  }
+  setCover(ytThumb(id!));
+  ytInfo(url).then((i) => {
+    if (!i) return;
+    const { song, artist } = songFromYouTube(i.title, i.author);
+    set('title', song); set('artist', artist);
+    set('lang', songLanguage(i.title, i.author));
+  });
+  ytDuration(id!).then((secs) => { if (secs) set('dur', mmss(secs)); });
+};
+
+export function Music() {
+  const { list } = useStore();
+  const notMet = useNotMet();
+  // singers and lyricists are added to Not Met people too
+  const toSinger = notMet('Musician / Artist', 'artist'), toLyricist = notMet('Lyricist', 'lyr');
+  const toNotMet = (x: any) => { toSinger(x); toLyricist(x); };
+  const r = list('mus');
+  const top = (n: string) => {
+    const by: Record<string, number> = {};
+    r.forEach((x: any) => { const v = String(x[n] || '').trim(); if (v) by[v] = (by[v] || 0) + 1; });
+    return Object.entries(by).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+  };
+  const [tab, setTab] = useState<'songs' | 'pl' | 'an'>('songs');
+  // a playlist opened from the Playlists tab: its songs, with new songs added straight into it
+  const [pl, setPl] = useState('');
+  return (
+    <>
+      <div className="sub">
+        <button className={tab === 'songs' ? 'on' : ''} onClick={() => { setTab('songs'); setPl(''); }}>🎵 Favourite Music</button>
+        <button className={tab === 'pl' ? 'on' : ''} onClick={() => { setTab('pl'); setPl(''); }}>📃 Playlists</button>
+        <button className={tab === 'an' ? 'on' : ''} onClick={() => setTab('an')}>📊 Analytics</button>
+        <InfoTip text="Paste a YouTube or Spotify link in “Listen link” and the song name, duration, language and cover art are filled in — plus the singer when the title or channel names one (Spotify also gives the album). The language is a guess from the title — change it if it’s off." />
+      </div>
+      {tab === 'an' ? (
+        <Stats>
+          <Stat l="🎵 Songs" v={r.length} />
+          <Stat l="📃 Playlists" v={playlistNames(list).length} />
+          <Stat l="🎤 Singers" v={new Set(r.map((x: any) => String(x.artist || '').trim()).filter(Boolean)).size} />
+          <Stat l="✍️ Lyricists" v={new Set(r.map((x: any) => String(x.lyr || '').trim()).filter(Boolean)).size} />
+          <Stat l="🏆 Top singer" v={top('artist')} />
+          <Stat l="✍️ Top lyricist" v={top('lyr')} />
+          <Stat l="🎸 Top genre" v={top('genre')} />
+        </Stats>
+      ) : tab === 'pl' && !pl ? (
+        <Playlists onOpen={setPl} />
+      ) : (
+        <>
+          {pl ? <h3 className="pl-hd"><button className="fclear" onClick={() => setPl('')}>‹ All playlists</button> 📃 {pl}</h3> : null}
+          <Crud
+            key={pl}
+            k="mus"
+            empty={pl ? `No songs in “${pl}” yet.` : 'No favourite songs yet.'}
+            editable
+            confirmDelete="song"
+            filter={pl ? (x) => [].concat(x.pls || []).includes(pl as never) : undefined}
+            defaults={pl ? { pls: pl } : undefined}
+            onChange={fillSong}
+            onAdded={toNotMet}
+            onEdited={(_, r) => toNotMet(r)}
+          />
+        </>
+      )}
+    </>
+  );
+}
+
+/** Every playlist: the ones made on the Playlists tab and any typed on a song. */
+const playlistNames = (list: (k: string) => any[]) =>
+  [...new Set([...list('mpl').map((p: any) => p.name), ...list('mus').flatMap((s: any) => [].concat(s.pls || []))])].filter(Boolean).sort() as string[];
+
+/** Playlist cards: cover (a chosen song's cover art, else the first with one), song count; new, open, rename, cover, delete. */
+function Playlists({ onOpen }: { onOpen: (name: string) => void }) {
+  const { list, add, patch, del } = useStore();
+  const [newName, setNewName] = useState<string | null>(null);
+  const [renaming, setRenaming] = useState('');
+  const [name, setName] = useState('');
+  const [picking, setPicking] = useState('');
+  const [askDel, setAskDel] = useState('');
+  const [err, setErr] = useState('');
+  const names = playlistNames(list);
+  const songs = (n: string) => list('mus').filter((s: any) => [].concat(s.pls || []).includes(n as never));
+  const rec = (n: string) => list('mpl').find((p: any) => p.name === n);
+  const coverOf = (n: string) => { const ss = songs(n); return ss.find((s: any) => s.id === rec(n)?.cover && s.photo) || ss.find((s: any) => s.photo); };
+  const taken = (n: string, except = '') => names.some((x) => x !== except && x.toLowerCase() === n.toLowerCase());
+
+  const create = () => {
+    const n = (newName || '').trim();
+    if (!n) return setErr('Type a name for the new playlist.');
+    if (taken(n)) return setErr(`There's already a playlist called “${n}”.`);
+    add('mpl', { id: Date.now(), name: n, created: new Date().toISOString() });
+    setNewName(null);
+    setErr('');
+  };
+  const rename = (from: string) => {
+    const to = name.trim();
+    if (!to || to === from) { setRenaming(''); return; }
+    if (taken(to, from)) return setErr(`There's already a playlist called “${to}”.`);
+    songs(from).forEach((s: any) => patch('mus', s.id, { pls: [].concat(s.pls || []).map((x: string) => (x === from ? to : x)) }));
+    const r = rec(from);
+    if (r) patch('mpl', r.id, { name: to, edited: new Date().toISOString() });
+    else add('mpl', { id: Date.now(), name: to, created: new Date().toISOString() });
+    setRenaming('');
+    setErr('');
+  };
+  const setCover = (n: string, id: number) => {
+    const r = rec(n);
+    if (r) patch('mpl', r.id, { cover: id }); else add('mpl', { id: Date.now(), name: n, cover: id, created: new Date().toISOString() });
+    setPicking('');
+  };
+  // deleting a playlist keeps its songs in Favourite Music, just takes them out of it
+  const remove = (n: string) => {
+    songs(n).forEach((s: any) => patch('mus', s.id, { pls: [].concat(s.pls || []).filter((x: string) => x !== n) }));
+    const r = rec(n);
+    if (r) del('mpl', r.id);
+    setAskDel('');
+  };
+  const withArt = picking ? songs(picking).filter((s: any) => s.photo) : [];
+
+  return (
+    <>
+      <div className="albc-new">
+        {newName === null ? (
+          <button className="btn" onClick={() => { setNewName(''); setErr(''); }}>＋ New playlist</button>
+        ) : (
+          <form className="albc-ren" onSubmit={(e) => { e.preventDefault(); create(); }}>
+            <input autoFocus value={newName} placeholder="Playlist name, e.g. Road trip" onChange={(e) => setNewName(e.target.value)} aria-label="New playlist name" onKeyDown={(e) => e.key === 'Escape' && setNewName(null)} />
+            <button className="btn">Create</button>
+            <button type="button" className="fclear" onClick={() => { setNewName(null); setErr(''); }}>Cancel</button>
+          </form>
+        )}
+      </div>
+      {err ? <p style={{ color: 'var(--rd)' }}>{err}</p> : null}
+      {!names.length ? <Empty>No playlists yet — create one above, or type a playlist name on a song.</Empty> : null}
+      <div className="albg">
+        {names.map((n) => {
+          const ss = songs(n), c = coverOf(n);
+          return (
+            <div key={n} className="card albc">
+              <button className="albc-cov" title={`Open “${n}”`} onClick={() => onOpen(n)}>
+                {c ? <AttImg att={c.photo} alt="" /> : <span className="albc-empty">🎵</span>}
+              </button>
+              {renaming === n ? (
+                <form className="albc-ren" onSubmit={(e) => { e.preventDefault(); rename(n); }}>
+                  <input autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-label="Playlist name" onKeyDown={(e) => e.key === 'Escape' && setRenaming('')} />
+                  <button className="btn">Save</button>
+                  <button type="button" className="fclear" onClick={() => setRenaming('')}>Cancel</button>
+                </form>
+              ) : (
+                <h4>📃 {n}</h4>
+              )}
+              <small className="mu">{ss.length} song{ss.length === 1 ? '' : 's'}{ss.length ? ` · ${[...new Set(ss.map((s: any) => s.artist).filter(Boolean))].slice(0, 3).join(', ')}` : ''}</small>
+              <div className="albc-act">
+                <button className="fclear" onClick={() => onOpen(n)}>👁️ Open</button>
+                <button className="fclear" onClick={() => { setRenaming(n); setName(n); setErr(''); }}>✏️ Rename</button>
+                <button className="fclear" disabled={!ss.some((s: any) => s.photo)} title={ss.some((s: any) => s.photo) ? 'Choose the cover' : 'Add cover art to a song first'} onClick={() => setPicking(n)}>🖼️ Cover</button>
+                <button className="fclear" onClick={() => setAskDel(n)}>✕ Delete</button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {picking ? (
+        <div className="modal-bg" onClick={() => setPicking('')}>
+          <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="plc-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="plc-title">Choose a cover for “{picking}”</h3>
+            <p className="mu">Click a song’s cover art to use it for the playlist.</p>
+            <div className="pg">
+              {withArt.map((s: any) => (
+                <button key={s.id} className={'th' + (coverOf(picking)?.id === s.id ? ' on' : '')} onClick={() => setCover(picking, s.id)}>
+                  <AttImg att={s.photo} alt={s.title} />
+                  <span>{coverOf(picking)?.id === s.id ? '✓ Cover' : s.title}</span>
+                </button>
+              ))}
+            </div>
+            <div className="modal-act" style={{ marginTop: 14 }}><button className="btn" onClick={() => setPicking('')}>Done</button></div>
+          </div>
+        </div>
+      ) : null}
+      {askDel ? (
+        <div className="modal-bg" onClick={() => setAskDel('')}>
+          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="pld-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="pld-title">Delete playlist?</h3>
+            <p>Are you sure you want to delete “{askDel}”? Its {songs(askDel).length} song{songs(askDel).length === 1 ? ' stays' : 's stay'} in Favourite Music.</p>
+            <div className="modal-act">
+              <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setAskDel('')}>Cancel</button>
+              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => remove(askDel)}>Delete</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+/**
+ * Pasting a course link fills in the blanks: cover, title, platform and language (any course page, read via a link
+ * preview service) and length when the page states it, plus the instructor for YouTube links.
+ */
+const courseTimers = new WeakMap<HTMLFormElement, ReturnType<typeof setTimeout>>();
+// wait until typing stops, so a link typed letter by letter is looked up once
+const fillCourse = (form: HTMLFormElement, name: string) => {
+  if (name !== 'url') return;
+  clearTimeout(courseTimers.get(form));
+  courseTimers.set(form, setTimeout(() => fillCourseNow(form), 700));
+};
+const fillCourseNow = (form: HTMLFormElement) => {
+  const el = form.elements as any;
+  const field = (n: string) => el.namedItem(n) as HTMLInputElement | null;
+  const url = field('url')?.value.trim() || '';
+  if (!/^https?:\/\/\S+\.\S+/i.test(url) || form.dataset.link === url) return;
+  form.dataset.link = url;
+  const blank = (n: string) => { const x = field(n); return !!x && !x.value.trim(); };
+  const set = (n: string, v: string) => { if (v && blank(n) && form.dataset.link === url) setFieldValue(field(n)!, v); };
+  const setPhoto = (v: string) => { if (!field('photo')?.files?.length) set('photo__url', v); };
+  const id = ytId(url);
+  if (id) {
+    set('plat', 'YouTube');
+    setPhoto(ytThumb(id));
+    ytInfo(url).then((i) => { if (!i) return; set('title', i.title); set('inst', i.author); set('lang', guessLanguage(i.title)); });
+    ytDuration(id).then((secs) => { if (secs) set('dur', String(Math.round((secs / 3600) * 10) / 10 || 0.1)); });
+    return;
+  }
+  // a lecture / video link is looked up through its course's public page
+  linkPreview(coursePage(url), true).then((p) => {
+    if (!p) return;
+    set('title', p.title); setPhoto(p.image); set('plat', p.site); set('lang', p.lang);
+    if (p.hours) set('dur', String(p.hours));
+  });
+};
+
+export const Courses = () => (
+  <>
+  <Hint>Paste a course link (Udemy, Coursera, YouTube…) and the title, cover, platform, language and length are filled in — plus the instructor for YouTube.</Hint>
+  <StatusList k="crs" label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} person={['Instructor', 'inst']} onChange={fillCourse} />
+  </>
+);
+/**
+ * Pasting a YouTube link fills in the blanks: thumbnail, title, channel, length, platform and (guessed from the title) language.
+ * Anything already typed is left as it is.
+ */
+const fillFromYouTube = (form: HTMLFormElement, name: string) => {
+  if (name !== 'url') return;
+  const el = form.elements as any;
+  const field = (n: string) => el.namedItem(n) as HTMLInputElement | null;
+  const url = field('url')?.value.trim() || '', id = ytId(url);
+  if (!id || form.dataset.yt === id) return;
+  form.dataset.yt = id; // once per video, not on every keystroke
+  const blank = (n: string) => { const x = field(n); return !!x && !x.value.trim(); };
+  const plat = field('plat') as unknown as HTMLSelectElement | null;
+  if (plat && !plat.value) plat.value = 'YouTube';
+  const photoFile = field('photo');
+  if (blank('photo__url') && !photoFile?.files?.length) setFieldValue(field('photo__url')!, ytThumb(id));
+  Promise.all([
+    ytInfo(url).then((i) => {
+      if (!i || form.dataset.yt !== id) return;
+      if (blank('title')) setFieldValue(field('title')!, i.title);
+      if (blank('creator') && i.author) setFieldValue(field('creator')!, i.author);
+      const lang = guessLanguage(i.title);
+      if (lang && blank('lang')) setFieldValue(field('lang')!, lang);
+    }),
+    ytDuration(id).then((secs) => {
+      if (secs && form.dataset.yt === id && blank('dur')) setFieldValue(field('dur')!, String(Math.max(1, Math.round(secs / 60))));
+    }),
+  ]);
+};
+
+export const Videos = () => (
+  <>
+    <Hint>Paste a YouTube link and the title, thumbnail, channel, length and language are filled in for you (the language is a guess from the title — change it if it’s off).</Hint>
+    <StatusList k="video" label="Videos" statuses={['To watch', 'In progress', 'Watched']} empty="No videos saved yet." tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} person={['Creator / YouTuber', 'creator']} onChange={fillFromYouTube} />
+  </>
+);
+export const Documentaries = () => <StatusList k="dcm" label="Documentaries" statuses={WATCH} empty="No documentaries yet." tabs={WATCH_TABS} person={['Director', 'dir']} />;
+// "Last time visited" follows "First time visited" until it's set to a different date
+const syncLastVisit = (form: HTMLFormElement, name: string) => {
+  if (name !== 'first') return;
+  const el = form.elements as any;
+  const prev = el.first.dataset.prev ?? el.first.defaultValue;
+  if (!el.lastv.value || el.lastv.value === prev) el.lastv.value = el.first.value;
+  el.first.dataset.prev = el.first.value;
+};
+export function Places() {
+  const { list, patch } = useStore();
+  // city / state / country (for the filters) are worked out from the location after saving
+  const locate = async (r: any, before?: any) => {
+    if (!r.loc || (before && before.loc === r.loc && r.city)) return;
+    const g = await regionOfPlace(r.loc);
+    if (g) patch('plc', r.id, g);
+  };
+  // expenses linked to a place (Finance › Expenses › Place)
+  const spent = (p: any) => list('exp').filter((e: any) => String(e.plc) === String(p.id));
+  const [open, setOpen] = useState<any>(null);
+  const extra: Extra[] = [{
+    l: 'Spent here', ic: '💸',
+    cell: (p) => { const e = spent(p); return e.length ? <b>{money(sumOf(e, 'amt'))} <span className="mu" style={{ fontWeight: 400 }}>· {e.length} expense{e.length === 1 ? '' : 's'}</span></b> : null; },
+  }, {
+    // Time Tracker entries with this place picked
+    l: 'Time here', ic: '⏱️',
+    cell: (p) => { const t = timeAtPlace(list, p.id); return t.length ? <button type="button" className="fclear" onClick={() => setOpen(p)}>⏱️ {fmtDur(totalMins(t))}</button> : null; },
+  }];
+  return (
+    <>
+      <StatusList k="plc" label="Places" statuses={['Want to visit', 'Visited']} empty="No places yet." onChange={syncLastVisit} extra={extra} afterSave={locate} onOpen={setOpen} />
+      {open ? (
+        <Popup title={<>📍 {open.title} · Time spent here</>} onClose={() => setOpen(null)}>
+          <TimeSpent rows={timeAtPlace(list, open.id)} empty={`No time logged at ${open.title} yet. In the Time Tracker, pick it as the Place on an entry.`} />
+        </Popup>
+      ) : null}
+    </>
+  );
+}
+export const Ideas = () => <StatusList k="idea" label="Ideas" statuses={['New', 'Exploring', 'In progress', 'Done']} empty="No ideas yet — jot one down." />;
+
+export function Software() {
+  const { list, patch, add } = useStore();
+  const r = list('sw');
+  // budgets linked to a software item (its subscriptions)
+  const subs = (s: any) => list('bud').filter((b: any) => String(b.sw) === String(s.id));
+  const logins = (s: any) => list('pw').filter((p: any) => String(p.sw) === String(s.id));
+  // the software's stock status is shared with its linked budgets
+  const syncStock = (s: any) => subs(s).filter((b: any) => !!b.stock !== !!s.stock).forEach((b: any) => patch('bud', b.id, { stock: !!s.stock }));
+  // a brand typed on software that isn't in Vendors yet is added there (online, with the software's web link)
+  const addVendor = (s: any) => {
+    const v = String(s.vendor || '').trim();
+    if (!v || list('ven').some((x: any) => String(x.name || '').trim().toLowerCase() === v.toLowerCase())) return;
+    add('ven', { id: Date.now() + 1, name: v, logo: null, vcat: '', chan: 'Online', web: s.wurl || '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
+  };
+  return (
+    <Tabbed
+      label="Software"
+      analytics={
+        <Stats>
+          <Stat l="Total" v={r.length} />
+          {PLATS.map((p) => <Stat key={p} l={p} v={r.filter((x: any) => [].concat(x.plat || []).includes(p as never)).length} />)}
+        </Stats>
+      }
+      main={
+        <>
+          <Hint>Tick every platform the software is available on. To track what it costs, link it from a budget (Finance › Budget › Software) — the In stock switch stays the same on the software and its budgets.</Hint>
+          <Crud
+            k="sw"
+            empty="No software added yet."
+            editable
+            confirmDelete="software"
+            onAdded={(s) => { syncStock(s); addVendor(s); }}
+            onEdited={(_, s) => { syncStock(s); addVendor(s); }}
+            extra={[{
+              l: 'Subscription', ic: '💳',
+              cell: (s) => subs(s).length ? subs(s).map((b: any) => <div key={b.id}>{b.name || b.cat} · {money(b.lim)} / {b.rec || 'Monthly'}</div>) : null,
+            }, {
+              // usernames only; passwords stay in Lists › Passwords
+              l: 'Logins', ic: '🔑',
+              cell: (s) => logins(s).length ? logins(s).map((p: any) => <div key={p.id}>👤 {p.user || '—'}</div>) : null,
+            }]}
+          />
+        </>
+      }
+    />
+  );
+}
+
+export function Passwords() {
+  const { list } = useStore();
+  // picking an app from the Software list as the Website / App links it under Software and fills a blank Link
+  const linkSoftware = (form: HTMLFormElement, name: string) => {
+    const el = form.elements as any;
+    // and the other way: picking software fills a blank Website / App and Link
+    if (name === 'sw') {
+      const sw = list('sw').find((x: any) => String(x.id) === el.sw.value);
+      if (!sw) return;
+      if (!el.site.value.trim()) setFieldValue(el.site, sw.name);
+      if (!el.url.value.trim() && (sw.wurl || sw.murl)) setFieldValue(el.url, sw.wurl || sw.murl);
+      return;
+    }
+    if (name !== 'site') return;
+    const site = String(el.site?.value || '').trim().toLowerCase();
+    const sw = list('sw').find((x: any) => String(x.name || '').trim().toLowerCase() === site);
+    const sel = el.sw as HTMLSelectElement | undefined;
+    if (!sw || !sel) return;
+    sel.value = String(sw.id);
+    const link = sw.wurl || sw.murl || sw.durl;
+    if (link && el.url && !el.url.value.trim()) setFieldValue(el.url, link);
+  };
+  return (
+    <Tabbed
+      label="Passwords"
+      analytics={<Stats><Stat l="Saved logins" v={list('pw').length} /></Stats>}
+      main={
+        <>
+          <Card style={{ color: 'var(--am)' }}>
+            ⚠️ Passwords are saved as plain text in this browser, and they are included in Export data. Anyone using this device or
+            holding a backup file can read them. For important accounts, a dedicated password manager is safer.
+          </Card>
+          <Hint>Click the dots in the table to show or hide a password. Link a login to an app from your Software list to see it there too.</Hint>
+          <Crud
+            k="pw"
+            onChange={linkSoftware}
+            empty="No passwords saved yet."
+            editable
+            confirmDelete="login"
+          />
+        </>
+      }
+    />
+  );
+}
+
+
+/** Vendors double as the merchant list for expenses and budgets; spend is matched by name. */
+export function Vendors() {
+  const { list } = useStore();
+  const [ledger, setLedger] = useState<any>(null);
+  const open = (v: any) => setLedger({ id: v.id, name: v.name, photo: v.logo });
+  const spent = (name: string) => {
+    const n = name.trim().toLowerCase();
+    const rows = list('exp').filter((r: any) => String(r.merch || '').trim().toLowerCase() === n);
+    return { total: rows.reduce((a: number, r: any) => a + (+r.amt || 0), 0), month: rows.filter((r: any) => ym(r.date) === cm()).reduce((a: number, r: any) => a + (+r.amt || 0), 0), n: rows.length };
+  };
+  const rows = list('ven').map((v: any) => ({ v, ...spent(v.name) })).sort((a: any, b: any) => b.total - a.total);
+  return (
+    <Tabbed
+      label="Vendors"
+      analytics={
+        rows.length ? (
+          <Card title="Spend by vendor">
+            {rows.map(({ v, total, month, n }: any) => (
+              <div className="row" key={v.id}>
+                <span>{v.name} <span className="mu">· {n} expense{n === 1 ? '' : 's'}</span></span>
+                <span><b>{money(total)}</b> <span className="mu">({money(month)} this month)</span></span>
+              </div>
+            ))}
+          </Card>
+        ) : (
+          <Card>No vendors yet.</Card>
+        )
+      }
+      main={
+        <>
+          <Hint>Vendors show up as suggestions in the Merchant field when adding expenses. New merchants typed on an expense are added here automatically.</Hint>
+          <Crud
+            k="ven"
+            empty="No vendors yet."
+            editable
+            confirmDelete="vendor"
+            onOpen={open}
+            extra={[{ l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } }]}
+          />
+          {ledger ? <Ledger contact={ledger} vendor onClose={() => setLedger(null)} /> : null}
+        </>
+      }
+    />
+  );
+}
+
+/* ---------- Clothing: what colour to wear each day, by week of the month ---------- */
+
+const CLOTH_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const CLOTH_COLS: [string, string][] = [['def', 'Default'], ['w1', '1st week'], ['w2', '2nd week'], ['w3', '3rd week'], ['w4', '4th week']];
+// your starting plan; edits are saved over it (Settings › Data exports it with everything else)
+const CLOTH_PLAN: Record<string, Record<string, string>> = {
+  Monday: { def: 'Blue', w1: 'White (upper)', w2: 'Light blue (upper)', w3: 'Light grey', w4: 'Navy blue' },
+  Tuesday: { def: 'Maroon / Red', w1: 'Maroon / Burgundy', w2: 'Orange / Rust', w3: 'Light brown', w4: 'Lavender' },
+  Wednesday: { def: 'Green', w1: 'Light green', w2: 'Dark green / Army green', w3: 'Teal', w4: 'Red' },
+  Thursday: { def: 'Pink', w1: 'Yellow', w2: 'Beige', w3: 'Royal blue', w4: 'Mustard' },
+  Friday: { def: 'Yellow', w1: 'Pink', w2: 'Purple', w3: 'Peach / Coral', w4: 'Off-white (Cream)' },
+  Saturday: { def: 'Black', w1: 'Black', w2: 'Dark brown', w3: 'Black', w4: 'Dark grey / Charcoal' },
+  Sunday: { def: 'White / Grey', w1: 'Chequed shirt', w2: 'Chequed shirt', w3: 'Chequed shirt', w4: 'Chequed shirt' },
+};
+// colour words → swatches (longest names first, so "light blue" wins over "blue")
+const SWATCH: [string, string][] = ([
+  ['navy blue', '#1f2a5a'], ['royal blue', '#2b4fd6'], ['light blue', '#9cc9f0'], ['light grey', '#d3d3d3'], ['light gray', '#d3d3d3'], ['light green', '#9fdc8f'],
+  ['dark green', '#1f5130'], ['army green', '#4b5320'], ['light brown', '#b5835a'], ['dark brown', '#5a3a22'], ['dark grey', '#4a4a4a'], ['off-white', '#f6f1e3'],
+  ['burgundy', '#800020'], ['maroon', '#7b1e2b'], ['charcoal', '#36454f'], ['lavender', '#b9a7e6'], ['mustard', '#d6a400'], ['coral', '#ff7f6b'], ['peach', '#ffc7a6'],
+  ['cream', '#fff4d6'], ['beige', '#e6d5b0'], ['orange', '#f08a24'], ['rust', '#b7410e'], ['purple', '#7d3cb5'], ['teal', '#14858a'], ['yellow', '#f5d000'],
+  ['green', '#2f9e44'], ['pink', '#f39bc3'], ['white', '#ffffff'], ['black', '#111111'], ['blue', '#2f6fe0'], ['red', '#d33'], ['grey', '#9a9a9a'], ['gray', '#9a9a9a'], ['brown', '#8b5a2b'],
+] as [string, string][]).sort((a, b) => b[0].length - a[0].length);
+const swatchesOf = (text: string) => {
+  let t = ` ${text.toLowerCase()} `;
+  const out: string[] = [];
+  for (const [w, c] of SWATCH) {
+    const i = t.indexOf(w);
+    if (i >= 0) { out.push(c); t = t.slice(0, i) + ' '.repeat(w.length) + t.slice(i + w.length); }
+  }
+  return /cheque|check|plaid/i.test(text) ? ['check', ...out] : out.slice(0, 3);
+};
+const Swatches = ({ text }: { text: string }) => (
+  <span className="sw-row" aria-hidden="true">{swatchesOf(text).map((c, i) => <i key={i} className={c === 'check' ? 'sw sw-check' : 'sw'} style={c === 'check' ? undefined : { background: c }} />)}</span>
+);
+
+/** Today's colour from the plan: the day's column for this week of the month (days 1–7 = 1st week … 22–28 = 4th; 29–31 use Default). */
+export function todayOutfit(saved?: Record<string, Record<string, string>>) {
+  const plan = saved || CLOTH_PLAN;
+  const now = new Date(), day = CLOTH_DAYS[(now.getDay() + 6) % 7];
+  const wk = Math.ceil(now.getDate() / 7), col = wk <= 4 ? `w${wk}` : 'def';
+  return { plan, day, wk, col, pick: plan[day]?.[col] || plan[day]?.def || '' };
+}
+
+export function Clothing() {
+  const { S, setKey } = useStore();
+  const { plan, day, wk, col, pick } = todayOutfit(S.clothing);
+  const [editing, setEditing] = useState('');
+  const save = (d: string, c: string, v: string) => { setKey('clothing', { ...plan, [d]: { ...plan[d], [c]: v.trim() } }); setEditing(''); };
+  const ord = ['', '1st', '2nd', '3rd', '4th'];
+  return (
+    <>
+      <div className="card cloth-today">
+        <Swatches text={pick} />
+        <div>
+          <small className="mu">👕 Today · {day}, {wk <= 4 ? `${ord[wk]} week of the month` : 'day 29+ (Default)'}</small>
+          <b>{pick || '—'}</b>
+        </div>
+      </div>
+      <div className="card tw">
+        <table className="cloth">
+          <thead><tr><th>Day</th>{CLOTH_COLS.map(([c, l]) => <th key={c} className={c === col ? 'cur' : ''}>{l}</th>)}</tr></thead>
+          <tbody>
+            {CLOTH_DAYS.map((d) => (
+              <tr key={d} className={d === day ? 'cur' : ''}>
+                <th scope="row">{d}</th>
+                {CLOTH_COLS.map(([c]) => {
+                  const id = `${d}:${c}`, v = plan[d]?.[c] || '';
+                  return (
+                    <td key={c} className={d === day && c === col ? 'today' : ''} onClick={() => setEditing(id)} title="Click to change">
+                      {editing === id ? (
+                        <input autoFocus defaultValue={v} aria-label={`${d}, ${c}`} onBlur={(e) => save(d, c, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditing(''); }} />
+                      ) : (
+                        <span className="cloth-v"><Swatches text={v} />{v || <span className="mu">—</span>}</span>
+                      )}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="mu" style={{ fontSize: 12.5 }}>
+        Click any cell to change it. Week columns follow the date: days 1–7 are the 1st week, 8–14 the 2nd, 15–21 the 3rd, 22–28 the 4th; days 29–31 use Default.
+        {S.clothing ? <> <button type="button" className="lk" onClick={() => setKey('clothing', undefined)}>↺ Reset to my original plan</button></> : null}
+      </p>
+    </>
+  );
+}

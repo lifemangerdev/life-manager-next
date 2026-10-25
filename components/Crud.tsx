@@ -1,0 +1,1477 @@
+'use client';
+import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
+import { C, COUNTRY_CODES, Field } from '@/lib/config';
+import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today } from '@/lib/util';
+import { attDB, shrinkImage, useStore } from '@/lib/store';
+import { isMapsLink, parseMapsLink } from '@/lib/geo';
+import { appLang, t } from '@/lib/i18n';
+import { Sheet, toCSV, toExcel, toGoogleSheets } from '@/lib/export';
+import { CopyBtn, Empty, LinkOut, MaskCell, SelAll, SelBar, useSelection, YNToggle } from './ui';
+
+const MAX_PDF = 5 * 1024 * 1024;
+export const fmtStamp = (iso: string) => fmtDateTime(iso);
+
+export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+  const [visible, setVisible] = useState(false);
+  return (
+    <span className="password-input">
+      <input {...props} type={visible ? 'text' : 'password'} />
+      <button
+        type="button"
+        className="password-toggle"
+        aria-label={visible ? 'Hide password' : 'Show password'}
+        aria-pressed={visible}
+        title={visible ? 'Hide password' : 'Show password'}
+        onClick={() => setVisible((value) => !value)}
+      >
+        {visible ? '🙈' : '👁️'}
+      </button>
+    </span>
+  );
+}
+
+const readDataUrl = (file: File) =>
+  new Promise<string>((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => res(r.result as string);
+    r.onerror = rej;
+    r.readAsDataURL(file);
+  });
+
+/** Open a stored attachment in a new tab (browsers block opening data: URLs directly). */
+/** "@asha", "asha/" or "https://www.instagram.com/asha?igsh=…" → "asha". */
+const toHandle = (f: Field, v: string) => {
+  const m = v.trim().match(f.link!.from);
+  return (m ? decodeURIComponent(m[1]) : v.trim()).replace(/^@+/, '').replace(/\/+$/, '');
+};
+
+export const isUrl = (v: string) => /^https?:\/\/\S+$/i.test(v.trim());
+const linkName = (u: string) => {
+  try { const x = new URL(u); return decodeURIComponent(x.pathname.split('/').filter(Boolean).pop() || x.hostname); } catch { return u; }
+};
+
+/**
+ * Read a 'file' field from submitted form data: a new upload (stored in the attachment store under `id`), a pasted link,
+ * a removal, or the unchanged `old` value. Used by every list and by the Profile page.
+ */
+export async function readFileField(f: Field, fd: FormData, old: any, id: string): Promise<{ v: any } | { err: string }> {
+  const file = fd.get(f.n) as File | null;
+  const url = String(fd.get(`${f.n}__url`) || '').trim();
+  const dropOld = () => old && !old.url && attDB.remove(old.id).catch(() => {});
+  if (!file || !file.size) {
+    if (fd.get(`${f.n}__rm`)) { dropOld(); return { v: null }; }
+    if (url) {
+      if (!isUrl(url)) return { err: `${f.l}: the link must start with http:// or https://` };
+      if (old?.url !== url) dropOld();
+      return { v: { id, name: linkName(url), type: 'link', url } };
+    }
+    return { v: old?.url ? null : old || null }; // clearing a link removes it
+  }
+  const isPdf = file.type === 'application/pdf';
+  if (f.img && isPdf) return { err: `${f.l}: please choose an image (JPG, PNG…), not a PDF.` };
+  if (!isPdf && !file.type.startsWith('image/')) return { err: 'Attachment must be a photo or a PDF.' };
+  if (isPdf && file.size > MAX_PDF) return { err: 'PDF is too large (max 5 MB).' };
+  try {
+    const data = isPdf ? await readDataUrl(file) : (await shrinkImage(file)).data;
+    const meta = { id, name: file.name, type: isPdf ? file.type : 'image/jpeg' };
+    await attDB.put({ ...meta, data }); // same id as the old upload, so this replaces it
+    return { v: meta };
+  } catch {
+    return { err: 'Could not read that attachment.' };
+  }
+}
+
+/** A date / time box with a "Not sure" tick: ticked, the box is cleared and disabled, so the row saves with no value. */
+function UnsureInput({ f, t, def, startUnsure }: { f: Field; t: string; def: string; startUnsure: boolean }) {
+  const [unsure, setUnsure] = useState(startUnsure);
+  const [v, setV] = useState(startUnsure ? '' : def);
+  return (
+    <span className="unsure">
+      <input name={f.n} type={t} value={v} disabled={unsure} onChange={(e) => setV(e.target.value)} />
+      <label className="unsure-tick" title={`Save without a ${f.l.toLowerCase()}`}>
+        <input type="checkbox" checked={unsure} onChange={(e) => { setUnsure(e.target.checked); if (!e.target.checked && !v) setV(def || new Date().toTimeString().slice(0, 5)); }} /> {f.unsure}
+      </label>
+    </span>
+  );
+}
+
+/** Tick-boxes for a 'multi' field (e.g. days of the week), with "Select all" in front. */
+function MultiCheck({ f, initial }: { f: Field; initial: string[] }) {
+  const opts = f.o as string[];
+  const [sel, setSel] = useState<string[]>(initial.filter((o) => opts.includes(o)));
+  const all = sel.length === opts.length, some = sel.length > 0 && !all;
+  return (
+    <div className="ms">
+      <label className="msall">
+        <input type="checkbox" checked={all} ref={(el) => { if (el) el.indeterminate = some; }} onChange={() => setSel(all ? [] : opts)} /> Select all
+      </label>
+      {opts.map((o) => (
+        <label key={o}>
+          <input type="checkbox" name={f.n} value={o} checked={sel.includes(o)} onChange={(e) => setSel(e.target.checked ? opts.filter((x) => x === o || sel.includes(x)) : sel.filter((x) => x !== o))} /> {o}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/** Open an attachment in a new tab: links open directly, stored files via a blob URL (browsers block opening data: URLs). */
+const openAtt = async (att: any) => {
+  if (att.url) { window.open(att.url, '_blank', 'noopener,noreferrer'); return; }
+  const w = window.open('', '_blank');
+  const a = await attDB.get(att.id);
+  if (!a) { w?.close(); return; }
+  const url = URL.createObjectURL(await (await fetch(a.data)).blob());
+  if (w) w.location.href = url;
+};
+
+/** A stored attachment as a blob URL (the caller revokes it). */
+const attBlobUrl = async (att: any) => {
+  const a = await attDB.get(att.id);
+  return a ? URL.createObjectURL(await (await fetch(a.data)).blob()) : '';
+};
+
+const downloadAtt = async (att: any) => {
+  const url = await attBlobUrl(att);
+  if (!url) return;
+  const el = document.createElement('a');
+  el.href = url;
+  el.download = att.name || (att.type === 'application/pdf' ? 'document.pdf' : 'photo.jpg');
+  document.body.appendChild(el);
+  el.click();
+  el.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+/** Preview + Download buttons for a stored photo / PDF; the preview opens in a modal. Links just open in a new tab. */
+function AttActions({ att }: { att: any }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    if (!src) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSrc('');
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); URL.revokeObjectURL(src); };
+  }, [src]);
+  if (att.url) return <span className="linkout"><button className="lk" title={att.url} onClick={() => openAtt(att)}>🔗 View</button><CopyBtn text={att.url} /></span>;
+  const isPdf = att.type === 'application/pdf';
+  return (
+    <span className="linkout">
+      <button className="lk" title={att.name} onClick={async () => setSrc(await attBlobUrl(att))}>{isPdf ? '📄' : '🖼️'} Preview</button>
+      <button className="lk" title={`Download ${att.name || ''}`} onClick={() => downloadAtt(att)}>⬇️ Download</button>
+      {src ? (
+        <div className="modal-bg top" onClick={() => setSrc('')}>
+          <div className="modal wide att-prev" role="dialog" aria-modal="true" aria-label={att.name || 'Preview'} onClick={(e) => e.stopPropagation()}>
+            <div className="att-prev-hd">
+              <h3>{att.name || 'Preview'}</h3>
+              <button className="lk" onClick={() => downloadAtt(att)}>⬇️ Download</button>
+              <button className="lk" aria-label="Close" onClick={() => setSrc('')}>✕</button>
+            </div>
+            {isPdf ? <iframe src={src} title={att.name || 'PDF'} /> : <img src={src} alt={att.name || ''} />}
+          </div>
+        </div>
+      ) : null}
+    </span>
+  );
+}
+
+const isRequired = (f: Field) => ['text', 'number', 'password'].includes(f.t || 'text') && f.n !== 'notes' && f.n !== 'det' && !f.opt;
+const fieldMark = (f: Field) => (f.opt || f.n === 'notes' || f.n === 'det')
+  ? <span className="field-mark optional">(optional)</span>
+  : <span className="field-mark required" title="Required">*</span>;
+
+type Sug = { v: string; hint?: string; img?: any };
+
+/** Suggestions for a 'combo' / 'chips' field from its `from` sources, with an optional hint and logo per value. */
+function useSuggestions(f: Field, k: string): Sug[] {
+  const { list } = useStore();
+  const out = new Map<string, Sug>();
+  // a combo with fixed options (e.g. countries) suggests those, plus anything already typed in this list
+  (f.o || []).forEach((v: string) => out.set(v.toLowerCase(), { v }));
+  (f.from || [[k, f.n]]).forEach(([c, n]) =>
+    list(c).forEach((r: any) =>
+      [].concat(r[n] || []).forEach((v: string) => {
+        const key = String(v).trim().toLowerCase();
+        if (key && !out.has(key)) out.set(key, { v, hint: f.sl ? f.sl(r) : undefined });
+      })
+    )
+  );
+  if (f.logoFrom) {
+    const [c, n, pf] = f.logoFrom;
+    list(c).forEach((r: any) => {
+      const s = out.get(String(r[n] || '').trim().toLowerCase());
+      if (s && r[pf]) s.img = r[pf];
+    });
+  }
+  return [...out.values()].sort((a, b) => a.v.localeCompare(b.v));
+}
+
+/** Dropdown under a text input: opens on focus, filters as you type, arrow keys + Enter or click to pick. */
+function useDropdown(items: Sug[], q: string, onPick: (v: string) => void) {
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const needle = q.trim().toLowerCase();
+  const shown = items.filter((s) => !needle || s.v.toLowerCase().includes(needle)).slice(0, 300);
+  const pick = (v: string) => { onPick(v); setOpen(false); setHi(0); };
+  const inputProps = {
+    onFocus: () => setOpen(true),
+    onClick: () => setOpen(true),
+    onBlur: () => setOpen(false),
+    role: 'combobox',
+    'aria-expanded': open && shown.length > 0,
+    'aria-autocomplete': 'list' as const,
+  };
+  /** returns true when the key was used by the dropdown */
+  const onKey = (e: React.KeyboardEvent) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      setOpen(true);
+      setHi((h) => Math.max(0, Math.min(shown.length - 1, h + (e.key === 'ArrowDown' ? 1 : -1))));
+      return true;
+    }
+    if (e.key === 'Enter' && open && shown[hi] && needle) { e.preventDefault(); pick(shown[hi].v); return true; }
+    if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); return true; }
+    return false;
+  };
+  const menu =
+    open && shown.length ? (
+      <ul className="sug-list" role="listbox">
+        {shown.map((s, i) => (
+          <li
+            key={s.v}
+            role="option"
+            aria-selected={i === hi}
+            className={i === hi ? 'on' : ''}
+            onMouseEnter={() => setHi(i)}
+            // mousedown, not click: keeps focus in the input so onBlur doesn't close the list first
+            onMouseDown={(e) => { e.preventDefault(); pick(s.v); }}
+          >
+            {s.img ? <AttImg att={s.img} alt="" className="logo" /> : null}
+            <span>{s.v}</span>
+            {s.hint ? <small className="mu">{s.hint}</small> : null}
+          </li>
+        ))}
+      </ul>
+    ) : null;
+  return { inputProps, onKey, menu, setHi };
+}
+
+/** Set an input's value as if the user typed it, so React state and the form's onChange both see the change. */
+export const setFieldValue = (el: HTMLInputElement, v: string) => {
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v);
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+};
+
+// a pasted Google Maps link opens as it is, and its map preview uses the pinned spot
+const gmapsLink = (q: string) => (isMapsLink(q) ? q.trim() : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`);
+const gmapsEmbed = (q: string) => {
+  if (isMapsLink(q)) { const p = parseMapsLink(q); q = p.lat !== undefined ? `${p.lat},${p.lon}` : p.name || ''; if (!q) return ''; }
+  return `https://maps.google.com/maps?q=${encodeURIComponent(q)}&z=15&output=embed`;
+};
+
+/** Address suggestions from Google Places (needs your API key, Settings › Google Maps). Throws Google's message on failure. */
+async function googlePlaces(q: string, key: string): Promise<string[]> {
+  const r = await fetch('https://places.googleapis.com/v1/places:autocomplete', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key },
+    body: JSON.stringify({ input: q, languageCode: 'en' }),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(j?.error?.message || `Google Places error ${r.status}`);
+  return (j.suggestions || []).map((s: any) => s.placePrediction?.text?.text).filter(Boolean);
+}
+
+/** Address suggestions from OpenStreetMap (free, no key). */
+async function osmPlaces(q: string): Promise<string[]> {
+  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=en&q=${encodeURIComponent(q)}`);
+  return r.ok ? ((await r.json()) as any[]).map((x) => String(x.display_name)) : [];
+}
+
+/**
+ * Address box: suggestions while typing — from Google Places when there's a Google Maps API key (Settings or built in), else from
+ * OpenStreetMap — with "Open in Google Maps" and a Google map preview of whatever's typed.
+ */
+function AddressInput({ f, initial }: { f: Field; initial: string }) {
+  const { S } = useStore();
+  // a key typed in Settings, else the app's built-in one (.env.local)
+  const key = String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim();
+  const [src, setSrc] = useState('');
+  const [v, setV] = useState(initial);
+  const [hits, setHits] = useState<string[]>([]);
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [map, setMap] = useState(false);
+  const [hi, setHi] = useState(-1);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const ref = useRef<HTMLInputElement>(null);
+  const search = (q: string) => {
+    clearTimeout(timer.current);
+    // a pasted Google Maps link is used as it is, nothing to suggest
+    if (q.trim().length < 4 || isMapsLink(q)) { setHits([]); return; }
+    // wait for a pause in typing (fewer paid Google calls; OpenStreetMap asks for no more than one search a second)
+    timer.current = setTimeout(async () => {
+      setBusy(true);
+      let list: string[] = [], from = '';
+      if (key) {
+        try { list = await googlePlaces(q.trim(), key); from = 'Google'; }
+        catch (e: any) { from = `OpenStreetMap — Google said: ${e.message}`; }
+      }
+      if (!from || from.startsWith('OpenStreetMap')) {
+        try { list = await osmPlaces(q.trim()); from = from || 'OpenStreetMap'; } catch { list = []; }
+      }
+      setHits([...new Set(list)]); setSrc(from);
+      setOpen(true); setHi(-1);
+      setBusy(false);
+    }, key ? 400 : 700);
+  };
+  const pick = (a: string) => { if (ref.current) setFieldValue(ref.current, a); setV(a); setOpen(false); setHits([]); };
+  return (
+    <span className="addr">
+      <span style={{ position: 'relative', display: 'block' }}>
+        <input
+          ref={ref}
+          name={f.n}
+          value={v}
+          placeholder={f.ph}
+          autoComplete="off"
+          onChange={(e) => { setV(e.target.value); search(e.target.value); }}
+          onFocus={() => hits.length && setOpen(true)}
+          onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onKeyDown={(e) => {
+            // Enter never saves the form from here: it picks the highlighted (or first) suggestion, if any
+            if (e.key === 'Enter') { e.preventDefault(); if (open && hits.length) pick(hits[Math.max(hi, 0)]); return; }
+            if (!open || !hits.length) return;
+            if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(h + 1, hits.length - 1)); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+            else if (e.key === 'Escape') { e.preventDefault(); setOpen(false); }
+          }}
+        />
+        {open && hits.length ? (
+          <span className="nsearch-list" role="listbox" style={{ display: 'block' }}>
+            {hits.map((a, i) => (
+              <button type="button" key={a} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); pick(a); }}>📍 {a}</button>
+            ))}
+          </span>
+        ) : null}
+      </span>
+      <span className="addr-act">
+        {busy ? <small className="mu">Searching…</small> : src ? <small className="mu" title={src}>Suggestions: {src.length > 60 ? src.slice(0, 60) + '…' : src}</small> : null}
+        {v.trim() ? <a href={gmapsLink(v)} target="_blank" rel="noopener noreferrer">🗺️ Open in Google Maps</a> : null}
+        {v.trim() ? <button type="button" className="lk" onClick={() => setMap(!map)}>{map ? 'Hide map' : 'Show map'}</button> : null}
+      </span>
+      {map && v.trim() && gmapsEmbed(v) ? <iframe className="addr-map" title="Map preview" src={gmapsEmbed(v)} loading="lazy" referrerPolicy="no-referrer-when-downgrade" /> : null}
+    </span>
+  );
+}
+
+/** Text input with suggestions; picking one fires a normal input event so the form's onChange sees it. */
+export function Combo({ f: field, k, initial }: { f: Field; k: string; initial: string }) {
+  const ref = useRef<HTMLInputElement>(null);
+  // with `oBy`, follow another field in the same form (e.g. the state) and suggest what it maps to (its cities)
+  const [dep, setDep] = useState('');
+  useEffect(() => {
+    const form = ref.current?.form;
+    if (!form || !field.oBy) return;
+    const name = field.oBy[0];
+    const read = () => setDep(String((form.elements.namedItem(name) as HTMLInputElement | null)?.value || '').trim());
+    read();
+    const on = (e: Event) => (e.target as HTMLInputElement).name === name && read();
+    form.addEventListener('input', on);
+    form.addEventListener('change', on);
+    return () => { form.removeEventListener('input', on); form.removeEventListener('change', on); };
+  }, [field.oBy]);
+  const depKey = field.oBy && Object.keys(field.oBy[1]).find((x) => x.toLowerCase() === dep.toLowerCase());
+  const f = field.oBy ? { ...field, o: depKey ? field.oBy[1][depKey] : [], ph: depKey ? `Cities in ${depKey}` : field.ph } : field;
+  const items = useSuggestions(f, k);
+  const [q, setQ] = useState(initial);
+  const dd = useDropdown(items, q, (v) => setFieldValue(ref.current!, v));
+  return (
+    <div className="sug">
+      <input
+        ref={ref}
+        name={f.n}
+        value={q}
+        placeholder={f.ph}
+        autoComplete="off"
+        required={!f.opt}
+        {...dd.inputProps}
+        onChange={(e) => { setQ(e.target.value); dd.setHi(0); }}
+        onKeyDown={(e) => dd.onKey(e)}
+      />
+      {dd.menu}
+    </div>
+  );
+}
+
+/** Searchable multi-pick: pick suggestions or type new values; each value becomes a removable chip. */
+function Chips({ f, k, initial }: { f: Field; k: string; initial: string[] }) {
+  const [vals, setVals] = useState<string[]>(initial);
+  const [q, setQ] = useState('');
+  const items = useSuggestions(f, k).filter((s) => !vals.some((x) => x.toLowerCase() === s.v.toLowerCase()));
+  const addVal = (v: string) => {
+    v = v.trim();
+    if (v && !vals.some((x) => x.toLowerCase() === v.toLowerCase())) setVals([...vals, v]);
+    setQ('');
+  };
+  const dd = useDropdown(items, q, addVal);
+  return (
+    <div className="chips sug">
+      {vals.map((v) => (
+        <span key={v} className="tag">
+          {v}
+          <button type="button" aria-label={`Remove ${v}`} onClick={() => setVals(vals.filter((x) => x !== v))}>×</button>
+          <input type="hidden" name={f.n} value={v} />
+        </span>
+      ))}
+      <input
+        value={q}
+        placeholder={f.ph}
+        autoComplete="off"
+        {...dd.inputProps}
+        onChange={(e) => { setQ(e.target.value); dd.setHi(0); }}
+        onKeyDown={(e) => {
+          if (dd.onKey(e)) return;
+          if (e.key === 'Enter' || e.key === ',') { e.preventDefault(); addVal(q); }
+          else if (e.key === 'Backspace' && !q && vals.length) setVals(vals.slice(0, -1));
+        }}
+        onBlur={(e) => { dd.inputProps.onBlur(); addVal(q); }}
+      />
+      {dd.menu}
+    </div>
+  );
+}
+
+/** A row's own copy of another row's stored photo / file under `id` (links are shared as they are); drops the `old` copy it replaces. */
+export async function copyAtt(att: any, id: string, old?: any) {
+  if (old && !old.url && old.id !== id) attDB.remove(old.id).catch(() => {});
+  if (!att) { if (old && !old.url && old.id === id) attDB.remove(id).catch(() => {}); return null; }
+  if (att.url) return { ...att };
+  const a = await attDB.get(att.id).catch(() => null);
+  if (!a) return null;
+  await attDB.put({ ...a, id });
+  return { ...att, id };
+}
+
+/** Shows a photo attachment: a linked one straight from its URL, an uploaded one from the attachment store. */
+export function AttImg({ att, alt, className }: { att: any; alt: string; className?: string }) {
+  const [src, setSrc] = useState(att.url || '');
+  const [bad, setBad] = useState(false);
+  useEffect(() => {
+    setBad(false);
+    if (att.url) { setSrc(att.url); return; }
+    let on = true;
+    attDB.get(att.id).then((a) => on && a && setSrc(a.data)).catch(() => {});
+    return () => { on = false; };
+  }, [att.id, att.url]);
+  if (bad) return <div className={className} title="Couldn’t load this photo link">🖼️</div>;
+  return src ? <img src={src} alt={alt} className={className} referrerPolicy="no-referrer" onError={() => setBad(true)} /> : <div className={className} />;
+}
+
+/** File + link inputs for a 'file' field; photo fields preview the chosen file or link as you add it. */
+export function FilePick({ f, current }: { f: Field; current?: any }) {
+  const [prev, setPrev] = useState('');
+  const [rm, setRm] = useState(false);
+  useEffect(() => () => { if (prev.startsWith('blob:')) URL.revokeObjectURL(prev); }, [prev]);
+  return (
+    <>
+      <input
+        name={f.n}
+        type="file"
+        accept={f.img ? 'image/*' : 'image/*,application/pdf'}
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          setPrev(file && file.type.startsWith('image/') ? URL.createObjectURL(file) : '');
+        }}
+      />
+      <input
+        name={`${f.n}__url`}
+        type="url"
+        inputMode="url"
+        defaultValue={current?.url || ''}
+        placeholder={f.img ? '…or paste a photo link · Ctrl+V a copied photo' : '…or paste a photo / PDF link · Ctrl+V a copied photo'}
+        style={{ fontSize: 12, padding: '5px 8px' }}
+        onChange={(e) => setPrev(isUrl(e.target.value) ? e.target.value.trim() : '')}
+      />
+      {f.img && !rm && (prev || current) ? (
+        prev ? <img className="fprev" src={prev} alt="Preview" referrerPolicy="no-referrer" /> : <AttImg att={current} alt="Current" className="fprev" />
+      ) : null}
+      {current ? (
+        <span className="ms" style={{ padding: 0, fontSize: 12 }}>
+          <span className="mu" title={current.name} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120 }}>Now: {current.name}</span>
+          <label><input type="checkbox" name={`${f.n}__rm`} onChange={(e) => setRm(e.target.checked)} /> Remove</label>
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<string, any>; cc?: string; k: string; current?: any }) {
+  const t = f.t || 'text';
+  const { list } = useStore();
+  if (t === 'ref') {
+    return (
+      <select name={f.n} defaultValue={defaults?.[f.n] ?? ''}>
+        <option value="">{f.none || '—'}</option>
+        {refExtras(f, list).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        {list(f.ref!).map((r: any) => <option key={r.id} value={String(r.id)}>{f.rl ? f.rl(r) : r.id}</option>)}
+      </select>
+    );
+  }
+  if (f.maps) return <AddressInput f={f} initial={String(defaults?.[f.n] ?? '')} />;
+  if (t === 'combo') return <Combo f={f} k={k} initial={String(defaults?.[f.n] ?? '')} />;
+  if (t === 'chips') return <Chips f={f} k={k} initial={[].concat(defaults?.[f.n] || [])} />;
+  if (t === 'tags') return <input name={f.n} defaultValue={[].concat(defaults?.[f.n] || []).join(', ')} placeholder={f.ph} autoComplete="off" />;
+  if (t === 'file') return <FilePick f={f} current={current} />;
+  if (t === 'multi') return <MultiCheck f={f} initial={([] as string[]).concat(defaults?.[f.n] || [])} />;
+  if (t === 'checkbox') {
+    return <input name={f.n} type="checkbox" defaultChecked={!!defaults?.[f.n]} />;
+  }
+  if (t === 'phone') {
+    return (
+      <div style={{ display: 'flex', gap: 4 }}>
+        <select name="cc" defaultValue={defaults?.cc || cc || '+91'} style={{ width: 'auto', flex: 'none' }}>
+          {COUNTRY_CODES.map(([code, flag]) => (
+            <option key={code} value={code}>{flag} {code}</option>
+          ))}
+        </select>
+        <input name={f.n} type="tel" placeholder="Number" defaultValue={defaults?.[f.n] ?? ''} style={{ minWidth: 0, flex: 1 }} />
+      </div>
+    );
+  }
+  if (t === 'select') {
+    const opts = f.opts ? f.opts(list) : f.o!;
+    const cur = defaults?.[f.n];
+    // keep a saved value that isn't in the list (e.g. typed before this became a dropdown) so editing doesn't lose it
+    const ic = (v: string) => { const i = f.vic?.(list, v); return i ? i + ' ' : ''; };
+    const known = !cur || opts.some((o: any) => (typeof o === 'string' ? o === cur : o.g === cur || o.o.some((x: string) => `${o.g} › ${x}` === cur)));
+    return (
+      <select name={f.n} defaultValue={cur ?? (f.none ? '' : undefined)}>
+        {f.none ? <option value="">{f.none}</option> : null}
+        {known ? null : <option value={cur}>{cur}</option>}
+        {opts.map((o: any) =>
+          typeof o === 'string' ? (
+            <option key={o} value={o}>{ic(o)}{o}</option>
+          ) : (
+            <optgroup key={o.g} label={ic(o.g) + o.g}>
+              {o.self ? <option value={o.g}>{ic(o.g)}{o.g} — main category</option> : null}
+              {o.o.map((x: string) => (
+                <option key={x} value={`${o.g} › ${x}`}>{x}</option>
+              ))}
+            </optgroup>
+          )
+        )}
+      </select>
+    );
+  }
+  const def = defaults?.[f.n] ?? (t === 'date' && !f.blank && f.n !== 'dob' ? today() : f.now ? new Date().toTimeString().slice(0, 5) : '');
+  // editing a row saved as "not sure" opens with the box ticked
+  if (f.unsure) return <UnsureInput f={f} t={t} def={String(def)} startUnsure={!!defaults && f.n in defaults && defaults[f.n] === ''} />;
+  if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" />;
+  return (
+    <input
+      name={f.n}
+      type={t}
+      defaultValue={def}
+      required={isRequired(f)}
+      step={t === 'number' ? 'any' : undefined}
+      min={t === 'number' ? 0 : undefined}
+      pattern={f.p}
+      title={f.ph}
+      placeholder={f.ph}
+      style={f.up ? { textTransform: 'uppercase' } : undefined}
+    />
+  );
+}
+
+/** A 'ref' field's extra choices besides its referenced rows: fixed (e.g. Cash) or read from the store (e.g. businesses). */
+export const refExtras = (f: Field, list: (k: string) => any[]): [string, string][] =>
+  typeof f.refExtra === 'function' ? f.refExtra(list) : f.refExtra || [];
+
+/** A row's value for a field: stored, or worked out from the row for derived fields (e.g. time of day). */
+export const fieldVal = (f: Field, r: any) => (f.derive ? f.derive(r) : r[f.n]);
+
+function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
+  const { list } = useStore();
+  const v = fieldVal(f, r);
+  if (f.t === 'ref') {
+    const extra = refExtras(f, list).find(([e]) => e === String(v));
+    if (extra) return <>{extra[1]}</>;
+    const x = v ? list(f.ref!).find((y: any) => String(y.id) === String(v)) : null;
+    if (!x) return <>—</>;
+    const pic = f.rimg && x[f.rimg];
+    return <span className="withpic">{pic ? <AttImg att={pic} alt="" className="logo" /> : null}{f.rl ? f.rl(x) : x.id}</span>;
+  }
+  if (f.t === 'combo' && f.logoFrom && v) {
+    const [c, n, pf] = f.logoFrom;
+    const pic = list(c).find((x: any) => String(x[n] || '').trim().toLowerCase() === String(v).trim().toLowerCase())?.[pf];
+    if (pic) return <span className="withpic"><AttImg att={pic} alt="" className="logo" />{v}</span>;
+  }
+  if (f.maps && v) return <span>{v} <a href={gmapsLink(String(v))} target="_blank" rel="noopener noreferrer" title="Open in Google Maps" style={{ whiteSpace: 'nowrap' }}>🗺️ Map</a></span>;
+  if (f.link && v) return <LinkOut url={f.link.tpl.replace('{v}', encodeURIComponent(v))}>@{v}</LinkOut>;
+  if (f.t === 'tags') return <>{[].concat(v || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}</>;
+  if (f.t === 'chips') return <>{[].concat(v || []).map((t: string) => <span key={t} className="tag">{t}</span>)}</>;
+  if (f.t === 'file' && f.img && !v && f.fallbackIc) return <span className="logo-ic" aria-hidden="true">{f.fallbackIc(list, r)}</span>;
+  if (f.t === 'file' && f.img && v) return <span className="linkout"><button className="lk" title={v.url || v.name} onClick={() => openAtt(v)}><AttImg att={v} alt={f.l} className="logo" /></button>{v.url ? <CopyBtn text={v.url} /> : null}</span>;
+  if (f.t === 'file') return v ? <AttActions att={v} /> : <>—</>;
+  if (f.fmt) return <>{f.fmt(v)}</>;
+  if (f.vic && v) { const i = f.vic(list, v); if (i) return <>{i} {v}</>; }
+  if (f.m) return <>{money(v)}</>;
+  if (f.t === 'checkbox' && f.mini && onSet) return <label className="mini-tick"><input type="checkbox" checked={!!v} onChange={(e) => onSet(e.target.checked)} />{f.ic} {f.l}</label>;
+  if (f.t === 'checkbox' && f.yn && onSet) return <YNToggle on={!!v} labels={f.yn} onChange={onSet} />;
+  if (f.t === 'select' && f.inline && onSet)
+    return (
+      <select className={'isel s-' + String(v || '').toLowerCase().replace(/\s+/g, '-')} value={v || ''} onChange={(e) => onSet(e.target.value)} aria-label={f.l}>
+        {(f.o || []).map((o: string) => <option key={o}>{o}</option>)}
+      </select>
+    );
+  if (f.t === 'checkbox') return <>{f.yn ? f.yn[v ? 0 : 1] : v ? '✅' : '—'}</>;
+  if (f.t === 'date' && v) return <span style={{ whiteSpace: 'nowrap' }}>{fmtDate(v)}</span>;
+  if (f.t === 'time' && v) return <span style={{ whiteSpace: 'nowrap' }}>{fmtTime(v)}</span>;
+  if (f.t === 'multi') return <>{[].concat(v || []).join(', ')}</>;
+  if (f.t === 'phone') return <>{((r.cc || '') + ' ' + (v || '')).trim()}</>;
+  if (f.mask) return <MaskCell value={String(v ?? '')} hidden={f.mask === 2 ? '••••••••' : maskLast4(v)} />;
+  // any link (website fields, links typed into text fields) opens in a new tab and can be copied
+  if ((f.t === 'url' || typeof v === 'string') && v && isUrl(String(v))) return <LinkOut url={String(v).trim()} />;
+  return <>{v ?? ''}</>;
+}
+
+// what one row is called, for "+ Add …" and the delete confirmation on lists that don't pass `confirmDelete`
+const NOUNS: Record<string, string> = {
+  frl: 'client', ht: 'height', wt: 'weight', inc: 'income', debt: 'debt', inv: 'investment', meal: 'meal', wp: 'workout', wl: 'workout', chk: 'checkup', wk: 'job',
+  prj: 'project', tl: 'time log', mt: 'meeting', sk: 'skill', todo: 'task', ev: 'event', pw: 'login', shop: 'item', hab: 'habit', mus: 'song', sav: 'savings goal', biz: 'business', crs: 'course', video: 'video', nm: 'person', word: 'word', cdoc: 'document',
+  idea: 'idea', fb: 'feature request', bug: 'bug report',
+};
+
+// lists that open in the List view until another view is picked
+const LIST_FIRST = ['word', 'sch', 'schi'];
+// lists that open as cards (photos / covers / posters) unless you've picked the table
+const GALLERY_FIRST = ['ven', 'biz', 'bk', 'mv', 'dcm', 'mus', 'nm', 'plc', 'sw', 'crs', 'video'];
+
+/* ---------- Sorting ---------- */
+
+const SORTS: [string, string][] = [
+  ['default', 'Default order'],
+  ['az', 'Name A → Z'],
+  ['za', 'Name Z → A'],
+  ['amt-high', 'Amount: high → low'],
+  ['amt-low', 'Amount: low → high'],
+  ['created-new', 'Newest created'],
+  ['created-old', 'Oldest created'],
+  ['edited-new', 'Recently edited'],
+  ['edited-old', 'Least recently edited'],
+];
+// rows made before creation stamps existed use their id, which is the time they were added
+const createdAt = (r: any) => (r.created ? Date.parse(r.created) : +r.id || 0);
+const editedAt = (r: any) => (r.edited ? Date.parse(r.edited) : createdAt(r));
+/** When a row was added: its `created` stamp, or its id (rows are numbered by the time they were added); '' when unknown. */
+export const createdIso = (r: any) => r.created || (+r.id > 1e12 ? new Date(+r.id).toISOString() : '');
+/** Separate creation and edit timestamps under a gallery card. */
+export const Stamps = ({ r }: { r: any }) => {
+  const c = createdIso(r);
+  return c || r.edited ? (
+    <small className="mu stamps">
+      {c ? <time dateTime={c}>Created: {fmtStamp(c)}</time> : null}
+      {r.edited ? <time dateTime={r.edited}>Edited: {fmtStamp(r.edited)}</time> : null}
+    </small>
+  ) : null;
+};
+
+function sortRows(by: string, a: any, b: any, nameOf: (r: any) => any, amt: (r: any) => number) {
+  const name = (r: any) => String(nameOf(r) ?? '');
+  switch (by) {
+    case 'amt-high': return amt(b) - amt(a);
+    case 'amt-low': return amt(a) - amt(b);
+    case 'az': return name(a).localeCompare(name(b), undefined, { sensitivity: 'base', numeric: true });
+    case 'za': return name(b).localeCompare(name(a), undefined, { sensitivity: 'base', numeric: true });
+    case 'created-new': return createdAt(b) - createdAt(a);
+    case 'created-old': return createdAt(a) - createdAt(b);
+    case 'edited-new': return editedAt(b) - editedAt(a);
+    case 'edited-old': return editedAt(a) - editedAt(b);
+    default: return 0;
+  }
+}
+
+/* ---------- Filters ---------- */
+
+// field types that get their own dropdown in the filter bar
+const PICK_TYPES = ['select', 'ref', 'combo', 'multi', 'tags', 'chips', 'checkbox'];
+const SEARCH_SKIP = ['file', 'password', 'checkbox'];
+// the row's name field (e.g. an expense name searched from budgets) is left to the search box: names are mostly unique
+const pickFields = (fields: Field[]) => {
+  const title = fields.find((f) => !f.t || f.t === 'text' || f.t === 'combo');
+  // plain text fields too when they ask for a filter (e.g. a login's username)
+  return fields.filter((f) => f !== title && (PICK_TYPES.includes(f.t || 'text') || f.ranges || (f.filter && f.t !== 'password')));
+};
+// the main date of a row (expenses, income, events…), not birthdays and other optional dates
+const mainDate = (fields: Field[]) => fields.find((f) => f.t === 'date' && !f.blank);
+
+/** Values a row has for a field; "Diet › Grocery" also counts as "Diet" so picking a main category matches its subs. */
+const valuesOf = (f: Field, r: any): string[] => {
+  const v = fieldVal(f, r);
+  if (f.t === 'checkbox') return [v ? 'Yes' : 'No'];
+  if (v === undefined || v === null || v === '') return [];
+  // a number filtered by ranges (e.g. length) counts as the range it falls in
+  if (f.ranges) { const r = f.ranges.find(([, lo, hi]) => +v >= lo && +v < hi); return r ? [r[0]] : []; }
+  if (Array.isArray(v)) return v.map(String);
+  const s = String(v);
+  return s.includes(' › ') ? [s, s.split(' › ')[0]] : [s];
+};
+
+/** A field's value as plain text / number for a spreadsheet: picked rows by their name, ticks as Yes / No, lists joined. */
+const exportCell = (f: Field, r: any, list: (k: string) => any[]): string | number => {
+  const v = fieldVal(f, r);
+  if (f.t === 'checkbox') return f.yn ? f.yn[v ? 0 : 1] : v ? 'Yes' : 'No';
+  if (v === undefined || v === null || v === '') return '';
+  if (f.t === 'ref') {
+    const e = refExtras(f, list).find(([x]) => x === String(v));
+    if (e) return e[1];
+    const x = list(f.ref!).find((y: any) => String(y.id) === String(v));
+    return x ? (f.rl ? f.rl(x) : String(x.id)) : '';
+  }
+  if (f.t === 'number') return +v || 0;
+  if (Array.isArray(v)) return v.join(', ');
+  return String(v);
+};
+
+function applyFilters(fields: Field[], rows: any[], flt: Record<string, string>, list: (k: string) => any[], done: boolean) {
+  const q = (flt.__q || '').trim().toLowerCase();
+  const d = mainDate(fields);
+  return rows.filter((r) => {
+    for (const f of pickFields(fields)) if (flt[f.n] && !valuesOf(f, r).includes(flt[f.n])) return false;
+    if (d && flt.__from && String(r[d.n] || '') < flt.__from) return false;
+    if (d && flt.__to && String(r[d.n] || '') > flt.__to) return false;
+    if (done && flt.__done) if ((flt.__done === 'done') !== !!r.done) return false;
+    if (q) {
+      const hay = fields
+        .filter((f) => !SEARCH_SKIP.includes(f.t || 'text') && !f.mask)
+        .map((f) => {
+          if (f.t === 'ref') { const e = refExtras(f, list).find(([v]) => v === String(r[f.n])); if (e) return e[1]; const x = list(f.ref!).find((y: any) => String(y.id) === String(r[f.n])); return x && f.rl ? f.rl(x) : ''; }
+          return [].concat(fieldVal(f, r) ?? '').join(' ');
+        })
+        .join(' ')
+        .toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+}
+
+/** Search box, one dropdown per field with choices, a date range and open/done, built from the list's own fields. */
+function FilterBar({ fields, rows, flt, setFlt, shown, done, total }: { fields: Field[]; rows: any[]; flt: Record<string, string>; setFlt: (f: Record<string, string>) => void; shown: number; done: boolean; total?: ReactNode }) {
+  const { list } = useStore();
+  const set = (key: string, v: string) => setFlt({ ...flt, [key]: v });
+  const d = mainDate(fields);
+  const active = Object.values(flt).some(Boolean);
+  const picks = pickFields(fields)
+    .map((f) => {
+      // a checkbox always offers both choices, even while every row is ticked (or none is)
+      const vals = f.t === 'checkbox' ? ['Yes', 'No']
+        : f.ranges ? f.ranges.map(([l]) => l)
+        // a dropdown that's always shown also lists a select's own choices, in their order
+        : [...new Set([...(f.filter && f.t === 'select' && f.o ? (f.o as string[]) : []), ...rows.flatMap((r) => valuesOf(f, r))])];
+      const label = (v: string) => {
+        if (f.t === 'checkbox') return f.yn ? f.yn[v === 'Yes' ? 0 : 1] : v;
+        if (f.vic) { const i = f.vic(list, v); return i ? `${i} ${v}` : v; }
+        if (f.t !== 'ref') return v;
+        const extra = refExtras(f, list).find(([e]) => e === v);
+        if (extra) return extra[1];
+        const x = list(f.ref!).find((y: any) => String(y.id) === v);
+        return x ? (f.rl ? f.rl(x) : v) : v;
+      };
+      const opts = vals.map((v) => [v, label(v)]);
+      if (f.t !== 'checkbox' && !f.ranges && !(f.filter && f.t === 'select')) opts.sort((a, b) => a[1].localeCompare(b[1]));
+      return { f, opts };
+    })
+    // a dropdown only helps when rows differ on that field (keep it if it's in use)
+    .filter(({ f, opts }) => opts.length > 1 || flt[f.n] || f.t === 'checkbox' || (f.filter && opts.length > 0));
+  return (
+    <div className="fbar" role="search">
+      <input type="search" placeholder={`🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => set('__q', e.target.value)} aria-label="Search" />
+      {picks.map(({ f, opts }) => (
+        <select key={f.n} value={flt[f.n] || ''} onChange={(e) => set(f.n, e.target.value)} aria-label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : ''}>
+          <option value="">{f.ic ? f.ic + ' ' : ''}{f.l}: All</option>
+          {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+        </select>
+      ))}
+      {done ? (
+        <select value={flt.__done || ''} onChange={(e) => set('__done', e.target.value)} aria-label="Filter by done" className={flt.__done ? 'set' : ''}>
+          <option value="">☑️ Status: All</option>
+          <option value="open">Open</option>
+          <option value="done">Done</option>
+        </select>
+      ) : null}
+      {d ? (
+        <span className="fdate">
+          <input type="date" value={flt.__from || ''} onChange={(e) => set('__from', e.target.value)} aria-label={`${d.l} from`} title={`${d.l} from`} />
+          <span className="mu">to</span>
+          <input type="date" value={flt.__to || ''} onChange={(e) => set('__to', e.target.value)} aria-label={`${d.l} to`} title={`${d.l} to`} />
+        </span>
+      ) : null}
+      <button type="button" className="fclear" onClick={() => setFlt({})} disabled={!active} title="Clear search and all filters">✕ {t('Clear filters')}</button>
+      <span className="mu fcount">{active ? `Showing ${shown} of ${rows.length}` : `${rows.length} ${t('items')}`}{total ? <> · {total}</> : null}</span>
+    </div>
+  );
+}
+
+export function Crud({
+  k,
+  empty = 'Nothing here yet.',
+  defaults,
+  beforeToggle,
+  onAdded,
+  onChange,
+  editable,
+  prepEdit,
+  confirmDelete,
+  card,
+  hideSorts,
+  addLabel,
+  duplicable,
+  photoInTitle,
+  controller,
+  sortFields,
+  hideCols,
+  onEdited,
+  onDeleted,
+  onOpen,
+  note,
+  onFormReset,
+  filter,
+  extra,
+  fieldTotals,
+  lineDone,
+  exportable,
+  nowLine,
+  reorderable,
+  parentField,
+  childLabel,
+  tableHide,
+}: {
+  k: string;
+  empty?: string;
+  defaults?: Record<string, string>;
+  /** called with the row and its new done state, may return extra fields to store */
+  beforeToggle?: (row: any, done: boolean) => any;
+  onAdded?: (row: any) => void;
+  /** called when any field in the add form changes */
+  onChange?: (form: HTMLFormElement, name: string) => void;
+  /** rows get an edit button; saving an edit stamps the row with `edited` */
+  editable?: boolean;
+  /** adjust a row before it is loaded into the edit form */
+  prepEdit?: (row: any) => any;
+  /** ask "Are you sure?" before deleting; the text names the kind of item, e.g. "expense" */
+  confirmDelete?: string;
+  /** show rows as cards (built by this function) instead of a table */
+  card?: (row: any) => ReactNode;
+  hideSorts?: string[]; // sort options this list leaves out, e.g. ['za']
+  addLabel?: string; // text of the add button and pop-up title, instead of "Add <noun>"
+  duplicable?: boolean; // a ⧉ button that copies a row and opens the copy for editing
+  photoInTitle?: boolean; // table: the photo as a thumbnail left of the name, not its own column
+  hideCols?: string[]; // fields this view leaves off its table and cards (e.g. weekly days on a daily tab)
+  sortFields?: string[]; // extra "By <field>" sort options, e.g. ['pay', 'type']
+  /** hands the page this list's edit / delete actions, so its own views (e.g. the habit tracker) can use them */
+  controller?: (api: { edit: (row: any) => void; remove: (row: any) => void }) => void;
+  /** called after an edit is saved, with the row before and after */
+  onEdited?: (before: any, after: any) => void;
+  onDeleted?: (row: any) => void;
+  onOpen?: (row: any) => void; // clicking a card (not its buttons) opens the row, e.g. a contact's ledger
+  /** shown just above the form fields */
+  note?: ReactNode;
+  /** called whenever the form goes back to a blank "add" form (after add, save or cancel) */
+  onFormReset?: () => void;
+  /** only list rows that pass this test */
+  filter?: (row: any) => boolean;
+  /** totals shown beneath selected field headers in the table view */
+  fieldTotals?: Record<string, (rows: any[]) => ReactNode>;
+  /** computed columns shown after the fields (table and gallery), e.g. a linked budget */
+  /** adds a one-line-per-row "List" view; rows where `get` is true are struck through (e.g. a Completed task) */
+  /** an Export menu: Excel, CSV and Google Sheets, with this sheet name */
+  exportable?: string;
+  /** a time field (e.g. 'from'): a "Now" line between the rows before and after the current time, while sorted by time */
+  nowLine?: string;
+  /** rows can be dragged into your own order (saved as `ord`), used while sorted by Default order */
+  reorderable?: boolean;
+  /** a field holding the id of another row of this list: rows show indented under that parent (sub-tasks, sub-habits) */
+  parentField?: string;
+  /** what a child is called on the add button, e.g. "sub-task" */
+  childLabel?: string;
+  /** columns left out of the table view only (still in the form, filters, list and gallery) */
+  tableHide?: string[];
+  lineDone?: { get: (row: any) => boolean }; // rows struck through in the List view (default: ticked rows of lists with a done box)
+  extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
+}) {
+  const { add, del, patch, list } = useStore();
+  const [err, setErr] = useState('');
+  const [edit, setEdit] = useState<any>(null);
+  const c = C[k];
+  const [pendingDel, setPendingDel] = useState<any>(null);
+  const [formN, setFormN] = useState(0);
+  // new entries are added in a pop-up opened by the "+ Add" button, like edits
+  const [adding, setAdding] = useState(false);
+  const closeEdit = () => { setEdit(null); setAdding(false); setAddDefs(null); setErr(''); setAskExit(false); onFormReset?.(); };
+  // extra starting values for the add form, e.g. the parent when adding a sub-task
+  const [addDefs, setAddDefs] = useState<Record<string, string> | null>(null);
+  // leaving the add / edit pop-up without saving (Cancel, Escape, clicking outside) always asks first
+  const [askExit, setAskExit] = useState(false);
+  const requestClose = () => setAskExit(true);
+  const noun = confirmDelete || NOUNS[k] || 'entry';
+  useEffect(() => {
+    if (!pendingDel && !edit && !adding) return;
+    // Escape acts on the top-most pop-up: the exit question, then the delete confirmation, then the edit pop-up
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (askExit) setAskExit(false);
+      else if (pendingDel) setPendingDel(null);
+      else requestClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
+  const remove = (r: any) => {
+    if (edit?.id === r.id) setEdit(null);
+    // a deleted row's children move up to its own parent (or the top level)
+    if (parentField) list(k).filter((x: any) => String(x[parentField] ?? '') === String(r.id)).forEach((x: any) => patch(k, x.id, { [parentField]: r[parentField] || '' }));
+    c.f.forEach((f) => f.t === 'file' && r[f.n] && !r[f.n].url && attDB.remove(r[f.n].id).catch(() => {}));
+    del(k, r.id);
+    onDeleted?.(r);
+  };
+  // the field that names a row in titles and confirmations; never a masked one (card / ID numbers must stay hidden)
+  const nameF = c.f.find((f) => (!f.t || f.t === 'text' || f.t === 'combo') && !f.mask && f.n !== 'notes') || c.f.find((f) => f.t === 'select');
+  const nameOf = (r: any) => (nameF ? r[nameF.n] : undefined);
+  const quoted = (r: any) => (nameOf(r) ? `“${nameOf(r)}”` : `this ${noun}`);
+  // extra columns that go right after a field (`after`), or at the end (undefined); one whose field is hidden goes at the end
+  const shownCols = new Set(c.f.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n)).map((f) => f.n));
+  const extrasAfter = (n: string | undefined) => (extra || []).filter((x) => (n === undefined ? !x.after || !shownCols.has(x.after) : x.after === n));
+  const extraTh = (x: NonNullable<typeof extra>[number]) => <th key={x.l}>{x.l}{x.total ? <div className="thtot">{x.total(rows)}</div> : null}</th>;
+  /** A copy of a row (with its own copies of any stored photos / files), opened straight away for editing. */
+  const duplicate = async (r: any) => {
+    const id = Date.now();
+    const copy: any = { ...r, id, created: new Date().toISOString() };
+    delete copy.edited;
+    if (nameF && typeof r[nameF.n] === 'string' && r[nameF.n]) copy[nameF.n] = `${r[nameF.n]} (copy)`;
+    for (const f of c.f) {
+      const a = r[f.n];
+      if (f.t !== 'file' || !a || a.url) continue;
+      const stored = await attDB.get(a.id).catch(() => null);
+      if (!stored) { copy[f.n] = null; continue; }
+      const nid = `${k}-${id}-${f.n}`;
+      await attDB.put({ ...stored, id: nid });
+      copy[f.n] = { ...a, id: nid };
+    }
+    add(k, copy);
+    onAdded?.(copy);
+    startEdit(copy);
+  };
+  const startEdit = (r: any) => {
+    setErr('');
+    setEdit(prepEdit ? prepEdit(r) : r);
+  };
+  // delete asks first, through the list's own confirmation
+  controller?.({ edit: startEdit, remove: (r: any) => setPendingDel(r) });
+  const base = list(k).filter(filter || (() => true));
+  // table or gallery, remembered per list in this browser; lists with their own cards start as a gallery
+  const viewKey = `lifemgr-view-${k}`;
+  const [view, setViewState] = useState<'table' | 'gallery' | 'list'>(LIST_FIRST.includes(k) ? 'list' : card || GALLERY_FIRST.includes(k) ? 'gallery' : 'table');
+  useEffect(() => {
+    try { const v = localStorage.getItem(viewKey); if (v === 'table' || v === 'gallery' || v === 'list') setViewState(v); } catch {}
+  }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const setView = (v: 'table' | 'gallery' | 'list') => {
+    setViewState(v);
+    try { localStorage.setItem(viewKey, v); } catch {}
+  };
+  // lists with an amount (expenses, income, budgets…) can sort by it, and total it over the rows on screen, filters included
+  const moneyF = c.f.find((f) => f.mul) || c.f.find((f) => f.m && f.t === 'number');
+  // total = qty × price per piece (a blank qty counts as 1); with a price entered the total is worked out and locked,
+  // without one it is typed in as before
+  const autoCalc = (form: HTMLFormElement, name?: string) => {
+    const el = form.elements as any;
+    c.f.filter((f) => f.mul && (!name || f.mul.includes(name))).forEach((f) => {
+      const [q, p] = f.mul!.map((n) => el[n]?.value ?? '');
+      const t = el[f.n];
+      if (!t) return;
+      const locked = p !== '';
+      if (locked) t.value = String(Math.round((q === '' ? 1 : +q) * +p * 100) / 100);
+      t.readOnly = locked;
+      t.classList.toggle('calc', locked);
+      t.title = locked ? 'Worked out from Qty × Price per piece. Clear the price to type the total yourself.' : '';
+    });
+  };
+  // a linked row ('ref' with `pull`): picking it copies its times etc. in (`fill`), and shows its `lock` fields as fixed
+  const applyPull = (form: HTMLFormElement, name?: string) => {
+    const el = form.elements as any;
+    c.f.filter((f) => f.pull).forEach((f) => {
+      const src = list(f.ref!).find((r: any) => String(r.id) === el[f.n]?.value);
+      if (src && name === f.n) f.pull!.fill.forEach((n) => { if (el[n] && src[n] != null) el[n].value = src[n]; });
+      f.pull!.lock.forEach((n) => {
+        const wrap = form.querySelector(`[data-f="${n}"]`) as HTMLElement | null;
+        if (!wrap) return;
+        wrap.classList.toggle('pulled', !!src);
+        wrap.title = src ? `Comes from “${f.rl ? f.rl(src) : src.id}” — change it there, or unlink to set it here` : '';
+        if (src && el[n] instanceof HTMLSelectElement) el[n].value = src[n] ?? '';
+      });
+    });
+  };
+  // fields that only apply for some values of another field (e.g. "Starts on" isn't needed for a daily repeat)
+  const applyHideWhen = (form: HTMLFormElement) => {
+    c.f.filter((f) => f.hideWhen).forEach((f) => {
+      const [dep, vals] = f.hideWhen!;
+      const wrap = form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null;
+      const v = ((form.elements as any).namedItem(dep) as HTMLInputElement | null)?.value ?? '';
+      const hide = vals.includes(v);
+      if (!wrap) return;
+      wrap.hidden = hide;
+      if (hide) wrap.querySelectorAll('input, select, textarea').forEach((x: any) => { if (x.type !== 'checkbox' && x.value) x.value = ''; });
+    });
+  };
+  const sorts = [
+    ...SORTS.filter(([v]) => (moneyF || !v.startsWith('amt-')) && !hideSorts?.includes(v)),
+    // "By <field>" sorts this list asks for, e.g. payment method or type (A → Z, blanks last)
+    ...(sortFields || []).map((n) => { const f = c.f.find((x) => x.n === n); return [`f:${n}`, `By ${(f?.l || n).toLowerCase()}`] as [string, string]; }),
+  ];
+  // sort order, remembered per list like the view
+  const sortKey = `lifemgr-sort-${k}`;
+  const [sortBy, setSortState] = useState('default');
+  useEffect(() => {
+    try { const v = localStorage.getItem(sortKey); if (v && sorts.some(([s]) => s === v)) setSortState(v); } catch {}
+  }, [sortKey]);
+  const setSort = (v: string) => {
+    setSortState(v);
+    try { localStorage.setItem(sortKey, v); } catch {}
+  };
+  const titleF = nameF || c.f[0];
+  const photoF = c.f.find((f) => f.t === 'file' && f.img);
+  /** A yes-no switch or inline status changed from the list counts as an edit, so the list's onEdited hook (e.g. syncing linked rows) runs. */
+  const flip = (r: any, f: Field, v: any) => {
+    const after = { ...r, [f.n]: v, edited: new Date().toISOString() };
+    patch(k, r.id, after);
+    onEdited?.(r, after);
+  };
+  /** Gallery card for lists without their own: photo, title, then every filled-in field. */
+  const autoCard = (r: any) => (
+    <>
+      {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt={String(nameOf(r) ?? '')} className="cph" /> : <div className="cph">{photoF.fallbackIc?.(list, r) || photoF.ic || '🖼️'}</div>) : null}
+      <h4 style={{ paddingRight: 56 }}>
+        {c.done ? (
+          <input
+            type="checkbox"
+            style={{ width: 'auto', marginRight: 6, verticalAlign: 'middle' }}
+            checked={!!r.done}
+            aria-label="Done"
+            onChange={(e) => patch(k, r.id, { done: e.target.checked, ...(beforeToggle?.(r, e.target.checked) || {}) })}
+          />
+        ) : null}
+        {titleF?.ic ? titleF.ic + ' ' : ''}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}
+      </h4>
+      <dl className="kv">
+        {c.f
+          .filter((f) => f !== titleF && f !== photoF && f.n !== 'notes' && !f.noShow && !f.mini && !hideCols?.includes(f.n) && (f.yn || f.inline || fieldVal(f, r) !== undefined) && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
+          .map((f) => (
+            <Fragment key={f.n}>
+              <div><dt>{f.ic} {f.l}</dt><dd><Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></dd></div>
+              {extrasAfter(f.n).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
+            </Fragment>
+          ))}
+        {extrasAfter(undefined).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
+      </dl>
+      {c.f.some((f) => f.mini) ? <div className="minis">{c.f.filter((f) => f.mini).map((f) => <Cell key={f.n} f={f} r={r} onSet={(v) => flip(r, f, v)} />)}</div> : null}
+      {r.notes ? <p style={{ margin: 0, fontSize: 13 }}>{r.notes}</p> : null}
+    </>
+  );
+  const [flt, setFlt] = useState<Record<string, string>>({});
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const cmpRows = (a: any, b: any) => {
+    if (sortBy.startsWith('f:')) {
+      const n = sortBy.slice(2), f = c.f.find((z) => z.n === n);
+      // a picked row (e.g. a contact) sorts by its name, not its id
+      const val = (r: any) => {
+        if (f?.t !== 'ref' || !r[n]) return String(r[n] ?? '');
+        const e = refExtras(f, list).find(([v]) => v === String(r[n]));
+        if (e) return e[1];
+        const x = list(f.ref!).find((y: any) => String(y.id) === String(r[n]));
+        return x ? (f.rl ? f.rl(x) : String(x.id)) : '';
+      };
+      const x = val(a), y = val(b);
+      return (!x ? 1 : 0) - (!y ? 1 : 0) || x.localeCompare(y, undefined, { sensitivity: 'base' }) || b.id - a.id;
+    }
+    if (sortBy !== 'default') return sortRows(sortBy, a, b, nameOf, (r) => (moneyF ? +r[moneyF.n] || 0 : 0)) || b.id - a.id;
+    // your dragged order first (rows never dragged go after, in the usual order)
+    if (reorderable && (a.ord != null || b.ord != null)) { const d = (a.ord ?? 1e9) - (b.ord ?? 1e9); if (d) return d; }
+    let x: any = a[c.sort || ''] ?? '', y: any = b[c.sort || ''] ?? '';
+    if (c.sort === 'day') { x = DAYS.indexOf(x); y = DAYS.indexOf(y); }
+    if (!c.sort) return b.id - a.id;
+    const cmp = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+    return (c.asc ? cmp : -cmp) || b.id - a.id;
+  };
+  const sortedRows = applyFilters(c.f, base, flt, list, !!c.done).sort(cmpRows);
+  // parent → children tree (each level in the current sort order); a child whose parent is filtered out shows at the top level
+  const depth = new Map<any, number>();
+  const rows = (() => {
+    if (!parentField) return sortedRows;
+    const shown = new Set(sortedRows.map((r: any) => String(r.id)));
+    const kids = new Map<string, any[]>();
+    const tops: any[] = [];
+    sortedRows.forEach((r: any) => {
+      const pid = String(r[parentField] ?? '');
+      if (pid && pid !== String(r.id) && shown.has(pid)) kids.set(pid, [...(kids.get(pid) || []), r]); else tops.push(r);
+    });
+    const out: any[] = [], seen = new Set<string>();
+    const walk = (r: any, d: number) => {
+      if (seen.has(String(r.id))) return; // guards against a loop of parents
+      seen.add(String(r.id)); depth.set(r.id, d); out.push(r);
+      (kids.get(String(r.id)) || []).forEach((c2) => walk(c2, d + 1));
+    };
+    tops.forEach((r) => walk(r, 0));
+    sortedRows.forEach((r: any) => { if (!seen.has(String(r.id))) walk(r, 0); });
+    return out;
+  })();
+  const ind = (r: any) => depth.get(r.id) || 0;
+  const subBtn = (r: any) => (parentField ? <button className="x" title={`Add a ${childLabel || 'sub-item'} under this`} onClick={() => { setErr(''); setAddDefs({ [parentField]: String(r.id) }); setAdding(true); }}>↳＋</button> : null);
+  const hasFilters = base.length > 1 || (base.length > 0 && c.f.some((f) => f.filter));
+  const activeFilterCount = Object.values(flt).filter(Boolean).length;
+  // drag to reorder (Default order only): the whole list is renumbered so rows hidden by filters keep their place
+  const canDrag = !!reorderable && sortBy === 'default';
+  const [dragId, setDragIdState] = useState<number | null>(null);
+  // also kept in a ref: the drop can arrive before React has re-rendered with the drag start
+  const dragRef = useRef<number | null>(null);
+  const setDragId = (v: number | null) => { dragRef.current = v; setDragIdState(v); };
+  const [overId, setOverId] = useState<number | null>(null);
+  const dropOn = (target: any) => {
+    const id = dragRef.current;
+    if (id == null || id === target.id) return;
+    const ordered = base.slice().sort(cmpRows);
+    const from = ordered.findIndex((r: any) => r.id === id);
+    const [moved] = ordered.splice(from, 1);
+    ordered.splice(ordered.findIndex((r: any) => r.id === target.id), 0, moved);
+    ordered.forEach((r: any, i: number) => { if (r.ord !== i) patch(k, r.id, { ord: i }); });
+  };
+  const dragProps = (r: any) => (canDrag ? {
+    draggable: true,
+    onDragStart: (e: React.DragEvent) => { setDragId(r.id); e.dataTransfer.effectAllowed = 'move'; },
+    onDragOver: (e: React.DragEvent) => { e.preventDefault(); if (overId !== r.id) setOverId(r.id); },
+    onDragLeave: () => setOverId((o) => (o === r.id ? null : o)),
+    onDrop: (e: React.DragEvent) => { e.preventDefault(); dropOn(r); setDragId(null); setOverId(null); },
+    onDragEnd: () => { setDragId(null); setOverId(null); },
+  } : {});
+  const dragCls = (r: any) => (canDrag ? ' dragrow' : '') + (dragId === r.id ? ' dragging' : '') + (overId === r.id && dragId !== r.id ? ' dragover' : '');
+  const handle = canDrag ? <span className="draghd" title="Drag to reorder" aria-hidden="true">⠿</span> : null;
+  const hasOrder = !!reorderable && base.some((r: any) => r.ord != null);
+
+  // the "Now" line: refreshed every minute, placed before the first row starting after now (default time order only)
+  const [nowMin, setNowMin] = useState(() => { const d = new Date(); return d.getHours() * 60 + d.getMinutes(); });
+  useEffect(() => {
+    if (!nowLine) return;
+    const i = setInterval(() => { const d = new Date(); setNowMin(d.getHours() * 60 + d.getMinutes()); }, 30000);
+    return () => clearInterval(i);
+  }, [nowLine]);
+  const minsOfTime = (v: any) => { const m = String(v || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : -1; };
+  const nowAt = nowLine && sortBy === 'default' ? (() => { const i = rows.findIndex((r: any) => minsOfTime(r[nowLine]) > nowMin); return i < 0 ? rows.length : i; })() : -1;
+  const nowLabel = `${t('Now')} · ${fmtTime(`${String(Math.floor(nowMin / 60)).padStart(2, '0')}:${String(nowMin % 60).padStart(2, '0')}`)}`;
+  const withNow = (els: ReactNode[], mark: ReactNode) => (nowAt < 0 ? els : [...els.slice(0, nowAt), mark, ...els.slice(nowAt)]);
+  // ticked rows for bulk delete (only those still shown count)
+  const pick = useSelection(rows.map((r: any) => r.id));
+  // export the ticked rows, or every row shown (filters and sort apply): fields in form order, then created / edited
+  const [xmsg, setXmsg] = useState('');
+  const runExport = async (to: 'xlsx' | 'csv' | 'sheets') => {
+    const fs = c.f.filter((f) => !f.derive && !['file', 'password'].includes(f.t || ''));
+    const out = pick.some ? rows.filter((r: any) => pick.has(r.id)) : rows;
+    const sheet: Sheet = {
+      name: exportable || k,
+      head: [...fs.map((f) => f.l), 'Created', 'Edited'],
+      rows: out.map((r: any) => [...fs.map((f) => exportCell(f, r, list)), createdIso(r) ? fmtStamp(createdIso(r)) : '', r.edited ? fmtStamp(r.edited) : '']),
+    };
+    setXmsg('');
+    try {
+      if (to === 'xlsx') await toExcel(sheet);
+      else if (to === 'csv') toCSV(sheet);
+      else setXmsg((await toGoogleSheets(sheet)) ? '✓ Copied — click cell A1 in the new sheet and paste (Ctrl/⌘ V)' : '✓ Copied — open sheets.new and paste (Ctrl/⌘ V)');
+    } catch {
+      setXmsg(to === 'xlsx' ? 'Couldn’t load the Excel exporter — check the internet, or use CSV.' : 'Couldn’t copy — use CSV instead.');
+    }
+  };
+  const removeMany = () => { rows.filter((r: any) => pick.has(r.id)).forEach(remove); pick.clear(); };
+
+  /** `edit` is the row being edited in the pop-up, or null for the add form */
+  const submit = async (e: FormEvent<HTMLFormElement>, edit: any) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    const row: any = { id: edit ? edit.id : Date.now() };
+    setErr('');
+    for (const f of c.f) {
+      if (f.t !== 'file') continue;
+      const r = await readFileField(f, fd, edit?.[f.n], `${k}-${row.id}-${f.n}`);
+      if ('err' in r) return setErr(r.err);
+      row[f.n] = r.v;
+    }
+    c.f.forEach((f) => {
+      if (f.t === 'file' || f.derive) return;
+      if (f.t === 'multi' || f.t === 'chips') row[f.n] = fd.getAll(f.n).map(String);
+      else if (f.t === 'tags') row[f.n] = [...new Set(String(fd.get(f.n) || '').split(',').map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
+      else if (f.t === 'checkbox') row[f.n] = !!fd.get(f.n);
+      else if (f.t === 'number') row[f.n] = +(fd.get(f.n) as string) || 0;
+      else {
+        let v = String(fd.get(f.n) ?? '');
+        if (f.up) v = v.toUpperCase();
+        if (f.link && v.trim()) v = toHandle(f, v);
+        if (f.web && v.trim() && !/^https?:\/\//i.test(v.trim())) v = 'https://' + v.trim();
+        row[f.n] = v;
+      }
+      if (f.t === 'phone') row.cc = String(fd.get('cc') || '+91');
+    });
+    // locked fields of a linked row come from it, photos as this row's own copy
+    for (const f of c.f.filter((f) => f.pull && row[f.n])) {
+      const src = list(f.ref!).find((r: any) => String(r.id) === String(row[f.n]));
+      if (!src) continue;
+      for (const n of f.pull!.lock) {
+        const lf = c.f.find((x) => x.n === n);
+        if (lf?.t === 'file') row[n] = await copyAtt(src[n], `${k}-${row.id}-${n}`, edit?.[n]);
+        else row[n] = src[n] ?? '';
+      }
+    }
+    if (edit) {
+      const after = { ...edit, ...row, edited: new Date().toISOString() };
+      patch(k, edit.id, after);
+      onEdited?.(edit, after);
+      closeEdit();
+      return;
+    }
+    row.created = new Date().toISOString();
+    add(k, row);
+    onAdded?.(row);
+    form.reset();
+    setFormN(formN + 1);
+    setAdding(false);
+    onFormReset?.();
+  };
+
+  const form = (ed: any) => {
+    const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc } : { ...defaults, ...addDefs };
+    return (
+      <form key={ed ? 'edit' + ed.id : 'new' + formN} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
+        {c.f.map((f) => {
+          // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange
+          // worked out from other fields, never typed in
+          if (f.derive) return null;
+          if (f.hide || (f.addHide && !ed)) {
+            // a field skipped when adding still gets its usual starting value: today for dates, the first choice of a dropdown
+            const v = defs?.[f.n] ?? (f.hide ? '' : f.t === 'date' && !f.blank ? today() : f.t === 'select' && !f.none && f.o ? f.o[0] : '');
+            return <input key={f.n} type="hidden" name={f.n} ref={(el) => { if (el && !el.dataset.set) { el.value = String(v); el.dataset.set = '1'; } }} />;
+          }
+          // a checkbox sits in front of its label, in a box as tall as the other fields
+          if (f.t === 'checkbox')
+            return <label key={f.n} className={f.mini ? 'fcheck mini' : 'fcheck'}><Input f={f} defaults={defs} k={k} current={ed?.[f.n]} /><span>{f.ic ? f.ic + ' ' : ''}{f.l} {fieldMark(f)}</span></label>;
+          const body = (
+            <>
+              <span className="field-label">{f.ic ? f.ic + ' ' : ''}{f.l} {fieldMark(f)}</span>
+              <Input f={f} defaults={defs} k={k} current={ed?.[f.n]} />
+            </>
+          );
+          return f.t === 'multi' ? (
+            <div className="mf" key={f.n} data-f={f.n}>{body}</div>
+          ) : (
+            <label key={f.n} data-f={f.n} className={f.t === 'phone' ? 'fphone' : f.wide ? 'fnotes fwide' : f.n === 'notes' || f.maps ? 'fnotes' : f.t === 'file' ? 'ffile' : undefined}>{body}</label>
+          );
+        })}
+        <div className="modal-act" style={{ flexBasis: '100%' }}>
+          <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={requestClose}>{t('Cancel')}</button>
+          <button className="btn">{t(ed ? 'Save changes' : 'Add')}</button>
+        </div>
+      </form>
+    );
+  };
+
+  return (
+    <>
+      <div className="lbar">
+        <button type="button" className="btn addbtn" onClick={() => { setErr(''); setAdding(true); }}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>
+        <div style={{ flex: 1 }} />
+        {base.length ? (
+          <div className="lctl">
+          {hasFilters ? <button type="button" className={'fclear' + (activeFilterCount ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>🔎 Filter{activeFilterCount ? ` (${activeFilterCount})` : ''}</button> : null}
+          {hasOrder ? <button type="button" className="fclear" title="Forget the dragged order and go back to the usual order" onClick={() => base.forEach((r: any) => r.ord != null && patch(k, r.id, { ord: null }))}>↺ Reset order</button> : null}
+          {base.length > 1 ? (
+            <select className={'sortsel' + (sortBy !== 'default' ? ' set' : '')} value={sortBy} onChange={(e) => setSort(e.target.value)} aria-label="Sort by">
+              {sorts.map(([v, l]) => <option key={v} value={v}>↕ {t(l)}</option>)}
+            </select>
+          ) : null}
+          {exportable ? (
+            <details className="xport">
+              <summary>⬇️ Export</summary>
+              <div className="xport-m">
+                <small className="mu">{pick.some ? `${pick.ids.length} selected` : `${rows.length} shown (filters apply)`}</small>
+                <button type="button" onClick={() => runExport('xlsx')}>📗 Excel (.xlsx)</button>
+                <button type="button" onClick={() => runExport('sheets')}>📊 Google Sheets</button>
+                <button type="button" onClick={() => runExport('csv')}>📄 CSV</button>
+                {xmsg ? <small className="xport-n">{xmsg}</small> : null}
+              </div>
+            </details>
+          ) : null}
+          <div className="vtog" role="group" aria-label="View">
+            <button type="button" className={view === 'table' ? 'on' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}>☰ {t('Table')}</button>
+            <button type="button" className={view === 'gallery' ? 'on' : ''} aria-pressed={view === 'gallery'} onClick={() => setView('gallery')}>▦ {t('Gallery')}</button>
+            <button type="button" className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} onClick={() => setView('list')}>¶ {t('List')}</button>
+          </div>
+          </div>
+        ) : null}
+      </div>
+      {hasFilters && filtersOpen ? <FilterBar fields={hideCols ? c.f.filter((f) => !hideCols.includes(f.n)) : c.f} rows={base} flt={flt} setFlt={setFlt} shown={rows.length} done={!!c.done} total={moneyF ? <b className="ftotal">Total {moneyF.l.toLowerCase()}: {money(rows.reduce((a: number, r: any) => a + (+r[moneyF.n] || 0), 0))}</b> : null} /> : null}
+      <SelBar n={pick.ids.length} total={rows.length} noun={noun} onAll={pick.all} onClear={pick.clear} onDelete={removeMany} />
+      {view === 'list' && rows.length ? (
+        // one line per row: the name (struck through when done), then the other filled-in fields in small type
+        <div className="card lines">
+          {withNow(rows.map((r: any) => {
+            const done = lineDone ? lineDone.get(r) : !!(c.done && r.done);
+            return (
+              <div key={r.id} className={'line' + (done ? ' done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')} style={ind(r) ? { paddingLeft: 16 + ind(r) * 30 } : undefined} {...dragProps(r)}>
+                {handle}
+                <input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />
+                {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
+                <div className="line-body">
+                  <span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
+                  {c.f
+                    .filter((f) => f !== titleF && f.t !== 'file' && f.n !== 'notes' && !f.noShow && !hideCols?.includes(f.n) && !(f.t === 'checkbox' && !fieldVal(f, r)) && fieldVal(f, r) !== undefined && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
+                    .map((f) => (
+                      <span key={f.n} className="line-m" title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></>}</span>
+                    ))}
+                  {r.notes ? <span className="line-n">{r.notes}</span> : null}
+                </div>
+                <span className="ract">
+                  {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => duplicate(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
+                  <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
+                </span>
+              </div>
+            );
+          }), <div key="now" className="nowline" role="separator"><span>{nowLabel}</span></div>)}
+        </div>
+      ) : view === 'gallery' && rows.length ? (
+        <div className={'cgrid' + (pick.some ? ' selmode' : '')}>
+          {rows.map((r: any) => (
+            <div
+              key={r.id}
+              className={'card ccard' + (r.done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')}
+              {...dragProps(r)}
+              style={edit?.id === r.id ? { borderColor: 'var(--ac)' } : undefined}
+              onClick={onOpen ? (e) => { if (!(e.target as HTMLElement).closest('button, a, input, select, label, textarea')) onOpen(r); } : undefined}
+            >
+              <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />
+              {ind(r) && parentField ? <small className="subof">↳ under {nameOf(list(k).find((x: any) => String(x.id) === String(r[parentField])) || {}) || '—'}</small> : null}
+              {(card || autoCard)(r)}
+              <Stamps r={r} />
+              <div className="cact">
+                {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => duplicate(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
+                <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
+              </div>
+            </div>
+          ))}
+        </div>
+      ) : (
+      <div className="card tw">
+        {rows.length ? (
+          <table>
+            <thead>
+              <tr>
+                <th className="selcol"><SelAll on={pick.allOn} some={pick.some} onChange={(v) => (v ? pick.all() : pick.clear())} /></th>
+                {c.done ? <th /> : null}
+                {c.f.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF)).map((f) => (
+                  <Fragment key={f.n}>
+                    <th>{f.l}{fieldTotals?.[f.n] ? <div className="thtot">Total: {fieldTotals[f.n](rows)}</div> : null}</th>
+                    {extrasAfter(f.n).map(extraTh)}
+                  </Fragment>
+                ))}
+                {extrasAfter(undefined).map(extraTh)}
+                <th>Added / edited</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {withNow(rows.map((r: any) => (
+                <tr key={r.id} className={(r.done ? 'done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r)} style={edit?.id === r.id ? { background: 'var(--acs)' } : undefined} {...dragProps(r)}>
+                  <td className="selcol">{handle}<input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
+                  {c.done ? (
+                    <td>
+                      <input
+                        type="checkbox"
+                        style={{ width: 'auto' }}
+                        checked={!!r.done}
+                        onChange={(e) => patch(k, r.id, { done: e.target.checked, ...(beforeToggle?.(r, e.target.checked) || {}) })}
+                      />
+                    </td>
+                  ) : null}
+                  {c.f.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF)).map((f, fi) => (
+                    // the name column has room to wrap (and the sub-item arrow beside it); long text wraps; short values stay on one line
+                    <td key={f.n} className={fi === 0 ? 'tname' : f.n === 'notes' || f.wide || f.t === 'tags' || f.t === 'chips' || f.t === 'multi' ? 'twrap' : undefined} style={fi === 0 && ind(r) ? { paddingLeft: 10 + ind(r) * 24 } : undefined}>
+                      <span className={fi === 0 ? 'tname-in' : undefined}>
+                        {fi === 0 && ind(r) ? <span className="subarrow" aria-hidden="true">↳</span> : null}
+                        {photoInTitle && f === titleF && photoF ? (
+                          // the photo sits to the left of the name instead of in its own column
+                          <span className="withpic">{r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo tpic" /> : <span className="logo-ic tpic">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>}<Cell f={f} r={r} /></span>
+                        ) : <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} />}
+                      </span>
+                    </td>
+                  )).flatMap((td) => {
+                    // extra columns placed right after a field (e.g. Duration after End time)
+                    const n = String(td.key);
+                    return [td, ...extrasAfter(n).map((x) => <td key={'x-' + x.l}>{x.cell(r) ?? '—'}</td>)];
+                  })}
+                  {extrasAfter(undefined).map((x) => <td key={x.l}>{x.cell(r) ?? '—'}</td>)}
+                  <td className="mu tstamp">{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}{r.edited ? <><br /><span title="Last edited">✏️ {fmtStamp(r.edited)}</span></> : null}</td>
+                  <td className="ract" style={{ whiteSpace: 'nowrap' }}>
+                    {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => duplicate(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
+                    <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
+                  </td>
+                </tr>
+              )), <tr key="now" className="nowrow"><td colSpan={99}><span>{nowLabel}</span></td></tr>)}
+            </tbody>
+          </table>
+        ) : (
+          <Empty>{base.length ? 'No matches for these filters.' : empty}</Empty>
+        )}
+      </div>
+      )}
+      {edit ? (
+        <div className="modal-bg" onClick={requestClose}>
+          <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="edit-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="edit-title">✏️ Edit {quoted(edit)}</h3>
+            {err ? <p style={{ color: 'var(--rd)' }}>{err}</p> : null}
+            {note}
+            {form(edit)}
+          </div>
+        </div>
+      ) : null}
+      {adding ? (
+        <div className="modal-bg" onClick={requestClose}>
+          <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="add-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="add-title">＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</h3>
+            {err ? <p style={{ color: 'var(--rd)' }}>{err}</p> : null}
+            {note}
+            {form(null)}
+          </div>
+        </div>
+      ) : null}
+      {(edit || adding) && askExit ? (
+        <div className="modal-bg top" onClick={() => setAskExit(false)}>
+          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="exit-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="exit-title">Exit without saving?</h3>
+            <p>Are you sure you want to exit? Any changes you made won’t be saved.</p>
+            <div className="modal-act">
+              <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setAskExit(false)}>Keep editing</button>
+              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={closeEdit}>Exit</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {pendingDel ? (
+        <div className="modal-bg" onClick={() => setPendingDel(null)}>
+          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="del-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="del-title">Delete {noun}?</h3>
+            <p>Are you sure you want to delete {quoted(pendingDel)}? This can’t be undone.</p>
+            <div className="modal-act">
+              <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setPendingDel(null)}>{t('Cancel')}</button>
+              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => { remove(pendingDel); setPendingDel(null); }}>Delete</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+export const Hint = ({ children }: { children: ReactNode }) => <p className="mu" style={{ marginTop: 0 }}>{children}</p>;

@@ -1,0 +1,146 @@
+'use client';
+import { FormEvent, useEffect, useState } from 'react';
+import { useStore } from '@/lib/store';
+
+/* ---------- Overview weather card: Open-Meteo (free, no key) for a city you search or your device's location ---------- */
+
+const LOC_KEY = 'weatherLoc'; // { name, lat, lon }
+type Loc = { name: string; lat: number; lon: number };
+
+// WMO weather codes → [day icon, night icon, words]
+const CODES: Record<number, [string, string, string]> = {
+  0: ['☀️', '🌙', 'Clear'], 1: ['🌤️', '🌙', 'Mostly clear'], 2: ['⛅', '☁️', 'Partly cloudy'], 3: ['☁️', '☁️', 'Cloudy'],
+  45: ['🌫️', '🌫️', 'Fog'], 48: ['🌫️', '🌫️', 'Freezing fog'],
+  51: ['🌦️', '🌧️', 'Light drizzle'], 53: ['🌦️', '🌧️', 'Drizzle'], 55: ['🌧️', '🌧️', 'Heavy drizzle'], 56: ['🌧️', '🌧️', 'Freezing drizzle'], 57: ['🌧️', '🌧️', 'Freezing drizzle'],
+  61: ['🌦️', '🌧️', 'Light rain'], 63: ['🌧️', '🌧️', 'Rain'], 65: ['🌧️', '🌧️', 'Heavy rain'], 66: ['🌧️', '🌧️', 'Freezing rain'], 67: ['🌧️', '🌧️', 'Freezing rain'],
+  71: ['🌨️', '🌨️', 'Light snow'], 73: ['🌨️', '🌨️', 'Snow'], 75: ['❄️', '❄️', 'Heavy snow'], 77: ['🌨️', '🌨️', 'Snow grains'],
+  80: ['🌦️', '🌧️', 'Showers'], 81: ['🌧️', '🌧️', 'Showers'], 82: ['⛈️', '⛈️', 'Violent showers'], 85: ['🌨️', '🌨️', 'Snow showers'], 86: ['🌨️', '🌨️', 'Snow showers'],
+  95: ['⛈️', '⛈️', 'Thunderstorm'], 96: ['⛈️', '⛈️', 'Thunderstorm, hail'], 99: ['⛈️', '⛈️', 'Thunderstorm, hail'],
+};
+const code = (c: number, day = true) => { const x = CODES[c] || ['🌡️', '🌡️', 'Weather']; return { icon: day ? x[0] : x[1], text: x[2] }; };
+const deg = (v: number) => `${Math.round(v)}°`;
+
+async function forecast(l: Loc) {
+  const q = new URLSearchParams({
+    latitude: String(l.lat), longitude: String(l.lon), timezone: 'auto', forecast_days: '4',
+    current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+  });
+  const r = await fetch(`https://api.open-meteo.com/v1/forecast?${q}`);
+  if (!r.ok) throw new Error('weather');
+  return r.json();
+}
+
+/** Settings › Weather: pick the place by device location or a city search; saved for the Overview card. */
+export function WeatherLocation() {
+  const { S, setKey } = useStore();
+  const loc: Loc | undefined = S[LOC_KEY];
+  const [q, setQ] = useState('');
+  const [hits, setHits] = useState<any[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState('');
+  const pick = (l: Loc) => { setKey(LOC_KEY, l); setHits(null); setQ(''); setErr(''); };
+  const search = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!q.trim()) return;
+    setBusy(true);
+    try {
+      const r = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=6&name=${encodeURIComponent(q.trim())}`)).json();
+      setHits(r.results || []);
+    } catch { setHits([]); setErr('Couldn’t search — check the internet connection.'); }
+    setBusy(false);
+  };
+  const here = () => {
+    if (!navigator.geolocation) return setErr('This device can’t share its location — search for your city instead.');
+    setBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setBusy(false); pick({ name: 'My location', lat: +p.coords.latitude.toFixed(3), lon: +p.coords.longitude.toFixed(3) }); },
+      () => { setBusy(false); setErr('Location wasn’t shared — search for your city instead.'); },
+      { timeout: 10000 },
+    );
+  };
+  return (
+    <div className="wx-set">
+      <p style={{ margin: '0 0 10px' }}>{loc ? <>📍 Showing weather for <b>{loc.name}</b> <button type="button" className="lk" onClick={() => setKey(LOC_KEY, undefined)}>Remove</button></> : 'No place set yet — the Overview weather card stays empty until you pick one.'}</p>
+      <button type="button" className="fclear" onClick={here} disabled={busy}>📍 Use my location</button>
+      <form className="wx-q" onSubmit={search}>
+        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="…or search a city, e.g. Jaipur" aria-label="City" />
+        <button className="btn" disabled={busy}>Search</button>
+      </form>
+      {hits ? (
+        hits.length ? (
+          <div className="wx-hits">
+            {hits.map((h) => (
+              <button key={h.id} type="button" className="fclear" onClick={() => pick({ name: h.name, lat: h.latitude, lon: h.longitude })}>
+                {h.name}<span className="mu">{[h.admin1, h.country].filter(Boolean).join(', ')}</span>
+              </button>
+            ))}
+          </div>
+        ) : <p className="mu" style={{ fontSize: 13 }}>No places found.</p>
+      ) : null}
+      {err ? <p style={{ color: 'var(--rd)', fontSize: 13, margin: '6px 0 0' }}>{err}</p> : null}
+    </div>
+  );
+}
+
+/** Overview card: now and the next days for the place set in Settings › Weather. */
+export function Weather({ onSettings }: { onSettings: () => void }) {
+  const { S } = useStore();
+  const loc: Loc | undefined = S[LOC_KEY];
+  const [w, setW] = useState<any>(null);
+  const [err, setErr] = useState('');
+
+  // load now and every 30 minutes while the page is open
+  useEffect(() => {
+    if (!loc) return;
+    let on = true;
+    setW(null);
+    const get = () => forecast(loc).then((d) => { if (on) { setW(d); setErr(''); } }).catch(() => on && setErr('Couldn’t load the weather — check the internet connection.'));
+    get();
+    const i = setInterval(get, 30 * 60 * 1000);
+    return () => { on = false; clearInterval(i); };
+  }, [loc?.lat, loc?.lon]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!loc) {
+    return (
+      <div className="hc static wx">
+        <h3>🌦️ Weather</h3>
+        <p className="mu" style={{ margin: '0 0 10px', fontSize: 13 }}>Set your city or location in Settings to see the weather here.</p>
+        <button type="button" className="fclear" onClick={onSettings}>⚙️ Set location in Settings</button>
+      </div>
+    );
+  }
+
+  const c = w?.current, d = w?.daily;
+  const now = c ? code(c.weather_code, !!c.is_day) : null;
+  return (
+    <div className="hc static wx">
+      <h3>🌦️ Weather · {loc.name} <button type="button" className="lk wx-chg" onClick={onSettings}>Change</button></h3>
+      {err && !c ? <p style={{ color: 'var(--rd)', fontSize: 13 }}>{err}</p> : !c ? <p className="mu">Loading…</p> : (
+        <>
+          <div className="wx-now">
+            <span className="wx-ic" aria-hidden="true">{now!.icon}</span>
+            <div>
+              <b className="wx-t">{deg(c.temperature_2m)}</b>
+              <div>{now!.text}</div>
+              <small className="mu">Feels {deg(c.apparent_temperature)} · 💧 {c.relative_humidity_2m}% · 💨 {Math.round(c.wind_speed_10m)} km/h</small>
+            </div>
+          </div>
+          <div className="wx-days">
+            {d.time.map((t: string, i: number) => {
+              const x = code(d.weather_code[i]);
+              return (
+                <div key={t} title={x.text}>
+                  <small>{i ? new Date(t + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short' }) : 'Today'}</small>
+                  <span aria-hidden="true">{x.icon}</span>
+                  <small><b>{deg(d.temperature_2m_max[i])}</b> {deg(d.temperature_2m_min[i])}</small>
+                  {d.precipitation_probability_max[i] >= 20 ? <small className="mu">☔ {d.precipitation_probability_max[i]}%</small> : null}
+                </div>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

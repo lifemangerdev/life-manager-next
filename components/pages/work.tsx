@@ -1,0 +1,94 @@
+'use client';
+import { useStore } from '@/lib/store';
+import { money, sumOf, today } from '@/lib/util';
+import { Stat, Stats, Tabbed } from '../ui';
+import { Crud, Hint } from '../Crud';
+
+export function Jobs() {
+  const { list } = useStore();
+  const r = list('wk');
+  let months = 0;
+  r.forEach((j: any) => {
+    if (!j.start) return;
+    const s = new Date(j.start), e = new Date(j.end || today());
+    months += Math.max(0, (e.getFullYear() - s.getFullYear()) * 12 + e.getMonth() - s.getMonth());
+  });
+  return (
+    <Tabbed
+      label="Job"
+      analytics={
+        <Stats>
+          <Stat l="Positions" v={r.length} />
+          <Stat l="Current" v={r.filter((j: any) => !j.end).length} />
+          <Stat l="Experience" v={`${Math.floor(months / 12)} yr ${months % 12} mo`} />
+        </Stats>
+      }
+      main={
+        <>
+          <Hint>Leave the end date empty for your current job.</Hint>
+          <Crud k="wk" empty="No jobs added yet." editable confirmDelete="job" />
+        </>
+      }
+    />
+  );
+}
+
+/** Freelance or professional work: one row per client / project, with what it pays and whether you've been paid. */
+export function Freelance() {
+  const { list } = useStore();
+  const r = list('frl');
+  const ongoing = r.filter((x: any) => x.status === 'Ongoing');
+  // time logged against freelance work in the Time Tracker (Work = a client)
+  const hours = (x: any) => list('tt').filter((t: any) => t.work === `frl:${x.id}`).reduce((a: number, t: any) => a + (+t.mins || 0), 0) / 60;
+  return (
+    <Tabbed
+      label="Profession / Freelance"
+      analytics={
+        <Stats>
+          <Stat l="🤝 Clients / projects" v={r.length} />
+          <Stat l="▶️ Ongoing" v={ongoing.length} />
+          <Stat l="💰 Earned" v={money(sumOf(r, 'earned'))} />
+          <Stat l="⏳ Awaiting payment" v={r.filter((x: any) => x.paid !== 'Paid' && (x.status === 'Completed' || +x.earned)).length} />
+          <Stat l="🧑‍💻 Professions" v={new Set(r.map((x: any) => String(x.prof || '').trim()).filter(Boolean)).size} />
+        </Stats>
+      }
+      main={
+        <>
+          <Hint>Each client or project you work for on your own — what you do, how you charge, and whether you’ve been paid. Log time against a client in the Time Tracker (Work → the client).</Hint>
+          <Crud
+            k="frl"
+            empty="No freelance or professional work added yet."
+            editable
+            confirmDelete="client"
+            defaults={{ status: 'Ongoing', paid: 'Unpaid' }}
+            extra={[{ l: 'Time logged', ic: '⏱️', cell: (x) => { const h = hours(x); return h ? `${Math.round(h * 10) / 10} h` : null; } }]}
+          />
+        </>
+      }
+    />
+  );
+}
+
+export function Business() {
+  const { list } = useStore();
+  const r = list('biz');
+  const active = r.filter((b: any) => b.status === 'Active');
+  return (
+    <Tabbed
+      label="Business"
+      analytics={
+        <Stats>
+          <Stat l="🏢 Businesses" v={r.length} />
+          <Stat l="✅ Active" v={active.length} />
+          <Stat l="💵 Invested" v={money(sumOf(r, 'invest'))} />
+        </Stats>
+      }
+      main={
+        <>
+          <Hint>Businesses you own, run or have invested in. Leave “Closed / sold on” empty while it’s running.</Hint>
+          <Crud k="biz" empty="No businesses added yet." editable confirmDelete="business" defaults={{ status: 'Active' }} />
+        </>
+      }
+    />
+  );
+}

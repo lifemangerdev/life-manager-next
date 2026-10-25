@@ -1,0 +1,110 @@
+export const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+
+export const ld = (d: Date) =>
+  new Date(d.getTime() - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 10);
+export const today = () => ld(new Date());
+export const dateTimeInZone = (date: Date, timeZone: string) => {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).formatToParts(date);
+  const part = (type: string) => parts.find((x) => x.type === type)?.value || '';
+  return {
+    date: `${part('year')}-${part('month')}-${part('day')}`,
+    hour: Number(part('hour')),
+    minute: Number(part('minute')),
+  };
+};
+export const ym = (d?: string) => (d || '').slice(0, 7);
+export const cm = () => today().slice(0, 7);
+export const todayName = () => DAYS[(new Date().getDay() + 6) % 7];
+
+// Currency comes from Settings; the store calls setCurrency whenever it changes
+let fmt = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 });
+let curCode = 'INR';
+export const setCurrency = (code?: string) => {
+  code = code || 'INR';
+  if (code === curCode) return;
+  curCode = code;
+  fmt = new Intl.NumberFormat(code === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency: code, maximumFractionDigits: 0 });
+};
+export const money = (n: any) => fmt.format(Number(n || 0));
+/** Like money, with paise / cents for small amounts (e.g. a per-minute rate). */
+export const moneyFine = (n: any, digits = 2) =>
+  new Intl.NumberFormat(curCode === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency: curCode, maximumFractionDigits: digits }).format(Number(n || 0));
+
+export const maskLast4 = (v: any) => {
+  const s = String(v || '');
+  return '•'.repeat(Math.max(0, s.length - 4)) + s.slice(-4);
+};
+
+export const sumOf = (rows: any[], f: string, fn: (r: any) => boolean = () => true) =>
+  rows.filter(fn).reduce((a, r) => a + (+r[f] || 0), 0);
+
+export const daysUntilAnnual = (iso: string) => {
+  const t = new Date(today());
+  const d = new Date(iso);
+  const x = new Date(t.getFullYear(), d.getMonth(), d.getDate());
+  if (x < t) x.setFullYear(x.getFullYear() + 1);
+  return Math.round((x.getTime() - t.getTime()) / 864e5);
+};
+
+/* ---------- Date & time display format (from Settings; the store calls setDateFormat whenever it changes) ----------
+ * Dates are always stored as YYYY-MM-DD and times as HH:MM; these only change how they are shown.
+ */
+export const DATE_FORMATS: [string, string][] = [
+  ['DD/MM/YYYY', 'DD/MM/YYYY'], ['MM/DD/YYYY', 'MM/DD/YYYY'], ['YYYY-MM-DD', 'YYYY-MM-DD'], ['DD-MM-YYYY', 'DD-MM-YYYY'],
+  ['D MMM YYYY', 'D MMM YYYY'], ['MMM D, YYYY', 'MMM D, YYYY'],
+];
+const MON_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+let dateFmt = 'D MMM YYYY';
+let hour12 = true;
+export const setDateFormat = (d?: string, t?: string) => {
+  dateFmt = d && DATE_FORMATS.some(([k]) => k === d) ? d : 'D MMM YYYY';
+  hour12 = t !== '24h';
+};
+export const is12h = () => hour12;
+
+/** "2026-10-24" → e.g. "24/10/2026" or "24 Oct 2026" (the chosen format, or `fmt`). Anything that isn't a date is returned as it is. */
+export const fmtDate = (iso: string, fmt = dateFmt) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+  if (!m) return iso || '';
+  const [, y, mo, d] = m;
+  return fmt
+    .replace('YYYY', y)
+    .replace('MMM', MON_SHORT[+mo - 1])
+    .replace('MM', mo)
+    .replace('DD', d)
+    .replace(/\bD\b/, String(+d));
+};
+
+/** "22:05" → "10:05 pm" or "22:05". */
+export const fmtTime = (hhmm: string) => {
+  const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm || ''));
+  if (!m) return hhmm || '';
+  const h = +m[1];
+  return hour12 ? `${h % 12 || 12}:${m[2]} ${h < 12 ? 'am' : 'pm'}` : `${String(h).padStart(2, '0')}:${m[2]}`;
+};
+
+/** A timestamp (ISO or Date) → date and time in the chosen formats. */
+export const fmtDateTime = (x: string | Date) => {
+  const d = typeof x === 'string' ? new Date(x) : x;
+  if (isNaN(d.getTime())) return String(x || '');
+  return `${fmtDate(ld(d))}, ${fmtTime(d.toTimeString().slice(0, 5))}`;
+};
+
+/** The Islamic (Hijri, Umm al-Qura) date for a day, e.g. "12 Rabiʻ II 1448". */
+export const hijri = (iso: string, short = false) => {
+  try {
+    return new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { day: 'numeric', month: short ? 'short' : 'long', ...(short ? {} : { year: 'numeric' }) })
+      .format(new Date(iso + 'T12:00'))
+      .replace(/ AH$/, '');
+  } catch {
+    return '';
+  }
+};

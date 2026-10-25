@@ -1,0 +1,401 @@
+'use client';
+import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { photoDB, shrinkImage, usePhotos, useStore } from '@/lib/store';
+import { fmtDate, today } from '@/lib/util';
+import { AddPopup, Card, CopyBtn, Empty, SelBar, useSelection } from '../ui';
+import { isUrl } from '../Crud';
+
+export const PASSPORT_ALBUM = 'Passport-size photographs';
+// album name → id of its cover photo (albums without one use their newest photo)
+const COVERS_KEY = 'albumCovers';
+// albums made from the Albums tab, so they exist before they have photos
+const ALBUMS_KEY = 'albumList';
+
+/** Move a photo to another album, or to a new one. */
+function AlbumMove({ photo, albums, onMove }: { photo: any; albums: string[]; onMove: (album: string) => Promise<void> }) {
+  const [pick, setPick] = useState(photo.album);
+  const [name, setName] = useState('');
+  const [done, setDone] = useState('');
+  const target = (pick === '__new' ? name : pick).trim();
+  const go = async () => {
+    if (!target || target === photo.album) return;
+    await onMove(target);
+    setDone(`Moved to “${target}” ✓`);
+    setPick(target);
+    setName('');
+  };
+  return (
+    <div className="albm">
+      <label>
+        📁 Album
+        <select value={pick} onChange={(e) => { setPick(e.target.value); setDone(''); }}>
+          {[...new Set([photo.album, ...albums])].sort().map((a) => <option key={a} value={a}>{a}</option>)}
+          <option value="__new">+ New album…</option>
+        </select>
+      </label>
+      {pick === '__new' ? (
+        <input autoFocus placeholder="New album name" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && go()} aria-label="New album name" />
+      ) : null}
+      <button type="button" className="btn" disabled={!target || target === photo.album} onClick={go}>Move</button>
+      {done ? <span style={{ color: 'var(--ac)', fontSize: 13 }} role="status">{done}</span> : null}
+    </div>
+  );
+}
+
+function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string; startAlbum?: string; onCover?: (photo: any) => void }) {
+  const { photos, reload } = usePhotos();
+  const { S } = useStore();
+  const [album, setAlbum] = useState(startAlbum);
+  const [tag, setTag] = useState('');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const [open, setOpen] = useState<number | null>(null);
+  const [msg, setMsg] = useState('');
+  const [askDel, setAskDel] = useState(false);
+  // thumbnail size, remembered in this browser
+  const [size, setSizeState] = useState<'sm' | 'md' | 'lg'>('md');
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-photo-size'); if (v === 'sm' || v === 'lg') setSizeState(v); } catch {} }, []);
+  const setSize = (v: 'sm' | 'md' | 'lg') => { setSizeState(v); try { localStorage.setItem('lifemgr-photo-size', v); } catch {} };
+
+  const pick = useSelection((photos || []).map((x) => x.id));
+  const pastePhotos = useCallback(async (files: File[]) => {
+    setMsg('Uploading…');
+    try {
+      const albumName = fixedAlbum || album || 'General';
+      let i = 0;
+      for (const file of files) {
+        const s = await shrinkImage(file);
+        await photoDB.put({ id: Date.now() + i++, date: today(), album: albumName, caption: '', tags: [], data: s.data, th: s.th });
+      }
+      setMsg(`${i} photo${i > 1 ? 's' : ''} added ✓`);
+      await reload();
+    } catch {
+      setMsg('Upload failed — the file may not be a supported image, or browser storage is full.');
+    }
+  }, [album, fixedAlbum, reload]);
+
+  // Esc closes the "Delete photo?" question first, then the photo
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (askDel) setAskDel(false); else setOpen(null); } };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [askDel]);
+
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      if (open !== null || askDel) return;
+      const active = document.activeElement as HTMLElement | null;
+      if (active?.isContentEditable || active?.tagName === 'TEXTAREA' || (active?.tagName === 'INPUT' && (active as HTMLInputElement).type !== 'file')) return;
+      const files = [...(e.clipboardData?.files || [])].filter((file) => file.type.startsWith('image/'));
+      if (!files.length) return;
+      e.preventDefault();
+      e.stopPropagation();
+      void pastePhotos(files);
+    };
+    document.addEventListener('paste', onPaste, true);
+    return () => document.removeEventListener('paste', onPaste, true);
+  }, [album, askDel, fixedAlbum, open, pastePhotos]);
+
+  if (photos === null) return <Empty>Loading photos…</Empty>;
+
+  const pool = fixedAlbum ? photos.filter((x) => x.album === fixedAlbum) : photos;
+  const albums = [...new Set([...photos.map((x) => x.album), ...(S[ALBUMS_KEY] || [])])].sort();
+  const tags = [...new Set(pool.flatMap((x) => x.tags || []))].sort();
+  const list = pool
+    .filter((x) => fixedAlbum || !album || x.album === album)
+    .filter((x) => !tag || (x.tags || []).includes(tag))
+    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+  const cur = open ? pool.find((x) => x.id === open) : null;
+
+  const upload = async (e: FormEvent<HTMLFormElement>, done: () => void) => {
+    e.preventDefault();
+    const form = e.currentTarget;
+    const fd = new FormData(form);
+    const files = (form.querySelector('input[type=file]') as HTMLInputElement).files;
+    const link = String(fd.get('url') || '').trim();
+    if ((!files || !files.length) && !link) { setMsg('Choose at least one photo, or paste a photo link.'); return; }
+    if (link && !isUrl(link)) { setMsg('The photo link must start with http:// or https://'); return; }
+    const meta = () => ({
+      date: (fd.get('date') as string) || today(),
+      album: fixedAlbum || String(fd.get('album') || '').trim() || 'General',
+      caption: String(fd.get('caption') || ''),
+      tags: [...new Set(String(fd.get('tags') || '').split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean))],
+    });
+    setMsg('Uploading…');
+    try {
+      let i = 0;
+      // linked photos are shown straight from their URL, nothing is downloaded
+      if (link) await photoDB.put({ id: Date.now() + i++, ...meta(), url: link });
+      for (const file of Array.from(files || [])) {
+        const s = await shrinkImage(file);
+        await photoDB.put({ id: Date.now() + i++, ...meta(), data: s.data, th: s.th });
+      }
+      setMsg(`${i} photo${i > 1 ? 's' : ''} added ✓`);
+      await reload();
+      done();
+    } catch {
+      setMsg('Upload failed — the file may not be a supported image, or browser storage is full.');
+    }
+  };
+
+  const move = async (photo: any, album: string) => {
+    await photoDB.put({ ...photo, album });
+    await reload();
+  };
+
+  const removeMany = async () => {
+    for (const x of list.filter((x) => pick.has(x.id))) await photoDB.remove(x.id);
+    pick.clear();
+    await reload();
+  };
+
+  const remove = async (id: number) => {
+    await photoDB.remove(id);
+    setAskDel(false);
+    setOpen(null);
+    await reload();
+  };
+
+  return (
+    <>
+      {msg ? <Card style={{ color: msg.endsWith('✓') ? 'var(--ac)' : msg === 'Uploading…' ? 'var(--mu)' : 'var(--rd)' }}>{msg}</Card> : null}
+      <AddPopup label={fixedAlbum ? 'Add passport photo' : 'Add photos'}>
+        {(done) => (
+        <>
+        <form onSubmit={(e) => upload(e, done)}>
+          <label>
+            🖼️ Photos
+            <input type="file" accept="image/*" multiple />
+            <input name="url" type="url" inputMode="url" placeholder="…or paste a photo link · Ctrl+V copied photos" style={{ fontSize: 12, padding: '5px 8px' }} />
+          </label>
+          <label>📅 Date<input type="date" name="date" defaultValue={today()} /></label>
+          {fixedAlbum ? null : (
+            <label>
+              📁 Album
+              <input name="album" list="albl" placeholder="e.g. Family" defaultValue={album} />
+              <datalist id="albl">{albums.map((a) => <option key={a} value={a} />)}</datalist>
+            </label>
+          )}
+          <label>💬 {fixedAlbum ? 'Size / purpose' : 'Caption'}<input name="caption" placeholder={fixedAlbum ? 'e.g. 35×45 mm, white background' : ''} /></label>
+          <label>🏷️ Tags<input name="tags" list="tagl" placeholder="e.g. family, trip — or a contact's name" autoComplete="off" /><datalist id="tagl">{tags.map((t) => <option key={t} value={t} />)}</datalist></label>
+          <button className="btn">Upload</button>
+        </form>
+        <div className="mu" style={{ fontSize: 12, marginTop: 8 }}>
+          Uploaded photos are resized and stored privately in this browser. Linked photos are loaded from their link each time.{fixedAlbum ? ` They are also kept in the Photos tab, in the “${fixedAlbum}” album.` : ''}
+        </div>
+        </>
+        )}
+      </AddPopup>
+      <p className="mu" style={{ fontSize: 12, margin: '0 0 12px' }}>Copy a photo, then press Ctrl+V or ⌘+V here to add it{album ? ` to “${album}”` : ' to General'}.</p>
+
+      {!fixedAlbum && photos.length ? (
+        <div className="sub">
+          <button className={!album ? 'on' : ''} onClick={() => setAlbum('')}>All ({photos.length})</button>
+          {albums.map((a) => <button key={a} className={album === a ? 'on' : ''} onClick={() => setAlbum(a)}>{a}</button>)}
+        </div>
+      ) : null}
+      {pool.length ? (
+        <div className="lbar">
+          {tags.length ? <button type="button" className={'fclear' + (tag ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>🔎 Filter{tag ? ' (active)' : ''}</button> : null}
+          <div style={{ flex: 1 }} />
+          <div className="vtog" role="group" aria-label="Photo size" style={{ marginLeft: 'auto' }}>
+            {([['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']] as const).map(([v, l]) => (
+              <button key={v} className={size === v ? 'on' : ''} aria-pressed={size === v} onClick={() => setSize(v)}>{l}</button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {pool.length && tags.length && filtersOpen ? (
+        <div className="fbar" role="search">
+          {tags.length ? (
+            <select value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Filter by tag" className={tag ? 'set' : ''}>
+              <option value="">🏷️ Tag: All</option>
+              {tags.map((t) => <option key={t} value={t}>{t}</option>)}
+            </select>
+          ) : null}
+          {tag ? <button type="button" className="fclear" onClick={() => setTag('')}>✕ Clear filters</button> : null}
+        </div>
+      ) : null}
+
+      <SelBar n={list.filter((x) => pick.has(x.id)).length} total={list.length} noun="photo" onAll={() => list.forEach((x) => { if (!pick.has(x.id)) pick.toggle(x.id); })} onClear={pick.clear} onDelete={removeMany} />
+      {list.length ? (
+        <div className={`pg ${size}` + (pick.some ? ' selmode' : '')}>
+          {list.map((x) => (
+            // once something is ticked, clicking a photo ticks it instead of opening it
+            <button key={x.id} className={'th' + (pick.has(x.id) ? ' on' : '')} title={x.caption} onClick={() => (pick.some ? pick.toggle(x.id) : setOpen(x.id))}>
+              <input type="checkbox" className="selck psel" aria-label="Select photo" checked={pick.has(x.id)} onClick={(e) => e.stopPropagation()} onChange={() => pick.toggle(x.id)} />
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={x.th || x.data || x.url} alt={x.caption} referrerPolicy="no-referrer" />
+              <span>{x.caption || fmtDate(x.date)}</span>
+            </button>
+          ))}
+        </div>
+      ) : (
+        <div className="card empty">{album ? `No photos in “${album}” yet — add some with the button above.` : 'No photos yet — upload your first one above.'}</div>
+      )}
+
+      {cur ? (
+        <div className="lbw">
+          <button className="lbk" aria-label="Close" onClick={() => setOpen(null)} />
+          <div className="lbp">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={cur.data || cur.url} alt={cur.caption} referrerPolicy="no-referrer" />
+            <p><b>{fmtDate(cur.date)}</b> · 📁 {cur.album}{cur.url ? <> · <a href={cur.url} target="_blank" rel="noopener noreferrer">🔗 Open link</a> <CopyBtn text={cur.url} /></> : null}</p>
+            {cur.caption ? <p>{cur.caption}</p> : null}
+            {(cur.tags || []).length ? <p>{cur.tags.map((t: string) => <button key={t} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => { setTag(t); setOpen(null); }}>{cur.con ? '👤' : '#'} {t}</button>)}</p> : null}
+            {fixedAlbum ? null : <AlbumMove key={cur.id} photo={cur} albums={albums} onMove={(album) => move(cur, album)} />}
+            {onCover ? <><button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => onCover(cur)}>🖼️ Set as album cover</button>{' '}</> : null}
+            <button className="btn" onClick={() => setOpen(null)}>Close</button>{' '}
+            <button className="btn" style={{ background: 'var(--rd)' }} onClick={() => setAskDel(true)}>Delete</button>
+          </div>
+          {askDel ? (
+            <div className="modal-bg top" onClick={() => setAskDel(false)}>
+              <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="pdel-title" onClick={(e) => e.stopPropagation()}>
+                <h3 id="pdel-title">Delete photo?</h3>
+                <p>Are you sure you want to delete {cur.caption ? `“${cur.caption}”` : 'this photo'}? This can’t be undone.</p>
+                <div className="modal-act">
+                  <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setAskDel(false)}>Cancel</button>
+                  <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => remove(cur.id)}>Delete</button>
+                </div>
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
+    </>
+  );
+}
+
+/** Photos page: all photos (by album), or the Albums tab to rename albums and pick their cover photos. */
+export function Photos() {
+  const { S, setKey } = useStore();
+  const [tab, setTab] = useState<'photos' | 'albums'>('photos');
+  const [openAlbum, setOpenAlbum] = useState('');
+  const covers: Record<string, number> = S[COVERS_KEY] || {};
+  const setCover = (photo: any) => setKey(COVERS_KEY, { ...covers, [photo.album]: photo.id });
+  return (
+    <>
+      <div className="sub">
+        <button className={tab === 'photos' ? 'on' : ''} onClick={() => setTab('photos')}>🖼️ Photos</button>
+        <button className={tab === 'albums' ? 'on' : ''} onClick={() => setTab('albums')}>📁 Albums</button>
+      </div>
+      {tab === 'albums'
+        ? <Albums covers={covers} setCovers={(c) => setKey(COVERS_KEY, c)} saved={S[ALBUMS_KEY] || []} setSaved={(l) => setKey(ALBUMS_KEY, l)} onOpen={(a) => { setOpenAlbum(a); setTab('photos'); }} />
+        : <Gallery key={openAlbum} startAlbum={openAlbum} onCover={setCover} />}
+    </>
+  );
+}
+
+/** Album cards: cover, photo count and dates; rename an album or choose its cover. */
+function Albums({ covers, setCovers, saved, setSaved, onOpen }: {
+  covers: Record<string, number>; setCovers: (c: Record<string, number>) => void; saved: string[]; setSaved: (l: string[]) => void; onOpen: (album: string) => void;
+}) {
+  const { photos, reload } = usePhotos();
+  const [renaming, setRenaming] = useState('');
+  const [name, setName] = useState('');
+  const [picking, setPicking] = useState('');
+  const [err, setErr] = useState('');
+  const [newName, setNewName] = useState<string | null>(null);
+  if (photos === null) return <Empty>Loading albums…</Empty>;
+  const albums = [...new Set([...photos.map((x) => x.album), ...saved])].sort();
+  const inAlbum = (a: string) => photos.filter((x) => x.album === a).sort((p, q) => q.date.localeCompare(p.date) || q.id - p.id);
+  const coverOf = (a: string) => { const ps = inAlbum(a); return ps.find((x) => x.id === covers[a]) || ps[0]; };
+
+  const rename = async (from: string) => {
+    const to = name.trim();
+    if (!to || to === from) { setRenaming(''); return; }
+    if (albums.includes(to) && !confirm(`An album called “${to}” already exists. Move all photos from “${from}” into it?`)) return;
+    for (const x of inAlbum(from)) await photoDB.put({ ...x, album: to });
+    if (saved.includes(from)) setSaved([...new Set(saved.map((a) => (a === from ? to : a)))]);
+    const next = { ...covers };
+    if (next[from] && !next[to]) next[to] = next[from];
+    delete next[from];
+    setCovers(next);
+    setRenaming('');
+    setErr('');
+    await reload();
+  };
+  const choose = (a: string, id?: number) => {
+    const next = { ...covers };
+    if (id) next[a] = id; else delete next[a];
+    setCovers(next);
+    setPicking('');
+  };
+  const pickAlbum = picking ? inAlbum(picking) : [];
+  const create = () => {
+    const n = (newName || '').trim();
+    if (!n) return setErr('Type a name for the new album.');
+    if (albums.some((a) => a.toLowerCase() === n.toLowerCase())) return setErr(`There's already an album called “${n}”.`);
+    setSaved([...saved, n]);
+    setNewName(null);
+    setErr('');
+  };
+
+  return (
+    <>
+      <div className="albc-new">
+        {newName === null ? (
+          <button className="btn" onClick={() => { setNewName(''); setErr(''); }}>＋ New album</button>
+        ) : (
+          <form className="albc-ren" onSubmit={(e) => { e.preventDefault(); create(); }}>
+            <input autoFocus value={newName} placeholder="Album name, e.g. Goa trip 2026" onChange={(e) => setNewName(e.target.value)} aria-label="New album name" onKeyDown={(e) => e.key === 'Escape' && setNewName(null)} />
+            <button className="btn">Create</button>
+            <button type="button" className="fclear" onClick={() => { setNewName(null); setErr(''); }}>Cancel</button>
+          </form>
+        )}
+      </div>
+      {err ? <p style={{ color: 'var(--rd)' }}>{err}</p> : null}
+      {!albums.length ? <Empty>No albums yet — create one above, or add photos with an album name in the Photos tab.</Empty> : null}
+      <div className="albg">
+        {albums.map((a) => {
+          const ps = inAlbum(a), c = coverOf(a), fixed = a === PASSPORT_ALBUM;
+          return (
+            <div key={a} className="card albc">
+              <button className="albc-cov" title={`Open “${a}”`} onClick={() => onOpen(a)}>
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                {c ? <img src={c.th || c.data || c.url} alt="" referrerPolicy="no-referrer" /> : <span className="albc-empty">📁</span>}
+              </button>
+              {renaming === a ? (
+                <form className="albc-ren" onSubmit={(e) => { e.preventDefault(); rename(a); }}>
+                  <input autoFocus value={name} onChange={(e) => setName(e.target.value)} aria-label="Album name" onKeyDown={(e) => e.key === 'Escape' && setRenaming('')} />
+                  <button className="btn">Save</button>
+                  <button type="button" className="fclear" onClick={() => setRenaming('')}>Cancel</button>
+                </form>
+              ) : (
+                <h4>📁 {a}</h4>
+              )}
+              <small className="mu">{ps.length} photo{ps.length === 1 ? '' : 's'}{ps.length ? ` · ${fmtDate(ps[ps.length - 1].date)}${ps.length > 1 ? ` – ${fmtDate(ps[0].date)}` : ''}` : ''}</small>
+              <div className="albc-act">
+                <button className="fclear" onClick={() => onOpen(a)}>👁️ Open</button>
+                <button className="fclear" disabled={fixed} title={fixed ? 'Used by Docs › Passport-size Photos, so it keeps its name' : 'Rename album'} onClick={() => { setRenaming(a); setName(a); }}>✏️ Rename</button>
+                <button className="fclear" disabled={!ps.length} title={ps.length ? 'Choose the cover photo' : 'Add photos first'} onClick={() => setPicking(a)}>🖼️ Cover</button>
+                {!ps.length ? <button className="fclear" title="Delete this empty album" onClick={() => setSaved(saved.filter((x) => x !== a))}>✕ Delete</button> : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {picking ? (
+        <div className="modal-bg" onClick={() => setPicking('')}>
+          <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="cov-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="cov-title">Choose a cover for “{picking}”</h3>
+            <p className="mu">Click a photo to use it as the album cover.</p>
+            <div className="pg">
+              {pickAlbum.map((x) => (
+                <button key={x.id} className={'th' + (coverOf(picking)?.id === x.id ? ' on' : '')} onClick={() => choose(picking, x.id)}>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={x.th || x.data || x.url} alt={x.caption} referrerPolicy="no-referrer" />
+                  <span>{coverOf(picking)?.id === x.id ? '✓ Cover' : x.caption || fmtDate(x.date)}</span>
+                </button>
+              ))}
+            </div>
+            <div className="modal-act" style={{ marginTop: 14 }}>
+              {covers[picking] ? <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => choose(picking)}>Use newest photo</button> : null}
+              <button className="btn" onClick={() => setPicking('')}>Done</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+export const PassportPhotos = () => <Gallery fixedAlbum={PASSPORT_ALBUM} />;

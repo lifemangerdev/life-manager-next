@@ -1,0 +1,546 @@
+'use client';
+import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
+import { COUNTRY_CODES, CURRENCIES, Field, FONTS, LANGUAGES, THEMES } from '@/lib/config';
+import { attDB, photoDB, useStore } from '@/lib/store';
+import { daysUntilAnnual, today, DATE_FORMATS, fmtDate } from '@/lib/util';
+import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
+import { AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
+import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
+import { PROD_CATS_KEY } from '@/lib/categories';
+import { readUsage, writeUsage } from '@/lib/usage';
+import { WeatherLocation } from '../Weather';
+import { APP_LANGS } from '@/lib/i18n';
+import { DietGoals } from './health';
+
+const TIME_ZONES = (() => {
+  const intl = Intl as typeof Intl & { supportedValuesOf?: (key: 'timeZone') => string[] };
+  const current = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+  return [...new Set([...(intl.supportedValuesOf?.('timeZone') || ['UTC']), current])].sort();
+})();
+
+/* ---------- Feedback ---------- */
+
+function FeedbackList({ k, label, doneLabel, hint }: { k: string; label: string; doneLabel: string; hint: string }) {
+  const { list } = useStore();
+  const r = list(k);
+  return (
+    <Tabbed
+      label={label}
+      analytics={
+        <Stats>
+          <Stat l="Total" v={r.length} />
+          <Stat l="Open" v={r.filter((x: any) => !x.done).length} />
+          <Stat l={doneLabel} v={r.filter((x: any) => x.done).length} />
+        </Stats>
+      }
+      main={
+        <>
+          <p className="mu" style={{ marginTop: 0 }}>{hint}</p>
+          <Crud k={k} empty="Nothing here yet." />
+        </>
+      }
+    />
+  );
+}
+export const FeatureRequests = () => (
+  <FeedbackList k="fb" label="Suggest a Feature" doneLabel="Implemented" hint="Describe the feature you’d like to see. Tick the box once it’s implemented." />
+);
+export const BugReports = () => (
+  <FeedbackList k="bug" label="Report a Bug" doneLabel="Fixed" hint="Describe what went wrong and how to make it happen again. Tick the box once it’s fixed." />
+);
+
+/* ---------- Profile ---------- */
+
+const SOCIALS = [
+  { k: 'ig', t: 'Instagram', i: '📸', p: '(https?://)?(www\\.)?instagram\\.com/.+', ph: 'instagram.com/username' },
+  { k: 'li', t: 'LinkedIn', i: '💼', p: '(https?://)?([a-z]{2,3}\\.)?linkedin\\.com/.+', ph: 'linkedin.com/in/username' },
+  { k: 'x', t: 'X', i: '𝕏', p: '(https?://)?(www\\.)?(x|twitter)\\.com/.+', ph: 'x.com/username' },
+];
+
+const CITY_F: Field = { n: 'bcity', l: 'Born in (city)', t: 'combo', opt: true, from: [] };
+const STATE_F: Field = { n: 'bstate', l: 'Born in (state)', t: 'combo', opt: true, o: INDIAN_STATES, from: [], ph: 'Search or type a state' };
+const COUNTRY_F: Field = { n: 'bcountry', l: 'Born in (country)', t: 'combo', opt: true, o: COUNTRIES, from: [], ph: 'Search countries' };
+const PHOTO_F: Field = { n: 'photo', l: 'Profile picture', ic: '🖼️', t: 'file', img: true, opt: true };
+/** The avatar at the top of Profile: click it to upload a photo, paste a link or remove the picture. Saves straight away. */
+function AvatarEdit({ photo, initials, onChange }: { photo: any; initials: string; onChange: (photo: any) => void }) {
+  const [open, setOpen] = useState(false);
+  const [link, setLink] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const boxRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: MouseEvent) => { if (!boxRef.current?.contains(e.target as Node)) setOpen(false); };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('mousedown', away);
+    window.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', away); window.removeEventListener('keydown', esc); };
+  }, [open]);
+  const apply = async (fill: (fd: FormData) => void) => {
+    const fd = new FormData();
+    fill(fd);
+    setBusy(true);
+    const r = await readFileField(PHOTO_F, fd, photo, 'me-photo');
+    setBusy(false);
+    if ('err' in r) { setErr(r.err); return; }
+    setErr('');
+    setLink('');
+    setOpen(false);
+    onChange(r.v);
+  };
+  return (
+    <div className="pf-avwrap" ref={boxRef}>
+      <button type="button" className="pf-avatar" onClick={() => setOpen(!open)} aria-haspopup="true" aria-expanded={open} title="Change profile picture">
+        {photo ? <AttImg att={photo} alt="Profile picture" className="pf-avatar-img" /> : initials || '🙋'}
+        <span className="pf-avedit" aria-hidden="true">✏️</span>
+      </button>
+      {open ? (
+        <div className="pf-avmenu" role="dialog" aria-label="Profile picture">
+          <b>Profile picture</b>
+          <button type="button" className="btn" disabled={busy} onClick={() => fileRef.current?.click()}>📷 Upload photo</button>
+          <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => { const f = e.target.files?.[0]; if (f) apply((fd) => fd.set('photo', f)); e.target.value = ''; }} />
+          <div className="pf-avlink">
+            <input type="url" inputMode="url" placeholder="…or paste a photo link" value={link} onChange={(e) => setLink(e.target.value)}
+              onKeyDown={(e) => { if (e.key === 'Enter' && link.trim()) { e.preventDefault(); apply((fd) => fd.set('photo__url', link)); } }} />
+            <button type="button" className="btn" disabled={busy || !link.trim()} onClick={() => apply((fd) => fd.set('photo__url', link))}>Use</button>
+          </div>
+          {photo ? <button type="button" className="lk" style={{ color: 'var(--rd)' }} disabled={busy} onClick={() => apply((fd) => fd.set('photo__rm', '1'))}>🗑 Remove photo</button> : null}
+          {err ? <small style={{ color: 'var(--rd)' }} role="alert">{err}</small> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/** A text field (or textarea) with a copy button for whatever is in it. */
+function CopyInput({ name, initial, label, multiline, ...rest }: { name: string; initial: string; label: string; multiline?: boolean } & Record<string, any>) {
+  const [v, setV] = useState(initial);
+  return (
+    <span className="inwrap">
+      {multiline ? (
+        <textarea name={name} value={v} onChange={(e) => setV(e.target.value)} rows={2} {...rest} />
+      ) : (
+        <input name={name} value={v} onChange={(e) => setV(e.target.value)} {...rest} />
+      )}
+      {v.trim() ? <CopyBtn text={v.trim()} label={`Copy ${label}`} /> : null}
+    </span>
+  );
+}
+
+/** Phone number with its country code; the copy button copies both, e.g. "+91 9876543210". */
+function PhoneInput({ cc, phone }: { cc: string; phone: string }) {
+  const [c, setC] = useState(cc || '+91');
+  const [n, setN] = useState(phone);
+  return (
+    <div style={{ display: 'flex', gap: 6 }}>
+      <select name="cc" value={c} onChange={(e) => setC(e.target.value)} style={{ width: 'auto', flex: 'none' }} aria-label="Country code">
+        {COUNTRY_CODES.map(([code, f]) => <option key={code} value={code}>{f} {code}</option>)}
+      </select>
+      <span className="inwrap" style={{ flex: 1, minWidth: 0 }}>
+        <input name="phone" type="tel" value={n} onChange={(e) => setN(e.target.value)} placeholder="Number" style={{ width: '100%' }} autoComplete="tel-national" />
+        {n.trim() ? <CopyBtn text={`${c} ${n.trim()}`} label="Copy phone number" /> : null}
+      </span>
+    </div>
+  );
+}
+
+/** A social profile link field with a copy button for whatever link is in it. */
+function SocialInput({ s, initial }: { s: (typeof SOCIALS)[number]; initial: string }) {
+  const [v, setV] = useState(initial);
+  const full = v.trim() && !/^https?:\/\//i.test(v.trim()) ? 'https://' + v.trim() : v.trim();
+  return (
+    <label>
+      {s.i} {s.t} <span className="field-mark optional">(optional)</span>
+      <span className="inwrap">
+        <input name={s.k} inputMode="url" autoCapitalize="off" spellCheck={false} value={v} onChange={(e) => setV(e.target.value)} placeholder={s.ph} pattern={s.p} title={`A ${s.t} profile link, e.g. ${s.ph}`} />
+        {full ? <CopyBtn text={full} label={`Copy ${s.t} link`} /> : null}
+      </span>
+    </label>
+  );
+}
+
+const PROFICIENCY = ['Native', 'Fluent', 'Advanced', 'Intermediate', 'Beginner'];
+
+/** Languages spoken, each with a proficiency level; submitted as parallel `lang` / `lprof` fields. */
+function LanguagesInput({ initial }: { initial: { lang: string; prof: string }[] }) {
+  const [rows, setRows] = useState(initial.length ? initial : [{ lang: '', prof: 'Native' }]);
+  const set = (i: number, k: 'lang' | 'prof', v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
+  return (
+    <div className="pf-langs">
+      <datalist id="langl">{LANGUAGES.map((l) => <option key={l} value={l} />)}</datalist>
+      {rows.map((r, i) => (
+        <div key={i} className="pf-lang">
+          <input name="lang" list="langl" value={r.lang} onChange={(e) => set(i, 'lang', e.target.value)} placeholder="Language, e.g. Hindi" aria-label={`Language ${i + 1}`} />
+          <select name="lprof" value={r.prof} onChange={(e) => set(i, 'prof', e.target.value)} aria-label={`Proficiency in ${r.lang || `language ${i + 1}`}`}>
+            {PROFICIENCY.map((p) => <option key={p}>{p}</option>)}
+          </select>
+          <button type="button" className="x" aria-label={`Remove ${r.lang || 'language'}`} onClick={() => setRows(rows.length > 1 ? rows.filter((_, j) => j !== i) : [{ lang: '', prof: 'Native' }])}>✕</button>
+        </div>
+      ))}
+      <button type="button" className="fclear" style={{ alignSelf: 'flex-start' }} onClick={() => setRows([...rows, { lang: '', prof: 'Intermediate' }])}>＋ Add language</button>
+    </div>
+  );
+}
+
+const GENDERS = ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'];
+const MARITAL = ['Single', 'Married', 'Divorced', 'Widowed', 'Separated', 'Prefer not to say'];
+
+export function Profile() {
+  const { S, setKey } = useStore();
+  const [note, setNote] = useState('');
+  const m = S.me || {};
+  let age = '';
+  if (m.dob) {
+    const b = new Date(m.dob), t = new Date();
+    let a = t.getFullYear() - b.getFullYear();
+    if (t < new Date(t.getFullYear(), b.getMonth(), b.getDate())) a--;
+    if (a >= 0) age = String(a);
+  }
+  const lifeDay = m.dob ? Math.round((new Date(today()).getTime() - new Date(m.dob).getTime()) / 864e5) : -1;
+  const bdayIn = m.dob ? daysUntilAnnual(m.dob) : -1;
+  const initials = String(m.name || '').trim().split(/\s+/).filter(Boolean).slice(0, 2).map((w) => w[0].toUpperCase()).join('');
+  const socials = SOCIALS.filter((x) => m[x.k]);
+  // the state picked in the form (saved or not) decides which cities are suggested
+  const [bornState, setBornState] = useState<string>(m.bstate || '');
+  const stateKey = Object.keys(INDIAN_CITIES).find((s) => s.toLowerCase() === bornState.toLowerCase());
+  const stateCities = stateKey ? INDIAN_CITIES[stateKey] : undefined;
+  const save = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const v: any = Object.fromEntries(fd);
+    const profs = fd.getAll('lprof').map(String);
+    v.langs = fd.getAll('lang').map((l, i) => ({ lang: String(l).trim(), prof: profs[i] || 'Intermediate' })).filter((x) => x.lang);
+    delete v.lang; delete v.lprof;
+    SOCIALS.forEach(({ k }) => v[k] && !/^https?:\/\//i.test(v[k]) && (v[k] = 'https://' + v[k]));
+    setKey('me', { ...m, ...v });
+    setNote('Profile saved ✓');
+    setTimeout(() => setNote(''), 3000);
+  };
+  return (
+    <>
+      <div className="card pf-head">
+        <AvatarEdit photo={m.photo} initials={initials} onChange={(photo) => setKey('me', { ...m, photo })} />
+        <div className="pf-id">
+          <h3>{m.name || 'Add your name'}</h3>
+          <div className="mu">{[m.gender, m.ms].filter(Boolean).join(' · ') || 'Fill in your details below'}</div>
+          <div className="pf-contact">
+            {m.bcity || m.bstate || m.bcountry || m.btime ? <span>📍 Born{m.btime && m.dob ? ` on ${fmtDate(m.dob)} at ${new Date(`2000-01-01T${m.btime}`).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}` : m.btime ? ` at ${m.btime}` : ''}{m.bcity || m.bstate || m.bcountry ? ` in ${[m.bcity, m.bstate, m.bcountry].filter(Boolean).join(', ')}` : ''}</span> : null}
+            {m.email ? <span>✉️ {m.email} <CopyBtn text={m.email} label="Copy email" /></span> : null}
+            {m.phone ? <span>📞 {m.cc || '+91'} {m.phone} <CopyBtn text={`${m.cc || '+91'} ${m.phone}`} label="Copy phone number" /></span> : null}
+            {m.addr ? <span title={m.addr}>🏠 {m.addr.length > 40 ? m.addr.slice(0, 40) + '…' : m.addr} <CopyBtn text={m.addr} label="Copy address" /></span> : null}
+          </div>
+          {(m.langs || []).length ? (
+            <div className="pf-contact">
+              <span>🗣️ {m.langs.map((x: any) => `${x.lang} (${x.prof})`).join(' · ')}</span>
+            </div>
+          ) : null}
+          {socials.length ? (
+            <div className="sub" style={{ margin: '8px 0 0' }}>
+              {socials.map((x) => (
+                <span key={x.k} className="pill-link">
+                  <a href={m[x.k]} target="_blank" rel="noopener noreferrer" title={m[x.k]}>{x.i} {x.t} ↗</a>
+                  <CopyBtn text={m[x.k]} label={`Copy ${x.t} link`} />
+                </span>
+              ))}
+            </div>
+          ) : null}
+        </div>
+        <div className="pf-facts">
+          <div><b>{age || '—'}</b><small>{age ? 'years old' : 'Age'}</small></div>
+          <div><b>{lifeDay >= 0 ? lifeDay.toLocaleString('en-IN') : '—'}</b><small>day of your life</small></div>
+          <div><b>{bdayIn < 0 ? '—' : bdayIn === 0 ? '🎉' : bdayIn}</b><small>{bdayIn === 0 ? 'birthday today!' : 'days to birthday'}</small></div>
+        </div>
+      </div>
+
+      <form
+        onSubmit={save}
+        onChange={(e) => { const t = e.target as unknown as HTMLInputElement; if (t.name === 'bstate') setBornState(t.value.trim()); }}
+        key={JSON.stringify({ ...m, photo: null })}
+        className="card pf-form"
+      >
+        <section>
+          <h4>👤 Personal details</h4>
+          <div className="pf-grid">
+            <label>Name <span className="field-mark optional">(optional)</span><input name="name" defaultValue={m.name || ''} placeholder="Your full name" autoComplete="name" /></label>
+            <label>🎂 Date of birth <span className="field-mark optional">(optional)</span><input type="date" name="dob" defaultValue={m.dob || ''} /></label>
+            <label>🕰️ Time of birth <span className="field-mark optional">(optional)</span><input type="time" name="btime" defaultValue={m.btime || ''} /></label>
+            <label>🌍 Born in (country) <span className="field-mark optional">(optional)</span><Combo f={COUNTRY_F} k="me" initial={m.bcountry || ''} /></label>
+            <label>🗺️ Born in (state) <span className="field-mark optional">(optional)</span><Combo f={STATE_F} k="me" initial={m.bstate || ''} /></label>
+            <label>🏙️ Born in (city) <span className="field-mark optional">(optional)</span><Combo f={{ ...CITY_F, o: stateCities || [], ph: stateCities ? `Cities in ${stateKey}` : 'Type a city' }} k="me" initial={m.bcity || ''} /></label>
+            <label>
+              ⚧️ Gender <span className="field-mark optional">(optional)</span>
+              <select name="gender" defaultValue={m.gender || ''}>
+                <option value="">Select…</option>
+                {GENDERS.map((o) => <option key={o}>{o}</option>)}
+              </select>
+            </label>
+            <label>
+              💍 Marriage status <span className="field-mark optional">(optional)</span>
+              <select name="ms" defaultValue={m.ms || 'Single'}>
+                {MARITAL.map((o) => <option key={o}>{o}</option>)}
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <section>
+          <h4>📇 Contact</h4>
+          <div className="pf-grid">
+            <label>✉️ Email <span className="field-mark optional">(optional)</span><CopyInput name="email" label="email" initial={m.email || ''} type="email" placeholder="you@example.com" autoComplete="email" /></label>
+            <label>📞 Phone number <span className="field-mark optional">(optional)</span><PhoneInput cc={m.cc} phone={m.phone || ''} /></label>
+            <label className="pf-wide">🏠 Current address <span className="field-mark optional">(optional)</span><CopyInput name="addr" label="address" initial={m.addr || ''} multiline placeholder="House / flat, street, area, city, PIN" autoComplete="street-address" /></label>
+          </div>
+        </section>
+
+        <section>
+          <h4>🗣️ Languages <span className="field-mark optional">(optional)</span></h4>
+          <LanguagesInput initial={m.langs || []} />
+        </section>
+
+        <section>
+          <h4>🌐 Social profiles</h4>
+          <div className="pf-grid">
+            {SOCIALS.map((x) => <SocialInput key={x.k} s={x} initial={m[x.k] || ''} />)}
+          </div>
+        </section>
+
+        <div className="pf-actions">
+          {note ? <span style={{ color: 'var(--ac)', fontWeight: 600 }} role="status">{note}</span> : null}
+          <button className="btn">Save profile</button>
+        </div>
+      </form>
+    </>
+  );
+}
+
+/* ---------- Settings ---------- */
+
+export function Settings() {
+  const { S, setKey, replaceAll, logout } = useStore();
+  const [note, setNote] = useState('');
+  const p = S.prof || {};
+
+  const saveLook = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setKey('prof', { ...p, ...Object.fromEntries(new FormData(e.currentTarget)) });
+    setNote('Settings saved ✓');
+  };
+
+  const exportData = async () => {
+    let photos: any[] = [], atts: any[] = [];
+    try { photos = await photoDB.all(); } catch {}
+    try { atts = await attDB.all(); } catch {}
+    const blob = new Blob([JSON.stringify({ ...S, __photos: photos, __att: atts, __usage: readUsage() }, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `life-manager-backup-${today()}.json`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+    setNote('Backup downloaded ✓');
+  };
+
+  const importData = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const o = JSON.parse(await file.text());
+      if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('bad');
+      const photos = Array.isArray(o.__photos) ? o.__photos.filter((x: any) => x && x.id && (String(x.data).startsWith('data:image/') || /^https?:\/\//.test(String(x.url)))) : null;
+      const atts = Array.isArray(o.__att) ? o.__att.filter((x: any) => x && x.id && /^data:(image\/|application\/pdf)/.test(String(x.data))) : null;
+      delete o.__photos;
+      delete o.__att;
+      const usage = o.__usage && typeof o.__usage === 'object' && !Array.isArray(o.__usage) ? o.__usage : null;
+      delete o.__usage;
+      if (usage) writeUsage(usage);
+      replaceAll(o);
+      if (photos) {
+        await photoDB.clear();
+        for (const x of photos) await photoDB.put(x);
+      }
+      if (atts) {
+        await attDB.clear();
+        for (const x of atts) await attDB.put(x);
+      }
+      setNote(`Data imported ✓ (${file.name})`);
+    } catch {
+      setNote('Import failed: not a valid backup file.');
+    }
+    e.target.value = '';
+  };
+
+  return (
+    <>
+      {note ? <Card style={{ color: 'var(--ac)' }}>{note}</Card> : null}
+      <Card title="🔐 Account">
+        <p className="mu" style={{ marginTop: 0 }}>
+          You are signed in on this browser. This local login is a convenience lock only; it does not provide secure authentication or protect your data from someone with access to this browser.
+        </p>
+        <button type="button" className="btn" onClick={() => {
+          try {
+            logout();
+          } catch (err) {
+            console.error('Could not clear the login state.', err);
+            setNote('Could not log out. Check browser storage and try again.');
+          }
+        }}>Log out</button>
+      </Card>
+      <Card title="Appearance">
+        <form onSubmit={saveLook}>
+          <label>
+            🗣️ App language
+            <select name="appLang" defaultValue={p.appLang || 'en'}>
+              {APP_LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </label>
+          <label>
+            🌓 Mode
+            <select name="mode" defaultValue={p.mode || 'light'}>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+              <option value="auto">Auto (system)</option>
+            </select>
+          </label>
+          <label>
+            🎨 Color theme
+            <select name="accent" defaultValue={p.accent || 'black'}>
+              {Object.entries(THEMES).map(([k, t]) => <option key={k} value={k}>{t[0]}</option>)}
+            </select>
+          </label>
+          <label>
+            🔤 Font
+            <select name="font" defaultValue={p.font || 'system'}>
+              {Object.entries(FONTS).map(([k, t]) => <option key={k} value={k}>{t[0]}</option>)}
+            </select>
+          </label>
+          <button className="btn">Save</button>
+        </form>
+      </Card>
+      <Card title="🏷️ Productivity categories">
+        <p className="mu" style={{ marginTop: 0 }}>
+          Used by Todo, Habits, Schedule and Time Tracker. Add your own; renaming one also updates everything already filed under it.
+        </p>
+        <Crud
+          k={PROD_CATS_KEY}
+          empty="No categories — add one."
+          editable
+          confirmDelete="category"
+          onEdited={(before, after) => {
+            if (before.name === after.name) return;
+            const fix = (k: string) => setKey(k, (S[k] || []).map((r: any) => (r.cat === before.name ? { ...r, cat: after.name } : r)));
+            ['todo', 'hab', 'sch', 'schi', 'tt'].forEach(fix);
+            if (S.ttRun?.cat === before.name) setKey('ttRun', { ...S.ttRun, cat: after.name });
+          }}
+        />
+      </Card>
+      <Card title="🗺️ Google Maps">
+        <form onSubmit={saveLook}>
+          <label>
+            🔑 Google Maps API key
+            <PasswordInput name="gmapsKey" defaultValue={p.gmapsKey || ''} placeholder={process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ? 'Using the app’s built-in key — type one to use your own' : 'AIza…'} autoComplete="off" spellCheck={false} />
+          </label>
+          <button className="btn">Save</button>
+        </form>
+        <p className="mu" style={{ marginBottom: 0, fontSize: 13 }}>
+          With a key, address boxes (e.g. Vendors) suggest addresses from Google Places; without one they use OpenStreetMap.
+          To get a key: in <a href="https://console.cloud.google.com/google/maps-apis" target="_blank" rel="noopener noreferrer">Google Cloud Console</a>,
+          enable <b>Places API (New)</b>, create an API key, and restrict it to this site and to Places API. Google bills per search beyond its free
+          monthly allowance. The key is stored only in this browser and included in Export data.
+        </p>
+      </Card>
+      <Card title="🔔 Reminders">
+        <label className="toggle">
+          <input type="checkbox" role="switch" checked={p.reminders !== 'off'} onChange={(e) => setKey('prof', { ...p, reminders: e.target.checked ? 'on' : 'off' })} />
+          <span className="sw" aria-hidden="true" />
+          <span>
+            <b>⏰ Schedule &amp; habit reminders</b>
+            <br />
+            <small className="mu">A pop-up and a pop sound that repeats until you dismiss it, 2 minutes before an activity in Current Schedule or a habit starts (only items with a start time, on the days they’re due). Keep this app open in a tab to get them.</small>
+          </span>
+        </label>
+        {typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default' ? (
+          <button type="button" className="fclear" onClick={() => Notification.requestPermission().then(() => setNote('Notification setting updated ✓'))}>🔔 Also show system notifications</button>
+        ) : null}
+      </Card>
+      <Card title="🗓️ Calendars">
+        {([
+          ['hinduCal', '🕉️ Hindu calendar', 'Show Hindu festivals — Diwali, Holi, Navratri, Raksha Bandhan and more.'],
+          ['islamicCal', '☪️ Islamic calendar', 'Show Islamic festivals (Eid al-Fitr, Eid al-Adha, Muharram) and each day’s Hijri date in the Calendar.'],
+        ] as const).map(([k, l, d]) => (
+          <label key={k} className="toggle">
+            <input type="checkbox" role="switch" checked={p[k] !== 'off'} onChange={(e) => setKey('prof', { ...p, [k]: e.target.checked ? 'on' : 'off' })} />
+            <span className="sw" aria-hidden="true" />
+            <span><b>{l}</b><br /><span className="mu" style={{ fontSize: 13 }}>{d}</span></span>
+          </label>
+        ))}
+        <p className="mu" style={{ marginBottom: 0, fontSize: 12 }}>National days and other festivals always show. Changes apply straight away.</p>
+      </Card>
+      <Card title="📅 Date & time format">
+        <form onSubmit={saveLook}>
+          <label>
+            📅 Date format
+            <select name="dfmt" defaultValue={p.dfmt || 'D MMM YYYY'}>
+              {DATE_FORMATS.map(([k]) => <option key={k} value={k}>{k} — e.g. {fmtDate(today(), k)}</option>)}
+            </select>
+          </label>
+          <label>
+            🕒 Time format
+            <select name="tfmt" defaultValue={p.tfmt || '12h'}>
+              <option value="12h">12-hour — e.g. 10:30 pm</option>
+              <option value="24h">24-hour — e.g. 22:30</option>
+            </select>
+          </label>
+          <label>
+            🌍 Time zone
+            <select name="timeZone" defaultValue={p.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}>
+              {TIME_ZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+              {p.timeZone && !TIME_ZONES.includes(p.timeZone) ? <option value={p.timeZone}>{p.timeZone}</option> : null}
+            </select>
+          </label>
+          <button className="btn">Save</button>
+        </form>
+        <p className="mu" style={{ marginBottom: 0 }}>Date and time formats apply throughout the app. The selected time zone is used for Journal auto-creation at 4:01 AM; other dates and times continue to use your device’s local time. Date boxes in forms follow your browser’s own format.</p>
+      </Card>
+      <Card title="🌦️ Weather">
+        <WeatherLocation />
+        <p className="mu" style={{ marginBottom: 0 }}>Used by the weather card on the Overview page. Forecasts come from Open-Meteo (free, no account); only this place is sent to it.</p>
+      </Card>
+      <Card title="🥗 Diet goals">
+        <DietGoals />
+        <p className="mu" style={{ marginBottom: 0 }}>The Diet page compares today’s meals with these goals.</p>
+      </Card>
+      <Card title="⏳ Life expectancy">
+        <form onSubmit={saveLook}>
+          <label>
+            🎂 Expected lifespan (years)
+            <input name="lifeExp" type="number" min={1} max={150} step="any" defaultValue={p.lifeExp || 80} required />
+          </label>
+          <button className="btn">Save</button>
+        </form>
+        <p className="mu" style={{ marginBottom: 0 }}>With your date of birth in Profile, the Overview page counts the days and weeks you likely have left. The worldwide average is about 73 years.</p>
+      </Card>
+      <Card title="Currency">
+        <form onSubmit={saveLook}>
+          <label>
+            💱 Currency
+            <select name="cur" defaultValue={p.cur || 'INR'}>
+              {CURRENCIES.map(([c, l]) => <option key={c} value={c}>{l} ({c})</option>)}
+            </select>
+          </label>
+          <button className="btn">Save</button>
+        </form>
+        <p className="mu" style={{ marginBottom: 0 }}>Changes the symbol and formatting of every amount in the app. Amounts are not converted.</p>
+      </Card>
+      <Card title="Data">
+        <p className="mu" style={{ marginTop: 0 }}>
+          Your data is stored in this browser. Export a backup, or import one to replace what’s here. Backups from the earlier single-page
+          version of this app can be imported too.
+        </p>
+        <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
+          <button className="btn" onClick={exportData}>⬇ Export data</button>
+          <label style={{ flex: 'none', minWidth: 0 }}>📥 Import data (.json)<input type="file" accept=".json,application/json" onChange={importData} /></label>
+        </div>
+      </Card>
+    </>
+  );
+}
