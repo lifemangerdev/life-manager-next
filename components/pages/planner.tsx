@@ -1019,7 +1019,7 @@ export function ScheduleWeek() {
           <PrintBtn label="Print schedule" onClick={() => printSchedule(list, 'sch', 'Current schedule')} />
           {dv.tabs}
           {/* keyed by view so the add form starts on that view's repeat */}
-          <Crud key={dv.view} k="sch" nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { link.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { link.fromSch(r); schToAlbum(r); }} onDeleted={link.schGone} />
+          <Crud key={dv.view} k="sch" freeze nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { link.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { link.fromSch(r); schToAlbum(r); }} onDeleted={link.schGone} />
         </>
       }
     />
@@ -1149,6 +1149,7 @@ export function ScheduleIdeal() {
           <Crud
             key={dv.view}
             k="schi"
+            freeze
             nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined}
             empty={dv.view ? `Nothing in your ideal schedule for ${dv.label.toLowerCase()}.` : 'No activities in your ideal schedule yet.'}
             duplicable

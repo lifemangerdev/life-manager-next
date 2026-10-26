@@ -965,6 +965,7 @@ export function Crud({
   addLabel,
   duplicable,
   photoInTitle,
+  freeze,
   controller,
   sortFields,
   hideCols,
@@ -1004,6 +1005,7 @@ export function Crud({
   addLabel?: string; // text of the add button and pop-up title, instead of "Add <noun>"
   duplicable?: boolean; // a ⧉ button that copies a row and opens the copy for editing
   photoInTitle?: boolean; // table: the photo as a thumbnail left of the name, not its own column
+  freeze?: boolean; // table: the tick box and name columns stay put while scrolling sideways (like frozen columns in a spreadsheet)
   hideCols?: string[]; // fields this view leaves off its table and cards (e.g. weekly days on a daily tab)
   sortFields?: string[]; // extra "By <field>" sort options, e.g. ['pay', 'type']
   /** hands the page this list's edit / delete actions, so its own views (e.g. the habit tracker) can use them */
@@ -1536,14 +1538,14 @@ export function Crud({
       ) : (
       <div className="card tw">
         {rows.length ? (
-          <table>
+          <table className={freeze && !c.done ? 'freeze' : undefined}>
             <thead>
               <tr>
                 <th className="selcol"><SelAll on={pick.allOn} some={pick.some} onChange={(v) => (v ? pick.all() : pick.clear())} /></th>
                 {c.done ? <th /> : null}
-                {c.f.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF)).map((f) => (
+                {c.f.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF)).map((f, fi) => (
                   <Fragment key={f.n}>
-                    <th>{f.l}{fieldTotals?.[f.n] ? <div className="thtot">Total: {fieldTotals[f.n](rows)}</div> : null}</th>
+                    <th className={fi === 0 ? 'tname' : undefined}>{f.l}{fieldTotals?.[f.n] ? <div className="thtot">Total: {fieldTotals[f.n](rows)}</div> : null}</th>
                     {extrasAfter(f.n).map(extraTh)}
                   </Fragment>
                 ))}

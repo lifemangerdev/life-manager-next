@@ -349,3 +349,7 @@ tr.hdivrow td{padding:6px 0;border:0;background:none}
 .mus-ex{margin:0;padding-left:16px;font-size:13px}.mus-ex li{margin:2px 0}
 .line.open{cursor:pointer}.line.open:hover{background:var(--acs)}
 .msubs-g{flex:none;align-self:center;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);padding:0 4px 0 10px;border-left:1px solid var(--bd);white-space:nowrap}
+/* frozen columns: the tick box and the name stay at the left while the rest of the table scrolls sideways */
+table.freeze th.selcol,table.freeze td.selcol{position:sticky;left:0;z-index:2;background:var(--sf);width:28px;min-width:28px;padding-left:8px}
+table.freeze th.tname,table.freeze td.tname{position:sticky;left:36px;z-index:2;background:var(--sf);box-shadow:inset -1px 0 0 var(--bd)}
+table.freeze tr.picked td.selcol,table.freeze tr.picked td.tname{background:var(--acs)}
