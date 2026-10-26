@@ -751,6 +751,40 @@ export function Budget() {
       </>
     );
   };
+  // the budget list; Buy ASAP is the same list, only budgets both Important and Urgent (added ones start ticked both)
+  const budList = (asap = false) => (
+    <Crud
+      k="bud"
+      empty={asap ? 'Nothing to buy ASAP — budgets ticked both Important and Urgent show here.' : 'No budgets yet.'}
+      filter={asap ? (r) => !!r.important && !!r.urgent : undefined}
+      editable
+      photoInTitle
+      confirmDelete="budget"
+      defaults={{ rec: 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}) }}
+      card={card}
+      fieldTotals={{
+        ideal: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0)),
+        min: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.min || 0), 0)),
+        lim: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0)),
+      }}
+      tableHide={['important', 'urgent']}
+      extra={[
+        // Important / Urgent as small badges in the table, like Todo
+        { l: 'Flags', ic: '🚩', after: 'nw', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
+        { l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' },
+      ]}
+      onChange={(form, name) => {
+        if (name !== 'sw') return;
+        const el = form.elements as any;
+        const sw = list('sw').find((x: any) => String(x.id) === el.sw.value);
+        if (!sw) return;
+        // a blank name takes the software's
+        if (!el.name.value.trim()) el.name.value = sw.name;
+      }}
+      onAdded={(r) => { syncStock(r); }}
+      onEdited={(_, r) => { syncStock(r); }}
+    />
+  );
   return (
     <Tabbed
       label="Budget"
@@ -774,38 +808,8 @@ export function Budget() {
           <Empty>Add a budget first.</Empty>
         )
       }
-      main={
-        <Crud
-          k="bud"
-          empty="No budgets yet."
-          editable
-          photoInTitle
-          confirmDelete="budget"
-          defaults={{ rec: 'Monthly', qty: '1' }}
-          card={card}
-          fieldTotals={{
-            ideal: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0)),
-            min: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.min || 0), 0)),
-            lim: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0)),
-          }}
-          tableHide={['important', 'urgent']}
-          extra={[
-            // Important / Urgent as small badges in the table, like Todo
-            { l: 'Flags', ic: '🚩', after: 'nw', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
-            { l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' },
-          ]}
-          onChange={(form, name) => {
-            if (name !== 'sw') return;
-            const el = form.elements as any;
-            const sw = list('sw').find((x: any) => String(x.id) === el.sw.value);
-            if (!sw) return;
-            // a blank name takes the software's
-            if (!el.name.value.trim()) el.name.value = sw.name;
-          }}
-          onAdded={(r) => { syncStock(r); }}
-          onEdited={(_, r) => { syncStock(r); }}
-        />
-      }
+      main={budList()}
+      more={[['⚡ Buy ASAP', budList(true)]]}
     />
   );
 }
