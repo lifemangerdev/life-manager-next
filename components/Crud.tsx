@@ -1280,7 +1280,7 @@ export function Crud({
       if (locked) t.value = String(Math.round((q === '' ? 1 : +q) * +p * 100) / 100);
       t.readOnly = locked;
       t.classList.toggle('calc', locked);
-      t.title = locked ? 'Worked out from Qty × Price per piece. Clear the price to type the total yourself.' : '';
+      t.title = locked ? `Worked out from Qty × ${c.f.find((x) => x.n === f.mul![1])?.l}. Clear the price to type the total yourself.` : '';
     });
   };
   // a linked row ('ref' with `pull`): picking it copies its times etc. in (`fill`), and shows its `lock` fields as fixed

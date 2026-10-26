@@ -221,8 +221,9 @@ export const C: Record<string, Collection> = {
       f('kind', 'Service / Goods', '📦', 'select', { o: ['Goods', 'Service', 'Both'] }),
       // when it applies; "All seasons" shows under every season's filter
       f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Winter', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
-      f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('lim', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
-      f('ideal', 'Ideal price', '🎯', 'number', { m: true }), f('min', 'Minimum price', '🔻', 'number', { m: true }),
+      f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }),
+      // prices are per piece; the total is worked out from the ideal one
+      f('ideal', 'Ideal price', '🎯', 'number', { m: true }), f('min', 'Minimum price', '🔻', 'number', { m: true }), f('lim', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'ideal'] }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'] }),
       f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name'], ['exp', 'merch'], ['bud', 'merch']] }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),

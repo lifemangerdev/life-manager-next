@@ -403,9 +403,9 @@ export function Expenses() {
             el.cat.value = b.cat;
             // the budget's need / want is the starting answer for its expenses
             if (b.nw && el.nw && !el.nw.value) el.nw.value = b.nw;
-            // and its price per piece (the budget's own, or its amount ÷ its qty), so Qty × price works out the total —
+            // and its price per piece (the budget's ideal price — or older budgets' price per piece — else its amount ÷ its qty), so Qty × price works out the total —
             // only while the expense's price and amount are still empty
-            const unit = +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
+            const unit = +b.ideal || +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
             if (unit && !el.amt.value && !el.unit.value) setFieldValue(el.unit, String(unit));
             const ms = [].concat(b.merch || []);
             if (ms.length === 1 && !el.merch.value) setFieldValue(el.merch, ms[0]);
@@ -737,7 +737,7 @@ export function Budget() {
         </div>
         <YNToggle on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
         <div className="row"><b>{money(u.s)}</b><span className="mu">of {money(b.lim)} {u.label}</span></div>
-        {+b.qty > 1 && +b.unit ? <div className="mu" style={{ fontSize: 12 }}>🔢 {b.qty} × {money(b.unit)} = {money(b.lim)}</div> : null}
+        {+b.qty > 1 && +b.ideal ? <div className="mu" style={{ fontSize: 12 }}>🔢 {b.qty} × {money(b.ideal)} = {money(b.lim)}</div> : null}
         {+b.ideal || +b.min ? <div className="mu" style={{ fontSize: 12 }}>{+b.ideal ? `🎯 Ideal ${money(b.ideal)}` : ''}{+b.ideal && +b.min ? ' · ' : ''}{+b.min ? `🔻 Min ${money(b.min)}` : ''}</div> : null}
         <Bar pct={u.p} cls={u.cls} />
         <CostBreakdown b={b} />
@@ -784,7 +784,8 @@ export function Budget() {
           defaults={{ rec: 'Monthly', qty: '1' }}
           card={card}
           fieldTotals={{
-            unit: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.unit || 0), 0)),
+            ideal: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0)),
+            min: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.min || 0), 0)),
             lim: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0)),
           }}
           extra={[{ l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' }]}
