@@ -215,6 +215,7 @@ export function Words() {
           k="word" label="Words" statuses={['Learning', 'Mastered']} empty="No words yet — add a new word you came across."
           tabs={[['Learning', '🧠 Learning'], ['Mastered', '✅ Mastered']]} sortFields={['pos']}
           extra={[{ l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> }]}
+          onOpen={setOpen}
         />
       )}
       {open ? <WordSheet w={list('word').find((x: any) => x.id === open.id) || open} onClose={() => setOpen(null)} /> : null}
