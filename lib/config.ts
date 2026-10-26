@@ -8,7 +8,7 @@ export type Field = {
   ic?: string; // icon shown before the label
   // ref = pick a row from another collection, combo = text with suggestions from earlier rows, chips = searchable multi-pick that also takes new values,
   // tags = comma-separated list, file = image / PDF
-  t?: 'text' | 'number' | 'date' | 'time' | 'email' | 'url' | 'password' | 'checkbox' | 'select' | 'multi' | 'phone' | 'ref' | 'combo' | 'chips' | 'tags' | 'file' | 'checklist'; // checklist: tickable items and sub-items
+  t?: 'text' | 'number' | 'date' | 'time' | 'email' | 'url' | 'password' | 'checkbox' | 'select' | 'multi' | 'phone' | 'ref' | 'combo' | 'chips' | 'tags' | 'file' | 'checklist' | 'links'; // checklist: tickable items and sub-items; links: items picked from other lists
   o?: any[]; // options for select / multi (strings or {g, o, self?} groups)
   opts?: (list: (k: string) => any[]) => any[]; // options read from the store instead of `o`
   vic?: (list: (k: string) => any[], v: string) => string; // icon shown before a 'select' value (in the dropdown, table and filters)
@@ -32,6 +32,7 @@ export type Field = {
   unsure?: string; // label of a tick box next to a date / time box that saves no value instead (e.g. "Not sure")
   hideWhen?: [string, string[]]; // hidden (and cleared) in the form while another field has one of these values
   showWhen?: [string, string[]]; // the other way round: only shown while another field has one of these values
+  links?: [string, string, string, string?][]; // 'links': [collection, name field, label, photo field] it picks from (stored as "collection:id")
   scan?: import('./docscan').ScanKind; // 'file': read this kind of document's number from the upload into the row's `no`
   noCol?: boolean; // left out of the table view (still in the form and on cards)
   derive?: (row: any) => any; // worked out from the row (not asked, not stored), e.g. time of day from the start time
@@ -309,8 +310,8 @@ export const C: Record<string, Collection> = {
     f('status', 'Status', '🔖', 'select', { o: ['Want to learn', 'Learning', 'Have it'] }),
     f('start', 'Started on', '🚀', 'date', { blank: true }),
     f('lvl', 'Level', '📶', 'select', { o: ['Beginner', 'Intermediate', 'Advanced', 'Expert'], filter: true }),
-    // linked to a course in Lists › Courses (which lists the skills it taught); a certificate from elsewhere is typed
-    f('crs', 'Course', '🎓', 'ref', { ref: 'crs', rl: (r) => r.title, rimg: 'photo', none: '— Not from a course in my list —', opt: true }),
+    // the courses, books and videos it was learned from (each lists its skills); a certificate from elsewhere is typed
+    f('from', 'Learned from', '📚', 'links', { opt: true, ph: 'Search your courses, books and videos', links: [['crs', 'title', '🎓 Course', 'photo'], ['bk', 'title', '📖 Book', 'photo'], ['video', 'title', '▶️ Video', 'photo']] }),
     f('cert', 'Certificate', '📜', 'text', { opt: true, ph: 'e.g. AWS Cloud Practitioner' }), f('notes', 'Notes', '🗒️'),
   ], sort: 'title', asc: true },
 
@@ -322,6 +323,7 @@ export const C: Record<string, Collection> = {
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true }),
       f('gender', 'Gender', '⚧️', 'select', { o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
       f('rel', 'Relation', '🤝', 'select', { o: [{ g: 'Family', o: ['Parents', 'Brother', 'Sister', 'Mama', 'Mami', 'Grandparent'] }, 'Friend', 'Co-worker', 'Brother', 'Sister', 'Girlfriend', 'Boyfriend', 'Acquaintance'] }),
+      f('skills', 'Skills', '🛠️', 'links', { opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']] }),
       f('desig', 'Designation', '💼', 'combo', { opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
       f('phone', 'Phone', '📞', 'phone'),

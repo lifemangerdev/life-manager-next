@@ -69,8 +69,11 @@ function upgrade(raw: any) {
       if (typeof r.course !== 'string') return r;
       const { course, ...rest } = r;
       const c = courses.find((x: any) => String(x.title || '').trim().toLowerCase() === course.trim().toLowerCase());
-      return c ? { ...rest, crs: String(c.id) } : course.trim() ? { ...rest, cert: rest.cert || course.trim() } : rest;
+      return c ? { ...rest, from: [`crs:${c.id}`] } : course.trim() ? { ...rest, cert: rest.cert || course.trim() } : rest;
     });
+  }
+  if (Array.isArray(raw.sk) && raw.sk.some((r: any) => r.crs)) {
+    raw.sk = raw.sk.map((r: any) => { if (!r.crs) return r; const { crs, ...rest } = r; return { ...rest, from: [...new Set([...[].concat(rest.from || []), `crs:${crs}`])] }; });
   }
   // schedule checklists were briefly kept in Notes: they're the Sub field now, and Notes is plain text again
   ['sch', 'schi'].forEach((k) => {

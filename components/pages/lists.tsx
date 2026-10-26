@@ -142,13 +142,23 @@ const fillFinished = (form: HTMLFormElement, name: string) => {
   if (name === 'status' && el.status?.value === 'Finished' && el.doneOn && !el.doneOn.value) el.doneOn.value = today();
 };
 export const Books = () => (
-  <StatusList k="bk" label="Books" statuses={['To read', 'Reading', 'Finished']} empty="No books yet." tabs={[['To read', '📚 To read'], ['Reading', '📖 Reading'], ['Finished', '✅ Done']]} person={['Author', 'author']} onChange={fillFinished} />
+  <StatusList k="bk" label="Books" statuses={['To read', 'Reading', 'Finished']} empty="No books yet." tabs={[['To read', '📚 To read'], ['Reading', '📖 Reading'], ['Finished', '✅ Done']]} person={['Author', 'author']} onChange={fillFinished} extra={[skillsCol('bk')]} />
 );
 const WATCH_TABS: [string, string][] = [['To watch', '🍿 To watch'], ['Watching', '▶️ Watching'], ['Watched', '✅ Done']];
 export const Movies = () => <StatusList k="mv" label="Movies" statuses={WATCH} empty="No movies yet." tabs={WATCH_TABS} person={['Director', 'dir']} />;
+/** The items of list `from` whose links field `field` points at `target` ("bk:12"), as tags; nothing when none do. */
+function Backlinks({ from, field, target, name }: { from: string; field: string; target: string; name: string }) {
+  const { list } = useStore();
+  const rows = list(from).filter((r: any) => [].concat(r[field] || []).includes(target as never));
+  return rows.length ? <span>{rows.map((r: any) => <span key={r.id} className="tag withpic">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : null}{r[name]}</span>)}</span> : null;
+}
+/** A "🛠️ Skills" column: the skills learned from this course / book / video. */
+const skillsCol = (k: string): Extra => ({ l: 'Skills', ic: '🛠️', cell: (r) => <Backlinks from="sk" field="from" target={`${k}:${r.id}`} name="title" /> });
+
 /** Lists › Skills: by status, like Books and Courses. */
 export const Skills = () => (
-  <StatusList k="sk" label="Skills" statuses={['Want to learn', 'Learning', 'Have it']} empty="No skills yet — add one you have or want to learn." tabs={[['Learning', '📖 Learning'], ['Want to learn', '🎯 Want to learn'], ['Have it', '✅ Have it']]} sortFields={['lvl', 'stype']} />
+  <StatusList k="sk" label="Skills" statuses={['Want to learn', 'Learning', 'Have it']} empty="No skills yet — add one you have or want to learn." tabs={[['Learning', '📖 Learning'], ['Want to learn', '🎯 Want to learn'], ['Have it', '✅ Have it']]} sortFields={['lvl', 'stype']}
+    extra={[{ l: 'People', ic: '👥', cell: (r) => <Backlinks from="con" field="skills" target={`sk:${r.id}`} name="name" /> }]} />
 );
 
 /* ---------- Words: each word's details sheet, from a template (like the journal's) ---------- */
@@ -536,13 +546,10 @@ const fillCourseNow = (form: HTMLFormElement) => {
 
 export const Courses = () => <CoursesPage />;
 function CoursesPage() {
-  const { list } = useStore();
-  // the skills in Lists › Skills linked to each course
-  const skillsOf = (c: any) => list('sk').filter((s: any) => String(s.crs) === String(c.id));
   return (
   <>
   <Hint>Paste a course link (Udemy, Coursera, YouTube…) and the title, cover, platform, language and length are filled in — plus the instructor for YouTube.</Hint>
-  <StatusList k="crs" label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[{ l: 'Skills', ic: '🛠️', cell: (c: any) => { const sk = skillsOf(c); return sk.length ? <span>{sk.map((s: any) => <span key={s.id} className="tag">{s.title}</span>)}</span> : null; } }]} person={['Instructor', 'inst']} onChange={fillCourse} />
+  <StatusList k="crs" label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[skillsCol('crs')]} person={['Instructor', 'inst']} onChange={fillCourse} />
   </>
 );
 }
@@ -579,7 +586,7 @@ const fillFromYouTube = (form: HTMLFormElement, name: string) => {
 export const Videos = () => (
   <>
     <Hint>Paste a YouTube link and the title, thumbnail, channel, length and language are filled in for you (the language is a guess from the title — change it if it’s off).</Hint>
-    <StatusList k="video" label="Videos" statuses={['To watch', 'In progress', 'Watched']} empty="No videos saved yet." tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} person={['Creator / YouTuber', 'creator']} onChange={fillFromYouTube} />
+    <StatusList k="video" label="Videos" statuses={['To watch', 'In progress', 'Watched']} empty="No videos saved yet." tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} person={['Creator / YouTuber', 'creator']} onChange={fillFromYouTube} extra={[skillsCol('video')]} />
   </>
 );
 export const Documentaries = () => <StatusList k="dcm" label="Documentaries" statuses={WATCH} empty="No documentaries yet." tabs={WATCH_TABS} person={['Director', 'dir']} />;

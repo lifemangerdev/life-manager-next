@@ -40,7 +40,7 @@ const textOf = (k: string, r: any) => {
     else if (Array.isArray(v)) v.forEach((x: any) => out.push(typeof x === 'string' ? x : x && typeof x.t === 'string' ? x.t : ''));
   };
   if (k === 'jr' || k === 'note') { out.push(plain(r.html), r.title || '', ...[].concat(r.tags || [])); return out.join(' '); }
-  (C[k]?.f || []).forEach((f) => { if (!f.mask && f.t !== 'password' && f.t !== 'file' && !f.derive) add(r[f.n]); });
+  (C[k]?.f || []).forEach((f) => { if (!f.mask && f.t !== 'password' && f.t !== 'file' && f.t !== 'links' && !f.derive) add(r[f.n]); });
   return out.join(' ');
 };
 

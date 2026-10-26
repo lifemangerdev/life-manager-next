@@ -559,6 +559,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   if (f.maps) return <AddressInput f={f} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'combo') return <Combo f={f} k={k} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'chips') return <Chips f={f} k={k} initial={[].concat(defaults?.[f.n] || [])} />;
+  if (t === 'links') return <LinksInput f={f} initial={[].concat(defaults?.[f.n] || [])} />;
   if (t === 'tags') return <input name={f.n} defaultValue={[].concat(defaults?.[f.n] || []).join(', ')} placeholder={f.ph} autoComplete="off" />;
   if (t === 'file') return <FilePick f={f} current={current} />;
   if (t === 'multi') return <MultiCheck f={f} initial={([] as string[]).concat(defaults?.[f.n] || [])} />;
@@ -642,6 +643,62 @@ function NotesInput({ name, def, ph }: { name: string; def: string; ph?: string 
         e.currentTarget.form?.requestSubmit();
       }}
     />
+  );
+}
+
+/* ---------- Links: items picked from other lists, e.g. the courses / books / videos a skill was learned from ---------- */
+
+/** A 'links' value ("crs:12", …) as the items it points to (ones since deleted are skipped). */
+export function linkedItems(f: Field, v: any, list: (k: string) => any[]) {
+  return ([].concat(v || []) as string[]).flatMap((key) => {
+    const [k, id] = String(key).split(':');
+    const src = (f.links || []).find(([c]) => c === k);
+    const r = src && list(k).find((x: any) => String(x.id) === id);
+    return r ? [{ key, name: String(r[src[1]] || '—'), label: src[2], img: src[3] ? r[src[3]] : null }] : [];
+  });
+}
+
+function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
+  const { list } = useStore();
+  const [vals, setVals] = useState<string[]>(initial);
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const needle = q.trim().toLowerCase();
+  const all = (f.links || []).flatMap(([k, n, label, pf]) => list(k).map((r: any) => ({ key: `${k}:${r.id}`, name: String(r[n] || '').trim(), label, img: pf ? r[pf] : null })))
+    .filter((x) => x.name && !vals.includes(x.key));
+  const shown = all.filter((x) => !needle || x.name.toLowerCase().includes(needle) || x.label.toLowerCase().includes(needle)).slice(0, 50);
+  const pick = (key: string) => { setVals([...vals, key]); setQ(''); setHi(0); };
+  return (
+    <div className="chips sug">
+      {linkedItems(f, vals, list).map((x) => (
+        <span key={x.key} className="tag withpic">
+          {x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}{x.name}
+          <button type="button" aria-label={`Remove ${x.name}`} onClick={() => setVals(vals.filter((v) => v !== x.key))}>×</button>
+          <input type="hidden" name={f.n} value={x.key} />
+        </span>
+      ))}
+      <input
+        value={q} placeholder={f.ph} autoComplete="off"
+        onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
+        onChange={(e) => { setQ(e.target.value); setHi(0); setOpen(true); }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(h + 1, shown.length - 1)); }
+          else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
+          else if (e.key === 'Enter') { e.preventDefault(); if (shown[hi]) pick(shown[hi].key); }
+          else if (e.key === 'Backspace' && !q && vals.length) setVals(vals.slice(0, -1));
+        }}
+      />
+      {open ? (
+        <span className="nsearch-list" role="listbox" style={{ display: 'block' }}>
+          {shown.length ? shown.map((x, i) => (
+            <button key={x.key} type="button" role="option" aria-selected={i === hi} className={'withpic' + (i === hi ? ' on' : '')} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); pick(x.key); }}>
+              {x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}<span style={{ flex: 1 }}>{x.name}</span><small className="mu">{x.label}</small>
+            </button>
+          )) : <span className="mu" style={{ display: 'block', fontSize: 12, padding: '6px 10px' }}>{all.length ? 'Nothing matches' : `Nothing to link yet: add some in ${(f.links || []).map(([, , l]) => l.replace(/^\S+ /, '') + 's').join(', ')} first.`}</span>}
+        </span>
+      ) : null}
+    </div>
   );
 }
 
@@ -803,6 +860,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.link && v) return <LinkOut url={f.link.tpl.replace('{v}', encodeURIComponent(v))}>@{v}</LinkOut>;
   if (f.t === 'tags') return <>{[].concat(v || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}</>;
   if (f.t === 'chips') return <>{[].concat(v || []).map((t: string) => <span key={t} className="tag">{t}</span>)}</>;
+  if (f.t === 'links') return <>{linkedItems(f, v, list).map((x) => <span key={x.key} className="tag withpic">{x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}{x.name}</span>)}</>;
   if (f.t === 'file' && f.img && !v && f.fallbackIc) return <span className="logo-ic" aria-hidden="true">{f.fallbackIc(list, r)}</span>;
   if (f.t === 'file' && f.img && v) return <span className="linkout"><button className="lk" title={v.url || v.name} onClick={() => openAtt(v)}><AttImg att={v} alt={f.l} className="logo" /></button>{v.url ? <CopyBtn text={v.url} /> : null}</span>;
   if (f.t === 'file') return v ? <AttActions att={v} /> : <>—</>;
@@ -940,6 +998,7 @@ function applyFilters(fields: Field[], rows: any[], flt: Record<string, string>,
         .map((f) => {
           if (f.t === 'ref') { const e = refExtras(f, list).find(([v]) => v === String(r[f.n])); if (e) return e[1]; const x = list(f.ref!).find((y: any) => String(y.id) === String(r[f.n])); return x && f.rl ? f.rl(x) : ''; }
           if (f.t === 'checklist') return checkItems(r[f.n]).map((x) => x.t).join(' ');
+          if (f.t === 'links') return linkedItems(f, r[f.n], list).map((x) => x.name).join(' ');
           return [].concat(fieldVal(f, r) ?? '').join(' ');
         })
         .join(' ')
@@ -1436,7 +1495,7 @@ export function Crud({
     }
     c.f.forEach((f) => {
       if (f.t === 'file' || f.derive) return;
-      if (f.t === 'multi' || f.t === 'chips') row[f.n] = fd.getAll(f.n).map(String);
+      if (f.t === 'multi' || f.t === 'chips' || f.t === 'links') row[f.n] = fd.getAll(f.n).map(String);
       else if (f.t === 'tags') row[f.n] = [...new Set(String(fd.get(f.n) || '').split(',').map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
       else if (f.t === 'checkbox') row[f.n] = !!fd.get(f.n);
       else if (f.t === 'number') row[f.n] = +(fd.get(f.n) as string) || 0;
