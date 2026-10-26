@@ -41,6 +41,15 @@ const readDataUrl = (file: File) =>
 /** Open a stored attachment in a new tab (browsers block opening data: URLs directly). */
 let ignorePopUntil = 0;
 
+// an item the sidebar search asked to show; the list it belongs to picks it up when it appears (or is already open)
+let pendingFind: { k: string; text: string } | null = null;
+/** Whether the sidebar search is about to show an item of list `k` (a page can then open on All instead of a filter tab). */
+export const findingIn = (k: string) => pendingFind?.k === k;
+export function findInList(k: string, text: string) {
+  pendingFind = { k, text };
+  setTimeout(() => window.dispatchEvent(new Event('lm-find')), 50);
+}
+
 /** "@asha", "asha/" or "https://www.instagram.com/asha?igsh=…" → "asha". */
 const toHandle = (f: Field, v: string) => {
   const m = v.trim().match(f.link!.from);
@@ -1294,6 +1303,13 @@ export function Crud({
   );
   const [flt, setFlt] = useState<Record<string, string>>({});
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // the sidebar search opened an item of this list: show it by searching for its name
+  useEffect(() => {
+    const take = () => { if (pendingFind?.k !== k) return; setFiltersOpen(true); setFlt({ __q: pendingFind.text }); pendingFind = null; };
+    take();
+    window.addEventListener('lm-find', take);
+    return () => window.removeEventListener('lm-find', take);
+  }, [k]);
   const cmpRows = (a: any, b: any) => {
     if (sortBy.startsWith('f:')) {
       const n = sortBy.slice(2), f = c.f.find((z) => z.n === n);

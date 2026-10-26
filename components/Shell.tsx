@@ -2,9 +2,10 @@
 import { ComponentType, FormEvent, useEffect, useRef, useState } from 'react';
 import { FONTS, NAV, THEMES } from '@/lib/config';
 import { useStore } from '@/lib/store';
+import { searchData } from '@/lib/search';
 import { is12h } from '@/lib/util';
 import { t } from '@/lib/i18n';
-import { Crud, PasswordInput } from './Crud';
+import { Crud, findInList, PasswordInput } from './Crud';
 import { usePastePhotos } from './ui';
 import { Reminders } from './Reminders';
 import { PageCover } from './PageCover';
@@ -92,6 +93,7 @@ function Clock() {
  * matches, Esc clears; Ctrl/⌘ + K or "/" jumps here from anywhere.
  */
 function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => void; mini: boolean; expand: () => void }) {
+  const { list } = useStore();
   const [q, setQ] = useState('');
   const [hi, setHi] = useState(0);
   const ref = useRef<HTMLInputElement>(null);
@@ -113,9 +115,16 @@ function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => voi
     ? NAV.flatMap((n) => n.subs.map((s) => ({ n, s, label: n.subs.length > 1 ? `${n.t} › ${s.t}` : n.t })))
         .filter((x) => words.every((w) => x.label.toLowerCase().includes(w)))
         .sort((a, b) => Number(!b.s.t.toLowerCase().startsWith(words[0])) - Number(!a.s.t.toLowerCase().startsWith(words[0])))
-        .slice(0, 8)
+        .slice(0, 5)
     : [];
-  const open = (i: number) => { const x = hits[i]; if (!x) return; go(x.n.k, x.s.k); setQ(''); setHi(0); ref.current?.blur(); };
+  // …then your own data (words, habits, activities, tasks, notes…), opened on its page
+  const data = words.length ? searchData(list, words, 8) : [];
+  const total = hits.length + data.length;
+  const open = (i: number) => {
+    if (i < hits.length) { const x = hits[i]; go(x.n.k, x.s.k); }
+    else { const d = data[i - hits.length]; if (!d) return; go(d.tab, d.sub); findInList(d.k, d.name); }
+    setQ(''); setHi(0); ref.current?.blur();
+  };
   if (mini) return <button className="nsearch-mini" title="Search tabs (Ctrl/⌘ K)" aria-label="Search tabs" onClick={() => { expand(); setTimeout(() => ref.current?.focus(), 0); }}>🔎</button>;
   return (
     <div className="nsearch">
@@ -124,11 +133,12 @@ function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => voi
         type="search"
         value={q}
         placeholder={`🔎 ${t('Go to…')}  (Ctrl/⌘ K)`}
-        aria-label="Search tabs"
+        title="Search tabs and your data (words, habits, activities, tasks, notes…)"
+        aria-label="Search tabs and your data"
         aria-controls="nsearch-list"
         onChange={(e) => { setQ(e.target.value); setHi(0); }}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(h + 1, hits.length - 1)); }
+          if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(h + 1, total - 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
           else if (e.key === 'Enter') { e.preventDefault(); open(hi); }
           else if (e.key === 'Escape') { setQ(''); ref.current?.blur(); }
@@ -136,11 +146,22 @@ function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => voi
       />
       {words.length ? (
         <div id="nsearch-list" className="nsearch-list" role="listbox">
-          {hits.length ? hits.map((x, i) => (
+          {hits.map((x, i) => (
             <button key={x.n.k + x.s.k} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); open(i); }}>
               {x.n.i} {x.label}
             </button>
-          )) : <div className="mu" style={{ fontSize: 12, padding: '6px 10px' }}>No tab matches “{q.trim()}”</div>}
+          ))}
+          {data.length ? <div className="nsearch-g">Your data</div> : null}
+          {data.map((d, j) => {
+            const i = hits.length + j;
+            return (
+              <button key={d.k + d.id} role="option" aria-selected={i === hi} className={'nsearch-d' + (i === hi ? ' on' : '')} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); open(i); }}>
+                <span>{d.icon} {d.name}</span>
+                <small className="mu">{d.where}{d.detail ? ` · ${d.detail}` : ''}</small>
+              </button>
+            );
+          })}
+          {!total ? <div className="mu" style={{ fontSize: 12, padding: '6px 10px' }}>Nothing matches “{q.trim()}”</div> : null}
         </div>
       ) : null}
     </div>

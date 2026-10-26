@@ -358,3 +358,6 @@ table.freeze tr.picked td.selcol,table.freeze tr.picked td.tname{background:var(
 
 /* a checklist in a table cell / card: each box beside its text (not the form's stacked label layout) */
 .chk-view label{flex-direction:row;align-items:flex-start;flex:none;min-width:0;font-size:13px;color:var(--tx);gap:6px}
+.nsearch-g{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);padding:6px 10px 2px;border-top:1px solid var(--bd);margin-top:2px}
+.nsearch-list button.nsearch-d{display:flex;flex-direction:column;align-items:flex-start;gap:1px}.nsearch-d small{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nsearch-list{max-height:min(70vh,520px);overflow:auto}

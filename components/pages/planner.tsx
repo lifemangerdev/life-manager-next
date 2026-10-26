@@ -8,7 +8,7 @@ import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins } from '@/lib/util';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection } from '../ui';
-import { AttImg, copyAtt, createdIso, Crud, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
+import { AttImg, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
 import { fmtDur, habLink, RUN_KEY, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
 
@@ -980,7 +980,8 @@ function scheduleDays(): [string, string, string][] {
 }
 function useScheduleDays(k: string) {
   const { list } = useStore();
-  const [view, setView] = useState('today');
+  // opened from the sidebar search: All, so the activity shows whatever day it's on
+  const [view, setView] = useState(() => (findingIn(k) ? '' : 'today'));
   const days = scheduleDays();
   const day = days.find((d) => d[0] === view);
   const rows = list(k);

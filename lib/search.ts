@@ -1,0 +1,63 @@
+/*
+ * The sidebar's search (Ctrl / ⌘ K) also finds your data: every typed word must appear somewhere in an item (its name
+ * or any of its text, but never masked fields such as passwords and ID numbers). Each result opens the page it's on.
+ */
+import { C, NAV } from './config';
+
+// where each kind of item lives: [collection, section, tab]
+const SOURCES: [string, string, string][] = [
+  ['todo', 'todo', 'x'], ['hab', 'habits', 'x'], ['sch', 'sched', 'week'], ['schi', 'sched', 'ideal'], ['ev', 'cal', 'x'], ['tt', 'timer', 'x'],
+  ['jr', 'jr', 'x'], ['note', 'notes', 'x'],
+  ['word', 'lists', 'word'], ['plc', 'lists', 'plc'], ['sw', 'lists', 'sw'], ['pw', 'lists', 'pw'], ['idea', 'lists', 'idea'], ['ven', 'lists', 'ven'],
+  ['bk', 'lists', 'bk'], ['video', 'lists', 'video'], ['crs', 'lists', 'crs'], ['mus', 'lists', 'mus'], ['mv', 'lists', 'mv'], ['dcm', 'lists', 'dcm'],
+  ['con', 'rel', 'contacts'], ['nm', 'rel', 'notmet'],
+  ['exp', 'fin', 'exp'], ['inc', 'fin', 'inc'], ['bank', 'fin', 'banks'], ['bud', 'fin', 'budget'], ['sav', 'fin', 'sav'], ['debt', 'fin', 'debt'], ['inv', 'fin', 'invest'],
+  ['wk', 'work', 'wk'], ['frl', 'work', 'frl'], ['biz', 'work', 'biz'],
+  ['wp', 'health', 'workout'], ['muscle', 'health', 'workout'], ['meal', 'diet', 'x'], ['cdoc', 'docs', 'x'],
+  ['fb', 'feedback', 'fb'], ['bug', 'feedback', 'bug'],
+];
+
+export type DataHit = { k: string; id: any; tab: string; sub: string; icon: string; name: string; where: string; detail: string };
+
+const plain = (html: string) => String(html || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+/** A row's name: the collection's naming field (Journal: its date, Notes: its title). */
+const nameOf = (k: string, r: any) => {
+  if (k === 'jr') return `Journal · ${r.date || ''}`;
+  if (k === 'note') return r.title || plain(r.html).slice(0, 60) || 'Untitled note';
+  const c = C[k];
+  const f = c && ((c.name && c.f.find((x) => x.n === c.name)) || c.f.find((x) => (!x.t || x.t === 'text' || x.t === 'combo') && !x.mask && x.n !== 'notes'));
+  return String((f && r[f.n]) || r.title || r.name || '').trim() || '—';
+};
+/** All of a row's searchable text: its fields except masked ones, files and links; rich text without its tags. */
+const textOf = (k: string, r: any) => {
+  const c = C[k];
+  const masked = new Set((c?.f || []).filter((f) => f.mask || f.t === 'password' || f.t === 'file').map((f) => f.n));
+  const out: string[] = [];
+  Object.entries(r).forEach(([n, v]) => {
+    if (masked.has(n) || n === 'id' || n === 'created' || n === 'edited' || n === 'photo' || n === 'log') return;
+    if (typeof v === 'string') out.push(n === 'html' ? plain(v) : v);
+    else if (typeof v === 'number') out.push(String(v));
+    else if (Array.isArray(v)) v.forEach((x: any) => out.push(typeof x === 'string' ? x : x && typeof x.t === 'string' ? x.t : ''));
+  });
+  return out.join(' ');
+};
+
+/** Items matching every word, best first (name matches before text matches), at most `max`. */
+export function searchData(list: (k: string) => any[], words: string[], max = 8): DataHit[] {
+  if (!words.length) return [];
+  const hits: (DataHit & { score: number })[] = [];
+  for (const [k, tab, sub] of SOURCES) {
+    const n = NAV.find((x) => x.k === tab), s = n?.subs.find((x) => x.k === sub);
+    const where = n ? (n.subs.length > 1 && s ? `${n.t} › ${s.t}` : n.t) : tab;
+    for (const r of list(k)) {
+      const name = nameOf(k, r), hay = (name + ' ' + textOf(k, r)).toLowerCase(), low = name.toLowerCase();
+      if (!words.every((w) => hay.includes(w))) continue;
+      const inName = words.every((w) => low.includes(w));
+      // a short snippet around the first word when it's only in the text
+      let detail = '';
+      if (!inName) { const t = textOf(k, r), i = t.toLowerCase().indexOf(words[0]); detail = (i > 30 ? '…' : '') + t.slice(Math.max(0, i - 30), i + 50).trim() + '…'; }
+      hits.push({ k, id: r.id, tab, sub, icon: n?.i || '•', name, where, detail, score: (inName ? 0 : 2) + (low.startsWith(words[0]) ? -1 : 0) });
+    }
+  }
+  return hits.sort((a, b) => a.score - b.score || a.name.localeCompare(b.name)).slice(0, max);
+}

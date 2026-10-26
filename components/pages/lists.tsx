@@ -4,7 +4,7 @@ import { PLATS, WATCH } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { cm, money, sumOf, today, ym } from '@/lib/util';
 import { Card, Empty, InfoTip, Popup, Stat, Stats, Tabbed } from '../ui';
-import { AttImg, Crud, fmtStamp, Hint, setFieldValue } from '../Crud';
+import { AttImg, Crud, findingIn, fmtStamp, Hint, setFieldValue } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard } from './home';
 import { regionOfPlace } from '@/lib/geo';
@@ -40,7 +40,8 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
   const { list } = useStore();
   const rows = list(k);
   // allFirst: the All tab comes first and is the one that opens
-  const [tab, setTab] = useState(tabs && !allFirst ? tabs[0][0] : '');
+  // opened from the sidebar search: All, so the item shows whatever its status
+  const [tab, setTab] = useState(tabs && !allFirst && !findingIn(k) ? tabs[0][0] : '');
   const count = (s: string) => rows.filter((r: any) => r.status === s).length;
   const all = <button className={tab === '' ? 'on' : ''} onClick={() => setTab('')}>{allFirst ? `🗂️ All ${label.toLowerCase()}` : 'All'} ({rows.length})</button>;
   const main = tabs ? (
