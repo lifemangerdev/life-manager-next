@@ -698,7 +698,6 @@ function BudgetAnalytics({ budgets }: { budgets: any[] }) {
       <div className="an-grid">
         <Pie title="🔁 By recurring" mode={chart} fmt={money} data={group((b) => b.rec || 'Monthly')} />
         <Pie title="🏷️ By category" mode={chart} fmt={money} data={group((b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} />
-        <Pie title="🌐 Online / Offline" mode={chart} fmt={money} data={group((b) => b.chan || 'Not set')} />
         <Pie title="📦 Service / Goods" mode={chart} fmt={money} data={group((b) => b.kind || 'Not set')} />
         <Pie title="🏪 By merchant" mode={chart} fmt={money} data={byMerchant} />
       </div>
@@ -709,8 +708,6 @@ function BudgetAnalytics({ budgets }: { budgets: any[] }) {
 
 export function Budget() {
   const { list, patch } = useStore();
-  // a budget linked to software stays Online, whatever was picked
-  const keepOnline = (r: any) => { if (r.sw && r.chan !== 'Online') patch('bud', r.id, { chan: 'Online' }); };
   const buds = list('bud'), exps = list('exp');
   // a budget linked to software shares its stock status with that software and the software's other budgets
   const syncStock = (r: any) => {
@@ -736,11 +733,12 @@ export function Budget() {
           <div style={{ fontSize: 13 }}>💻 {list('sw').find((x: any) => String(x.id) === String(b.sw)).name} subscription</div>
         ) : null}
         <div className="mu" style={{ fontSize: 13 }}>
-          {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.chan ? ` · ${b.chan}` : ''}{b.kind ? ` · ${b.kind}` : ''}
+          {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.kind ? ` · ${b.kind}` : ''}
         </div>
         <YNToggle on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
         <div className="row"><b>{money(u.s)}</b><span className="mu">of {money(b.lim)} {u.label}</span></div>
         {+b.qty > 1 && +b.unit ? <div className="mu" style={{ fontSize: 12 }}>🔢 {b.qty} × {money(b.unit)} = {money(b.lim)}</div> : null}
+        {+b.ideal || +b.min ? <div className="mu" style={{ fontSize: 12 }}>{+b.ideal ? `🎯 Ideal ${money(b.ideal)}` : ''}{+b.ideal && +b.min ? ' · ' : ''}{+b.min ? `🔻 Min ${money(b.min)}` : ''}</div> : null}
         <Bar pct={u.p} cls={u.cls} />
         <CostBreakdown b={b} />
         {[].concat(b.merch || []).length ? <div>{[].concat(b.merch).map((m: string) => <span key={m} className="tag">🏪 {m}</span>)}</div> : null}
@@ -790,12 +788,11 @@ export function Budget() {
             const el = form.elements as any;
             const sw = list('sw').find((x: any) => String(x.id) === el.sw.value);
             if (!sw) return;
-            // software subscriptions are always online; a blank name takes the software's
-            el.chan.value = 'Online';
+            // a blank name takes the software's
             if (!el.name.value.trim()) el.name.value = sw.name;
           }}
-          onAdded={(r) => { keepOnline(r); syncStock(r); }}
-          onEdited={(_, r) => { keepOnline(r); syncStock(r); }}
+          onAdded={(r) => { syncStock(r); }}
+          onEdited={(_, r) => { syncStock(r); }}
         />
       }
     />

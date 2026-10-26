@@ -218,11 +218,11 @@ export const C: Record<string, Collection> = {
     f: [
       f('name', 'Name', '🎯'), f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not a software subscription' }),
       f('rec', 'Recurring', '🔁', 'select', { o: RECUR }), f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL),
-      f('chan', 'Online / Offline', '🌐', 'select', { o: ['Offline', 'Online', 'Both'] }),
       f('kind', 'Service / Goods', '📦', 'select', { o: ['Goods', 'Service', 'Both'] }),
       // when it applies; "All seasons" shows under every season's filter
       f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Winter', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
       f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('lim', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
+      f('ideal', 'Ideal price', '🎯', 'number', { m: true }), f('min', 'Minimum price', '🔻', 'number', { m: true }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'] }),
       f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name'], ['exp', 'merch'], ['bud', 'merch']] }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
