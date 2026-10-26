@@ -150,7 +150,7 @@ export function Todo() {
   );
 }
 
-/** Todo › By category: a card per category with its open tasks; tick to complete, click to edit, ＋ to add one there. */
+/** Todo › By category: a card per category that has open tasks; tick to complete, click to edit, ＋ to add one there. */
 function TodoByCategory({ onAdd, onEdit }: { onAdd: (cat: string) => void; onEdit: (r: any) => void }) {
   const { list, patch } = useStore();
   const cats = list(PROD_CATS_KEY);
@@ -164,8 +164,10 @@ function TodoByCategory({ onAdd, onEdit }: { onAdd: (cat: string) => void; onEdi
   return (
     <>
     <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd('')}>＋ Add task</button></div>
+    {!open.length ? <Empty>No open tasks. ＋ Add task to start one.</Empty> : null}
     <div className="tcat-grid">
-      {groups.filter(([c, rows]) => c || rows.length).map(([c, rows]) => (
+      {/* only categories with open tasks */}
+      {groups.filter(([, rows]) => rows.length).map(([c, rows]) => (
         <div key={c || 'none'} className="card tcat">
           <div className="tcat-h">
             <b>{c ? prodLabel(cats, c) : '❔ No category'}</b>
