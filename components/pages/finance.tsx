@@ -751,12 +751,12 @@ export function Budget() {
       </>
     );
   };
-  // the budget list; Buy ASAP is the same list, only budgets both Important and Urgent (added ones start ticked both)
+  // the budget list; Buy ASAP is the same list, only budgets that are Important, Urgent and out of stock (added ones start that way)
   const budList = (asap = false) => (
     <Crud
       k="bud"
-      empty={asap ? 'Nothing to buy ASAP — budgets ticked both Important and Urgent show here.' : 'No budgets yet.'}
-      filter={asap ? (r) => !!r.important && !!r.urgent : undefined}
+      empty={asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : 'No budgets yet.'}
+      filter={asap ? (r) => !!r.important && !!r.urgent && !r.stock : undefined}
       editable
       photoInTitle
       confirmDelete="budget"
