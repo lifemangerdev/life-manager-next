@@ -349,7 +349,8 @@ export function Habits() {
     : <button type="button" className="ttplay" title={`Start the timer on “${h.name}”`} aria-label={`Start the timer on ${h.name}`} onClick={() => startTimer(h)}>▶</button>;
   // active habits in parent → sub-habit order, with each one's depth for indenting
   const every = list('hab');
-  const all = activeHabits(every);
+  // in the order set by dragging them in Manage habits (main habits, and sub-habits under each)
+  const all = activeHabits(every).map((h: any, i: number) => [h, i] as const).sort((a, b) => (a[0].ord ?? 1e9) - (b[0].ord ?? 1e9) || a[1] - b[1]).map(([h]) => h);
   const archivedN = every.length - all.length;
   const hDepth = new Map<any, number>();
   const hs = (() => {
@@ -595,6 +596,7 @@ export function Habits() {
           <Crud
             k="hab"
             editable
+            reorderable
             confirmDelete="habit"
             defaults={{ rec: 'Daily' }}
             onAdded={(r) => { link.fromHab(r); habToAlbum(r); }}
@@ -1001,6 +1003,8 @@ function useScheduleDays(k: string) {
     view, tabs, date, defaults,
     label: day ? `${day[1].replace(/^\S+ /, '')}${view === 'sat' || view === 'sun' ? ` (${short(date)})` : ''}` : '',
     filter: date ? (r: any) => occursOn(r, date) : undefined,
+    // a day view lists what's on that day, so how each activity repeats isn't shown (All still shows it)
+    hideCols: date ? ['rec', 'days', 'start'] : undefined,
     rows: date ? due(date) : rows,
   };
 }
@@ -1019,7 +1023,7 @@ export function ScheduleWeek() {
           <PrintBtn label="Print schedule" onClick={() => printSchedule(list, 'sch', 'Current schedule')} />
           {dv.tabs}
           {/* keyed by view so the add form starts on that view's repeat */}
-          <Crud key={dv.view} k="sch" freeze nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { link.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { link.fromSch(r); schToAlbum(r); }} onDeleted={link.schGone} />
+          <Crud key={dv.view} k="sch" freeze hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { link.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { link.fromSch(r); schToAlbum(r); }} onDeleted={link.schGone} />
         </>
       }
     />
@@ -1150,6 +1154,7 @@ export function ScheduleIdeal() {
             key={dv.view}
             k="schi"
             freeze
+            hideCols={dv.hideCols}
             nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined}
             empty={dv.view ? `Nothing in your ideal schedule for ${dv.label.toLowerCase()}.` : 'No activities in your ideal schedule yet.'}
             duplicable

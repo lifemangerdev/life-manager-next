@@ -670,6 +670,26 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
     setItems(n.length ? n : [blank()]);
     setFocus(Math.max(0, i - 1));
   };
+  // ↑ / ↓: a main item moves with its sub-items past the neighbouring main item; a sub-item moves within its main item
+  const block = (i: number) => { let j = i + 1; while (!items[i].s && j < items.length && items[j].s) j++; return [i, items[i].s ? i + 1 : j]; };
+  const move = (i: number, dir: -1 | 1) => {
+    if (items[i].s) {
+      const j = i + dir;
+      if (j < 0 || j >= items.length || !items[j].s) return;
+      const n = [...items]; [n[i], n[j]] = [n[j], n[i]]; setItems(n); setFocus(j);
+      return;
+    }
+    const [a, b] = block(i);
+    if (dir < 0) {
+      let p = a - 1; while (p >= 0 && items[p].s) p--;
+      if (p < 0) return;
+      setItems([...items.slice(0, p), ...items.slice(a, b), ...items.slice(p, a), ...items.slice(b)]); setFocus(p);
+    } else {
+      if (b >= items.length) return;
+      const [, d] = block(b);
+      setItems([...items.slice(0, a), ...items.slice(b, d), ...items.slice(a, b), ...items.slice(d)]); setFocus(a + (d - b));
+    }
+  };
   const saved = items.filter((x) => x.t.trim()).map((x) => ({ ...x, t: x.t.trim() }));
   return (
     <div className="chk-ed">
@@ -684,19 +704,22 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
             placeholder={x.s ? 'Sub-item' : i ? 'Item' : 'First item'}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
-              if (e.key === 'Enter') { e.preventDefault(); insert(i, !!x.s); }
+              if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(i, e.key === 'ArrowUp' ? -1 : 1); }
+              else if (e.key === 'Enter') { e.preventDefault(); insert(i, !!x.s); }
               else if (e.key === 'Tab' && !e.shiftKey && i > 0 && !x.s) { e.preventDefault(); set(i, { s: 1 }); }
               else if (e.key === 'Tab' && e.shiftKey && x.s) { e.preventDefault(); set(i, { s: undefined }); }
               else if (e.key === 'Backspace' && !x.t && items.length > 1) { e.preventDefault(); remove(i); }
             }}
           />
+          <button type="button" className="x" title="Move up (Alt + ↑)" aria-label={`Move ${x.t || 'item'} up`} onClick={() => move(i, -1)}>↑</button>
+          <button type="button" className="x" title="Move down (Alt + ↓)" aria-label={`Move ${x.t || 'item'} down`} onClick={() => move(i, 1)}>↓</button>
           <button type="button" className="x" disabled={!x.s && i === 0} title={x.s ? 'Make it a main item' : 'Make it a sub-item of the one above'} onClick={() => set(i, { s: x.s ? undefined : 1 })}>{x.s ? '⇤' : '⇥'}</button>
           <button type="button" className="x" aria-label="Remove item" onClick={() => remove(i)}>✕</button>
         </div>
       ))}
       <div className="chk-add">
         <button type="button" className="fclear" onClick={() => insert(items.length - 1, false)}>＋ Add item</button>
-        <span className="mu">Enter: next item · Tab: sub-item · Shift + Tab: back out</span>
+        <span className="mu">Enter: next item · Tab: sub-item · Shift + Tab: back out · Alt + ↑ / ↓: move</span>
       </div>
     </div>
   );
