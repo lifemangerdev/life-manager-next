@@ -1625,6 +1625,12 @@ export function Crud({
       </div>
       {hasFilters && filtersOpen ? <FilterBar fields={hideCols ? c.f.filter((f) => !hideCols.includes(f.n)) : c.f} rows={base} flt={flt} setFlt={setFlt} shown={rows.length} done={!!c.done} total={moneyF ? <b className="ftotal">Total {moneyF.l.toLowerCase()}: {money(rows.reduce((a: number, r: any) => a + (+r[moneyF.n] || 0), 0))}</b> : null} /> : null}
       <SelBar n={pick.ids.length} total={rows.length} noun={noun} onAll={pick.all} onClear={pick.clear} onDelete={removeMany} />
+      {/* gallery and list have no column headings, so their totals go in a line above */}
+      {fieldTotals && view !== 'table' && rows.length ? (
+        <div className="fbar">
+          {c.f.filter((f) => fieldTotals[f.n]).map((f) => <b key={f.n} className="ftotal">Total {f.l.toLowerCase()}: {fieldTotals[f.n](rows)}</b>)}
+        </div>
+      ) : null}
       {view === 'list' && rows.length ? (
         // one line per row: the name (struck through when done), then the other filled-in fields in small type
         <div className="card lines">
