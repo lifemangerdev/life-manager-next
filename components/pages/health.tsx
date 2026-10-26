@@ -1,5 +1,5 @@
 'use client';
-import { FormEvent, useContext, useRef, useState } from 'react';
+import { FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import { NavCtx } from './home';
 import { attDB, photoDB, shrinkImage, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
@@ -96,19 +96,24 @@ const exDetail = (r: any) => [
 ].filter(Boolean).join(' · ');
 
 const WP_DAYS = 'wpDays'; // { Mon: ['Chest', 'Triceps'], … }: each day's muscle targets
-const MUS_PHOTOS = 'musPhotos'; // { chest: { id, name, type } }: one photo per muscle, shown on every day it's a target
+const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+const MUS_PHOTOS = 'musPhotos'; // muscle photos from before the Muscles tab: moved into the muscles list when it opens
 
-/** A muscle's photo next to its heading: 🖼️ adds one, clicking it changes it, × removes it. */
+/** A muscle's photo next to its heading (from the Muscles tab's list): 🖼️ adds one, clicking it changes it, × removes it. */
 function MusclePhoto({ name }: { name: string }) {
-  const { S, setKey } = useStore();
+  const { list, add, patch } = useStore();
   const file = useRef<HTMLInputElement>(null);
-  const key = name.trim().toLowerCase(), all = S[MUS_PHOTOS] || {}, cur = all[key];
-  const put = (v: any) => { if (cur && !cur.url) attDB.remove(cur.id).catch(() => {}); const next = { ...all }; if (v) next[key] = v; else delete next[key]; setKey(MUS_PHOTOS, next); };
+  const row = list('muscle').find((m: any) => same(m.name, name)), cur = row?.photo;
+  const put = (v: any) => {
+    if (cur && !cur.url) attDB.remove(cur.id).catch(() => {});
+    if (row) patch('muscle', row.id, { photo: v, edited: new Date().toISOString() });
+    else if (v) add('muscle', { id: Date.now(), name, photo: v, created: new Date().toISOString() });
+  };
   const upload = async (f?: File) => {
     if (!f || !f.type.startsWith('image/')) return;
     try {
       const { data } = await shrinkImage(f);
-      const meta = { id: `mus-${key.replace(/\W+/g, '-')}-${Date.now()}`, name: f.name, type: 'image/jpeg' };
+      const meta = { id: `mus-${name.trim().toLowerCase().replace(/\W+/g, '-')}-${Date.now()}`, name: f.name, type: 'image/jpeg' };
       await attDB.put({ ...meta, data });
       put(meta);
     } catch {}
@@ -126,7 +131,40 @@ function MusclePhoto({ name }: { name: string }) {
     </>
   );
 }
-const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+/** Workout Plan › Muscles: each muscle's name, photo and notes, with every exercise in the plan that works it. */
+function Muscles() {
+  const { S, list, add, patch, setKey } = useStore();
+  const rows = list('wp');
+  // muscles named in the plan (day targets, exercises) are added to the list, with photos set on the week card before
+  useEffect(() => {
+    const have = list('muscle'), photos = S[MUS_PHOTOS] || {};
+    const named = [...Object.values(S[WP_DAYS] || {}).flat(), ...rows.map((r: any) => r.mus)].map((x: any) => String(x || '').trim()).filter(Boolean);
+    const missing = [...new Map(named.map((n) => [n.toLowerCase(), n])).values()].filter((n) => !have.some((m: any) => same(m.name, n)));
+    let id = Date.now();
+    missing.forEach((name) => add('muscle', { id: id++, name, ...(photos[name.toLowerCase()] ? { photo: photos[name.toLowerCase()] } : {}), created: new Date().toISOString() }));
+    have.forEach((m: any) => { const p = photos[String(m.name).trim().toLowerCase()]; if (p && !m.photo) patch('muscle', m.id, { photo: p }); });
+    if (Object.keys(photos).length) setKey(MUS_PHOTOS, {});
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const order = weekDays();
+  const exOf = (m: any) => rows.filter((r: any) => same(r.mus, m.name)).sort((a: any, b: any) => order.indexOf(a.day) - order.indexOf(b.day));
+  // renaming a muscle renames it in the plan too (its exercises and the days that target it)
+  const renamed = (before: any, after: any) => {
+    if (same(before.name, after.name)) return;
+    rows.forEach((r: any) => { if (same(r.mus, before.name)) patch('wp', r.id, { mus: after.name }); });
+    const days = S[WP_DAYS] || {};
+    setKey(WP_DAYS, Object.fromEntries(Object.entries(days).map(([d, t]: [string, any]) => [d, (t || []).map((x: string) => (same(x, before.name) ? after.name : x))])));
+  };
+  return (
+    <Crud
+      k="muscle" empty="No muscles yet. Add one, or give a day in your plan a muscle target." editable photoInTitle confirmDelete="muscle"
+      onEdited={renamed}
+      extra={[{ l: 'Exercises', ic: '🏋️', cell: (m) => { const ex = exOf(m); return ex.length ? (
+        <ul className="mus-ex">{ex.map((r: any) => <li key={r.id}><span className="tag">{r.day}</span> <b>{r.ex}</b>{exDetail(r) ? <span className="mu"> ({exDetail(r)})</span> : null}</li>)}</ul>
+      ) : <span className="mu">None in your plan yet</span>; } }]}
+    />
+  );
+}
 
 /**
  * The week as you'd write it down: each day with its muscle targets (set right here), and under each target the
@@ -220,6 +258,7 @@ export function Workout() {
   const plan = list('wp').filter((r: any) => r.day === td);
   const planApi = useRef<{ add: (defaults?: Record<string, string>) => void; edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const all = list('wp'), days = new Set(all.map((r: any) => r.day)).size;
+  const [wtab, setWtab] = useState<'plan' | 'mus'>('plan');
   return (
     <Tabbed
       label="Workout Plan"
@@ -231,10 +270,16 @@ export function Workout() {
       }
       main={
         <>
+          <div className="sub" role="tablist" aria-label="Workout plan">
+            <button role="tab" aria-selected={wtab === 'plan'} className={wtab === 'plan' ? 'on' : ''} onClick={() => setWtab('plan')}>📅 Plan</button>
+            <button role="tab" aria-selected={wtab === 'mus'} className={wtab === 'mus' ? 'on' : ''} onClick={() => setWtab('mus')}>💪 Muscles ({list('muscle').length})</button>
+          </div>
+          {wtab === 'mus' ? <Muscles /> : <>
           <WeekPlan onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} />
           <h3 className="mu">Weekly plan</h3>
           {/* the same exercises as the week card above, as a table; the card's ＋ / ✏️ / ✕ open this list's pop-ups */}
           <Crud k="wp" empty="Build your weekly plan." editable photoInTitle confirmDelete="exercise" controller={(api) => (planApi.current = api)} />
+          </>}
         </>
       }
     />

@@ -1274,14 +1274,14 @@ export function JournalDailyScheduler() {
   return null;
 }
 
-/** Settings › Journal template: edit the daily template new journal entries start from. */
-export function JournalTemplateEditor() {
+/** Edit a rich-text template kept in the store under `storeKey` (the journal's daily template by default). */
+export function JournalTemplateEditor({ storeKey = 'jrTemplate', def = DEFAULT_JOURNAL_TEMPLATE, ph = 'Write your daily template…' }: { storeKey?: string; def?: string; ph?: string }) {
   const { S, setKey } = useStore();
   const ed = useRef<HTMLDivElement | null>(null);
   const [note, setNote] = useState('');
   const edRef = (el: HTMLDivElement | null) => {
     ed.current = el;
-    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml(S.jrTemplate || DEFAULT_JOURNAL_TEMPLATE); }
+    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml(S[storeKey] || def); }
   };
   const run = (cmd: string, arg?: string) => {
     let a: string | undefined = undefined;
@@ -1296,10 +1296,10 @@ export function JournalTemplateEditor() {
           <button key={title} type="button" className="tbb" title={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
         ))}
       </div>
-      <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write your daily template…" />
+      <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph={ph} />
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
-        <button type="button" className="btn" onClick={() => { if (ed.current) { setKey('jrTemplate', cleanHtml(ed.current.innerHTML)); flash('Template saved ✓'); } }}>Save template</button>
-        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { if (ed.current) ed.current.innerHTML = DEFAULT_JOURNAL_TEMPLATE; setKey('jrTemplate', ''); flash('Back to the built-in template ✓'); }}>↺ Reset to default</button>
+        <button type="button" className="btn" onClick={() => { if (ed.current) { setKey(storeKey, cleanHtml(ed.current.innerHTML)); flash('Template saved ✓'); } }}>Save template</button>
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { if (ed.current) ed.current.innerHTML = def; setKey(storeKey, ''); flash('Back to the built-in template ✓'); }}>↺ Reset to default</button>
         {note ? <span style={{ color: 'var(--ac)', fontSize: 13 }}>{note}</span> : null}
       </div>
     </>

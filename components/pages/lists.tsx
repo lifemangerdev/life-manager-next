@@ -1,5 +1,5 @@
 'use client';
-import { ReactNode, useState } from 'react';
+import { ReactNode, useRef, useState } from 'react';
 import { PLATS, WATCH } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { cm, money, sumOf, today, ym } from '@/lib/util';
@@ -10,6 +10,7 @@ import { HomeCard } from './home';
 import { regionOfPlace } from '@/lib/geo';
 import { Ledger } from './people';
 import { fmtDur, timeAtPlace, TimeSpent, totalMins } from './timer';
+import { cleanHtml, JournalTemplateEditor, TOOLBAR } from './planner';
 
 type Extra = { l: string; ic?: string; cell: (row: any) => ReactNode };
 
@@ -143,9 +144,83 @@ export const Books = () => (
 );
 const WATCH_TABS: [string, string][] = [['To watch', '🍿 To watch'], ['Watching', '▶️ Watching'], ['Watched', '✅ Done']];
 export const Movies = () => <StatusList k="mv" label="Movies" statuses={WATCH} empty="No movies yet." tabs={WATCH_TABS} person={['Director', 'dir']} />;
-export const Words = () => (
-  <StatusList k="word" label="Words" statuses={['Learning', 'Mastered']} empty="No words yet — add a new word you came across." tabs={[['Learning', '🧠 Learning'], ['Mastered', '✅ Mastered']]} sortFields={['pos']} />
-);
+/* ---------- Words: each word's details sheet, from a template (like the journal's) ---------- */
+
+const WORD_SECTIONS = ['EXAMPLES', 'ORIGIN/CAUSES', 'SYMPTOMS', 'WHY TO', 'WHY NOT', 'HOW TO', 'HOW NOT', 'FACTS'];
+const THREE = '<ol><li><br></li><li><br></li><li><br></li></ol>';
+export const DEFAULT_WORD_TEMPLATE = '<h3>Name</h3><p><br></p><h3>Meaning</h3><p><br></p>' + WORD_SECTIONS.map((s) => `<h3>${s}</h3>${THREE}`).join('');
+const escHtml = (s: any) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
+/** A new sheet: the template, with the line under "Name" / "Meaning" and the first example filled from the word. */
+function wordSheet(w: any, tpl?: string) {
+  const box = document.createElement('div');
+  box.innerHTML = tpl || DEFAULT_WORD_TEMPLATE;
+  const after = (re: RegExp) => [...box.querySelectorAll('h1, h2, h3, h4')].find((h) => re.test((h.textContent || '').trim()))?.nextElementSibling;
+  const fill = (el: Element | null | undefined, v: string) => { if (el && v) el.innerHTML = escHtml(v); };
+  fill(after(/^name$/i), w.word);
+  fill(after(/^meaning$/i), w.meaning);
+  const ex = after(/^examples?$/i);
+  if (ex && w.ex) fill(ex.tagName === 'OL' || ex.tagName === 'UL' ? ex.querySelector('li') : ex, w.ex);
+  return box.innerHTML;
+}
+
+/** A word's details sheet: rich text, starting from the template; saved on the word. */
+function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
+  const { S, patch } = useStore();
+  const ed = useRef<HTMLDivElement | null>(null);
+  const edRef = (el: HTMLDivElement | null) => {
+    ed.current = el;
+    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = w.html ? cleanHtml(w.html) : wordSheet(w, S.wordTemplate); }
+  };
+  const run = (cmd: string, arg?: string) => {
+    let a: string | undefined = undefined;
+    if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
+    document.execCommand(cmd, false, a);
+  };
+  const save = () => { if (ed.current) patch('word', w.id, { html: cleanHtml(ed.current.innerHTML), edited: new Date().toISOString() }); onClose(); };
+  return (
+    <Popup title={<>📄 {w.word}</>} onClose={onClose}>
+      <div className="tb">
+        {TOOLBAR.map(([cmd, label, title, arg]) => (
+          <button key={title} type="button" className="tbb" title={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
+        ))}
+      </div>
+      <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write about this word…" />
+      <div className="modal-act">
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) ed.current.innerHTML = wordSheet(w, S.wordTemplate); }}>↺ Start from template</button>
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onClose}>Cancel</button>
+        <button type="button" className="btn" onClick={save}>Save</button>
+      </div>
+    </Popup>
+  );
+}
+
+/** Words: the list (each word has a 📄 Details sheet), and a Template tab for the sheet new words start from. */
+export function Words() {
+  const [tab, setTab] = useState<'w' | 'tpl'>('w');
+  const [open, setOpen] = useState<any>(null);
+  const { list } = useStore();
+  return (
+    <>
+      <div className="sub">
+        <button className={tab === 'w' ? 'on' : ''} onClick={() => setTab('w')}>🔤 Words</button>
+        <button className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Template</button>
+      </div>
+      {tab === 'tpl' ? (
+        <Card title="📄 Word template">
+          <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>A word’s 📄 Details sheet starts from this. Add, remove or rename sections freely. The lines under “Name” and “Meaning”, and the first point under “Examples”, are filled in from the word.</p>
+          <JournalTemplateEditor storeKey="wordTemplate" def={DEFAULT_WORD_TEMPLATE} ph="Write your word template…" />
+        </Card>
+      ) : (
+        <StatusList
+          k="word" label="Words" statuses={['Learning', 'Mastered']} empty="No words yet — add a new word you came across."
+          tabs={[['Learning', '🧠 Learning'], ['Mastered', '✅ Mastered']]} sortFields={['pos']}
+          extra={[{ l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> }]}
+        />
+      )}
+      {open ? <WordSheet w={list('word').find((x: any) => x.id === open.id) || open} onClose={() => setOpen(null)} /> : null}
+    </>
+  );
+}
 
 /**
  * Song name and artist from a YouTube title and channel:
