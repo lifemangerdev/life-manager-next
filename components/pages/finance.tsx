@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useStore } from '@/lib/store';
 import { cm, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
-import { AttImg, Crud, fmtStamp, Hint, setFieldValue } from '../Crud';
+import { AttImg, Crud, Hint, setFieldValue } from '../Crud';
 import { occursOn } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 
@@ -745,10 +745,6 @@ export function Budget() {
         {[].concat(b.merch || []).length ? <div>{[].concat(b.merch).map((m: string) => <span key={m} className="tag">🏪 {m}</span>)}</div> : null}
         {[].concat(b.tags || []).length ? <div>{[].concat(b.tags).map((t: string) => <span key={t} className="tag">#{t}</span>)}</div> : null}
         {b.notes ? <p style={{ margin: 0, fontSize: 13 }}>{b.notes}</p> : null}
-        <small className="mu">
-          {b.created ? `Created ${fmtStamp(b.created)}` : 'Created —'}
-          {b.edited ? <><br />Edited {fmtStamp(b.edited)}</> : null}
-        </small>
       </>
     );
   };
