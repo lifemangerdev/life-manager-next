@@ -232,10 +232,9 @@ export function Workout() {
       main={
         <>
           <WeekPlan onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} />
-          {/* the plan is edited from the week card: this list only lends it its add / edit / delete pop-ups */}
-          <div className="only-modals">
-            <Crud k="wp" empty="" editable confirmDelete="exercise" controller={(api) => (planApi.current = api)} />
-          </div>
+          <h3 className="mu">Weekly plan</h3>
+          {/* the same exercises as the week card above, as a table; the card's ＋ / ✏️ / ✕ open this list's pop-ups */}
+          <Crud k="wp" empty="Build your weekly plan." editable photoInTitle confirmDelete="exercise" controller={(api) => (planApi.current = api)} />
         </>
       }
     />
