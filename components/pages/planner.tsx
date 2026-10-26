@@ -37,6 +37,11 @@ export function Todo() {
   useEffect(() => { try { setShowDoneState(localStorage.getItem('lifemgr-todo-done') === '1'); } catch {} }, []);
   const setShowDone = (v: boolean) => { setShowDoneState(v); try { localStorage.setItem('lifemgr-todo-done', v ? '1' : '0'); } catch {} };
   const doneN = list('todo').filter((r: any) => r.status === 'Completed').length;
+  // 📋 the task list, or 🧩 a grid of categories (remembered in this browser); the grid uses the list's add / edit forms
+  const [tview, setTviewState] = useState<'list' | 'cat'>('list');
+  useEffect(() => { try { if (localStorage.getItem('lifemgr-todo-view') === 'cat') setTviewState('cat'); } catch {} }, []);
+  const setTview = (v: 'list' | 'cat') => { setTviewState(v); try { localStorage.setItem('lifemgr-todo-view', v); } catch {} };
+  const todoApi = useRef<{ edit: (r: any) => void; add: (d?: Record<string, string>) => void } | null>(null);
   const nav = useContext(NavCtx);
   const startTimer = (task: any) => {
     startTimerForTodo(task, S[RUN_KEY], add, setKey);
@@ -68,7 +73,13 @@ export function Todo() {
       main={
         <>
           <PrintBtn label="Print today’s todo" onClick={() => printTodo(list)} />
-          {/* open tasks; completed ones move to their own section underneath */}
+          <div className="vtog" role="group" aria-label="Todo view" style={{ marginBottom: 10 }}>
+            <button type="button" className={tview === 'list' ? 'on' : ''} aria-pressed={tview === 'list'} onClick={() => setTview('list')}>📋 Tasks</button>
+            <button type="button" className={tview === 'cat' ? 'on' : ''} aria-pressed={tview === 'cat'} onClick={() => setTview('cat')}>🧩 By category</button>
+          </div>
+          {tview === 'cat' ? <TodoByCategory onAdd={(cat) => todoApi.current?.add(cat ? { cat } : {})} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
+          {/* open tasks (in the grid view: only their pop-ups); completed ones move to their own section underneath */}
+          <div className={tview === 'cat' ? 'only-modals' : undefined}>
           <Crud
             k="todo"
             reorderable
@@ -95,7 +106,9 @@ export function Todo() {
               ) },
             ]}
             filter={(r) => r.status !== 'Completed'}
+            controller={(api) => (todoApi.current = api)}
           />
+          </div>
           <div className="done-sec">
             <button type="button" className="done-h" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
               <span>{showDone ? '▾' : '▸'}</span> ✅ Completed ({doneN})
@@ -134,6 +147,48 @@ export function Todo() {
         </>
       }
     />
+  );
+}
+
+/** Todo › By category: a card per category with its open tasks; tick to complete, click to edit, ＋ to add one there. */
+function TodoByCategory({ onAdd, onEdit }: { onAdd: (cat: string) => void; onEdit: (r: any) => void }) {
+  const { list, patch } = useStore();
+  const cats = list(PROD_CATS_KEY);
+  const open = list('todo').filter((r: any) => r.status !== 'Completed');
+  const t = today();
+  const groups: [string, any[]][] = [
+    ...prodCatNames(cats).map((c) => [c, open.filter((r: any) => r.cat === c)] as [string, any[]]),
+    ['', open.filter((r: any) => !r.cat || !prodCatNames(cats).includes(r.cat))],
+  ];
+  const PRI: Record<string, string> = { High: '🔴', Medium: '🟠', Low: '🟢' };
+  return (
+    <>
+    <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd('')}>＋ Add task</button></div>
+    <div className="tcat-grid">
+      {groups.filter(([c, rows]) => c || rows.length).map(([c, rows]) => (
+        <div key={c || 'none'} className="card tcat">
+          <div className="tcat-h">
+            <b>{c ? prodLabel(cats, c) : '❔ No category'}</b>
+            <span className="mu">{rows.length}</span>
+            <button type="button" className="x" title={`Add a task${c ? ` in ${c}` : ''}`} aria-label={`Add a task${c ? ` in ${c}` : ''}`} onClick={() => onAdd(c)}>＋</button>
+          </div>
+          {rows.length ? (
+            <ul className="tcat-list">
+              {rows.sort((a: any, b: any) => String(a.due || '9999').localeCompare(String(b.due || '9999'))).map((r: any) => (
+                <li key={r.id} className={r.parent ? 'sub' : undefined}>
+                  <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
+                  <button type="button" className="tcat-t" onClick={() => onEdit(r)} title="Edit">
+                    {r.text || 'Untitled task'}
+                    <small className="mu">{[r.pri ? PRI[r.pri] || '' : '', r.due ? (r.due < t ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : '', r.status && r.status !== 'Not started' ? r.status : ''].filter(Boolean).join(' · ')}</small>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : <p className="mu" style={{ margin: '4px 0 0', fontSize: 13 }}>Nothing here.</p>}
+        </div>
+      ))}
+    </div>
+    </>
   );
 }
 
