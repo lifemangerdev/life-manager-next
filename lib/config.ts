@@ -149,6 +149,9 @@ const REPEAT_F: Field[] = [
   f('days', 'Days (for weekly)', '📆', 'multi', { o: DAYS, opt: true, hideWhen: ['rec', ['Daily', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years']] }),
   f('start', 'Starts on (sets the day for monthly / quarterly / yearly)', '📅', 'date', { blank: true, hideWhen: ['rec', ['Daily']], noCol: true }),
 ];
+// a workout exercise's sets and reps per set
+const SETS_F = f('sets', 'Sets', '🔁', 'number', { opt: true, ph: 'e.g. 3' });
+const REPS_F = f('reps', 'Reps', '🔢', 'number', { opt: true, ph: 'Per set, e.g. 12' });
 // the least time a habit / ideal activity is worth doing for, e.g. "at least 15 minutes"
 const MIN_DUR_F = f('minDur', 'Minimum duration', '⏳', 'number', { opt: true, ph: 'Minutes, e.g. 15', fmt: fmtMins });
 // what a task is about: people, anything in Lists, jobs, clients and businesses (pick several, or type your own)
@@ -235,8 +238,9 @@ export const C: Record<string, Collection> = {
 
   /* ---------- Health ---------- */
   meal: { f: [f('date', 'Date', '📅', 'date'), f('meal', 'Meal', '🍽️', 'select', { o: ['Breakfast', 'Lunch', 'Dinner', 'Snack'] }), f('food', 'Food', '🥗'), f('cal', 'Calories', '🔥', 'number'), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true })], sort: 'date' },
-  wp: { f: [f('day', 'Day', '📆', 'select', { o: DAYS }), f('ex', 'Exercise', '🏋️'), f('det', 'Sets × reps / duration', '🔢', 'text', { opt: true })], sort: 'day', asc: true },
-  wl: { f: [f('date', 'Date', '📅', 'date'), f('ex', 'Exercise', '🏋️'), f('det', 'Details', '🔢', 'text', { opt: true }), f('min', 'Minutes', '⏱️', 'number')], sort: 'date' },
+  // sets, reps and duration are separate boxes (they used to share one "Sets × reps / duration" text box, `det`)
+  wp: { f: [f('day', 'Day', '📆', 'select', { o: DAYS }), f('ex', 'Exercise', '🏋️'), SETS_F, REPS_F, f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 20', fmt: fmtMins }), f('notes', 'Notes', '🗒️')], sort: 'day', asc: true },
+  wl: { f: [f('date', 'Date', '📅', 'date'), f('ex', 'Exercise', '🏋️'), SETS_F, REPS_F, f('min', 'Minutes', '⏱️', 'number'), f('notes', 'Notes', '🗒️')], sort: 'date' },
   chk: { f: [f('name', 'Checkup', '🩺'), f('date', 'Date', '📅', 'date'), f('doc', 'Doctor / clinic', '🏥', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', done: true, asc: true },
 
   /* ---------- Work ---------- */

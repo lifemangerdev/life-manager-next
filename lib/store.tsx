@@ -47,6 +47,21 @@ function upgrade(raw: any) {
     });
   }
   REPEAT_KEYS.forEach((k) => { if (Array.isArray(raw[k])) raw[k] = withRepeat(raw[k]); });
+  // workout plan / log: the old shared "sets × reps / duration" text becomes separate sets, reps and duration (or notes)
+  ['wp', 'wl'].forEach((k) => {
+    if (!Array.isArray(raw[k]) || !raw[k].some((r: any) => typeof r.det === 'string')) return;
+    raw[k] = raw[k].map((r: any) => {
+      if (typeof r.det !== 'string') return r;
+      const { det, ...rest } = r;
+      const t = det.trim(), out: any = { ...rest };
+      const sr = t.match(/^(\d+)\s*(?:x|×|\*|sets?\s*(?:of)?)\s*(\d+)\s*(?:reps?)?$/i);
+      const mins = t.match(/^(\d+(?:\.\d+)?)\s*(?:m|min|mins|minutes?)$/i);
+      if (sr) { out.sets = +sr[1]; out.reps = +sr[2]; }
+      else if (mins) { if (k === 'wp') out.dur = +mins[1]; else if (!out.min) out.min = +mins[1]; else out.notes = [t, out.notes].filter(Boolean).join(' · '); }
+      else if (t) out.notes = [t, out.notes].filter(Boolean).join(' · ');
+      return out;
+    });
+  });
   // schedule checklists were briefly kept in Notes: they're the Sub field now, and Notes is plain text again
   ['sch', 'schi'].forEach((k) => {
     if (Array.isArray(raw[k]) && raw[k].some((r: any) => Array.isArray(r.notes)))
