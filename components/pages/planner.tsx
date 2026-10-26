@@ -466,6 +466,9 @@ export function Habits() {
   let body: ReactNode = null;
   if (!hs.length) body = <Empty>No habits yet. <button type="button" className="fclear" onClick={() => setHtab('manage')}>🎯 Add your first habit</button></Empty>;
   else if (view === 'day') {
+    // only the habits due that day (e.g. a Sundays-only habit isn't listed on a Monday)
+    const dayHs = hs.filter((h: any) => dueOn(h, sel));
+    const dayNo = dayHs.findIndex((h: any) => noTop.has(h.id));
     const card = (h: any, due: boolean) => (
       <div key={h.id} className={'card hday-c' + (hDone(h, sel) ? ' done' : '') + (!due ? ' off' : '')}>
         <div style={{ minWidth: 0 }}>
@@ -477,7 +480,8 @@ export function Habits() {
     );
     body = (
       <div className="hday">
-        {hs.map((h: any, i: number) => [dividerAt(i) ? noDivider('div') : null, card(h, dueOn(h, sel))])}
+        {dayHs.map((h: any, i: number) => [i === dayNo && dayNo > 0 ? <div key="div" className="hdiv" role="separator"><span>🚫 “No” habits ({dayHs.length - dayNo})</span></div> : null, card(h, true)])}
+        {!dayHs.length ? <Empty>No habits due {sel === t ? 'today' : 'on this day'}.</Empty> : null}
       </div>
     );
   } else if (view === 'week' || view === 'month') {
