@@ -8,7 +8,7 @@ import { C, NAV } from './config';
 const SOURCES: [string, string, string][] = [
   ['todo', 'todo', 'x'], ['hab', 'habits', 'x'], ['sch', 'sched', 'week'], ['schi', 'sched', 'ideal'], ['ev', 'cal', 'x'], ['tt', 'timer', 'x'],
   ['jr', 'jr', 'x'], ['note', 'notes', 'x'],
-  ['word', 'lists', 'word'], ['plc', 'lists', 'plc'], ['sw', 'lists', 'sw'], ['pw', 'lists', 'pw'], ['idea', 'lists', 'idea'], ['ven', 'lists', 'ven'],
+  ['word', 'lists', 'word'], ['sk', 'lists', 'sk'], ['plc', 'lists', 'plc'], ['sw', 'lists', 'sw'], ['pw', 'lists', 'pw'], ['idea', 'lists', 'idea'], ['ven', 'lists', 'ven'],
   ['bk', 'lists', 'bk'], ['video', 'lists', 'video'], ['crs', 'lists', 'crs'], ['mus', 'lists', 'mus'], ['mv', 'lists', 'mv'], ['dcm', 'lists', 'dcm'],
   ['con', 'rel', 'contacts'], ['nm', 'rel', 'notmet'],
   ['exp', 'fin', 'exp'], ['inc', 'fin', 'inc'], ['bank', 'fin', 'banks'], ['bud', 'fin', 'budget'], ['sav', 'fin', 'sav'], ['debt', 'fin', 'debt'], ['inv', 'fin', 'invest'],

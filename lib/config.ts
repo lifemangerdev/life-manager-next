@@ -162,7 +162,7 @@ const RELATED_F = f('rel', 'Related to', '🔗', 'chips', {
   from: [
     ['con', 'name', '👤 Contact'], ['bk', 'title', '📖 Book'], ['mv', 'title', '🎬 Movie'], ['mus', 'title', '🎵 Music'], ['word', 'word', '🔤 Word'],
     ['dcm', 'title', '📽️ Documentary'], ['crs', 'title', '🎓 Course'], ['video', 'title', '▶️ Video'], ['plc', 'title', '📍 Place'],
-    ['sw', 'name', '💻 Software'], ['pw', 'site', '🔑 Password'], ['idea', 'title', '💡 Idea'], ['ven', 'name', '🏪 Vendor'],
+    ['sw', 'name', '💻 Software'], ['sk', 'title', '🛠️ Skill'], ['pw', 'site', '🔑 Password'], ['idea', 'title', '💡 Idea'], ['ven', 'name', '🏪 Vendor'],
     ['wk', 'company', '💼 Job'], ['frl', 'client', '🤝 Client'], ['biz', 'name', '🏢 Business'],
   ],
 });
@@ -303,7 +303,13 @@ export const C: Record<string, Collection> = {
   },
   tl: { f: [f('date', 'Date', '📅', 'date'), f('proj', 'Project', '📁'), f('hrs', 'Hours', '⏱️', 'number'), f('notes', 'Notes', '🗒️')], sort: 'date' },
   mt: { f: [f('title', 'Meeting title', '🤝'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), f('who', 'Attendees', '👥', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', asc: true },
-  sk: { f: [f('title', 'Skill', '🛠️'), f('stype', 'Skill type', '🏷️', 'select', { o: ['Technical', 'Soft skill', 'Language', 'Tool', 'Certification'] }), f('lvl', 'Level', '📶', 'select', { o: ['Beginner', 'Intermediate', 'Advanced', 'Expert'] }), f('course', 'Course / certificate', '🎓', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+  // Lists › Skills: what you can do (or want to), how well, and where you learned it
+  sk: { f: [
+    f('title', 'Skill', '🛠️'), f('stype', 'Skill type', '🏷️', 'select', { o: ['Technical', 'Soft skill', 'Language', 'Tool', 'Creative', 'Sport', 'Certification', 'Other'], filter: true }),
+    f('status', 'Status', '🔖', 'select', { o: ['Want to learn', 'Learning', 'Have it'] }),
+    f('lvl', 'Level', '📶', 'select', { o: ['Beginner', 'Intermediate', 'Advanced', 'Expert'], filter: true }),
+    f('course', 'Course / certificate', '🎓', 'combo', { opt: true, from: [['crs', 'title'], ['sk', 'course']], ph: 'Search your courses or type one' }), f('notes', 'Notes', '🗒️'),
+  ], sort: 'title', asc: true },
 
   /* ---------- Relationships ---------- */
   con: {
@@ -454,7 +460,7 @@ export const NAV: NavItem[] = [
   { k: 'jr', t: 'Journal', i: '📓', subs: [{ k: 'x', t: 'Journal' }], hrAfter: true },
   // the lists you learn from are grouped at the end, under a "Learning resources" heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'word', t: 'Words' }, { k: 'cloth', t: 'Clothing' }, { k: 'plc', t: 'Places' }, { k: 'sw', t: 'Software' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'ven', t: 'Vendors (Brands)' },
+    { k: 'ov', t: 'Overview' }, { k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'cloth', t: 'Clothing' }, { k: 'plc', t: 'Places' }, { k: 'sw', t: 'Software' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'ven', t: 'Vendors (Brands)' },
     { k: 'bk', t: 'Books', g: '📚 Learning resources' }, { k: 'video', t: 'Videos', g: '📚 Learning resources' }, { k: 'crs', t: 'Courses', g: '📚 Learning resources' }, { k: 'mus', t: 'Favourite Music', g: '📚 Learning resources' }, { k: 'mv', t: 'Movies', g: '📚 Learning resources' }, { k: 'dcm', t: 'Documentaries', g: '📚 Learning resources' },
   ] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },

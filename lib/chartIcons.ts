@@ -22,7 +22,11 @@ const EXACT: Record<string, string> = {
   'not started': '⏳', 'to do': '📝', todo: '📝', 'in progress': '🔄', 'on hold': '⏸️', paused: '⏸️', completed: '✅', done: '✅',
   finished: '✅', cancelled: '❌', canceled: '❌', idea: '💡', new: '🆕', exploring: '🔍', active: '🟢', closed: '🔒', sold: '🤝',
   'want to visit': '🎯', visited: '✅', 'to read': '📚', reading: '📖', 'to watch': '🍿', watching: '▶️', watched: '✅',
-  'want to take': '🎯', learning: '🧠', mastered: '🏆', open: '📂', overdue: '⏰', pending: '⏳', paid: '✅', unpaid: '🧾',
+  'want to take': '🎯', learning: '🧠', mastered: '🏆',
+  'want to learn': '🎯', 'have it': '✅',
+  // skills: types and levels
+  technical: '💻', 'soft skill': '🤝', language: '🗣️', tool: '🧰', creative: '🎨', sport: '⚽', certification: '📜',
+  beginner: '🌱', intermediate: '🌿', advanced: '🌳', expert: '🏆', open: '📂', overdue: '⏰', pending: '⏳', paid: '✅', unpaid: '🧾',
   // priorities
   high: '🔴', urgent: '🚨', medium: '🟠', low: '🟢', 'no priority': '⚪',
   // repeats / periods
