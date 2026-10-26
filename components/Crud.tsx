@@ -1086,6 +1086,7 @@ export function Crud({
   card,
   hideSorts,
   addLabel,
+  noAdd,
   duplicable,
   photoInTitle,
   freeze,
@@ -1126,6 +1127,7 @@ export function Crud({
   card?: (row: any) => ReactNode;
   hideSorts?: string[]; // sort options this list leaves out, e.g. ['za']
   addLabel?: string; // text of the add button and pop-up title, instead of "Add <noun>"
+  noAdd?: boolean; // no ＋ Add button (e.g. a list of finished items under the main one)
   duplicable?: boolean; // a ⧉ button that copies a row and opens the copy for editing
   photoInTitle?: boolean; // table: the photo as a thumbnail left of the name, not its own column
   freeze?: boolean; // table: the tick box and name columns stay put while scrolling sideways (like frozen columns in a spreadsheet)
@@ -1590,7 +1592,7 @@ export function Crud({
   return (
     <>
       <div className="lbar">
-        <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => { setErr(''); setAdding(true); }}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>
+        {noAdd ? null : <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => { setErr(''); setAdding(true); }}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>}
         <div style={{ flex: 1 }} />
         {base.length ? (
           <div className="lctl">

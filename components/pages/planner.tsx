@@ -32,6 +32,11 @@ function printTodo(list: (k: string) => any[]) {
 
 export function Todo() {
   const { S, list, add, setKey, patch } = useStore();
+  // completed tasks sit in their own section at the bottom, folded away until opened (remembered in this browser)
+  const [showDone, setShowDoneState] = useState(false);
+  useEffect(() => { try { setShowDoneState(localStorage.getItem('lifemgr-todo-done') === '1'); } catch {} }, []);
+  const setShowDone = (v: boolean) => { setShowDoneState(v); try { localStorage.setItem('lifemgr-todo-done', v ? '1' : '0'); } catch {} };
+  const doneN = list('todo').filter((r: any) => r.status === 'Completed').length;
   const nav = useContext(NavCtx);
   const startTimer = (task: any) => {
     startTimerForTodo(task, S[RUN_KEY], add, setKey);
@@ -63,6 +68,7 @@ export function Todo() {
       main={
         <>
           <PrintBtn label="Print today’s todo" onClick={() => printTodo(list)} />
+          {/* open tasks; completed ones move to their own section underneath */}
           <Crud
             k="todo"
             reorderable
@@ -88,7 +94,43 @@ export function Todo() {
                 </span>
               ) },
             ]}
+            filter={(r) => r.status !== 'Completed'}
           />
+          <div className="done-sec">
+            <button type="button" className="done-h" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+              <span>{showDone ? '▾' : '▸'}</span> ✅ Completed ({doneN})
+            </button>
+            {showDone ? (
+              <Crud
+            k="todo"
+            reorderable
+            fieldTotals={{ dur: (rows) => fmtMins(rows.reduce((a: number, r: any) => a + (+r.dur || 0), 0)) }}
+            empty="No completed tasks yet."
+            editable
+            confirmDelete="task"
+            parentField="parent"
+            childLabel="sub-task"
+            tableHide={['tod', 'important', 'urgent']}
+            lineDone={{ get: (r) => r.status === 'Completed' }}
+            card={todoCard}
+            extra={[
+              // Important / Urgent as small badges in the table (their own columns are left out there)
+              { l: 'Flags', ic: '🚩', after: 'pri', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
+              // time tracked on the task, with the button that starts the timer for it
+              { l: 'Time', ic: '⏱️', cell: (r) => (
+                <span className="ttime">
+                  {fmtDur(totalMins(tracked(r)))}
+                  {String(S[RUN_KEY]?.todoId || '') === String(r.id)
+                    ? <span className="mu">⏺ Running</span>
+                    : <button type="button" className="ttplay" title={`Start timer for “${r.text}”`} onClick={() => startTimer(r)}>▶</button>}
+                </span>
+              ) },
+            ]}
+            noAdd
+            filter={(r) => r.status === 'Completed'}
+              />
+            ) : null}
+          </div>
         </>
       }
     />
