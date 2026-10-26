@@ -31,6 +31,7 @@ export type Field = {
   refExtra?: [string, string][] | ((list: (k: string) => any[]) => [string, string][]); // extra [value, label] choices in a 'ref' dropdown besides the referenced rows, e.g. Cash, or businesses
   unsure?: string; // label of a tick box next to a date / time box that saves no value instead (e.g. "Not sure")
   hideWhen?: [string, string[]]; // hidden (and cleared) in the form while another field has one of these values
+  oHint?: string; // 'combo' / 'chips': the label shown beside its fixed choices (`o`) in the suggestions
   any?: string; // a choice that counts as every other one when filtering (e.g. a budget's "All seasons")
   showWhen?: [string, string[]]; // the other way round: only shown while another field has one of these values
   links?: [string, string, string, string?][]; // 'links': [collection, name field, label, photo field] it picks from (stored as "collection:id")
@@ -158,15 +159,17 @@ const SETS_F = f('sets', 'Sets', '🔁', 'number', { opt: true, ph: 'e.g. 3' });
 const REPS_F = f('reps', 'Reps', '🔢', 'number', { opt: true, ph: 'Per set, e.g. 12' });
 // the least time a habit / ideal activity is worth doing for, e.g. "at least 15 minutes"
 const MIN_DUR_F = f('minDur', 'Minimum duration', '⏳', 'number', { opt: true, ph: 'Minutes, e.g. 15', fmt: fmtMins });
-// what a task is about: people, anything in Lists, jobs, clients and businesses (pick several, or type your own)
+// what a task is about: people, anything in Lists, jobs, clients, businesses and documents (pick several, or type your own)
 const RELATED_F = f('rel', 'Related to', '🔗', 'chips', {
-  opt: true, ph: 'Search people, books, places, courses…',
+  opt: true, ph: 'Search people, books, places, documents…',
   from: [
     ['con', 'name', '👤 Contact'], ['bk', 'title', '📖 Book'], ['mv', 'title', '🎬 Movie'], ['mus', 'title', '🎵 Music'], ['word', 'word', '🔤 Word'],
     ['dcm', 'title', '📽️ Documentary'], ['crs', 'title', '🎓 Course'], ['video', 'title', '▶️ Video'], ['plc', 'title', '📍 Place'],
     ['sw', 'name', '💻 Software'], ['sk', 'title', '🛠️ Skill'], ['pw', 'site', '🔑 Password'], ['idea', 'title', '💡 Idea'], ['ven', 'name', '🏪 Vendor'],
-    ['wk', 'company', '💼 Job'], ['frl', 'client', '🤝 Client'], ['biz', 'name', '🏢 Business'],
+    ['wk', 'company', '💼 Job'], ['frl', 'client', '🤝 Client'], ['biz', 'name', '🏢 Business'], ['cdoc', 'title', '📄 Document'],
   ],
+  // your ID documents by name (never their numbers)
+  o: ['Aadhaar Card', 'PAN Card', 'Voter ID', 'Birth Certificate', 'Driving Licence', 'Passport', 'Marksheets'], oHint: '🗂️ ID document',
 });
 // a task or habit handed to someone in Contacts (their contact pop-up lists it)
 const DELEG_F = f('deleg', 'Delegated to', '🤝', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '— (me)', opt: true });

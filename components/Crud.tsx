@@ -204,7 +204,7 @@ function useSuggestions(f: Field, k: string): Sug[] {
   const { list } = useStore();
   const out = new Map<string, Sug>();
   // a combo with fixed options (e.g. countries) suggests those, plus anything already typed in this list
-  (f.o || []).forEach((v: string) => out.set(v.toLowerCase(), { v }));
+  (f.o || []).forEach((v: string) => out.set(v.toLowerCase(), { v, hint: f.oHint }));
   (f.from || [[k, f.n]]).forEach(([c, n, label]) =>
     list(c).forEach((r: any) =>
       [].concat(r[n] || []).forEach((v: string) => {
