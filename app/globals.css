@@ -344,3 +344,6 @@ tr.hdivrow td{padding:6px 0;border:0;background:none}
 .wplan-mus{margin:8px 0 0 4px}.wplan-mh{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px}.wplan-mus ul{margin:4px 0 0}.wplan-h .tag button{margin-left:4px}
 .wplan-thumb{width:28px;height:28px;border-radius:6px;object-fit:cover;flex:none;vertical-align:middle;display:inline-block}.wplan-day li.withpic{list-style:none;margin-left:-20px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .wplan-mpic{display:inline-flex;align-items:center;gap:2px}.wplan-mpic>button:first-child{padding:0;border:0;background:none;cursor:pointer;line-height:0}
+.only-modals>*:not(.modal-bg){display:none!important}
+.wplan-ex{display:flex;align-items:flex-start;gap:8px;list-style:none;margin-left:-20px!important}.wplan-ex::before{content:'•';color:var(--mu)}.wplan-ex.withpic::before{content:none}.wplan-ext{flex:1;min-width:0}
+.wplan-acts{display:inline-flex;gap:2px;flex:none}.wplan-acts .x:disabled{opacity:.3;cursor:default}@media(hover:hover){.wplan-acts{opacity:0;transition:opacity .15s}.wplan-ex:hover .wplan-acts,.wplan-acts:focus-within{opacity:1}}

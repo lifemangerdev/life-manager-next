@@ -132,8 +132,8 @@ const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String
  * The week as you'd write it down: each day with its muscle targets (set right here), and under each target the
  * exercises for it; ＋ adds one for that day and muscle.
  */
-function WeekPlan({ onAdd }: { onAdd: (day: string, mus: string) => void }) {
-  const { S, list, setKey } = useStore();
+function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: string) => void; onEdit: (r: any) => void; onDelete: (r: any) => void }) {
+  const { S, list, setKey, patch } = useStore();
   const rows = list('wp');
   const td = todayName();
   const saved = S[WP_DAYS] || {};
@@ -142,18 +142,37 @@ function WeekPlan({ onAdd }: { onAdd: (day: string, mus: string) => void }) {
     : [...new Set(rows.filter((r: any) => r.day === d).map((r: any) => String(r.mus || '').trim()).filter(Boolean))] as string[];
   const setTargets = (d: string, t: string[]) => setKey(WP_DAYS, { ...Object.fromEntries(weekDays().map((x) => [x, targetsOf(x)])), [d]: t });
   const [adding, setAdding] = useState<string | null>(null);
-  const exercises = (ex: any[]) => (
-    <ul>
-      {ex.map((r: any) => (
-        <li key={r.id} className={r.photo ? 'withpic' : undefined}>
-          {r.photo ? <AttImg att={r.photo} alt="" className="wplan-thumb" /> : null}
-          <b>{r.ex}</b>
-          {exDetail(r) ? <span className="mu"> — {exDetail(r)}</span> : null}
-          {r.notes ? <div className="mu" style={{ fontSize: 12, whiteSpace: 'pre-line' }}>{r.notes}</div> : null}
-        </li>
-      ))}
-    </ul>
-  );
+  // a muscle's exercises in their own order (↑ / ↓ swap neighbours; the order is saved as `ord`)
+  const ordered = (ex: any[]) => ex.map((r, i) => [r, i] as const).sort((a, b) => (a[0].ord ?? a[1]) - (b[0].ord ?? b[1])).map(([r]) => r);
+  const move = (ex: any[], i: number, by: number) => {
+    const o = ordered(ex), j = i + by;
+    if (j < 0 || j >= o.length) return;
+    [o[i], o[j]] = [o[j], o[i]];
+    o.forEach((r, k) => { if (r.ord !== k) patch('wp', r.id, { ord: k }); });
+  };
+  const exercises = (ex: any[]) => {
+    const o = ordered(ex);
+    return (
+      <ul>
+        {o.map((r: any, i: number) => (
+          <li key={r.id} className={'wplan-ex' + (r.photo ? ' withpic' : '')}>
+            {r.photo ? <AttImg att={r.photo} alt="" className="wplan-thumb" /> : null}
+            <span className="wplan-ext">
+              <b>{r.ex}</b>
+              {exDetail(r) ? <span className="mu"> — {exDetail(r)}</span> : null}
+              {r.notes ? <div className="mu" style={{ fontSize: 12, whiteSpace: 'pre-line' }}>{r.notes}</div> : null}
+            </span>
+            <span className="wplan-acts">
+              <button type="button" className="x" disabled={i === 0} title="Move up" aria-label={`Move ${r.ex} up`} onClick={() => move(ex, i, -1)}>↑</button>
+              <button type="button" className="x" disabled={i === o.length - 1} title="Move down" aria-label={`Move ${r.ex} down`} onClick={() => move(ex, i, 1)}>↓</button>
+              <button type="button" className="x" title={`Edit “${r.ex}”`} aria-label={`Edit ${r.ex}`} onClick={() => onEdit(r)}>✏️</button>
+              <button type="button" className="x" title={`Delete “${r.ex}”`} aria-label={`Delete ${r.ex}`} onClick={() => onDelete(r)}>✕</button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    );
+  };
   return (
     <Card title="📅 Week at a glance">
       <datalist id="wp-muscles">{MUSCLES.map((m) => <option key={m} value={m} />)}</datalist>
@@ -199,25 +218,24 @@ export function Workout() {
   const { S, list } = useStore();
   const td = todayName();
   const plan = list('wp').filter((r: any) => r.day === td);
-  const planApi = useRef<{ add: (defaults?: Record<string, string>) => void } | null>(null);
-  const week = Date.now() - 7 * 864e5;
-  const mins = sumOf(list('wl'), 'min', (r) => new Date(r.date).getTime() > week);
+  const planApi = useRef<{ add: (defaults?: Record<string, string>) => void; edit: (r: any) => void; remove: (r: any) => void } | null>(null);
+  const all = list('wp'), days = new Set(all.map((r: any) => r.day)).size;
   return (
     <Tabbed
       label="Workout Plan"
       analytics={
         <Stats>
           <Stat l={`Today (${td})`} v={plan.length ? plan.map((r: any) => r.ex).join(', ') : 'Rest day'} s={(Array.isArray(S[WP_DAYS]?.[td]) ? S[WP_DAYS][td] : [...new Set(plan.map((r: any) => r.mus).filter(Boolean))]).join(' + ') || undefined} />
-          <Stat l="Minutes, last 7 days" v={mins} />
+          <Stat l="Planned this week" v={`${all.length} exercise${all.length === 1 ? '' : 's'}`} s={`over ${days} day${days === 1 ? '' : 's'}`} />
         </Stats>
       }
       main={
         <>
-          <WeekPlan onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} />
-          <h3 className="mu">Weekly plan</h3>
-          <Crud k="wp" empty="Build your weekly plan." editable photoInTitle confirmDelete="exercise" controller={(api) => (planApi.current = api)} />
-          <h3 className="mu">Workout log</h3>
-          <Crud k="wl" empty="No workouts logged yet." />
+          <WeekPlan onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} />
+          {/* the plan is edited from the week card: this list only lends it its add / edit / delete pop-ups */}
+          <div className="only-modals">
+            <Crud k="wp" empty="" editable confirmDelete="exercise" controller={(api) => (planApi.current = api)} />
+          </div>
         </>
       }
     />
