@@ -257,15 +257,16 @@ export function Home() {
   );
 }
 
-/** Hours and minutes since `start` (birth), kept up to date while the page is open. */
+/** Hours, minutes and seconds since `start` (birth), counting up every second while the page is open. */
 function LifeSince({ start }: { start: number }) {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(i); }, []);
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
   const ms = Math.max(0, now - start);
   return (
     <div className="lifen" style={{ paddingTop: 8, borderTop: '1px solid var(--bd)' }}>
       <div><b style={{ fontSize: 19 }}>{Math.floor(ms / 3.6e6).toLocaleString('en-IN')}</b><span>hours passed</span></div>
       <div><b style={{ fontSize: 19, fontVariantNumeric: 'tabular-nums' }}>{Math.floor(ms / 6e4).toLocaleString('en-IN')}</b><span>minutes passed</span></div>
+      <div><b style={{ fontSize: 19, fontVariantNumeric: 'tabular-nums' }}>{Math.floor(ms / 1000).toLocaleString('en-IN')}</b><span>seconds passed</span></div>
     </div>
   );
 }
