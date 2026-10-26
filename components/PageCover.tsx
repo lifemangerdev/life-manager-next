@@ -1,8 +1,37 @@
 'use client';
-import { useRef, useState } from 'react';
-import { attDB, photoToAlbum, shrinkImage, useStore } from '@/lib/store';
+import { useEffect, useRef, useState } from 'react';
+import { attDB, photoDB, photoToAlbum, shrinkImage, useStore } from '@/lib/store';
+import { Popup } from './ui';
 import { NAV } from '@/lib/config';
 import { AttImg, isUrl } from './Crud';
+
+/** Pick one of the Photos tab's pictures (by album) as a page cover. */
+function PhotoPicker({ onPick, onClose }: { onPick: (p: any) => void; onClose: () => void }) {
+  const [photos, setPhotos] = useState<any[] | null>(null);
+  const [album, setAlbum] = useState('');
+  useEffect(() => { photoDB.all().then((x) => setPhotos(x.sort((a: any, b: any) => (b.id || 0) - (a.id || 0)))).catch(() => setPhotos([])); }, []);
+  const albums = [...new Set((photos || []).map((p) => p.album || 'Unsorted'))].sort();
+  const shown = (photos || []).filter((p) => !album || (p.album || 'Unsorted') === album);
+  return (
+    <Popup title="📷 Choose a cover from Photos" onClose={onClose}>
+      {photos === null ? <p className="mu">Loading your photos…</p> : !photos.length ? <p className="mu">No photos yet. Add some in the Photos tab, or upload a cover instead.</p> : (
+        <>
+          <div className="sub" role="tablist" aria-label="Albums">
+            <button role="tab" aria-selected={!album} className={!album ? 'on' : ''} onClick={() => setAlbum('')}>All ({photos.length})</button>
+            {albums.map((a) => <button key={a} role="tab" aria-selected={album === a} className={album === a ? 'on' : ''} onClick={() => setAlbum(a)}>📁 {a} ({photos.filter((p) => (p.album || 'Unsorted') === a).length})</button>)}
+          </div>
+          <div className="cover-pick">
+            {shown.map((p) => (
+              <button key={p.id} type="button" title={p.caption || 'Use this photo'} onClick={() => onPick(p)}>
+                <img src={p.th || p.data || p.url} alt={p.caption || ''} referrerPolicy="no-referrer" loading="lazy" />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+    </Popup>
+  );
+}
 
 export const COVERS_KEY = 'covers'; // { [page key]: { id, name, type } | { id, url } | false (hidden) }
 
@@ -128,6 +157,21 @@ export function PageCover({ page }: { page: string }) {
     }
     if (file.current) file.current.value = '';
   };
+  // a picture already in the Photos tab: a copy of it (or its link) becomes the cover; it's in Photos already
+  const [picking, setPicking] = useState(false);
+  const fromPhotos = async (p: any) => {
+    setPicking(false);
+    try {
+      if (p.url) { set({ id: `cover-${page}-${Date.now()}`, url: p.url, type: 'link' }); setErr(''); return; }
+      const meta = { id: `cover-${page}-${Date.now()}`, name: p.caption || 'photo.jpg', type: 'image/jpeg' };
+      await attDB.put({ ...meta, data: p.data });
+      set(meta);
+      setErr('');
+    } catch {
+      setErr('Could not use that photo. Check your internet connection.');
+    }
+  };
+  const picker = picking ? <PhotoPicker onPick={fromPhotos} onClose={() => setPicking(false)} /> : null;
   const fromLink = () => {
     const u = window.prompt('Paste a link to a photo (https://…)');
     if (u === null) return;
@@ -157,6 +201,8 @@ export function PageCover({ page }: { page: string }) {
         {input}
         <button type="button" className="lk" onClick={remove}>🎨 Show default cover</button>
         <button type="button" className="lk" onClick={() => file.current?.click()}>🖼️ Add cover photo</button>
+        <button type="button" className="lk" onClick={() => setPicking(true)}>📷 Cover from Photos</button>
+        {picker}
         <button type="button" className="lk" onClick={fromLink}>🔗 Cover from link</button>
         {err ? <small style={{ color: 'var(--rd)' }}>{err}</small> : null}
       </div>
@@ -201,11 +247,13 @@ export function PageCover({ page }: { page: string }) {
       <div className="cover-act">
         {cur ? <button type="button" onClick={() => { setDraft(cur.pos || [50, 50]); setTimeout(() => box.current?.focus(), 0); }} title="Drag the photo to show a different part of it">↕ Reposition</button> : null}
         <button type="button" onClick={() => file.current?.click()}>🖼️ {cur ? 'Change cover' : 'Use my photo'}</button>
+        <button type="button" onClick={() => setPicking(true)} title="Use a picture from your Photos tab">📷 From Photos</button>
         <button type="button" onClick={fromLink}>🔗 Link</button>
         {cur ? <button type="button" onClick={remove} title="Go back to the built-in cover">↺ Default</button> : null}
         <button type="button" onClick={hide} title="No cover on this page">✕ Hide</button>
       </div>
       {err ? <small className="cover-err">{err}</small> : null}
+      {picker}
     </div>
   );
 }

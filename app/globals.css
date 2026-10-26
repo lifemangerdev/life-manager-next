@@ -340,3 +340,4 @@ nav .ninstall{margin:14px 0 4px;padding-top:10px;border-top:1px solid var(--bd)}
 tr.hdivrow td{padding:6px 0;border:0;background:none}
 .wplan{display:grid;gap:10px}.wplan-day{border:1px solid var(--bd);border-radius:10px;padding:10px 12px}.wplan-day.today{border-color:var(--ac);background:var(--acs)}
 .wplan-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px}.wplan-day ul{margin:6px 0 0;padding-left:20px}.wplan-day li{margin:3px 0;font-size:14px}
+.cover-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:8px;max-height:60vh;overflow:auto}.cover-pick button{padding:0;border:2px solid transparent;border-radius:10px;overflow:hidden;cursor:pointer;background:var(--acs);aspect-ratio:16/10}.cover-pick button:hover,.cover-pick button:focus-visible{border-color:var(--ac)}.cover-pick img{width:100%;height:100%;object-fit:cover;display:block}
