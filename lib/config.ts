@@ -1,4 +1,4 @@
-import { DAYS } from './util';
+import { DAYS, fmtMins } from './util';
 import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon } from './categories';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from './countries';
 
@@ -279,7 +279,7 @@ export const C: Record<string, Collection> = {
       f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WORK_F,
       f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true }), f('with', 'With', '👥', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts you were with' }),
       f('start', 'Start', '▶️', 'time', { now: true }), f('end', 'End', '⏹️', 'time'),
-      f('mins', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes · auto from start / end', fmt: (v) => (+v ? `${+v} min (${Math.round((+v / 60) * 100) / 100} hr)` : '—') }), f('notes', 'Notes', '🗒️'),
+      f('mins', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes · auto from start / end', fmt: fmtMins }), f('notes', 'Notes', '🗒️'),
     ],
     sort: 'date',
   },
@@ -317,7 +317,7 @@ export const C: Record<string, Collection> = {
   },
 
   /* ---------- Todo / Calendar / Schedule ---------- */
-  todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), RELATED_F, f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), DELEG_F, f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), f('due', 'Due date', '⏳', 'date'), f('dueT', 'Due time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('pri', 'Priority', '🚩', 'select', { o: ['High', 'Medium', 'Low'] }), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true })], sort: 'due', asc: true },
+  todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), RELATED_F, f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), DELEG_F, f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), f('due', 'Due date', '⏳', 'date'), f('dueT', 'Due time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('pri', 'Priority', '🚩', 'select', { o: ['High', 'Medium', 'Low'] }), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true })], sort: 'due', asc: true },
   ev: { f: [f('title', 'Event', '📌'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), TOD_F('time')], sort: 'date', asc: true },
   sch: { f: [IDEAL_F(['title'], false), ...SCH_F.slice(0, -2), f('isHab', 'Also a habit?', '🎯', 'checkbox'), ...SCH_F.slice(-2)], sort: 'from', asc: true },
   hab: { f: [IDEAL_F(), f('name', 'Habit', '🎯'), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), f('isSch', 'Also in schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true })] },

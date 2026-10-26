@@ -6,7 +6,7 @@ import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
 import { COVERS_KEY, coverToAlbum } from '../PageCover';
 import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
-import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, today, todayName, hijri, weekDays, weekPos, weekStartOf } from '@/lib/util';
+import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins } from '@/lib/util';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection } from '../ui';
 import { AttImg, copyAtt, createdIso, Crud, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
 import { fmtDur, habLink, RUN_KEY, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
@@ -45,7 +45,7 @@ export function Todo() {
       <>
         <h4>{task.text || 'Untitled task'}</h4>
         <div className="mu" style={{ fontSize: 13 }}>
-          {[task.cat, task.due ? `Due ${fmtDate(task.due)}` : '', task.pri ? `${task.pri} priority` : '', task.status || 'Not started'].filter(Boolean).join(' · ')}
+          {[task.cat, task.due ? `Due ${fmtDate(task.due)}` : '', +task.dur ? `⏱️ ${fmtMins(task.dur)}` : '', task.pri ? `${task.pri} priority` : '', task.status || 'Not started'].filter(Boolean).join(' · ')}
         </div>
         {[].concat(task.rel || []).length ? <div style={{ fontSize: 13, marginTop: 4 }}>🔗 {[].concat(task.rel || []).map((r: string) => <span key={r} className="tag">{r}</span>)}</div> : null}
         <div className="row"><span className="mu">⏱️ Time tracked</span><b>{fmtDur(totalMins(entries))}</b></div>
@@ -66,6 +66,7 @@ export function Todo() {
           <Crud
             k="todo"
             reorderable
+            fieldTotals={{ dur: (rows) => fmtMins(rows.reduce((a: number, r: any) => a + (+r.dur || 0), 0)) }}
             empty="All clear!"
             editable
             confirmDelete="task"

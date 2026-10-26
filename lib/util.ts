@@ -48,6 +48,8 @@ export const setCurrency = (code?: string) => {
   fmt = new Intl.NumberFormat(code === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency: code, maximumFractionDigits: 0 });
 };
 export const money = (n: any) => fmt.format(Number(n || 0));
+/** Minutes as "90 min (1.5 hr)"; '—' for none. */
+export const fmtMins = (v: any) => (+v ? `${Math.round(+v * 100) / 100} min (${Math.round((+v / 60) * 100) / 100} hr)` : '—');
 /** An amount as typed, with commas: "1234567.5" → "12,34,567.5" for rupees (1,234,567.5 otherwise); up to 2 decimals. */
 export const withCommas = (v: string) => {
   const clean = v.replace(/[^\d.]/g, '');
