@@ -28,17 +28,19 @@ const nameOf = (k: string, r: any) => {
   const f = c && ((c.name && c.f.find((x) => x.n === c.name)) || c.f.find((x) => (!x.t || x.t === 'text' || x.t === 'combo') && !x.mask && x.n !== 'notes'));
   return String((f && r[f.n]) || r.title || r.name || '').trim() || '—';
 };
-/** All of a row's searchable text: its fields except masked ones, files and links; rich text without its tags. */
+/**
+ * All of a row's searchable text: only the fields its list defines, never masked ones (passwords, ID numbers), files or
+ * photos; journal entries and notes add their text (without its formatting).
+ */
 const textOf = (k: string, r: any) => {
-  const c = C[k];
-  const masked = new Set((c?.f || []).filter((f) => f.mask || f.t === 'password' || f.t === 'file').map((f) => f.n));
   const out: string[] = [];
-  Object.entries(r).forEach(([n, v]) => {
-    if (masked.has(n) || n === 'id' || n === 'created' || n === 'edited' || n === 'photo' || n === 'log') return;
-    if (typeof v === 'string') out.push(n === 'html' ? plain(v) : v);
+  const add = (v: any) => {
+    if (typeof v === 'string') out.push(v);
     else if (typeof v === 'number') out.push(String(v));
     else if (Array.isArray(v)) v.forEach((x: any) => out.push(typeof x === 'string' ? x : x && typeof x.t === 'string' ? x.t : ''));
-  });
+  };
+  if (k === 'jr' || k === 'note') { out.push(plain(r.html), r.title || '', ...[].concat(r.tags || [])); return out.join(' '); }
+  (C[k]?.f || []).forEach((f) => { if (!f.mask && f.t !== 'password' && f.t !== 'file' && !f.derive) add(r[f.n]); });
   return out.join(' ');
 };
 
