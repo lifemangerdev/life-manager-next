@@ -5,6 +5,7 @@ import { photoDB, shrinkImage, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
 import { Crud } from '../Crud';
+import { MUSCLES } from '@/lib/config';
 import { fmtDur, minsOf } from './timer';
 
 // Common diet types; Eggetarian and Jain are widely used in India
@@ -94,36 +95,67 @@ const exDetail = (r: any) => [
   +r.rest ? `${+r.rest} s rest` : '', +r.dur ? fmtMins(r.dur) : '',
 ].filter(Boolean).join(' · ');
 
-/** The week as you'd write it down: each day with its muscle target(s), then its exercises; ＋ adds one to that day. */
+const WP_DAYS = 'wpDays'; // { Mon: ['Chest', 'Triceps'], … }: each day's muscle targets
+const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
+/**
+ * The week as you'd write it down: each day with its muscle targets (set right here), and under each target the
+ * exercises for it; ＋ adds one for that day and muscle.
+ */
 function WeekPlan({ onAdd }: { onAdd: (day: string, mus: string) => void }) {
-  const { list } = useStore();
+  const { S, list, setKey } = useStore();
   const rows = list('wp');
   const td = todayName();
+  const saved = S[WP_DAYS] || {};
+  // a day's targets: the ones set for it, else the muscles its exercises name (plans made before targets were per day)
+  const targetsOf = (d: string): string[] => Array.isArray(saved[d]) ? saved[d]
+    : [...new Set(rows.filter((r: any) => r.day === d).map((r: any) => String(r.mus || '').trim()).filter(Boolean))] as string[];
+  const setTargets = (d: string, t: string[]) => setKey(WP_DAYS, { ...Object.fromEntries(weekDays().map((x) => [x, targetsOf(x)])), [d]: t });
+  const [adding, setAdding] = useState<string | null>(null);
+  const exercises = (ex: any[]) => (
+    <ul>
+      {ex.map((r: any) => (
+        <li key={r.id}>
+          <b>{r.ex}</b>
+          {exDetail(r) ? <span className="mu"> — {exDetail(r)}</span> : null}
+          {r.notes ? <div className="mu" style={{ fontSize: 12, whiteSpace: 'pre-line' }}>{r.notes}</div> : null}
+        </li>
+      ))}
+    </ul>
+  );
   return (
     <Card title="📅 Week at a glance">
+      <datalist id="wp-muscles">{MUSCLES.map((m) => <option key={m} value={m} />)}</datalist>
       <div className="wplan">
         {weekDays().map((d) => {
           const ex = rows.filter((r: any) => r.day === d);
-          const mus = [...new Set(ex.map((r: any) => String(r.mus || '').trim()).filter(Boolean))] as string[];
+          const targets = targetsOf(d);
+          const other = ex.filter((r: any) => !targets.some((t) => same(t, r.mus)));
+          const addTarget = (v: string) => { v = v.trim(); if (v && !targets.some((t) => same(t, v))) setTargets(d, [...targets, v]); setAdding(null); };
           return (
             <div key={d} className={'wplan-day' + (d === td ? ' today' : '')}>
               <div className="wplan-h">
                 <b>{DAY_NAMES[d]}</b>
-                <span>{mus.length ? <>💪 {mus.join(' + ')}</> : ex.length ? null : <span className="mu">Rest day</span>}</span>
-                <button type="button" className="fclear" style={{ marginLeft: 'auto' }} onClick={() => onAdd(d, mus[0] || '')}>＋ Add exercise</button>
+                {targets.map((t) => (
+                  <span key={t} className="tag">💪 {t}<button type="button" aria-label={`Remove ${t} from ${DAY_NAMES[d]}`} onClick={() => setTargets(d, targets.filter((x) => x !== t))}>×</button></span>
+                ))}
+                {!targets.length && !ex.length ? <span className="mu">Rest day</span> : null}
+                {adding === d ? (
+                  <input autoFocus list="wp-muscles" placeholder="Muscle, e.g. Chest" style={{ width: 170 }}
+                    onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTarget(e.currentTarget.value); } else if (e.key === 'Escape') setAdding(null); }}
+                    onBlur={(e) => addTarget(e.currentTarget.value)} />
+                ) : <button type="button" className="fclear" onClick={() => setAdding(d)}>＋ Add target</button>}
               </div>
-              {ex.length ? (
-                <ul>
-                  {ex.map((r: any) => (
-                    <li key={r.id}>
-                      <b>{r.ex}</b>
-                      {exDetail(r) ? <span className="mu"> — {exDetail(r)}</span> : null}
-                      {r.mus && mus.length > 1 ? <span className="tag" style={{ marginLeft: 6 }}>{r.mus}</span> : null}
-                      {r.notes ? <div className="mu" style={{ fontSize: 12, whiteSpace: 'pre-line' }}>{r.notes}</div> : null}
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
+              {targets.map((t) => {
+                const mine = ex.filter((r: any) => same(r.mus, t));
+                return (
+                  <div key={t} className="wplan-mus">
+                    <div className="wplan-mh"><span>💪 <b>{t}</b></span><button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button></div>
+                    {mine.length ? exercises(mine) : <p className="mu" style={{ margin: '2px 0 0 20px', fontSize: 13 }}>No exercises yet.</p>}
+                  </div>
+                );
+              })}
+              {other.length ? <div className="wplan-mus"><div className="wplan-mh"><span className="mu">Other exercises</span></div>{exercises(other)}</div> : null}
             </div>
           );
         })}
@@ -133,7 +165,7 @@ function WeekPlan({ onAdd }: { onAdd: (day: string, mus: string) => void }) {
 }
 
 export function Workout() {
-  const { list } = useStore();
+  const { S, list } = useStore();
   const td = todayName();
   const plan = list('wp').filter((r: any) => r.day === td);
   const planApi = useRef<{ add: (defaults?: Record<string, string>) => void } | null>(null);
@@ -144,7 +176,7 @@ export function Workout() {
       label="Workout Plan"
       analytics={
         <Stats>
-          <Stat l={`Today (${td})`} v={plan.length ? plan.map((r: any) => r.ex).join(', ') : 'Rest day'} s={[...new Set(plan.map((r: any) => r.mus).filter(Boolean))].join(' + ') || undefined} />
+          <Stat l={`Today (${td})`} v={plan.length ? plan.map((r: any) => r.ex).join(', ') : 'Rest day'} s={(Array.isArray(S[WP_DAYS]?.[td]) ? S[WP_DAYS][td] : [...new Set(plan.map((r: any) => r.mus).filter(Boolean))]).join(' + ') || undefined} />
           <Stat l="Minutes, last 7 days" v={mins} />
         </Stats>
       }

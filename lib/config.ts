@@ -241,10 +241,11 @@ export const C: Record<string, Collection> = {
   /* ---------- Health ---------- */
   meal: { f: [f('date', 'Date', '📅', 'date'), f('meal', 'Meal', '🍽️', 'select', { o: ['Breakfast', 'Lunch', 'Dinner', 'Snack'] }), f('food', 'Food', '🥗'), f('cal', 'Calories', '🔥', 'number'), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true })], sort: 'date' },
   // sets, reps and duration are separate boxes (they used to share one "Sets × reps / duration" text box, `det`)
-  // a day's plan: its muscle target, then each exercise with sets × reps, rest between sets and / or a duration
+  // one exercise of the plan: its day, which of that day's muscle targets it works (the targets themselves are set per
+  // day, in `wpDays`), then sets × reps, rest between sets and / or a duration
   wp: { f: [
     f('day', 'Day', '📆', 'select', { o: DAYS }),
-    f('mus', 'Muscle target', '💪', 'combo', { o: MUSCLES, filter: true, ph: 'e.g. Chest' }),
+    f('mus', 'Muscle', '💪', 'combo', { o: MUSCLES, filter: true, ph: 'e.g. Chest' }),
     f('ex', 'Exercise', '🏋️', 'text', { ph: 'e.g. Flat bench press' }), SETS_F, REPS_F,
     f('rest', 'Rest between sets', '⏸️', 'number', { opt: true, ph: 'Seconds, e.g. 60', fmt: (v) => (+v ? `${+v} s` : '—') }),
     f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 20', fmt: fmtMins }), f('notes', 'Notes', '🗒️'),
