@@ -782,6 +782,10 @@ export function Budget() {
           confirmDelete="budget"
           defaults={{ rec: 'Monthly', qty: '1' }}
           card={card}
+          fieldTotals={{
+            unit: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.unit || 0), 0)),
+            lim: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0)),
+          }}
           extra={[{ l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' }]}
           onChange={(form, name) => {
             if (name !== 'sw') return;
