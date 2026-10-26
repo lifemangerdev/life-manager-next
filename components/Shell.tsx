@@ -350,7 +350,11 @@ function AppShell() {
         {item.subs.length > 1 ? (
           // phones: this section's tabs, one tap away
           <div className="msubs" role="tablist" aria-label={`${item.t} tabs`}>
-            {item.subs.map((s) => <button key={s.k} role="tab" aria-selected={sub.k === s.k} className={sub.k === s.k ? 'on' : ''} onClick={() => go(item.k, s.k)}>{t(s.t)}</button>)}
+            {item.subs.map((s, i) => [
+              // a group's heading (e.g. Learning resources) where the group starts
+              s.g && s.g !== (i ? item.subs[i - 1].g : '') ? <span key={'g' + s.k} className="msubs-g" role="presentation">{s.g}</span> : null,
+              <button key={s.k} role="tab" aria-selected={sub.k === s.k} className={sub.k === s.k ? 'on' : ''} onClick={() => go(item.k, s.k)}>{t(s.t)}</button>,
+            ])}
           </div>
         ) : null}
         <Page key={pageKey} />

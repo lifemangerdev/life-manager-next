@@ -348,3 +348,4 @@ tr.hdivrow td{padding:6px 0;border:0;background:none}
 .wplan-acts{display:inline-flex;gap:2px;flex:none}.wplan-acts .x:disabled{opacity:.3;cursor:default}@media(hover:hover){.wplan-acts{opacity:0;transition:opacity .15s}.wplan-ex:hover .wplan-acts,.wplan-acts:focus-within{opacity:1}}
 .mus-ex{margin:0;padding-left:16px;font-size:13px}.mus-ex li{margin:2px 0}
 .line.open{cursor:pointer}.line.open:hover{background:var(--acs)}
+.msubs-g{flex:none;align-self:center;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);padding:0 4px 0 10px;border-left:1px solid var(--bd);white-space:nowrap}
