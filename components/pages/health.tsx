@@ -1,10 +1,10 @@
 'use client';
 import { FormEvent, useContext, useRef, useState } from 'react';
 import { NavCtx } from './home';
-import { photoDB, shrinkImage, usePhotos, useStore } from '@/lib/store';
+import { attDB, photoDB, shrinkImage, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
-import { Crud } from '../Crud';
+import { AttImg, Crud } from '../Crud';
 import { MUSCLES } from '@/lib/config';
 import { fmtDur, minsOf } from './timer';
 
@@ -96,6 +96,36 @@ const exDetail = (r: any) => [
 ].filter(Boolean).join(' · ');
 
 const WP_DAYS = 'wpDays'; // { Mon: ['Chest', 'Triceps'], … }: each day's muscle targets
+const MUS_PHOTOS = 'musPhotos'; // { chest: { id, name, type } }: one photo per muscle, shown on every day it's a target
+
+/** A muscle's photo next to its heading: 🖼️ adds one, clicking it changes it, × removes it. */
+function MusclePhoto({ name }: { name: string }) {
+  const { S, setKey } = useStore();
+  const file = useRef<HTMLInputElement>(null);
+  const key = name.trim().toLowerCase(), all = S[MUS_PHOTOS] || {}, cur = all[key];
+  const put = (v: any) => { if (cur && !cur.url) attDB.remove(cur.id).catch(() => {}); const next = { ...all }; if (v) next[key] = v; else delete next[key]; setKey(MUS_PHOTOS, next); };
+  const upload = async (f?: File) => {
+    if (!f || !f.type.startsWith('image/')) return;
+    try {
+      const { data } = await shrinkImage(f);
+      const meta = { id: `mus-${key.replace(/\W+/g, '-')}-${Date.now()}`, name: f.name, type: 'image/jpeg' };
+      await attDB.put({ ...meta, data });
+      put(meta);
+    } catch {}
+    if (file.current) file.current.value = '';
+  };
+  return (
+    <>
+      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
+      {cur ? (
+        <span className="wplan-mpic">
+          <button type="button" title={`Change the ${name} photo`} onClick={() => file.current?.click()}><AttImg att={cur} alt={name} className="wplan-thumb" /></button>
+          <button type="button" className="x" aria-label={`Remove the ${name} photo`} onClick={() => put(null)}>×</button>
+        </span>
+      ) : <button type="button" className="x" title={`Add a photo for ${name}`} aria-label={`Add a photo for ${name}`} onClick={() => file.current?.click()}>🖼️</button>}
+    </>
+  );
+}
 const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 
 /**
@@ -115,7 +145,8 @@ function WeekPlan({ onAdd }: { onAdd: (day: string, mus: string) => void }) {
   const exercises = (ex: any[]) => (
     <ul>
       {ex.map((r: any) => (
-        <li key={r.id}>
+        <li key={r.id} className={r.photo ? 'withpic' : undefined}>
+          {r.photo ? <AttImg att={r.photo} alt="" className="wplan-thumb" /> : null}
           <b>{r.ex}</b>
           {exDetail(r) ? <span className="mu"> — {exDetail(r)}</span> : null}
           {r.notes ? <div className="mu" style={{ fontSize: 12, whiteSpace: 'pre-line' }}>{r.notes}</div> : null}
@@ -150,7 +181,7 @@ function WeekPlan({ onAdd }: { onAdd: (day: string, mus: string) => void }) {
                 const mine = ex.filter((r: any) => same(r.mus, t));
                 return (
                   <div key={t} className="wplan-mus">
-                    <div className="wplan-mh"><span>💪 <b>{t}</b></span><button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button></div>
+                    <div className="wplan-mh"><span>💪 <b>{t}</b></span><MusclePhoto name={t} /><button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button></div>
                     {mine.length ? exercises(mine) : <p className="mu" style={{ margin: '2px 0 0 20px', fontSize: 13 }}>No exercises yet.</p>}
                   </div>
                 );
@@ -184,7 +215,7 @@ export function Workout() {
         <>
           <WeekPlan onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} />
           <h3 className="mu">Weekly plan</h3>
-          <Crud k="wp" empty="Build your weekly plan." editable confirmDelete="exercise" controller={(api) => (planApi.current = api)} />
+          <Crud k="wp" empty="Build your weekly plan." editable photoInTitle confirmDelete="exercise" controller={(api) => (planApi.current = api)} />
           <h3 className="mu">Workout log</h3>
           <Crud k="wl" empty="No workouts logged yet." />
         </>

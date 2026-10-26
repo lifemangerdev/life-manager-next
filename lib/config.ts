@@ -54,7 +54,7 @@ export type Field = {
   inline?: boolean; // 'select' that can be changed straight from the list, without opening the form
 };
 
-export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean };
+export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string }; // name: the field that names a row, when it isn't the first text one
 
 const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<Field> = {}): Field => ({ n, l, ic, t, ...x });
 
@@ -246,10 +246,10 @@ export const C: Record<string, Collection> = {
   wp: { f: [
     f('day', 'Day', '📆', 'select', { o: DAYS }),
     f('mus', 'Muscle', '💪', 'combo', { o: MUSCLES, filter: true, ph: 'e.g. Chest' }),
-    f('ex', 'Exercise', '🏋️', 'text', { ph: 'e.g. Flat bench press' }), SETS_F, REPS_F,
+    f('ex', 'Exercise', '🏋️', 'text', { ph: 'e.g. Flat bench press' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), SETS_F, REPS_F,
     f('rest', 'Rest between sets', '⏸️', 'number', { opt: true, ph: 'Seconds, e.g. 60', fmt: (v) => (+v ? `${+v} s` : '—') }),
     f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 20', fmt: fmtMins }), f('notes', 'Notes', '🗒️'),
-  ], sort: 'day', asc: true },
+  ], sort: 'day', asc: true, name: 'ex' },
   wl: { f: [f('date', 'Date', '📅', 'date'), f('ex', 'Exercise', '🏋️'), SETS_F, REPS_F, f('min', 'Minutes', '⏱️', 'number'), f('notes', 'Notes', '🗒️')], sort: 'date' },
   chk: { f: [f('name', 'Checkup', '🩺'), f('date', 'Date', '📅', 'date'), f('doc', 'Doctor / clinic', '🏥', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', done: true, asc: true },
 

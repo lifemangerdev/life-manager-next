@@ -1093,7 +1093,7 @@ export function Crud({
     onDeleted?.(r);
   };
   // the field that names a row in titles and confirmations; never a masked one (card / ID numbers must stay hidden)
-  const nameF = c.f.find((f) => (!f.t || f.t === 'text' || f.t === 'combo') && !f.mask && f.n !== 'notes') || c.f.find((f) => f.t === 'select');
+  const nameF = (c.name && c.f.find((f) => f.n === c.name)) || c.f.find((f) => (!f.t || f.t === 'text' || f.t === 'combo') && !f.mask && f.n !== 'notes') || c.f.find((f) => f.t === 'select');
   const nameOf = (r: any) => (nameF ? r[nameF.n] : undefined);
   const quoted = (r: any) => (nameOf(r) ? `“${nameOf(r)}”` : `this ${noun}`);
   // extra columns that go right after a field (`after`), or at the end (undefined); one whose field is hidden goes at the end
