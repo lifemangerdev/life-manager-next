@@ -170,8 +170,10 @@ export function Home() {
               <div><i className="lic" aria-hidden="true">☀️</i><b>{lifeLeft.toLocaleString('en-IN')}</b><span>days left</span></div>
               <div><i className="lic" aria-hidden="true">📆</i><b>{Math.floor(lifeLeft / 7).toLocaleString('en-IN')}</b><span>weeks left</span></div>
               <div><i className="lic" aria-hidden="true">🌙</i><b>{lifeMonths.toLocaleString('en-IN')}</b><span>months left</span></div>
+              <div><i className="lic" aria-hidden="true">🗓️</i><b>{Math.floor(lifeMonths / 3).toLocaleString('en-IN')}</b><span>quarters left</span></div>
               <div><i className="lic" aria-hidden="true">🎂</i><b>{(lifeLeft / 365.25).toFixed(1)}</b><span>years left</span></div>
             </div>
+            {lifeEnd ? <LifeClock end={lifeEnd.getTime()} /> : null}
             <div className="bar"><i style={{ width: lifePct + '%' }} /></div>
             <small className="mu">{lifePct.toFixed(1)}% of an expected {lifeYrs}-year life lived · <button className="lk" onClick={() => nav('set', 'x')}>Change life expectancy</button></small>
           </>
@@ -232,6 +234,19 @@ export function Home() {
       })()} />
     </div>
     </>
+  );
+}
+
+/** Hours and seconds left until `end`, counting down every second (on its own, so the page around it doesn't redraw). */
+function LifeClock({ end }: { end: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
+  const ms = Math.max(0, end - now);
+  return (
+    <div className="lifen" style={{ paddingTop: 8, borderTop: '1px solid var(--bd)' }}>
+      <div><i className="lic" aria-hidden="true">⏰</i><b>{Math.floor(ms / 3.6e6).toLocaleString('en-IN')}</b><span>hours left</span></div>
+      <div><i className="lic" aria-hidden="true">⏱️</i><b style={{ fontVariantNumeric: 'tabular-nums' }}>{Math.floor(ms / 1000).toLocaleString('en-IN')}</b><span>seconds left</span></div>
+    </div>
   );
 }
 
