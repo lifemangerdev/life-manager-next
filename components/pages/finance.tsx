@@ -779,6 +779,7 @@ export function Budget() {
           k="bud"
           empty="No budgets yet."
           editable
+          photoInTitle
           confirmDelete="budget"
           defaults={{ rec: 'Monthly', qty: '1' }}
           card={card}
