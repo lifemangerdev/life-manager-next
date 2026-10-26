@@ -988,7 +988,7 @@ function applyFilters(fields: Field[], rows: any[], flt: Record<string, string>,
   const q = (flt.__q || '').trim().toLowerCase();
   const d = mainDate(fields);
   return rows.filter((r) => {
-    for (const f of pickFields(fields)) if (flt[f.n] && !valuesOf(f, r).includes(flt[f.n])) return false;
+    for (const f of pickFields(fields)) if (flt[f.n] && !valuesOf(f, r).includes(flt[f.n]) && !(f.any && valuesOf(f, r).includes(f.any))) return false;
     if (d && flt.__from && String(r[d.n] || '') < flt.__from) return false;
     if (d && flt.__to && String(r[d.n] || '') > flt.__to) return false;
     if (done && flt.__done) if ((flt.__done === 'done') !== !!r.done) return false;
@@ -1021,7 +1021,7 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total }: { fields: 
       const vals = f.t === 'checkbox' ? ['Yes', 'No']
         : f.ranges ? f.ranges.map(([l]) => l)
         // a dropdown that's always shown also lists a select's own choices, in their order
-        : [...new Set([...(f.filter && f.t === 'select' && f.o ? (f.o as string[]) : []), ...rows.flatMap((r) => valuesOf(f, r))])];
+        : [...new Set([...(f.filter && (f.t === 'select' || f.t === 'multi') && f.o ? (f.o as string[]) : []), ...rows.flatMap((r) => valuesOf(f, r))])];
       const label = (v: string) => {
         if (f.t === 'checkbox') return f.yn ? f.yn[v === 'Yes' ? 0 : 1] : v;
         if (f.vic) { const i = f.vic(list, v); return i ? `${i} ${v}` : v; }
@@ -1032,7 +1032,7 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total }: { fields: 
         return x ? (f.rl ? f.rl(x) : v) : v;
       };
       const opts = vals.map((v) => [v, label(v)]);
-      if (f.t !== 'checkbox' && !f.ranges && !(f.filter && f.t === 'select')) opts.sort((a, b) => a[1].localeCompare(b[1]));
+      if (f.t !== 'checkbox' && !f.ranges && !(f.filter && (f.t === 'select' || (f.t === 'multi' && f.o)))) opts.sort((a, b) => a[1].localeCompare(b[1]));
       return { f, opts };
     })
     // a dropdown only helps when rows differ on that field (keep it if it's in use)

@@ -31,6 +31,7 @@ export type Field = {
   refExtra?: [string, string][] | ((list: (k: string) => any[]) => [string, string][]); // extra [value, label] choices in a 'ref' dropdown besides the referenced rows, e.g. Cash, or businesses
   unsure?: string; // label of a tick box next to a date / time box that saves no value instead (e.g. "Not sure")
   hideWhen?: [string, string[]]; // hidden (and cleared) in the form while another field has one of these values
+  any?: string; // a choice that counts as every other one when filtering (e.g. a budget's "All seasons")
   showWhen?: [string, string[]]; // the other way round: only shown while another field has one of these values
   links?: [string, string, string, string?][]; // 'links': [collection, name field, label, photo field] it picks from (stored as "collection:id")
   scan?: import('./docscan').ScanKind; // 'file': read this kind of document's number from the upload into the row's `no`
@@ -216,6 +217,8 @@ export const C: Record<string, Collection> = {
       f('rec', 'Recurring', '🔁', 'select', { o: RECUR }), f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL),
       f('chan', 'Online / Offline', '🌐', 'select', { o: ['Offline', 'Online', 'Both'] }),
       f('kind', 'Service / Goods', '📦', 'select', { o: ['Goods', 'Service', 'Both'] }),
+      // when it applies; "All seasons" shows under every season's filter
+      f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Winter', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
       f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('lim', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'] }),
       f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name'], ['exp', 'merch'], ['bud', 'merch']] }),
