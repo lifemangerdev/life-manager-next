@@ -353,3 +353,4 @@ tr.hdivrow td{padding:6px 0;border:0;background:none}
 table.freeze th.selcol,table.freeze td.selcol{position:sticky;left:0;z-index:2;background:var(--sf);width:28px;min-width:28px;padding-left:8px}
 table.freeze th.tname,table.freeze td.tname{position:sticky;left:36px;z-index:2;background:var(--sf);box-shadow:inset -1px 0 0 var(--bd)}
 table.freeze tr.picked td.selcol,table.freeze tr.picked td.tname{background:var(--acs)}
+.chk-row.dragover{box-shadow:inset 0 3px 0 var(--ac)}.chk-row .draghd{cursor:grab}

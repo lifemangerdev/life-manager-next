@@ -690,12 +690,37 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
       setItems([...items.slice(0, a), ...items.slice(b, d), ...items.slice(a, b), ...items.slice(d)]); setFocus(a + (d - b));
     }
   };
+  // dragging ⠿ onto another item puts it (a main item with its sub-items) just before that one
+  const [dragI, setDragI] = useState<number | null>(null);
+  const [overI, setOverI] = useState<number | null>(null);
+  const dropOn = (to: number) => {
+    const from = dragI;
+    setDragI(null); setOverI(null);
+    if (from === null || from === to) return;
+    const [a, b] = block(from);
+    if (to >= a && to < b) return; // onto itself or its own sub-items
+    let at = to;
+    if (!items[from].s && items[to].s) { at = to; while (at > 0 && items[at].s) at--; } // a main item lands before the whole group
+    const moving = items.slice(a, b), rest = [...items.slice(0, a), ...items.slice(b)];
+    const pos = at > a ? at - moving.length : at;
+    const n = [...rest.slice(0, pos), ...moving, ...rest.slice(pos)];
+    if (n[0]?.s) n[0] = { t: n[0].t, ...(n[0].d ? { d: n[0].d } : {}) }; // the first item can't be a sub-item
+    setItems(n); setFocus(pos);
+  };
   const saved = items.filter((x) => x.t.trim()).map((x) => ({ ...x, t: x.t.trim() }));
   return (
     <div className="chk-ed">
       <input type="hidden" name={name} value={saved.length ? JSON.stringify(saved) : ''} />
       {items.map((x, i) => (
-        <div key={i} className={'chk-row' + (x.s ? ' sub' : '')}>
+        <div
+          key={i}
+          className={'chk-row' + (x.s ? ' sub' : '') + (dragI === i ? ' dragging' : '') + (overI === i && dragI !== i ? ' dragover' : '')}
+          onDragOver={(e) => { if (dragI === null) return; e.preventDefault(); if (overI !== i) setOverI(i); }}
+          onDrop={(e) => { e.preventDefault(); dropOn(i); }}
+        >
+          <span className="draghd" draggable title="Drag to move" aria-hidden="true"
+            onDragStart={(e) => { setDragI(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); }}
+            onDragEnd={() => { setDragI(null); setOverI(null); }}>⠿</span>
           <input type="checkbox" checked={!!x.d} onChange={(e) => setItems(tick(items, i, e.target.checked))} aria-label={`Done: ${x.t || 'item'}`} />
           <input
             ref={(el) => { boxes.current[i] = el; }}
@@ -719,7 +744,7 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
       ))}
       <div className="chk-add">
         <button type="button" className="fclear" onClick={() => insert(items.length - 1, false)}>＋ Add item</button>
-        <span className="mu">Enter: next item · Tab: sub-item · Shift + Tab: back out · Alt + ↑ / ↓: move</span>
+        <span className="mu">Enter: next item · Tab: sub-item · Shift + Tab: back out · drag ⠿ or Alt + ↑ / ↓: move</span>
       </div>
     </div>
   );
