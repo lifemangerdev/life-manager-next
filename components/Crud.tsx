@@ -43,6 +43,13 @@ let ignorePopUntil = 0;
 
 // an item the sidebar search asked to show; the list it belongs to picks it up when it appears (or is already open)
 let pendingFind: { k: string; text: string } | null = null;
+// another page asked to add to a list, e.g. Clothing › "Add clothing budget": its add form opens with these values
+let pendingAdd: { k: string; defaults: Record<string, string> } | null = null;
+export function addInList(k: string, defaults: Record<string, string>) {
+  pendingAdd = { k, defaults };
+  setTimeout(() => window.dispatchEvent(new Event('lm-add')), 50);
+}
+
 /** Whether the sidebar search is about to show an item of list `k` (a page can then open on All instead of a filter tab). */
 export const findingIn = (k: string) => pendingFind?.k === k;
 export function findInList(k: string, text: string) {
@@ -1362,6 +1369,13 @@ export function Crud({
   );
   const [flt, setFlt] = useState<Record<string, string>>({});
   const [filtersOpen, setFiltersOpen] = useState(false);
+  // another page asked to add to this list: open the add form with its values
+  useEffect(() => {
+    const take = () => { if (pendingAdd?.k !== k) return; setErr(''); setAddDefs(pendingAdd.defaults); setAdding(true); pendingAdd = null; };
+    take();
+    window.addEventListener('lm-add', take);
+    return () => window.removeEventListener('lm-add', take);
+  }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
   // the sidebar search opened an item of this list: show it by searching for its name
   useEffect(() => {
     const take = () => { if (pendingFind?.k !== k) return; setFiltersOpen(true); setFlt({ __q: pendingFind.text }); pendingFind = null; };
