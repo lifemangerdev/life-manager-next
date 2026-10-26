@@ -728,7 +728,7 @@ export function Budget() {
     return (
       <>
         {pic ? <AttImg att={pic} alt={b.name || b.cat} className="cph fit" /> : <div className="cph">🎯</div>}
-        <h4>{b.name || b.cat}</h4>
+        <h4>{b.name || b.cat}{b.important ? <span className="tag" title="Important">⚠️</span> : null}{b.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</h4>
         {b.sw && list('sw').find((x: any) => String(x.id) === String(b.sw)) ? (
           <div style={{ fontSize: 13 }}>💻 {list('sw').find((x: any) => String(x.id) === String(b.sw)).name} subscription</div>
         ) : null}
@@ -788,7 +788,12 @@ export function Budget() {
             min: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.min || 0), 0)),
             lim: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0)),
           }}
-          extra={[{ l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' }]}
+          tableHide={['important', 'urgent']}
+          extra={[
+            // Important / Urgent as small badges in the table, like Todo
+            { l: 'Flags', ic: '🚩', after: 'nw', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
+            { l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' },
+          ]}
           onChange={(form, name) => {
             if (name !== 'sw') return;
             const el = form.elements as any;
