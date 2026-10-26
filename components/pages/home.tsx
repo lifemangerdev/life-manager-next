@@ -161,6 +161,8 @@ export function Home() {
           <div><b style={{ fontSize: 19 }}>{Math.floor(lifeMonthsPassed / 3).toLocaleString('en-IN')}</b><span>quarters passed</span></div>
           <div><b style={{ fontSize: 19 }}>{Math.floor(Math.max(0, lifeDay) / 7).toLocaleString('en-IN')}</b><span>weeks passed</span></div>
         </div>
+        {/* from the moment of birth: the date, at the birth time in Profile if there is one */}
+        <LifeSince start={new Date(`${dob}T${/^\d{2}:\d{2}/.test(S.me?.btime || '') ? S.me.btime.slice(0, 5) : '00:00'}`).getTime()} />
       </div>
       <div className="life">
         <div className="gr">⏳ Based on a life expectancy of {lifeYrs} years</div>
@@ -234,6 +236,19 @@ export function Home() {
       })()} />
     </div>
     </>
+  );
+}
+
+/** Hours and minutes since `start` (birth), kept up to date while the page is open. */
+function LifeSince({ start }: { start: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 5000); return () => clearInterval(i); }, []);
+  const ms = Math.max(0, now - start);
+  return (
+    <div className="lifen" style={{ paddingTop: 8, borderTop: '1px solid var(--bd)' }}>
+      <div><b style={{ fontSize: 19 }}>{Math.floor(ms / 3.6e6).toLocaleString('en-IN')}</b><span>hours passed</span></div>
+      <div><b style={{ fontSize: 19, fontVariantNumeric: 'tabular-nums' }}>{Math.floor(ms / 6e4).toLocaleString('en-IN')}</b><span>minutes passed</span></div>
+    </div>
   );
 }
 
