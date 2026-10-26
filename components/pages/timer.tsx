@@ -52,10 +52,21 @@ const linkables = (list: (k: string) => any[], all = false): { id: string; text:
   ...activeHabits(list('hab')).filter((h: any) => !isNoHabit(h)).map((h: any) => ({ id: habLink(h), text: h.name, cat: h.cat, hab: true })),
 ];
 
-const syncTodoFields = (form: HTMLFormElement, name: string, todos: any[]) => {
+/** Your time entries, newest first (for suggestions and for filling in what an activity was filed under before). */
+const pastEntries = (list: (k: string) => any[]) => list('tt').slice().sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.created || '').localeCompare(String(a.created || '')));
+
+/**
+ * Keeps an entry / the timer's form in step: picking a task or habit fills the activity and category; typing an
+ * activity links its task or habit, and fills the category and subcategory from it, or else from the last time
+ * entry with that name.
+ */
+const syncTodoFields = (form: HTMLFormElement, name: string, todos: any[], past: any[] = []) => {
   const taskInput = form.elements.namedItem('task');
   const todoSelect = form.elements.namedItem('todoId');
   const categorySelect = form.elements.namedItem('cat');
+  // the subcategory box only shows once the category is Work, so it's set just after
+  const setWork = (v: string) => setTimeout(() => setSelect(form.elements.namedItem('work'), v), 60);
+  const lastOf = (task: string) => past.find((r) => String(r.task || '').trim().toLowerCase() === task.trim().toLowerCase());
   const setSelect = (el: Element | RadioNodeList | null, value: string) => {
     if (!(el instanceof HTMLSelectElement) || el.value === value) return;
     el.value = value;
@@ -69,11 +80,14 @@ const syncTodoFields = (form: HTMLFormElement, name: string, todos: any[]) => {
     }
   } else if (name === 'task' && taskInput instanceof HTMLInputElement && todoSelect instanceof HTMLSelectElement) {
     const matches = todos.filter((todo) => String(todo.text || '').trim().toLowerCase() === taskInput.value.trim().toLowerCase());
+    const last = taskInput.value.trim() ? lastOf(taskInput.value) : undefined;
     if (matches.length === 1) {
       setSelect(todoSelect, String(matches[0].id));
-      setSelect(categorySelect, matches[0].cat || 'Other');
-    } else if (todoSelect.value) {
-      setSelect(todoSelect, '');
+      setSelect(categorySelect, matches[0].cat || last?.cat || 'Other');
+      if (last?.work) setWork(last.work);
+    } else {
+      if (todoSelect.value) setSelect(todoSelect, '');
+      if (last) { if (last.cat) setSelect(categorySelect, last.cat); if (last.work) setWork(last.work); }
     }
   }
 };
@@ -184,13 +198,13 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
   return (
     <form className="card tt-run" onSubmit={start} onChange={(e) => {
       const target = e.target;
-      if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) syncTodoFields(e.currentTarget, target.name, linkables(list));
+      if (target instanceof HTMLInputElement || target instanceof HTMLSelectElement) syncTodoFields(e.currentTarget, target.name, linkables(list), pastEntries(list));
     }}>
       <label style={{ flex: '2 1 240px' }}>
         📝 What are you working on?
         <input name="task" placeholder="e.g. Write report" autoComplete="off" list="tt-names" />
-        {/* suggestions: open Todo tasks and active habits */}
-        <datalist id="tt-names">{[...new Set(linkables(list).map((x) => String(x.text || '').trim()).filter(Boolean))].map((n) => <option key={n} value={n} />)}</datalist>
+        {/* suggestions: open Todo tasks, active habits, then what you've tracked before (most recent first) */}
+        <datalist id="tt-names">{[...new Set([...linkables(list).map((x) => String(x.text || '').trim()), ...pastEntries(list).map((r: any) => String(r.task || '').trim())].filter(Boolean))].slice(0, 300).map((n) => <option key={n} value={n} />)}</datalist>
       </label>
       <label style={{ flex: '1 1 200px' }}>
         🔗 Link Todo task or habit
@@ -333,7 +347,7 @@ export function TimeTracker() {
                 ? <span className="mu" style={{ fontSize: 12 }}>⏺ Running</span>
                 : <button type="button" className="ttplay" title={run ? `Stop “${run.task}” and start “${r.task}”` : `Start the timer on “${r.task}”`} onClick={() => resume(r)}>▶</button>,
             }]}
-            onChange={(form, name) => syncTodoFields(form, name, linkables(list, true))}
+            onChange={(form, name) => syncTodoFields(form, name, linkables(list, true), pastEntries(list))}
             onAdded={(r) => { if (!r.mins && r.start && r.end) patch('tt', r.id, { mins: between(r.start, r.end) }); }}
             onEdited={(_, r) => { if (r.start && r.end) patch('tt', r.id, { mins: between(r.start, r.end) }); }}
           />
