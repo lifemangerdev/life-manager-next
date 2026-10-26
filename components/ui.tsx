@@ -415,7 +415,7 @@ export function AddPopup({ label, title, children, expandable }: { label: string
   const close = () => { setOpen(false); setAsk(false); setN(n + 1); };
   return (
     <>
-      <div className="lbar"><button type="button" className="btn addbtn" onClick={() => setOpen(true)}>＋ {label}</button></div>
+      <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => setOpen(true)}>＋ {label}</button></div>
       {open ? (
         <div className={'modal-bg' + (expandable && full ? ' full' : '')} onClick={() => setAsk(true)}>
           <div className="modal wide" role="dialog" aria-modal="true" aria-label={title || label} onClick={(e) => e.stopPropagation()}>

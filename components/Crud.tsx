@@ -1576,7 +1576,7 @@ export function Crud({
   return (
     <>
       <div className="lbar">
-        <button type="button" className="btn addbtn" onClick={() => { setErr(''); setAdding(true); }}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>
+        <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => { setErr(''); setAdding(true); }}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>
         <div style={{ flex: 1 }} />
         {base.length ? (
           <div className="lctl">

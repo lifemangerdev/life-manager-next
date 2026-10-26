@@ -238,6 +238,21 @@ export default function Shell() {
 
 function AppShell() {
   const { saveError } = useStore();
+  // N opens this page's ＋ Add (its first one on screen), unless you're typing, a pop-up is open or a modifier is held
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'n' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return;
+      if (document.querySelector('.modal-bg')) return;
+      const btn = [...document.querySelectorAll<HTMLButtonElement>('main button.addbtn')].find((b) => b.offsetParent !== null && !b.disabled);
+      if (!btn) return;
+      e.preventDefault();
+      btn.click();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const [route, setRoute] = useState({ tab: 'home', sub: 'x' });
   // a reload (refresh, or the dev server reloading) comes back to the same page in this tab instead of Overview
   useEffect(() => {
