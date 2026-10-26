@@ -267,7 +267,7 @@ const ROLLED = ['rec', 'days', 'start', 'from', 'to', 'cat', 'ideal'];
 
 /**
  * Keeps a current-schedule activity and its habit in step. The habit holds the link (`hab.sch` = activity id).
- * Ticking "Also a habit?" / "Also in schedule?" creates the other side; unticking unlinks it (nothing is deleted).
+ * Ticking "Also a habit?" / "Also in current schedule?" creates the other side; unticking unlinks it (nothing is deleted).
  */
 function useSchHabLink() {
   const { list, add, patch } = useStore();
@@ -589,7 +589,7 @@ export function Habits() {
           </div>
           <Hint>{showArch
             ? 'Archived habits are paused: they’re off the tracker, Overview and reminders, and their ticks and streaks are kept. Restore one to track it again.'
-            : 'Tick “Also in schedule?” to add a habit to your Current schedule too. Its photo, repeat, days, start date, start / end time and category stay the same in both places. Archive a habit to pause it without losing its history.'}</Hint>
+            : 'Tick “Also in current schedule?” to add a habit to your Current schedule too. Its photo, repeat, days, start date, start / end time and category stay the same in both places. Archive a habit to pause it without losing its history.'}</Hint>
           </>}
           {htab === 'manage' ? (
           <Crud
