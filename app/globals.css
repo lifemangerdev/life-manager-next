@@ -350,7 +350,11 @@ tr.hdivrow td{padding:6px 0;border:0;background:none}
 .line.open{cursor:pointer}.line.open:hover{background:var(--acs)}
 .msubs-g{flex:none;align-self:center;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);padding:0 4px 0 10px;border-left:1px solid var(--bd);white-space:nowrap}
 /* frozen columns: the tick box and the name stay at the left while the rest of the table scrolls sideways */
-table.freeze th.selcol,table.freeze td.selcol{position:sticky;left:0;z-index:2;background:var(--sf);width:28px;min-width:28px;padding-left:8px}
-table.freeze th.tname,table.freeze td.tname{position:sticky;left:36px;z-index:2;background:var(--sf);box-shadow:inset -1px 0 0 var(--bd)}
+/* both columns get fixed widths, so where they're pinned matches where the table puts them (no overlap) */
+table.freeze th.selcol,table.freeze td.selcol{position:sticky;left:0;z-index:2;background:var(--sf);box-sizing:border-box;width:36px;min-width:36px;max-width:36px;padding:6px 0 6px 8px}
+table.freeze th.tname,table.freeze td.tname{position:sticky;left:36px;z-index:2;background:var(--sf);box-shadow:inset -1px 0 0 var(--bd);box-sizing:border-box;width:200px;min-width:200px;max-width:200px}
 table.freeze tr.picked td.selcol,table.freeze tr.picked td.tname{background:var(--acs)}
 .chk-row.dragover{box-shadow:inset 0 3px 0 var(--ac)}.chk-row .draghd{cursor:grab}
+
+/* a checklist in a table cell / card: each box beside its text (not the form's stacked label layout) */
+.chk-view label{flex-direction:row;align-items:flex-start;flex:none;min-width:0;font-size:13px;color:var(--tx);gap:6px}
