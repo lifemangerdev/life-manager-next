@@ -1042,6 +1042,8 @@ export function Crud({
   const [edit, setEdit] = useState<any>(null);
   const c = C[k];
   const [pendingDel, setPendingDel] = useState<any>(null);
+  // ⧉ asks first, like delete
+  const [pendingDup, setPendingDup] = useState<any>(null);
   const [formN, setFormN] = useState(0);
   // new entries are added in a pop-up opened by the "+ Add" button, like edits
   const [adding, setAdding] = useState(false);
@@ -1053,12 +1055,13 @@ export function Crud({
   const requestClose = () => setAskExit(true);
   const noun = confirmDelete || NOUNS[k] || 'entry';
   useEffect(() => {
-    if (!pendingDel && !edit && !adding) return;
-    // Escape acts on the top-most pop-up: the exit question, then the delete confirmation, then the edit pop-up
+    if (!pendingDel && !pendingDup && !edit && !adding) return;
+    // Escape acts on the top-most pop-up: the exit question, then the delete / duplicate confirmation, then the edit pop-up
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
       if (askExit) setAskExit(false);
       else if (pendingDel) setPendingDel(null);
+      else if (pendingDup) setPendingDup(null);
       else requestClose();
     };
     window.addEventListener('keydown', onKey);
@@ -1502,7 +1505,7 @@ export function Crud({
                   {r.notes ? <span className="line-n" style={{ whiteSpace: 'pre-line' }}>{r.notes}</span> : null}
                 </div>
                 <span className="ract">
-                  {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => duplicate(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
+                  {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
                   <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
                 </span>
               </div>
@@ -1524,7 +1527,7 @@ export function Crud({
               {(card || autoCard)(r)}
               <Stamps r={r} />
               <div className="cact">
-                {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => duplicate(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
+                {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
                 <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
               </div>
             </div>
@@ -1582,7 +1585,7 @@ export function Crud({
                   {extrasAfter(undefined).map((x) => <td key={x.l}>{x.cell(r) ?? '—'}</td>)}
                   <td className="mu tstamp">{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}{r.edited ? <><br /><span title="Last edited">✏️ {fmtStamp(r.edited)}</span></> : null}</td>
                   <td className="ract" style={{ whiteSpace: 'nowrap' }}>
-                    {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => duplicate(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
+                    {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
                     <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
                   </td>
                 </tr>
@@ -1622,6 +1625,18 @@ export function Crud({
             <div className="modal-act">
               <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setAskExit(false)}>Keep editing</button>
               <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={closeEdit}>Exit</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+      {pendingDup ? (
+        <div className="modal-bg" onClick={() => setPendingDup(null)}>
+          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="dup-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="dup-title">Duplicate {noun}?</h3>
+            <p>Are you sure you want to duplicate {quoted(pendingDup)}? A copy is added and opened for editing.</p>
+            <div className="modal-act">
+              <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setPendingDup(null)}>{t('Cancel')}</button>
+              <button className="btn" onClick={() => { const r = pendingDup; setPendingDup(null); duplicate(r); }}>⧉ Duplicate</button>
             </div>
           </div>
         </div>
