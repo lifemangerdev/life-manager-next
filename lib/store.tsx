@@ -62,6 +62,16 @@ function upgrade(raw: any) {
       return out;
     });
   });
+  // skills: the old free-text "Course / certificate" links to the course of that name, or becomes the certificate
+  if (Array.isArray(raw.sk) && raw.sk.some((r: any) => typeof r.course === 'string')) {
+    const courses = Array.isArray(raw.crs) ? raw.crs : [];
+    raw.sk = raw.sk.map((r: any) => {
+      if (typeof r.course !== 'string') return r;
+      const { course, ...rest } = r;
+      const c = courses.find((x: any) => String(x.title || '').trim().toLowerCase() === course.trim().toLowerCase());
+      return c ? { ...rest, crs: String(c.id) } : course.trim() ? { ...rest, cert: rest.cert || course.trim() } : rest;
+    });
+  }
   // schedule checklists were briefly kept in Notes: they're the Sub field now, and Notes is plain text again
   ['sch', 'schi'].forEach((k) => {
     if (Array.isArray(raw[k]) && raw[k].some((r: any) => Array.isArray(r.notes)))

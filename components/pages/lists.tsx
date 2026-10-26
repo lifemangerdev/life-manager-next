@@ -534,12 +534,18 @@ const fillCourseNow = (form: HTMLFormElement) => {
   });
 };
 
-export const Courses = () => (
+export const Courses = () => <CoursesPage />;
+function CoursesPage() {
+  const { list } = useStore();
+  // the skills in Lists › Skills linked to each course
+  const skillsOf = (c: any) => list('sk').filter((s: any) => String(s.crs) === String(c.id));
+  return (
   <>
   <Hint>Paste a course link (Udemy, Coursera, YouTube…) and the title, cover, platform, language and length are filled in — plus the instructor for YouTube.</Hint>
-  <StatusList k="crs" label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} person={['Instructor', 'inst']} onChange={fillCourse} />
+  <StatusList k="crs" label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[{ l: 'Skills', ic: '🛠️', cell: (c: any) => { const sk = skillsOf(c); return sk.length ? <span>{sk.map((s: any) => <span key={s.id} className="tag">{s.title}</span>)}</span> : null; } }]} person={['Instructor', 'inst']} onChange={fillCourse} />
   </>
 );
+}
 /**
  * Pasting a YouTube link fills in the blanks: thumbnail, title, channel, length, platform and (guessed from the title) language.
  * Anything already typed is left as it is.
