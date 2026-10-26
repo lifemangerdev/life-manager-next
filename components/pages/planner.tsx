@@ -38,9 +38,9 @@ export function Todo() {
   const setShowDone = (v: boolean) => { setShowDoneState(v); try { localStorage.setItem('lifemgr-todo-done', v ? '1' : '0'); } catch {} };
   const doneN = list('todo').filter((r: any) => r.status === 'Completed').length;
   // 📋 the task list, or 🧩 a grid of categories (remembered in this browser); the grid uses the list's add / edit forms
-  const [tview, setTviewState] = useState<'list' | 'cat'>('list');
-  useEffect(() => { try { if (localStorage.getItem('lifemgr-todo-view') === 'cat') setTviewState('cat'); } catch {} }, []);
-  const setTview = (v: 'list' | 'cat') => { setTviewState(v); try { localStorage.setItem('lifemgr-todo-view', v); } catch {} };
+  const [tview, setTviewState] = useState<'list' | 'cat' | 'mx'>('list');
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-todo-view'); if (v === 'cat' || v === 'mx') setTviewState(v); } catch {} }, []);
+  const setTview = (v: 'list' | 'cat' | 'mx') => { setTviewState(v); try { localStorage.setItem('lifemgr-todo-view', v); } catch {} };
   const todoApi = useRef<{ edit: (r: any) => void; add: (d?: Record<string, string>) => void } | null>(null);
   const nav = useContext(NavCtx);
   const startTimer = (task: any) => {
@@ -76,10 +76,12 @@ export function Todo() {
           <div className="vtog" role="group" aria-label="Todo view" style={{ marginBottom: 10 }}>
             <button type="button" className={tview === 'list' ? 'on' : ''} aria-pressed={tview === 'list'} onClick={() => setTview('list')}>📋 Tasks</button>
             <button type="button" className={tview === 'cat' ? 'on' : ''} aria-pressed={tview === 'cat'} onClick={() => setTview('cat')}>🧩 By category</button>
+            <button type="button" className={tview === 'mx' ? 'on' : ''} aria-pressed={tview === 'mx'} onClick={() => setTview('mx')} title="Eisenhower matrix: important × urgent">⊞ Matrix</button>
           </div>
-          {tview === 'cat' ? <TodoByCategory onAdd={(cat) => todoApi.current?.add(cat ? { cat } : {})} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
+          {tview === 'cat' ? <TodoByCategory onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
+          {tview === 'mx' ? <TodoMatrix onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
           {/* open tasks (in the grid view: only their pop-ups); completed ones move to their own section underneath */}
-          <div className={tview === 'cat' ? 'only-modals' : undefined}>
+          <div className={tview !== 'list' ? 'only-modals' : undefined}>
           <Crud
             k="todo"
             reorderable
@@ -150,33 +152,25 @@ export function Todo() {
   );
 }
 
-/** Todo › By category: a card per category that has open tasks; tick to complete, click to edit, ＋ to add one there. */
-function TodoByCategory({ onAdd, onEdit }: { onAdd: (cat: string) => void; onEdit: (r: any) => void }) {
-  const { list, patch } = useStore();
-  const cats = list(PROD_CATS_KEY);
-  const open = list('todo').filter((r: any) => r.status !== 'Completed');
+/** A card of open tasks (category or matrix quadrant): tick to complete, click to edit, ＋ to add one with `defaults`. */
+type TaskGroup = { key: string; title: ReactNode; hint?: string; rows: any[]; defaults: Record<string, string>; cls?: string };
+function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid' }: { groups: TaskGroup[]; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void; grid?: string }) {
+  const { patch } = useStore();
   const t = today();
-  const groups: [string, any[]][] = [
-    ...prodCatNames(cats).map((c) => [c, open.filter((r: any) => r.cat === c)] as [string, any[]]),
-    ['', open.filter((r: any) => !r.cat || !prodCatNames(cats).includes(r.cat))],
-  ];
   const PRI: Record<string, string> = { High: '🔴', Medium: '🟠', Low: '🟢' };
   return (
-    <>
-    <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd('')}>＋ Add task</button></div>
-    {!open.length ? <Empty>No open tasks. ＋ Add task to start one.</Empty> : null}
-    <div className="tcat-grid">
-      {/* only categories with open tasks */}
-      {groups.filter(([, rows]) => rows.length).map(([c, rows]) => (
-        <div key={c || 'none'} className="card tcat">
+    <div className={grid}>
+      {groups.map((g) => (
+        <div key={g.key} className={'card tcat' + (g.cls ? ' ' + g.cls : '')}>
           <div className="tcat-h">
-            <b>{c ? prodLabel(cats, c) : '❔ No category'}</b>
-            <span className="mu">{rows.length}</span>
-            <button type="button" className="x" title={`Add a task${c ? ` in ${c}` : ''}`} aria-label={`Add a task${c ? ` in ${c}` : ''}`} onClick={() => onAdd(c)}>＋</button>
+            <b>{g.title}</b>
+            <span className="mu">{g.rows.length}</span>
+            <button type="button" className="x" title="Add a task here" aria-label="Add a task here" onClick={() => onAdd(g.defaults)}>＋</button>
           </div>
-          {rows.length ? (
+          {g.hint ? <small className="mu" style={{ marginTop: -4 }}>{g.hint}</small> : null}
+          {g.rows.length ? (
             <ul className="tcat-list">
-              {rows.sort((a: any, b: any) => String(a.due || '9999').localeCompare(String(b.due || '9999'))).map((r: any) => (
+              {g.rows.slice().sort((a: any, b: any) => String(a.due || '9999').localeCompare(String(b.due || '9999'))).map((r: any) => (
                 <li key={r.id} className={r.parent ? 'sub' : undefined}>
                   <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
                   <button type="button" className="tcat-t" onClick={() => onEdit(r)} title="Edit">
@@ -190,6 +184,43 @@ function TodoByCategory({ onAdd, onEdit }: { onAdd: (cat: string) => void; onEdi
         </div>
       ))}
     </div>
+  );
+}
+
+/** Todo › By category: a card per category that has open tasks. */
+function TodoByCategory({ onAdd, onEdit }: { onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
+  const { list } = useStore();
+  const cats = list(PROD_CATS_KEY), names = prodCatNames(cats);
+  const open = list('todo').filter((r: any) => r.status !== 'Completed');
+  const groups: TaskGroup[] = [
+    ...names.map((c) => ({ key: c, title: prodLabel(cats, c), rows: open.filter((r: any) => r.cat === c), defaults: { cat: c } })),
+    { key: '', title: '❔ No category', rows: open.filter((r: any) => !r.cat || !names.includes(r.cat)), defaults: {} },
+  ].filter((g) => g.rows.length); // only categories with open tasks
+  return (
+    <>
+      <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd({})}>＋ Add task</button></div>
+      {!open.length ? <Empty>No open tasks. ＋ Add task to start one.</Empty> : null}
+      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} />
+    </>
+  );
+}
+
+/** Todo › Matrix: open tasks by their Important / Urgent tags (the Eisenhower matrix). */
+function TodoMatrix({ onAdd, onEdit }: { onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
+  const { list } = useStore();
+  const open = list('todo').filter((r: any) => r.status !== 'Completed');
+  const q = (imp: boolean, urg: boolean) => open.filter((r: any) => !!r.important === imp && !!r.urgent === urg);
+  const yes = 'on'; // what a ticked box submits
+  const groups: TaskGroup[] = [
+    { key: 'do', title: '🔥 Do first', hint: 'Important · Urgent', rows: q(true, true), defaults: { important: yes, urgent: yes }, cls: 'mx-do' },
+    { key: 'plan', title: '📅 Schedule', hint: 'Important · Not urgent', rows: q(true, false), defaults: { important: yes }, cls: 'mx-plan' },
+    { key: 'deleg', title: '🤝 Delegate', hint: 'Urgent · Not important', rows: q(false, true), defaults: { urgent: yes }, cls: 'mx-deleg' },
+    { key: 'drop', title: '🗑️ Eliminate', hint: 'Not important · Not urgent', rows: q(false, false), defaults: {}, cls: 'mx-drop' },
+  ];
+  return (
+    <>
+      <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd({})}>＋ Add task</button></div>
+      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} grid="tmx-grid" />
     </>
   );
 }

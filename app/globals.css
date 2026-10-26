@@ -376,3 +376,5 @@ table.cloth th[scope=row],table.cloth td{vertical-align:middle}.outfit.big .outf
 .tcat-h{display:flex;align-items:center;gap:8px}.tcat-h b{flex:1;min-width:0}.tcat-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:4px}
 .tcat-list li{display:flex;align-items:flex-start;gap:8px}.tcat-list li.sub{padding-left:18px}.tcat-list input{width:auto;margin:3px 0 0;flex:none}
 .tcat-t{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:1px;background:none;border:0;padding:0;font:inherit;font-size:14px;color:var(--tx);text-align:left;cursor:pointer}.tcat-t:hover{color:var(--ac)}.tcat-t small{font-size:11.5px}
+.tmx-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}@media(max-width:720px){.tmx-grid{grid-template-columns:1fr}}
+.tmx-grid .tcat{min-height:170px;border-top:4px solid var(--bd)}.mx-do{border-top-color:#d9480f!important}.mx-plan{border-top-color:#1c7ed6!important}.mx-deleg{border-top-color:#f59f00!important}.mx-drop{border-top-color:#868e96!important}
