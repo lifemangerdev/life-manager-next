@@ -149,6 +149,8 @@ const REPEAT_F: Field[] = [
   f('days', 'Days (for weekly)', '📆', 'multi', { o: DAYS, opt: true, hideWhen: ['rec', ['Daily', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years']] }),
   f('start', 'Starts on (sets the day for monthly / quarterly / yearly)', '📅', 'date', { blank: true, hideWhen: ['rec', ['Daily']], noCol: true }),
 ];
+// what a workout day / exercise works on (pick one, or type your own)
+export const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Legs', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core / Abs', 'Full body', 'Upper body', 'Lower body', 'Push', 'Pull', 'Cardio', 'Mobility / Stretching', 'Rest'];
 // a workout exercise's sets and reps per set
 const SETS_F = f('sets', 'Sets', '🔁', 'number', { opt: true, ph: 'e.g. 3' });
 const REPS_F = f('reps', 'Reps', '🔢', 'number', { opt: true, ph: 'Per set, e.g. 12' });
@@ -239,7 +241,14 @@ export const C: Record<string, Collection> = {
   /* ---------- Health ---------- */
   meal: { f: [f('date', 'Date', '📅', 'date'), f('meal', 'Meal', '🍽️', 'select', { o: ['Breakfast', 'Lunch', 'Dinner', 'Snack'] }), f('food', 'Food', '🥗'), f('cal', 'Calories', '🔥', 'number'), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true })], sort: 'date' },
   // sets, reps and duration are separate boxes (they used to share one "Sets × reps / duration" text box, `det`)
-  wp: { f: [f('day', 'Day', '📆', 'select', { o: DAYS }), f('ex', 'Exercise', '🏋️'), SETS_F, REPS_F, f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 20', fmt: fmtMins }), f('notes', 'Notes', '🗒️')], sort: 'day', asc: true },
+  // a day's plan: its muscle target, then each exercise with sets × reps, rest between sets and / or a duration
+  wp: { f: [
+    f('day', 'Day', '📆', 'select', { o: DAYS }),
+    f('mus', 'Muscle target', '💪', 'combo', { o: MUSCLES, filter: true, ph: 'e.g. Chest' }),
+    f('ex', 'Exercise', '🏋️', 'text', { ph: 'e.g. Flat bench press' }), SETS_F, REPS_F,
+    f('rest', 'Rest between sets', '⏸️', 'number', { opt: true, ph: 'Seconds, e.g. 60', fmt: (v) => (+v ? `${+v} s` : '—') }),
+    f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 20', fmt: fmtMins }), f('notes', 'Notes', '🗒️'),
+  ], sort: 'day', asc: true },
   wl: { f: [f('date', 'Date', '📅', 'date'), f('ex', 'Exercise', '🏋️'), SETS_F, REPS_F, f('min', 'Minutes', '⏱️', 'number'), f('notes', 'Notes', '🗒️')], sort: 'date' },
   chk: { f: [f('name', 'Checkup', '🩺'), f('date', 'Date', '📅', 'date'), f('doc', 'Doctor / clinic', '🏥', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', done: true, asc: true },
 

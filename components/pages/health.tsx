@@ -1,8 +1,8 @@
 'use client';
-import { FormEvent, useContext, useState } from 'react';
+import { FormEvent, useContext, useRef, useState } from 'react';
 import { NavCtx } from './home';
 import { photoDB, shrinkImage, usePhotos, useStore } from '@/lib/store';
-import { fmtDate, ld, sumOf, today, todayName, weekStartOf } from '@/lib/util';
+import { fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
 import { Crud } from '../Crud';
 import { fmtDur, minsOf } from './timer';
@@ -87,10 +87,56 @@ export function Diet() {
   );
 }
 
+const DAY_NAMES: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
+/** "4 sets × 5 reps · 60 s rest · 20 min" for one exercise of the plan. */
+const exDetail = (r: any) => [
+  +r.sets && +r.reps ? `${+r.sets} sets × ${+r.reps} reps` : +r.sets ? `${+r.sets} sets` : +r.reps ? `${+r.reps} reps` : '',
+  +r.rest ? `${+r.rest} s rest` : '', +r.dur ? fmtMins(r.dur) : '',
+].filter(Boolean).join(' · ');
+
+/** The week as you'd write it down: each day with its muscle target(s), then its exercises; ＋ adds one to that day. */
+function WeekPlan({ onAdd }: { onAdd: (day: string, mus: string) => void }) {
+  const { list } = useStore();
+  const rows = list('wp');
+  const td = todayName();
+  return (
+    <Card title="📅 Week at a glance">
+      <div className="wplan">
+        {weekDays().map((d) => {
+          const ex = rows.filter((r: any) => r.day === d);
+          const mus = [...new Set(ex.map((r: any) => String(r.mus || '').trim()).filter(Boolean))] as string[];
+          return (
+            <div key={d} className={'wplan-day' + (d === td ? ' today' : '')}>
+              <div className="wplan-h">
+                <b>{DAY_NAMES[d]}</b>
+                <span>{mus.length ? <>💪 {mus.join(' + ')}</> : ex.length ? null : <span className="mu">Rest day</span>}</span>
+                <button type="button" className="fclear" style={{ marginLeft: 'auto' }} onClick={() => onAdd(d, mus[0] || '')}>＋ Add exercise</button>
+              </div>
+              {ex.length ? (
+                <ul>
+                  {ex.map((r: any) => (
+                    <li key={r.id}>
+                      <b>{r.ex}</b>
+                      {exDetail(r) ? <span className="mu"> — {exDetail(r)}</span> : null}
+                      {r.mus && mus.length > 1 ? <span className="tag" style={{ marginLeft: 6 }}>{r.mus}</span> : null}
+                      {r.notes ? <div className="mu" style={{ fontSize: 12, whiteSpace: 'pre-line' }}>{r.notes}</div> : null}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 export function Workout() {
   const { list } = useStore();
   const td = todayName();
   const plan = list('wp').filter((r: any) => r.day === td);
+  const planApi = useRef<{ add: (defaults?: Record<string, string>) => void } | null>(null);
   const week = Date.now() - 7 * 864e5;
   const mins = sumOf(list('wl'), 'min', (r) => new Date(r.date).getTime() > week);
   return (
@@ -98,14 +144,15 @@ export function Workout() {
       label="Workout Plan"
       analytics={
         <Stats>
-          <Stat l={`Today (${td})`} v={plan.length ? plan.map((r: any) => r.ex).join(', ') : 'Rest day'} />
+          <Stat l={`Today (${td})`} v={plan.length ? plan.map((r: any) => r.ex).join(', ') : 'Rest day'} s={[...new Set(plan.map((r: any) => r.mus).filter(Boolean))].join(' + ') || undefined} />
           <Stat l="Minutes, last 7 days" v={mins} />
         </Stats>
       }
       main={
         <>
+          <WeekPlan onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} />
           <h3 className="mu">Weekly plan</h3>
-          <Crud k="wp" empty="Build your weekly plan." />
+          <Crud k="wp" empty="Build your weekly plan." editable confirmDelete="exercise" controller={(api) => (planApi.current = api)} />
           <h3 className="mu">Workout log</h3>
           <Crud k="wl" empty="No workouts logged yet." />
         </>

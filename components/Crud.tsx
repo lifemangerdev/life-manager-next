@@ -1007,7 +1007,7 @@ export function Crud({
   hideCols?: string[]; // fields this view leaves off its table and cards (e.g. weekly days on a daily tab)
   sortFields?: string[]; // extra "By <field>" sort options, e.g. ['pay', 'type']
   /** hands the page this list's edit / delete actions, so its own views (e.g. the habit tracker) can use them */
-  controller?: (api: { edit: (row: any) => void; remove: (row: any) => void }) => void;
+  controller?: (api: { edit: (row: any) => void; remove: (row: any) => void; add: (defaults?: Record<string, string>) => void }) => void;
   /** called after an edit is saved, with the row before and after */
   onEdited?: (before: any, after: any) => void;
   onDeleted?: (row: any) => void;
@@ -1124,7 +1124,7 @@ export function Crud({
     setEdit(prepEdit ? prepEdit(r) : r);
   };
   // delete asks first, through the list's own confirmation
-  controller?.({ edit: startEdit, remove: (r: any) => setPendingDel(r) });
+  controller?.({ edit: startEdit, remove: (r: any) => setPendingDel(r), add: (defs?: Record<string, string>) => { setErr(''); setAddDefs(defs || null); setAdding(true); } });
   const base = list(k).filter(filter || (() => true));
   // table or gallery, remembered per list in this browser; lists with their own cards start as a gallery
   const viewKey = `lifemgr-view-${k}`;
