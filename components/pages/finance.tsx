@@ -738,7 +738,8 @@ export function Budget() {
         <YNToggle on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
         <div className="row"><b>{money(u.s)}</b><span className="mu">of {money(b.lim)} {u.label}</span></div>
         {+b.qty > 1 && +b.ideal ? <div className="mu" style={{ fontSize: 12 }}>🔢 {b.qty} × {money(b.ideal)} = {money(b.lim)}</div> : null}
-        {+b.ideal || +b.min ? <div className="mu" style={{ fontSize: 12 }}>{+b.ideal ? `🎯 Ideal ${money(b.ideal)}` : ''}{+b.ideal && +b.min ? ' · ' : ''}{+b.min ? `🔻 Min ${money(b.min)}` : ''}</div> : null}
+        {+b.ideal ? <div className="row"><span>🎯 Ideal price</span><b>{money(b.ideal)}</b></div> : null}
+        {+b.min ? <div className="row"><span>🔻 Minimum price</span><b>{money(b.min)}</b></div> : null}
         <Bar pct={u.p} cls={u.cls} />
         <CostBreakdown b={b} />
         {[].concat(b.merch || []).length ? <div>{[].concat(b.merch).map((m: string) => <span key={m} className="tag">🏪 {m}</span>)}</div> : null}
