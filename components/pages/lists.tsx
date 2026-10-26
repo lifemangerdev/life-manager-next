@@ -2,12 +2,11 @@
 import { ReactNode, useContext, useRef, useState } from 'react';
 import { PLATS, WATCH } from '@/lib/config';
 import { useStore } from '@/lib/store';
-import { cm, money, sumOf, today, ym } from '@/lib/util';
+import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { Card, Empty, InfoTip, Popup, Stat, Stats, Tabbed } from '../ui';
 import { addInList, AttImg, Crud, findingIn, fmtStamp, Hint, setFieldValue } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
-import { budgetPeriod, budgetSpent } from './finance';
 import { topCat } from '@/lib/categories';
 import { regionOfPlace } from '@/lib/geo';
 import { Ledger } from './people';
@@ -817,49 +816,72 @@ export function todayOutfit(saved?: Record<string, Record<string, string>>) {
 }
 
 const CLOTH_CAT = 'Clothing & Accessories';
-/**
- * Clothing's budget: the budgets linked here (by default every one in the Clothing & Accessories category; "Choose
- * budgets" picks them yourself), each with what's spent in its current period.
- */
-function ClothingBudget() {
+const CLOTH_LINKS = 'clothLinks'; // { 'Monday:w1': ['12', '15'], … }: the clothing items (budgets) worn in each cell
+/** Your clothing items: the Budget list's Clothing & Accessories entries (each with its photo and name). */
+const clothItems = (list: (k: string) => any[]) => list('bud').filter((b: any) => topCat(b.cat) === CLOTH_CAT);
+/** The items linked to one cell of the plan. */
+const OutfitItems = ({ ids, big }: { ids: string[]; big?: boolean }) => {
+  const { list } = useStore();
+  const items = ids.map((id) => list('bud').find((b: any) => String(b.id) === id)).filter(Boolean);
+  return items.length ? (
+    <span className={'outfit' + (big ? ' big' : '')}>
+      {items.map((b: any) => <span key={b.id} className="outfit-i" title={b.name}>{b.photo ? <AttImg att={b.photo} alt={b.name} className="outfit-pic" /> : <span className="outfit-pic none">👕</span>}<small>{b.name}</small></span>)}
+    </span>
+  ) : null;
+};
+
+/** Pick the clothing items worn in one cell (from the Budget list's clothing). */
+function OutfitPicker({ cell, onClose }: { cell: string; onClose: () => void }) {
   const { S, list, setKey } = useStore();
   const nav = useContext(NavCtx);
-  const buds = list('bud'), exps = list('exp');
-  const chosen: string[] | undefined = S.clothBudgets;
-  const linked = chosen ? buds.filter((b: any) => chosen.includes(String(b.id))) : buds.filter((b: any) => topCat(b.cat) === CLOTH_CAT);
-  const [picking, setPicking] = useState(false);
-  const toggle = (id: string) => {
-    const cur = chosen || linked.map((b: any) => String(b.id));
-    setKey('clothBudgets', cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]);
-  };
-  const addOne = () => { nav('fin', 'budget'); addInList('bud', { cat: CLOTH_CAT, name: 'Clothing' }); };
+  const links: Record<string, string[]> = S[CLOTH_LINKS] || {};
+  const cur = links[cell] || [];
+  const items = clothItems(list);
+  const toggle = (id: string) => setKey(CLOTH_LINKS, { ...links, [cell]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] });
+  const [day, col] = cell.split(':');
   return (
-    <Card title="💰 Clothing budget">
-      {linked.length ? (
-        <div className="cloth-bud">
-          {linked.map((b: any) => {
-            const spent = budgetSpent(b, exps, buds), lim = +b.lim || 0, [, period] = budgetPeriod(b), pct = lim ? Math.min(100, Math.round((spent / lim) * 100)) : 0;
+    <Popup title={<>👕 {day} · {CLOTH_COLS.find(([c]) => c === col)?.[1]}</>} onClose={onClose}>
+      {items.length ? (
+        <div className="outfit-pick">
+          {items.map((b: any) => {
+            const on = cur.includes(String(b.id));
             return (
-              <div key={b.id} className="cloth-bud-row">
-                <div className="row"><b>{b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : null}{b.name}</b><span className="mu" style={{ fontSize: 13 }}>{money(spent)} of {money(lim)} {period} · {b.rec || 'Monthly'}</span></div>
-                <div className="bar"><i className={spent > lim ? 'o' : ''} style={{ width: `${pct}%` }} /></div>
-              </div>
+              <button key={b.id} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => toggle(String(b.id))}>
+                {b.photo ? <AttImg att={b.photo} alt="" className="outfit-pic" /> : <span className="outfit-pic none">👕</span>}
+                <span>{on ? '✓ ' : ''}{b.name}</span>
+              </button>
             );
           })}
         </div>
-      ) : <p className="mu" style={{ marginTop: 0 }}>No budget linked yet. Add one for clothing, or link one you already have.</p>}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-        <button type="button" className="fclear" onClick={addOne}>＋ Add clothing budget</button>
-        {buds.length ? <button type="button" className="fclear" onClick={() => setPicking(!picking)}>🔗 {picking ? 'Done' : 'Choose budgets'}</button> : null}
-        {chosen ? <button type="button" className="lk" onClick={() => setKey('clothBudgets', undefined)} title={`Link every budget in ${CLOTH_CAT} again`}>↺ Use the {CLOTH_CAT} category</button> : null}
+      ) : <p className="mu">No clothing items yet. Add them in Finance › Budget under {CLOTH_CAT} (with a photo), and pick them here.</p>}
+      <div className="modal-act">
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { onClose(); nav('fin', 'budget'); addInList('bud', { cat: CLOTH_CAT }); }}>＋ Add clothing item</button>
+        <button type="button" className="btn" onClick={onClose}>Done</button>
       </div>
-      {picking ? (
-        <div className="ms" style={{ marginTop: 8 }}>
-          {buds.map((b: any) => (
-            <label key={b.id}><input type="checkbox" checked={linked.some((x: any) => x.id === b.id)} onChange={() => toggle(String(b.id))} /> {b.name}{b.cat ? <span className="mu"> · {b.cat}</span> : null}</label>
-          ))}
-        </div>
-      ) : null}
+    </Popup>
+  );
+}
+
+/** This week as a wardrobe: each day's outfit (its column follows that date's week of the month). */
+function WeekWardrobe({ plan, links }: { plan: Record<string, Record<string, string>>; links: Record<string, string[]> }) {
+  const t = today();
+  const days = weekDays().map((d) => {
+    const x = new Date(weekStartOf(t) + 'T12:00');
+    x.setDate(x.getDate() + weekDays().indexOf(d));
+    const date = ld(x), name = CLOTH_DAYS[(x.getDay() + 6) % 7], wk = Math.ceil(x.getDate() / 7), col = wk <= 4 ? `w${wk}` : 'def';
+    return { date, name, col, colour: plan[name]?.[col] || plan[name]?.def || '', ids: links[`${name}:${col}`] || links[`${name}:def`] || [] };
+  });
+  return (
+    <Card title="👕 This week's wardrobe">
+      <div className="wardrobe">
+        {days.map((d) => (
+          <div key={d.date} className={'wardrobe-day' + (d.date === t ? ' today' : '')}>
+            <b>{d.name.slice(0, 3)} <small className="mu">{+d.date.slice(8)}</small></b>
+            <OutfitItems ids={d.ids} big />
+            <span className="cloth-v"><Swatches text={d.colour} />{d.colour || <span className="mu">—</span>}</span>
+          </div>
+        ))}
+      </div>
     </Card>
   );
 }
@@ -868,6 +890,7 @@ export function Clothing() {
   const { S, setKey } = useStore();
   const { plan, day, wk, col, pick } = todayOutfit(S.clothing);
   const [editing, setEditing] = useState('');
+  const [picking, setPicking] = useState('');
   const save = (d: string, c: string, v: string) => { setKey('clothing', { ...plan, [d]: { ...plan[d], [c]: v.trim() } }); setEditing(''); };
   const ord = ['', '1st', '2nd', '3rd', '4th'];
   return (
@@ -879,7 +902,7 @@ export function Clothing() {
           <b>{pick || '—'}</b>
         </div>
       </div>
-      <ClothingBudget />
+      <WeekWardrobe plan={plan} links={S[CLOTH_LINKS] || {}} />
       <div className="card tw">
         <table className="cloth">
           <thead><tr><th>Day</th>{CLOTH_COLS.map(([c, l]) => <th key={c} className={c === col ? 'cur' : ''}>{l}</th>)}</tr></thead>
@@ -896,6 +919,8 @@ export function Clothing() {
                       ) : (
                         <span className="cloth-v"><Swatches text={v} />{v || <span className="mu">—</span>}</span>
                       )}
+                      <OutfitItems ids={(S[CLOTH_LINKS] || {})[id] || []} />
+                      <button type="button" className="x cloth-link" title="Link clothing items" aria-label={`Link clothing items for ${d}, ${c}`} onClick={(e) => { e.stopPropagation(); setPicking(id); }}>🔗</button>
                     </td>
                   );
                 })}
@@ -904,8 +929,9 @@ export function Clothing() {
           </tbody>
         </table>
       </div>
+      {picking ? <OutfitPicker cell={picking} onClose={() => setPicking('')} /> : null}
       <p className="mu" style={{ fontSize: 12.5 }}>
-        Click any cell to change it. Week columns follow the date: days 1–7 are the 1st week, 8–14 the 2nd, 15–21 the 3rd, 22–28 the 4th; days 29–31 use Default.
+        Click any cell to change its colour, or 🔗 to link the clothes you'll wear (your Budget list's Clothing & Accessories items, with their photos). Week columns follow the date: days 1–7 are the 1st week, 8–14 the 2nd, 15–21 the 3rd, 22–28 the 4th; days 29–31 use Default.
         {S.clothing ? <> <button type="button" className="lk" onClick={() => setKey('clothing', undefined)}>↺ Reset to my original plan</button></> : null}
       </p>
     </>
