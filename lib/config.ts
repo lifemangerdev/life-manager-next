@@ -249,7 +249,7 @@ export const C: Record<string, Collection> = {
       // the part of life it's for: the same categories as tasks and habits (Settings)
       f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true }),
       WORK_SUB('area'),
-      f('kind', 'Service / Goods', '📦', 'select', { o: ['Goods', 'Service', 'Both'] }),
+      f('kind', 'Service / Goods', '📦', 'select', { o: ['Goods', 'Service', 'Both'], filter: true }),
       // when it applies; "All seasons" shows under every season's filter
       f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Winter', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
       f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }),
