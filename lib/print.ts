@@ -32,7 +32,7 @@ function printPage(title: string, subtitle: string, body: string) {
     table{width:100%;border-collapse:collapse;margin-bottom:8px}th,td{border-bottom:1px solid #ccc;padding:7px 8px;text-align:left;vertical-align:top}
     th{font-size:12px;text-transform:uppercase;letter-spacing:.04em;color:#444;border-bottom:2px solid #333}
     td.ck,th.ck{width:30px}.box{display:inline-block;width:14px;height:14px;border:1.5px solid #333;border-radius:3px}
-    .rt img{max-width:100%}.rt blockquote{border-left:3px solid #ccc;margin:8px 0;padding-left:12px;color:#444}.rt p{margin:0 0 8px}
+    .rt img{max-width:100%}.rt mark{background:#eef4f0;border-left:3px solid #2d6a4f;border-radius:3px;padding:0 5px}.rt blockquote{border-left:3px solid #ccc;margin:8px 0;padding-left:12px;color:#444}.rt p{margin:0 0 8px}
     .mu{color:#777}footer{margin-top:24px;color:#888;font-size:11px}
     @media print{body{margin:12mm}tr{break-inside:avoid}}
   </style></head><body><h1>${esc(title)}</h1><p class="sub">${esc(subtitle)}</p>${body}<footer>Printed from Life Manager · ${esc(new Date().toLocaleString('en-IN'))}</footer></body></html>`);

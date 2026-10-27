@@ -202,6 +202,16 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
     if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
     document.execCommand(cmd, false, a);
   };
+  // 🖨️ the word with its details (meaning, example…) and the sheet as written (unsaved changes too)
+  const print = async () => {
+    const { printRich } = await import('@/lib/print');
+    const esc = (v: any) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+    const tr = [w.sa, w.hi].filter(Boolean).join(', ');
+    const rows = C.word.f.filter((f) => !['word', 'sa', 'hi', 'pos', 'lang', 'status'].includes(f.n) && f.t !== 'file' && !f.derive && String([].concat(w[f.n] ?? '').join(', ')).trim())
+      .map((f) => `<tr><th style="width:170px">${esc(f.l)}</th><td style="white-space:pre-line">${esc([].concat(w[f.n]).join(', '))}</td></tr>`).join('');
+    const sheet = ed.current ? cleanHtml(ed.current.innerHTML) : '';
+    printRich(`${w.word}${tr ? ` (${tr})` : ''}`, [w.pos, w.lang, w.status].filter(Boolean).join(' · '), `${rows ? `<table>${rows}</table>` : ''}${sheet ? `<h2>📄 Details</h2>${sheet}` : ''}`);
+  };
   const save = () => { if (ed.current) patch('word', w.id, { html: cleanHtml(ed.current.innerHTML), edited: new Date().toISOString() }); onClose(); };
   // 💬 typing @ starts a comment where the cursor is, stamped "@27 Oct 2026, 5:45 pm: " — the word "comment" is selected, so you just type over it
   const comment = () => {
@@ -249,6 +259,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
       </div>
       <div className="modal-act">
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = wordSheet(w, S.wordTemplate); readHeads(); } }}>↺ Start from template</button>
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={print}>🖨️ Print</button>
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onClose}>Cancel</button>
         <button type="button" className="btn" onClick={save}>Save</button>
       </div>
