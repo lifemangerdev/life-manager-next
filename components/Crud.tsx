@@ -1082,7 +1082,7 @@ const NOUNS: Record<string, string> = {
 // lists that open in the List view until another view is picked
 const LIST_FIRST = ['word', 'sch', 'schi', 'todo'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
-const GALLERY_FIRST = ['ven', 'bag', 'biz', 'bk', 'mv', 'dcm', 'mus', 'nm', 'plc', 'sw', 'crs', 'video'];
+const GALLERY_FIRST = ['ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'dcm', 'mus', 'nm', 'plc', 'sw', 'crs', 'video'];
 
 /* ---------- Sorting ---------- */
 
