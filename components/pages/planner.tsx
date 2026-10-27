@@ -53,6 +53,11 @@ export function Todo() {
   const setTview = (v: 'list' | 'cat' | 'mx') => { setTviewState(v); try { localStorage.setItem('lifemgr-todo-view', v); } catch {} };
   const todoApi = useRef<{ edit: (r: any) => void; add: (d?: Record<string, string>) => void } | null>(null);
   const tlink = useTodoSchLink();
+  // ticking a task's box completes it (status Completed); unticking puts it back to Not started
+  const tick = {
+    get: (r: any) => r.status === 'Completed',
+    set: (r: any, v: boolean) => patch('todo', r.id, { status: v ? 'Completed' : 'Not started', done: v, edited: new Date().toISOString() }),
+  };
   // redraw every minute so the ⌛ time left stays current
   const [, setTick] = useState(0);
   useEffect(() => { const i = setInterval(() => setTick((t) => t + 1), 60000); return () => clearInterval(i); }, []);
@@ -68,7 +73,7 @@ export function Todo() {
     return (
       <>
         {task.photo ? <AttImg att={task.photo} alt={task.text || ''} className="cph fit" /> : null}
-        <h4>{task.text || 'Untitled task'}</h4>
+        <h4><input type="checkbox" className="done-ck" style={{ width: 'auto', marginRight: 6, verticalAlign: 'middle' }} aria-label={`Completed: ${task.text || 'task'}`} title="Mark completed" checked={task.status === 'Completed'} onChange={(e) => tick.set(task, e.target.checked)} />{task.text || 'Untitled task'}</h4>
         {task.plc || task.from || task.to || task.why ? <div style={{ fontSize: 13 }}><TodoLine r={{ ...task, due: '' }} /></div> : null}
         <div className="mu" style={{ fontSize: 13 }}>
           {[task.cat, task.due ? `Due ${fmtDate(task.due)}` : '', +task.dur ? `⏱️ ${fmtMins(task.dur)}` : '', task.status || 'Not started'].filter(Boolean).join(' · ')}
@@ -91,6 +96,7 @@ export function Todo() {
         k="todo"
         photoInTitle
         line={todoLine}
+        doneTick={tick}
         onAdded={tlink.fromTodo}
         onEdited={(_, r) => tlink.fromTodo(r)}
         onDeleted={tlink.todoGone}
@@ -130,6 +136,7 @@ export function Todo() {
             reorderable
             photoInTitle
             line={todoLine}
+            doneTick={tick}
             onAdded={tlink.fromTodo}
             onEdited={(_, r) => tlink.fromTodo(r)}
             onDeleted={tlink.todoGone}
@@ -169,6 +176,7 @@ export function Todo() {
             reorderable
             photoInTitle
             line={todoLine}
+            doneTick={tick}
             onAdded={tlink.fromTodo}
             onEdited={(_, r) => tlink.fromTodo(r)}
             onDeleted={tlink.todoGone}
