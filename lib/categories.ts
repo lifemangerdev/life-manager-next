@@ -135,5 +135,8 @@ export function syncTwin(list: List, setKey: SetKey, side: 'prod' | 'fin', befor
   }
 }
 
+/** Whether a category has a twin in the other list (`side` is the list it's in). */
+export const hasTwin = (list: List, side: 'prod' | 'fin', name: string) => list(side === 'prod' ? FIN_CATS_KEY : PROD_CATS_KEY).some((c: any) => same(c.name, name));
+
 /** The productivity category with the same name as a finance one ("Work › Office supplies" → "Work"), or ''. */
 export const prodTwinOf = (list: List, finCat: string) => list(PROD_CATS_KEY).find((c: any) => same(c.name, topCat(finCat)))?.name || '';

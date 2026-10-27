@@ -1,5 +1,5 @@
 'use client';
-import { catCovers, catLabel, catTxn, FIN_CATS_KEY, prodTwinOf, renameFinUses, syncTwin, topCat } from '@/lib/categories';
+import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, syncTwin, topCat } from '@/lib/categories';
 import { useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { cm, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
@@ -869,11 +869,13 @@ export function Categories() {
         k={FIN_CATS_KEY}
         empty="No categories — add one above."
         editable
+        extra={[{ l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'fin', c.name) ? <span className="tag" title="Editing it here also edits it in Settings › Productivity categories">🔗 Linked with Settings › Productivity categories</span> : null) }]}
         confirmDelete="category"
         card={(c) => (
           <>
             <h4>{c.icon ? c.icon + ' ' : ''}{c.name}</h4>
             <div>{(c.subs || []).length ? c.subs.map((s: string) => <span key={s} className="tag">{s}</span>) : <span className="mu">No sub-categories</span>}</div>
+            {hasTwin(list, 'fin', c.name) ? <div><span className="tag" title="Editing it here also edits it in Settings › Productivity categories">🔗 Linked with Settings › Productivity categories</span></div> : null}
             <small className="mu">{used(c.name)} expense{used(c.name) === 1 ? '' : 's'}</small>
           </>
         )}
