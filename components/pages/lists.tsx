@@ -642,7 +642,15 @@ export function Places() {
   );
 }
 /** Lists › Bags: storage bags, where each is kept and what's inside (search finds a bag by an item in it). */
-export const Bags = () => <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" />;
+export function Bags() {
+  const { list } = useStore();
+  // the quantity of the budget items packed in the bags on screen (a blank Qty counts as 1)
+  const qtyIn = (rows: any[]) => rows.reduce((a: number, g: any) => a + [].concat(g.inside || []).reduce((n: number, key: string) => {
+    const b = list('bud').find((x: any) => `bud:${x.id}` === key);
+    return n + (b ? +b.qty || 1 : 0);
+  }, 0), 0);
+  return <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" fieldTotals={{ inside: (rows) => `${qtyIn(rows)} qty` }} />;
+}
 export const Ideas = () => <StatusList k="idea" label="Ideas" statuses={['New', 'Exploring', 'In progress', 'Done']} empty="No ideas yet — jot one down." />;
 
 export function Software() {
