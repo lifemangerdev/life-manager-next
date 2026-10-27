@@ -751,7 +751,7 @@ export function Budget() {
           <div style={{ fontSize: 13 }}>💻 {list('sw').find((x: any) => String(x.id) === String(b.sw)).name} subscription</div>
         ) : null}
         <div className="mu" style={{ fontSize: 13 }}>
-          {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.kind ? ` · ${b.kind}` : ''}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}
+          {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}{b.kind ? ` · ${b.kind}` : ''}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}
         </div>
         <YNToggle on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
         <div className="row"><b>{money(u.s)}</b><span className="mu">{+b.lim ? `of ${money(b.lim)} ${u.label}` : `${u.label} · no amount set`}</span></div>

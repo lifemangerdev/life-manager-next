@@ -242,7 +242,10 @@ export const C: Record<string, Collection> = {
   bud: {
     f: [
       f('name', 'Name', '🎯'), f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not a software subscription' }),
-      f('rec', 'Recurring', '🔁', 'select', { o: RECUR }), f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL),
+      f('rec', 'Recurring', '🔁', 'select', { o: RECUR }),
+      // a weekly budget: which days of the week (Mon … Sun)
+      f('days', 'Days', '📆', 'multi', { o: DAYS, opt: true, showWhen: ['rec', ['Weekly']] }),
+      f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL),
       // the part of life it's for: the same categories as tasks and habits (Settings)
       f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true }),
       WORK_SUB('area'),
