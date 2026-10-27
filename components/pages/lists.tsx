@@ -7,10 +7,11 @@ import { Card, Empty, InfoTip, Popup, Stat, Stats, Tabbed } from '../ui';
 import { addInList, AttImg, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
-import { catTxn, hasTwin, PROD_CATS_KEY, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
+import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
+import { budgetOf } from './finance';
 import { regionOfPlace } from '@/lib/geo';
 import { Ledger } from './people';
-import { crsLink, fmtDur, RUN_KEY, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
+import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
 import { cleanHtml, JournalTemplateEditor, TOOLBAR } from './planner';
 
 type Extra = { l: string; ic?: string; cell: (row: any) => ReactNode };
@@ -846,6 +847,19 @@ if (typeof window !== 'undefined') {
 
 export function LifeAreas() {
   const { S, list, setKey } = useStore();
+  // what's gone into each life area: time tracked under it, and money spent on it — expenses in its twin finance category
+  // (Work ↔ Work) or linked to a budget with it as Life area (each expense counted once)
+  const month = ym(today());
+  const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const timeIn = (c: any) => list('tt').filter((r: any) => same(r.cat, c.name));
+  const spentIn = (c: any) => {
+    const twin = list(FIN_CATS_KEY).find((f: any) => same(f.name, c.name) || same(String(f.name).replace(/s$/i, ''), String(c.name).replace(/s$/i, '')));
+    const buds = list('bud');
+    return list('exp').filter((e: any) => (twin && same(topCat(e.cat), twin.name)) || same(budgetOf(e, buds)?.area, c.name));
+  };
+  const pair = (all: number, mon: number, f: (n: number) => string) => (all ? <span><b>{f(mon)}</b> <span className="mu">this month · {f(all)} in all</span></span> : <span className="mu">—</span>);
+  const totalMins = (rs: any[]) => rs.reduce((a: number, r: any) => a + minsOf(r), 0);
+  const totalAmt = (rs: any[]) => rs.reduce((a: number, r: any) => a + (+r.amt || 0), 0);
   return (
     <>
       <Hint>
@@ -857,7 +871,10 @@ export function LifeAreas() {
         empty="No life areas — add one."
         editable
         reorderable
-        extra={[{ l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'prod', c.name) ? <span className="tag" title="Editing it here also edits it in Finance › Categories">🔗 Linked with Finance › Categories</span> : null) }]}
+        extra={[
+          { l: 'Time invested', ic: '⏱️', cell: (c) => { const rs = timeIn(c); return pair(totalMins(rs), totalMins(rs.filter((r: any) => String(r.date || '').startsWith(month))), fmtDur); } },
+          { l: 'Money spent', ic: '💰', cell: (c) => { const rs = spentIn(c); return pair(totalAmt(rs), totalAmt(rs.filter((r: any) => String(r.date || '').startsWith(month))), money); } },
+          { l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'prod', c.name) ? <span className="tag" title="Editing it here also edits it in Finance › Categories">🔗 Linked with Finance › Categories</span> : null) }]}
         confirmDelete="life area"
         onEdited={(before, after) => {
           const t = catTxn(list, setKey);
