@@ -1108,6 +1108,7 @@ export function Crud({
   extra,
   fieldTotals,
   lineDone,
+  line,
   exportable,
   nowLine,
   reorderable,
@@ -1168,6 +1169,7 @@ export function Crud({
   /** columns left out of the table view only (still in the form, filters, list and gallery) */
   tableHide?: string[];
   lineDone?: { get: (row: any) => boolean }; // rows struck through in the List view (default: ticked rows of lists with a done box)
+  line?: (row: any) => ReactNode; // the List view's line for a row, in place of its name and details (notes still follow)
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
 }) {
   const { add, del, patch, list } = useStore();
@@ -1649,12 +1651,12 @@ export function Crud({
                 <input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />
                 {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
                 <div className="line-body">
-                  <span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
+                  {line ? <span className="line-t">{line(r)}</span> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
                   {c.f
                     .filter((f) => f !== titleF && f.t !== 'file' && f.n !== 'notes' && !f.noShow && !hideCols?.includes(f.n) && !(f.t === 'checkbox' && !fieldVal(f, r)) && fieldVal(f, r) !== undefined && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
                     .map((f) => (
                       <span key={f.n} className="line-m" title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></>}</span>
-                    ))}
+                    ))}</>}
                   {r.notes ? <span className="line-n" style={{ whiteSpace: 'pre-line' }}>{r.notes}</span> : null}
                 </div>
                 <span className="ract">

@@ -1000,6 +1000,23 @@ const spanMins = (from?: string, to?: string) => {
 // "30 min (0.5 hr)", "90 min (1.5 hr)"
 const fmtSpan = (m: number) => (m ? `${m} min (${Math.round((m / 60) * 100) / 100} hr)` : '');
 // the Duration column on both schedule lists
+/** A schedule activity in the List view: "Do Gym from 6:00 am to 7:00 am in Home for 1h" (missing parts are left out). */
+function SchLine({ r }: { r: any }) {
+  const { list } = useStore();
+  const place = r.plc ? list('plc').find((p: any) => String(p.id) === String(r.plc))?.title : '';
+  const span = fmtSpan(spanMins(r.from, r.to));
+  return (
+    <>
+      Do <b>{r.title || 'Untitled'}</b>
+      {r.from ? <> from <b>{fmtTime(r.from)}</b></> : null}
+      {r.to ? <> to <b>{fmtTime(r.to)}</b></> : null}
+      {place ? <> in <b>{place}</b></> : null}
+      {span ? <> for <b>{span}</b></> : null}
+    </>
+  );
+}
+const schLine = (r: any) => <SchLine r={r} />;
+
 const DURATION_COL = [{
   l: 'Duration', ic: '⏱️', after: 'to', cell: (x: any) => fmtSpan(spanMins(x.from, x.to)) || null,
   // the heading shows the total of the activities listed (filters and tabs included)
@@ -1168,7 +1185,7 @@ export function ScheduleWeek() {
           <PrintBtn label="Print schedule" onClick={() => printSchedule(list, 'sch', 'Current schedule')} />
           {dv.tabs}
           {/* keyed by view so the add form starts on that view's repeat */}
-          <Crud key={dv.view} k="sch" freeze hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { link.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { link.fromSch(r); schToAlbum(r); }} onDeleted={link.schGone} />
+          <Crud key={dv.view} k="sch" line={schLine} freeze hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { link.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { link.fromSch(r); schToAlbum(r); }} onDeleted={link.schGone} />
         </>
       }
     />
@@ -1298,6 +1315,7 @@ export function ScheduleIdeal() {
           <Crud
             key={dv.view}
             k="schi"
+            line={schLine}
             freeze
             hideCols={dv.hideCols}
             nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined}
