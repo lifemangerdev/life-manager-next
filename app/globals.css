@@ -406,3 +406,5 @@ table.cloth th[scope=row],table.cloth td{vertical-align:middle}.outfit.big .outf
 .bgrm{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.bgrm .fclear{font-size:12px;padding:4px 10px}.bgrm small{font-size:12px}
 /* a cut-out (transparent PNG) shows on a light checkerboard */
 .lbp img{background:repeating-conic-gradient(var(--bd) 0 25%,transparent 0 50%) 0 0/16px 16px}
+/* the app never scrolls sideways as a whole: wide things (tables, boards) scroll inside their own boxes */
+body{overflow-x:clip}
