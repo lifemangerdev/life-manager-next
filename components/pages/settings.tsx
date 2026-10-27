@@ -2,6 +2,7 @@
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
 import { COUNTRY_CODES, CURRENCIES, Field, FONTS, LANGUAGES, THEMES } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
+import { phoneEmail, supabase } from '@/lib/supabase';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
 import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
@@ -431,6 +432,51 @@ function Backups({ onNote }: { onNote: (s: string) => void }) {
 
 /* ---------- Settings ---------- */
 
+/** 🔑 Change password: your current one (to make sure it's you), then the new one twice. */
+function ChangePassword() {
+  const { loginPhone } = useStore();
+  const [open, setOpen] = useState(false);
+  const [msg, setMsg] = useState<{ ok?: boolean; t: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const cur = String(fd.get('cur') || ''), nw = String(fd.get('nw') || ''), again = String(fd.get('again') || '');
+    if (nw.length < 6) return setMsg({ t: 'The new password needs at least 6 characters.' });
+    if (nw !== again) return setMsg({ t: 'The two new passwords don’t match.' });
+    if (nw === cur) return setMsg({ t: 'The new password is the same as the current one.' });
+    setBusy(true); setMsg(null);
+    try {
+      const chk = await supabase.auth.signInWithPassword({ email: phoneEmail(loginPhone), password: cur });
+      if (chk.error) { setMsg({ t: 'Your current password isn’t right.' }); return; }
+      const { error } = await supabase.auth.updateUser({ password: nw });
+      if (error) { setMsg({ t: `Couldn’t change it: ${error.message}` }); return; }
+      (e.target as HTMLFormElement).reset();
+      setMsg({ ok: true, t: 'Password changed ✓ Use the new one next time you log in, on every device.' });
+    } catch {
+      setMsg({ t: 'Couldn’t reach the server. Check your internet connection and try again.' });
+    } finally { setBusy(false); }
+  };
+  if (!loginPhone) return null;
+  return (
+    <div style={{ marginTop: 14 }}>
+      {!open ? <button type="button" className="fclear" onClick={() => { setOpen(true); setMsg(null); }}>🔑 Change password</button> : (
+        <form onSubmit={submit} style={{ display: 'grid', gap: 8, maxWidth: 360 }}>
+          <b>🔑 Change password</b>
+          <label>Current password<PasswordInput name="cur" autoComplete="current-password" required /></label>
+          <label>New password<PasswordInput name="nw" autoComplete="new-password" required minLength={6} /></label>
+          <label>New password again<PasswordInput name="again" autoComplete="new-password" required minLength={6} /></label>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button className="btn" disabled={busy}>{busy ? 'Changing…' : 'Change password'}</button>
+            <button type="button" className="fclear" onClick={() => { setOpen(false); setMsg(null); }}>Cancel</button>
+          </div>
+        </form>
+      )}
+      {msg ? <p role="status" style={{ margin: '8px 0 0', fontSize: 13, color: msg.ok ? 'var(--ac)' : 'var(--rd)' }}>{msg.t}</p> : null}
+    </div>
+  );
+}
+
 export function Settings() {
   const { S, setKey, replaceAll, logout } = useStore();
   const canInstall = useInstall().show;
@@ -481,6 +527,7 @@ export function Settings() {
             setNote('Could not log out. Check your internet connection and try again.');
           });
         }}>Log out</button>
+        <ChangePassword />
       </Card>
       <Card title="Appearance">
         <form onSubmit={saveLook}>
