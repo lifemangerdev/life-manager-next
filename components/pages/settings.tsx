@@ -7,7 +7,7 @@ import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
 import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
-import { PROD_CATS_KEY } from '@/lib/categories';
+import { catTxn, PROD_CATS_KEY, renameProdUses, syncTwin } from '@/lib/categories';
 import { applyBackup, BAK_FREQS, BAK_KEEP, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, takeBackup } from '@/lib/backup';
 import { WeatherLocation } from '../Weather';
 import { APP_LANGS } from '@/lib/i18n';
@@ -516,7 +516,7 @@ export function Settings() {
       </Card>
       <Card title="🏷️ Productivity categories">
         <p className="mu" style={{ marginTop: 0 }}>
-          Used by Todo, Habits, Schedule and Time Tracker. Add your own; renaming one also updates everything already filed under it.
+          Used by Todo, Habits, Schedule, Time Tracker, Quotes and budgets’ Life area. Add your own; renaming one also updates everything already filed under it. One that’s also a finance category (e.g. Work) stays the same in both.
         </p>
         <Crud
           k={PROD_CATS_KEY}
@@ -524,10 +524,10 @@ export function Settings() {
           editable
           confirmDelete="category"
           onEdited={(before, after) => {
-            if (before.name === after.name) return;
-            const fix = (k: string) => setKey(k, (S[k] || []).map((r: any) => (r.cat === before.name ? { ...r, cat: after.name } : r)));
-            ['todo', 'hab', 'sch', 'schi', 'tt'].forEach(fix);
-            if (S.ttRun?.cat === before.name) setKey('ttRun', { ...S.ttRun, cat: after.name });
+            const t = catTxn((k: string) => S[k] || [], setKey);
+            if (before.name !== after.name) renameProdUses(t.list, t.setKey, before.name, after.name, S.ttRun);
+            // the same category in Finance › Categories (e.g. Work) follows
+            syncTwin(t.list, t.setKey, 'prod', before, after, S.ttRun);
           }}
         />
       </Card>

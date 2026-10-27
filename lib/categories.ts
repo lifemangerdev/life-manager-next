@@ -94,3 +94,46 @@ export const prodLabel = (cats: { name: string; icon?: string }[], value: string
   const icon = prodIcon(cats, value);
   return icon && value ? `${icon} ${value}` : value;
 };
+
+/* ---------- Categories in both lists (e.g. Work, Physical Fitness, Spirituality, Entertainment) ----------
+ * A name in both the productivity and the finance list is one category: editing it on either side (its name or icon)
+ * changes its twin too, and everything filed under either is renamed with it.
+ */
+type List = (k: string) => any[];
+type SetKey = (k: string, v: any) => void;
+const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+/** A list / setKey pair that reads back its own writes, so several renames of one list (e.g. a budget's category and
+ * its life area) build on each other instead of the last one undoing the others. */
+export function catTxn(list: List, setKey: SetKey): { list: List; setKey: SetKey } {
+  const cur: Record<string, any> = {};
+  return { list: (k) => cur[k] ?? list(k), setKey: (k, v) => { cur[k] = v; setKey(k, v); } };
+}
+
+/** Rename a productivity category in everything filed under it (tasks, habits, schedules, time, quotes, budgets' life area). */
+export function renameProdUses(list: List, setKey: SetKey, from: string, to: string, run?: any) {
+  const fix = (k: string, field = 'cat') => setKey(k, list(k).map((r: any) => (r[field] === from ? { ...r, [field]: to } : r)));
+  ['todo', 'hab', 'sch', 'schi', 'tt', 'qt'].forEach((k) => fix(k));
+  fix('bud', 'area');
+  if (run?.cat === from) setKey('ttRun', { ...run, cat: to });
+}
+
+/** Rename a finance category in everything filed under it (expenses, budgets, vendors, shopping). */
+export function renameFinUses(list: List, setKey: SetKey, from: string, to: string) {
+  const fix = (k: string, field: string) => setKey(k, list(k).map((r: any) => (r[field] ? { ...r, [field]: renameCat(r[field], from, to) } : r)));
+  fix('exp', 'cat'); fix('bud', 'cat'); fix('ven', 'vcat'); fix('shop', 'cat');
+}
+
+/** After a category was edited in one list (`side`), give its twin in the other list the same name and icon. */
+export function syncTwin(list: List, setKey: SetKey, side: 'prod' | 'fin', before: any, after: any, run?: any) {
+  const otherKey = side === 'prod' ? FIN_CATS_KEY : PROD_CATS_KEY;
+  const twin = list(otherKey).find((c: any) => same(c.name, before.name));
+  if (!twin || (twin.name === after.name && (twin.icon || '') === (after.icon || ''))) return;
+  setKey(otherKey, list(otherKey).map((c: any) => (c === twin ? { ...c, name: after.name, icon: after.icon ?? c.icon } : c)));
+  if (twin.name !== after.name) {
+    if (side === 'prod') renameFinUses(list, setKey, twin.name, after.name);
+    else renameProdUses(list, setKey, twin.name, after.name, run);
+  }
+}
+
+/** The productivity category with the same name as a finance one ("Work › Office supplies" → "Work"), or ''. */
+export const prodTwinOf = (list: List, finCat: string) => list(PROD_CATS_KEY).find((c: any) => same(c.name, topCat(finCat)))?.name || '';

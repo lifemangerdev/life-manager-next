@@ -1,5 +1,5 @@
 'use client';
-import { catCovers, catLabel, FIN_CATS_KEY, renameCat, topCat } from '@/lib/categories';
+import { catCovers, catLabel, catTxn, FIN_CATS_KEY, prodTwinOf, renameFinUses, syncTwin, topCat } from '@/lib/categories';
 import { useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { cm, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
@@ -808,8 +808,14 @@ export function Budget() {
         { l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' },
       ]}
       onChange={(form, name) => {
-        if (name !== 'sw') return;
         const el = form.elements as any;
+        // a category that's also a life area (e.g. Work) fills in the Life area, when it's still empty
+        if (name === 'cat') {
+          const twin = prodTwinOf(list, el.cat.value);
+          if (twin && el.area && !el.area.value) { el.area.value = twin; el.area.dispatchEvent(new Event('change', { bubbles: true })); }
+          return;
+        }
+        if (name !== 'sw') return;
         const sw = list('sw').find((x: any) => String(x.id) === el.sw.value);
         if (!sw) return;
         // a blank name takes the software's
@@ -851,13 +857,13 @@ export function Budget() {
 
 /** The shared category list used by Expenses, Budgets and Vendors. */
 export function Categories() {
-  const { list, setKey } = useStore();
+  const { S, list, setKey } = useStore();
   const used = (name: string) => list('exp').filter((r: any) => topCat(r.cat) === name).length;
   return (
     <>
       <Hint>
         These categories are used everywhere money is tagged: Expenses, Budgets and Vendors. Renaming a category also updates everything
-        already filed under it.
+        already filed under it. One that’s also a productivity category (e.g. Work) stays the same in both.
       </Hint>
       <Crud
         k={FIN_CATS_KEY}
@@ -872,13 +878,10 @@ export function Categories() {
           </>
         )}
         onEdited={(before, after) => {
-          if (before.name === after.name) return;
-          const fix = (k: string, field: string) =>
-            setKey(k, list(k).map((r: any) => (r[field] ? { ...r, [field]: renameCat(r[field], before.name, after.name) } : r)));
-          fix('exp', 'cat');
-          fix('bud', 'cat');
-          fix('ven', 'vcat');
-          fix('shop', 'cat');
+          const t = catTxn(list, setKey);
+          if (before.name !== after.name) renameFinUses(t.list, t.setKey, before.name, after.name);
+          // the same category in Settings › Productivity categories (e.g. Work) follows
+          syncTwin(t.list, t.setKey, 'fin', before, after, S.ttRun);
         }}
       />
     </>
