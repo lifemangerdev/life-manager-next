@@ -297,8 +297,8 @@ export function Words() {
         </Card>
       ) : (
         <StatusList
-          k="word" label="Words" statuses={['Learning', 'Mastered']} empty="No words yet — add a new word you came across."
-          tabs={[['Learning', '🧠 Learning'], ['Mastered', '✅ Mastered']]} sortFields={['pos']}
+          k="word" label="Words" statuses={['Not started', 'Learning', 'Mastered']} empty="No words yet — add a new word you came across."
+          tabs={[['Not started', '⏸️ Not started'], ['Learning', '🧠 Learning'], ['Mastered', '✅ Mastered']]} sortFields={['pos']}
           extra={[{ l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> }]}
           onOpen={setOpen}
           afterSave={fillTr}
