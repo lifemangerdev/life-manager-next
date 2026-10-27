@@ -1285,6 +1285,7 @@ export function Crud({
   line,
   ownView,
   doneTick,
+  titleSuffix,
   exportable,
   nowLine,
   reorderable,
@@ -1348,6 +1349,8 @@ export function Crud({
   line?: (row: any) => ReactNode; // the List view's line for a row, in place of its name and details (its checklist and notes still follow)
   /** a 4th view of the list's own (e.g. Quotes' quote cards), next to Table / Gallery / List; `first` opens it by default */
   /** a "completed" tick of the list's own (e.g. a task's status), in place of the List view's select box and as the table's first column */
+  /** shown right after a row's name (List, Table, Gallery), e.g. a word's Sanskrit and Hindi */
+  titleSuffix?: (row: any) => ReactNode;
   doneTick?: { get: (row: any) => boolean; set: (row: any, done: boolean) => void };
   ownView?: { label: string; ic: string; first?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void }) => ReactNode };
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
@@ -1555,7 +1558,7 @@ export function Crud({
             onChange={(e) => patch(k, r.id, { done: e.target.checked, ...(beforeToggle?.(r, e.target.checked) || {}) })}
           />
         ) : null}
-        {titleF?.ic ? titleF.ic + ' ' : ''}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}
+        {titleF?.ic ? titleF.ic + ' ' : ''}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}
       </h4>
       <dl className="kv">
         {showF
@@ -1853,7 +1856,7 @@ export function Crud({
                   : <input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />}
                 {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : photoF.bare ? null : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
                 <div className="line-body">
-                  {line ? <><span className="line-t">{line(r)}</span>{c.f.filter((f) => f.t === 'checklist' && !hideCols?.includes(f.n) && checkItems(r[f.n]).length).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
+                  {line ? <><span className="line-t">{line(r)}</span>{c.f.filter((f) => f.t === 'checklist' && !hideCols?.includes(f.n) && checkItems(r[f.n]).length).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
                   {showF
                     .filter((f) => f !== titleF && f.t !== 'file' && f.n !== 'notes' && !f.noShow && !hideCols?.includes(f.n) && !(f.t === 'checkbox' && !fieldVal(f, r)) && fieldVal(f, r) !== undefined && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
                     .map((f) => (
@@ -1933,6 +1936,7 @@ export function Crud({
                           // the photo sits to the left of the name instead of in its own column
                           <span className="withpic">{r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo tpic" /> : photoF.bare ? null : <span className="logo-ic tpic">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>}<Cell f={f} r={r} /></span>
                         ) : <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} />}
+                        {fi === 0 ? titleSuffix?.(r) : null}
                       </span>
                     </td>
                   )).flatMap((td) => {

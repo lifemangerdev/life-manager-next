@@ -34,7 +34,7 @@ export function useNotMet() {
   };
 }
 
-function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields }: { k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[] }) {
+function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix }: { k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -69,10 +69,11 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
         onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined}
         onOpen={onOpen}
         sortFields={sortFields}
+        titleSuffix={titleSuffix}
       />
     </>
   ) : (
-    <Crud k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} />
+    <Crud k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} />
   );
   return (
     <Tabbed
@@ -218,7 +219,19 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
 export function Words() {
   const [tab, setTab] = useState<'w' | 'tpl'>('w');
   const [open, setOpen] = useState<any>(null);
-  const { list } = useStore();
+  const { list, patch } = useStore();
+  // after saving: an empty Sanskrit / Hindi is filled in (and redone when the word changes, unless you typed it yourself)
+  const fillTr = async (r: any, before?: any) => {
+    const changed = !!before && before.word !== r.word;
+    const need = (k: 'sa' | 'hi') => !String(r[k] || '').trim() || (changed && r[k] === before?.[k] && (r.trAuto || []).includes(k));
+    const todo = (['sa', 'hi'] as const).filter(need);
+    if (!todo.length || !String(r.word || '').trim()) return;
+    const { translate } = await import('@/lib/translate');
+    const got: Record<string, string> = {};
+    for (const k of todo) { const v = await translate(r.word, k); if (v) got[k] = v; }
+    if (Object.keys(got).length) patch('word', r.id, { ...got, trAuto: [...new Set([...(r.trAuto || []), ...Object.keys(got)])] });
+  };
+  const trOf = (r: any) => [r.sa, r.hi].map((x) => String(x || '').trim()).filter(Boolean);
   return (
     <>
       <div className="sub">
@@ -236,6 +249,8 @@ export function Words() {
           tabs={[['Learning', '🧠 Learning'], ['Mastered', '✅ Mastered']]} sortFields={['pos']}
           extra={[{ l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> }]}
           onOpen={setOpen}
+          afterSave={fillTr}
+          titleSuffix={(r) => (trOf(r).length ? <span className="mu" style={{ fontWeight: 400 }}> ({trOf(r).join(', ')})</span> : null)}
         />
       )}
       {open ? <WordSheet w={list('word').find((x: any) => x.id === open.id) || open} onClose={() => setOpen(null)} /> : null}
