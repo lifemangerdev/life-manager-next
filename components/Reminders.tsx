@@ -218,13 +218,7 @@ export function Reminders() {
     return stopRing;
   }, [ringing]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // sound can't play until the page is clicked once after it loads: say so (only when reminders or a timer alarm could ring)
-  const mayRing = on || !!(S[RUN_KEY] && +S[RUN_KEY].plan > 0);
-  if (!pops.length) return !armed && mayRing ? (
-    <button type="button" className="rmd-arm" onClick={() => { const a = audio(); a?.resume().then(() => setArmed(a.state === 'running')).catch(() => {}); }} title="Browsers only play sound after you click the page once">
-      🔇 Click to turn on alarm sounds
-    </button>
-  ) : null;
+  if (!pops.length) return null;
   const close = (key: string) => setPops((cur) => cur.filter((x) => x.key !== key));
   // time's up: stop (and save) it, stop it and start another, or give it more time
   const run = S[RUN_KEY];
