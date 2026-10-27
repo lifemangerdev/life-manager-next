@@ -355,7 +355,8 @@ export function TimeTracker() {
             confirmDelete="time entry"
             fieldTotals={{ mins: (rows) => fmtDur(totalMins(rows)) }}
             extra={[{
-              l: 'Track again', ic: '▶️',
+              // right after the task's name
+              l: 'Track again', ic: '▶️', after: 'task',
               cell: (r) => same(r)
                 ? <span className="mu" style={{ fontSize: 12 }}>⏺ Running</span>
                 : <button type="button" className="ttplay" title={run ? `Stop “${run.task}” and start “${r.task}”` : `Start the timer on “${r.task}”`} onClick={() => resume(r)}>▶</button>,
