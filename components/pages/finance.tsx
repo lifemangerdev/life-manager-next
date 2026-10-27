@@ -3,6 +3,7 @@ import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameF
 import { useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { MONTH_NAMES } from '@/lib/config';
+import { habBudgetPatch } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { AttImg, chipValues, Crud, Hint, setChipValues, setFieldValue } from '../Crud';
@@ -768,6 +769,12 @@ export function Budget() {
   };
   // the bags this budget item is packed in (a bag's What's inside links "bud:<id>")
   const inBags = (b: any) => list('bag').filter((g: any) => [].concat(g.inside || []).includes(`bud:${b.id}` as never));
+  // a budget linked to a habit repeats like it (its days, and Qty = times per period)
+  const habSync = (r: any) => {
+    const h = r.hab ? list('hab').find((x: any) => String(x.id) === String(r.hab)) : null;
+    const ch = habBudgetPatch(r, h);
+    if (ch) patch('bud', r.id, ch);
+  };
   // a merchant's logo, from Vendors
   const venLogo = (m: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === String(m).trim().toLowerCase())?.logo;
   const card = (b: any) => {
@@ -870,8 +877,8 @@ export function Budget() {
         // a blank name takes the software's
         if (!el.name.value.trim()) el.name.value = sw.name;
       }}
-      onAdded={(r) => { syncStock(r); addVendors([r]); }}
-      onEdited={(_, r) => { syncStock(r); addVendors([r]); }}
+      onAdded={(r) => { syncStock(r); addVendors([r]); habSync(r); }}
+      onEdited={(_, r) => { syncStock(r); addVendors([r]); habSync(r); }}
     />
     </>
     );

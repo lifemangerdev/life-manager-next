@@ -243,6 +243,8 @@ export const C: Record<string, Collection> = {
   bud: {
     f: [
       f('name', 'Name', '🎯'), f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not a software subscription' }),
+      // a habit it pays for (e.g. Beard trimming, ₹50 each time): it repeats like the habit, Qty = times per period
+      f('hab', 'Habit', '🎯', 'ref', { ref: 'hab', rl: (r) => r.name, rimg: 'photo', none: '— Not a habit', opt: true, filter: true }),
       f('rec', 'Recurring', '🔁', 'select', { o: RECUR }),
       // a weekly budget: which days of the week (Mon … Sun)
       f('days', 'Days', '📆', 'multi', { o: DAYS, opt: true, showWhen: ['rec', ['Weekly']] }),

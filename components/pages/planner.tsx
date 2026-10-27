@@ -6,9 +6,10 @@ import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
 import { COVERS_KEY, coverToAlbum } from '../PageCover';
 import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
-import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins } from '@/lib/util';
+import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins } from '@/lib/util';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection } from '../ui';
 import { AttImg, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
+import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
 
@@ -560,6 +561,8 @@ export const isNoHabit = (h: any) => /^\s*no\b/i.test(String(h?.name || ''));
 export function Habits() {
   const { S, list, patch, add, setKey } = useStore();
   const link = useSchHabLink();
+  // budgets that pay for a habit (Budget › 🎯 Habit) follow its repeat and days
+  const budgetsFollow = (h: any) => list('bud').filter((b: any) => String(b.hab) === String(h.id)).forEach((b: any) => { const ch = habBudgetPatch(b, h); if (ch) patch('bud', b.id, ch); });
   const nav = useContext(NavCtx);
   // ▶ starts the Time Tracker on a habit, like a Todo task's (time entries link to it as "hab:<id>")
   const timing = (h: any) => String(S[RUN_KEY]?.todoId || '') === habLink(h);
@@ -669,6 +672,7 @@ export function Habits() {
       <span className="withpic" style={hDepth.get(h.id) ? { paddingLeft: hDepth.get(h.id)! * 22 } : undefined}>{hDepth.get(h.id) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{h.photo ? <AttImg att={h.photo} alt="" className="logo" /> : null}{h.icon ? h.icon + ' ' : ''}{h.name}</span>
       {h.cat ? <span className="tag" style={{ marginLeft: 6 }}>{prodLabel(list(PROD_CATS_KEY), h.cat)}</span> : null}
       {h.deleg ? <span className="tag" style={{ marginLeft: 6 }} title="Delegated to">🤝 {delegName(list, h.deleg) || '—'}</span> : null}
+      {list('bud').filter((b: any) => String(b.hab) === String(h.id)).map((b: any) => <span key={b.id} className="tag" style={{ marginLeft: 6 }} title={`Budget: ${b.name}`}>💰 {+b.ideal ? `${money(b.ideal)} each time` : b.name}</span>)}
       <span className="mu" style={{ fontSize: 11, marginLeft: 6 }}>{h.rec || 'Daily'}{h.from ? ` · ${timeOfDay(h.from)} · ${fmtTime(h.from)}${h.to ? ' ~ ' + fmtTime(h.to) : ''}` : ''}{h.isSch ? ' · 🗓️ in schedule' : ''}</span>
     </>
   );
@@ -826,7 +830,7 @@ export function Habits() {
             confirmDelete="habit"
             defaults={{ rec: 'Daily' }}
             onAdded={(r) => { link.fromHab(r); habToAlbum(r); }}
-            onEdited={(_, r) => { link.fromHab(r); habToAlbum(r); }}
+            onEdited={(_, r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); }}
             onDeleted={link.habGone}
             parentField="parent"
             childLabel="sub-habit"
