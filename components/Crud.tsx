@@ -113,7 +113,7 @@ function UnsureInput({ f, t, def, startUnsure }: { f: Field; t: string; def: str
   );
 }
 
-/** Tick-boxes for a 'multi' field (e.g. days of the week), with "Select all" in front. */
+/** Tick-boxes for a 'multi' field (e.g. days of the week), with "Select all" in front — unless it has its own "all" choice (`any`, e.g. a budget's All seasons). */
 function MultiCheck({ f, initial }: { f: Field; initial: string[] }) {
   // weekday pickers list the days from the week's first day (Settings)
   const opts = f.o === DAYS ? weekDays() : (f.o as string[]);
@@ -121,9 +121,11 @@ function MultiCheck({ f, initial }: { f: Field; initial: string[] }) {
   const all = sel.length === opts.length, some = sel.length > 0 && !all;
   return (
     <div className="ms">
-      <label className="msall">
-        <input type="checkbox" checked={all} ref={(el) => { if (el) el.indeterminate = some; }} onChange={() => setSel(all ? [] : opts)} /> Select all
-      </label>
+      {f.any ? null : (
+        <label className="msall">
+          <input type="checkbox" checked={all} ref={(el) => { if (el) el.indeterminate = some; }} onChange={() => setSel(all ? [] : opts)} /> Select all
+        </label>
+      )}
       {opts.map((o) => (
         <label key={o}>
           <input type="checkbox" name={f.n} value={o} checked={sel.includes(o)} onChange={(e) => setSel(e.target.checked ? opts.filter((x) => x === o || sel.includes(x)) : sel.filter((x) => x !== o))} /> {o}
