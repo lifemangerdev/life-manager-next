@@ -1029,6 +1029,9 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   return <>{v ?? ''}</>;
 }
 
+// lists whose rows get a picture found by name when saved without one (not people or documents)
+const AUTO_PIC = ['bud', 'todo', 'hab', 'sch', 'schi', 'bag', 'plc', 'sw', 'ven', 'biz', 'crs', 'bk', 'mv', 'dcm', 'mus', 'video', 'sav'];
+
 // what one row is called, for "+ Add …" and the delete confirmation on lists that don't pass `confirmDelete`
 const NOUNS: Record<string, string> = {
   frl: 'client', ht: 'height', wt: 'weight', inc: 'income', debt: 'debt', inv: 'investment', meal: 'meal', wp: 'workout', wl: 'workout', chk: 'checkup', wk: 'job',
@@ -1366,6 +1369,17 @@ export function Crud({
   // the field that names a row in titles and confirmations; never a masked one (card / ID numbers must stay hidden)
   const nameF = (c.name && c.f.find((f) => f.n === c.name)) || c.f.find((f) => (!f.t || f.t === 'text' || f.t === 'combo') && !f.mask && f.n !== 'notes') || c.f.find((f) => f.t === 'select');
   const nameOf = (r: any) => (nameF ? r[nameF.n] : undefined);
+  // saved without a photo: a picture is looked up by its name (Wikipedia, then Openverse) and linked in, in the background
+  const autoPic = (r: any) => {
+    const pf = c.f.find((f) => f.t === 'file' && f.img);
+    const name = String(nameOf(r) || '').trim();
+    if (!AUTO_PIC.includes(k) || !pf || r[pf.n] || !name) return;
+    // the category's last part (e.g. "Personal care › Grooming" → Grooming) narrows a photo search
+    const hint = String(r.cat || r.vcat || r.ptype || r.btype || '').split('›').pop()!.trim();
+    import('@/lib/autoimage').then(({ findImage }) => findImage(name, hint)).then((url) => {
+      if (url) patch(k, r.id, { [pf.n]: { id: `${k}-${r.id}-${pf.n}`, name: `${name} (auto)`, type: 'link', url, auto: true } });
+    }).catch(() => {});
+  };
   const quoted = (r: any) => (nameOf(r) ? `“${nameOf(r)}”` : `this ${noun}`);
   // extra columns that go right after a field (`after`), or at the end (undefined); one whose field is hidden goes at the end
   const shownCols = new Set(c.f.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n)).map((f) => f.n));
@@ -1680,12 +1694,14 @@ export function Crud({
       const after = { ...edit, ...row, edited: new Date().toISOString() };
       patch(k, edit.id, after);
       onEdited?.(edit, after);
+      autoPic(after);
       closeEdit();
       return;
     }
     row.created = new Date().toISOString();
     add(k, row);
     onAdded?.(row);
+    autoPic(row);
     form.reset();
     setFormN(formN + 1);
     setAdding(false);
