@@ -9,7 +9,7 @@ import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins } from '@/lib/util';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection } from '../ui';
 import { AttImg, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
-import { fmtDur, habLink, RUN_KEY, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
+import { fmtDur, habLink, RUN_KEY, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
 
 const PrintBtn = ({ onClick, label }: { onClick: () => void; label: string }) => (
@@ -1000,6 +1000,19 @@ const spanMins = (from?: string, to?: string) => {
 // "30 min (0.5 hr)", "90 min (1.5 hr)"
 const fmtSpan = (m: number) => (m ? `${m} min (${Math.round((m / 60) * 100) / 100} hr)` : '');
 // the Duration column on both schedule lists
+/** ▶ starts the Time Tracker on a schedule activity (on its habit, when it's also one), or ⏺ while it's running. */
+function SchPlay({ r }: { r: any }) {
+  const { S, list, add, setKey } = useStore();
+  const nav = useContext(NavCtx);
+  const run = S[RUN_KEY];
+  const hab = list('hab').find((h: any) => h.sch != null && String(h.sch) === String(r.id));
+  const task = String(r.title || '').trim() || 'Untitled', cat = r.cat || 'Other';
+  const on = run && (hab ? String(run.todoId || '') === habLink(hab) : !run.todoId && run.task === task && run.cat === cat);
+  if (on) return <span className="mu" style={{ fontSize: 12 }} title="The timer is running on this activity">⏺ Running</span>;
+  const start = () => { if (hab) startTimerForHabit(hab, run, add, setKey); else startTimerFor(task, cat, '', run, add, setKey); nav('timer', 'x'); };
+  return <button type="button" className="ttplay" title={`Start the timer on “${task}”`} aria-label={`Start the timer on ${task}`} onClick={start}>▶</button>;
+}
+
 /** A schedule activity in the List view: "Do Gym from 6:00 am to 7:00 am in Home for 1h" (missing parts are left out). */
 function SchLine({ r }: { r: any }) {
   const { list } = useStore();
@@ -1012,6 +1025,7 @@ function SchLine({ r }: { r: any }) {
       {r.to ? <> to <b>{fmtTime(r.to)}</b></> : null}
       {place ? <> in <b>{place}</b></> : null}
       {span ? <> for <b>{span}</b></> : null}
+      {' '}<SchPlay r={r} />
     </>
   );
 }
@@ -1021,7 +1035,7 @@ const DURATION_COL = [{
   l: 'Duration', ic: '⏱️', after: 'to', cell: (x: any) => fmtSpan(spanMins(x.from, x.to)) || null,
   // the heading shows the total of the activities listed (filters and tabs included)
   total: (rows: any[]) => { const m = rows.reduce((a, x) => a + spanMins(x.from, x.to), 0); return m ? `Total ${fmtSpan(m)}` : null; },
-}];
+}, { l: 'Timer', ic: '▶️', after: 'title', cell: (x: any) => <SchPlay r={x} /> }];
 
 /** Hours a week an activity takes: its length × how often it repeats. */
 const weeklyHours = (x: any) => (spanMins(x.from, x.to) / 60) * perWeek(x);

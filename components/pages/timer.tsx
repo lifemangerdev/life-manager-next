@@ -46,6 +46,12 @@ export function startTimerForHabit(h: any, run: any, add: (k: string, row: any) 
   setKey(RUN_KEY, { task: String(h.name || '').trim() || 'Untitled', todoId: habLink(h), cat: h.cat || 'Other', work: '', start: new Date().toISOString() });
 }
 
+/** Start the timer on any activity (e.g. a schedule's), optionally linked (`todoId`); a running timer is stopped and saved first. */
+export function startTimerFor(task: string, cat: string, todoId: string, run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
+  if (run) add('tt', entryFor(run));
+  setKey(RUN_KEY, { task: String(task || '').trim() || 'Untitled', todoId, cat: cat || 'Other', work: '', start: new Date().toISOString() });
+}
+
 /** A course's value in a timer's / entry's link (`todoId`), like a habit's. */
 export const crsLink = (c: any) => `crs:${c.id}`;
 
