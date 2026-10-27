@@ -240,10 +240,10 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
       {/* full page: the index sits in a column beside the sheet (and stays in view); in the pop-up it's above it */}
       <div className={'wsheet-body' + (heads.length ? ' has-idx' : '')}>
         {heads.length ? (
-          <nav className="wsheet-idx" aria-label="Index">
+          <div className="wsheet-idx" role="navigation" aria-label="Index">
             <b>📑 Index</b>
             <ol>{heads.map((h, i) => <li key={i} style={{ marginLeft: (h.lvl - Math.min(...heads.map((x) => x.lvl))) * 14 }}><button type="button" className="lk" onClick={() => jump(i)}>{h.text}</button></li>)}</ol>
-          </nav>
+          </div>
         ) : null}
         <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write about this word…" onInput={readHeads} />
       </div>
