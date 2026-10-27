@@ -7,7 +7,7 @@ import { Card, Empty, InfoTip, Popup, Stat, Stats, Tabbed } from '../ui';
 import { addInList, AttImg, Crud, findingIn, fmtStamp, Hint, setFieldValue } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
-import { topCat } from '@/lib/categories';
+import { PROD_CATS_KEY, prodLabel, topCat } from '@/lib/categories';
 import { regionOfPlace } from '@/lib/geo';
 import { Ledger } from './people';
 import { crsLink, fmtDur, RUN_KEY, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
@@ -644,6 +644,7 @@ export function Places() {
 }
 /** Lists › Quotes: quotes you like; a new name under "Said by" is added to Not Met people. */
 export function Quotes() {
+  const { list } = useStore();
   const toPerson = useNotMet()('Author', 'author');
   // ❝ the Quote view: each quote set in large type between curly quotes, signed "~ name"
   const quoteView = {
@@ -661,7 +662,7 @@ export function Quotes() {
             </figcaption>
             <div className="qv-foot">
               {q.fav ? <span title="Favourite">⭐</span> : null}
-              {q.theme ? <span className="tag">{q.theme}</span> : null}
+              {q.cat ? <span className="tag">{prodLabel(list(PROD_CATS_KEY), q.cat)}</span> : null}
               <span className="ract">
                 <button type="button" className="x" title="Edit" onClick={() => act.edit(q)}>✏️</button>
                 <button type="button" className="x" title="Delete" onClick={() => act.remove(q)}>✕</button>
