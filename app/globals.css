@@ -380,3 +380,5 @@ table.cloth th[scope=row],table.cloth td{vertical-align:middle}.outfit.big .outf
 .tmx-grid .tcat{min-height:170px;border-top:4px solid var(--bd)}.mx-do{border-top-color:#d9480f!important}.mx-plan{border-top-color:#1c7ed6!important}.mx-deleg{border-top-color:#f59f00!important}.mx-drop{border-top-color:#868e96!important}
 .tcat-list li.tcat-div{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:var(--mu)}.tcat-list li.tcat-div::after{content:'';flex:1;border-top:1px dashed var(--bd)}.tcat-list li.tcat-div:first-child{margin-top:0}
 .sug-list .sug-new{color:var(--ac);font-weight:600}
+/* Todo: a wider Task column in the table */
+.todo-tbl .tw th.tname,.todo-tbl .tw td.tname{min-width:320px;max-width:600px}

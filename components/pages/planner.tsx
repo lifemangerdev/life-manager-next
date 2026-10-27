@@ -91,7 +91,7 @@ export function Todo() {
           {tview === 'cat' ? <TodoByCategory onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
           {tview === 'mx' ? <TodoMatrix onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
           {/* open tasks (in the grid view: only their pop-ups); completed ones move to their own section underneath */}
-          <div className={tview !== 'list' ? 'only-modals' : undefined}>
+          <div className={'todo-tbl' + (tview !== 'list' ? ' only-modals' : '')}>
           <Crud
             k="todo"
             reorderable
@@ -121,7 +121,7 @@ export function Todo() {
             controller={(api) => (todoApi.current = api)}
           />
           </div>
-          <div className="done-sec">
+          <div className="done-sec todo-tbl">
             <button type="button" className="done-h" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
               <span>{showDone ? '▾' : '▸'}</span> ✅ Completed ({doneN})
             </button>
