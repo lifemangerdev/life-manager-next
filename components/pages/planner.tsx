@@ -563,9 +563,29 @@ export function Habits() {
   const link = useSchHabLink();
   // budgets that pay for a habit (Budget › 🎯 Habit) follow its repeat and days
   // …and take its life area and photo (each keeps its own copy of the photo)
-  const budgetsFollow = (h: any) => list('bud').filter((b: any) => String(b.hab) === String(h.id)).forEach(async (b: any) => {
-    patch('bud', b.id, { ...(habBudgetPatch(b, h) || {}), area: h.cat || '', photo: await copyAtt(h.photo, `bud-${b.id}-photo`, b.photo), edited: new Date().toISOString() });
-  });
+  // "Make it a budget also?": ticked, the habit gets (or keeps) a budget at its cost each time, repeating on its days (Qty = times per
+  // period), with its life area and photo; unticked, they're unlinked (both kept)
+  const budgetsFollow = async (h: any) => {
+    const linked = list('bud').filter((b: any) => String(b.hab) === String(h.id));
+    const now = new Date().toISOString();
+    if (!h.isBud) { linked.forEach((b: any) => patch('bud', b.id, { hab: '', isHab: false })); return; }
+    if (!linked.length) {
+      const id = Date.now() + 4;
+      const b: any = { id, name: h.name, ideal: h.cost || '', qty: '1', isHab: true, hab: h.id, area: h.cat || '', created: now };
+      add('bud', { ...b, ...(habBudgetPatch(b, h) || {}), photo: await copyAtt(h.photo, `bud-${id}-photo`) });
+      return;
+    }
+    for (const b of linked) {
+      const nb = { ...b, ideal: h.cost === undefined || h.cost === '' ? b.ideal : h.cost };
+      patch('bud', b.id, { ...(habBudgetPatch(nb, h) || {}), ideal: nb.ideal, isHab: true, area: h.cat || '', photo: await copyAtt(h.photo, `bud-${b.id}-photo`, b.photo), edited: now });
+    }
+  };
+  const budgetsUnlink = (h: any) => list('bud').filter((b: any) => String(b.hab) === String(h.id)).forEach((b: any) => patch('bud', b.id, { hab: '', isHab: false }));
+  // habits linked before the question existed open with it ticked, and their budget's cost
+  const prepHab = (h: any) => {
+    const b = list('bud').find((x: any) => String(x.hab) === String(h.id));
+    return b && h.isBud === undefined ? { ...h, isBud: true, cost: b.ideal ?? '' } : h;
+  };
   const nav = useContext(NavCtx);
   // ▶ starts the Time Tracker on a habit, like a Todo task's (time entries link to it as "hab:<id>")
   const timing = (h: any) => String(S[RUN_KEY]?.todoId || '') === habLink(h);
@@ -832,9 +852,10 @@ export function Habits() {
             reorderable
             confirmDelete="habit"
             defaults={{ rec: 'Daily' }}
-            onAdded={(r) => { link.fromHab(r); habToAlbum(r); }}
+            onAdded={(r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); }}
             onEdited={(_, r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); }}
-            onDeleted={link.habGone}
+            onDeleted={(r) => { link.habGone(r); budgetsUnlink(r); }}
+            prepEdit={prepHab}
             parentField="parent"
             childLabel="sub-habit"
             tableHide={['tod', 'photo', 'arch']}

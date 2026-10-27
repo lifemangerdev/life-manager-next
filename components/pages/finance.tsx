@@ -3,7 +3,7 @@ import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameF
 import { useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { MONTH_NAMES } from '@/lib/config';
-import { habBudgetPatch } from '@/lib/habbudget';
+import { habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, Hint, setChipValues, setFieldValue } from '../Crud';
@@ -771,13 +771,25 @@ export function Budget() {
   const inBags = (b: any) => list('bag').filter((g: any) => [].concat(g.inside || []).includes(`bud:${b.id}` as never));
   // a budget linked to a habit repeats like it (its days, and Qty = times per period)
   // …and the two share a life area and photo: the one saved last passes its own to the other (each keeps its own copy of the photo)
+  // "Make it a habit also?": ticked, the budget gets (or keeps) its habit and passes it its repeat, days, life area, photo and
+  // cost each time; unticked, they're unlinked (both kept). Its Qty becomes the times per period (e.g. 3 for Sun, Wed, Fri).
   const habSync = async (r: any) => {
     const h = r.hab ? list('hab').find((x: any) => String(x.id) === String(r.hab)) : null;
-    const ch = habBudgetPatch(r, h);
-    if (ch) patch('bud', r.id, ch);
-    if (!h) return;
-    patch('hab', h.id, { cat: r.area || '', photo: await copyAtt(r.photo, `hab-${h.id}-photo`, h.photo), edited: new Date().toISOString() });
+    const now = new Date().toISOString();
+    if (!r.isHab) {
+      if (h) patch('hab', h.id, { isBud: false });
+      if (r.hab) patch('bud', r.id, { hab: '' });
+      return;
+    }
+    const id = h ? h.id : Date.now() + 3;
+    const photo = await copyAtt(r.photo, `hab-${id}-photo`, h?.photo);
+    if (h) patch('hab', h.id, { ...habitFromBudget(r, h), photo, edited: now });
+    else add('hab', { id, name: r.name || 'Untitled', log: {}, created: now, ...habitFromBudget(r), photo });
+    patch('bud', r.id, { hab: id, ...(habBudgetPatch(r, { name: r.name, ...habitFromBudget(r, h) }) || {}) });
   };
+  const habGoneFor = (r: any) => { if (r.hab) patch('hab', r.hab, { isBud: false }); };
+  // pairs linked before the question existed open with it ticked
+  const prepBud = (r: any) => (r.hab && r.isHab === undefined ? { ...r, isHab: true } : r);
   // a merchant's logo, from Vendors
   const venLogo = (m: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === String(m).trim().toLowerCase())?.logo;
   const card = (b: any) => {
@@ -882,6 +894,8 @@ export function Budget() {
       }}
       onAdded={(r) => { syncStock(r); addVendors([r]); habSync(r); }}
       onEdited={(_, r) => { syncStock(r); addVendors([r]); habSync(r); }}
+      onDeleted={habGoneFor}
+      prepEdit={prepBud}
     />
     </>
     );

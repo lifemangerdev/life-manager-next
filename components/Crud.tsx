@@ -1506,7 +1506,9 @@ export function Crud({
     c.f.filter((f) => f.hideWhen || f.showWhen).forEach((f) => {
       const [dep, vals] = (f.hideWhen || f.showWhen)!;
       const wrap = form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null;
-      const v = ((form.elements as any).namedItem(dep) as HTMLInputElement | null)?.value ?? '';
+      const el = (form.elements as any).namedItem(dep) as HTMLInputElement | null;
+      // a tick box counts as 'on' when ticked and '' when not
+      const v = el?.type === 'checkbox' ? (el.checked ? 'on' : '') : el?.value ?? '';
       const hide = f.showWhen ? !vals.includes(v) : vals.includes(v);
       if (!wrap) return;
       wrap.hidden = hide;
