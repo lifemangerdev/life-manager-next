@@ -7,7 +7,7 @@ import { useBody } from './health';
 import { Weather } from '../Weather';
 import { usePhotos, useStore } from '@/lib/store';
 import { cm, daysUntilAnnual, ld, money, sumOf, today, todayName, ym, fmtDate, fmtTime } from '@/lib/util';
-import { activeHabits, hDone, hStreak, dayItems, openJournalEntry } from './planner';
+import { activeHabits, hDone, dayItems, occursOn, openJournalEntry } from './planner';
 
 export const NavCtx = createContext<(tab: string, sub: string) => void>(() => {});
 
@@ -233,10 +233,12 @@ export function Home() {
         const tdy = open.filter((x: any) => x.due === t).sort((a: any, b: any) => String(a.from || a.dueT || '99').localeCompare(String(b.from || b.dueT || '99')));
         return tdy.length ? tdy.map((x: any) => [x.text || 'Untitled task', x.from || x.dueT ? fmtTime(x.from || x.dueT) : ''] as [string, ReactNode]) : [['Nothing due today', ''] as [string, ReactNode]];
       })()} />
-      <HomeCard go="habits:x" icon="🔁" title="Habits" rows={[
-        ['Done today', `${activeHabits(list('hab')).filter((h: any) => hDone(h, t)).length} / ${activeHabits(list('hab')).length}`],
-        ['Best current streak', `${Math.max(0, ...activeHabits(list('hab')).map(hStreak))} days`],
-      ]} />
+      {/* just the habits due today that aren't marked yet (neither ✓ done nor ✗ missed), by start time */}
+      <HomeCard go="habits:x" icon="🔁" title="Habits pending today" rows={(() => {
+        const left = activeHabits(list('hab')).filter((h: any) => occursOn(h, t) && !hDone(h, t) && (h.log || {})[t] !== 'x')
+          .sort((a: any, b: any) => String(a.from || '99').localeCompare(String(b.from || '99')));
+        return left.length ? left.map((h: any) => [h.name || 'Untitled habit', h.from ? fmtTime(h.from) : ''] as [string, ReactNode]) : [['All marked for today 🎉', ''] as [string, ReactNode]];
+      })()} />
       <HomeCard go="cal:x" icon="📅" title="Calendar" rows={evs.length ? evs.map((e: any) => [fmtDate(e.date) + (e.time ? ' ' + fmtTime(e.time) : ''), e.title] as [string, ReactNode]) : [['Upcoming', 'Nothing scheduled']]} />
       <HomeCard go="rel:contacts" icon="👥" title="Relationships" rows={relDays.length ? relDays : [['Today & tomorrow', 'Nothing special']]} />
       <HomeCard icon="📓" title="Journal" rows={JR_BACK.map(([l, at]) => {
