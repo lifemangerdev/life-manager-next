@@ -698,6 +698,7 @@ function BudgetAnalytics({ budgets }: { budgets: any[] }) {
       <div className="an-grid">
         <Pie title="🔁 By recurring" mode={chart} fmt={money} data={group((b) => b.rec || 'Monthly')} />
         <Pie title="🏷️ By category" mode={chart} fmt={money} data={group((b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} />
+        <Pie title="🧩 By life area" mode={chart} fmt={money} data={group((b) => b.area || 'Not set')} />
         <Pie title="📦 Service / Goods" mode={chart} fmt={money} data={group((b) => b.kind || 'Not set')} />
         <Pie title="🏪 By merchant" mode={chart} fmt={money} data={byMerchant} />
       </div>
