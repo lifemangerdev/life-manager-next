@@ -2,7 +2,8 @@
 import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, syncTwin, topCat } from '@/lib/categories';
 import { useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
-import { cm, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
+import { MONTH_NAMES } from '@/lib/config';
+import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { AttImg, chipValues, Crud, Hint, setChipValues, setFieldValue } from '../Crud';
 import { occursOn, workName } from './planner';
@@ -707,6 +708,23 @@ function BudgetAnalytics({ budgets }: { budgets: any[] }) {
   );
 }
 
+/**
+ * Whether a budget falls on `d` (today by default): every day for Daily; on its days for Weekly; on its date for Monthly,
+ * Quarterly (in Jan, Apr, Jul and Oct) and Yearly (in its month). A date past the month's end (e.g. 31 in June) falls on its last day.
+ */
+export function buyToday(b: any, d = new Date()) {
+  const date = d.getDate(), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  const onDate = () => { const m = Math.round(+b.mday || 0); return m >= 1 && Math.min(m, last) === date; };
+  switch (b.rec) {
+    case 'Daily': return true;
+    case 'Weekly': return [].concat(b.days || []).includes(DAYS[(d.getDay() + 6) % 7] as never);
+    case 'Monthly': return onDate();
+    case 'Quarterly': return d.getMonth() % 3 === 0 && onDate();
+    case 'Yearly': return MONTH_NAMES.indexOf(b.ymon) === d.getMonth() && onDate();
+    default: return false;
+  }
+}
+
 /** When a monthly / quarterly / yearly budget falls: " (on the 5th)", " (on 12 Mar)"; '' when not set. */
 const budgetWhen = (b: any) => {
   const d = Math.round(+b.mday || 0);
@@ -789,18 +807,21 @@ export function Budget() {
       </select>
     </div>
   ) : null;
-  const budList = (asap = false) => (
+  // asap: Buy ASAP (important, urgent, out of stock); today: Buy today (falls on today)
+  const budList = (mode: '' | 'asap' | 'today' = '') => {
+    const asap = mode === 'asap';
+    return (
     <>
     {bagBar}
     <Crud
       k="bud"
       freeze
-      empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : 'No budgets yet.'}
-      filter={(r) => bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock))}
+      empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
+      filter={(r) => bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
       editable
       photoInTitle
       confirmDelete="budget"
-      defaults={{ rec: 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}) }}
+      defaults={{ rec: mode === 'today' ? 'Daily' : 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}) }}
       card={card}
       fieldTotals={{
         ideal: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0)),
@@ -835,7 +856,8 @@ export function Budget() {
       onEdited={(_, r) => { syncStock(r); addVendors([r]); }}
     />
     </>
-  );
+    );
+  };
   return (
     <Tabbed
       label="Budget"
@@ -860,7 +882,7 @@ export function Budget() {
         )
       }
       main={budList()}
-      more={[['⚡ Buy ASAP', budList(true)]]}
+      more={[['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', budList('today')]]}
     />
   );
 }
