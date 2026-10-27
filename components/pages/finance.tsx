@@ -786,6 +786,7 @@ export function Budget() {
     {bagBar}
     <Crud
       k="bud"
+      freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : 'No budgets yet.'}
       filter={(r) => bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock))}
       editable
