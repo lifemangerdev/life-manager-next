@@ -1,6 +1,6 @@
 'use client';
 import { catCovers, catLabel, FIN_CATS_KEY, renameCat, topCat } from '@/lib/categories';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { cm, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
@@ -707,8 +707,21 @@ function BudgetAnalytics({ budgets }: { budgets: any[] }) {
 }
 
 export function Budget() {
-  const { list, patch } = useStore();
+  const { list, patch, add } = useStore();
   const buds = list('bud'), exps = list('exp');
+  // keep the vendor list in step with merchants used on budgets, like expenses: a new name is added to Vendors
+  const addVendors = (rows: any[]) => {
+    const have = new Set(list('ven').map((v: any) => String(v.name || '').trim().toLowerCase()));
+    let n = 0;
+    rows.forEach((r) => [].concat(r.merch || []).forEach((m: any) => {
+      const name = String(m).trim();
+      if (!name || have.has(name.toLowerCase())) return;
+      have.add(name.toLowerCase());
+      add('ven', { id: Date.now() + ++n, name, logo: null, vcat: r.cat || '', web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
+    }));
+  };
+  // merchants on budgets saved before this was added
+  useEffect(() => { addVendors(buds); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // a budget linked to software shares its stock status with that software and the software's other budgets
   const syncStock = (r: any) => {
     if (!r.sw) return;
@@ -780,8 +793,8 @@ export function Budget() {
         // a blank name takes the software's
         if (!el.name.value.trim()) el.name.value = sw.name;
       }}
-      onAdded={(r) => { syncStock(r); }}
-      onEdited={(_, r) => { syncStock(r); }}
+      onAdded={(r) => { syncStock(r); addVendors([r]); }}
+      onEdited={(_, r) => { syncStock(r); addVendors([r]); }}
     />
   );
   return (
