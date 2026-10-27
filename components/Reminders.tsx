@@ -136,8 +136,10 @@ export function Reminders() {
 
   // browsers only allow sound after the page has been interacted with: any click / key press (re)starts the audio engine,
   // so an alarm that started silently becomes audible — clicking elsewhere on the page never stops it
+  // `armed`: sound is allowed (the page has been clicked since it loaded); until then a chip asks for one click
+  const [armed, setArmed] = useState(false);
   useEffect(() => {
-    const unlock = () => { audio()?.resume().catch(() => {}); };
+    const unlock = () => { const a = audio(); a?.resume().then(() => setArmed(a.state === 'running')).catch(() => {}); };
     window.addEventListener('pointerdown', unlock);
     window.addEventListener('keydown', unlock);
     return () => { window.removeEventListener('pointerdown', unlock); window.removeEventListener('keydown', unlock); };
@@ -196,7 +198,8 @@ export function Reminders() {
       fresh.forEach((p) => {
         try {
           if ('Notification' in window && Notification.permission === 'granted')
-            new Notification(p.up ? `⏱️ Time's up: ${p.name}` : `⏰ ${p.name}`, { body: p.up ? 'The time you planned for it is over.' : `Starts at ${fmtTime(p.from)}${p.to ? ' ~ ' + fmtTime(p.to) : ''}`, tag: p.key });
+            // stays on screen until dismissed, and the system plays its own notification sound (even if the page's is blocked)
+            new Notification(p.up ? `⏱️ Time's up: ${p.name}` : `⏰ ${p.name}`, { body: p.up ? 'The time you planned for it is over.' : `Starts at ${fmtTime(p.from)}${p.to ? ' ~ ' + fmtTime(p.to) : ''}`, tag: p.key, requireInteraction: true, silent: false } as NotificationOptions);
         } catch {}
       });
       setPops((cur) => [...cur, ...fresh]);
@@ -215,7 +218,13 @@ export function Reminders() {
     return stopRing;
   }, [ringing]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!pops.length) return null;
+  // sound can't play until the page is clicked once after it loads: say so (only when reminders or a timer alarm could ring)
+  const mayRing = on || !!(S[RUN_KEY] && +S[RUN_KEY].plan > 0);
+  if (!pops.length) return !armed && mayRing ? (
+    <button type="button" className="rmd-arm" onClick={() => { const a = audio(); a?.resume().then(() => setArmed(a.state === 'running')).catch(() => {}); }} title="Browsers only play sound after you click the page once">
+      🔇 Click to turn on alarm sounds
+    </button>
+  ) : null;
   const close = (key: string) => setPops((cur) => cur.filter((x) => x.key !== key));
   // time's up: stop (and save) it, stop it and start another, or give it more time
   const run = S[RUN_KEY];
@@ -239,6 +248,7 @@ export function Reminders() {
         <div key={p.key} className="rmd-card up" role="alertdialog" aria-label={`Time's up: ${p.name}`}>
           <div className="rmd-ic">⏱️</div>
           <div className="rmd-tx">
+            {!armed ? <small style={{ color: 'var(--rd)' }}>🔇 Sound blocked by the browser — click anywhere on the page to hear it</small> : null}
             <small>Time's up</small>
             <b>{p.name}</b>
             <span className="mu">The time you planned for it is over</span>
@@ -257,6 +267,7 @@ export function Reminders() {
         <div key={p.key} className="rmd-card" role="button" tabIndex={0} title="Click to dismiss" onClick={() => close(p.key)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && close(p.key)}>
           <div className="rmd-ic">{p.up ? '⏱️' : '⏰'}</div>
           <div className="rmd-tx">
+            {!armed ? <small style={{ color: 'var(--rd)' }}>🔇 Sound blocked by the browser — click anywhere on the page to hear it</small> : null}
             <small>{p.up ? "Time's up" : lead ? `Starting in ${lead} minute${lead === 1 ? '' : 's'}` : 'Starting now'}</small>
             <b>{p.name}</b>
             <span className="mu">{p.up ? 'The time you planned for it is over' : `${fmtTime(p.from)}${p.to ? ' ~ ' + fmtTime(p.to) : ''}`}</span>

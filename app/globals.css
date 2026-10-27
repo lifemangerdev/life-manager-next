@@ -430,3 +430,4 @@ body{overflow-x:clip}
 .wtree li{margin:2px 0}.wt-row{display:flex;align-items:center;gap:8px;padding:6px 4px;border-radius:8px}.wt-row:hover{background:var(--acs)}
 .wt-row .logo{width:26px;height:26px}.wt-ic{width:26px;text-align:center}.wt-row .ract{margin-left:auto;display:inline-flex;gap:2px}.wt-n{font-size:12px}
 .wt-m{font-size:12.5px;margin:-2px 0 4px 38px}
+.rmd-arm{position:fixed;left:16px;bottom:16px;z-index:200;padding:8px 14px;border:1px solid var(--rd);border-radius:20px;background:var(--sf);color:var(--tx);font:inherit;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.12)}
