@@ -1593,13 +1593,16 @@ export function JournalDailyScheduler() {
 }
 
 /** Edit a rich-text template kept in the store under `storeKey` (the journal's daily template by default). */
-export function JournalTemplateEditor({ storeKey = 'jrTemplate', def = DEFAULT_JOURNAL_TEMPLATE, ph = 'Write your daily template…' }: { storeKey?: string; def?: string; ph?: string }) {
-  const { S, setKey } = useStore();
+/** A template's editor; it saves to the setting `storeKey`, or (with `value` / `onSave`) wherever the caller keeps it. */
+export function JournalTemplateEditor({ storeKey = 'jrTemplate', def = DEFAULT_JOURNAL_TEMPLATE, ph = 'Write your daily template…', value, onSave }: { storeKey?: string; def?: string; ph?: string; value?: string; onSave?: (html: string) => void }) {
+  const { S, setKey: setStoreKey } = useStore();
+  const own = onSave !== undefined;
+  const setKey = (k: string, v: string) => (own ? onSave!(v) : setStoreKey(k, v));
   const ed = useRef<HTMLDivElement | null>(null);
   const [note, setNote] = useState('');
   const edRef = (el: HTMLDivElement | null) => {
     ed.current = el;
-    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml(S[storeKey] || def); }
+    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml((own ? value : S[storeKey]) || def); }
   };
   const run = (cmd: string, arg?: string) => {
     let a: string | undefined = undefined;

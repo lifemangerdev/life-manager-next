@@ -189,10 +189,72 @@ function wordSheet(w: any, tpl?: string) {
   return box.innerHTML;
 }
 
+/** The template a word's sheet starts from: the one picked on the word, else the ⭐ default, else the first (else the built-in). */
+const wordTplFor = (list: (k: string) => any[], legacy: string | undefined, w: any, id?: string) => {
+  const ts = list('wtpl');
+  const t = ts.find((x: any) => String(x.id) === String(id ?? w.tpl ?? '')) || ts.find((x: any) => x.def) || ts[0];
+  return t?.html || legacy || DEFAULT_WORD_TEMPLATE;
+};
+
+/** Words › Template: several named templates (one ⭐ default); each word's sheet starts from the one picked on it. */
+function WordTemplates() {
+  const { S, list, add, patch, del: remove } = useStore();
+  const ts = list('wtpl');
+  const [sel, setSel] = useState<string>(() => String((ts.find((x: any) => x.def) || ts[0])?.id ?? ''));
+  const cur = ts.find((x: any) => String(x.id) === sel) || ts[0];
+  const [ask, setAsk] = useState<null | 'new' | 'rename'>(null);
+  const [name, setName] = useState('');
+  const used = (t: any) => list('word').filter((w: any) => String(w.tpl) === String(t.id)).length;
+  const create = () => {
+    const n = name.trim();
+    if (!n) return;
+    if (ask === 'rename' && cur) patch('wtpl', cur.id, { name: n });
+    else { const id = Date.now(); add('wtpl', { id, name: n, html: cur?.html || S.wordTemplate || DEFAULT_WORD_TEMPLATE, def: !ts.length, created: new Date().toISOString() }); setSel(String(id)); }
+    setAsk(null); setName('');
+  };
+  const makeDefault = (t: any) => ts.forEach((x: any) => { if (!!x.def !== (x.id === t.id)) patch('wtpl', x.id, { def: x.id === t.id }); });
+  const del = (t: any) => {
+    remove('wtpl', t.id);
+    list('word').filter((w: any) => String(w.tpl) === String(t.id)).forEach((w: any) => patch('word', w.id, { tpl: '' }));
+    const rest = ts.filter((x: any) => x.id !== t.id);
+    if (t.def && rest[0]) patch('wtpl', rest[0].id, { def: true });
+    setSel(String(rest[0]?.id ?? ''));
+  };
+  return (
+    <Card title="📄 Word templates">
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>A word’s 📄 Details sheet starts from the template picked on the word (✏️ › Template), else the ⭐ default. Add, remove or rename sections freely. The lines under “Name” and “Meaning”, and the first point under “Examples”, are filled in from the word.</p>
+      <div className="sub" role="tablist" aria-label="Templates" style={{ flexWrap: 'wrap' }}>
+        {ts.map((t: any) => <button key={t.id} role="tab" aria-selected={cur?.id === t.id} className={cur?.id === t.id ? 'on' : ''} onClick={() => setSel(String(t.id))}>{t.def ? '⭐ ' : ''}{t.name} ({used(t)})</button>)}
+        <button type="button" onClick={() => { setAsk('new'); setName(''); }}>＋ New template</button>
+      </div>
+      {ask ? (
+        <div className="refadd" style={{ margin: '0 0 10px' }}>
+          <input autoFocus value={name} placeholder={ask === 'new' ? 'New template’s name, e.g. Technical term' : 'Template name'} onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); create(); } else if (e.key === 'Escape') setAsk(null); }} />
+          <button type="button" className="fclear" onClick={create}>{ask === 'new' ? 'Create' : 'Rename'}</button>
+          <button type="button" className="x" aria-label="Cancel" onClick={() => setAsk(null)}>✕</button>
+        </div>
+      ) : null}
+      {cur ? (
+        <>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+            {cur.def ? <span className="tag">⭐ Default</span> : <button type="button" className="fclear" onClick={() => makeDefault(cur)}>⭐ Make default</button>}
+            <button type="button" className="fclear" onClick={() => { setAsk('rename'); setName(cur.name); }}>✏️ Rename</button>
+            {ts.length > 1 ? <button type="button" className="fclear" onClick={() => del(cur)} title={used(cur) ? `${used(cur)} word(s) use it; they'll use the default` : undefined}>✕ Delete</button> : null}
+          </div>
+          <JournalTemplateEditor key={cur.id} def={DEFAULT_WORD_TEMPLATE} value={cur.html} onSave={(html) => patch('wtpl', cur.id, { html, edited: new Date().toISOString() })} ph="Write this template…" />
+        </>
+      ) : null}
+    </Card>
+  );
+}
+
 /** A word's details sheet: rich text, starting from the template; saved on the word. */
 function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
   const { S, patch, list } = useStore();
   const parentName = w.parent ? list('word').find((x: any) => String(x.id) === String(w.parent))?.word || '' : '';
+  // the template ↺ Start from template uses: the word's own, else the default
+  const [pickTpl, setPickTpl] = useState(() => String((list('wtpl').find((t: any) => String(t.id) === String(w.tpl)) || list('wtpl').find((t: any) => t.def) || list('wtpl')[0])?.id ?? ''));
   const ed = useRef<HTMLDivElement | null>(null);
   // 📑 the sheet's headings, as an index at the top (click one to jump to it); kept up to date as you write
   const [heads, setHeads] = useState<{ text: string; lvl: number }[]>([]);
@@ -200,7 +262,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
   const jump = (i: number) => (ed.current?.querySelectorAll('h1, h2, h3')[i] as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const edRef = (el: HTMLDivElement | null) => {
     ed.current = el;
-    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = w.html ? cleanHtml(w.html) : wordSheet(w, S.wordTemplate); setTimeout(readHeads, 0); }
+    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = w.html ? cleanHtml(w.html) : wordSheet(w, wordTplFor(list, S.wordTemplate, w)); setTimeout(readHeads, 0); }
   };
   const run = (cmd: string, arg?: string) => {
     let a: string | undefined = undefined;
@@ -265,7 +327,12 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
           onKeyDown={(e) => { if (e.key === '@' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); comment(); } }} />
       </div>
       <div className="modal-act">
-        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = wordSheet(w, S.wordTemplate); readHeads(); } }}>↺ Start from template</button>
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = wordSheet(w, wordTplFor(list, S.wordTemplate, w, pickTpl)); readHeads(); } }}>↺ Start from template</button>
+        {list('wtpl').length > 1 ? (
+          <select value={pickTpl} onChange={(e) => setPickTpl(e.target.value)} title="The template ↺ Start from template uses" style={{ width: 'auto' }}>
+            {list('wtpl').map((t: any) => <option key={t.id} value={String(t.id)}>{t.def ? '⭐ ' : ''}{t.name}</option>)}
+          </select>
+        ) : null}
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={print}>🖨️ Print</button>
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onClose}>Cancel</button>
         <button type="button" className="btn" onClick={save}>Save</button>
@@ -322,6 +389,11 @@ export function Words() {
     if (Object.keys(got).length) patch('word', r.id, { ...got, trAuto: [...new Set([...(r.trAuto || []), ...Object.keys(got)])] });
   };
   const trOf = (r: any) => [r.sa, r.hi].map((x) => String(x || '').trim()).filter(Boolean);
+  // the single template from before becomes the first (⭐ default) of the templates list
+  const { S: St, add: addRow } = useStore();
+  useEffect(() => {
+    if (!list('wtpl').length) addRow('wtpl', { id: Date.now(), name: 'Default', html: St.wordTemplate || DEFAULT_WORD_TEMPLATE, def: true, created: new Date().toISOString() });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // words saved before automatic cover photos (or that came out empty) get one, a few at a time while Words is open;
   // each is tried once (picTried), so a word with no good match isn't searched again on every visit
   useEffect(() => {
@@ -343,13 +415,10 @@ export function Words() {
     <>
       <div className="sub">
         <button className={tab === 'w' ? 'on' : ''} onClick={() => setTab('w')}>🔤 Words</button>
-        <button className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Template</button>
+        <button className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button>
       </div>
       {tab === 'tpl' ? (
-        <Card title="📄 Word template">
-          <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>A word’s 📄 Details sheet starts from this. Add, remove or rename sections freely. The lines under “Name” and “Meaning”, and the first point under “Examples”, are filled in from the word.</p>
-          <JournalTemplateEditor storeKey="wordTemplate" def={DEFAULT_WORD_TEMPLATE} ph="Write your word template…" />
-        </Card>
+        <WordTemplates />
       ) : (
         <StatusList
           k="word" label="Words" statuses={['Not started', 'Learning', 'Mastered']} empty="No words yet — add a new word you came across."
