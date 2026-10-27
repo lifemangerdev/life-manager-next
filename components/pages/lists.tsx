@@ -245,7 +245,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
           </div>
         ) : null}
         <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write about this word… (type @ to add a dated comment)" onInput={readHeads}
-          onKeyDown={(e) => { if (e.key === '@' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); comment(); } }} />
+          onKeyDown={(e) => { if (e.key === '@' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); comment(); } }} />
       </div>
       <div className="modal-act">
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = wordSheet(w, S.wordTemplate); readHeads(); } }}>↺ Start from template</button>
