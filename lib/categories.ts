@@ -82,7 +82,9 @@ const DEFAULT_PROD_CATS: [string, string][] = [
 
 export const seedProdCats = () => DEFAULT_PROD_CATS.map(([name, icon], i) => ({ id: i + 1, name, icon }));
 
-export const prodCatNames = (cats: { name: string }[]) => cats.map((c) => c.name);
+// in the order they were dragged into on Lists › Life Areas (`ord`), else as added
+export const prodCatNames = (cats: { name: string; ord?: number | null }[]) =>
+  cats.map((c, i) => [c, i] as const).sort(([a, i], [b, j]) => (a.ord ?? 1e9) - (b.ord ?? 1e9) || i - j).map(([c]) => c.name);
 
 export const withProdIcons = (cats: { name: string; icon?: string }[]) =>
   cats.map((c) => (c.icon !== undefined ? c : { ...c, icon: DEFAULT_PROD_CATS.find(([name]) => name === c.name)?.[1] || '' }));

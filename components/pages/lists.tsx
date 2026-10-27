@@ -850,12 +850,13 @@ export function LifeAreas() {
     <>
       <Hint>
         Used by Todo, Habits, Schedule, Time Tracker, Quotes and budgets’ Life area. Add your own; renaming one also updates everything already
-        filed under it. One that’s also a finance category (e.g. Work) stays the same in both.
+        filed under it. One that’s also a finance category (e.g. Work) stays the same in both. Drag ⠿ to reorder — dropdowns everywhere follow it.
       </Hint>
       <Crud
         k={PROD_CATS_KEY}
         empty="No life areas — add one."
         editable
+        reorderable
         extra={[{ l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'prod', c.name) ? <span className="tag" title="Editing it here also edits it in Finance › Categories">🔗 Linked with Finance › Categories</span> : null) }]}
         confirmDelete="life area"
         onEdited={(before, after) => {
