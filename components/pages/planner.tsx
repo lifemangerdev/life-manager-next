@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { Field, FIXED_DAYS, festivalOn, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen } from '@/lib/config';
+import { delegName, Field, FIXED_DAYS, festivalOn, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen } from '@/lib/config';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
 import { COVERS_KEY, coverToAlbum } from '../PageCover';
@@ -281,7 +281,7 @@ function TodoAnalytics() {
   const doneAt = (x: any) => String(x.edited || x.created || '').slice(0, 10);
   const perWeek = weeks.map((w, i) => done.filter((x: any) => { const d = doneAt(x); return d && monday(d) === w; }).length);
   const top = Math.max(1, ...perWeek);
-  const delegated = count(open.filter((x: any) => x.deleg), (x) => list('con').find((c: any) => String(c.id) === String(x.deleg))?.name || '');
+  const delegated = count(open.filter((x: any) => x.deleg), (x) => delegName(list, x.deleg));
   return (
     <>
       <div className="an-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
@@ -591,7 +591,7 @@ export function Habits() {
     <>
       <span className="withpic" style={hDepth.get(h.id) ? { paddingLeft: hDepth.get(h.id)! * 22 } : undefined}>{hDepth.get(h.id) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{h.photo ? <AttImg att={h.photo} alt="" className="logo" /> : null}{h.icon ? h.icon + ' ' : ''}{h.name}</span>
       {h.cat ? <span className="tag" style={{ marginLeft: 6 }}>{prodLabel(list(PROD_CATS_KEY), h.cat)}</span> : null}
-      {h.deleg ? <span className="tag" style={{ marginLeft: 6 }} title="Delegated to">🤝 {list('con').find((c: any) => String(c.id) === String(h.deleg))?.name || '—'}</span> : null}
+      {h.deleg ? <span className="tag" style={{ marginLeft: 6 }} title="Delegated to">🤝 {delegName(list, h.deleg) || '—'}</span> : null}
       <span className="mu" style={{ fontSize: 11, marginLeft: 6 }}>{h.rec || 'Daily'}{h.from ? ` · ${timeOfDay(h.from)} · ${fmtTime(h.from)}${h.to ? ' ~ ' + fmtTime(h.to) : ''}` : ''}{h.isSch ? ' · 🗓️ in schedule' : ''}</span>
     </>
   );

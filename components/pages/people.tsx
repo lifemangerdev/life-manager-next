@@ -44,10 +44,10 @@ function MonthCols({ title, months, unit }: { title: string; months: number[]; u
  * A contact's money ledger: Money In received from them (+) and expenses paid to / for them (−), oldest first with a
  * running balance, plus totals. Linked from Finance › Expenses "Paid to / for" and Money In "Received from".
  */
-/** Open tasks and habits delegated to a contact (Todo / Habits › Delegated to). */
-function Delegated({ contact }: { contact: any }) {
+/** Open tasks and habits delegated to a contact, or (`vendor`) to a vendor (Todo / Habits › Delegated to). */
+function Delegated({ contact, vendor }: { contact: any; vendor?: boolean }) {
   const { list } = useStore();
-  const mine = (r: any) => String(r.deleg) === String(contact.id);
+  const mine = (r: any) => String(r.deleg) === (vendor ? `ven:${contact.id}` : String(contact.id));
   const tasks = list('todo').filter(mine), habits = activeHabits(list('hab')).filter(mine);
   const open = tasks.filter((x: any) => x.status !== 'Completed');
   return (
@@ -169,7 +169,7 @@ export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: ()
             </div>
           </>
         ) : null}
-        {vendor ? null : <Delegated contact={contact} />}
+        <Delegated contact={contact} vendor={vendor} />
         {vendor ? null : (
           <>
             <h3 style={{ margin: '18px 0 8px' }}>⏱️ Time together</h3>

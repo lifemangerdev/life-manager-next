@@ -182,7 +182,16 @@ const RELATED_F = f('rel', 'Related to', '🔗', 'chips', {
   o: ['Aadhaar Card', 'PAN Card', 'Voter ID', 'Birth Certificate', 'Driving Licence', 'Passport', 'Marksheets'], oHint: '🗂️ ID document',
 });
 // a task or habit handed to someone in Contacts (their contact pop-up lists it)
-const DELEG_F = f('deleg', 'Delegated to', '🤝', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '— (me)', opt: true });
+// a contact (Relationships) by id, or a vendor as "ven:<id>"
+const DELEG_F = f('deleg', 'Delegated to', '🤝', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '— (me)', opt: true,
+  refExtra: (l) => l('ven').map((v: any) => [`ven:${v.id}`, `🏪 ${v.name}`] as [string, string]) });
+/** Who a task / habit is delegated to: a contact's name, or 🏪 a vendor's ('' when nobody). */
+export function delegName(list: (k: string) => any[], v: any) {
+  if (!v) return '';
+  const s = String(v);
+  if (s.startsWith('ven:')) { const x = list('ven').find((y: any) => `ven:${y.id}` === s); return x ? `🏪 ${x.name}` : ''; }
+  return list('con').find((c: any) => String(c.id) === s)?.name || '';
+}
 // link a current-schedule activity or habit to an ideal-schedule activity: times are copied in, category and photo follow it
 // (`lock` adds more, e.g. a current-schedule activity also takes its name; `times` shows the ideal times in its label)
 const IDEAL_F = (lock: string[] = [], times = true) => f('ideal', 'From ideal schedule', '✨', 'ref', {
