@@ -44,7 +44,7 @@ export type Field = {
   addHide?: boolean; // not asked when adding (starts at its default), but can be changed when editing
   sl?: (r: any) => string; // hint shown next to each 'combo' suggestion
   oBy?: [string, Record<string, string[]>]; // 'combo' suggestions picked by another field's value, e.g. cities by the chosen state
-  logoFrom?: [string, string, string]; // [collection, name field, photo field]: show that row's photo next to a matching 'combo' value
+  logoFrom?: [string, string, string]; // [collection, name field, photo field]: show that row's photo next to a matching 'combo' value or 'chips' name
   web?: boolean; // a web address: typed without https:// is fine, it's added on save
   link?: { tpl: string; from: RegExp }; // social handle: stored as the username (pasted links are trimmed to it), shown as a link built from `tpl`
   rimg?: string; // photo field on the referenced row to show next to a 'ref' label (e.g. a bank logo)
@@ -225,7 +225,7 @@ export const C: Record<string, Collection> = {
       // prices are per piece; the total is worked out from the ideal one
       f('ideal', 'Ideal price', '🎯', 'number', { m: true }), f('min', 'Minimum price', '🔻', 'number', { m: true }), f('lim', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'ideal'] }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'] }),
-      f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name'], ['exp', 'merch'], ['bud', 'merch']] }),
+      f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name'], ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'] }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
       f('notes', 'Description', '🗒️'),
     ],

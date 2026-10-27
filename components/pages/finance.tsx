@@ -720,6 +720,8 @@ export function Budget() {
     const s = budgetSpent(b, exps, buds), p = b.lim ? (s / b.lim) * 100 : 0;
     return { s, p, cls: p > 100 ? 'o' : p > 80 ? 'w' : '', label: budgetPeriod(b)[1] };
   };
+  // a merchant's logo, from Vendors
+  const venLogo = (m: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === String(m).trim().toLowerCase())?.logo;
   const card = (b: any) => {
     const u = usage(b);
     // the budget's own photo, else the logo of the software it's linked to
@@ -742,7 +744,7 @@ export function Budget() {
         {+b.min ? <div className="row"><span>🔻 Minimum price</span><b>{money(b.min)}</b></div> : null}
         <Bar pct={u.p} cls={u.cls} />
         <CostBreakdown b={b} />
-        {[].concat(b.merch || []).length ? <div>{[].concat(b.merch).map((m: string) => <span key={m} className="tag">🏪 {m}</span>)}</div> : null}
+        {[].concat(b.merch || []).length ? <div>{[].concat(b.merch).map((m: string) => { const logo = venLogo(m); return <span key={m} className="tag withpic">{logo ? <AttImg att={logo} alt="" className="logo" /> : '🏪 '}{m}</span>; })}</div> : null}
         {[].concat(b.tags || []).length ? <div>{[].concat(b.tags).map((t: string) => <span key={t} className="tag">#{t}</span>)}</div> : null}
         {b.notes ? <p style={{ margin: 0, fontSize: 13 }}>{b.notes}</p> : null}
       </>
