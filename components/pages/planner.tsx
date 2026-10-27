@@ -1065,10 +1065,13 @@ export function Calendar() {
 
 /* ---------- Schedule ---------- */
 
-export function scheduleItems(list: (k: string) => any[]) {
+/** Which schedule is in use: the ideal one when "Ideal schedule on?" is ticked (Ideal Schedule page), else the current one. */
+export const activeSched = (prof: any): 'sch' | 'schi' => (prof?.useIdeal ? 'schi' : 'sch');
+
+export function scheduleItems(list: (k: string) => any[], prof?: any) {
   const t = today(), td = todayName();
   const it: { t: string; e?: string; i: string; n: string; c?: string }[] = [];
-  list('sch').forEach((x) => {
+  list(activeSched(prof)).forEach((x) => {
     if (occursOn(x, t)) it.push({ t: x.from || '', e: x.to || '', i: x.isHab ? '🎯' : '🗓️', n: x.title, c: x.cat });
   });
   list('ev').filter((e) => e.date === t).forEach((e) => it.push({ t: e.time || '', i: '📅', n: e.title, c: 'Event' }));
@@ -1079,7 +1082,7 @@ export function scheduleItems(list: (k: string) => any[]) {
 
 /** Fixed strip at the top of every page: what's on right now and what's up next today (from scheduleItems). */
 export function NowNext({ onOpen }: { onOpen: () => void }) {
-  const { list } = useStore();
+  const { S, list } = useStore();
   const [, tick] = useState(0);
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -1091,7 +1094,7 @@ export function NowNext({ onOpen }: { onOpen: () => void }) {
     return () => { clearInterval(i); window.removeEventListener('resize', place); };
   }, []);
   const t = new Date().toTimeString().slice(0, 5);
-  const items = scheduleItems(list);
+  const items = scheduleItems(list, S.prof);
   // an end before the start runs past midnight (sleep 23:00 – 07:00)
   const now = items.filter((x) => x.t && x.e && (x.e > x.t ? x.t <= t && t < x.e : t >= x.t || t < x.e));
   const next = items.find((x) => x.t && x.t > t);
@@ -1319,7 +1322,7 @@ function useScheduleDays(k: string) {
 }
 
 export function ScheduleWeek() {
-  const { list } = useStore();
+  const { S, list } = useStore();
   const link = useSchHabLink();
   const tlink = useTodoSchLink();
   const dv = useScheduleDays('sch');
@@ -1329,6 +1332,7 @@ export function ScheduleWeek() {
       analytics={<ScheduleCompare />}
       main={
         <>
+          {S.prof?.useIdeal ? <p className="card" role="status" style={{ padding: '10px 14px', borderLeft: '4px solid var(--rd)', margin: '0 0 10px' }}>⏸️ <b>Current schedule is off</b> — the Ideal schedule is on, so reminders and Now / Next follow it. Turn it off on the Ideal Schedule page to use this one again.</p> : null}
           <Hint>How your week actually runs. Pick how often an activity repeats (for weekly, tick its days). The Overview page shows what’s on today. Tick “Also a habit?” to track it in Habits too — photo, repeat, days, start date, start / end time and category stay the same in both.</Hint>
           <PrintBtn label="Print schedule" onClick={() => printSchedule(list, 'sch', 'Current schedule')} />
           {dv.tabs}
@@ -1430,6 +1434,19 @@ function DayTimeline({ k }: { k: string }) {
   );
 }
 
+/** "Ideal schedule on?": when ticked, the ideal schedule is the one in use (reminders, Now / Next) and the current one is off. */
+function IdealToggle() {
+  const { S, setKey } = useStore();
+  const p = S.prof || {};
+  return (
+    <label className="toggle" style={{ margin: '0 0 10px' }}>
+      <input type="checkbox" role="switch" checked={!!p.useIdeal} onChange={(e) => setKey('prof', { ...p, useIdeal: e.target.checked })} />
+      <span className="sw" aria-hidden="true" />
+      <span><b>✨ Ideal schedule on?</b><br /><small className="mu">{p.useIdeal ? 'On — reminders and Now / Next follow this schedule; Current Schedule is off.' : 'Off — Current Schedule is the one in use (reminders, Now / Next).'}</small></span>
+    </label>
+  );
+}
+
 export function ScheduleIdeal() {
   const { list } = useStore();
   const ideal = useIdealLink();
@@ -1448,6 +1465,7 @@ export function ScheduleIdeal() {
       analytics={<><ScheduleByCategory k="schi" title="🧩 24-hour day — hours by category" /><ScheduleCompare /></>}
       main={
         <>
+          <IdealToggle />
           <Hint>The week you’re aiming for. Compare it with your current schedule in Analytics.</Hint>
           <div className="lbar" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
             <div className="vtog" role="group" aria-label="Ideal schedule view">

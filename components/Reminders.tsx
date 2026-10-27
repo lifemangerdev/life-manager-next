@@ -3,7 +3,8 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { fmtTime, ld } from '@/lib/util';
 import { NavCtx } from './pages/home';
-import { habArchived, occursOn } from './pages/planner';
+import { activeSched, habArchived, occursOn } from './pages/planner';
+import { ALARM_SOUND_NAMES } from '@/lib/config';
 import { stopTimer } from './pages/timer';
 
 const LEAD = 2; // minutes before the start time, unless Settings › Reminders says otherwise
@@ -12,7 +13,9 @@ const RUN_KEY = 'ttRun'; // the running timer (Time Tracker)
 
 // `up`: the timer's planned duration is over (rather than something starting soon)
 // `tt`: a time entry (added with a start and a duration) whose duration is over, rather than the running timer
-type Pop = { key: string; name: string; from: string; to?: string; tab: string; sub: string; up?: boolean; tt?: number };
+type Pop = { key: string; name: string; from: string; to?: string; tab: string; sub: string; up?: boolean; tt?: number; sound?: string };
+// an activity's "Reminder sound" (its label) → the sound's id
+const soundId = (label?: string) => ALARM_SOUND_NAMES.find(([, l]) => l === label)?.[0];
 const toM = (hhmm: string) => { const [h, m] = String(hhmm || '').split(':').map(Number); return Number.isNaN(h) ? -1 : h * 60 + (m || 0); };
 const hhmmOf = (mins: number) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 
@@ -123,6 +126,8 @@ export function Reminders() {
   const listRef = useRef(list);
   listRef.current = list;
   const prof = S.prof || {};
+  const profRef = useRef<any>(prof);
+  profRef.current = prof;
   const on = (S.prof || {}).reminders !== 'off';
   const rawLead = (S.prof || {}).remLead;
   const lead = rawLead === undefined || rawLead === '' || Number.isNaN(+rawLead) ? LEAD : Math.max(0, Math.min(120, Math.round(+rawLead)));
@@ -143,18 +148,20 @@ export function Reminders() {
     const check = () => {
       const now = new Date(), day = ld(now), nowM = now.getHours() * 60 + now.getMinutes();
       const due = new Map<string, Pop>();
-      const soon = (from: string, name: string, to: string | undefined, tab: string, sub: string) => {
+      const soon = (from: string, name: string, to: string | undefined, tab: string, sub: string, sound?: string) => {
         const [h, m] = String(from).split(':').map(Number);
         const until = h * 60 + m - nowM;
         if (!on || until < 0 || until > lead) return;
         const key = `${from}|${String(name).trim().toLowerCase()}`;
-        if (!due.has(key)) due.set(key, { key, name, from, to, tab, sub });
+        if (!due.has(key)) due.set(key, { key, name, from, to, tab, sub, sound });
       };
-      ([['sch', 'title', 'sched', 'week'], ['schi', 'title', 'sched', 'ideal'], ['hab', 'name', 'habits', 'x']] as const).forEach(([k, nf, tab, sub]) =>
+      // the schedule in use (the ideal one when "Ideal schedule on?" is ticked, else the current one), and habits
+      const sk = activeSched(profRef.current);
+      ([[sk, 'title', 'sched', sk === 'schi' ? 'ideal' : 'week'], ['hab', 'name', 'habits', 'x']] as const).forEach(([k, nf, tab, sub]) =>
         listRef.current(k).forEach((x: any) => {
           if (!x.from || !x[nf] || !occursOn(x, day)) return;
           if (k === 'hab' && habArchived(x, listRef.current('hab'))) return; // paused
-          soon(x.from, x[nf], x.to, tab, sub);
+          soon(x.from, x[nf], x.to, tab, sub, soundId(x.sound));
         })
       );
       // tasks due today that aren't done, at their start time (else their due time)
@@ -203,9 +210,10 @@ export function Reminders() {
   const ringing = pops.length > 0;
   useEffect(() => {
     if (!ringing) return;
-    startRing(prof.alarmSound, prof.alarmVol ?? 100);
+    // an activity's own sound when it has one, else the default from Settings
+    startRing(pops.find((p) => p.sound)?.sound || prof.alarmSound, prof.alarmVol ?? 100);
     return stopRing;
-  }, [ringing]);
+  }, [ringing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!pops.length) return null;
   const close = (key: string) => setPops((cur) => cur.filter((x) => x.key !== key));

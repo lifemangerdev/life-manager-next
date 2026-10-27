@@ -215,7 +215,11 @@ const IDEAL_F = (lock: string[] = [], times = true) => f('ideal', 'From ideal sc
 });
 // schedules can also hold a one-off activity ("Once", on its Starts on date), e.g. a task time-blocked into the day
 const SCH_REPEAT_F: Field[] = REPEAT_F.map((x) => (x.n === 'rec' ? { ...x, o: ['Once', ...REPEAT] } : x.n === 'days' ? { ...x, hideWhen: ['rec', ['Once', 'Daily', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years']] as [string, string[]] } : x));
-const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), f('sub', 'Sub', '☑️', 'checklist', { opt: true }), f('notes', 'Notes', '🗒️')];
+// the alarm sounds (Settings › Reminders has the default; the ids are in components/Reminders.tsx)
+export const ALARM_SOUND_NAMES: [string, string][] = [['siren', 'Siren (very loud)'], ['buzzer', 'Buzzer (very loud)'], ['beeps', 'Rapid beeps (loud)'], ['klaxon', 'Fire bell (loud)'], ['pop', 'Pop'], ['chime', 'Chime (calm)'], ['marimba', 'Marimba (calm)'], ['soft', 'Soft pulse (calm)']];
+// an activity's reminder sound; blank = the default from Settings
+const SOUND_F = f('sound', 'Reminder sound', '🔊', 'select', { o: ALARM_SOUND_NAMES.map(([, l]) => l), none: 'Default (Settings)', opt: true, noCol: true });
+const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), SOUND_F, f('sub', 'Sub', '☑️', 'checklist', { opt: true }), f('notes', 'Notes', '🗒️')];
 
 export const C: Record<string, Collection> = {
   /* ---------- Finance ---------- */
