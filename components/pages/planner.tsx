@@ -68,6 +68,7 @@ export function Todo() {
       <>
         {task.photo ? <AttImg att={task.photo} alt={task.text || ''} className="cph fit" /> : null}
         <h4>{task.text || 'Untitled task'}</h4>
+        {task.plc || task.from || task.to || task.why ? <div style={{ fontSize: 13 }}><TodoLine r={{ ...task, due: '' }} /></div> : null}
         <div className="mu" style={{ fontSize: 13 }}>
           {[task.cat, task.due ? `Due ${fmtDate(task.due)}` : '', +task.dur ? `⏱️ ${fmtMins(task.dur)}` : '', task.status || 'Not started'].filter(Boolean).join(' · ')}
         </div>
@@ -101,6 +102,7 @@ export function Todo() {
             k="todo"
             reorderable
             photoInTitle
+            line={todoLine}
             fieldTotals={{ dur: (rows) => fmtMins(rows.reduce((a: number, r: any) => a + (+r.dur || 0), 0)) }}
             empty="All clear!"
             editable
@@ -136,6 +138,7 @@ export function Todo() {
             k="todo"
             reorderable
             photoInTitle
+            line={todoLine}
             fieldTotals={{ dur: (rows) => fmtMins(rows.reduce((a: number, r: any) => a + (+r.dur || 0), 0)) }}
             empty="No completed tasks yet."
             editable
@@ -1008,6 +1011,24 @@ const spanMins = (from?: string, to?: string) => {
 // "30 min (0.5 hr)", "90 min (1.5 hr)"
 const fmtSpan = (m: number) => (m ? `${m} min (${Math.round((m / 60) * 100) / 100} hr)` : '');
 // the Duration column on both schedule lists
+/** A task in the List view: "Do Groceries at Big Bazaar from 6:00 pm to 7:00 pm for the week's meals" (missing parts are left out), then the time left. */
+function TodoLine({ r }: { r: any }) {
+  const { list } = useStore();
+  const place = r.plc ? list('plc').find((p: any) => String(p.id) === String(r.plc))?.title : '';
+  const left = todoLeft(r);
+  return (
+    <>
+      Do <b>{r.text || 'Untitled task'}</b>
+      {place ? <> at <b>{place}</b></> : null}
+      {r.from ? <> from <b>{fmtTime(r.from)}</b></> : null}
+      {r.to ? <>{r.from ? ',' : ''} to <b>{fmtTime(r.to)}</b></> : null}
+      {r.why ? <> for <b>{r.why}</b></> : null}
+      {left ? <span className="mu" style={{ fontWeight: 400, fontSize: 12, color: left.endsWith('overdue') ? 'var(--rd)' : undefined }}> · ⌛ {left}</span> : null}
+    </>
+  );
+}
+const todoLine = (r: any) => <TodoLine r={r} />;
+
 /** ▶ starts the Time Tracker on a schedule activity, linked to it (to its habit, when it's also one), or ⏺ while it's running. */
 function SchPlay({ r }: { r: any }) {
   const { S, list, add, setKey } = useStore();
