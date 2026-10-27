@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { InstallApp } from '@/components/InstallApp';
+import { UpdateCheck } from '@/components/UpdateCheck';
 
 export const metadata: Metadata = {
   title: 'Life Manager',
@@ -18,6 +19,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en" suppressHydrationWarning>
       <body>
         <InstallApp />
+        <UpdateCheck />
         {children}
       </body>
     </html>
