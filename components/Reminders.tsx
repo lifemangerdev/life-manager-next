@@ -11,7 +11,10 @@ const FIRED_KEY = 'lifemgr-reminded';
 const RUN_KEY = 'ttRun'; // the running timer (Time Tracker)
 
 // `up`: the timer's planned duration is over (rather than something starting soon)
-type Pop = { key: string; name: string; from: string; to?: string; tab: string; sub: string; up?: boolean };
+// `tt`: a time entry (added with a start and a duration) whose duration is over, rather than the running timer
+type Pop = { key: string; name: string; from: string; to?: string; tab: string; sub: string; up?: boolean; tt?: number };
+const toM = (hhmm: string) => { const [h, m] = String(hhmm || '').split(':').map(Number); return Number.isNaN(h) ? -1 : h * 60 + (m || 0); };
+const hhmmOf = (mins: number) => `${String(Math.floor(mins / 60) % 24).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`;
 
 /* ---------- Sound ---------- */
 
@@ -76,7 +79,7 @@ const saveFired = (day: string, keys: string[]) => {
  * Things sharing a name and start time (e.g. a habit linked to an activity) remind once.
  */
 export function Reminders() {
-  const { S, list, add, setKey } = useStore();
+  const { S, list, add, setKey, patch } = useStore();
   const nav = useContext(NavCtx);
   const [pops, setPops] = useState<Pop[]>([]);
   const listRef = useRef(list);
@@ -120,6 +123,19 @@ export function Reminders() {
         const at = x.from || x.dueT;
         if (x.due === day && at && x.text && x.status !== 'Completed') soon(at, x.text, x.from ? x.to : undefined, 'todo', 'x');
       });
+      // a time entry added before it ended (start + duration, or start – end, today) whose time is now up
+      listRef.current('tt').forEach((x: any) => {
+        if (x.date !== day || !x.start) return;
+        const s = toM(x.start), dur = +x.mins || (x.end ? (toM(x.end) - s + 1440) % 1440 : 0), endM = s + dur;
+        if (s < 0 || !dur || endM >= 1440) return;
+        const c = x.created ? new Date(x.created) : null;
+        const addedM = c && ld(c) === day ? c.getHours() * 60 + c.getMinutes() : -1;
+        if (addedM < 0 || addedM >= endM) return; // logged afterwards: nothing to ring for
+        if (nowM >= endM && nowM - endM <= 5) {
+          const key = `ttend|${x.id}|${endM}`;
+          due.set(key, { key, name: x.task || 'Time entry', from: '', tab: 'timer', sub: 'x', up: true, tt: x.id });
+        }
+      });
       // the running timer's planned duration is over
       const run = runRef.current;
       if (run && +run.plan > 0 && now.getTime() - new Date(run.start).getTime() >= +run.plan * 60000) {
@@ -156,10 +172,19 @@ export function Reminders() {
   const close = (key: string) => setPops((cur) => cur.filter((x) => x.key !== key));
   // time's up: stop (and save) it, stop it and start another, or give it more time
   const run = S[RUN_KEY];
-  const live = (p: Pop) => !!run && p.key.startsWith(`up|${run.start}|`);
+  const live = (p: Pop) => !p.tt && !!run && p.key.startsWith(`up|${run.start}|`);
+  const entry = (p: Pop) => (p.tt ? list('tt').find((x: any) => x.id === p.tt) : null);
+  // a time entry ends where it was planned to (its duration is already logged); extending moves its end and rings again then
   const stopIt = (p: Pop) => { if (live(p)) stopTimer(run, add, setKey); close(p.key); };
   const another = (p: Pop) => { if (live(p)) stopTimer(run, add, setKey); close(p.key); nav('timer', 'x'); };
-  const extend = (p: Pop, mins: number) => { if (live(p)) setKey(RUN_KEY, { ...run, plan: +run.plan + mins }); close(p.key); };
+  const extend = (p: Pop, mins: number) => {
+    const x = entry(p);
+    if (x) {
+      const s = toM(x.start), dur = (+x.mins || (x.end ? (toM(x.end) - s + 1440) % 1440 : 0)) + mins;
+      patch('tt', x.id, { mins: dur, end: hhmmOf(s + dur), edited: new Date().toISOString() });
+    } else if (live(p)) setKey(RUN_KEY, { ...run, plan: +run.plan + mins });
+    close(p.key);
+  };
   return (
     <div className="rmd" role="status" aria-live="polite">
       {pops.map((p) => p.up ? (
