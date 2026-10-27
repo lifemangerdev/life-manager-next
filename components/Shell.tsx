@@ -338,12 +338,14 @@ function AppShell() {
             )}
           </div>
         ) : null}
-        {NAV.map((n) => {
+        {NAV.map((n, ni) => {
           const multi = n.subs.length > 1;
           const isOpen = multi && open[n.k];
           return (
-            <div key={n.k}>
+            <div key={n.k} className={n.sub ? 'nsub-item' : undefined}>
               {n.group ? <div className="g">{t(n.group)}</div> : null}
+              {/* a group within a section (e.g. ⏰ Time: Calendar, Schedule, Time Tracker), headed where it starts */}
+              {n.sub && n.sub !== NAV[ni - 1]?.sub ? <div className="nsub">{n.sub}</div> : null}
               <button
                 className={route.tab === n.k && (!multi || mini) ? 'on' : ''}
                 style={route.tab === n.k && multi && !mini ? { fontWeight: 600 } : undefined}

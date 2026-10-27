@@ -534,8 +534,8 @@ C.nm = {
 
 /* ---------- Navigation tree ---------- */
 
-// `group` puts a small heading (e.g. "Life Areas") above the item in the sidebar
-export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: string; g?: string }[]; hrAfter?: boolean; group?: string };
+// `group` puts a small heading (e.g. "Life Areas") above the item in the sidebar; `sub` groups items within it (e.g. ⏰ Time)
+export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: string; g?: string }[]; hrAfter?: boolean; group?: string; sub?: string };
 
 export const NAV: NavItem[] = [
   { k: 'home', t: 'Overview', i: '🏠', subs: [{ k: 'x', t: 'Overview' }], hrAfter: true },
@@ -548,10 +548,11 @@ export const NAV: NavItem[] = [
   { k: 'goals', t: 'Goals', i: '🏔️', group: 'Productivity', subs: [{ k: 'x', t: 'Goals' }] },
   { k: 'todo', t: 'Todo', i: '✅', subs: [{ k: 'x', t: 'Todo' }] },
   { k: 'habits', t: 'Habits', i: '🔁', subs: [{ k: 'x', t: 'Tracker' }] },
-  { k: 'cal', t: 'Calendar', i: '📅', subs: [{ k: 'x', t: 'Calendar' }] },
-  { k: 'sched', t: 'Schedule', i: '🗓️', subs: [{ k: 'week', t: 'Current Schedule' }, { k: 'ideal', t: 'Ideal Schedule' }] },
-  { k: 'timer', t: 'Time Tracker', i: '⏱️', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }] },
-  { k: 'jr', t: 'Journal', i: '📓', subs: [{ k: 'x', t: 'Journal' }], hrAfter: true },
+  { k: 'jr', t: 'Journal', i: '📓', subs: [{ k: 'x', t: 'Journal' }] },
+  // time: what's on when, and where it went
+  { k: 'cal', t: 'Calendar', i: '📅', sub: '⏰ Time', subs: [{ k: 'x', t: 'Calendar' }] },
+  { k: 'sched', t: 'Schedule', i: '🗓️', sub: '⏰ Time', subs: [{ k: 'week', t: 'Current Schedule' }, { k: 'ideal', t: 'Ideal Schedule' }] },
+  { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: '⏰ Time', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }], hrAfter: true },
   // the things you own (Belongings) and the lists you learn from (Learning resources) are grouped at the end, under their headings
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
     { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Life Areas' }, { k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'qt', t: 'Quotes' },
