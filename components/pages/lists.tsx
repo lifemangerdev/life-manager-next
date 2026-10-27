@@ -189,9 +189,13 @@ function wordSheet(w: any, tpl?: string) {
 function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
   const { S, patch } = useStore();
   const ed = useRef<HTMLDivElement | null>(null);
+  // 📑 the sheet's headings, as an index at the top (click one to jump to it); kept up to date as you write
+  const [heads, setHeads] = useState<{ text: string; lvl: number }[]>([]);
+  const readHeads = () => setHeads(Array.from(ed.current?.querySelectorAll('h1, h2, h3') || []).map((h) => ({ text: (h.textContent || '').trim(), lvl: +h.tagName[1] })).filter((h) => h.text));
+  const jump = (i: number) => (ed.current?.querySelectorAll('h1, h2, h3')[i] as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const edRef = (el: HTMLDivElement | null) => {
     ed.current = el;
-    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = w.html ? cleanHtml(w.html) : wordSheet(w, S.wordTemplate); }
+    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = w.html ? cleanHtml(w.html) : wordSheet(w, S.wordTemplate); setTimeout(readHeads, 0); }
   };
   const run = (cmd: string, arg?: string) => {
     let a: string | undefined = undefined;
@@ -218,9 +222,15 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
           <button key={title} type="button" className="tbb" title={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
         ))}
       </div>
-      <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write about this word…" />
+      {heads.length ? (
+        <nav className="wsheet-idx" aria-label="Index">
+          <b>📑 Index</b>
+          <ol>{heads.map((h, i) => <li key={i} style={{ marginLeft: (h.lvl - Math.min(...heads.map((x) => x.lvl))) * 14 }}><button type="button" className="lk" onClick={() => jump(i)}>{h.text}</button></li>)}</ol>
+        </nav>
+      ) : null}
+      <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write about this word…" onInput={readHeads} />
       <div className="modal-act">
-        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) ed.current.innerHTML = wordSheet(w, S.wordTemplate); }}>↺ Start from template</button>
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = wordSheet(w, S.wordTemplate); readHeads(); } }}>↺ Start from template</button>
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onClose}>Cancel</button>
         <button type="button" className="btn" onClick={save}>Save</button>
       </div>
