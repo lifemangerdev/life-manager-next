@@ -732,7 +732,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
 
 /* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's Sub ---------- */
 
-type CheckItem = { t: string; d?: boolean; s?: 1; p?: any; g?: string }; // text, done, sub-item, photo, delegated to (a contact id or "ven:<id>")
+type CheckItem = { t: string; d?: boolean; s?: 1; p?: any; g?: string; m?: number }; // text, done, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
 /** A stored checklist; notes saved as plain text before become one unticked item per line. */
 export const checkItems = (v: any): CheckItem[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
@@ -787,6 +787,9 @@ function DelegPick({ v, label, onSet }: { v?: string; label: string; onSet: (g: 
     </select>
   );
 }
+
+/** 90 → "1h 30m", 20 → "20m". */
+const fmtMinsShort = (m: number) => (m < 60 ? `${Math.round(m)}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${Math.round(m % 60)}m` : ''}`);
 
 function ChecklistInput({ name, initial }: { name: string; initial: any }) {
   const blank = (s?: boolean): CheckItem => (s ? { t: '', s: 1 } : { t: '' });
@@ -868,6 +871,8 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
               else if (e.key === 'Backspace' && !x.t && items.length > 1) { e.preventDefault(); remove(i); }
             }}
           />
+          {/* ⏱️ how long it takes, in minutes */}
+          <input type="number" min="0" className="chk-min" value={x.m ?? ''} onChange={(e) => set(i, { m: e.target.value === '' ? undefined : Math.max(0, +e.target.value) })} placeholder="min" title="Duration (minutes)" aria-label={`Minutes for ${x.t || 'item'}`} />
           <CheckPhoto p={x.p} onSet={(p) => set(i, { p })} />
           {/* 🤝 delegated to a contact or a vendor, like a task */}
           <DelegPick v={x.g} label={x.t} onSet={(g) => set(i, { g })} />
@@ -891,11 +896,12 @@ export function ChecklistView({ v, onSet }: { v: any; onSet?: (items: CheckItem[
   const items = checkItems(v);
   if (!items.length) return null;
   const done = items.filter((x) => x.d).length;
+  const mins = items.reduce((a, x) => a + (+x.m! || 0), 0);
   return (
-    <ul className="chk-view" title={`${done} of ${items.length} done`}>
+    <ul className="chk-view" title={`${done} of ${items.length} done${mins ? ` · ${fmtMinsShort(mins)} in all` : ''}`}>
       {items.map((x, i) => (
         <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '')}>
-          <label><input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />{x.p ? <AttImg att={x.p} alt="" className="logo" /> : null}<span>{x.t}</span>{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
+          <label><input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />{x.p ? <AttImg att={x.p} alt="" className="logo" /> : null}<span>{x.t}</span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
           {/* right on the list: add / remove an item's photo and pick who it's delegated to, without opening the form */}
           {onSet ? (
             <span className="chk-tools">
@@ -905,6 +911,7 @@ export function ChecklistView({ v, onSet }: { v: any; onSet?: (items: CheckItem[
           ) : null}
         </li>
       ))}
+      {mins ? <li className="chk-total mu">⏱️ {fmtMinsShort(mins)} in all</li> : null}
     </ul>
   );
 }
