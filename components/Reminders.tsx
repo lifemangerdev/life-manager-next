@@ -5,10 +5,12 @@ import { fmtTime, ld } from '@/lib/util';
 import { NavCtx } from './pages/home';
 import { habArchived, occursOn } from './pages/planner';
 
-const LEAD = 2; // minutes before the start time
+const LEAD = 2; // minutes before the start time, unless Settings › Reminders says otherwise
 const FIRED_KEY = 'lifemgr-reminded';
+const RUN_KEY = 'ttRun'; // the running timer (Time Tracker)
 
-type Pop = { key: string; name: string; from: string; to?: string; tab: string; sub: string };
+// `up`: the timer's planned duration is over (rather than something starting soon)
+type Pop = { key: string; name: string; from: string; to?: string; tab: string; sub: string; up?: boolean };
 
 /* ---------- Sound ---------- */
 
@@ -68,8 +70,9 @@ const saveFired = (day: string, keys: string[]) => {
 };
 
 /**
- * Pops up (with an alarm that loops until the pop-up is clicked) 2 minutes before a Current Schedule activity or habit starts, on the days it's due.
- * A habit linked to an activity shares its name and time, so it reminds once.
+ * Pops up (with an alarm that loops until the pop-up is clicked) a few minutes (Settings › Reminders, 2 by default) before a
+ * Current or Ideal Schedule activity, a habit or a task due today starts, and when the running timer's planned duration is over.
+ * Things sharing a name and start time (e.g. a habit linked to an activity) remind once.
  */
 export function Reminders() {
   const { S, list } = useStore();
@@ -78,6 +81,10 @@ export function Reminders() {
   const listRef = useRef(list);
   listRef.current = list;
   const on = (S.prof || {}).reminders !== 'off';
+  const rawLead = (S.prof || {}).remLead;
+  const lead = rawLead === undefined || rawLead === '' || Number.isNaN(+rawLead) ? LEAD : Math.max(0, Math.min(120, Math.round(+rawLead)));
+  const runRef = useRef<any>(null);
+  runRef.current = S[RUN_KEY];
 
   // browsers only allow sound after the page has been interacted with: any click / key press (re)starts the audio engine,
   // so an alarm that started silently becomes audible — clicking elsewhere on the page never stops it
@@ -89,21 +96,35 @@ export function Reminders() {
   }, []);
 
   useEffect(() => {
-    if (!on) return;
+    // the timer's "time's up" rings even with reminders off (it's an alarm you set yourself)
     const check = () => {
       const now = new Date(), day = ld(now), nowM = now.getHours() * 60 + now.getMinutes();
       const due = new Map<string, Pop>();
-      ([['sch', 'title', 'sched', 'week'], ['hab', 'name', 'habits', 'x']] as const).forEach(([k, nf, tab, sub]) =>
+      const soon = (from: string, name: string, to: string | undefined, tab: string, sub: string) => {
+        const [h, m] = String(from).split(':').map(Number);
+        const until = h * 60 + m - nowM;
+        if (!on || until < 0 || until > lead) return;
+        const key = `${from}|${String(name).trim().toLowerCase()}`;
+        if (!due.has(key)) due.set(key, { key, name, from, to, tab, sub });
+      };
+      ([['sch', 'title', 'sched', 'week'], ['schi', 'title', 'sched', 'ideal'], ['hab', 'name', 'habits', 'x']] as const).forEach(([k, nf, tab, sub]) =>
         listRef.current(k).forEach((x: any) => {
           if (!x.from || !x[nf] || !occursOn(x, day)) return;
           if (k === 'hab' && habArchived(x, listRef.current('hab'))) return; // paused
-          const [h, m] = String(x.from).split(':').map(Number);
-          const until = h * 60 + m - nowM;
-          if (until < 0 || until > LEAD) return;
-          const key = `${x.from}|${String(x[nf]).trim().toLowerCase()}`;
-          if (!due.has(key)) due.set(key, { key, name: x[nf], from: x.from, to: x.to, tab, sub });
+          soon(x.from, x[nf], x.to, tab, sub);
         })
       );
+      // tasks due today that aren't done, at their start time (else their due time)
+      listRef.current('todo').forEach((x: any) => {
+        const at = x.from || x.dueT;
+        if (x.due === day && at && x.text && x.status !== 'Completed') soon(at, x.text, x.from ? x.to : undefined, 'todo', 'x');
+      });
+      // the running timer's planned duration is over
+      const run = runRef.current;
+      if (run && +run.plan > 0 && now.getTime() - new Date(run.start).getTime() >= +run.plan * 60000) {
+        const key = `up|${run.start}`;
+        due.set(key, { key, name: run.task || 'Timer', from: '', tab: 'timer', sub: 'x', up: true });
+      }
       const fired = readFired(day);
       const fresh = [...due.values()].filter((p) => !fired.includes(p.key));
       if (!fresh.length) return;
@@ -111,7 +132,7 @@ export function Reminders() {
       fresh.forEach((p) => {
         try {
           if ('Notification' in window && Notification.permission === 'granted')
-            new Notification(`⏰ ${p.name}`, { body: `Starts at ${fmtTime(p.from)}${p.to ? ' ~ ' + fmtTime(p.to) : ''}`, tag: p.key });
+            new Notification(p.up ? `⏱️ Time's up: ${p.name}` : `⏰ ${p.name}`, { body: p.up ? 'The time you planned for it is over.' : `Starts at ${fmtTime(p.from)}${p.to ? ' ~ ' + fmtTime(p.to) : ''}`, tag: p.key });
         } catch {}
       });
       setPops((cur) => [...cur, ...fresh]);
@@ -119,7 +140,7 @@ export function Reminders() {
     check();
     const i = setInterval(check, 15000);
     return () => clearInterval(i);
-  }, [on]);
+  }, [on, lead]);
 
   // the alarm sounds while any reminder is open, until its pop-up is clicked
   const ringing = pops.length > 0;
@@ -136,11 +157,11 @@ export function Reminders() {
       {pops.map((p) => (
         // clicking anywhere on the pop-up dismisses it (and stops the alarm once none are left)
         <div key={p.key} className="rmd-card" role="button" tabIndex={0} title="Click to dismiss" onClick={() => close(p.key)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && close(p.key)}>
-          <div className="rmd-ic">⏰</div>
+          <div className="rmd-ic">{p.up ? '⏱️' : '⏰'}</div>
           <div className="rmd-tx">
-            <small>Starting in {LEAD} minutes</small>
+            <small>{p.up ? "Time's up" : lead ? `Starting in ${lead} minute${lead === 1 ? '' : 's'}` : 'Starting now'}</small>
             <b>{p.name}</b>
-            <span className="mu">{fmtTime(p.from)}{p.to ? ' ~ ' + fmtTime(p.to) : ''}</span>
+            <span className="mu">{p.up ? 'The time you planned for it is over' : `${fmtTime(p.from)}${p.to ? ' ~ ' + fmtTime(p.to) : ''}`}</span>
           </div>
           <div className="rmd-act">
             <button type="button" className="lk" onClick={(e) => { e.stopPropagation(); nav(p.tab, p.sub); close(p.key); }}>Open</button>

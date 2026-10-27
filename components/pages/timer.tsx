@@ -244,6 +244,8 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
       todoId: selectedTodo ? String(selectedTodo.id) : '',
       cat: selectedTodo?.cat || String(fd.get('cat') || 'Other'),
       work: cat === 'Work' ? String(fd.get('work') || '') : '',
+      // a planned duration (minutes): an alarm rings when it's over (Reminders)
+      ...(+(fd.get('plan') || 0) > 0 ? { plan: +(fd.get('plan') || 0) } : {}),
       start: new Date().toISOString(),
     });
   };
@@ -258,7 +260,7 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
     return (
       <div className={'card tt-run on' + (compact ? ' compact' : '')}>
         <div>
-          <div className="mu" style={{ fontSize: 13 }}>⏺ {compact ? 'Time tracker running' : 'Tracking'} · {prodLabel(list(PROD_CATS_KEY), run.cat)} · since {fmtTime(hhmm(new Date(run.start)))}</div>
+          <div className="mu" style={{ fontSize: 13 }}>⏺ {compact ? 'Time tracker running' : 'Tracking'} · {prodLabel(list(PROD_CATS_KEY), run.cat)} · since {fmtTime(hhmm(new Date(run.start)))}{+run.plan > 0 ? (secs >= run.plan * 60 ? ` · ⏰ ${run.plan} min are up` : ` · ⏱️ ${fmtDur(Math.ceil((run.plan * 60 - secs) / 60))} left of ${run.plan} min`) : ''}</div>
           <div className="tt-task">{run.task}</div>
         </div>
         <div className="tt-clock" aria-live="off">{clock}</div>
@@ -278,6 +280,10 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
       <label style={{ flex: '2 1 240px' }}>
         📝 What are you working on?
         <TaskSuggest list={list} />
+      </label>
+      <label style={{ flex: '0 1 150px' }}>
+        ⏱️ For how long? (min)
+        <input name="plan" type="number" min="1" inputMode="numeric" placeholder="Optional, e.g. 25" title="An alarm rings when this many minutes are up" />
       </label>
       <label style={{ flex: '1 1 200px' }}>
         🔗 Link Todo task, habit, course or schedule

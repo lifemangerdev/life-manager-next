@@ -533,10 +533,16 @@ export function Settings() {
           <input type="checkbox" role="switch" checked={p.reminders !== 'off'} onChange={(e) => setKey('prof', { ...p, reminders: e.target.checked ? 'on' : 'off' })} />
           <span className="sw" aria-hidden="true" />
           <span>
-            <b>⏰ Schedule &amp; habit reminders</b>
+            <b>⏰ Schedule, habit &amp; task reminders</b>
             <br />
-            <small className="mu">A pop-up and a pop sound that repeats until you dismiss it, 2 minutes before an activity in Current Schedule or a habit starts (only items with a start time, on the days they’re due). Keep this app open in a tab to get them.</small>
+            <small className="mu">A pop-up and a pop sound that repeats until you dismiss it, a few minutes before an activity in Current or Ideal Schedule, a habit or a task due today starts (only items with a start time, on the days they’re due). Keep this app open in a tab to get them. The timer’s “For how long?” alarm rings even with this off.</small>
           </span>
+        </label>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
+          ⏱️ Remind me
+          <input type="number" min="0" max="120" style={{ width: 80 }} defaultValue={p.remLead ?? 2} key={p.remLead ?? 2}
+            onBlur={(e) => { const v = Math.max(0, Math.min(120, Math.round(+e.target.value || 0))); if (v !== (p.remLead ?? 2)) { setKey('prof', { ...p, remLead: v }); setNote('Reminder time saved ✓'); } }} />
+          minutes before it starts
         </label>
         {typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default' ? (
           <button type="button" className="fclear" onClick={() => Notification.requestPermission().then(() => setNote('Notification setting updated ✓'))}>🔔 Also show system notifications</button>
