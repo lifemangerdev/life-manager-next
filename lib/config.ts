@@ -177,9 +177,9 @@ const DELEG_F = f('deleg', 'Delegated to', '🤝', 'ref', { ref: 'con', rl: (r) 
 // (`lock` adds more, e.g. a current-schedule activity also takes its name; `times` shows the ideal times in its label)
 const IDEAL_F = (lock: string[] = [], times = true) => f('ideal', 'From ideal schedule', '✨', 'ref', {
   ref: 'schi', none: '— Not linked —', rl: (r) => `${r.title}${times && r.from ? ` · ${r.from}${r.to ? '–' + r.to : ''}` : ''}`, rimg: 'photo',
-  pull: { fill: ['from', 'to'], lock: [...lock, 'cat', 'photo'] }, noCol: true,
+  pull: { fill: ['from', 'to', 'plc'], lock: [...lock, 'cat', 'photo'] }, noCol: true,
 });
-const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), f('sub', 'Sub', '☑️', 'checklist', { opt: true }), f('notes', 'Notes', '🗒️')];
+const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true }), f('sub', 'Sub', '☑️', 'checklist', { opt: true }), f('notes', 'Notes', '🗒️')];
 
 export const C: Record<string, Collection> = {
   /* ---------- Finance ---------- */
