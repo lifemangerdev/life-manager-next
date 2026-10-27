@@ -753,7 +753,7 @@ export function Budget() {
           {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.kind ? ` · ${b.kind}` : ''}
         </div>
         <YNToggle on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
-        <div className="row"><b>{money(u.s)}</b><span className="mu">of {money(b.lim)} {u.label}</span></div>
+        <div className="row"><b>{money(u.s)}</b><span className="mu">{+b.lim ? `of ${money(b.lim)} ${u.label}` : `${u.label} · no amount set`}</span></div>
         {+b.qty > 1 && +b.ideal ? <div className="mu" style={{ fontSize: 12 }}>🔢 {b.qty} × {money(b.ideal)} = {money(b.lim)}</div> : null}
         {+b.ideal ? <div className="row"><span>🎯 Ideal price</span><b>{money(b.ideal)}</b></div> : null}
         {+b.min ? <div className="row"><span>🔻 Minimum price</span><b>{money(b.min)}</b></div> : null}
