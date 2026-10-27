@@ -1,5 +1,5 @@
 'use client';
-import { FormEvent, useEffect, useState } from 'react';
+import { FormEvent, useEffect, useRef, useState } from 'react';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { useStore } from '@/lib/store';
 import { fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
@@ -72,6 +72,60 @@ const linkables = (list: (k: string) => any[], all = false): { id: string; text:
   ...list('crs').filter((c: any) => all || c.status !== 'Completed').map((c: any) => ({ id: crsLink(c), text: c.title, cat: 'Study', crs: true })),
   ...(['sch', 'schi'] as const).flatMap((k) => list(k).map((r: any) => ({ id: schLink(k, r), text: r.title, cat: r.cat || 'Other', sch: k }))),
 ];
+
+const LINK_KIND = (x: { hab?: boolean; crs?: boolean; sch?: 'sch' | 'schi' }) => (x.hab ? '🎯 Habit' : x.crs ? '🎓 Course' : x.sch === 'sch' ? '🗓️ Current schedule' : x.sch === 'schi' ? '✨ Ideal schedule' : '✅ Todo task');
+
+/**
+ * "What are you working on?" with suggestions as you type: your tasks, habits, courses and schedule activities (picking
+ * one links the timer to it, in 🔗 Link), then what you've tracked before (most recent first).
+ */
+function TaskSuggest({ list }: { list: (k: string) => any[] }) {
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const box = useRef<HTMLInputElement>(null);
+  const needle = q.trim().toLowerCase();
+  const links = linkables(list).filter((x) => String(x.text || '').trim());
+  const seen = new Set(links.map((x) => String(x.text).trim().toLowerCase()));
+  const past = [...new Set(pastEntries(list).map((r: any) => String(r.task || '').trim()).filter(Boolean))].filter((t) => !seen.has(t.toLowerCase()));
+  const items = [
+    ...links.map((x) => ({ key: x.id, text: String(x.text).trim(), hint: LINK_KIND(x), id: x.id })),
+    ...past.map((t) => ({ key: 'p:' + t, text: t, hint: '⏱️ Tracked before', id: '' })),
+  ].filter((x) => !needle || x.text.toLowerCase().includes(needle)).slice(0, 50);
+  const pick = (x: (typeof items)[number]) => {
+    const input = box.current, form = input?.form;
+    if (!input || !form) return;
+    setFieldValue(input, x.text);
+    setQ(x.text);
+    // a task / habit / course / activity: link it (which also fills its category)
+    const sel = form.elements.namedItem('todoId');
+    if (x.id && sel instanceof HTMLSelectElement) { sel.value = x.id; sel.dispatchEvent(new Event('change', { bubbles: true })); }
+    setOpen(false); setHi(0);
+  };
+  return (
+    <span className="sug">
+      <input
+        ref={box} name="task" placeholder="e.g. Write report" autoComplete="off" value={q} role="combobox" aria-expanded={open && items.length > 0}
+        onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }}
+        onFocus={() => setOpen(true)} onClick={() => setOpen(true)} onBlur={() => setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOpen(true); setHi((h) => Math.max(0, Math.min(items.length - 1, h + (e.key === 'ArrowDown' ? 1 : -1)))); }
+          else if (e.key === 'Enter' && open && needle && items[hi]) { e.preventDefault(); pick(items[hi]); }
+          else if (e.key === 'Escape') setOpen(false);
+        }}
+      />
+      {open && items.length ? (
+        <ul className="sug-list" role="listbox">
+          {items.map((x, i) => (
+            <li key={x.key} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); pick(x); }}>
+              <span>{x.text}</span><small className="mu">{x.hint}</small>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </span>
+  );
+}
 
 /** Your time entries, newest first (for suggestions and for filling in what an activity was filed under before). */
 const pastEntries = (list: (k: string) => any[]) => list('tt').slice().sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || '')) || String(b.created || '').localeCompare(String(a.created || '')));
@@ -223,9 +277,7 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
     }}>
       <label style={{ flex: '2 1 240px' }}>
         📝 What are you working on?
-        <input name="task" placeholder="e.g. Write report" autoComplete="off" list="tt-names" />
-        {/* suggestions: open Todo tasks, active habits, then what you've tracked before (most recent first) */}
-        <datalist id="tt-names">{[...new Set([...linkables(list).map((x) => String(x.text || '').trim()), ...pastEntries(list).map((r: any) => String(r.task || '').trim())].filter(Boolean))].slice(0, 300).map((n) => <option key={n} value={n} />)}</datalist>
+        <TaskSuggest list={list} />
       </label>
       <label style={{ flex: '1 1 200px' }}>
         🔗 Link Todo task, habit, course or schedule
