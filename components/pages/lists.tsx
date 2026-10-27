@@ -839,6 +839,11 @@ export function Places() {
   );
 }
 /** Lists › Life Areas: the categories tasks, habits, schedules, time, quotes and budgets are filed under. */
+// Life Areas opens as a gallery: a view picked back when it was a Settings card (same list) is forgotten once
+if (typeof window !== 'undefined') {
+  try { if (!localStorage.getItem('lifemgr-pcat-gallery')) { localStorage.removeItem('lifemgr-view-pcat'); localStorage.setItem('lifemgr-pcat-gallery', '1'); } } catch {}
+}
+
 export function LifeAreas() {
   const { S, list, setKey } = useStore();
   return (
