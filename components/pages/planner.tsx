@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { Field, FIXED_DAYS, festivalOn, REPEAT, timeOfDay, todoOpen } from '@/lib/config';
+import { Field, FIXED_DAYS, festivalOn, jobLabel, REPEAT, timeOfDay, todoOpen } from '@/lib/config';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
 import { COVERS_KEY, coverToAlbum } from '../PageCover';
@@ -17,13 +17,23 @@ const PrintBtn = ({ onClick, label }: { onClick: () => void; label: string }) =>
 );
 const dayLong = (d: string) => new Date(d + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
+/** A Work subcategory's name: a job, 🏢 a business or 🤝 a freelance client ('' when none). */
+export function workName(list: (k: string) => any[], v: any) {
+  if (!v) return '';
+  const [k, id] = String(v).includes(':') ? String(v).split(':') : ['wk', String(v)];
+  if (k === 'biz') { const b = list('biz').find((x: any) => String(x.id) === id); return b ? `🏢 ${b.name}` : ''; }
+  if (k === 'frl') { const c = list('frl').find((x: any) => String(x.id) === id); return c ? `🤝 ${c.client}` : ''; }
+  const j = list('wk').find((x: any) => String(x.id) === id);
+  return j ? `💼 ${jobLabel(j)}` : '';
+}
+
 /** Today's open tasks (and overdue ones) as a printable checklist. */
 function printTodo(list: (k: string) => any[]) {
   const t = today();
   const open = list('todo').filter(todoOpen);
-  const row = (x: any) => [x.text || '', x.dueT ? fmtTime(x.dueT) : '', x.pri || '', [x.important ? 'Important' : '', x.urgent ? 'Urgent' : ''].filter(Boolean).join(', '), x.cat || '', x.status || ''];
+  const row = (x: any) => [x.text || '', x.dueT ? fmtTime(x.dueT) : '', [x.important ? 'Important' : '', x.urgent ? 'Urgent' : ''].filter(Boolean).join(', '), [x.cat, workName(list, x.work)].filter(Boolean).join(' › '), x.status || ''];
   const byTime = (a: any, b: any) => String(a.dueT || '99').localeCompare(String(b.dueT || '99'));
-  const head = ['Task', 'Time', 'Priority', 'Flags', 'Category', 'Status'];
+  const head = ['Task', 'Time', 'Flags', 'Category', 'Status'];
   printTables('Todo — today', dayLong(t), [
     { heading: 'Due today', head, rows: open.filter((x: any) => x.due === t).sort(byTime).map(row), empty: 'Nothing due today.' },
     { heading: 'Overdue', head, rows: open.filter((x: any) => x.due && x.due < t).sort((a: any, b: any) => a.due.localeCompare(b.due)).map((x: any) => { const r = row(x); r[1] = fmtDate(x.due) + (x.dueT ? ' ' + fmtTime(x.dueT) : ''); return r; }), empty: 'Nothing overdue.' },
@@ -55,7 +65,7 @@ export function Todo() {
       <>
         <h4>{task.text || 'Untitled task'}</h4>
         <div className="mu" style={{ fontSize: 13 }}>
-          {[task.cat, task.due ? `Due ${fmtDate(task.due)}` : '', +task.dur ? `⏱️ ${fmtMins(task.dur)}` : '', task.pri ? `${task.pri} priority` : '', task.status || 'Not started'].filter(Boolean).join(' · ')}
+          {[task.cat, task.due ? `Due ${fmtDate(task.due)}` : '', +task.dur ? `⏱️ ${fmtMins(task.dur)}` : '', task.status || 'Not started'].filter(Boolean).join(' · ')}
         </div>
         {[].concat(task.rel || []).length ? <div style={{ fontSize: 13, marginTop: 4 }}>🔗 {[].concat(task.rel || []).map((r: string) => <span key={r} className="tag">{r}</span>)}</div> : null}
         <div className="row"><span className="mu">⏱️ Time tracked</span><b>{fmtDur(totalMins(entries))}</b></div>
@@ -96,7 +106,7 @@ export function Todo() {
             card={todoCard}
             extra={[
               // Important / Urgent as small badges in the table (their own columns are left out there)
-              { l: 'Flags', ic: '🚩', after: 'pri', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
+              { l: 'Flags', ic: '🚩', after: 'dur', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
               // time tracked on the task, with the button that starts the timer for it
               { l: 'Time', ic: '⏱️', cell: (r) => (
                 <span className="ttime">
@@ -130,7 +140,7 @@ export function Todo() {
             card={todoCard}
             extra={[
               // Important / Urgent as small badges in the table (their own columns are left out there)
-              { l: 'Flags', ic: '🚩', after: 'pri', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
+              { l: 'Flags', ic: '🚩', after: 'dur', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
               // time tracked on the task, with the button that starts the timer for it
               { l: 'Time', ic: '⏱️', cell: (r) => (
                 <span className="ttime">
@@ -153,11 +163,10 @@ export function Todo() {
 }
 
 /** A card of open tasks (category or matrix quadrant): tick to complete, click to edit, ＋ to add one with `defaults`. */
-type TaskGroup = { key: string; title: ReactNode; hint?: string; rows: any[]; defaults: Record<string, string>; cls?: string };
+type TaskGroup = { key: string; title: ReactNode; hint?: string; rows: any[]; defaults: Record<string, string>; cls?: string; subOf?: (r: any) => string };
 function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid' }: { groups: TaskGroup[]; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void; grid?: string }) {
   const { patch } = useStore();
   const t = today();
-  const PRI: Record<string, string> = { High: '🔴', Medium: '🟠', Low: '🟢' };
   return (
     <div className={grid}>
       {groups.map((g) => (
@@ -170,15 +179,17 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid' }: { groups: Task
           {g.hint ? <small className="mu" style={{ marginTop: -4 }}>{g.hint}</small> : null}
           {g.rows.length ? (
             <ul className="tcat-list">
-              {g.rows.slice().sort((a: any, b: any) => String(a.due || '9999').localeCompare(String(b.due || '9999'))).map((r: any) => (
+              {/* split by subcategory (e.g. the Work card by job / business), each under a small divider */}
+              {g.rows.slice().sort((a: any, b: any) => (g.subOf ? (g.subOf(a) || '~').localeCompare(g.subOf(b) || '~') : 0) || String(a.due || '9999').localeCompare(String(b.due || '9999'))).map((r: any, i: number, all: any[]) => [
+                g.subOf && (i === 0 || g.subOf(all[i - 1]) !== g.subOf(r)) ? <li key={'d' + r.id} className="tcat-div" role="separator"><span>{g.subOf(r) || 'No subcategory'}</span></li> : null,
                 <li key={r.id} className={r.parent ? 'sub' : undefined}>
                   <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
                   <button type="button" className="tcat-t" onClick={() => onEdit(r)} title="Edit">
                     {r.text || 'Untitled task'}
-                    <small className="mu">{[r.pri ? PRI[r.pri] || '' : '', r.due ? (r.due < t ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : '', r.status && r.status !== 'Not started' ? r.status : ''].filter(Boolean).join(' · ')}</small>
+                    <small className="mu">{[r.due ? (r.due < t ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : '', r.status && r.status !== 'Not started' ? r.status : ''].filter(Boolean).join(' · ')}</small>
                   </button>
-                </li>
-              ))}
+                </li>,
+              ])}
             </ul>
           ) : <p className="mu" style={{ margin: '4px 0 0', fontSize: 13 }}>Nothing here.</p>}
         </div>
@@ -193,7 +204,7 @@ function TodoByCategory({ onAdd, onEdit }: { onAdd: (d: Record<string, string>) 
   const cats = list(PROD_CATS_KEY), names = prodCatNames(cats);
   const open = list('todo').filter((r: any) => r.status !== 'Completed');
   const groups: TaskGroup[] = [
-    ...names.map((c) => ({ key: c, title: prodLabel(cats, c), rows: open.filter((r: any) => r.cat === c), defaults: { cat: c } })),
+    ...names.map((c) => ({ key: c, title: prodLabel(cats, c), rows: open.filter((r: any) => r.cat === c), defaults: { cat: c }, ...(c === 'Work' ? { subOf: (r: any) => workName(list, r.work) } : {}) })),
     { key: '', title: '❔ No category', rows: open.filter((r: any) => !r.cat || !names.includes(r.cat)), defaults: {} },
   ].filter((g) => g.rows.length); // only categories with open tasks
   return (
@@ -314,7 +325,6 @@ function TodoAnalytics() {
       <ChartModeToggle mode={mode} setMode={setMode} />
       <div className="ph">
         <Pie title="🔖 By status" data={count(all, (x) => x.status || 'Not started')} mode={mode} />
-        <Pie title="🚩 Open by priority" data={count(open, (x) => x.pri || 'No priority')} mode={mode} />
         <Pie title="🏷️ Open by category" data={count(open, (x) => (x.cat ? prodLabel(cats, x.cat) : 'No category'))} mode={mode} />
         {Object.keys(delegated).length ? <Pie title="🤝 Open, delegated to" data={delegated} mode={mode} /> : null}
       </div>

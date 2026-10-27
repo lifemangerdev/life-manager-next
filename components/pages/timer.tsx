@@ -32,7 +32,7 @@ export function startTimerForTodo(todo: any, run: any, add: (k: string, row: any
     task: String(todo.text || '').trim() || 'Untitled',
     todoId: String(todo.id),
     cat: todo.cat || 'Other',
-    work: '',
+    work: todo.cat === 'Work' ? todo.work || '' : '',
     start: new Date().toISOString(),
   });
 }
