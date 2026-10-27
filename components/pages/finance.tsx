@@ -807,6 +807,16 @@ export function Budget() {
       </select>
     </div>
   ) : null;
+  // 🛒 Buy today: today's budgets against the money in the bank (fixed and recurring deposits left out, as they can't be spent today)
+  const spendable = list('bank').filter((x: any) => !/deposit/i.test(String(x.atype || ''))).reduce((a: number, x: any) => a + (+x.bal || 0), 0);
+  const dueToday = buds.filter((b: any) => buyToday(b)).reduce((a: number, b: any) => a + (+b.lim || 0), 0);
+  const gap = spendable - dueToday;
+  const todayMoney = (
+    <div className={'card buyt ' + (gap < 0 ? 'short' : 'ok')} role="status">
+      <b>{gap < 0 ? `⚠️ You're ${money(-gap)} short of money for today` : `✅ You've ${money(gap)} more than today needs`}</b>
+      <span className="mu">🏦 In the bank {money(spendable)} · 🛒 Today's budgets {money(dueToday)}</span>
+    </div>
+  );
   // asap: Buy ASAP (important, urgent, out of stock); today: Buy today (falls on today)
   const budList = (mode: '' | 'asap' | 'today' = '') => {
     const asap = mode === 'asap';
@@ -882,7 +892,7 @@ export function Budget() {
         )
       }
       main={budList()}
-      more={[['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', budList('today')]]}
+      more={[['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>]]}
     />
   );
 }
