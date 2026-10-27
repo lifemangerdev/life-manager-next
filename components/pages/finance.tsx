@@ -767,11 +767,26 @@ export function Budget() {
     );
   };
   // the budget list; Buy ASAP is the same list, only budgets that are Important, Urgent and out of stock (added ones start that way)
+  // 👜 filter by the bag an item is kept in ('' all, '-' not in a bag); bags link their items, so it sits beside the list's own filters
+  const [bagF, setBagF] = useState('');
+  const bags = list('bag');
+  const bagOk = (r: any) => !bagF || (bagF === '-' ? !inBags(r).length : inBags(r).some((g: any) => String(g.id) === bagF));
+  const bagBar = bags.length ? (
+    <div className="fbar">
+      <select value={bagF} onChange={(e) => setBagF(e.target.value)} aria-label="Filter by bag" className={bagF ? 'set' : ''}>
+        <option value="">👜 Bag: All</option>
+        {bags.map((g: any) => <option key={g.id} value={String(g.id)}>{g.name || 'Untitled bag'}{g.kept ? ` · ${g.kept}` : ''}</option>)}
+        <option value="-">Not in a bag</option>
+      </select>
+    </div>
+  ) : null;
   const budList = (asap = false) => (
+    <>
+    {bagBar}
     <Crud
       k="bud"
-      empty={asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : 'No budgets yet.'}
-      filter={asap ? (r) => !!r.important && !!r.urgent && !r.stock : undefined}
+      empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : 'No budgets yet.'}
+      filter={(r) => bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock))}
       editable
       photoInTitle
       confirmDelete="budget"
@@ -801,6 +816,7 @@ export function Budget() {
       onAdded={(r) => { syncStock(r); addVendors([r]); }}
       onEdited={(_, r) => { syncStock(r); addVendors([r]); }}
     />
+    </>
   );
   return (
     <Tabbed
