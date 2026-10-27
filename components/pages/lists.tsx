@@ -1,6 +1,6 @@
 'use client';
 import { ReactNode, useContext, useRef, useState } from 'react';
-import { PLATS, WATCH } from '@/lib/config';
+import { C, PLATS, WATCH } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { Card, Empty, InfoTip, Popup, Stat, Stats, Tabbed } from '../ui';
@@ -201,6 +201,18 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
   const save = () => { if (ed.current) patch('word', w.id, { html: cleanHtml(ed.current.innerHTML), edited: new Date().toISOString() }); onClose(); };
   return (
     <Popup title={<>📄 {w.word}</>} onClose={onClose}>
+      {/* the word's own details (edit them from the list's ✏️); the sheet below is for writing about it */}
+      <dl className="kv wsheet-kv">
+        {C.word.f.filter((f) => f.t !== 'file' && !f.derive && f.n !== 'sa' && f.n !== 'hi' && String([].concat(w[f.n] ?? '').join(', ')).trim()).map((f) => (
+          <div key={f.n} className={f.para || f.n === 'notes' ? 'wide' : undefined}>
+            <dt>{f.ic} {f.l}</dt>
+            <dd style={f.para || f.n === 'notes' ? { whiteSpace: 'pre-line' } : undefined}>
+              {[].concat(w[f.n]).join(', ')}
+              {f.n === 'word' && (w.sa || w.hi) ? <span className="mu"> ({[w.sa, w.hi].filter(Boolean).join(', ')})</span> : null}
+            </dd>
+          </div>
+        ))}
+      </dl>
       <div className="tb">
         {TOOLBAR.map(([cmd, label, title, arg]) => (
           <button key={title} type="button" className="tbb" title={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
