@@ -292,6 +292,7 @@ export function Words() {
           onOpen={setOpen}
           afterSave={fillTr}
           freeze
+          allFirst
           titleSuffix={(r) => (trOf(r).length ? <span className="mu" style={{ fontWeight: 400 }}> ({trOf(r).join(', ')})</span> : null)}
         />
       )}
