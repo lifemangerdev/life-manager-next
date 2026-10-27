@@ -83,10 +83,36 @@ export function Todo() {
       </>
     );
   };
+  // 📅 Today: open tasks due today or overdue (oldest first); one added here is due today
+  const t0 = today();
+  const todayTab = (
+    <div className="todo-tbl">
+      <Crud
+        k="todo"
+        photoInTitle
+        line={todoLine}
+        onAdded={tlink.fromTodo}
+        onEdited={(_, r) => tlink.fromTodo(r)}
+        onDeleted={tlink.todoGone}
+        fieldTotals={{ dur: (rows) => fmtMins(rows.reduce((a: number, r: any) => a + (+r.dur || 0), 0)) }}
+        empty="Nothing due today or overdue 🎉"
+        editable
+        confirmDelete="task"
+        parentField="parent"
+        childLabel="sub-task"
+        tableHide={['tod', 'important', 'urgent']}
+        lineDone={{ get: (r) => r.status === 'Completed' }}
+        card={todoCard}
+        defaults={{ due: t0 }}
+        filter={(r) => r.status !== 'Completed' && !!r.due && r.due <= t0}
+      />
+    </div>
+  );
   return (
     <Tabbed
       label="Todo"
       analytics={<TodoAnalytics />}
+      more={[['📅 Today', todayTab]]}
       main={
         <>
           <PrintBtn label="Print today’s todo" onClick={() => printTodo(list)} />
