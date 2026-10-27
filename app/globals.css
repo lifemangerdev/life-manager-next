@@ -403,3 +403,4 @@ table.cloth th[scope=row],table.cloth td{vertical-align:middle}.outfit.big .outf
 .upd{position:fixed;z-index:200;left:50%;bottom:16px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100% - 32px);padding:10px 12px 10px 16px;background:var(--sf);color:var(--tx);border:1px solid var(--ac);border-radius:12px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:14px}.upd .btn{padding:6px 14px}
 .chk-min{width:64px;flex:none;font-size:12px;padding:4px 6px}.chk-dur{font-size:11px;margin-left:4px;white-space:nowrap}
 .chk-view li.chk-total{font-size:11px;margin-top:2px}
+.bgrm{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.bgrm .fclear{font-size:12px;padding:4px 10px}.bgrm small{font-size:12px}

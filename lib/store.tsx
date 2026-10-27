@@ -457,7 +457,8 @@ export const shrinkImage = (file: File) =>
           c.width = Math.round(im.width * k);
           c.height = Math.round(im.height * k);
           c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height);
-          return c.toDataURL('image/jpeg', 0.82);
+          // a PNG (e.g. a cut-out with its background removed) stays a PNG so its transparency survives
+          return file.type === 'image/png' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82);
         };
         res({ data: make(1280), th: make(320) });
       };

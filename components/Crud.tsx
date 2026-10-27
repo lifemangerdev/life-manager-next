@@ -91,7 +91,7 @@ export async function readFileField(f: Field, fd: FormData, old: any, id: string
   if (isPdf && file.size > MAX_PDF) return { err: 'PDF is too large (max 5 MB).' };
   try {
     const data = isPdf ? await readDataUrl(file) : (await shrinkImage(file)).data;
-    const meta = { id, name: file.name, type: isPdf ? file.type : 'image/jpeg' };
+    const meta = { id, name: file.name, type: isPdf || file.type === 'image/png' ? file.type : 'image/jpeg' };
     await attDB.put({ ...meta, data }); // same id as the old upload, so this replaces it
     return { v: meta };
   } catch {
@@ -531,9 +531,40 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
     }
   };
   useEffect(() => () => { if (prev.startsWith('blob:')) URL.revokeObjectURL(prev); }, [prev]);
+  // ✂️ remove the background of the photo picked (or the current one), on this device; the cut-out replaces it as a PNG
+  const fileBox = useRef<HTMLInputElement>(null), urlBox = useRef<HTMLInputElement>(null);
+  const [bg, setBg] = useState('');
+  const cutOut = async () => {
+    const box = fileBox.current;
+    if (!box) return;
+    const picked = box.files?.[0];
+    const link = urlBox.current?.value.trim();
+    try {
+      setBg('Getting the photo…');
+      const src: Blob | string | undefined = picked ? picked
+        : link && isUrl(link) ? link
+        : current?.url ? current.url
+        : current ? (await attDB.get(current.id))?.data : undefined;
+      if (!src) return setBg('');
+      const { removeBg, cutoutName } = await import('@/lib/bgremove');
+      const png = await removeBg(src, setBg);
+      const dt = new DataTransfer();
+      dt.items.add(new File([png], cutoutName(picked?.name || current?.name || 'photo'), { type: 'image/png' }));
+      box.files = dt.files;
+      if (urlBox.current) urlBox.current.value = '';
+      setRm(false);
+      setPrev(URL.createObjectURL(png));
+      setBg('✓ Background removed. Save to keep it.');
+    } catch (e) {
+      console.error('Could not remove the background.', e);
+      setBg('Couldn’t remove the background (a photo link may not allow it — download the photo and pick the file instead).');
+    }
+  };
+  const busy = !!bg && !bg.startsWith('✓') && !bg.startsWith('Couldn');
   return (
     <>
       <input
+        ref={fileBox}
         name={f.n}
         type="file"
         accept={f.img ? 'image/*' : 'image/*,application/pdf'}
@@ -550,6 +581,7 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
         </span>
       ) : null}
       <input
+        ref={urlBox}
         name={`${f.n}__url`}
         type="url"
         inputMode="url"
@@ -560,6 +592,12 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
       />
       {f.img && !rm && (prev || current) ? (
         prev ? <img className="fprev" src={prev} alt="Preview" referrerPolicy="no-referrer" /> : <AttImg att={current} alt="Current" className="fprev" />
+      ) : null}
+      {f.img && !rm && (prev || current) ? (
+        <span className="bgrm">
+          <button type="button" className="fclear" disabled={busy} onClick={cutOut} title="Cut out the subject, on this device (the first time downloads a ~40 MB AI model)">✂️ {busy ? 'Working…' : 'Remove background'}</button>
+          {bg ? <small className="mu" role="status">{bg}</small> : null}
+        </span>
       ) : null}
       {current ? (
         <span className="ms" style={{ padding: 0, fontSize: 12 }}>
@@ -758,17 +796,30 @@ function CheckPhoto({ p, onSet }: { p?: any; onSet: (p: any) => void }) {
     if (!file || !file.type.startsWith('image/')) return;
     setBusy(true);
     try {
-      const meta = { id: `chk-${Date.now()}`, name: file.name, type: 'image/jpeg' };
+      const meta = { id: `chk-${Date.now()}`, name: file.name, type: file.type === 'image/png' ? 'image/png' : 'image/jpeg' };
       await attDB.put({ ...meta, data: (await shrinkImage(file)).data });
       if (p && !p.url) attDB.remove(p.id).catch(() => {});
       onSet(meta);
     } catch {} finally { setBusy(false); }
   };
+  const cut = async () => {
+    if (!p) return;
+    setBusy(true);
+    try {
+      const src = p.url || (await attDB.get(p.id))?.data;
+      if (!src) return;
+      const { removeBg, cutoutName } = await import('@/lib/bgremove');
+      await read(new File([await removeBg(src)], cutoutName(p.name), { type: 'image/png' }));
+    } catch (e) { console.error('Could not remove the background.', e); } finally { setBusy(false); }
+  };
   return (
     <>
       <input ref={pick} type="file" accept="image/*" hidden onChange={(e) => { read(e.target.files?.[0]); e.target.value = ''; }} />
       {p ? (
-        <button type="button" className="chk-pic" title="Remove photo" onClick={() => { if (!p.url) attDB.remove(p.id).catch(() => {}); onSet(undefined); }}><AttImg att={p} alt="" className="logo" /></button>
+        <>
+          <button type="button" className="chk-pic" title="Remove photo" onClick={() => { if (!p.url) attDB.remove(p.id).catch(() => {}); onSet(undefined); }}><AttImg att={p} alt="" className="logo" /></button>
+          <button type="button" className="x" title="Remove the photo's background" aria-label="Remove the photo's background" disabled={busy} onClick={cut}>{busy ? '…' : '✂️'}</button>
+        </>
       ) : (
         <button type="button" className="x" title="Add a photo" aria-label="Add a photo" disabled={busy} onClick={() => pick.current?.click()}>{busy ? '…' : '🖼️'}</button>
       )}
