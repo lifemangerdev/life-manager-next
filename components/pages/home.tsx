@@ -40,6 +40,15 @@ const yearsAgo = (years: number) => {
   const d = new Date(), y = d.getFullYear() - years, m = d.getMonth();
   return ld(new Date(y, m, Math.min(d.getDate(), new Date(y, m + 1, 0).getDate())));
 };
+/** A month back on the same day (31 Mar → 28 / 29 Feb). */
+const monthsAgo = (months: number) => {
+  const d = new Date(), y = d.getFullYear(), m = d.getMonth() - months;
+  return ld(new Date(y, m, Math.min(d.getDate(), new Date(y, m + 1, 0).getDate())));
+};
+// the Words card: words learned on these days
+const WORD_BACK: [string, () => string][] = [
+  ['Today', () => daysAgo(0)], ['7 days ago', () => daysAgo(7)], ['1 month ago', () => monthsAgo(1)], ['1 year ago', () => yearsAgo(1)], ['5 years ago', () => yearsAgo(5)],
+];
 const JR_BACK: [string, () => string][] = [
   ['Today', () => daysAgo(0)], ['7 days ago', () => daysAgo(7)], ['30 days ago', () => daysAgo(30)],
   ['1 year ago', () => yearsAgo(1)], ['5 years ago', () => yearsAgo(5)], ['10 years ago', () => yearsAgo(10)], ['20 years ago', () => yearsAgo(20)],
@@ -244,6 +253,11 @@ export function Home() {
       <HomeCard icon="📓" title="Journal" rows={JR_BACK.map(([l, at]) => {
         const d = at(), e = list('jr').find((r: any) => r.date === d);
         return [l, e ? <button className="lk" title={`Open entry for ${fmtDate(d)}`} onClick={() => { openJournalEntry(e.id); nav('jr', 'x'); }}>{jrSnippet(e)}</button> : <span className="mu">—</span>] as [string, ReactNode];
+      })} />
+      {/* words learned today, and on this day a week, a month, a year and five years ago */}
+      <HomeCard go="lists:word" icon="🔤" title="Words" rows={WORD_BACK.map(([l, at]) => {
+        const ws = list('word').filter((w: any) => w.date === at()).map((w: any) => w.word).filter(Boolean);
+        return [l, ws.length ? ws.join(', ') : <span className="mu">—</span>] as [string, ReactNode];
       })} />
       <HomeCard go="docs:x" icon="🗂️" title="Documents" rows={(() => {
         const miss = ([['Aadhaar Card', 'adh'], ['PAN Card', 'pan'], ['Voter ID', 'vid'], ['Birth Certificate', 'bcert'], ['Driving Licence', 'dlc'], ['Passport', 'psp'], ['Marksheets', 'msh']] as const)
