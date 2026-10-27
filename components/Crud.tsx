@@ -903,13 +903,13 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
 const NOUNS: Record<string, string> = {
   frl: 'client', ht: 'height', wt: 'weight', inc: 'income', debt: 'debt', inv: 'investment', meal: 'meal', wp: 'workout', wl: 'workout', chk: 'checkup', wk: 'job',
   prj: 'project', tl: 'time log', mt: 'meeting', sk: 'skill', todo: 'task', ev: 'event', pw: 'login', shop: 'item', hab: 'habit', mus: 'song', sav: 'savings goal', biz: 'business', crs: 'course', video: 'video', nm: 'person', word: 'word', cdoc: 'document',
-  idea: 'idea', fb: 'feature request', bug: 'bug report',
+  idea: 'idea', bag: 'bag', fb: 'feature request', bug: 'bug report',
 };
 
 // lists that open in the List view until another view is picked
 const LIST_FIRST = ['word', 'sch', 'schi', 'todo'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
-const GALLERY_FIRST = ['ven', 'biz', 'bk', 'mv', 'dcm', 'mus', 'nm', 'plc', 'sw', 'crs', 'video'];
+const GALLERY_FIRST = ['ven', 'bag', 'biz', 'bk', 'mv', 'dcm', 'mus', 'nm', 'plc', 'sw', 'crs', 'video'];
 
 /* ---------- Sorting ---------- */
 

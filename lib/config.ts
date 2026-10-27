@@ -420,6 +420,8 @@ export const C: Record<string, Collection> = {
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'] }),
       f('durl', 'Desktop app link', '💻', 'text', { opt: true, web: true, ph: 'Download page link' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   pw: { f: [f('site', 'Website / App', '🌐', 'combo', { ph: 'Search your software list or type a site', from: [['sw', 'name'], ['pw', 'site']], logoFrom: ['sw', 'name', 'photo'] }), f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not in the software list', filter: true }), f('user', 'Username / Email', '👤', 'text', { filter: true }), f('pw', 'Password', '🔑', 'password', { mask: 2 }), f('url', 'Link', '🔗', 'url', { opt: true }), f('pcat', 'Category', '🏷️', 'select', { o: ['Social', 'Email', 'Banking', 'Shopping', 'Work', 'Entertainment', 'Other'], filter: true }), f('notes', 'Notes', '🗒️')], sort: 'site', asc: true },
+  // bags you store things in: what each one is, where it's kept and what's packed in it
+  bag: { f: [f('name', 'Bag', '👜'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('btype', 'Type', '🧳', 'select', { o: ['Backpack', 'Suitcase', 'Duffel', 'Handbag', 'Tote', 'Laptop bag', 'Pouch', 'Storage box', 'Other'], filter: true }), f('color', 'Colour', '🎨', 'text', { opt: true }), f('kept', 'Kept at', '📍', 'combo', { opt: true, from: [['bag', 'kept']], ph: 'e.g. Bedroom cupboard, under the bed', filter: true }), f('items', "What's inside", '📦', 'chips', { opt: true, from: [['bag', 'items']], ph: 'Type and press Enter' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   idea: { f: [f('date', 'Date', '📅', 'date'), f('title', 'Idea', '💡'), f('itype', 'Category', '🏷️', 'select', { o: ['Business', 'App / Software', 'Project', 'Content', 'Personal', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['New', 'Exploring', 'In progress', 'Done', 'Dropped'] }), f('notes', 'Notes', '🗒️')], sort: 'date' },
 
   ven: {
@@ -470,7 +472,7 @@ export const NAV: NavItem[] = [
   { k: 'jr', t: 'Journal', i: '📓', subs: [{ k: 'x', t: 'Journal' }], hrAfter: true },
   // the lists you learn from are grouped at the end, under a "Learning resources" heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'cloth', t: 'Clothing' }, { k: 'plc', t: 'Places' }, { k: 'sw', t: 'Software' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'ven', t: 'Vendors (Brands)' },
+    { k: 'ov', t: 'Overview' }, { k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'cloth', t: 'Clothing' }, { k: 'plc', t: 'Places' }, { k: 'sw', t: 'Software' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'bag', t: 'Bags (Storage)' }, { k: 'ven', t: 'Vendors (Brands)' },
     { k: 'bk', t: 'Books', g: '📚 Learning resources' }, { k: 'video', t: 'Videos', g: '📚 Learning resources' }, { k: 'crs', t: 'Courses', g: '📚 Learning resources' }, { k: 'mus', t: 'Favourite Music', g: '📚 Learning resources' }, { k: 'mv', t: 'Movies', g: '📚 Learning resources' }, { k: 'dcm', t: 'Documentaries', g: '📚 Learning resources' },
   ] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },
