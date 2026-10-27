@@ -224,11 +224,14 @@ function useSuggestions(f: Field, k: string): Sug[] {
 }
 
 /** Dropdown under a text input: opens on focus, filters as you type, arrow keys + Enter or click to pick. */
-function useDropdown(items: Sug[], q: string, onPick: (v: string) => void) {
+function useDropdown(items: Sug[], q: string, onPick: (v: string) => void, create?: (v: string) => boolean) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const needle = q.trim().toLowerCase();
-  const shown = items.filter((s) => !needle || s.v.toLowerCase().includes(needle)).slice(0, 300);
+  const matches = items.filter((s) => !needle || s.v.toLowerCase().includes(needle)).slice(0, 300);
+  // `create`: typing something that isn't one of the choices offers "＋ Create" for it (last, or first when nothing matches)
+  const offer = !!create && !!needle && !items.some((s) => s.v.toLowerCase() === needle) && create(q.trim());
+  const shown: (Sug & { isNew?: boolean })[] = offer ? [...matches, { v: q.trim(), isNew: true }] : matches;
   const pick = (v: string) => { onPick(v); setOpen(false); setHi(0); };
   const inputProps = {
     onFocus: () => setOpen(true),
@@ -263,9 +266,11 @@ function useDropdown(items: Sug[], q: string, onPick: (v: string) => void) {
             // mousedown, not click: keeps focus in the input so onBlur doesn't close the list first
             onMouseDown={(e) => { e.preventDefault(); pick(s.v); }}
           >
+            {s.isNew ? <span className="sug-new">＋ Create “{s.v}”</span> : <>
             {s.img ? <AttImg att={s.img} alt="" className="logo" /> : null}
             <span>{s.v}</span>
             {s.hint ? <small className="mu">{s.hint}</small> : null}
+            </>}
           </li>
         ))}
       </ul>
@@ -421,21 +426,36 @@ export function Combo({ f: field, k, initial }: { f: Field; k: string; initial: 
 }
 
 /** Searchable multi-pick: pick suggestions or type new values; each value becomes a removable chip. */
-function Chips({ f, k, initial }: { f: Field; k: string; initial: string[] }) {
+/** The values in a form's chips / tags box. */
+export const chipValues = (form: HTMLFormElement, name: string) => Array.from(form.querySelectorAll<HTMLInputElement>(`[data-chips="${name}"] input[type=hidden]`)).map((x) => x.value);
+/** Replace the values in a form's chips / tags box (e.g. tags carried over from a linked row). */
+export const setChipValues = (form: HTMLFormElement, name: string, vals: string[]) =>
+  form.querySelector(`[data-chips="${name}"]`)?.dispatchEvent(new CustomEvent('chips:set', { detail: vals }));
+
+function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: string[]; hash?: boolean }) {
   const [vals, setVals] = useState<string[]>(initial);
   const [q, setQ] = useState('');
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    const on = (e: Event) => setVals([...new Set((e as CustomEvent<string[]>).detail)]);
+    el?.addEventListener('chips:set', on);
+    return () => el?.removeEventListener('chips:set', on);
+  }, []);
   const items = useSuggestions(f, k).filter((s) => !vals.some((x) => x.toLowerCase() === s.v.toLowerCase()));
   const addVal = (v: string) => {
     v = v.trim();
+    if (hash) v = v.replace(/^#+/, '').trim();
     if (v && !vals.some((x) => x.toLowerCase() === v.toLowerCase())) setVals([...vals, v]);
     setQ('');
   };
-  const dd = useDropdown(items, q, addVal);
+  // a name not used yet offers "＋ Create" (unless it's already picked)
+  const dd = useDropdown(items, q, addVal, (v) => !vals.some((x) => x.toLowerCase() === v.replace(hash ? /^#+/ : /^$/, '').toLowerCase()));
   return (
-    <div className="chips sug">
+    <div className="chips sug" ref={box} data-chips={f.n}>
       {vals.map((v) => (
         <span key={v} className="tag">
-          {v}
+          {hash ? '#' : ''}{v}
           <button type="button" aria-label={`Remove ${v}`} onClick={() => setVals(vals.filter((x) => x !== v))}>×</button>
           <input type="hidden" name={f.n} value={v} />
         </span>
@@ -567,7 +587,8 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   if (t === 'combo') return <Combo f={f} k={k} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'chips') return <Chips f={f} k={k} initial={[].concat(defaults?.[f.n] || [])} />;
   if (t === 'links') return <LinksInput f={f} initial={[].concat(defaults?.[f.n] || [])} />;
-  if (t === 'tags') return <input name={f.n} defaultValue={[].concat(defaults?.[f.n] || []).join(', ')} placeholder={f.ph} autoComplete="off" />;
+  // tags pick from the ones already used in this list, or create a new one
+  if (t === 'tags') return <Chips f={f} k={k} hash initial={[].concat(defaults?.[f.n] || [])} />;
   if (t === 'file') return <FilePick f={f} current={current} />;
   if (t === 'multi') return <MultiCheck f={f} initial={([] as string[]).concat(defaults?.[f.n] || [])} />;
   if (t === 'checkbox') {
@@ -1520,7 +1541,7 @@ export function Crud({
     c.f.forEach((f) => {
       if (f.t === 'file' || f.derive) return;
       if (f.t === 'multi' || f.t === 'chips' || f.t === 'links') row[f.n] = fd.getAll(f.n).map(String);
-      else if (f.t === 'tags') row[f.n] = [...new Set(String(fd.get(f.n) || '').split(',').map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
+      else if (f.t === 'tags') row[f.n] = [...new Set(fd.getAll(f.n).flatMap((v) => String(v).split(',')).map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
       else if (f.t === 'checkbox') row[f.n] = !!fd.get(f.n);
       else if (f.t === 'number') row[f.n] = +(fd.get(f.n) as string) || 0;
       else if (f.t === 'checklist') { try { row[f.n] = JSON.parse(String(fd.get(f.n) || '[]')); } catch { row[f.n] = []; } }

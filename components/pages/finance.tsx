@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { cm, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
-import { AttImg, Crud, Hint, setFieldValue } from '../Crud';
+import { AttImg, chipValues, Crud, Hint, setChipValues, setFieldValue } from '../Crud';
 import { occursOn } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 
@@ -396,8 +396,8 @@ export function Expenses() {
             // the expense carries the linked budget's tags; switching budgets swaps them
             if (prev !== b) {
               const drop = [].concat(prev?.tags || []) as string[];
-              const own = String(el.tags.value).split(',').map((x) => x.trim().replace(/^#/, '')).filter((x) => x && !drop.includes(x));
-              el.tags.value = [...new Set([...own, ...[].concat(b?.tags || [])])].join(', ');
+              const own = chipValues(form, 'tags').filter((x) => !drop.includes(x));
+              setChipValues(form, 'tags', [...new Set([...own, ...[].concat(b?.tags || [])])]);
             }
             if (!b) return;
             el.cat.value = b.cat;
