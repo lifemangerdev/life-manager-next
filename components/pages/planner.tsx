@@ -52,6 +52,7 @@ export function Todo() {
   useEffect(() => { try { const v = localStorage.getItem('lifemgr-todo-view'); if (v === 'cat' || v === 'mx') setTviewState(v); } catch {} }, []);
   const setTview = (v: 'list' | 'cat' | 'mx') => { setTviewState(v); try { localStorage.setItem('lifemgr-todo-view', v); } catch {} };
   const todoApi = useRef<{ edit: (r: any) => void; add: (d?: Record<string, string>) => void } | null>(null);
+  const tlink = useTodoSchLink();
   // redraw every minute so the ⌛ time left stays current
   const [, setTick] = useState(0);
   useEffect(() => { const i = setInterval(() => setTick((t) => t + 1), 60000); return () => clearInterval(i); }, []);
@@ -103,6 +104,9 @@ export function Todo() {
             reorderable
             photoInTitle
             line={todoLine}
+            onAdded={tlink.fromTodo}
+            onEdited={(_, r) => tlink.fromTodo(r)}
+            onDeleted={tlink.todoGone}
             fieldTotals={{ dur: (rows) => fmtMins(rows.reduce((a: number, r: any) => a + (+r.dur || 0), 0)) }}
             empty="All clear!"
             editable
@@ -139,6 +143,9 @@ export function Todo() {
             reorderable
             photoInTitle
             line={todoLine}
+            onAdded={tlink.fromTodo}
+            onEdited={(_, r) => tlink.fromTodo(r)}
+            onDeleted={tlink.todoGone}
             fieldTotals={{ dur: (rows) => fmtMins(rows.reduce((a: number, r: any) => a + (+r.dur || 0), 0)) }}
             empty="No completed tasks yet."
             editable
@@ -388,6 +395,7 @@ export function occursOn(x: any, d: string) {
   };
   const months = st ? (dt.getFullYear() - st.getFullYear()) * 12 + dt.getMonth() - st.getMonth() : dt.getMonth();
   switch (x.rec) {
+    case 'Once': return !!x.start && d === x.start;
     case 'Daily': return true;
     case 'Weekly': return days.length ? days.includes(dn) : st ? (st.getDay() === dt.getDay()) : true;
     case 'Monthly': return sameDay();
@@ -457,6 +465,35 @@ function useSchHabLink() {
   const schGone = (r: any) => list('hab').filter((h: any) => String(h.sch) === String(r.id)).forEach((h: any) => patch('hab', h.id, { isSch: false, sch: null }));
   const habGone = (r: any) => { if (r.sch) patch('sch', r.sch, { isHab: false }); };
   return { fromSch, fromHab, schGone, habGone };
+}
+
+/**
+ * A task ticked "Also in current schedule?" is time-blocked there as a one-off activity on its due date (from its start to
+ * its end time), and an activity ticked "Also a todo?" becomes a task; editing either updates the other (name, day, times,
+ * place, category). Unticking or deleting one unlinks them and keeps the other.
+ */
+function useTodoSchLink() {
+  const { list, add, patch } = useStore();
+  const now = () => new Date().toISOString();
+  const fromTodo = (r: any) => {
+    const s = list('sch').find((x: any) => String(x.todo) === String(r.id));
+    if (!r.isSch) { if (s) patch('sch', s.id, { isTodo: false, todo: null }); return; }
+    const v = { title: r.text || 'Untitled task', rec: 'Once', start: r.due || today(), days: [], from: r.from || '', to: r.to || '', cat: r.cat || '', plc: r.plc || '', isTodo: true, todo: r.id };
+    if (s) patch('sch', s.id, { ...v, edited: now() });
+    else add('sch', { id: Date.now() + 1, notes: '', created: now(), ...v });
+  };
+  const fromSch = (r: any) => {
+    const t = r.todo ? list('todo').find((x: any) => String(x.id) === String(r.todo)) : null;
+    if (!r.isTodo) { if (t) patch('todo', t.id, { isSch: false }); if (r.todo) patch('sch', r.id, { todo: null }); return; }
+    const v = { text: r.title || 'Untitled', due: r.rec === 'Once' ? r.start || '' : t?.due || r.start || '', from: r.from || '', to: r.to || '', cat: r.cat || '', plc: r.plc || '', isSch: true };
+    if (t) { patch('todo', t.id, { ...v, edited: now() }); return; }
+    const id = Date.now() + 2;
+    add('todo', { id, status: 'Not started', created: now(), ...v });
+    patch('sch', r.id, { todo: id });
+  };
+  const todoGone = (r: any) => list('sch').filter((s: any) => String(s.todo) === String(r.id)).forEach((s: any) => patch('sch', s.id, { isTodo: false, todo: null }));
+  const schGone = (r: any) => { if (r.todo) patch('todo', r.todo, { isSch: false }); };
+  return { fromTodo, fromSch, todoGone, schGone };
 }
 
 /** Current-schedule activities and habits linked to an ideal activity follow its category and photo (activities its name too); deleting it unlinks them. */
@@ -781,7 +818,7 @@ export function Habits() {
 
 // what can appear on a day; each kind gets a categorical colour (legend below the calendar), text stays in normal ink
 const KINDS: Record<string, [string, string]> = {
-  fest: ['Festival / holiday', 'var(--s1)'], ev: ['Event', 'var(--s2)'], mt: ['Meeting', 'var(--s3)'], todo: ['Task due', 'var(--s4)'],
+  fest: ['Festival / holiday', 'var(--s1)'], ev: ['Event', 'var(--s2)'], mt: ['Meeting', 'var(--s3)'], todo: ['Task due', 'var(--s4)'], sch: ['Scheduled (once)', 'var(--s5)'],
   bday: ['Birthday', 'var(--s6)'], anniv: ['Marriage anniversary', 'var(--s7)'], death: ['Death anniversary', 'var(--s8)'],
 };
 type CalItem = { k: keyof typeof KINDS; t: string };
@@ -799,7 +836,11 @@ export function calItems(d: string, list: (k: string) => any[], me?: any, prof?:
   const todIcon = (t?: string) => (t ? timeOfDay(t).split(' ')[0] + ' ' : '');
   list('ev').filter((e) => e.date === d).forEach((e) => out.push({ k: 'ev', t: (e.time ? todIcon(e.time) + fmtTime(e.time) + ' ' : '📅 ') + e.title }));
   list('mt').filter((m) => m.date === d).forEach((m) => out.push({ k: 'mt', t: '💼 ' + (m.time ? fmtTime(m.time) + ' ' : '') + m.title }));
-  list('todo').filter((t) => t.due === d && todoOpen(t)).forEach((t) => out.push({ k: 'todo', t: '☐ ' + (t.dueT ? todIcon(t.dueT) + fmtTime(t.dueT) + ' ' : '') + t.text }));
+  // a task with a start time shows as a time block (start – end), else at its due time
+  const block = (a?: string, b?: string) => (a ? todIcon(a) + fmtTime(a) + (b ? '–' + fmtTime(b) : '') + ' ' : '');
+  list('todo').filter((t) => t.due === d && todoOpen(t)).forEach((t) => out.push({ k: 'todo', t: '☐ ' + (t.from ? block(t.from, t.to) : t.dueT ? todIcon(t.dueT) + fmtTime(t.dueT) + ' ' : '') + t.text }));
+  // one-off current-schedule activities (not the ones that are a task too, shown above)
+  list('sch').filter((s) => s.rec === 'Once' && s.start === d && !s.todo).forEach((s) => out.push({ k: 'sch', t: '🗓️ ' + block(s.from, s.to) + s.title }));
   // books, courses and videos with a due date, until they're finished
   ([['bk', '📖', 'Finished'], ['crs', '🎓', 'Completed'], ['video', '▶️', 'Watched']] as const).forEach(([k, i, doneSt]) =>
     list(k).filter((x) => x.due === d && x.status !== doneSt).forEach((x) => out.push({ k: 'todo', t: `${i} ${x.title}` }))
@@ -1218,6 +1259,7 @@ function useScheduleDays(k: string) {
 export function ScheduleWeek() {
   const { list } = useStore();
   const link = useSchHabLink();
+  const tlink = useTodoSchLink();
   const dv = useScheduleDays('sch');
   return (
     <Tabbed
@@ -1229,7 +1271,7 @@ export function ScheduleWeek() {
           <PrintBtn label="Print schedule" onClick={() => printSchedule(list, 'sch', 'Current schedule')} />
           {dv.tabs}
           {/* keyed by view so the add form starts on that view's repeat */}
-          <Crud key={dv.view} k="sch" line={schLine} freeze hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { link.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { link.fromSch(r); schToAlbum(r); }} onDeleted={link.schGone} />
+          <Crud key={dv.view} k="sch" line={schLine} freeze hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
         </>
       }
     />
