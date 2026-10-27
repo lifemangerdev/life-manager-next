@@ -725,6 +725,12 @@ export function buyToday(b: any, d = new Date()) {
   }
 }
 
+/** What a budget costs on one of its days: a weekly one's amount is spread over its days (3 × ₹50 on Mon, Tue, Thu → ₹50 a day). */
+export const amountPerDay = (b: any) => {
+  const n = b.rec === 'Weekly' ? [].concat(b.days || []).length : 0;
+  return (+b.lim || 0) / (n > 1 ? n : 1);
+};
+
 /** When a monthly / quarterly / yearly budget falls: " (on the 5th)", " (on 12 Mar)"; '' when not set. */
 const budgetWhen = (b: any) => {
   const d = Math.round(+b.mday || 0);
@@ -782,6 +788,7 @@ export function Budget() {
         <YNToggle on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
         <div className="row"><b>{money(u.s)}</b><span className="mu">{+b.lim ? `of ${money(b.lim)} ${u.label}` : `${u.label} · no amount set`}</span></div>
         {+b.qty > 1 && +b.ideal ? <div className="mu" style={{ fontSize: 12 }}>🔢 {b.qty} × {money(b.ideal)} = {money(b.lim)}</div> : null}
+        {b.rec === 'Weekly' && [].concat(b.days || []).length > 1 && +b.lim ? <div className="mu" style={{ fontSize: 12 }}>🛒 {money(amountPerDay(b))} on each of its {[].concat(b.days).length} days</div> : null}
         {+b.ideal ? <div className="row"><span>🎯 Ideal price</span><b>{money(b.ideal)}</b></div> : null}
         {+b.min ? <div className="row"><span>🔻 Minimum price</span><b>{money(b.min)}</b></div> : null}
         <Bar pct={u.p} cls={u.cls} />
@@ -809,7 +816,7 @@ export function Budget() {
   ) : null;
   // 🛒 Buy today: today's budgets against the money in the bank (fixed and recurring deposits left out, as they can't be spent today)
   const spendable = list('bank').filter((x: any) => !/deposit/i.test(String(x.atype || ''))).reduce((a: number, x: any) => a + (+x.bal || 0), 0);
-  const dueToday = buds.filter((b: any) => buyToday(b)).reduce((a: number, b: any) => a + (+b.lim || 0), 0);
+  const dueToday = buds.filter((b: any) => buyToday(b)).reduce((a: number, b: any) => a + amountPerDay(b), 0);
   const gap = spendable - dueToday;
   const todayMoney = (
     <div className={'card buyt ' + (gap < 0 ? 'short' : 'ok')} role="status">
@@ -846,6 +853,7 @@ export function Budget() {
         { l: 'Flags', ic: '🚩', after: 'nw', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
         // the bags (Lists › Bags) this item is kept in
         { l: 'In bag', ic: '👜', after: 'merch', cell: (r) => inBags(r).length ? inBags(r).map((g: any) => <span key={g.id} className="tag withpic">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : '👜 '}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>) : null },
+        ...(mode === 'today' ? [{ l: "Today's cost", ic: '🛒', after: 'lim', cell: (r: any) => money(amountPerDay(r)), total: (rows: any[]) => `Total ${money(rows.reduce((a, r) => a + amountPerDay(r), 0))}` }] : []),
         { l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' },
       ]}
       onChange={(form, name) => {
