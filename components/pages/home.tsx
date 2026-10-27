@@ -255,10 +255,14 @@ export function Home() {
         return [l, e ? <button className="lk" title={`Open entry for ${fmtDate(d)}`} onClick={() => { openJournalEntry(e.id); nav('jr', 'x'); }}>{jrSnippet(e)}</button> : <span className="mu">—</span>] as [string, ReactNode];
       })} />
       {/* words learned today, and on this day a week, a month, a year and five years ago */}
-      <HomeCard go="lists:word" icon="🔤" title="Words" rows={WORD_BACK.map(([l, at]) => {
-        const ws = list('word').filter((w: any) => w.date === at()).map((w: any) => w.word).filter(Boolean);
-        return [l, ws.length ? ws.join(', ') : <span className="mu">—</span>] as [string, ReactNode];
-      })} />
+      <HomeCard go="lists:word" icon="🔤" title="Words" rows={(() => {
+        const all = list('word'), st = (v: string) => all.filter((w: any) => (w.status || 'Learning') === v).length;
+        const counts: ([string, ReactNode] | [string])[] = [['Total words', all.length], ['⏸️ Not started', st('Not started')], ['🧠 Learning', st('Learning')], ['✅ Learned', st('Mastered')], ['Learned on']];
+        return [...counts, ...WORD_BACK.map(([l, at]) => {
+          const ws = all.filter((w: any) => w.date === at()).map((w: any) => w.word).filter(Boolean);
+          return [l, ws.length ? ws.join(', ') : <span className="mu">—</span>] as [string, ReactNode];
+        })];
+      })()} />
       <HomeCard go="docs:x" icon="🗂️" title="Documents" rows={(() => {
         const miss = ([['Aadhaar Card', 'adh'], ['PAN Card', 'pan'], ['Voter ID', 'vid'], ['Birth Certificate', 'bcert'], ['Driving Licence', 'dlc'], ['Passport', 'psp'], ['Marksheets', 'msh']] as const)
           .filter(([, k]) => !list(k).length).map(([l]) => [l, red('Missing', true)] as [string, ReactNode]);
