@@ -34,7 +34,7 @@ export function useNotMet() {
   };
 }
 
-function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel }: { k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string }) {
+function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle }: { k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -73,10 +73,11 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
         freeze={freeze}
         parentField={parentField}
         childLabel={childLabel}
+        photoInTitle={photoInTitle}
       />
     </>
   ) : (
-    <Crud k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} parentField={parentField} childLabel={childLabel} />
+    <Crud k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} parentField={parentField} childLabel={childLabel} photoInTitle={photoInTitle} />
   );
   return (
     <Tabbed
@@ -232,6 +233,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
   };
   return (
     <Popup title={<>📄 {w.word}</>} onClose={onClose} expandable>
+      {w.photo ? <AttImg att={w.photo} alt={w.word} className="wsheet-cover" /> : null}
       {/* the word's own details (edit them from the list's ✏️); the sheet below is for writing about it */}
       <dl className="kv wsheet-kv">
         {w.parent && parentName ? <div><dt>↳ Sub-word of</dt><dd>{parentName}</dd></div> : null}
@@ -308,6 +310,7 @@ export function Words() {
           afterSave={fillTr}
           freeze
           allFirst
+          photoInTitle
           // a word can sit under a broader one (Capitalism under Economics)
           parentField="parent"
           childLabel="sub-word"

@@ -424,3 +424,4 @@ body{overflow-x:clip}
 .modal-bg.full .wsheet-body.has-idx .wsheet-idx{position:sticky;top:44px;max-height:calc(100vh - 140px);overflow:auto;margin:0}
 .modal-bg.full .wsheet-kv{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 @media(max-width:720px){.modal-bg.full .wsheet-body.has-idx{display:block}.modal-bg.full .wsheet-body.has-idx .wsheet-idx{position:static;margin-bottom:10px}}
+.wsheet-cover{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin:0 0 10px}
