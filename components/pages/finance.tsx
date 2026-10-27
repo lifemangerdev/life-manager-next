@@ -760,6 +760,7 @@ export function Budget() {
         <Bar pct={u.p} cls={u.cls} />
         <CostBreakdown b={b} />
         {[].concat(b.merch || []).length ? <div>{[].concat(b.merch).map((m: string) => { const logo = venLogo(m); return <span key={m} className="tag withpic">{logo ? <AttImg att={logo} alt="" className="logo" /> : '🏪 '}{m}</span>; })}</div> : null}
+        {inBags(b).length ? <div>{inBags(b).map((g: any) => <span key={g.id} className="tag withpic" title="Kept in this bag">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : '👜 '}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>)}</div> : null}
         {[].concat(b.tags || []).length ? <div>{[].concat(b.tags).map((t: string) => <span key={t} className="tag">#{t}</span>)}</div> : null}
         {b.notes ? <p style={{ margin: 0, fontSize: 13 }}>{b.notes}</p> : null}
       </>
@@ -786,7 +787,7 @@ export function Budget() {
         // Important / Urgent as small badges in the table, like Todo
         { l: 'Flags', ic: '🚩', after: 'nw', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
         // the bags (Lists › Bags) this item is kept in
-        { l: 'In bag', ic: '👜', after: 'merch', cell: (r) => inBags(r).length ? inBags(r).map((g: any) => <span key={g.id} className="tag withpic">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : '👜 '}{g.name}</span>) : null },
+        { l: 'In bag', ic: '👜', after: 'merch', cell: (r) => inBags(r).length ? inBags(r).map((g: any) => <span key={g.id} className="tag withpic">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : '👜 '}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>) : null },
         { l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' },
       ]}
       onChange={(form, name) => {
