@@ -298,10 +298,10 @@ export const C: Record<string, Collection> = {
   prj: { f: [f('title', 'Project', '📁'), f('team', 'Client / Team', '👥', 'text', { opt: true }), f('status', 'Status', '🔖', 'select', { o: ['Not started', 'In progress', 'On hold', 'Done'] }), f('pri', 'Priority', '🚩', 'select', { o: ['High', 'Medium', 'Low'] }), f('due', 'Deadline', '⏳', 'date', { blank: true }), f('notes', 'Notes', '🗒️')], sort: 'due', asc: true },
   tt: {
     f: [
-      f('date', 'Date', '📅', 'date'), f('task', 'Task', '📝', 'combo', { ph: 'What did you work on?', from: [['todo', 'text'], ['hab', 'name'], ['tt', 'task']] }),
-      // a Todo task, or a habit as "hab:<id>" (archived and "No …" habits aren't offered; one already linked still shows its name)
+      f('date', 'Date', '📅', 'date'), f('task', 'Task', '📝', 'combo', { ph: 'What did you work on?', from: [['todo', 'text'], ['hab', 'name'], ['crs', 'title'], ['tt', 'task']] }),
+      // a Todo task, a habit as "hab:<id>" or a course as "crs:<id>" (archived and "No …" habits aren't offered; one already linked still shows its name)
       f('todoId', 'Linked Todo task / habit', '🔗', 'ref', { ref: 'todo', rl: (r) => r.text, none: 'Not linked', opt: true,
-        refExtra: (l) => l('hab').filter((h: any) => !h.arch && !/^\s*no\b/i.test(String(h.name || ''))).map((h: any) => [`hab:${h.id}`, `🎯 ${h.name}`] as [string, string]) }),
+        refExtra: (l) => [...l('hab').filter((h: any) => !h.arch && !/^\s*no\b/i.test(String(h.name || ''))).map((h: any) => [`hab:${h.id}`, `🎯 ${h.name}`] as [string, string]), ...l('crs').map((c: any) => [`crs:${c.id}`, `🎓 ${c.title}`] as [string, string])] }),
       f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WORK_F,
       f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true }), f('with', 'With', '👥', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts you were with' }),
       f('start', 'Start', '▶️', 'time', { now: true }), f('end', 'End', '⏹️', 'time'),

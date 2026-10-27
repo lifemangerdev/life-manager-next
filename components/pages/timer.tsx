@@ -46,10 +46,20 @@ export function startTimerForHabit(h: any, run: any, add: (k: string, row: any) 
   setKey(RUN_KEY, { task: String(h.name || '').trim() || 'Untitled', todoId: habLink(h), cat: h.cat || 'Other', work: '', start: new Date().toISOString() });
 }
 
-/** What a timer can be linked to: Todo tasks (open ones unless `all`) and active habits, as { id, text, cat }. */
-const linkables = (list: (k: string) => any[], all = false): { id: string; text: string; cat: string; hab?: boolean }[] => [
+/** A course's value in a timer's / entry's link (`todoId`), like a habit's. */
+export const crsLink = (c: any) => `crs:${c.id}`;
+
+/** Start the timer on a course (a running timer is stopped and saved first); filed under Study. */
+export function startTimerForCourse(c: any, run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
+  if (run) add('tt', entryFor(run));
+  setKey(RUN_KEY, { task: String(c.title || '').trim() || 'Untitled', todoId: crsLink(c), cat: 'Study', work: '', start: new Date().toISOString() });
+}
+
+/** What a timer can be linked to: Todo tasks (open ones unless `all`), active habits and courses (not completed unless `all`), as { id, text, cat }. */
+const linkables = (list: (k: string) => any[], all = false): { id: string; text: string; cat: string; hab?: boolean; crs?: boolean }[] => [
   ...list('todo').filter((t: any) => all || t.status !== 'Completed').map((t: any) => ({ id: String(t.id), text: t.text, cat: t.cat })),
   ...activeHabits(list('hab')).filter((h: any) => !isNoHabit(h)).map((h: any) => ({ id: habLink(h), text: h.name, cat: h.cat, hab: true })),
+  ...list('crs').filter((c: any) => all || c.status !== 'Completed').map((c: any) => ({ id: crsLink(c), text: c.title, cat: 'Study', crs: true })),
 ];
 
 /** Your time entries, newest first (for suggestions and for filling in what an activity was filed under before). */
@@ -207,14 +217,17 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
         <datalist id="tt-names">{[...new Set([...linkables(list).map((x) => String(x.text || '').trim()), ...pastEntries(list).map((r: any) => String(r.task || '').trim())].filter(Boolean))].slice(0, 300).map((n) => <option key={n} value={n} />)}</datalist>
       </label>
       <label style={{ flex: '1 1 200px' }}>
-        🔗 Link Todo task or habit
+        🔗 Link Todo task, habit or course
         <select name="todoId" defaultValue="">
           <option value="">— Not linked —</option>
           <optgroup label="✅ Todo tasks">
-            {linkables(list).filter((x) => !x.hab).map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}
+            {linkables(list).filter((x) => !x.hab && !x.crs).map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}
           </optgroup>
           <optgroup label="🎯 Habits">
             {linkables(list).filter((x) => x.hab).map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}
+          </optgroup>
+          <optgroup label="🎓 Courses">
+            {linkables(list).filter((x) => x.crs).map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}
           </optgroup>
         </select>
       </label>

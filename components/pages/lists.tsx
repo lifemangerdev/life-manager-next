@@ -10,7 +10,7 @@ import { HomeCard, NavCtx } from './home';
 import { topCat } from '@/lib/categories';
 import { regionOfPlace } from '@/lib/geo';
 import { Ledger } from './people';
-import { fmtDur, timeAtPlace, TimeSpent, totalMins } from './timer';
+import { crsLink, fmtDur, RUN_KEY, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
 import { cleanHtml, JournalTemplateEditor, TOOLBAR } from './planner';
 
 type Extra = { l: string; ic?: string; cell: (row: any) => ReactNode };
@@ -547,10 +547,21 @@ const fillCourseNow = (form: HTMLFormElement) => {
 
 export const Courses = () => <CoursesPage />;
 function CoursesPage() {
+  const { S, list, add, setKey } = useStore();
+  const nav = useContext(NavCtx);
+  // ▶ starts the Time Tracker on a course, like a habit's; the column adds up the time invested in it
+  const timeCol: Extra = { l: 'Time invested', ic: '⏱️', cell: (r) => (
+    <span className="ttime">
+      {fmtDur(totalMins(list('tt').filter((t: any) => String(t.todoId) === crsLink(r))))}
+      {String(S[RUN_KEY]?.todoId || '') === crsLink(r)
+        ? <span className="mu">⏺ Running</span>
+        : <button type="button" className="ttplay" title={`Start timer for “${r.title}”`} onClick={() => { startTimerForCourse(r, S[RUN_KEY], add, setKey); nav('timer', 'x'); }}>▶</button>}
+    </span>
+  ) };
   return (
   <>
   <Hint>Paste a course link (Udemy, Coursera, YouTube…) and the title, cover, platform, language and length are filled in — plus the instructor for YouTube.</Hint>
-  <StatusList k="crs" label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[skillsCol('crs')]} person={['Instructor', 'inst']} onChange={fillCourse} />
+  <StatusList k="crs" label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[timeCol, skillsCol('crs')]} person={['Instructor', 'inst']} onChange={fillCourse} />
   </>
 );
 }
