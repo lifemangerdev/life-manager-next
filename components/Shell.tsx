@@ -17,6 +17,7 @@ import { Diet, PhysicalLogger, Workout } from './pages/health';
 import { Business, Freelance, Jobs } from './pages/work';
 import { Bags, Books, LifeAreas, Quotes, Clothing, Courses, Videos, Documentaries, Ideas, ListsOverview, Movies, Music, Words, Passwords, Places, Skills, Software, Vendors } from './pages/lists';
 import { Calendar, Habits, Journal, JournalDailyScheduler, NowNext, ProductivityAlbumBackfill, ScheduleIdeal, ScheduleWeek, Todo } from './pages/planner';
+import { Goals } from './pages/goals';
 import { Contacts, NotMet } from './pages/people';
 import { Photos } from './pages/photos';
 import { Notes } from './pages/notes';
@@ -33,7 +34,7 @@ const PAGES: Record<string, ComponentType> = {
   'diet:x': Diet, 'health:workout': Workout, 'health:log': PhysicalLogger,
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
   'rel:contacts': Contacts, 'rel:notmet': NotMet,
-  'todo:x': Todo, 'habits:x': Habits, 'cal:x': Calendar, 'sched:week': ScheduleWeek, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
+  'goals:x': Goals, 'todo:x': Todo, 'habits:x': Habits, 'cal:x': Calendar, 'sched:week': ScheduleWeek, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
   'lists:ov': ListsOverview, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:bk': Books, 'lists:mv': Movies, 'lists:mus': Music, 'lists:word': Words, 'lists:sk': Skills, 'lists:dcm': Documentaries, 'lists:crs': Courses, 'lists:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': Passwords, 'lists:idea': Ideas, 'lists:bag': Bags, 'lists:qt': Quotes, 'lists:ven': Vendors,
   'notes:x': Notes,
   'photos:x': Photos,

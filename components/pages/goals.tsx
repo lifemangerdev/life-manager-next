@@ -1,0 +1,83 @@
+'use client';
+import { useStore } from '@/lib/store';
+import { fmtDate, today } from '@/lib/util';
+import { PROD_CATS_KEY, prodLabel } from '@/lib/categories';
+import { Bar, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
+import { AttImg, checkItems, ChecklistView, Crud, Hint } from '../Crud';
+
+/** Milestones ticked off, as "3 / 5". */
+const stepsDone = (g: any) => { const s = checkItems(g.steps); return s.length ? `${s.filter((x) => x.d).length} / ${s.length}` : ''; };
+
+/**
+ * Goals: the higher vision — what you're aiming for over years, unlike Todo's day-to-day. Each has a time horizon, a target
+ * date, why it matters, how you'll know you got there, milestones, progress and sub-goals; tasks link to one under "Towards goal".
+ */
+export function Goals() {
+  const { list, patch } = useStore();
+  const goals = list('goal');
+  const tasksFor = (g: any) => list('todo').filter((t: any) => String(t.goal) === String(g.id));
+  const t0 = today();
+  const card = (g: any) => {
+    const open = tasksFor(g).filter((t: any) => t.status !== 'Completed');
+    const done = g.status === 'Achieved';
+    return (
+      <>
+        {g.photo ? <AttImg att={g.photo} alt={g.title} className="cph fit" /> : <div className="cph">🏔️</div>}
+        <h4>{done ? '🏆 ' : ''}{g.title}</h4>
+        <div className="mu" style={{ fontSize: 13 }}>
+          {[g.horizon, g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.by ? `🎯 ${fmtDate(g.by)}${!done && g.by < t0 ? ' (passed)' : ''}` : '', g.status || 'Not started'].filter(Boolean).join(' · ')}
+        </div>
+        {g.prog !== undefined && g.prog !== '' ? <><Bar pct={+g.prog || 0} /><small className="mu">📈 {+g.prog || 0}%</small></> : null}
+        {g.why ? <p style={{ margin: '4px 0', fontSize: 13, whiteSpace: 'pre-line' }}>💭 {g.why}</p> : null}
+        {g.measure ? <div style={{ fontSize: 13 }}>📏 {g.measure}</div> : null}
+        {checkItems(g.steps).length ? <div style={{ fontSize: 13 }}><span className="mu">🪜 Milestones {stepsDone(g)}</span><ChecklistView v={g.steps} onSet={(v) => patch('goal', g.id, { steps: v, edited: new Date().toISOString() })} /></div> : null}
+        {tasksFor(g).length ? <div className="mu" style={{ fontSize: 12 }}>✅ {open.length} open task{open.length === 1 ? '' : 's'} of {tasksFor(g).length} towards it</div> : null}
+      </>
+    );
+  };
+  const [mode, setMode] = useChartMode('goals');
+  const count = (key: (g: any) => string) => goals.reduce((a: Record<string, number>, g: any) => { const k = key(g); a[k] = (a[k] || 0) + 1; return a; }, {});
+  return (
+    <Tabbed
+      label="Goals"
+      analytics={
+        goals.length ? (
+          <>
+            <Stats>
+              <Stat l="🏔️ Goals" v={goals.length} />
+              <Stat l="▶️ In progress" v={goals.filter((g: any) => g.status === 'In progress').length} />
+              <Stat l="🏆 Achieved" v={goals.filter((g: any) => g.status === 'Achieved').length} />
+              <Stat l="⏰ Target passed" v={goals.filter((g: any) => g.by && g.by < t0 && !['Achieved', 'Dropped'].includes(g.status)).length} s="not achieved yet" />
+            </Stats>
+            <ChartModeToggle mode={mode} setMode={setMode} />
+            <div className="ph">
+              <Pie title="🔖 By status" mode={mode} data={count((g) => g.status || 'Not started')} />
+              <Pie title="🔭 By time horizon" mode={mode} data={count((g) => g.horizon || 'Not set')} />
+              <Pie title="🧩 By life area" mode={mode} data={count((g) => (g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : 'Not set'))} />
+            </div>
+          </>
+        ) : <p className="mu">Add a goal first.</p>
+      }
+      main={
+        <>
+          <Hint>Goals are the long view — where you want to be in a year, five, or a lifetime. Break one into milestones and sub-goals, and link everyday tasks to it from Todo (✏️ › Towards goal).</Hint>
+          <Crud
+            k="goal"
+            empty="No goals yet — add where you want to be in a few years."
+            editable
+            photoInTitle
+            confirmDelete="goal"
+            parentField="parent"
+            childLabel="sub-goal"
+            defaults={{ status: 'Not started', horizon: '1 year' }}
+            card={card}
+            extra={[
+              { l: 'Milestones', ic: '🪜', after: 'steps', cell: (g) => stepsDone(g) || null },
+              { l: 'Tasks', ic: '✅', cell: (g) => { const ts = tasksFor(g); return ts.length ? `${ts.filter((t: any) => t.status !== 'Completed').length} open / ${ts.length}` : null; } },
+            ]}
+          />
+        </>
+      }
+    />
+  );
+}
