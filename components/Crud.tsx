@@ -1425,6 +1425,8 @@ export function Crud({
   };
   const quoted = (r: any) => (nameOf(r) ? `“${nameOf(r)}”` : `this ${noun}`);
   // extra columns that go right after a field (`after`), or at the end (undefined); one whose field is hidden goes at the end
+  // fields in the order they're shown: those marked `last` (e.g. a budget's "Make it a habit also?") go after the rest
+  const showF = [...c.f.filter((f) => !f.last), ...c.f.filter((f) => f.last)];
   const shownCols = new Set(c.f.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n)).map((f) => f.n));
   const extrasAfter = (n: string | undefined) => (extra || []).filter((x) => (n === undefined ? !x.after || !shownCols.has(x.after) : x.after === n));
   const extraTh = (x: NonNullable<typeof extra>[number]) => <th key={x.l}>{x.l}{x.total ? <div className="thtot">{x.total(rows)}</div> : null}</th>;
@@ -1555,7 +1557,7 @@ export function Crud({
         {titleF?.ic ? titleF.ic + ' ' : ''}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}
       </h4>
       <dl className="kv">
-        {c.f
+        {showF
           .filter((f) => f !== titleF && f !== photoF && f.n !== 'notes' && !f.noShow && !f.mini && !hideCols?.includes(f.n) && (f.yn || f.inline || fieldVal(f, r) !== undefined) && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
           .map((f) => (
             <Fragment key={f.n}>
@@ -1851,7 +1853,7 @@ export function Crud({
                 {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : photoF.bare ? null : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
                 <div className="line-body">
                   {line ? <><span className="line-t">{line(r)}</span>{c.f.filter((f) => f.t === 'checklist' && !hideCols?.includes(f.n) && checkItems(r[f.n]).length).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
-                  {c.f
+                  {showF
                     .filter((f) => f !== titleF && f.t !== 'file' && f.n !== 'notes' && !f.noShow && !hideCols?.includes(f.n) && !(f.t === 'checkbox' && !fieldVal(f, r)) && fieldVal(f, r) !== undefined && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
                     .map((f) => (
                       <span key={f.n} className="line-m" title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></>}</span>
@@ -1895,7 +1897,7 @@ export function Crud({
               <tr>
                 <th className="selcol"><SelAll on={pick.allOn} some={pick.some} onChange={(v) => (v ? pick.all() : pick.clear())} /></th>
                 {c.done || doneTick ? <th title={doneTick ? 'Completed' : undefined}>{doneTick ? '✓' : null}</th> : null}
-                {c.f.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF)).map((f, fi) => (
+                {showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF)).map((f, fi) => (
                   <Fragment key={f.n}>
                     <th className={fi === 0 ? 'tname' : undefined}>{f.l}{fieldTotals?.[f.n] ? <div className="thtot">Total: {fieldTotals[f.n](rows)}</div> : null}</th>
                     {extrasAfter(f.n).map(extraTh)}
@@ -1921,7 +1923,7 @@ export function Crud({
                       />
                     </td>
                   ) : null}
-                  {c.f.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF)).map((f, fi) => (
+                  {showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF)).map((f, fi) => (
                     // the name column has room to wrap (and the sub-item arrow beside it); long text wraps; short values stay on one line
                     <td key={f.n} className={fi === 0 ? 'tname' : f.n === 'notes' ? 'twrap tnotes' : f.wide || f.t === 'tags' || f.t === 'chips' || f.t === 'multi' ? 'twrap' : undefined} style={fi === 0 && ind(r) ? { paddingLeft: 10 + ind(r) * 24 } : undefined}>
                       <span className={fi === 0 ? 'tname-in' : undefined}>
