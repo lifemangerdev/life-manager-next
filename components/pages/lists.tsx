@@ -99,7 +99,7 @@ export function ListsOverview() {
   const LISTS: [string, string, string, string][] = [
     ['bk', '📖', 'Books', 'title'], ['mv', '🎬', 'Movies', 'title'], ['mus', '🎵', 'Music', 'title'], ['word', '🔤', 'Words', 'word'], ['dcm', '📽️', 'Documentaries', 'title'], ['crs', '🎓', 'Courses', 'title'], ['video', '▶️', 'Videos', 'title'],
     ['plc', '📍', 'Places', 'title'], ['sw', '💻', 'Software', 'name'], ['pw', '🔑', 'Passwords', 'site'],
-    ['idea', '💡', 'Ideas', 'title'], ['bag', '👜', 'Bags', 'name'], ['ven', '🏪', 'Vendors', 'name'], ['sk', '🛠️', 'Skills', 'title'],
+    ['idea', '💡', 'Ideas', 'title'], ['bag', '👜', 'Bags', 'name'], ['qt', '💬', 'Quotes', 'quote'], ['ven', '🏪', 'Vendors', 'name'], ['sk', '🛠️', 'Skills', 'title'],
   ];
   const recent = LISTS.flatMap(([k, i, l, nf]) => list(k).map((x: any) => ({ k, i, l, name: x[nf], at: x.created || '' })))
     .filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
@@ -126,6 +126,7 @@ export function ListsOverview() {
         <HomeCard go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['In stock', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
         <HomeCard go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
         <HomeCard go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
+        <HomeCard go="lists:qt" icon="💬" title="Quotes" rows={[['Quotes', n('qt')], ['Favourites', list('qt').filter((q: any) => q.fav).length]]} />
         <HomeCard go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.inside || []).length, 0)]]} />
         <HomeCard go="lists:ven" icon="🏪" title="Vendors (Brands)" rows={[['Vendors', n('ven')]]} />
       </div>
@@ -641,6 +642,12 @@ export function Places() {
     </>
   );
 }
+/** Lists › Quotes: quotes you like; a new name under "Said by" is added to Not Met people. */
+export function Quotes() {
+  const toPerson = useNotMet()('Author', 'author');
+  return <Crud k="qt" empty="No quotes yet — add one that stayed with you." editable confirmDelete="quote" onAdded={toPerson} onEdited={(_, r) => toPerson(r)} />;
+}
+
 /** Lists › Bags: storage bags, where each is kept and what's inside (search finds a bag by an item in it). */
 export function Bags() {
   const { list } = useStore();
