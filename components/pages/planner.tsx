@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { Field, FIXED_DAYS, festivalOn, jobLabel, REPEAT, timeOfDay, todoOpen } from '@/lib/config';
+import { Field, FIXED_DAYS, festivalOn, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen } from '@/lib/config';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
 import { COVERS_KEY, coverToAlbum } from '../PageCover';
@@ -52,6 +52,9 @@ export function Todo() {
   useEffect(() => { try { const v = localStorage.getItem('lifemgr-todo-view'); if (v === 'cat' || v === 'mx') setTviewState(v); } catch {} }, []);
   const setTview = (v: 'list' | 'cat' | 'mx') => { setTviewState(v); try { localStorage.setItem('lifemgr-todo-view', v); } catch {} };
   const todoApi = useRef<{ edit: (r: any) => void; add: (d?: Record<string, string>) => void } | null>(null);
+  // redraw every minute so the ⌛ time left stays current
+  const [, setTick] = useState(0);
+  useEffect(() => { const i = setInterval(() => setTick((t) => t + 1), 60000); return () => clearInterval(i); }, []);
   const nav = useContext(NavCtx);
   const startTimer = (task: any) => {
     startTimerForTodo(task, S[RUN_KEY], add, setKey);
@@ -67,6 +70,7 @@ export function Todo() {
         <div className="mu" style={{ fontSize: 13 }}>
           {[task.cat, task.due ? `Due ${fmtDate(task.due)}` : '', +task.dur ? `⏱️ ${fmtMins(task.dur)}` : '', task.status || 'Not started'].filter(Boolean).join(' · ')}
         </div>
+        {todoLeft(task) ? <div style={{ fontSize: 13, color: todoLeft(task).endsWith('overdue') ? 'var(--rd)' : undefined }}>⌛ {todoLeft(task)}</div> : null}
         {[].concat(task.rel || []).length ? <div style={{ fontSize: 13, marginTop: 4 }}>🔗 {[].concat(task.rel || []).map((r: string) => <span key={r} className="tag">{r}</span>)}</div> : null}
         <div className="row"><span className="mu">⏱️ Time tracked</span><b>{fmtDur(totalMins(entries))}</b></div>
         <small className="mu">{entries.length} linked time {entries.length === 1 ? 'entry' : 'entries'}</small>

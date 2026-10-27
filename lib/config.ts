@@ -136,6 +136,16 @@ export function timeOfDay(t?: string) {
   if (m < 1260) return TIMES_OF_DAY[2];
   return TIMES_OF_DAY[3];
 }
+/** How long until a task is due: "2 days, 3 hours, 15 minutes left" (or "… overdue"); a due date without a time means the end of that day. */
+export function todoLeft(r: any) {
+  if (!r.due || r.status === 'Completed') return '';
+  const ms = new Date(`${r.due}T${r.dueT || '23:59'}`).getTime() - Date.now();
+  if (Number.isNaN(ms)) return '';
+  const all = Math.floor(Math.abs(ms) / 60000), d = Math.floor(all / 1440), h = Math.floor((all % 1440) / 60), m = all % 60;
+  const part = (n: number, u: string) => `${n} ${u}${n === 1 ? '' : 's'}`;
+  const txt = [d ? part(d, 'day') : '', d || h ? part(h, 'hour') : '', part(m, 'minute')].filter(Boolean).join(', ');
+  return ms < 0 ? `${txt} overdue` : `${txt} left`;
+}
 const TOD_F = (from: string) => f('tod', 'Time of day', '🕰️', 'select', { o: TIMES_OF_DAY, filter: true, derive: (r) => timeOfDay(r[from]) });
 
 /** "💼 Acme · Developer" for a job (Work › Job). */
@@ -353,7 +363,7 @@ export const C: Record<string, Collection> = {
   },
 
   /* ---------- Todo / Calendar / Schedule ---------- */
-  todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), RELATED_F, f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), DELEG_F, f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), WORK_F, f('due', 'Due date', '⏳', 'date'), f('dueT', 'Due time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true })], sort: 'due', asc: true },
+  todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), RELATED_F, f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), DELEG_F, f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), WORK_F, f('due', 'Due date', '⏳', 'date'), f('dueT', 'Due time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('left', 'Time left', '⌛', 'text', { derive: todoLeft }), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true })], sort: 'due', asc: true },
   ev: { f: [f('title', 'Event', '📌'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), TOD_F('time')], sort: 'date', asc: true },
   sch: { f: [IDEAL_F(['title'], false), ...SCH_F.slice(0, -2), f('isHab', 'Also a habit?', '🎯', 'checkbox'), ...SCH_F.slice(-2)], sort: 'from', asc: true },
   hab: { f: [IDEAL_F(), f('name', 'Habit', '🎯'), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), MIN_DUR_F, TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true })] },
