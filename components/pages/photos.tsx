@@ -51,6 +51,26 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
   const [open, setOpen] = useState<number | null>(null);
   const [msg, setMsg] = useState('');
   const [askDel, setAskDel] = useState(false);
+  // ✂️ the open photo's background removed, on this device: saved as a new photo next to it (the original stays)
+  const [bg, setBg] = useState('');
+  const cutOut = async (cur: any) => {
+    try {
+      setBg('Getting the photo…');
+      const { removeBg } = await import('@/lib/bgremove');
+      const png = await removeBg(cur.data || cur.url, setBg);
+      const s = await shrinkImage(new File([png], 'cutout.png', { type: 'image/png' }));
+      const id = Date.now();
+      const { url, ...rest } = cur;
+      await photoDB.put({ ...rest, id, date: today(), caption: cur.caption ? `${cur.caption} (no background)` : 'No background', data: s.data, th: s.th });
+      await reload();
+      setOpen(id);
+      setBg('✓ Saved as a new photo; the original is kept.');
+    } catch (e) {
+      console.error('Could not remove the background.', e);
+      setBg('Couldn’t remove the background' + (cur.url ? ' (this photo link may not allow it).' : '.'));
+    }
+  };
+  const bgBusy = !!bg && !bg.startsWith('✓') && !bg.startsWith('Couldn');
   // thumbnail size, remembered in this browser
   const [size, setSizeState] = useState<'sm' | 'md' | 'lg'>('md');
   useEffect(() => { try { const v = localStorage.getItem('lifemgr-photo-size'); if (v === 'sm' || v === 'lg') setSizeState(v); } catch {} }, []);
@@ -244,8 +264,10 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
             {(cur.tags || []).length ? <p>{cur.tags.map((t: string) => <button key={t} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => { setTag(t); setOpen(null); }}>{cur.con ? '👤' : '#'} {t}</button>)}</p> : null}
             {fixedAlbum ? null : <AlbumMove key={cur.id} photo={cur} albums={albums} onMove={(album) => move(cur, album)} />}
             {onCover ? <><button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => onCover(cur)}>🖼️ Set as album cover</button>{' '}</> : null}
-            <button className="btn" onClick={() => setOpen(null)}>Close</button>{' '}
+            <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} disabled={bgBusy} onClick={() => cutOut(cur)} title="Cut out the subject, on this device (the first time downloads a ~40 MB AI model)">✂️ {bgBusy ? 'Working…' : 'Remove background'}</button>{' '}
+            <button className="btn" onClick={() => { setOpen(null); setBg(''); }}>Close</button>{' '}
             <button className="btn" style={{ background: 'var(--rd)' }} onClick={() => setAskDel(true)}>Delete</button>
+            {bg ? <p className="mu" role="status" style={{ fontSize: 12, marginBottom: 0 }}>{bg}</p> : null}
           </div>
           {askDel ? (
             <div className="modal-bg top" onClick={() => setAskDel(false)}>
