@@ -120,7 +120,6 @@ export function Home() {
   const td = todayName();
   const plan = list('wp').filter((r: any) => r.day === td).map((r: any) => r.ex).join(', ');
   const open = list('todo').filter(todoOpen);
-  const over = open.filter((x: any) => x.due && x.due < t).length;
   const evs = list('ev').filter((e: any) => e.date >= t).sort((a: any, b: any) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 3);
   // today's & tomorrow's birthdays, anniversaries and first-met dates (no birthdays for people who've passed away)
   const relDays: [string, ReactNode][] = [];
@@ -229,14 +228,11 @@ export function Home() {
         ['Freelance', list('frl').filter((x: any) => x.status === 'Ongoing').map((x: any) => x.client).join(', ') || 'None ongoing'],
         ['Business', list('biz').filter((b: any) => b.status === 'Active').map((b: any) => b.name + (b.role ? ` (${b.role})` : '')).join(', ') || 'None'],
       ]} />
-      <HomeCard go="todo:x" icon="✅" title="Todo" rows={[
-        ['Open tasks', open.length], ['Due today', open.filter((x: any) => x.due === t).length], ['Overdue', red(over, over > 0)],
-        ...([['⏸️ Not started', (x: any) => x.status !== 'In progress'], ['▶️ In progress', (x: any) => x.status === 'In progress']] as const).flatMap(([h, is]) => {
-          const tasks = open.filter(is).sort((a: any, b: any) => (a.due || '9999').localeCompare(b.due || '9999'));
-          const shown: ([string, ReactNode] | [string])[] = tasks.slice(0, 5).map((x: any) => [x.text, '']);
-          return [[`${h} (${tasks.length})`] as [string], ...(tasks.length ? shown : [['None', ''] as [string, ReactNode]]), ...(tasks.length > 5 ? [[`+${tasks.length - 5} more`, ''] as [string, ReactNode]] : [])];
-        }),
-      ]} />
+      {/* just today's open tasks, by time (a task's start time, else its due time) */}
+      <HomeCard go="todo:x" icon="✅" title="Today's todo" rows={(() => {
+        const tdy = open.filter((x: any) => x.due === t).sort((a: any, b: any) => String(a.from || a.dueT || '99').localeCompare(String(b.from || b.dueT || '99')));
+        return tdy.length ? tdy.map((x: any) => [x.text || 'Untitled task', x.from || x.dueT ? fmtTime(x.from || x.dueT) : ''] as [string, ReactNode]) : [['Nothing due today', ''] as [string, ReactNode]];
+      })()} />
       <HomeCard go="habits:x" icon="🔁" title="Habits" rows={[
         ['Done today', `${activeHabits(list('hab')).filter((h: any) => hDone(h, t)).length} / ${activeHabits(list('hab')).length}`],
         ['Best current streak', `${Math.max(0, ...activeHabits(list('hab')).map(hStreak))} days`],
