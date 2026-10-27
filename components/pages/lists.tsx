@@ -203,7 +203,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
     document.execCommand(cmd, false, a);
   };
   const save = () => { if (ed.current) patch('word', w.id, { html: cleanHtml(ed.current.innerHTML), edited: new Date().toISOString() }); onClose(); };
-  // 💬 a comment where the cursor is, stamped "@27 Oct 2026, 5:45 pm: " — the word "comment" is selected, so you just type over it
+  // 💬 typing @ starts a comment where the cursor is, stamped "@27 Oct 2026, 5:45 pm: " — the word "comment" is selected, so you just type over it
   const comment = () => {
     const box = ed.current;
     if (!box) return;
@@ -235,7 +235,6 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
         {TOOLBAR.map(([cmd, label, title, arg]) => (
           <button key={title} type="button" className="tbb" title={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
         ))}
-        <button type="button" className="tbb" title="Add a comment here, stamped with the date and time" onMouseDown={(e) => { e.preventDefault(); comment(); }}>💬 Comment</button>
       </div>
       {/* full page: the index sits in a column beside the sheet (and stays in view); in the pop-up it's above it */}
       <div className={'wsheet-body' + (heads.length ? ' has-idx' : '')}>
@@ -245,7 +244,8 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
             <ol>{heads.map((h, i) => <li key={i} style={{ marginLeft: (h.lvl - Math.min(...heads.map((x) => x.lvl))) * 14 }}><button type="button" className="lk" onClick={() => jump(i)}>{h.text}</button></li>)}</ol>
           </div>
         ) : null}
-        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write about this word…" onInput={readHeads} />
+        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write about this word… (type @ to add a dated comment)" onInput={readHeads}
+          onKeyDown={(e) => { if (e.key === '@' && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); comment(); } }} />
       </div>
       <div className="modal-act">
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = wordSheet(w, S.wordTemplate); readHeads(); } }}>↺ Start from template</button>
