@@ -1071,7 +1071,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
 }
 
 // lists whose rows get a picture found by name when saved without one (not people or documents)
-const AUTO_PIC = ['bud', 'todo', 'hab', 'sch', 'schi', 'bag', 'plc', 'sw', 'ven', 'biz', 'crs', 'bk', 'mv', 'dcm', 'mus', 'video', 'sav'];
+const AUTO_PIC = ['word', 'bud', 'todo', 'hab', 'sch', 'schi', 'bag', 'plc', 'sw', 'ven', 'biz', 'crs', 'bk', 'mv', 'dcm', 'mus', 'video', 'sav'];
 
 // what one row is called, for "+ Add …" and the delete confirmation on lists that don't pass `confirmDelete`
 const NOUNS: Record<string, string> = {
@@ -1422,8 +1422,10 @@ export function Crud({
     const name = String(nameOf(r) || '').trim();
     if (!AUTO_PIC.includes(k) || !pf || r[pf.n] || !name) return;
     // the category's last part (e.g. "Personal care › Grooming" → Grooming) narrows a photo search
-    const hint = String(r.cat || r.vcat || r.ptype || r.btype || '').split('›').pop()!.trim();
-    import('@/lib/autoimage').then(({ findImage }) => findImage(name, hint)).then((url) => {
+    // …or, for a word, the first few words of its meaning ("Funding" + "money provided for a purpose")
+    const hint = String(r.cat || r.vcat || r.ptype || r.btype || '').split('›').pop()!.trim()
+      || String(r.meaning || '').split('\n')[0].replace(/[^\p{L}\p{N} ]+/gu, ' ').split(/\s+/).filter((w) => w.length > 2).slice(0, 4).join(' ');
+    import('@/lib/autoimage').then(({ findImage }) => findImage(name, hint, k === 'word')).then((url) => {
       if (url) patch(k, r.id, { [pf.n]: { id: `${k}-${r.id}-${pf.n}`, name: `${name} (auto)`, type: 'link', url, auto: true } });
     }).catch(() => {});
   };
