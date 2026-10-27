@@ -60,8 +60,8 @@ export const catCovers = (outer: string, inner: string) => outer === inner || to
 export const renameCat = (value: string, from: string, to: string) =>
   value === from ? to : String(value || '').startsWith(from + SUB_SEP) ? to + value.slice(from.length) : value;
 
-/* ---------- Productivity categories ----------
- * One list shared by Todo, Habits, Schedule and Time Tracker, editable in Settings (stored under `pcat`).
+/* ---------- Life areas (formerly "productivity categories") ----------
+ * One list shared by Todo, Habits, Schedule and Time Tracker, editable in Lists › Life Areas (stored under `pcat`).
  */
 
 export const PROD_CATS_KEY = 'pcat';

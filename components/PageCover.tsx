@@ -95,6 +95,7 @@ const PAGE_LOOKS: Record<string, Look> = {
   'lists:pw': ['#212529', '#6c757d', ['🔑', '🔐', '🛡️']],
   'lists:idea': ['#f77f00', '#fcbf49', ['💡', '✨', '🚀']],
   'lists:bag': ['#5f0f40', '#e09f3e', ['👜', '🎒', '🧳']],
+  'lists:area': ['#2d6a4f', '#95d5b2', ['🧭', '🌱', '🧩']],
   'lists:qt': ['#22223b', '#c9ada7', ['💬', '✍️', '⭐']],
   'lists:ven': ['#6f1d1b', '#bb9457', ['🏪', '🏷️', '🛍️']],
   'feedback:bug': ['#540b0e', '#e09f3e', ['🐞', '🛠️', '🔍']],

@@ -7,7 +7,7 @@ import { Card, Empty, InfoTip, Popup, Stat, Stats, Tabbed } from '../ui';
 import { addInList, AttImg, Crud, findingIn, fmtStamp, Hint, setFieldValue } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
-import { PROD_CATS_KEY, prodLabel, topCat } from '@/lib/categories';
+import { catTxn, hasTwin, PROD_CATS_KEY, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
 import { regionOfPlace } from '@/lib/geo';
 import { Ledger } from './people';
 import { crsLink, fmtDur, RUN_KEY, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
@@ -642,6 +642,32 @@ export function Places() {
     </>
   );
 }
+/** Lists › Life Areas: the categories tasks, habits, schedules, time, quotes and budgets are filed under. */
+export function LifeAreas() {
+  const { S, list, setKey } = useStore();
+  return (
+    <>
+      <Hint>
+        Used by Todo, Habits, Schedule, Time Tracker, Quotes and budgets’ Life area. Add your own; renaming one also updates everything already
+        filed under it. One that’s also a finance category (e.g. Work) stays the same in both.
+      </Hint>
+      <Crud
+        k={PROD_CATS_KEY}
+        empty="No life areas — add one."
+        editable
+        extra={[{ l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'prod', c.name) ? <span className="tag" title="Editing it here also edits it in Finance › Categories">🔗 Linked with Finance › Categories</span> : null) }]}
+        confirmDelete="life area"
+        onEdited={(before, after) => {
+          const t = catTxn(list, setKey);
+          if (before.name !== after.name) renameProdUses(t.list, t.setKey, before.name, after.name, S.ttRun);
+          // the same category in Finance › Categories (e.g. Work) follows
+          syncTwin(t.list, t.setKey, 'prod', before, after, S.ttRun);
+        }}
+      />
+    </>
+  );
+}
+
 /** Lists › Quotes: quotes you like; a new name under "Said by" is added to Not Met people. */
 export function Quotes() {
   const { list } = useStore();

@@ -7,7 +7,6 @@ import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
 import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
-import { catTxn, hasTwin, PROD_CATS_KEY, renameProdUses, syncTwin } from '@/lib/categories';
 import { applyBackup, BAK_FREQS, BAK_KEEP, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, takeBackup } from '@/lib/backup';
 import { WeatherLocation } from '../Weather';
 import { APP_LANGS } from '@/lib/i18n';
@@ -513,24 +512,6 @@ export function Settings() {
           </label>
           <button className="btn">Save</button>
         </form>
-      </Card>
-      <Card title="🏷️ Productivity categories">
-        <p className="mu" style={{ marginTop: 0 }}>
-          Used by Todo, Habits, Schedule, Time Tracker, Quotes and budgets’ Life area. Add your own; renaming one also updates everything already filed under it. One that’s also a finance category (e.g. Work) stays the same in both.
-        </p>
-        <Crud
-          k={PROD_CATS_KEY}
-          empty="No categories — add one."
-          editable
-          extra={[{ l: 'Linked', ic: '🔗', cell: (c) => (hasTwin((k: string) => S[k] || [], 'prod', c.name) ? <span className="tag" title="Editing it here also edits it in Finance › Categories">🔗 Linked with Finance › Categories</span> : null) }]}
-          confirmDelete="category"
-          onEdited={(before, after) => {
-            const t = catTxn((k: string) => S[k] || [], setKey);
-            if (before.name !== after.name) renameProdUses(t.list, t.setKey, before.name, after.name, S.ttRun);
-            // the same category in Finance › Categories (e.g. Work) follows
-            syncTwin(t.list, t.setKey, 'prod', before, after, S.ttRun);
-          }}
-        />
       </Card>
       <Card title="🗺️ Google Maps">
         <form onSubmit={saveLook}>

@@ -115,9 +115,9 @@ export const COUNTRY_CODES: [string, string][] = [
   ['+966', '🇸🇦'], ['+974', '🇶🇦'], ['+60', '🇲🇾'], ['+27', '🇿🇦'], ['+64', '🇳🇿'], ['+7', '🇷🇺'],
 ];
 
-// Todo, Habits, Schedule and Time Tracker share the productivity categories from Settings
+// Todo, Habits, Schedule and Time Tracker share the life areas from Lists › Life Areas
 const PROD_OPTS = (l: (k: string) => any[]) => prodCatNames(l(PROD_CATS_KEY));
-// shows each productivity category's icon in dropdowns, tables and filters
+// shows each life area's icon in dropdowns, tables and filters
 const PROD_VIC = (l: (k: string) => any[], v: string) => prodIcon(l(PROD_CATS_KEY), v);
 
 // designations / roles saved anywhere are suggested everywhere
@@ -500,7 +500,7 @@ export const NAV: NavItem[] = [
   { k: 'jr', t: 'Journal', i: '📓', subs: [{ k: 'x', t: 'Journal' }], hrAfter: true },
   // the things you own (Belongings) and the lists you learn from (Learning resources) are grouped at the end, under their headings
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'qt', t: 'Quotes' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Life Areas' }, { k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'qt', t: 'Quotes' },
     { k: 'cloth', t: 'Clothing', g: '🧳 Belongings' }, { k: 'sw', t: 'Software', g: '🧳 Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: '🧳 Belongings' }, { k: 'ven', t: 'Vendors (Brands)', g: '🧳 Belongings' },
     { k: 'bk', t: 'Books', g: '📚 Learning resources' }, { k: 'video', t: 'Videos', g: '📚 Learning resources' }, { k: 'crs', t: 'Courses', g: '📚 Learning resources' }, { k: 'mus', t: 'Favourite Music', g: '📚 Learning resources' }, { k: 'mv', t: 'Movies', g: '📚 Learning resources' }, { k: 'dcm', t: 'Documentaries', g: '📚 Learning resources' },
   ] },

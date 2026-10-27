@@ -863,26 +863,26 @@ export function Categories() {
     <>
       <Hint>
         These categories are used everywhere money is tagged: Expenses, Budgets and Vendors. Renaming a category also updates everything
-        already filed under it. One that’s also a productivity category (e.g. Work) stays the same in both.
+        already filed under it. One that’s also a life area (e.g. Work) stays the same in both.
       </Hint>
       <Crud
         k={FIN_CATS_KEY}
         empty="No categories — add one above."
         editable
-        extra={[{ l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'fin', c.name) ? <span className="tag" title="Editing it here also edits it in Settings › Productivity categories">🔗 Linked with Settings › Productivity categories</span> : null) }]}
+        extra={[{ l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'fin', c.name) ? <span className="tag" title="Editing it here also edits it in Lists › Life Areas">🔗 Linked with Lists › Life Areas</span> : null) }]}
         confirmDelete="category"
         card={(c) => (
           <>
             <h4>{c.icon ? c.icon + ' ' : ''}{c.name}</h4>
             <div>{(c.subs || []).length ? c.subs.map((s: string) => <span key={s} className="tag">{s}</span>) : <span className="mu">No sub-categories</span>}</div>
-            {hasTwin(list, 'fin', c.name) ? <div><span className="tag" title="Editing it here also edits it in Settings › Productivity categories">🔗 Linked with Settings › Productivity categories</span></div> : null}
+            {hasTwin(list, 'fin', c.name) ? <div><span className="tag" title="Editing it here also edits it in Lists › Life Areas">🔗 Linked with Lists › Life Areas</span></div> : null}
             <small className="mu">{used(c.name)} expense{used(c.name) === 1 ? '' : 's'}</small>
           </>
         )}
         onEdited={(before, after) => {
           const t = catTxn(list, setKey);
           if (before.name !== after.name) renameFinUses(t.list, t.setKey, before.name, after.name);
-          // the same category in Settings › Productivity categories (e.g. Work) follows
+          // the same category in Lists › Life Areas (e.g. Work) follows
           syncTwin(t.list, t.setKey, 'fin', before, after, S.ttRun);
         }}
       />
