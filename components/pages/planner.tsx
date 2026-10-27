@@ -653,13 +653,9 @@ export function Habits() {
     : view === 'month' ? `${MONTH_NAMES[m]} ${y}`
     : view === 'quarter' ? `Q${q + 1} ${y}` : String(y);
 
-  // missed: marked by hand, or a due day left blank for 2 days or more (only from the day the habit was added)
-  const twoAgo = (() => { const d = new Date(t + 'T12:00'); d.setDate(d.getDate() - 2); return ld(d); })();
+  // missed: only when marked ✕ by hand — a day left unmarked stays empty, however long ago it was
   const dueOn = (h: any, d: string) => !h.rec || occursOn(h, d);
-  const missed = (h: any, d: string) => {
-    const since = h.created ? ld(new Date(h.created)) : ld(new Date(+h.id || 0));
-    return hMissed(h, d) || (dueOn(h, d) && !hDone(h, d) && d <= twoAgo && d >= since);
-  };
+  const missed = (h: any, d: string) => hMissed(h, d);
   const toggle = (h: any, d: string) => {
     // each click: blank → ✓ done → ✕ missed → blank
     const log = { ...(h.log || {}) };
