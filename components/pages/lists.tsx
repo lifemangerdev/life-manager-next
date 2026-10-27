@@ -34,7 +34,7 @@ export function useNotMet() {
   };
 }
 
-function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze }: { k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean }) {
+function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel }: { k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -71,10 +71,12 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
         sortFields={sortFields}
         titleSuffix={titleSuffix}
         freeze={freeze}
+        parentField={parentField}
+        childLabel={childLabel}
       />
     </>
   ) : (
-    <Crud k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} />
+    <Crud k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} parentField={parentField} childLabel={childLabel} />
   );
   return (
     <Tabbed
@@ -187,7 +189,8 @@ function wordSheet(w: any, tpl?: string) {
 
 /** A word's details sheet: rich text, starting from the template; saved on the word. */
 function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
-  const { S, patch } = useStore();
+  const { S, patch, list } = useStore();
+  const parentName = w.parent ? list('word').find((x: any) => String(x.id) === String(w.parent))?.word || '' : '';
   const ed = useRef<HTMLDivElement | null>(null);
   // 📑 the sheet's headings, as an index at the top (click one to jump to it); kept up to date as you write
   const [heads, setHeads] = useState<{ text: string; lvl: number }[]>([]);
@@ -207,7 +210,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
     const { printRich } = await import('@/lib/print');
     const esc = (v: any) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
     const tr = [w.sa, w.hi].filter(Boolean).join(', ');
-    const rows = C.word.f.filter((f) => !['word', 'sa', 'hi', 'pos', 'lang', 'status'].includes(f.n) && f.t !== 'file' && !f.derive && String([].concat(w[f.n] ?? '').join(', ')).trim())
+    const rows = (parentName ? `<tr><th style="width:170px">Sub-word of</th><td>${esc(parentName)}</td></tr>` : '') + C.word.f.filter((f) => !['word', 'pos', 'lang', 'status'].includes(f.n) && f.t !== 'file' && !f.derive && !f.noShow && String([].concat(w[f.n] ?? '').join(', ')).trim())
       .map((f) => `<tr><th style="width:170px">${esc(f.l)}</th><td style="white-space:pre-line">${esc([].concat(w[f.n]).join(', '))}</td></tr>`).join('');
     const sheet = ed.current ? cleanHtml(ed.current.innerHTML) : '';
     printRich(`${w.word}${tr ? ` (${tr})` : ''}`, [w.pos, w.lang, w.status].filter(Boolean).join(' · '), `${rows ? `<table>${rows}</table>` : ''}${sheet ? `<h2>📄 Details</h2>${sheet}` : ''}`);
@@ -231,7 +234,8 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
     <Popup title={<>📄 {w.word}</>} onClose={onClose} expandable>
       {/* the word's own details (edit them from the list's ✏️); the sheet below is for writing about it */}
       <dl className="kv wsheet-kv">
-        {C.word.f.filter((f) => f.t !== 'file' && !f.derive && f.n !== 'sa' && f.n !== 'hi' && String([].concat(w[f.n] ?? '').join(', ')).trim()).map((f) => (
+        {w.parent && parentName ? <div><dt>↳ Sub-word of</dt><dd>{parentName}</dd></div> : null}
+        {C.word.f.filter((f) => f.t !== 'file' && !f.derive && !f.noShow && String([].concat(w[f.n] ?? '').join(', ')).trim()).map((f) => (
           <div key={f.n} className={f.para || f.n === 'notes' ? 'wide' : undefined}>
             <dt>{f.ic} {f.l}</dt>
             <dd style={f.para || f.n === 'notes' ? { whiteSpace: 'pre-line' } : undefined}>
@@ -304,6 +308,9 @@ export function Words() {
           afterSave={fillTr}
           freeze
           allFirst
+          // a word can sit under a broader one (Capitalism under Economics)
+          parentField="parent"
+          childLabel="sub-word"
           titleSuffix={(r) => (trOf(r).length ? <span className="mu" style={{ fontWeight: 400 }}> ({trOf(r).join(', ')})</span> : null)}
         />
       )}
