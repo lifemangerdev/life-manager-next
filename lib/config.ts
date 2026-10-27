@@ -71,6 +71,7 @@ export const TODO_STATUS = ['Not started', 'In progress', 'Completed'];
 export const todoOpen = (r: any) => (r.status ? r.status !== 'Completed' : !r.done);
 
 export const RECUR = ['One-time', 'Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
+export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const PAY_METHODS = ['UPI', 'Cash', 'Debit card', 'Credit card', 'Net banking', 'Wallet', 'Other'];
 // [code, label]
 export const CURRENCIES: [string, string][] = [
@@ -245,6 +246,9 @@ export const C: Record<string, Collection> = {
       f('rec', 'Recurring', '🔁', 'select', { o: RECUR }),
       // a weekly budget: which days of the week (Mon … Sun)
       f('days', 'Days', '📆', 'multi', { o: DAYS, opt: true, showWhen: ['rec', ['Weekly']] }),
+      // when it falls: a yearly one in which month, and the date (of the month / quarter / that month)
+      f('ymon', 'Month', '🗓️', 'select', { o: MONTH_NAMES, none: '—', opt: true, showWhen: ['rec', ['Yearly']], noCol: true }),
+      f('mday', 'Date', '📅', 'number', { opt: true, ph: 'Day of the month, 1–31', showWhen: ['rec', ['Monthly', 'Quarterly', 'Yearly']], noCol: true }),
       f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL),
       // the part of life it's for: the same categories as tasks and habits (Settings)
       f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true }),

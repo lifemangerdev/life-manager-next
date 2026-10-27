@@ -707,6 +707,14 @@ function BudgetAnalytics({ budgets }: { budgets: any[] }) {
   );
 }
 
+/** When a monthly / quarterly / yearly budget falls: " (on the 5th)", " (on 12 Mar)"; '' when not set. */
+const budgetWhen = (b: any) => {
+  const d = Math.round(+b.mday || 0);
+  if (!['Monthly', 'Quarterly', 'Yearly'].includes(b.rec) || d < 1 || d > 31) return b.rec === 'Yearly' && b.ymon ? ` (in ${String(b.ymon).slice(0, 3)})` : '';
+  const th = d % 10 === 1 && d !== 11 ? 'st' : d % 10 === 2 && d !== 12 ? 'nd' : d % 10 === 3 && d !== 13 ? 'rd' : 'th';
+  return b.rec === 'Yearly' && b.ymon ? ` (on ${d} ${String(b.ymon).slice(0, 3)})` : ` (on the ${d}${th}${b.rec === 'Quarterly' ? ' of each quarter' : ''})`;
+};
+
 export function Budget() {
   const { list, patch, add } = useStore();
   const buds = list('bud'), exps = list('exp');
@@ -751,7 +759,7 @@ export function Budget() {
           <div style={{ fontSize: 13 }}>💻 {list('sw').find((x: any) => String(x.id) === String(b.sw)).name} subscription</div>
         ) : null}
         <div className="mu" style={{ fontSize: 13 }}>
-          {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}{b.kind ? ` · ${b.kind}` : ''}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}
+          {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}{budgetWhen(b)}{b.kind ? ` · ${b.kind}` : ''}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}
         </div>
         <YNToggle on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
         <div className="row"><b>{money(u.s)}</b><span className="mu">{+b.lim ? `of ${money(b.lim)} ${u.label}` : `${u.label} · no amount set`}</span></div>
@@ -801,6 +809,8 @@ export function Budget() {
       }}
       tableHide={['important', 'urgent']}
       extra={[
+        // when a weekly / monthly / quarterly / yearly budget falls
+        { l: 'When', ic: '📅', after: 'rec', cell: (r) => (r.rec === 'Weekly' && [].concat(r.days || []).length ? [].concat(r.days).map((d: string) => d.slice(0, 3)).join(', ') : budgetWhen(r).replace(/^ \(|\)$/g, '') || null) },
         // Important / Urgent as small badges in the table, like Todo
         { l: 'Flags', ic: '🚩', after: 'nw', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
         // the bags (Lists › Bags) this item is kept in
