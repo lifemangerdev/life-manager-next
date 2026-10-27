@@ -1,5 +1,5 @@
 'use client';
-import { ReactNode, useContext, useRef, useState } from 'react';
+import { ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { C, PLATS, WATCH } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { cm, fmtDateTime, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
@@ -322,6 +322,23 @@ export function Words() {
     if (Object.keys(got).length) patch('word', r.id, { ...got, trAuto: [...new Set([...(r.trAuto || []), ...Object.keys(got)])] });
   };
   const trOf = (r: any) => [r.sa, r.hi].map((x) => String(x || '').trim()).filter(Boolean);
+  // words saved before automatic cover photos (or that came out empty) get one, a few at a time while Words is open;
+  // each is tried once (picTried), so a word with no good match isn't searched again on every visit
+  useEffect(() => {
+    let stop = false;
+    (async () => {
+      const { findImage } = await import('@/lib/autoimage');
+      const todo = list('word').filter((w: any) => !w.photo && !w.picTried && String(w.word || '').trim()).slice(0, 25);
+      for (const w of todo) {
+        if (stop) return;
+        const hint = String(w.meaning || '').split('\n')[0].replace(/[^\p{L}\p{N} ]+/gu, ' ').split(/\s+/).filter((x: string) => x.length > 2).slice(0, 4).join(' ');
+        const url = await findImage(w.word, hint, true);
+        if (stop) return;
+        patch('word', w.id, url ? { photo: { id: `word-${w.id}-photo`, name: `${w.word} (auto)`, type: 'link', url, auto: true }, picTried: true } : { picTried: true });
+      }
+    })().catch(() => {});
+    return () => { stop = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <div className="sub">
