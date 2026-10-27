@@ -1488,7 +1488,8 @@ export function ScheduleIdeal() {
 
 /* ---------- Journal (rich text) ---------- */
 
-const ALLOWED = ['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'H2', 'H3', 'UL', 'OL', 'LI', 'P', 'DIV', 'BR', 'BLOCKQUOTE'];
+// MARK: a comment stamped with when it was written (Words › Details sheet)
+const ALLOWED = ['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'H2', 'H3', 'UL', 'OL', 'LI', 'P', 'DIV', 'BR', 'BLOCKQUOTE', 'MARK'];
 const BLOCKED = ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'SVG'];
 
 /** Keep only the basic formatting tags, so pasted or imported HTML is safe to display. */

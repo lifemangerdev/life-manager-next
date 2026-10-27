@@ -111,18 +111,23 @@ export const InfoTip = ({ text }: { text: string }) => (
 );
 
 /** A wide pop-up with a title and ✕; Esc or a click outside closes it. */
-export function Popup({ title, onClose, children }: { title: ReactNode; onClose: () => void; children: ReactNode }) {
+export function Popup({ title, onClose, children, expandable }: { title: ReactNode; onClose: () => void; children: ReactNode; expandable?: boolean }) {
+  // expandable: a ⛶ Full page button (remembered, like the journal editor's)
+  const [full, fullBtn] = useFullEditor();
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', k);
     return () => window.removeEventListener('keydown', k);
   }, [onClose]);
   return (
-    <div className="modal-bg" onClick={onClose}>
+    <div className={'modal-bg' + (expandable && full ? ' full' : '')} onClick={onClose}>
       <div className="modal wide" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 8 }}>
           <h3 style={{ margin: 0 }}>{title}</h3>
-          <button type="button" className="x" aria-label="Close" onClick={onClose}>✕</button>
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            {expandable ? fullBtn : null}
+            <button type="button" className="x" aria-label="Close" onClick={onClose}>✕</button>
+          </span>
         </div>
         {children}
       </div>

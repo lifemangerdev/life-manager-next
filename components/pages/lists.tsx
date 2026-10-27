@@ -2,7 +2,7 @@
 import { ReactNode, useContext, useRef, useState } from 'react';
 import { C, PLATS, WATCH } from '@/lib/config';
 import { useStore } from '@/lib/store';
-import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
+import { cm, fmtDateTime, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { Card, Empty, InfoTip, Popup, Stat, Stats, Tabbed } from '../ui';
 import { addInList, AttImg, Crud, findingIn, fmtStamp, Hint, setFieldValue } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
@@ -203,8 +203,22 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
     document.execCommand(cmd, false, a);
   };
   const save = () => { if (ed.current) patch('word', w.id, { html: cleanHtml(ed.current.innerHTML), edited: new Date().toISOString() }); onClose(); };
+  // 💬 a comment where the cursor is, stamped "@27 Oct 2026, 5:45 pm: " — the word "comment" is selected, so you just type over it
+  const comment = () => {
+    const box = ed.current;
+    if (!box) return;
+    const sel = window.getSelection();
+    if (!sel || !sel.rangeCount || !box.contains(sel.anchorNode)) { box.focus(); const r = document.createRange(); r.selectNodeContents(box); r.collapse(false); sel?.removeAllRanges(); sel?.addRange(r); }
+    const stamp = `@${fmtDateTime(new Date().toISOString())}: `;
+    document.execCommand('insertHTML', false, `<mark data-new="1">${stamp}comment</mark>&nbsp;`);
+    const m = box.querySelector('mark[data-new]');
+    if (!m) return;
+    m.removeAttribute('data-new');
+    const t = m.firstChild;
+    if (t && t.nodeType === 3) { const r = document.createRange(); r.setStart(t, stamp.length); r.setEnd(t, (t.textContent || '').length); sel?.removeAllRanges(); sel?.addRange(r); }
+  };
   return (
-    <Popup title={<>📄 {w.word}</>} onClose={onClose}>
+    <Popup title={<>📄 {w.word}</>} onClose={onClose} expandable>
       {/* the word's own details (edit them from the list's ✏️); the sheet below is for writing about it */}
       <dl className="kv wsheet-kv">
         {C.word.f.filter((f) => f.t !== 'file' && !f.derive && f.n !== 'sa' && f.n !== 'hi' && String([].concat(w[f.n] ?? '').join(', ')).trim()).map((f) => (
@@ -221,14 +235,18 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
         {TOOLBAR.map(([cmd, label, title, arg]) => (
           <button key={title} type="button" className="tbb" title={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
         ))}
+        <button type="button" className="tbb" title="Add a comment here, stamped with the date and time" onMouseDown={(e) => { e.preventDefault(); comment(); }}>💬 Comment</button>
       </div>
-      {heads.length ? (
-        <nav className="wsheet-idx" aria-label="Index">
-          <b>📑 Index</b>
-          <ol>{heads.map((h, i) => <li key={i} style={{ marginLeft: (h.lvl - Math.min(...heads.map((x) => x.lvl))) * 14 }}><button type="button" className="lk" onClick={() => jump(i)}>{h.text}</button></li>)}</ol>
-        </nav>
-      ) : null}
-      <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write about this word…" onInput={readHeads} />
+      {/* full page: the index sits in a column beside the sheet (and stays in view); in the pop-up it's above it */}
+      <div className={'wsheet-body' + (heads.length ? ' has-idx' : '')}>
+        {heads.length ? (
+          <nav className="wsheet-idx" aria-label="Index">
+            <b>📑 Index</b>
+            <ol>{heads.map((h, i) => <li key={i} style={{ marginLeft: (h.lvl - Math.min(...heads.map((x) => x.lvl))) * 14 }}><button type="button" className="lk" onClick={() => jump(i)}>{h.text}</button></li>)}</ol>
+          </nav>
+        ) : null}
+        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write about this word…" onInput={readHeads} />
+      </div>
       <div className="modal-act">
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = wordSheet(w, S.wordTemplate); readHeads(); } }}>↺ Start from template</button>
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onClose}>Cancel</button>
