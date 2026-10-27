@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
-import { C, COUNTRY_CODES, Field } from '@/lib/config';
+import { C, COUNTRY_CODES, delegName, Field } from '@/lib/config';
 import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays } from '@/lib/util';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { isMapsLink, parseMapsLink } from '@/lib/geo';
@@ -732,7 +732,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
 
 /* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's Sub ---------- */
 
-type CheckItem = { t: string; d?: boolean; s?: 1 }; // text, done, sub-item
+type CheckItem = { t: string; d?: boolean; s?: 1; p?: any; g?: string }; // text, done, sub-item, photo, delegated to (a contact id or "ven:<id>")
 /** A stored checklist; notes saved as plain text before become one unticked item per line. */
 export const checkItems = (v: any): CheckItem[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
@@ -750,7 +750,34 @@ const tick = (items: CheckItem[], i: number, d: boolean) => {
   return n;
 };
 
+/** 🖼️ a photo on a checklist item: pick one (saved as an attachment), or click the thumbnail to remove it. */
+function CheckPhoto({ p, onSet }: { p?: any; onSet: (p: any) => void }) {
+  const pick = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const read = async (file?: File) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    setBusy(true);
+    try {
+      const meta = { id: `chk-${Date.now()}`, name: file.name, type: 'image/jpeg' };
+      await attDB.put({ ...meta, data: (await shrinkImage(file)).data });
+      if (p && !p.url) attDB.remove(p.id).catch(() => {});
+      onSet(meta);
+    } catch {} finally { setBusy(false); }
+  };
+  return (
+    <>
+      <input ref={pick} type="file" accept="image/*" hidden onChange={(e) => { read(e.target.files?.[0]); e.target.value = ''; }} />
+      {p ? (
+        <button type="button" className="chk-pic" title="Remove photo" onClick={() => { if (!p.url) attDB.remove(p.id).catch(() => {}); onSet(undefined); }}><AttImg att={p} alt="" className="logo" /></button>
+      ) : (
+        <button type="button" className="x" title="Add a photo" aria-label="Add a photo" disabled={busy} onClick={() => pick.current?.click()}>{busy ? '…' : '🖼️'}</button>
+      )}
+    </>
+  );
+}
+
 function ChecklistInput({ name, initial }: { name: string; initial: any }) {
+  const { list } = useStore();
   const blank = (s?: boolean): CheckItem => (s ? { t: '', s: 1 } : { t: '' });
   const [items, setItems] = useState<CheckItem[]>(() => { const x = checkItems(initial); return x.length ? x : [blank()]; });
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
@@ -830,6 +857,13 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
               else if (e.key === 'Backspace' && !x.t && items.length > 1) { e.preventDefault(); remove(i); }
             }}
           />
+          <CheckPhoto p={x.p} onSet={(p) => set(i, { p })} />
+          {/* 🤝 delegated to a contact or a vendor, like a task */}
+          <select className={'chk-deleg' + (x.g ? ' set' : '')} value={x.g || ''} onChange={(e) => set(i, { g: e.target.value || undefined })} title="Delegated to" aria-label={`Delegate ${x.t || 'item'}`}>
+            <option value="">🤝 Me</option>
+            {list('con').length ? <optgroup label="👥 Contacts">{list('con').map((c: any) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}</optgroup> : null}
+            {list('ven').length ? <optgroup label="🏪 Vendors">{list('ven').map((v: any) => <option key={v.id} value={`ven:${v.id}`}>{v.name}</option>)}</optgroup> : null}
+          </select>
           <button type="button" className="x" title="Move up (Alt + ↑)" aria-label={`Move ${x.t || 'item'} up`} onClick={() => move(i, -1)}>↑</button>
           <button type="button" className="x" title="Move down (Alt + ↓)" aria-label={`Move ${x.t || 'item'} down`} onClick={() => move(i, 1)}>↓</button>
           <button type="button" className="x" disabled={!x.s && i === 0} title={x.s ? 'Make it a main item' : 'Make it a sub-item of the one above'} onClick={() => set(i, { s: x.s ? undefined : 1 })}>{x.s ? '⇤' : '⇥'}</button>
@@ -846,6 +880,7 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
 
 /** A checklist shown in a list; with `onSet` its boxes can be ticked right there. */
 export function ChecklistView({ v, onSet }: { v: any; onSet?: (items: CheckItem[]) => void }) {
+  const { list } = useStore();
   const items = checkItems(v);
   if (!items.length) return null;
   const done = items.filter((x) => x.d).length;
@@ -853,7 +888,7 @@ export function ChecklistView({ v, onSet }: { v: any; onSet?: (items: CheckItem[
     <ul className="chk-view" title={`${done} of ${items.length} done`}>
       {items.map((x, i) => (
         <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '')}>
-          <label><input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} /><span>{x.t}</span></label>
+          <label><input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />{x.p ? <AttImg att={x.p} alt="" className="logo" /> : null}<span>{x.t}</span>{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
         </li>
       ))}
     </ul>

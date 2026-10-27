@@ -392,3 +392,7 @@ table.cloth th[scope=row],table.cloth td{vertical-align:middle}.outfit.big .outf
 .qv-by{font-family:Georgia,'Times New Roman',serif;font-size:15px;font-weight:600;color:var(--ac);letter-spacing:.02em}
 .qv cite{font-size:12px;color:var(--mu)}
 .qv-foot{display:flex;align-items:center;gap:6px;border-top:1px dashed var(--bd);padding-top:8px;margin-top:auto}.qv-foot .ract{margin-left:auto}
+/* checklist items: a photo and who it's delegated to */
+.chk-pic{padding:0;border:0;background:none;cursor:pointer;display:inline-flex}.chk-pic .logo{width:26px;height:26px}
+.chk-deleg{width:auto;max-width:130px;font-size:12px;padding:4px 6px}.chk-deleg.set{border-color:var(--ac);background:var(--acs)}
+.chk-view label .logo{width:20px;height:20px;margin-right:2px}.chk-who{font-size:11px;margin-left:4px}
