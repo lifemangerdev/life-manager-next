@@ -126,7 +126,7 @@ export function ListsOverview() {
         <HomeCard go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['In stock', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
         <HomeCard go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
         <HomeCard go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
-        <HomeCard go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.items || []).length, 0)]]} />
+        <HomeCard go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.inside || []).length, 0)]]} />
         <HomeCard go="lists:ven" icon="🏪" title="Vendors (Brands)" rows={[['Vendors', n('ven')]]} />
       </div>
       <Card title="🕒 Recently added">

@@ -733,6 +733,8 @@ export function Budget() {
     const s = budgetSpent(b, exps, buds), p = b.lim ? (s / b.lim) * 100 : 0;
     return { s, p, cls: p > 100 ? 'o' : p > 80 ? 'w' : '', label: budgetPeriod(b)[1] };
   };
+  // the bags this budget item is packed in (a bag's What's inside links "bud:<id>")
+  const inBags = (b: any) => list('bag').filter((g: any) => [].concat(g.inside || []).includes(`bud:${b.id}` as never));
   // a merchant's logo, from Vendors
   const venLogo = (m: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === String(m).trim().toLowerCase())?.logo;
   const card = (b: any) => {
@@ -783,6 +785,8 @@ export function Budget() {
       extra={[
         // Important / Urgent as small badges in the table, like Todo
         { l: 'Flags', ic: '🚩', after: 'nw', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
+        // the bags (Lists › Bags) this item is kept in
+        { l: 'In bag', ic: '👜', after: 'merch', cell: (r) => inBags(r).length ? inBags(r).map((g: any) => <span key={g.id} className="tag withpic">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : '👜 '}{g.name}</span>) : null },
         { l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' },
       ]}
       onChange={(form, name) => {
