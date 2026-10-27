@@ -4,7 +4,7 @@ import { C, PLATS, WATCH } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { cm, fmtDateTime, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { Card, Empty, InfoTip, Popup, Stat, Stats, Tabbed } from '../ui';
-import { addInList, AttImg, Crud, findingIn, fmtStamp, Hint, setFieldValue } from '../Crud';
+import { addInList, AttImg, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
 import { catTxn, hasTwin, PROD_CATS_KEY, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
@@ -213,7 +213,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
     const esc = (v: any) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
     const tr = [w.sa, w.hi].filter(Boolean).join(', ');
     const rows = (parentName ? `<tr><th style="width:170px">Sub-word of</th><td>${esc(parentName)}</td></tr>` : '') + C.word.f.filter((f) => !['word', 'pos', 'lang', 'status'].includes(f.n) && f.t !== 'file' && !f.derive && !f.noShow && String([].concat(w[f.n] ?? '').join(', ')).trim())
-      .map((f) => `<tr><th style="width:170px">${esc(f.l)}</th><td style="white-space:pre-line">${esc([].concat(w[f.n]).join(', '))}</td></tr>`).join('');
+      .map((f) => `<tr><th style="width:170px">${esc(f.l)}</th><td style="white-space:pre-line">${esc(f.t === 'links' ? linkedItems(f, w[f.n], list).map((x) => `${x.label} — ${x.name}`).join(', ') : [].concat(w[f.n]).join(', '))}</td></tr>`).join('');
     const sheet = ed.current ? cleanHtml(ed.current.innerHTML) : '';
     printRich(`${w.word}${tr ? ` (${tr})` : ''}`, [w.pos, w.lang, w.status].filter(Boolean).join(' · '), `${rows ? `<table>${rows}</table>` : ''}${sheet ? `<h2>📄 Details</h2>${sheet}` : ''}`);
   };
@@ -242,7 +242,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
           <div key={f.n} className={f.para || f.n === 'notes' ? 'wide' : undefined}>
             <dt>{f.ic} {f.l}</dt>
             <dd style={f.para || f.n === 'notes' ? { whiteSpace: 'pre-line' } : undefined}>
-              {[].concat(w[f.n]).join(', ')}
+              {f.t === 'links' ? linkedItems(f, w[f.n], list).map((x) => `${x.label.split(' ')[0]} ${x.name}`).join(', ') : [].concat(w[f.n]).join(', ')}
               {f.n === 'word' && (w.sa || w.hi) ? <span className="mu"> ({[w.sa, w.hi].filter(Boolean).join(', ')})</span> : null}
             </dd>
           </div>
