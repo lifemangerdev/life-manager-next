@@ -491,9 +491,10 @@ export const NAV: NavItem[] = [
   { k: 'sched', t: 'Schedule', i: '🗓️', subs: [{ k: 'week', t: 'Current Schedule' }, { k: 'ideal', t: 'Ideal Schedule' }] },
   { k: 'timer', t: 'Time Tracker', i: '⏱️', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }] },
   { k: 'jr', t: 'Journal', i: '📓', subs: [{ k: 'x', t: 'Journal' }], hrAfter: true },
-  // the lists you learn from are grouped at the end, under a "Learning resources" heading
+  // the things you own (Belongings) and the lists you learn from (Learning resources) are grouped at the end, under their headings
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'cloth', t: 'Clothing' }, { k: 'plc', t: 'Places' }, { k: 'sw', t: 'Software' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'bag', t: 'Bags (Storage)' }, { k: 'qt', t: 'Quotes' }, { k: 'ven', t: 'Vendors (Brands)' },
+    { k: 'ov', t: 'Overview' }, { k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'qt', t: 'Quotes' }, { k: 'ven', t: 'Vendors (Brands)' },
+    { k: 'cloth', t: 'Clothing', g: '🧳 Belongings' }, { k: 'sw', t: 'Software', g: '🧳 Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: '🧳 Belongings' },
     { k: 'bk', t: 'Books', g: '📚 Learning resources' }, { k: 'video', t: 'Videos', g: '📚 Learning resources' }, { k: 'crs', t: 'Courses', g: '📚 Learning resources' }, { k: 'mus', t: 'Favourite Music', g: '📚 Learning resources' }, { k: 'mv', t: 'Movies', g: '📚 Learning resources' }, { k: 'dcm', t: 'Documentaries', g: '📚 Learning resources' },
   ] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },
