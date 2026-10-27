@@ -4,6 +4,7 @@ import { useStore } from '@/lib/store';
 import { fmtTime, ld } from '@/lib/util';
 import { NavCtx } from './pages/home';
 import { habArchived, occursOn } from './pages/planner';
+import { stopTimer } from './pages/timer';
 
 const LEAD = 2; // minutes before the start time, unless Settings › Reminders says otherwise
 const FIRED_KEY = 'lifemgr-reminded';
@@ -75,7 +76,7 @@ const saveFired = (day: string, keys: string[]) => {
  * Things sharing a name and start time (e.g. a habit linked to an activity) remind once.
  */
 export function Reminders() {
-  const { S, list } = useStore();
+  const { S, list, add, setKey } = useStore();
   const nav = useContext(NavCtx);
   const [pops, setPops] = useState<Pop[]>([]);
   const listRef = useRef(list);
@@ -122,7 +123,8 @@ export function Reminders() {
       // the running timer's planned duration is over
       const run = runRef.current;
       if (run && +run.plan > 0 && now.getTime() - new Date(run.start).getTime() >= +run.plan * 60000) {
-        const key = `up|${run.start}`;
+        // keyed by the planned length too, so extending it rings again when the extra time is up
+        const key = `up|${run.start}|${run.plan}`;
         due.set(key, { key, name: run.task || 'Timer', from: '', tab: 'timer', sub: 'x', up: true });
       }
       const fired = readFired(day);
@@ -152,9 +154,33 @@ export function Reminders() {
 
   if (!pops.length) return null;
   const close = (key: string) => setPops((cur) => cur.filter((x) => x.key !== key));
+  // time's up: stop (and save) it, stop it and start another, or give it more time
+  const run = S[RUN_KEY];
+  const live = (p: Pop) => !!run && p.key.startsWith(`up|${run.start}|`);
+  const stopIt = (p: Pop) => { if (live(p)) stopTimer(run, add, setKey); close(p.key); };
+  const another = (p: Pop) => { if (live(p)) stopTimer(run, add, setKey); close(p.key); nav('timer', 'x'); };
+  const extend = (p: Pop, mins: number) => { if (live(p)) setKey(RUN_KEY, { ...run, plan: +run.plan + mins }); close(p.key); };
   return (
     <div className="rmd" role="status" aria-live="polite">
-      {pops.map((p) => (
+      {pops.map((p) => p.up ? (
+        // time's up: it keeps ringing until one of the choices is made (✕ just dismisses and keeps the timer running)
+        <div key={p.key} className="rmd-card up" role="alertdialog" aria-label={`Time's up: ${p.name}`}>
+          <div className="rmd-ic">⏱️</div>
+          <div className="rmd-tx">
+            <small>Time's up</small>
+            <b>{p.name}</b>
+            <span className="mu">The time you planned for it is over</span>
+            <span className="rmd-choices">
+              <button type="button" className="btn" onClick={() => stopIt(p)}>⏹ Stop</button>
+              <button type="button" className="fclear" onClick={() => another(p)}>▶ Start a different one</button>
+              <span className="rmd-ext">⏱️ Extend {[5, 10, 15].map((m) => <button key={m} type="button" className="fclear" onClick={() => extend(p, m)}>+{m}m</button>)}</span>
+            </span>
+          </div>
+          <div className="rmd-act">
+            <button type="button" className="x" aria-label="Dismiss (keep the timer running)" title="Dismiss (keep the timer running)" onClick={() => close(p.key)}>✕</button>
+          </div>
+        </div>
+      ) : (
         // clicking anywhere on the pop-up dismisses it (and stops the alarm once none are left)
         <div key={p.key} className="rmd-card" role="button" tabIndex={0} title="Click to dismiss" onClick={() => close(p.key)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && close(p.key)}>
           <div className="rmd-ic">{p.up ? '⏱️' : '⏰'}</div>

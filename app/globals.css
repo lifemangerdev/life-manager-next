@@ -410,3 +410,4 @@ table.cloth th[scope=row],table.cloth td{vertical-align:middle}.outfit.big .outf
 body{overflow-x:clip}
 .refadd{display:flex;align-items:center;gap:6px;margin-top:4px}.refadd input{flex:1;min-width:0}
 .buyt{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;padding:12px 16px;margin-bottom:12px;border-left:4px solid var(--ac)}.buyt.short{border-left-color:var(--rd)}.buyt.short b{color:var(--rd)}.buyt span{font-size:13px}
+.rmd-card.up{cursor:default;border-color:var(--rd)}.rmd-choices{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}.rmd-choices .btn{padding:6px 12px}.rmd-choices .fclear{font-size:12px;padding:5px 9px}.rmd-ext{display:inline-flex;align-items:center;gap:4px;font-size:12px}

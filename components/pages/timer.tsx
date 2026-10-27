@@ -167,6 +167,12 @@ const syncTodoFields = (form: HTMLFormElement, name: string, todos: any[], past:
   }
 };
 
+/** Stop the running timer and save its entry. */
+export function stopTimer(run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
+  if (run) add('tt', entryFor(run));
+  setKey(RUN_KEY, null);
+}
+
 /** The finished entry for a running timer. */
 const entryFor = (run: any) => {
   const s = new Date(run.start), e = new Date();
