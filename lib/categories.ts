@@ -101,7 +101,9 @@ export const prodLabel = (cats: { name: string; icon?: string }[], value: string
  */
 type List = (k: string) => any[];
 type SetKey = (k: string, v: any) => void;
-const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+// twins are matched loosely: "Relationship" = "Relationships", "Grooming" = "💇 grooming", "Gifts & Donations" = "Gifts and donations"
+const norm = (v: any) => String(v || '').toLowerCase().replace(/&/g, ' and ').replace(/[^\p{L}\p{N}]+/gu, ' ').trim().split(' ').map((w) => (w.length > 3 ? w.replace(/(ies|es|s)$/, (m) => (m === 'ies' ? 'y' : '')) : w)).join(' ');
+const same = (a: any, b: any) => !!norm(a) && norm(a) === norm(b);
 /** A list / setKey pair that reads back its own writes, so several renames of one list (e.g. a budget's category and
  * its life area) build on each other instead of the last one undoing the others. */
 export function catTxn(list: List, setKey: SetKey): { list: List; setKey: SetKey } {
