@@ -611,9 +611,49 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
   );
 }
 
+/** A 'ref' dropdown with "＋ Add a new …": type a name and it's added to the referenced list (e.g. Places) and picked. */
+function RefAdd({ f, initial }: { f: Field; initial: string }) {
+  const { list, add } = useStore();
+  const [naming, setNaming] = useState(false);
+  const [name, setName] = useState('');
+  const sel = useRef<HTMLSelectElement>(null);
+  // the referenced list's name field (e.g. a place's title)
+  const nameF = (C[f.ref!]?.f || []).find((x) => !x.t || x.t === 'text' || x.t === 'combo')?.n || 'name';
+  // uncontrolled, so values set from outside (e.g. copied from a linked ideal activity) stay put
+  const pick = (val: string) => setTimeout(() => { const el = sel.current; if (!el) return; el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); }, 0);
+  const create = () => {
+    const n = name.trim();
+    if (!n) return;
+    const have = list(f.ref!).find((r: any) => String(r[nameF] || '').trim().toLowerCase() === n.toLowerCase());
+    const id = have ? have.id : Date.now();
+    if (!have) add(f.ref!, { id, [nameF]: n, created: new Date().toISOString() });
+    setNaming(false); setName('');
+    pick(String(id));
+  };
+  return (
+    <>
+      <select ref={sel} name={f.n} defaultValue={initial} onChange={(e) => { if (e.target.value === '__new') { e.target.value = ''; setNaming(true); } }}>
+        <option value="">{f.none || '—'}</option>
+        {refExtras(f, list).map(([x, l]) => <option key={x} value={x}>{l}</option>)}
+        {list(f.ref!).map((r: any) => <option key={r.id} value={String(r.id)}>{f.rl ? f.rl(r) : r.id}</option>)}
+        <option value="__new">＋ Add a new {f.addNew}…</option>
+      </select>
+      {naming ? (
+        <span className="refadd">
+          <input autoFocus value={name} placeholder={`New ${f.addNew}'s name`} onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); create(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setNaming(false); } }} />
+          <button type="button" className="fclear" onClick={create}>Add</button>
+          <button type="button" className="x" aria-label="Cancel" onClick={() => setNaming(false)}>✕</button>
+        </span>
+      ) : null}
+    </>
+  );
+}
+
 function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<string, any>; cc?: string; k: string; current?: any }) {
   const t = f.t || 'text';
   const { list } = useStore();
+  if (t === 'ref' && f.addNew) return <RefAdd f={f} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'ref') {
     return (
       <select name={f.n} defaultValue={defaults?.[f.n] ?? ''}>

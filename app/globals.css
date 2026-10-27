@@ -408,3 +408,4 @@ table.cloth th[scope=row],table.cloth td{vertical-align:middle}.outfit.big .outf
 .lbp img{background:repeating-conic-gradient(var(--bd) 0 25%,transparent 0 50%) 0 0/16px 16px}
 /* the app never scrolls sideways as a whole: wide things (tables, boards) scroll inside their own boxes */
 body{overflow-x:clip}
+.refadd{display:flex;align-items:center;gap:6px;margin-top:4px}.refadd input{flex:1;min-width:0}
