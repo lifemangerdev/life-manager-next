@@ -5,7 +5,7 @@ import { useStore } from '@/lib/store';
 import { cm, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { AttImg, chipValues, Crud, Hint, setChipValues, setFieldValue } from '../Crud';
-import { occursOn } from './planner';
+import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 
 /* ---------- Earning goal: a monthly target broken down per week, day and working hour (hours from the Ideal Schedule) ---------- */
@@ -751,7 +751,7 @@ export function Budget() {
           <div style={{ fontSize: 13 }}>💻 {list('sw').find((x: any) => String(x.id) === String(b.sw)).name} subscription</div>
         ) : null}
         <div className="mu" style={{ fontSize: 13 }}>
-          {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.kind ? ` · ${b.kind}` : ''}
+          {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.kind ? ` · ${b.kind}` : ''}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}
         </div>
         <YNToggle on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
         <div className="row"><b>{money(u.s)}</b><span className="mu">{+b.lim ? `of ${money(b.lim)} ${u.label}` : `${u.label} · no amount set`}</span></div>

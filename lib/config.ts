@@ -152,7 +152,9 @@ const TOD_F = (from: string) => f('tod', 'Time of day', '🕰️', 'select', { o
 export const jobLabel = (r: any) => `💼 ${r.company || 'Job'}${r.role ? ' · ' + r.role : ''}`;
 /** Work an entry is for: a job (stored as its id) or a business (stored as "biz:<id>"). */
 // the job / business / client a Work-category time entry is for (asked only when the category is Work)
-export const WORK_F = f('work', 'Subcategory', '💼', 'ref', { showWhen: ['cat', ['Work']], ref: 'wk', rl: jobLabel, none: '—', refExtra: (l) => [...l('biz').map((b: any) => [`biz:${b.id}`, `🏢 ${b.name}`] as [string, string]), ...l('frl').map((x: any) => [`frl:${x.id}`, `🤝 ${x.client}${x.prof ? ` · ${x.prof}` : ''}`] as [string, string])] });
+// the job, business or freelance client a Work row is for, shown once `on` (its category field) is Work
+const WORK_SUB = (on: string) => f('work', 'Subcategory', '💼', 'ref', { showWhen: [on, ['Work']], ref: 'wk', rl: jobLabel, none: '—', refExtra: (l) => [...l('biz').map((b: any) => [`biz:${b.id}`, `🏢 ${b.name}`] as [string, string]), ...l('frl').map((x: any) => [`frl:${x.id}`, `🤝 ${x.client}${x.prof ? ` · ${x.prof}` : ''}`] as [string, string])] });
+export const WORK_F = WORK_SUB('cat');
 
 // how often a schedule activity or habit repeats; shared (rolled up) between an activity and its linked habit
 export const REPEAT = ['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
@@ -239,6 +241,7 @@ export const C: Record<string, Collection> = {
       f('rec', 'Recurring', '🔁', 'select', { o: RECUR }), f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL),
       // the part of life it's for: the same categories as tasks and habits (Settings)
       f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true }),
+      WORK_SUB('area'),
       f('kind', 'Service / Goods', '📦', 'select', { o: ['Goods', 'Service', 'Both'] }),
       // when it applies; "All seasons" shows under every season's filter
       f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Winter', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
