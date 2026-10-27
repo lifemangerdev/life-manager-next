@@ -225,7 +225,7 @@ export const C: Record<string, Collection> = {
       // prices are per piece; the total is worked out from the ideal one
       f('ideal', 'Ideal price', '🎯', 'number', { m: true }), f('min', 'Minimum price', '🔻', 'number', { m: true }), f('lim', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'ideal'] }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'] }),
-      f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name'], ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'] }),
+      f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name'], ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
       f('notes', 'Description', '🗒️'),
     ],
