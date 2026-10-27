@@ -6,7 +6,7 @@ import { MONTH_NAMES } from '@/lib/config';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
-import { AttImg, chipValues, Crud, Hint, setChipValues, setFieldValue } from '../Crud';
+import { AttImg, chipValues, copyAtt, Crud, Hint, setChipValues, setFieldValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 
@@ -770,10 +770,13 @@ export function Budget() {
   // the bags this budget item is packed in (a bag's What's inside links "bud:<id>")
   const inBags = (b: any) => list('bag').filter((g: any) => [].concat(g.inside || []).includes(`bud:${b.id}` as never));
   // a budget linked to a habit repeats like it (its days, and Qty = times per period)
-  const habSync = (r: any) => {
+  // …and the two share a life area and photo: the one saved last passes its own to the other (each keeps its own copy of the photo)
+  const habSync = async (r: any) => {
     const h = r.hab ? list('hab').find((x: any) => String(x.id) === String(r.hab)) : null;
     const ch = habBudgetPatch(r, h);
     if (ch) patch('bud', r.id, ch);
+    if (!h) return;
+    patch('hab', h.id, { cat: r.area || '', photo: await copyAtt(r.photo, `hab-${h.id}-photo`, h.photo), edited: new Date().toISOString() });
   };
   // a merchant's logo, from Vendors
   const venLogo = (m: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === String(m).trim().toLowerCase())?.logo;

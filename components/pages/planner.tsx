@@ -562,7 +562,10 @@ export function Habits() {
   const { S, list, patch, add, setKey } = useStore();
   const link = useSchHabLink();
   // budgets that pay for a habit (Budget › 🎯 Habit) follow its repeat and days
-  const budgetsFollow = (h: any) => list('bud').filter((b: any) => String(b.hab) === String(h.id)).forEach((b: any) => { const ch = habBudgetPatch(b, h); if (ch) patch('bud', b.id, ch); });
+  // …and take its life area and photo (each keeps its own copy of the photo)
+  const budgetsFollow = (h: any) => list('bud').filter((b: any) => String(b.hab) === String(h.id)).forEach(async (b: any) => {
+    patch('bud', b.id, { ...(habBudgetPatch(b, h) || {}), area: h.cat || '', photo: await copyAtt(h.photo, `bud-${b.id}-photo`, b.photo), edited: new Date().toISOString() });
+  });
   const nav = useContext(NavCtx);
   // ▶ starts the Time Tracker on a habit, like a Todo task's (time entries link to it as "hab:<id>")
   const timing = (h: any) => String(S[RUN_KEY]?.todoId || '') === habLink(h);
