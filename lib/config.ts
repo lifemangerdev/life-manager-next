@@ -318,9 +318,9 @@ export const C: Record<string, Collection> = {
   tt: {
     f: [
       f('date', 'Date', '📅', 'date'), f('task', 'Task', '📝', 'combo', { ph: 'What did you work on?', from: [['todo', 'text'], ['hab', 'name'], ['crs', 'title'], ['tt', 'task']] }),
-      // a Todo task, a habit as "hab:<id>" or a course as "crs:<id>" (archived and "No …" habits aren't offered; one already linked still shows its name)
-      f('todoId', 'Linked Todo task / habit', '🔗', 'ref', { ref: 'todo', rl: (r) => r.text, none: 'Not linked', opt: true,
-        refExtra: (l) => [...l('hab').filter((h: any) => !h.arch && !/^\s*no\b/i.test(String(h.name || ''))).map((h: any) => [`hab:${h.id}`, `🎯 ${h.name}`] as [string, string]), ...l('crs').map((c: any) => [`crs:${c.id}`, `🎓 ${c.title}`] as [string, string])] }),
+      // a Todo task, a habit as "hab:<id>", a course as "crs:<id>" or a schedule activity as "sch:<id>" / "schi:<id>" (archived and "No …" habits aren't offered; one already linked still shows its name)
+      f('todoId', 'Linked task / habit / course / schedule', '🔗', 'ref', { ref: 'todo', rl: (r) => r.text, none: 'Not linked', opt: true,
+        refExtra: (l) => [...l('hab').filter((h: any) => !h.arch && !/^\s*no\b/i.test(String(h.name || ''))).map((h: any) => [`hab:${h.id}`, `🎯 ${h.name}`] as [string, string]), ...l('crs').map((c: any) => [`crs:${c.id}`, `🎓 ${c.title}`] as [string, string]), ...l('sch').map((r: any) => [`sch:${r.id}`, `🗓️ ${r.title}`] as [string, string]), ...l('schi').map((r: any) => [`schi:${r.id}`, `✨ ${r.title}`] as [string, string])] }),
       f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WORK_F,
       f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true }), f('with', 'With', '👥', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts you were with' }),
       f('start', 'Start', '▶️', 'time', { now: true }), f('end', 'End', '⏹️', 'time'),

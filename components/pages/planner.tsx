@@ -9,7 +9,7 @@ import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins } from '@/lib/util';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection } from '../ui';
 import { AttImg, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
-import { fmtDur, habLink, RUN_KEY, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
+import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
 
 const PrintBtn = ({ onClick, label }: { onClick: () => void; label: string }) => (
@@ -1008,16 +1008,17 @@ const spanMins = (from?: string, to?: string) => {
 // "30 min (0.5 hr)", "90 min (1.5 hr)"
 const fmtSpan = (m: number) => (m ? `${m} min (${Math.round((m / 60) * 100) / 100} hr)` : '');
 // the Duration column on both schedule lists
-/** ▶ starts the Time Tracker on a schedule activity (on its habit, when it's also one), or ⏺ while it's running. */
+/** ▶ starts the Time Tracker on a schedule activity, linked to it (to its habit, when it's also one), or ⏺ while it's running. */
 function SchPlay({ r }: { r: any }) {
   const { S, list, add, setKey } = useStore();
   const nav = useContext(NavCtx);
   const run = S[RUN_KEY];
   const hab = list('hab').find((h: any) => h.sch != null && String(h.sch) === String(r.id));
   const task = String(r.title || '').trim() || 'Untitled', cat = r.cat || 'Other';
-  const on = run && (hab ? String(run.todoId || '') === habLink(hab) : !run.todoId && run.task === task && run.cat === cat);
+  const link = hab ? habLink(hab) : schLink(list('sch').some((x: any) => x.id === r.id) ? 'sch' : 'schi', r);
+  const on = run && String(run.todoId || '') === link;
   if (on) return <span className="mu" style={{ fontSize: 12 }} title="The timer is running on this activity">⏺ Running</span>;
-  const start = () => { if (hab) startTimerForHabit(hab, run, add, setKey); else startTimerFor(task, cat, '', run, add, setKey); nav('timer', 'x'); };
+  const start = () => { if (hab) startTimerForHabit(hab, run, add, setKey); else startTimerFor(task, cat, link, run, add, setKey); nav('timer', 'x'); };
   return <button type="button" className="ttplay" title={`Start the timer on “${task}”`} aria-label={`Start the timer on ${task}`} onClick={start}>▶</button>;
 }
 
