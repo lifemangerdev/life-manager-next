@@ -171,12 +171,12 @@ const REPS_F = f('reps', 'Reps', '🔢', 'number', { opt: true, ph: 'Per set, e.
 const MIN_DUR_F = f('minDur', 'Minimum duration', '⏳', 'number', { opt: true, ph: 'Minutes, e.g. 15', fmt: fmtMins });
 // what a task is about: people, anything in Lists, jobs, clients, businesses and documents (pick several, or type your own)
 const RELATED_F = f('rel', 'Related to', '🔗', 'chips', {
-  opt: true, ph: 'Search people, books, places, documents…',
+  opt: true, ph: 'Search people, books, places, budgets, documents…',
   from: [
     ['con', 'name', '👤 Contact'], ['bk', 'title', '📖 Book'], ['mv', 'title', '🎬 Movie'], ['mus', 'title', '🎵 Music'], ['word', 'word', '🔤 Word'],
     ['dcm', 'title', '📽️ Documentary'], ['crs', 'title', '🎓 Course'], ['video', 'title', '▶️ Video'], ['plc', 'title', '📍 Place'],
     ['sw', 'name', '💻 Software'], ['sk', 'title', '🛠️ Skill'], ['pw', 'site', '🔑 Password'], ['idea', 'title', '💡 Idea'], ['ven', 'name', '🏪 Vendor'],
-    ['wk', 'company', '💼 Job'], ['frl', 'client', '🤝 Client'], ['biz', 'name', '🏢 Business'], ['cdoc', 'title', '📄 Document'],
+    ['wk', 'company', '💼 Job'], ['frl', 'client', '🤝 Client'], ['biz', 'name', '🏢 Business'], ['cdoc', 'title', '📄 Document'], ['bud', 'name', '🎯 Budget'],
   ],
   // your ID documents by name (never their numbers)
   o: ['Aadhaar Card', 'PAN Card', 'Voter ID', 'Birth Certificate', 'Driving Licence', 'Passport', 'Marksheets'], oHint: '🗂️ ID document',
