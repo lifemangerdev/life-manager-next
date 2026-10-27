@@ -396,3 +396,6 @@ table.cloth th[scope=row],table.cloth td{vertical-align:middle}.outfit.big .outf
 .chk-pic{padding:0;border:0;background:none;cursor:pointer;display:inline-flex}.chk-pic .logo{width:26px;height:26px}
 .chk-deleg{width:auto;max-width:130px;font-size:12px;padding:4px 6px}.chk-deleg.set{border-color:var(--ac);background:var(--acs)}
 .chk-view label .logo{width:20px;height:20px;margin-right:2px}.chk-who{font-size:11px;margin-left:4px}
+.line-chk{display:block;flex-basis:100%}
+.chk-view li{display:flex;align-items:center;flex-wrap:wrap;gap:6px}.chk-tools{display:inline-flex;align-items:center;gap:4px}.chk-tools .x{font-size:13px;padding:0 2px}.chk-tools .chk-deleg{max-width:110px;font-size:11px;padding:2px 4px}
+@media(hover:hover){.chk-view li .chk-tools{opacity:0;transition:opacity .15s}.chk-view li:hover .chk-tools,.chk-view li:focus-within .chk-tools{opacity:1}}

@@ -776,8 +776,19 @@ function CheckPhoto({ p, onSet }: { p?: any; onSet: (p: any) => void }) {
   );
 }
 
-function ChecklistInput({ name, initial }: { name: string; initial: any }) {
+/** 🤝 who a checklist item is delegated to: me, a contact or a vendor ("ven:<id>"). */
+function DelegPick({ v, label, onSet }: { v?: string; label: string; onSet: (g: string | undefined) => void }) {
   const { list } = useStore();
+  return (
+    <select className={'chk-deleg' + (v ? ' set' : '')} value={v || ''} onChange={(e) => onSet(e.target.value || undefined)} title="Delegated to" aria-label={`Delegate ${label || 'item'}`}>
+      <option value="">🤝 Me</option>
+      {list('con').length ? <optgroup label="👥 Contacts">{list('con').map((c: any) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}</optgroup> : null}
+      {list('ven').length ? <optgroup label="🏪 Vendors">{list('ven').map((x: any) => <option key={x.id} value={`ven:${x.id}`}>{x.name}</option>)}</optgroup> : null}
+    </select>
+  );
+}
+
+function ChecklistInput({ name, initial }: { name: string; initial: any }) {
   const blank = (s?: boolean): CheckItem => (s ? { t: '', s: 1 } : { t: '' });
   const [items, setItems] = useState<CheckItem[]>(() => { const x = checkItems(initial); return x.length ? x : [blank()]; });
   const boxes = useRef<(HTMLInputElement | null)[]>([]);
@@ -859,11 +870,7 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
           />
           <CheckPhoto p={x.p} onSet={(p) => set(i, { p })} />
           {/* 🤝 delegated to a contact or a vendor, like a task */}
-          <select className={'chk-deleg' + (x.g ? ' set' : '')} value={x.g || ''} onChange={(e) => set(i, { g: e.target.value || undefined })} title="Delegated to" aria-label={`Delegate ${x.t || 'item'}`}>
-            <option value="">🤝 Me</option>
-            {list('con').length ? <optgroup label="👥 Contacts">{list('con').map((c: any) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}</optgroup> : null}
-            {list('ven').length ? <optgroup label="🏪 Vendors">{list('ven').map((v: any) => <option key={v.id} value={`ven:${v.id}`}>{v.name}</option>)}</optgroup> : null}
-          </select>
+          <DelegPick v={x.g} label={x.t} onSet={(g) => set(i, { g })} />
           <button type="button" className="x" title="Move up (Alt + ↑)" aria-label={`Move ${x.t || 'item'} up`} onClick={() => move(i, -1)}>↑</button>
           <button type="button" className="x" title="Move down (Alt + ↓)" aria-label={`Move ${x.t || 'item'} down`} onClick={() => move(i, 1)}>↓</button>
           <button type="button" className="x" disabled={!x.s && i === 0} title={x.s ? 'Make it a main item' : 'Make it a sub-item of the one above'} onClick={() => set(i, { s: x.s ? undefined : 1 })}>{x.s ? '⇤' : '⇥'}</button>
@@ -889,6 +896,13 @@ export function ChecklistView({ v, onSet }: { v: any; onSet?: (items: CheckItem[
       {items.map((x, i) => (
         <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '')}>
           <label><input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />{x.p ? <AttImg att={x.p} alt="" className="logo" /> : null}<span>{x.t}</span>{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
+          {/* right on the list: add / remove an item's photo and pick who it's delegated to, without opening the form */}
+          {onSet ? (
+            <span className="chk-tools">
+              <CheckPhoto p={x.p} onSet={(p) => onSet(items.map((y, j) => (j === i ? { ...y, p } : y)))} />
+              <DelegPick v={x.g} label={x.t} onSet={(g) => onSet(items.map((y, j) => (j === i ? { ...y, g } : y)))} />
+            </span>
+          ) : null}
         </li>
       ))}
     </ul>
@@ -1226,7 +1240,7 @@ export function Crud({
   /** columns left out of the table view only (still in the form, filters, list and gallery) */
   tableHide?: string[];
   lineDone?: { get: (row: any) => boolean }; // rows struck through in the List view (default: ticked rows of lists with a done box)
-  line?: (row: any) => ReactNode; // the List view's line for a row, in place of its name and details (notes still follow)
+  line?: (row: any) => ReactNode; // the List view's line for a row, in place of its name and details (its checklist and notes still follow)
   /** a 4th view of the list's own (e.g. Quotes' quote cards), next to Table / Gallery / List; `first` opens it by default */
   ownView?: { label: string; ic: string; first?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void }) => ReactNode };
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
@@ -1713,7 +1727,7 @@ export function Crud({
                 <input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />
                 {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
                 <div className="line-body">
-                  {line ? <span className="line-t">{line(r)}</span> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
+                  {line ? <><span className="line-t">{line(r)}</span>{c.f.filter((f) => f.t === 'checklist' && !hideCols?.includes(f.n) && checkItems(r[f.n]).length).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
                   {c.f
                     .filter((f) => f !== titleF && f.t !== 'file' && f.n !== 'notes' && !f.noShow && !hideCols?.includes(f.n) && !(f.t === 'checkbox' && !fieldVal(f, r)) && fieldVal(f, r) !== undefined && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
                     .map((f) => (
