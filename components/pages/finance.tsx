@@ -378,7 +378,7 @@ export function Expenses() {
             // keep the vendor list in step with merchants used on expenses
             const m = String(r.merch || '').trim();
             if (m && !list('ven').some((v: any) => String(v.name).trim().toLowerCase() === m.toLowerCase()))
-              add('ven', { id: Date.now() + 1, name: m, logo: null, vcat: r.cat, chan: '', web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
+              add('ven', { id: Date.now() + 1, name: m, logo: null, vcat: r.cat, web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
           }}
           prepEdit={(r) => {
             const row = r.bud === undefined ? { ...r, bud: String(budgetOf(r, list('bud'))?.id ?? '') } : r;

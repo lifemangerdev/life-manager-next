@@ -349,7 +349,7 @@ export function Contacts() {
   const [toVendor, setToVendor] = useState<any>(null);
   const moveToVendor = (c: any) => {
     const phone = c.phone ? `${c.cc && !String(c.phone).startsWith('+') ? c.cc + ' ' : ''}${c.phone}` : '';
-    add('ven', { id: Date.now(), name: c.name, phone, chan: 'Offline', notes: [c.notes, c.email ? `Email: ${c.email}` : ''].filter(Boolean).join('\n'), created: new Date().toISOString() });
+    add('ven', { id: Date.now(), name: c.name, phone, notes: [c.notes, c.email ? `Email: ${c.email}` : ''].filter(Boolean).join('\n'), created: new Date().toISOString() });
     del('con', c.id);
     setToVendor(null);
   };

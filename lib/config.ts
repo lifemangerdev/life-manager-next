@@ -425,7 +425,6 @@ export const C: Record<string, Collection> = {
   ven: {
     f: [
       f('name', 'Vendor / Brand', '🏪'), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), f('vcat', 'Category', '🏷️', 'select', FIN_CAT_SEL),
-      f('chan', 'Online / Offline', '🌐', 'select', { o: ['Offline', 'Online', 'Both'] }),
       f('web', 'Website', '🔗', 'url', { opt: true }), f('phone', 'Contact', '📞', 'text', { opt: true }),
       f('addr', 'Address', '📍', 'text', { opt: true, ph: 'Search an address or place', maps: true }), f('notes', 'Notes', '🗒️'),
     ],

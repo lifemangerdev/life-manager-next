@@ -650,11 +650,11 @@ export function Software() {
   const logins = (s: any) => list('pw').filter((p: any) => String(p.sw) === String(s.id));
   // the software's stock status is shared with its linked budgets
   const syncStock = (s: any) => subs(s).filter((b: any) => !!b.stock !== !!s.stock).forEach((b: any) => patch('bud', b.id, { stock: !!s.stock }));
-  // a brand typed on software that isn't in Vendors yet is added there (online, with the software's web link)
+  // a brand typed on software that isn't in Vendors yet is added there (with the software's web link)
   const addVendor = (s: any) => {
     const v = String(s.vendor || '').trim();
     if (!v || list('ven').some((x: any) => String(x.name || '').trim().toLowerCase() === v.toLowerCase())) return;
-    add('ven', { id: Date.now() + 1, name: v, logo: null, vcat: '', chan: 'Online', web: s.wurl || '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
+    add('ven', { id: Date.now() + 1, name: v, logo: null, vcat: '', web: s.wurl || '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
   };
   return (
     <Tabbed
