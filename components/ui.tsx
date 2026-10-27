@@ -1,6 +1,6 @@
 'use client';
 import { ReactNode, useEffect, useState } from 'react';
-import { iconOnly, withIcon } from '@/lib/chartIcons';
+import { withIcon } from '@/lib/chartIcons';
 
 /**
  * Ctrl/⌘+V a copied photo into the photo picker you're working in: the file box in the focused form, pop-up or section
@@ -286,8 +286,6 @@ export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string
   const colorOf = (k: string, i: number) => (k === 'Other' && i === e.length - 1 && e.length === 8 ? OTHER_COLOR : PIE_COLORS[i]);
   const tot = e.reduce((a, x) => a + x[1], 0);
   let a = -Math.PI / 2;
-  // each slice big enough to hold one shows its label's icon
-  const marks: ReactNode[] = [];
   const slices = e.map(([k, v], i) => {
     const frac = v / tot;
     const b = a + frac * 2 * Math.PI;
@@ -304,10 +302,6 @@ export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string
         </path>
       );
     }
-    if (frac >= 0.08) {
-      const mid = frac >= 0.9999 ? -Math.PI / 2 : (a + b) / 2, r = frac >= 0.9999 ? 0 : 58;
-      marks.push(<text key={'ic' + k} x={(100 + r * Math.cos(mid)).toFixed(1)} y={(100 + r * Math.sin(mid)).toFixed(1)} textAnchor="middle" dominantBaseline="central" fontSize={frac > 0.25 ? 26 : 19} aria-hidden="true" style={{ pointerEvents: 'none' }}>{iconOnly(k, title)}</text>);
-    }
     a = b;
     return node;
   });
@@ -315,12 +309,13 @@ export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string
     <Card title={title}>
       {tot ? (
         <div className="pw">
-          <svg viewBox="0 0 200 200" width="170" height="170">{slices}{marks}</svg>
+          <svg viewBox="0 0 200 200" width="170" height="170">{slices}</svg>
           <div className="lg">
             {e.map(([k, v], i) => (
               <div key={k}>
                 <i style={{ background: colorOf(k, i) }} />
-                {withIcon(k, title)} <b>{fmt(v)}</b> <span className="mu">({Math.round((v / tot) * 100)}%)</span>
+                {/* pie charts go without icons: just the label */}
+                {k} <b>{fmt(v)}</b> <span className="mu">({Math.round((v / tot) * 100)}%)</span>
               </div>
             ))}
           </div>
