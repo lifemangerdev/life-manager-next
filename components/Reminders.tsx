@@ -28,35 +28,73 @@ const audio = () => {
   return ctx;
 };
 
-/**
- * The alarm: a 1.2 s clip of two rising "pop" blips, looped by the audio engine itself (not a timer),
- * so it keeps sounding at full volume — even in a background tab — until stopRing().
- */
-let ring: AudioBufferSourceNode | null = null;
-function startRing() {
-  const a = audio();
-  if (!a || ring) return;
-  const sr = a.sampleRate, buf = a.createBuffer(1, Math.round(sr * 1.2), sr), d = buf.getChannelData(0);
-  [0, 0.18].forEach((start) => {
-    let phase = 0;
-    for (let i = 0; i < sr * 0.14; i++) {
-      const t = i / sr;
-      const f = 520 * Math.pow(1100 / 520, Math.min(1, t / 0.08)); // rising pitch
-      phase += (2 * Math.PI * f) / sr;
-      const env = t < 0.01 ? t / 0.01 : Math.exp(-(t - 0.01) * 30); // quick attack, fast decay
-      d[Math.round((start + t) * sr)] += 0.4 * env * Math.sin(phase);
+/* ---------- Alarm sounds (Settings › Reminders): made by the browser, no files ---------- */
+
+type Tone = { at: number; dur: number; f: number | ((t: number) => number); wave?: 'sine' | 'square' | 'saw' | 'tri'; amp?: number; decay?: number };
+/** One looping clip of `len` seconds built from tones (each: start, length, pitch, wave, loudness, how fast it fades). */
+const clip = (a: AudioContext, len: number, tones: Tone[]) => {
+  const sr = a.sampleRate, buf = a.createBuffer(1, Math.round(sr * len), sr), d = buf.getChannelData(0);
+  tones.forEach(({ at, dur, f, wave = 'sine', amp = 0.5, decay = 0 }) => {
+    let ph = 0;
+    for (let i = 0; i < sr * dur; i++) {
+      const t = i / sr, idx = Math.round((at + t) * sr);
+      if (idx >= d.length) break;
+      ph += (2 * Math.PI * (typeof f === 'function' ? f(t) : f)) / sr;
+      const x = ph % (2 * Math.PI) / (2 * Math.PI);
+      const v = wave === 'square' ? (x < 0.5 ? 1 : -1) : wave === 'saw' ? 2 * x - 1 : wave === 'tri' ? 1 - 4 * Math.abs(x - 0.5) : Math.sin(ph);
+      const env = Math.min(1, t / 0.008, (dur - t) / 0.01) * (decay ? Math.exp(-t * decay) : 1);
+      d[idx] += amp * env * v;
     }
   });
+  for (let i = 0; i < d.length; i++) d[i] = Math.max(-1, Math.min(1, d[i]));
+  return buf;
+};
+const beeps = (n: number, gap: number, dur: number, f: number, wave: Tone['wave'], amp: number) => Array.from({ length: n }, (_, i) => ({ at: i * gap, dur, f, wave, amp }));
+
+/** The alarm sounds: loud ones to wake you from deep sleep, and calm ones. */
+export const SOUNDS: { id: string; label: string; loud: boolean; make: (a: AudioContext) => AudioBuffer }[] = [
+  // loud: harsh, high and fast — square / saw waves at full strength
+  { id: 'siren', label: '🚨 Siren (very loud)', loud: true, make: (a) => clip(a, 1.6, [{ at: 0, dur: 1.6, f: (t) => 650 + 650 * (0.5 - 0.5 * Math.cos((t / 1.6) * 2 * Math.PI)), wave: 'saw', amp: 0.95 }]) },
+  { id: 'buzzer', label: '📢 Buzzer (very loud)', loud: true, make: (a) => clip(a, 1, [{ at: 0, dur: 0.42, f: 440, wave: 'square', amp: 0.9 }, { at: 0, dur: 0.42, f: 466, wave: 'square', amp: 0.5 }, { at: 0.5, dur: 0.42, f: 440, wave: 'square', amp: 0.9 }, { at: 0.5, dur: 0.42, f: 466, wave: 'square', amp: 0.5 }]) },
+  { id: 'beeps', label: '⏰ Rapid beeps (loud)', loud: true, make: (a) => clip(a, 1.2, beeps(4, 0.12, 0.08, 2600, 'square', 0.9)) },
+  { id: 'klaxon', label: '🔔 Fire bell (loud)', loud: true, make: (a) => clip(a, 0.5, Array.from({ length: 10 }, (_, i) => ({ at: i * 0.05, dur: 0.045, f: 1800 + (i % 2) * 400, wave: 'square' as const, amp: 0.85 }))) },
+  // calm: soft sine tones that fade
+  { id: 'pop', label: '🫧 Pop (default)', loud: false, make: (a) => clip(a, 1.2, [0, 0.18].map((at) => ({ at, dur: 0.14, f: (t: number) => 520 * Math.pow(1100 / 520, Math.min(1, t / 0.08)), amp: 0.4, decay: 30 }))) },
+  { id: 'chime', label: '🎐 Chime (calm)', loud: false, make: (a) => clip(a, 2.4, [{ at: 0, dur: 1.6, f: 1046.5, amp: 0.35, decay: 2.5 }, { at: 0.35, dur: 1.6, f: 1318.5, amp: 0.3, decay: 2.5 }, { at: 0.7, dur: 1.6, f: 1568, amp: 0.28, decay: 2.5 }]) },
+  { id: 'marimba', label: '🪵 Marimba (calm)', loud: false, make: (a) => clip(a, 1.8, [523.25, 659.25, 783.99, 659.25].map((f, i) => ({ at: i * 0.22, dur: 0.5, f, wave: 'tri' as const, amp: 0.4, decay: 9 }))) },
+  { id: 'soft', label: '🌙 Soft pulse (calm)', loud: false, make: (a) => clip(a, 2.4, [{ at: 0, dur: 1.2, f: 392, amp: 0.25, decay: 1.6 }, { at: 0, dur: 1.2, f: 588, amp: 0.12, decay: 1.6 }]) },
+];
+const soundOf = (id?: string) => SOUNDS.find((x) => x.id === id) || SOUNDS.find((x) => x.id === 'pop')!;
+
+/**
+ * The alarm: the chosen sound, looped by the audio engine itself (not a timer), so it keeps sounding — even in a
+ * background tab — until stopRing(). `vol` 0–100.
+ */
+let ring: AudioBufferSourceNode | null = null;
+function startRing(id?: string, vol = 100) {
+  const a = audio();
+  if (!a || ring) return;
+  const g = a.createGain();
+  g.gain.value = Math.max(0, Math.min(1, vol / 100));
   ring = a.createBufferSource();
-  ring.buffer = buf;
+  ring.buffer = soundOf(id).make(a);
   ring.loop = true;
-  ring.connect(a.destination);
+  ring.connect(g).connect(a.destination);
   ring.start();
   a.resume().catch(() => {});
 }
 function stopRing() {
   try { ring?.stop(); } catch {}
   ring = null;
+}
+
+/** ▶ Preview a sound for a few seconds (Settings). */
+let previewTimer: ReturnType<typeof setTimeout> | undefined;
+export function previewSound(id: string, vol = 100) {
+  stopRing(); clearTimeout(previewTimer);
+  audio()?.resume().catch(() => {});
+  startRing(id, vol);
+  previewTimer = setTimeout(stopRing, 3500);
 }
 
 /* ---------- Already-reminded keys (per day, so a reload doesn't repeat a reminder) ---------- */
@@ -84,6 +122,7 @@ export function Reminders() {
   const [pops, setPops] = useState<Pop[]>([]);
   const listRef = useRef(list);
   listRef.current = list;
+  const prof = S.prof || {};
   const on = (S.prof || {}).reminders !== 'off';
   const rawLead = (S.prof || {}).remLead;
   const lead = rawLead === undefined || rawLead === '' || Number.isNaN(+rawLead) ? LEAD : Math.max(0, Math.min(120, Math.round(+rawLead)));
@@ -164,7 +203,7 @@ export function Reminders() {
   const ringing = pops.length > 0;
   useEffect(() => {
     if (!ringing) return;
-    startRing();
+    startRing(prof.alarmSound, prof.alarmVol ?? 100);
     return stopRing;
   }, [ringing]);
 

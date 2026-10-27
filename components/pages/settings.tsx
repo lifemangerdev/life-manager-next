@@ -10,6 +10,7 @@ import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
 import { applyBackup, BAK_FREQS, BAK_KEEP, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, takeBackup } from '@/lib/backup';
 import { WeatherLocation } from '../Weather';
+import { previewSound, SOUNDS } from '../Reminders';
 import { APP_LANGS } from '@/lib/i18n';
 
 const TIME_ZONES = (() => {
@@ -591,6 +592,25 @@ export function Settings() {
             onBlur={(e) => { const v = Math.max(0, Math.min(120, Math.round(+e.target.value || 0))); if (v !== (p.remLead ?? 2)) { setKey('prof', { ...p, remLead: v }); setNote('Reminder time saved ✓'); } }} />
           minutes before it starts
         </label>
+        {/* 🔊 the alarm's sound and loudness (reminders and the timer's time's-up) */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
+          🔊 Sound
+          <select value={p.alarmSound || 'pop'} style={{ width: 'auto' }} onChange={(e) => { setKey('prof', { ...p, alarmSound: e.target.value }); previewSound(e.target.value, p.alarmVol ?? 100); }}>
+            <optgroup label="Loud — to wake you from deep sleep">{SOUNDS.filter((x) => x.loud).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
+            <optgroup label="Calm">{SOUNDS.filter((x) => !x.loud).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
+          </select>
+          <button type="button" className="fclear" onClick={() => previewSound(p.alarmSound || 'pop', p.alarmVol ?? 100)}>▶ Preview</button>
+        </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
+          🔉 Volume
+          <input type="range" min="10" max="100" step="5" style={{ width: 180 }} defaultValue={p.alarmVol ?? 100} key={'v' + (p.alarmVol ?? 100)}
+            onChange={(e) => previewSound(p.alarmSound || 'pop', +e.target.value)}
+            onMouseUp={(e) => setKey('prof', { ...p, alarmVol: +(e.target as HTMLInputElement).value })}
+            onTouchEnd={(e) => setKey('prof', { ...p, alarmVol: +(e.target as HTMLInputElement).value })}
+            onKeyUp={(e) => setKey('prof', { ...p, alarmVol: +(e.target as HTMLInputElement).value })} />
+          <span className="mu">{p.alarmVol ?? 100}%</span>
+        </label>
+        <p className="mu" style={{ fontSize: 12, margin: 0 }}>Turn your device’s volume up too — the app can’t raise it past that. The loud sounds are meant to wake you; keep this tab or the app open (and the device awake).</p>
         {typeof window !== 'undefined' && 'Notification' in window && Notification.permission === 'default' ? (
           <button type="button" className="fclear" onClick={() => Notification.requestPermission().then(() => setNote('Notification setting updated ✓'))}>🔔 Also show system notifications</button>
         ) : null}
