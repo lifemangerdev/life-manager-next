@@ -3,11 +3,11 @@ import { ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { C, PLATS, WATCH } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { cm, fmtDateTime, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
-import { Card, Empty, InfoTip, Popup, Stat, Stats, Tabbed } from '../ui';
+import { Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { addInList, AttImg, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
-import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
+import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
 import { budgetOf } from './finance';
 import { regionOfPlace } from '@/lib/geo';
 import { Ledger } from './people';
@@ -860,8 +860,47 @@ export function LifeAreas() {
   const pair = (all: number, mon: number, f: (n: number) => string) => (all ? <span><b>{f(mon)}</b> <span className="mu">this month · {f(all)} in all</span></span> : <span className="mu">—</span>);
   const totalMins = (rs: any[]) => rs.reduce((a: number, r: any) => a + minsOf(r), 0);
   const totalAmt = (rs: any[]) => rs.reduce((a: number, r: any) => a + (+r.amt || 0), 0);
-  return (
+  // 📊 Analytics: time and money across life areas, this month or in all
+  const [per, setPer] = useState<'month' | 'all'>('month');
+  const [mode, setMode] = useChartMode('lifeareas');
+  const areas = prodCatNames(list(PROD_CATS_KEY)).map((n) => list(PROD_CATS_KEY).find((c: any) => c.name === n)).filter(Boolean);
+  const inPer = (rs: any[]) => (per === 'month' ? rs.filter((r: any) => String(r.date || '').startsWith(month)) : rs);
+  const timeBy: Record<string, number> = {}, moneyBy: Record<string, number> = {};
+  areas.forEach((c: any) => {
+    const m = totalMins(inPer(timeIn(c))), a = totalAmt(inPer(spentIn(c)));
+    if (m) timeBy[c.name] = Math.round(m / 6) / 10; // hours, 1 decimal
+    if (a) moneyBy[c.name] = a;
+  });
+  const sum = (o: Record<string, number>) => Object.values(o).reduce((a, b) => a + b, 0);
+  const top = (o: Record<string, number>) => Object.entries(o).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
+  const analytics = (
     <>
+      <div className="an-bar" style={{ justifyContent: 'space-between', marginBottom: 12, display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <div className="vtog" role="group" aria-label="Period">
+          <button type="button" className={per === 'month' ? 'on' : ''} aria-pressed={per === 'month'} onClick={() => setPer('month')}>📅 This month</button>
+          <button type="button" className={per === 'all' ? 'on' : ''} aria-pressed={per === 'all'} onClick={() => setPer('all')}>🗂️ All time</button>
+        </div>
+        <ChartModeToggle mode={mode} setMode={setMode} />
+      </div>
+      <Stats>
+        <Stat l="⏱️ Time invested" v={fmtDur(sum(timeBy) * 60)} s={per === 'month' ? 'this month' : 'in all'} />
+        <Stat l="💰 Money spent" v={money(sum(moneyBy))} s={per === 'month' ? 'this month' : 'in all'} />
+        <Stat l="🏆 Most time" v={top(timeBy)} />
+        <Stat l="💸 Most money" v={top(moneyBy)} />
+      </Stats>
+      <div className="ph">
+        <Pie title="⏱️ Time invested (hours)" mode={mode} data={timeBy} fmt={(v) => fmtDur(v * 60)} />
+        <Pie title="💰 Money spent" mode={mode} data={moneyBy} fmt={money} />
+      </div>
+      <p className="mu" style={{ fontSize: 12 }}>Time: Time Tracker entries filed under each life area. Money: expenses in its linked finance category, or linked to a budget with it as Life area.</p>
+    </>
+  );
+  return (
+    <Tabbed
+      label="Life Areas"
+      analytics={analytics}
+      main={
+        <>
       <Hint>
         Used by Todo, Habits, Schedule, Time Tracker, Quotes and budgets’ Life area. Add your own; renaming one also updates everything already
         filed under it. One that’s also a finance category (e.g. Work) stays the same in both. Drag ⠿ to reorder — dropdowns everywhere follow it.
@@ -883,7 +922,9 @@ export function LifeAreas() {
           syncTwin(t.list, t.setKey, 'prod', before, after, S.ttRun);
         }}
       />
-    </>
+        </>
+      }
+    />
   );
 }
 
