@@ -66,6 +66,7 @@ export function Todo() {
     const running = String(S[RUN_KEY]?.todoId || '') === String(task.id);
     return (
       <>
+        {task.photo ? <AttImg att={task.photo} alt={task.text || ''} className="cph fit" /> : null}
         <h4>{task.text || 'Untitled task'}</h4>
         <div className="mu" style={{ fontSize: 13 }}>
           {[task.cat, task.due ? `Due ${fmtDate(task.due)}` : '', +task.dur ? `⏱️ ${fmtMins(task.dur)}` : '', task.status || 'Not started'].filter(Boolean).join(' · ')}
@@ -99,6 +100,7 @@ export function Todo() {
           <Crud
             k="todo"
             reorderable
+            photoInTitle
             fieldTotals={{ dur: (rows) => fmtMins(rows.reduce((a: number, r: any) => a + (+r.dur || 0), 0)) }}
             empty="All clear!"
             editable
@@ -133,6 +135,7 @@ export function Todo() {
               <Crud
             k="todo"
             reorderable
+            photoInTitle
             fieldTotals={{ dur: (rows) => fmtMins(rows.reduce((a: number, r: any) => a + (+r.dur || 0), 0)) }}
             empty="No completed tasks yet."
             editable
@@ -744,6 +747,7 @@ export function Habits() {
           <Crud
             k="hab"
             editable
+            photoInTitle
             reorderable
             confirmDelete="habit"
             defaults={{ rec: 'Daily' }}
