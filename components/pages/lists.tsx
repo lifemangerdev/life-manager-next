@@ -34,7 +34,7 @@ export function useNotMet() {
   };
 }
 
-function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle }: { k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean }) {
+function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView }: { k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -74,10 +74,11 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
         parentField={parentField}
         childLabel={childLabel}
         photoInTitle={photoInTitle}
+        ownView={ownView}
       />
     </>
   ) : (
-    <Crud k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} parentField={parentField} childLabel={childLabel} photoInTitle={photoInTitle} />
+    <Crud k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} parentField={parentField} childLabel={childLabel} photoInTitle={photoInTitle} ownView={ownView} />
   );
   return (
     <Tabbed
@@ -273,6 +274,37 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
   );
 }
 
+/** 🌳 Words as a tree: main words, each with its sub-words (and theirs) indented under it; a word whose parent isn't listed sits at the top. */
+function WordTree({ rows, act, onOpen }: { rows: any[]; act: { edit: (r: any) => void; add: (d?: Record<string, string>) => void }; onOpen: (r: any) => void }) {
+  const ids = new Set(rows.map((r) => String(r.id)));
+  const kids = (id: any) => rows.filter((r) => String(r.parent ?? '') === String(id)).sort((a, b) => String(a.word).localeCompare(String(b.word)));
+  const tops = rows.filter((r) => !r.parent || !ids.has(String(r.parent))).sort((a, b) => String(a.word).localeCompare(String(b.word)));
+  const node = (r: any, seen: Set<string>): ReactNode => {
+    if (seen.has(String(r.id))) return null; // a loop (A under B under A) stops here
+    const next = new Set(seen).add(String(r.id));
+    const sub = kids(r.id);
+    const tr = [r.sa, r.hi].filter(Boolean).join(', ');
+    return (
+      <li key={r.id}>
+        <div className="wt-row">
+          {r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="wt-ic" aria-hidden="true">🔤</span>}
+          <b>{r.word}</b>{tr ? <span className="mu"> ({tr})</span> : null}
+          {r.status ? <span className="tag">{r.status}</span> : null}
+          {sub.length ? <span className="mu wt-n">{sub.length} sub-word{sub.length === 1 ? '' : 's'}</span> : null}
+          <span className="ract">
+            <button type="button" className="x" title="Add a sub-word under this" onClick={() => act.add({ parent: String(r.id) })}>↳＋</button>
+            <button type="button" className="x" title="Details sheet" onClick={() => onOpen(r)}>📄</button>
+            <button type="button" className="x" title="Edit" onClick={() => act.edit(r)}>✏️</button>
+          </span>
+        </div>
+        {r.meaning ? <div className="mu wt-m">{String(r.meaning).split('\n')[0]}</div> : null}
+        {sub.length ? <ul>{sub.map((x) => node(x, next))}</ul> : null}
+      </li>
+    );
+  };
+  return <div className="card wtree"><ul>{tops.map((r) => node(r, new Set()))}</ul></div>;
+}
+
 /** Words: the list (each word has a 📄 Details sheet), and a Template tab for the sheet new words start from. */
 export function Words() {
   const [tab, setTab] = useState<'w' | 'tpl'>('w');
@@ -311,9 +343,8 @@ export function Words() {
           freeze
           allFirst
           photoInTitle
-          // a word can sit under a broader one (Capitalism under Economics)
-          parentField="parent"
-          childLabel="sub-word"
+          // 🌳 Hierarchy: each word with the narrower ones under it (Capitalism under Economics); the other views stay a flat list
+          ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <WordTree rows={rows} act={act} onOpen={setOpen} /> }}
           titleSuffix={(r) => (trOf(r).length ? <span className="mu" style={{ fontWeight: 400 }}> ({trOf(r).join(', ')})</span> : null)}
         />
       )}

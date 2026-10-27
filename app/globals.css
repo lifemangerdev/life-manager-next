@@ -425,3 +425,8 @@ body{overflow-x:clip}
 .modal-bg.full .wsheet-kv{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 @media(max-width:720px){.modal-bg.full .wsheet-body.has-idx{display:block}.modal-bg.full .wsheet-body.has-idx .wsheet-idx{position:static;margin-bottom:10px}}
 .wsheet-cover{display:block;width:100%;max-height:220px;object-fit:cover;border-radius:10px;margin:0 0 10px}
+/* Words › 🌳 Hierarchy */
+.wtree ul{list-style:none;margin:0;padding:0}.wtree ul ul{margin-left:14px;padding-left:16px;border-left:2px solid var(--bd)}
+.wtree li{margin:2px 0}.wt-row{display:flex;align-items:center;gap:8px;padding:6px 4px;border-radius:8px}.wt-row:hover{background:var(--acs)}
+.wt-row .logo{width:26px;height:26px}.wt-ic{width:26px;text-align:center}.wt-row .ract{margin-left:auto;display:inline-flex;gap:2px}.wt-n{font-size:12px}
+.wt-m{font-size:12.5px;margin:-2px 0 4px 38px}

@@ -1352,7 +1352,7 @@ export function Crud({
   /** shown right after a row's name (List, Table, Gallery), e.g. a word's Sanskrit and Hindi */
   titleSuffix?: (row: any) => ReactNode;
   doneTick?: { get: (row: any) => boolean; set: (row: any, done: boolean) => void };
-  ownView?: { label: string; ic: string; first?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void }) => ReactNode };
+  ownView?: { label: string; ic: string; first?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void; add: (defaults?: Record<string, string>) => void }) => ReactNode };
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
 }) {
   const { add, del, patch, list } = useStore();
@@ -1841,7 +1841,7 @@ export function Crud({
         </div>
       ) : null}
       {view === 'own' && ownView && rows.length ? (
-        ownView.render(rows, { edit: startEdit, remove: (r) => setPendingDel(r) })
+        ownView.render(rows, { edit: startEdit, remove: (r) => setPendingDel(r), add: (d) => { setErr(''); setAddDefs(d || null); setAdding(true); } })
       ) : view === 'list' && rows.length ? (
         // one line per row: the name (struck through when done), then the other filled-in fields in small type
         <div className="card lines">
