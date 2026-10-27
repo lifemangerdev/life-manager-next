@@ -1130,6 +1130,7 @@ export function Crud({
   fieldTotals,
   lineDone,
   line,
+  ownView,
   exportable,
   nowLine,
   reorderable,
@@ -1191,6 +1192,8 @@ export function Crud({
   tableHide?: string[];
   lineDone?: { get: (row: any) => boolean }; // rows struck through in the List view (default: ticked rows of lists with a done box)
   line?: (row: any) => ReactNode; // the List view's line for a row, in place of its name and details (notes still follow)
+  /** a 4th view of the list's own (e.g. Quotes' quote cards), next to Table / Gallery / List; `first` opens it by default */
+  ownView?: { label: string; ic: string; first?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void }) => ReactNode };
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
 }) {
   const { add, del, patch, list } = useStore();
@@ -1287,11 +1290,11 @@ export function Crud({
   const base = list(k).filter(filter || (() => true));
   // table or gallery, remembered per list in this browser; lists with their own cards start as a gallery
   const viewKey = `lifemgr-view-${k}`;
-  const [view, setViewState] = useState<'table' | 'gallery' | 'list'>(LIST_FIRST.includes(k) ? 'list' : card || GALLERY_FIRST.includes(k) ? 'gallery' : 'table');
+  const [view, setViewState] = useState<'table' | 'gallery' | 'list' | 'own'>(ownView?.first ? 'own' : LIST_FIRST.includes(k) ? 'list' : card || GALLERY_FIRST.includes(k) ? 'gallery' : 'table');
   useEffect(() => {
-    try { const v = localStorage.getItem(viewKey); if (v === 'table' || v === 'gallery' || v === 'list') setViewState(v); } catch {}
+    try { const v = localStorage.getItem(viewKey); if (v === 'table' || v === 'gallery' || v === 'list' || (v === 'own' && ownView)) setViewState(v); } catch {}
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const setView = (v: 'table' | 'gallery' | 'list') => {
+  const setView = (v: 'table' | 'gallery' | 'list' | 'own') => {
     setViewState(v);
     try { localStorage.setItem(viewKey, v); } catch {}
   };
@@ -1648,6 +1651,7 @@ export function Crud({
             <button type="button" className={view === 'table' ? 'on' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}>☰ {t('Table')}</button>
             <button type="button" className={view === 'gallery' ? 'on' : ''} aria-pressed={view === 'gallery'} onClick={() => setView('gallery')}>▦ {t('Gallery')}</button>
             <button type="button" className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} onClick={() => setView('list')}>¶ {t('List')}</button>
+            {ownView ? <button type="button" className={view === 'own' ? 'on' : ''} aria-pressed={view === 'own'} onClick={() => setView('own')}>{ownView.ic} {ownView.label}</button> : null}
           </div>
           </div>
         ) : null}
@@ -1660,7 +1664,9 @@ export function Crud({
           {c.f.filter((f) => fieldTotals[f.n]).map((f) => <b key={f.n} className="ftotal">Total {f.l.toLowerCase()}: {fieldTotals[f.n](rows)}</b>)}
         </div>
       ) : null}
-      {view === 'list' && rows.length ? (
+      {view === 'own' && ownView && rows.length ? (
+        ownView.render(rows, { edit: startEdit, remove: (r) => setPendingDel(r) })
+      ) : view === 'list' && rows.length ? (
         // one line per row: the name (struck through when done), then the other filled-in fields in small type
         <div className="card lines">
           {withNow(rows.map((r: any) => {

@@ -645,7 +645,34 @@ export function Places() {
 /** Lists › Quotes: quotes you like; a new name under "Said by" is added to Not Met people. */
 export function Quotes() {
   const toPerson = useNotMet()('Author', 'author');
-  return <Crud k="qt" empty="No quotes yet — add one that stayed with you." editable confirmDelete="quote" onAdded={toPerson} onEdited={(_, r) => toPerson(r)} />;
+  // ❝ the Quote view: each quote set in large type between curly quotes, signed "~ name"
+  const quoteView = {
+    label: 'Quote', ic: '❝', first: true,
+    render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void }) => (
+      <div className="qv-grid">
+        {rows.map((q: any) => (
+          <figure key={q.id} className="qv">
+            <span className="qv-mark" aria-hidden="true">“</span>
+            <blockquote>{q.quote || '—'}</blockquote>
+            <span className="qv-mark qv-end" aria-hidden="true">”</span>
+            <figcaption>
+              {q.author ? <span className="qv-by">~ {q.author}</span> : null}
+              {q.src ? <cite>{q.src}</cite> : null}
+            </figcaption>
+            <div className="qv-foot">
+              {q.fav ? <span title="Favourite">⭐</span> : null}
+              {q.theme ? <span className="tag">{q.theme}</span> : null}
+              <span className="ract">
+                <button type="button" className="x" title="Edit" onClick={() => act.edit(q)}>✏️</button>
+                <button type="button" className="x" title="Delete" onClick={() => act.remove(q)}>✕</button>
+              </span>
+            </div>
+          </figure>
+        ))}
+      </div>
+    ),
+  };
+  return <Crud k="qt" empty="No quotes yet — add one that stayed with you." editable confirmDelete="quote" ownView={quoteView} onAdded={toPerson} onEdited={(_, r) => toPerson(r)} />;
 }
 
 /** Lists › Bags: storage bags, where each is kept and what's inside (search finds a bag by an item in it). */
