@@ -73,6 +73,9 @@ export const TODO_STATUS = ['Not started', 'In progress', 'Completed'];
 /** A task still to do. Tasks saved before Todo had a status only have `done`. */
 export const todoOpen = (r: any) => (r.status ? r.status !== 'Completed' : !r.done);
 
+// personal (blank) or one of your businesses (Work › Business), for keeping a business's expenses and contacts apart
+export const BIZ_F = f('biz', 'For business', '🏢', 'ref', { ref: 'biz', rl: (r) => r.name, none: '— Personal', opt: true, noCol: true });
+
 /** My part of a group expense (equal split: total ÷ (people + me); else the set amount); the whole amount when personal. */
 export const myShare = (e: any) => {
   const amt = +e.amt || 0;
@@ -238,6 +241,8 @@ export const C: Record<string, Collection> = {
       f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure' }), f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name']], sl: (r) => r.cat, ph: 'Search budgets or type a name' }),
       f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
+      // a business's (Work › Business, e.g. Owala's Kitchen) rather than personal: it shows in that business's tab, not the personal list
+      BIZ_F,
       // shared with others: who it's split with, how, and who paid (the total stays the whole bill; My share is worked out)
       f('share', 'Personal or group expense?', '👥', 'select', { o: ['Personal', 'Group'], filter: true }),
       f('with', 'Split with', '🧑‍🤝‍🧑', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts or type a name', showWhen: ['share', ['Group']] }),
@@ -393,7 +398,7 @@ export const C: Record<string, Collection> = {
   /* ---------- Relationships ---------- */
   con: {
     f: [
-      f('name', 'Name', '👤'),
+      f('name', 'Name', '👤'), BIZ_F,
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true }),
       f('gender', 'Gender', '⚧️', 'select', { o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
@@ -541,7 +546,7 @@ export const C: Record<string, Collection> = {
 // Not Met people (Relationships › Not Met) take the same details as contacts — except relation and the meeting dates —
 // plus the roles they're known as and what they're known for
 C.nm = {
-  f: C.con.f.filter((x) => !['rel', 'met', 'last'].includes(x.n)).flatMap((x) =>
+  f: C.con.f.filter((x) => !['rel', 'met', 'last', 'biz'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'
       ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true }),
           f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title']], ph: 'Search your books, movies, songs… or type a title' })]

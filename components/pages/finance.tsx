@@ -1,6 +1,6 @@
 'use client';
 import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, syncTwin, topCat } from '@/lib/categories';
-import { useEffect, useState } from 'react';
+import { ReactNode, useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { groupOwed, MONTH_NAMES, myShare } from '@/lib/config';
 import { habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
@@ -354,74 +354,80 @@ export function Expenses() {
   const { list, add } = useStore();
   const [linked, setLinked] = useState<any>(null);
   const budgetNamed = (n: string) => list('bud').find((b: any) => String(b.name || '').trim().toLowerCase() === n.trim().toLowerCase() && n.trim());
+  // personal expenses, or (biz) one business's (Work › Business): each in its own tab, so the two stay apart
+  const bizName = (id: any) => list('biz').find((b: any) => String(b.id) === String(id))?.name || 'the business';
+  const expList = (biz?: string) => (
+    <Crud
+      key={biz || 'personal'}
+      k="exp"
+      empty={biz ? `No expenses for ${bizName(biz)} yet.` : 'No expenses yet.'}
+      filter={(r) => String(r.biz || '') === String(biz || '')}
+      exportable="Expenses"
+      hideSorts={['za']}
+      extra={[
+        { l: 'Planned?', ic: '🎯', cell: (r) => { const b = budgetOf(r, list('bud')); return b ? <span className="tag">🎯 {b.name || b.cat}</span> : <span className="tag" style={{ color: 'var(--am)' }}>⚠️ Unplanned</span>; } },
+        // a group expense: my share of it, and who owes whom
+        { l: 'Group split', ic: '👥', after: 'share', cell: (r) => {
+          if (r.share !== 'Group') return null;
+          const owed = groupOwed(r), n = [].concat(r.with || []).length + 1;
+          return <span>My share <b>{money(myShare(r))}</b>{r.split !== 'My share is a set amount' ? <span className="mu"> (÷{n})</span> : null}{owed ? <span style={{ color: owed > 0 ? 'var(--ac)' : 'var(--rd)' }}> · {owed > 0 ? `they owe me ${money(owed)}` : `I owe ${money(-owed)}`}</span> : null}</span>;
+        } },
+      ]}
+      defaults={{ qty: '1', ...(biz ? { biz: String(biz) } : {}) }}
+      editable
+      confirmDelete="expense"
+      note={
+        linked ? (
+          <p className="mu" style={{ marginTop: 0 }}>🎯 Counts towards budget <b>{linked.name}</b> · {catLabel(list(FIN_CATS_KEY), linked.cat)}</p>
+        ) : (
+          <p className="mu" style={{ marginTop: 0 }}>⚠️ <b>Unplanned</b> — not in any budget yet. Start typing a budget’s name to link it (its category is filled in for you); otherwise it counts as unplanned in Analytics.</p>
+        )
+      }
+      onFormReset={() => setLinked(null)}
+      onAdded={(r) => {
+        // keep the vendor list in step with merchants used on expenses
+        const m = String(r.merch || '').trim();
+        if (m && !list('ven').some((v: any) => String(v.name).trim().toLowerCase() === m.toLowerCase()))
+          add('ven', { id: Date.now() + 1, name: m, logo: null, vcat: r.cat, web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
+      }}
+      prepEdit={(r) => {
+        const row = r.bud === undefined ? { ...r, bud: String(budgetOf(r, list('bud'))?.id ?? '') } : r;
+        setLinked(list('bud').find((b: any) => String(b.id) === String(row.bud)) || null);
+        return row;
+      }}
+      onChange={(form, name) => {
+        if (name !== 'desc') return;
+        // the expense is linked to the budget whose name it matches, and takes that budget's category
+        const el = form.elements as any;
+        const b = budgetNamed(el.desc.value);
+        const prev = list('bud').find((x: any) => String(x.id) === el.bud.value);
+        setLinked(b || null);
+        el.bud.value = b ? String(b.id) : '';
+        // the expense carries the linked budget's tags; switching budgets swaps them
+        if (prev !== b) {
+          const drop = [].concat(prev?.tags || []) as string[];
+          const own = chipValues(form, 'tags').filter((x) => !drop.includes(x));
+          setChipValues(form, 'tags', [...new Set([...own, ...[].concat(b?.tags || [])])]);
+        }
+        if (!b) return;
+        el.cat.value = b.cat;
+        // the budget's need / want is the starting answer for its expenses
+        if (b.nw && el.nw && !el.nw.value) el.nw.value = b.nw;
+        // and its price per piece (the budget's ideal price — or older budgets' price per piece — else its amount ÷ its qty), so Qty × price works out the total —
+        // only while the expense's price and amount are still empty
+        const unit = +b.ideal || +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
+        if (unit && !el.amt.value && !el.unit.value) setFieldValue(el.unit, String(unit));
+        const ms = [].concat(b.merch || []);
+        if (ms.length === 1 && !el.merch.value) setFieldValue(el.merch, ms[0]);
+      }}
+    />
+  );
   return (
     <Tabbed
       label="Expenses"
       analytics={<ExpenseAnalytics />}
-      main={
-        <Crud
-          k="exp"
-          empty="No expenses yet."
-          exportable="Expenses"
-          hideSorts={['za']}
-          extra={[
-            { l: 'Planned?', ic: '🎯', cell: (r) => { const b = budgetOf(r, list('bud')); return b ? <span className="tag">🎯 {b.name || b.cat}</span> : <span className="tag" style={{ color: 'var(--am)' }}>⚠️ Unplanned</span>; } },
-            // a group expense: my share of it, and who owes whom
-            { l: 'Group split', ic: '👥', after: 'share', cell: (r) => {
-              if (r.share !== 'Group') return null;
-              const owed = groupOwed(r), n = [].concat(r.with || []).length + 1;
-              return <span>My share <b>{money(myShare(r))}</b>{r.split !== 'My share is a set amount' ? <span className="mu"> (÷{n})</span> : null}{owed ? <span style={{ color: owed > 0 ? 'var(--ac)' : 'var(--rd)' }}> · {owed > 0 ? `they owe me ${money(owed)}` : `I owe ${money(-owed)}`}</span> : null}</span>;
-            } },
-          ]}
-          defaults={{ qty: '1' }}
-          editable
-          confirmDelete="expense"
-          note={
-            linked ? (
-              <p className="mu" style={{ marginTop: 0 }}>🎯 Counts towards budget <b>{linked.name}</b> · {catLabel(list(FIN_CATS_KEY), linked.cat)}</p>
-            ) : (
-              <p className="mu" style={{ marginTop: 0 }}>⚠️ <b>Unplanned</b> — not in any budget yet. Start typing a budget’s name to link it (its category is filled in for you); otherwise it counts as unplanned in Analytics.</p>
-            )
-          }
-          onFormReset={() => setLinked(null)}
-          onAdded={(r) => {
-            // keep the vendor list in step with merchants used on expenses
-            const m = String(r.merch || '').trim();
-            if (m && !list('ven').some((v: any) => String(v.name).trim().toLowerCase() === m.toLowerCase()))
-              add('ven', { id: Date.now() + 1, name: m, logo: null, vcat: r.cat, web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
-          }}
-          prepEdit={(r) => {
-            const row = r.bud === undefined ? { ...r, bud: String(budgetOf(r, list('bud'))?.id ?? '') } : r;
-            setLinked(list('bud').find((b: any) => String(b.id) === String(row.bud)) || null);
-            return row;
-          }}
-          onChange={(form, name) => {
-            if (name !== 'desc') return;
-            // the expense is linked to the budget whose name it matches, and takes that budget's category
-            const el = form.elements as any;
-            const b = budgetNamed(el.desc.value);
-            const prev = list('bud').find((x: any) => String(x.id) === el.bud.value);
-            setLinked(b || null);
-            el.bud.value = b ? String(b.id) : '';
-            // the expense carries the linked budget's tags; switching budgets swaps them
-            if (prev !== b) {
-              const drop = [].concat(prev?.tags || []) as string[];
-              const own = chipValues(form, 'tags').filter((x) => !drop.includes(x));
-              setChipValues(form, 'tags', [...new Set([...own, ...[].concat(b?.tags || [])])]);
-            }
-            if (!b) return;
-            el.cat.value = b.cat;
-            // the budget's need / want is the starting answer for its expenses
-            if (b.nw && el.nw && !el.nw.value) el.nw.value = b.nw;
-            // and its price per piece (the budget's ideal price — or older budgets' price per piece — else its amount ÷ its qty), so Qty × price works out the total —
-            // only while the expense's price and amount are still empty
-            const unit = +b.ideal || +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
-            if (unit && !el.amt.value && !el.unit.value) setFieldValue(el.unit, String(unit));
-            const ms = [].concat(b.merch || []);
-            if (ms.length === 1 && !el.merch.value) setFieldValue(el.merch, ms[0]);
-          }}
-        />
-      }
+      main={expList()}
+      more={list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status)).map((b: any) => [`🏢 ${b.name}`, expList(String(b.id))] as [string, ReactNode])}
     />
   );
 }

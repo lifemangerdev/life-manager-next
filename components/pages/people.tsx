@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { ReactNode, useEffect, useRef, useState } from 'react';
 import { contactsToCSV, contactsToVCard, downloadText, importContacts } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
@@ -395,6 +395,44 @@ export function Contacts() {
     .filter((a: number) => a >= 0);
   const avgAge = ages.length ? ages.reduce((a: number, b: number) => a + b, 0) / ages.length : 0;
 
+  const conList = (biz?: string) => (
+    <>
+      {soon.length ? (
+        <Card title="🎂 Upcoming birthdays">
+          {soon.map((x: any) => <div key={x.n + x.d}>{x.n} — {x.d ? `in ${x.d} days` : 'today!'}</div>)}
+        </Card>
+      ) : null}
+      <ContactsIO />
+      <Crud
+        key={biz || 'personal'}
+        k="con"
+        empty={biz ? `No contacts for ${list('biz').find((b: any) => String(b.id) === biz)?.name || 'this business'} yet — add suppliers, staff and customers.` : 'Add the people who matter.'}
+        // personal contacts, or (biz) one business's — each in its own tab
+        filter={(c) => String(c.biz || '') === String(biz || '')}
+        defaults={biz ? { biz } : undefined}
+        editable
+        confirmDelete="contact"
+        onAdded={photoToGallery}
+        onEdited={(_, c) => photoToGallery(c)}
+        onChange={(form, name) => { suggestGender(form, name); }}
+        onOpen={(c) => setLedger(c)}
+        extra={[{ l: 'Ledger', ic: '📒', cell: (c) => { const n = ledgerOf(c).length; return <button type="button" className="fclear" onClick={() => setLedger(c)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }, { l: 'Time together', ic: '⏱️', cell: (c) => { const t = timeWith(list, c.name); return t.length ? <button type="button" className="fclear" onClick={() => setLedger(c)}>⏱️ {fmtDur(totalMins(t))}</button> : null; } }, { l: 'Business?', ic: '🏪', cell: (c) => <button type="button" className="fclear" title="This is a shop or business, not a person" onClick={() => setToVendor(c)}>🏪 Move to Vendors</button> }]}
+      />
+      {ledger ? <Ledger contact={ledger} onClose={() => setLedger(null)} /> : null}
+      {toVendor ? (
+        <div className="modal-bg" onClick={() => setToVendor(null)}>
+          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="ven-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="ven-title">Move “{toVendor.name}” to Vendors?</h3>
+            <p>It will be removed from Contacts and added to Lists › Vendors with its name, phone, email and notes.{ledgerOf(toVendor).length ? ` Its ${ledgerOf(toVendor).length} money entr${ledgerOf(toVendor).length === 1 ? 'y' : 'ies'} will no longer be linked to it.` : ''}</p>
+            <div className="modal-act">
+              <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setToVendor(null)}>Cancel</button>
+              <button className="btn" onClick={() => moveToVendor(toVendor)}>🏪 Move</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
   return (
     <Tabbed
       label="Contacts"
@@ -427,40 +465,8 @@ export function Contacts() {
           <p className="mu" style={{ fontSize: 12 }}>Each chart leaves out contacts with that detail empty. Average age counts living contacts with a birthday.</p>
         </>
       }
-      main={
-        <>
-          {soon.length ? (
-            <Card title="🎂 Upcoming birthdays">
-              {soon.map((x: any) => <div key={x.n + x.d}>{x.n} — {x.d ? `in ${x.d} days` : 'today!'}</div>)}
-            </Card>
-          ) : null}
-          <ContactsIO />
-          <Crud
-            k="con"
-            empty="Add the people who matter."
-            editable
-            confirmDelete="contact"
-            onAdded={photoToGallery}
-            onEdited={(_, c) => photoToGallery(c)}
-            onChange={(form, name) => { suggestGender(form, name); }}
-            onOpen={(c) => setLedger(c)}
-            extra={[{ l: 'Ledger', ic: '📒', cell: (c) => { const n = ledgerOf(c).length; return <button type="button" className="fclear" onClick={() => setLedger(c)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }, { l: 'Time together', ic: '⏱️', cell: (c) => { const t = timeWith(list, c.name); return t.length ? <button type="button" className="fclear" onClick={() => setLedger(c)}>⏱️ {fmtDur(totalMins(t))}</button> : null; } }, { l: 'Business?', ic: '🏪', cell: (c) => <button type="button" className="fclear" title="This is a shop or business, not a person" onClick={() => setToVendor(c)}>🏪 Move to Vendors</button> }]}
-          />
-          {ledger ? <Ledger contact={ledger} onClose={() => setLedger(null)} /> : null}
-          {toVendor ? (
-            <div className="modal-bg" onClick={() => setToVendor(null)}>
-              <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="ven-title" onClick={(e) => e.stopPropagation()}>
-                <h3 id="ven-title">Move “{toVendor.name}” to Vendors?</h3>
-                <p>It will be removed from Contacts and added to Lists › Vendors with its name, phone, email and notes.{ledgerOf(toVendor).length ? ` Its ${ledgerOf(toVendor).length} money entr${ledgerOf(toVendor).length === 1 ? 'y' : 'ies'} will no longer be linked to it.` : ''}</p>
-                <div className="modal-act">
-                  <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setToVendor(null)}>Cancel</button>
-                  <button className="btn" onClick={() => moveToVendor(toVendor)}>🏪 Move</button>
-                </div>
-              </div>
-            </div>
-          ) : null}
-        </>
-      }
+      main={conList()}
+      more={list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status)).map((b: any) => [`🏢 ${b.name}`, conList(String(b.id))] as [string, ReactNode])}
     />
   );
 }
