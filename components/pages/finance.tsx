@@ -354,14 +354,14 @@ export function Expenses() {
   const { list, add } = useStore();
   const [linked, setLinked] = useState<any>(null);
   const budgetNamed = (n: string) => list('bud').find((b: any) => String(b.name || '').trim().toLowerCase() === n.trim().toLowerCase() && n.trim());
-  // personal expenses, or (biz) one business's (Work › Business): each in its own tab, so the two stay apart
+  // personal expenses, or (biz) one business's (Work › Business): each in its own tab, so the two stay apart; '*' is All of them
   const bizName = (id: any) => list('biz').find((b: any) => String(b.id) === String(id))?.name || 'the business';
   const expList = (biz?: string) => (
     <Crud
       key={biz || 'personal'}
       k="exp"
-      empty={biz ? `No expenses for ${bizName(biz)} yet.` : 'No expenses yet.'}
-      filter={(r) => String(r.biz || '') === String(biz || '')}
+      empty={biz === '*' ? 'No expenses yet.' : biz ? `No expenses for ${bizName(biz)} yet.` : 'No expenses yet.'}
+      filter={biz === '*' ? undefined : (r) => String(r.biz || '') === String(biz || '')}
       exportable="Expenses"
       hideSorts={['za']}
       extra={[
@@ -373,7 +373,7 @@ export function Expenses() {
           return <span>My share <b>{money(myShare(r))}</b>{r.split !== 'My share is a set amount' ? <span className="mu"> (÷{n})</span> : null}{owed ? <span style={{ color: owed > 0 ? 'var(--ac)' : 'var(--rd)' }}> · {owed > 0 ? `they owe me ${money(owed)}` : `I owe ${money(-owed)}`}</span> : null}</span>;
         } },
       ]}
-      defaults={{ qty: '1', ...(biz ? { biz: String(biz) } : {}) }}
+      defaults={{ qty: '1', ...(biz && biz !== '*' ? { biz: String(biz) } : {}) }}
       editable
       confirmDelete="expense"
       note={
@@ -428,7 +428,7 @@ export function Expenses() {
       label={list('biz').some((b: any) => !['Closed', 'Sold'].includes(b.status)) ? '👤 Personal' : 'Expenses'}
       analytics={<ExpenseAnalytics />}
       main={expList()}
-      more={list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status)).map((b: any) => [`🏢 ${b.name}`, expList(String(b.id))] as [string, ReactNode])}
+      more={[...list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status)).map((b: any) => [`🏢 ${b.name}`, expList(String(b.id))] as [string, ReactNode]), ['🗂️ All', expList('*')]]}
     />
   );
 }
@@ -864,7 +864,7 @@ export function Budget() {
     </div>
   );
   // asap: Buy ASAP (important, urgent, out of stock); today: Buy today (falls on today)
-  // biz: one business's budgets (its own tab); without it, personal ones only (the main, Buy ASAP and Buy today tabs)
+  // biz: one business's budgets (its own tab), or '*' for everything (All); without it, personal ones only (the main, Buy ASAP and Buy today tabs)
   const budList = (mode: '' | 'asap' | 'today' = '', biz?: string) => {
     const asap = mode === 'asap';
     return (
@@ -875,11 +875,11 @@ export function Budget() {
       k="bud"
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
-      filter={(r) => String(r.biz || '') === String(biz || '') && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
+      filter={(r) => (biz === '*' || String(r.biz || '') === String(biz || '')) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
       editable
       photoInTitle
       confirmDelete="budget"
-      defaults={{ rec: mode === 'today' ? 'Daily' : 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}), ...(biz ? { biz } : {}) }}
+      defaults={{ rec: mode === 'today' ? 'Daily' : 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}), ...(biz && biz !== '*' ? { biz } : {}) }}
       card={card}
       fieldTotals={{
         ideal: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0)),
@@ -945,7 +945,7 @@ export function Budget() {
         )
       }
       main={budList()}
-      more={[['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>], ...activeBiz.map((b: any) => [`🏢 ${b.name}`, budList('', String(b.id))] as [string, ReactNode])]}
+      more={[['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>], ...activeBiz.map((b: any) => [`🏢 ${b.name}`, budList('', String(b.id))] as [string, ReactNode]), ['🗂️ All', budList('', '*')]]}
     />
   );
 }
