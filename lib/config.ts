@@ -511,7 +511,8 @@ export const C: Record<string, Collection> = {
       // personal, or a business's (Work) — e.g. a supplier of Owala's Kitchen
       // asked first: personal, professional or both — a professional one belongs to a business (e.g. a supplier of Owala's Kitchen)
       f('name', 'Name', '👤'), f('side', 'Personal or professional?', '🧭', 'select', { o: ['Personal', 'Professional', 'Both'], filter: true }),
-      { ...BIZ_F, l: 'Which business', ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']] },
+      // one of your businesses (its id: the contact shows in that business's tab) or one of your jobs ("wk:<id>")
+      { ...BIZ_F, l: 'Which work', ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true, crop: 1 }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),

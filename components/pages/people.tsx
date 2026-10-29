@@ -2,7 +2,7 @@
 import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
-import { C, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
+import { C, jobLabel, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, Avatar, Crud, Hint, isUrl, setFieldValue } from '../Crud';
@@ -513,11 +513,11 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
     onDone(after);
     close();
   };
-  const bizName = (id: string) => list('biz').find((b: any) => String(b.id) === id)?.name || 'a business';
+  const bizName = (id: string) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : list('biz').find((b: any) => String(b.id) === id)?.name || 'a business');
   const places = [...list('plc')].sort((a: any, b: any) => String(a.title || '').localeCompare(String(b.title || '')));
   const placeName = (id: string) => places.find((p: any) => String(p.id) === id)?.title || 'a place';
   const langWhat = lang ? (langMode === 'add' ? `add language ${lang}` : langMode === 'replace' ? `set languages to ${lang}` : `remove language ${lang}`) : '';
-  const what = [langWhat, side ? `make ${side === 'Both' ? 'personal and professional' : side.toLowerCase()}` : '', biz ? (biz === '-' ? 'clear the business' : `business → ${bizName(biz)}`) : '', gender ? `gender → ${gender === '-' ? 'not set' : gender}` : '', metAt ? `met first at → ${metAt === '-' ? 'not set' : placeName(metAt)}` : '', cat ? `${mode === 'add' ? 'add' : mode === 'replace' ? 'set relation to' : 'remove'} ${cat && sub ? `${cat} › ${sub}` : cat}${mode === 'remove' && !sub && subs.length ? ' (and its sub-relations)' : ''}` : ''].filter(Boolean).join(' · ');
+  const what = [langWhat, side ? `make ${side === 'Both' ? 'personal and professional' : side.toLowerCase()}` : '', biz ? (biz === '-' ? 'clear the work' : `work → ${bizName(biz)}`) : '', gender ? `gender → ${gender === '-' ? 'not set' : gender}` : '', metAt ? `met first at → ${metAt === '-' ? 'not set' : placeName(metAt)}` : '', cat ? `${mode === 'add' ? 'add' : mode === 'replace' ? 'set relation to' : 'remove'} ${cat && sub ? `${cat} › ${sub}` : cat}${mode === 'remove' && !sub && subs.length ? ' (and its sub-relations)' : ''}` : ''].filter(Boolean).join(' · ');
   return (
     <>
       <button type="button" className="btn" onClick={() => setOpen(true)}>✏️ Edit {n}</button>
@@ -531,10 +531,11 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
             </select>
           </label>
           {side !== 'Personal' ? (
-            <label>🏢 Which business
+            <label>🏢 Which work
               <select value={biz} onChange={(e) => setBiz(e.target.value)}>
                 <option value="">— Don’t change —</option>
                 {list('biz').map((b: any) => <option key={b.id} value={String(b.id)}>🏢 {b.name}</option>)}
+                {list('wk').map((j: any) => <option key={j.id} value={`wk:${j.id}`}>{jobLabel(j)}</option>)}
                 <option value="-">Clear (none)</option>
               </select>
             </label>
