@@ -487,3 +487,9 @@ form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;bor
 /* 📍 a photo's origin: a badge on its thumbnail, and "From / used in" when open (photoUses in photos.tsx) */
 .pg .th{position:relative}.puse{position:absolute;top:6px;right:6px;font-style:normal;font-size:13px;line-height:1;padding:3px 4px;border-radius:6px;background:rgba(0,0,0,.55)}
 .puses{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+/* Overview cards (HomeCard): a soft tint each, in turn, so the grid is easier to scan */
+:root{--hc1:#eef6f1;--hc2:#edf3fb;--hc3:#f4effa;--hc4:#fbf1e8;--hc5:#fbeef0;--hc6:#ecf6f6;--hc7:#f8f5e4;--hc8:#f1f2f4}
+:root[data-theme="dark"]{--hc1:#1d2a24;--hc2:#1c2633;--hc3:#262234;--hc4:#2f261d;--hc5:#2f2023;--hc6:#1c2b2b;--hc7:#2b291c;--hc8:#24272b}
+@media(prefers-color-scheme:dark){:root[data-theme="auto"]{--hc1:#1d2a24;--hc2:#1c2633;--hc3:#262234;--hc4:#2f261d;--hc5:#2f2023;--hc6:#1c2b2b;--hc7:#2b291c;--hc8:#24272b}}
+.hg>.hc:nth-child(8n+1){background:var(--hc1)}.hg>.hc:nth-child(8n+2){background:var(--hc2)}.hg>.hc:nth-child(8n+3){background:var(--hc3)}.hg>.hc:nth-child(8n+4){background:var(--hc4)}
+.hg>.hc:nth-child(8n+5){background:var(--hc5)}.hg>.hc:nth-child(8n+6){background:var(--hc6)}.hg>.hc:nth-child(8n+7){background:var(--hc7)}.hg>.hc:nth-child(8n){background:var(--hc8)}

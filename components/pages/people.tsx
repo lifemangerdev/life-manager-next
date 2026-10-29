@@ -410,7 +410,7 @@ const titleOf = (c: any, myDob?: string) => {
  * 🌳 Hierarchy: the family tree from contacts' Father of / Mother of, Son / daughter of and Brother / sister of. Parents who
  * share children show as one couple ("Ramesh 💍 Sunita") with their children under them; a mother whose children all have
  * a father shows beside him. Brothers and sisters share the parents any of them has, or, with none known, are drawn
- * together as a 👫 Siblings branch.
+ * together as a 👫 Siblings branch. Married to puts husband and wife side by side even without children.
  */
 function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void } }) {
   const { S } = useStore();
@@ -445,13 +445,20 @@ function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void 
   // with no parent known, they're drawn together
   const orphanSibs = sibGroups.filter((g) => g.every((id) => !father.has(id) && !mother.has(id)));
   const inSibBranch = new Set(orphanSibs.flat());
-  const inTree = new Set([...father.keys(), ...mother.keys(), ...father.values(), ...mother.values(), ...sibGroups.flat()]);
+  // husbands and wives, linked either way
+  const spouses = new Map<string, Set<string>>();
+  const wed = (a: string, b: string) => { spouses.set(a, (spouses.get(a) || new Set()).add(b)); spouses.set(b, (spouses.get(b) || new Set()).add(a)); };
+  rows.forEach((r) => kidsIn(r, 'spouse').forEach((o) => wed(String(r.id), o)));
+  const inTree = new Set([...father.keys(), ...mother.keys(), ...father.values(), ...mother.values(), ...sibGroups.flat(), ...spouses.keys()]);
   const byName = (a: string, b: string) => String(byId.get(a)?.name || '').localeCompare(String(byId.get(b)?.name || ''));
   // the children this person is drawn with: theirs as father, and as mother those without a father
   const kidsOf = (id: string) => [...byId.keys()].filter((k) => father.get(k) === id || (mother.get(k) === id && !father.has(k))).sort(byName);
-  const partners = (id: string) => [...new Set(kidsOf(id).map((k) => (father.get(k) === id ? mother.get(k) : '')).filter(Boolean) as string[])];
+  const partners = (id: string) => [...new Set([...kidsOf(id).map((k) => (father.get(k) === id ? mother.get(k) : '')).filter(Boolean) as string[], ...(spouses.get(id) || [])])];
+  const parentless = (id: string) => !father.has(id) && !mother.has(id);
+  // a married couple with no parents known and no children is a tree of its own, led by the husband (else the first by name)
+  const leads = (id: string) => [...(spouses.get(id) || [])].every((o) => parentless(o) && !kidsOf(o).length && (byId.get(id)?.gender === 'Male' || (byId.get(o)?.gender !== 'Male' && byName(id, o) < 0)));
   // a mother shown beside the father of all her children isn't a tree of her own
-  const tops = [...inTree].filter((id) => !father.has(id) && !mother.has(id) && kidsOf(id).length && !inSibBranch.has(id)).sort(byName);
+  const tops = [...inTree].filter((id) => parentless(id) && !inSibBranch.has(id) && (kidsOf(id).length || (spouses.has(id) && leads(id)))).sort(byName);
   const out = rows.filter((r) => !inTree.has(String(r.id))).length;
   const who = (id: string) => {
     const r = byId.get(id);
@@ -488,7 +495,7 @@ function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void 
             </li>
           ))}
         </ul>
-      ) : <p className="mu" style={{ margin: 0 }}>No families yet — set <b>Father of</b>, <b>Mother of</b>, <b>Son / daughter of</b> or <b>Brother / sister of</b> on a contact to draw the tree.</p>}
+      ) : <p className="mu" style={{ margin: 0 }}>No families yet — set <b>Father of</b>, <b>Mother of</b>, <b>Son / daughter of</b>, <b>Brother / sister of</b> or <b>Married to</b> on a contact to draw the tree.</p>}
       {(tops.length || orphanSibs.length) && out ? <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>{out} contact{out === 1 ? ' isn’t' : 's aren’t'} in a family yet.</p> : null}
     </div>
   );

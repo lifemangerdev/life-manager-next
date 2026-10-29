@@ -554,6 +554,8 @@ export const C: Record<string, Collection> = {
       f('motherOf', 'Mother of', '👩', 'links', { opt: true, noCol: true, links: [['con', 'name', '👤 Contact', 'photo']], linkNew: 'con', ph: 'Search contacts, or type a new name', hideWhen: ['gender', ['Male']] }),
       // the other way round: their parents (a woman is the mother, anyone else the father)
       f('childOf', 'Son / daughter of', '🧒', 'links', { opt: true, noCol: true, links: [['con', 'name', '👤 Contact', 'photo']], linkNew: 'con', ph: 'Search their parents, or type a new name' }),
+      // their husband or wife, drawn beside them in the tree (whether or not they have children)
+      f('spouse', 'Married to', '💍', 'links', { opt: true, noCol: true, links: [['con', 'name', '👤 Contact', 'photo']], linkNew: 'con', ph: 'Search contacts, or type a new name' }),
       // siblings share parents in the tree (or are drawn together when no parent is known)
       f('sibOf', 'Brother / sister of', '👫', 'links', { opt: true, noCol: true, links: [['con', 'name', '👤 Contact', 'photo']], linkNew: 'con', ph: 'Search their brothers and sisters, or type a new name' }),
       f('phone', 'Phone', '📞', 'phone', { sec: '📞 Contact info' }),
@@ -709,7 +711,7 @@ export const C: Record<string, Collection> = {
 // Not Met people (Relationships › Not Met) take the same details as contacts — except relation and the meeting dates —
 // plus the roles they're known as and what they're known for
 C.nm = {
-  f: C.con.f.filter((x) => !['side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
+  f: C.con.f.filter((x) => !['side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'spouse', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'
       ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true }),
           f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title']], ph: 'Search your books, movies, songs… or type a title' })]
