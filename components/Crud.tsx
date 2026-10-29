@@ -1682,14 +1682,18 @@ export function Crud({
   // fields that only apply for some values of another field (e.g. "Starts on" isn't needed for a daily repeat)
   const applyHideWhen = (form: HTMLFormElement) => {
     c.f.filter((f) => f.hideWhen || f.showWhen).forEach((f) => {
-      const [dep, vals] = (f.hideWhen || f.showWhen)!;
+      const conds: [string, string[]][] = f.hideWhen ? [f.hideWhen] : Array.isArray(f.showWhen![0]) ? (f.showWhen as [string, string[]][]) : [f.showWhen as [string, string[]]];
       const wrap = form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null;
-      const el = (form.elements as any).namedItem(dep) as any;
-      // a tick box counts as 'on' when ticked and '' when not; a group of tick boxes (e.g. platforms) as the ticked ones
-      const group = el && typeof el.length === 'number' && !(el instanceof HTMLSelectElement) ? Array.from(el as ArrayLike<HTMLInputElement>) : null;
-      const picked = group ? group.filter((x) => x.checked).map((x) => x.value) : el?.type === 'checkbox' && el.value !== 'on' ? (el.checked ? [el.value] : []) : null;
-      const v = el?.type === 'checkbox' && !picked ? (el.checked ? 'on' : '') : el?.value ?? '';
-      const match = picked ? picked.some((x) => vals.includes(x)) : vals.includes('*') ? Boolean(v) : vals.includes(v);
+      const matches = ([dep, vals]: [string, string[]]) => {
+        const el = (form.elements as any).namedItem(dep) as any;
+        // a tick box counts as 'on' when ticked and '' when not; a group of tick boxes (e.g. platforms) as the ticked ones
+        const group = el && typeof el.length === 'number' && !(el instanceof HTMLSelectElement) ? Array.from(el as ArrayLike<HTMLInputElement>) : null;
+        const picked = group ? group.filter((x) => x.checked).map((x) => x.value) : el?.type === 'checkbox' && el.value !== 'on' ? (el.checked ? [el.value] : []) : null;
+        const v = el?.type === 'checkbox' && !picked ? (el.checked ? 'on' : '') : el?.value ?? '';
+        return picked ? picked.some((x) => vals.includes(x)) : vals.includes('*') ? Boolean(v) : vals.includes(v);
+      };
+      // several showWhen conditions: shown while any of them holds
+      const match = conds.some(matches);
       const hide = f.showWhen ? !match : match;
       if (!wrap) return;
       wrap.hidden = hide;

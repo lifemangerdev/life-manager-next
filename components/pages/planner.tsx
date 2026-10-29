@@ -1452,7 +1452,9 @@ function IdealToggle() {
 }
 
 export function ScheduleIdeal() {
-  const { list } = useStore();
+  const { list, patch } = useStore();
+  // a business's activity is Work: its life area isn't asked, so it's set here (charts and the Life / Work switch use it)
+  const workIfBiz = (r: any) => { if (r.biz && r.cat !== 'Work') patch('schi', r.id, { cat: 'Work' }); };
   const ideal = useIdealLink();
   const dv = useScheduleDays('schi');
   // list (table / gallery, with repeat tabs) or the 24-hour day view; remembered in this browser
@@ -1498,8 +1500,8 @@ export function ScheduleIdeal() {
           editable
           confirmDelete="activity"
           extra={DURATION_COL}
-          onAdded={(r) => idealToAlbum(r)}
-          onEdited={(_, r) => { ideal.idealEdited(r); idealToAlbum(r); }}
+          onAdded={(r) => { workIfBiz(r); idealToAlbum(r); }}
+          onEdited={(_, r) => { workIfBiz(r); ideal.idealEdited(r); idealToAlbum(r); }}
           onDeleted={ideal.idealGone}
         />
         </>}

@@ -36,7 +36,7 @@ export type Field = {
   profileWhen?: (prof: any) => boolean; // field is shown only when the user's profile matches
   oHint?: string; // 'combo' / 'chips': the label shown beside its fixed choices (`o`) in the suggestions
   any?: string; // a choice that counts as every other one when filtering (e.g. a budget's "All seasons")
-  showWhen?: [string, string[]]; // the other way round: only shown while another field has one of these values
+  showWhen?: [string, string[]] | [string, string[]][]; // the other way round: only shown while another field has one of these values (several: while any of them does)
   links?: [string, string, string, string?][]; // 'links': [collection, name field, label, photo field] it picks from (stored as "collection:id")
   linkNew?: string; // 'links': a name not in the lists can be added to this one of them (e.g. 'sk' adds a new skill) and linked
   scan?: import('./docscan').ScanKind; // 'file': read this kind of document's number from the upload into the row's `no`
@@ -300,7 +300,7 @@ const wcatIcon = (l: (k: string) => any[], v: string) => {
   return '';
 };
 /** Asked once the life area is Work. */
-export const WCAT_F = f('wcat', 'Work category', '🧩', 'select', { opts: wcatValues, vic: wcatIcon, none: '—', opt: true, filter: true, showWhen: ['cat', ['Work']] });
+export const WCAT_F = f('wcat', 'Work category', '🧩', 'select', { opts: wcatValues, vic: wcatIcon, none: '—', opt: true, filter: true, showWhen: [['cat', ['Work']], ['biz', ['*']]] }); // or once a business is picked
 
 // how often a schedule activity or habit repeats; shared (rolled up) between an activity and its linked habit
 export const REPEAT = ['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
@@ -616,7 +616,8 @@ export const C: Record<string, Collection> = {
   hab: { f: [f('isBud', 'Make it a budget also?', '💰', 'checkbox', { last: true }), f('cost', 'Cost each time', '💵', 'number', { m: true, opt: true, showWhen: ['isBud', ['on']], noCol: true }), IDEAL_F(), f('name', 'Habit', '🎯'), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), MIN_DUR_F, TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), WCAT_F, f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true })] },
   // the ideal schedule has the current one's fields, plus a minimum duration after the end time
   // ideal schedule: also which business an activity is for (blank = personal), each business has its own tab
-  schi: { f: SCH_F.flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : x.n === 'cat' ? [x, { ...BIZ_F, l: 'For business' }] : [x])), sort: 'from', asc: true },
+  // (picked first: a business's activity is Work, so it asks the work category instead of the life area)
+  schi: { f: SCH_F.flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : x.n === 'cat' ? [{ ...BIZ_F, l: 'For business' }, { ...x, hideWhen: ['biz', ['*']] as [string, string[]] }] : [x])), sort: 'from', asc: true },
 
   /* ---------- Docs ---------- */
   // any other document: insurance policy, rent agreement, warranty card, certificates…
