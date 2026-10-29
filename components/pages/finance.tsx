@@ -2,7 +2,8 @@
 import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, syncTwin, topCat } from '@/lib/categories';
 import { ReactNode, useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
-import { groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
+import { BIZ_CATS_KEY, DEFAULT_BIZ_CATS, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
+import { guessCategory } from '@/lib/guesscat';
 import { habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
@@ -415,7 +416,19 @@ export function Expenses() {
           const own = chipValues(form, 'tags').filter((x) => !drop.includes(x));
           setChipValues(form, 'tags', [...new Set([...own, ...[].concat(b?.tags || [])])]);
         }
-        if (!b) return;
+        if (!b) {
+          // no budget by that name: guess the category (and sub-category) from the name — the last expense with the same
+          // name, a category named in it, or common words — unless you've picked one yourself
+          const auto = el.cat.dataset.auto || '';
+          if (el.cat.value && el.cat.value !== auto) return;
+          const work = el.share?.value === 'Work';
+          const cats = work ? (list(BIZ_CATS_KEY).length ? list(BIZ_CATS_KEY) : DEFAULT_BIZ_CATS.map(([n]) => ({ name: n, subs: [] }))) : list(FIN_CATS_KEY);
+          const past = list('exp').filter((e: any) => (e.share === 'Work') === work).slice().sort((x: any, y: any) => String(y.date || '').localeCompare(String(x.date || '')));
+          const g = guessCategory(el.desc.value, cats, past);
+          if (g && g !== el.cat.value) { el.cat.dataset.auto = g; setSplitValue(el.cat, g); }
+          return;
+        }
+        el.cat.dataset.auto = b.cat;
         setSplitValue(el.cat, b.cat);
         // the budget's need / want is the starting answer for its expenses
         if (b.nw && el.nw && !el.nw.value) el.nw.value = b.nw;
