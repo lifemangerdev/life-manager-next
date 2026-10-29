@@ -765,14 +765,16 @@ export function Contacts() {
       {ledger ? <Ledger contact={ledger} onClose={() => setLedger(null)} /> : null}
     </>
   );
+  // a business's tab: the ones set to have one, and any other open business you've saved contacts for
+  const bizTabs = list('biz').filter((b: any) => tabBiz(list).includes(b) || (!['Closed', 'Sold'].includes(b.status) && list('con').some((c: any) => !c.arch && String(c.biz || '') === String(b.id))));
   return (
     <Tabbed
       // next to a business's tab, the main one is your personal list
-      label={tabBiz(list).length > 0 ? '👤 Personal' : 'Contacts'}
+      label={bizTabs.length > 0 ? '👤 Personal' : 'Contacts'}
       main={<ListOrAnalytics list={conList()} analytics={conAnalytics('')} />}
       // always: 🗂️ All, then 👤 Personal, then each business
-      before={tabBiz(list).length ? [['🗂️ All', <ListOrAnalytics key="all" list={conList('*')} analytics={conAnalytics('*')} />]] : undefined}
-      more={tabBiz(list).map((b: any) => [`🏢 ${b.name}`, (
+      before={bizTabs.length ? [['🗂️ All', <ListOrAnalytics key="all" list={conList('*')} analytics={conAnalytics('*')} />]] : undefined}
+      more={bizTabs.map((b: any) => [`🏢 ${b.name}`, (
         <Tabbed key={b.id}
           label="🗂️ All"
           main={<ListOrAnalytics list={conList(String(b.id))} analytics={conAnalytics(String(b.id))} />}

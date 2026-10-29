@@ -497,7 +497,7 @@ function BusinessSettings() {
         <label key={b.id} className="toggle" style={{ margin: '8px 0' }}>
           <input type="checkbox" role="switch" checked={!b.noTab && !closed(b)} disabled={closed(b)} onChange={(e) => patch('biz', b.id, { noTab: !e.target.checked })} />
           <span className="sw" aria-hidden="true" />
-          <span><b>{b.name}</b>{b.status ? <span className="mu"> · {b.status}</span> : null}<br /><small className="mu">{closed(b) ? 'Closed / sold, so no tab' : b.noTab ? 'No tab — its items stay hidden from Personal but only show in All' : 'Has its own tab in Expenses, Budget and Contacts'}</small></span>
+          <span><b>{b.name}</b>{b.status ? <span className="mu"> · {b.status}</span> : null}<br /><small className="mu">{closed(b) ? 'Closed / sold, so no tab' : b.noTab ? 'No tab in Expenses and Budget (its items only show in All); Contacts still gives it a tab once it has contacts' : 'Has its own tab in Expenses, Budget and Contacts'}</small></span>
         </label>
       )) : <p className="mu">No businesses yet.</p>}
       <button type="button" className="fclear" onClick={() => nav('work', 'biz')}>🏢 Add or edit businesses in Work › Business</button>
