@@ -746,7 +746,7 @@ function SelectBox({ f, cur }: { f: Field; cur?: any }) {
   const known = !cur || opts.some((o: any) => (typeof o === 'string' ? o === cur : o.g === cur || o.o.some((x: string) => `${o.g} › ${x}` === cur)));
   if (f.split) return <SplitSelect f={f} cur={cur} opts={opts} ic={ic} selRef={ref} key={alt ? 'alt' : 'main'} />;
   return (
-    <select ref={ref} name={f.n} defaultValue={cur ?? (f.none ? '' : undefined)} key={alt ? 'alt' : 'main'}>
+    <select ref={ref} name={f.n} defaultValue={cur ?? f.default ?? (f.none ? '' : undefined)} key={alt ? 'alt' : 'main'}>
       {f.none ? <option value="">{f.none}</option> : null}
       {known ? null : <option value={cur}>{cur}</option>}
       {opts.map((o: any) =>

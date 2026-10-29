@@ -22,6 +22,7 @@ export type Field = {
   ref?: string; // collection a 'ref' field points to
   rl?: (r: any) => string; // label for a referenced row
   none?: string; // label of the empty choice for a 'ref' or 'select' field
+  default?: string; // value preselected when adding
   now?: boolean; // time field that starts at the current time
   img?: boolean; // file field that only takes photos
   hide?: boolean; // not asked in the form (set by code), still stored and shown in the table
@@ -455,7 +456,7 @@ export const C: Record<string, Collection> = {
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
-      f('rel', 'Relation', '🤝', 'select', { opts: (l) => relCatOptions(l), vic: (l, v) => relCatIcon(l, v) || REL_IC[String(v).split(' › ').pop()!] || '' }),
+      f('rel', 'Relation', '🤝', 'select', { opts: (l) => relCatOptions(l), vic: (l, v) => relCatIcon(l, v) || REL_IC[String(v).split(' › ').pop()!] || '', default: 'Other' }),
       f('skills', 'Skills', '🛠️', 'links', { sec: 'Other info', last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']] }),
       f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
