@@ -508,24 +508,15 @@ function BusinessSettings() {
 }
 
 export function RelationshipSettings() {
-  const { list, del, setKey, S } = useStore();
+  const { list, del } = useStore();
   useEffect(() => {
-    if (!S.prof?.relDataResetDone) {
-      list(REL_CATS_KEY).forEach((row: any) => del(REL_CATS_KEY, row.id));
-      setKey('con', list('con').map((contact: any) => {
-        const { rel: _rel, bizRel: _bizRel, ...rest } = contact;
-        return rest;
-      }));
-      setKey('prof', { ...(S.prof || {}), relDataResetDone: true });
-      return;
-    }
-    const builtIns = new Set(['family', 'friends', 'co-workers', 'partner', 'acquaintance', 'professional', 'other']);
+    // categories saved twice before names had to be unique: the later copies go
     const rows = list(REL_CATS_KEY);
     const seen = new Set<string>();
     rows.forEach((row: any) => {
       const name = String(row.name || '').trim().toLowerCase();
       if (!name) return;
-      if (builtIns.has(name) || seen.has(name)) del(REL_CATS_KEY, row.id);
+      if (seen.has(name)) del(REL_CATS_KEY, row.id);
       else seen.add(name);
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
