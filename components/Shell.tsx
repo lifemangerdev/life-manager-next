@@ -8,6 +8,7 @@ import { t } from '@/lib/i18n';
 import { Crud, findInList, PasswordInput } from './Crud';
 import { usePastePhotos } from './ui';
 import { Reminders } from './Reminders';
+import { AskClaude } from './AskClaude';
 import { PageCover } from './PageCover';
 import { Logo } from './Logo';
 import { InstallButton } from './InstallApp';
@@ -314,6 +315,7 @@ function AppShell() {
       <ProductivityAlbumBackfill />
       <AutoBackup />
       <Reminders />
+      <AskClaude />
       <header className="mbar">
         <button type="button" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>☰</button>
         <b>{item.i} {t(item.subs.length > 1 ? sub.t : item.t)}</b>
