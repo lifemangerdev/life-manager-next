@@ -4,7 +4,7 @@ import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadTex
 import { photoToAlbum, useStore } from '@/lib/store';
 import { tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
-import { Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
+import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, Crud, Hint, isUrl } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { fmtDur, timeWith, TimeSpent, totalMins } from './timer';
@@ -420,38 +420,71 @@ export function Contacts() {
     .filter((x: any) => x.d <= 30)
     .sort((a: any, b: any) => a.d - b.d);
 
-  const count = (get: (c: any) => string, norm?: boolean) => {
-    const o: Record<string, number> = {};
-    cs.forEach((c: any) => {
-      let v = String(get(c) || '').trim();
-      if (!v) return;
-      if (norm) v = titleCase(v);
-      o[v] = (o[v] || 0) + 1;
-    });
-    return o;
+  // 📊 analytics for one tab's contacts: '*' all, '' personal, else a business's
+  const conAnalytics = (biz: string) => {
+    const cs = list('con').filter((c: any) => biz === '*' || String(c.biz || '') === biz);
+    const count = (get: (c: any) => string, norm?: boolean) => {
+      const o: Record<string, number> = {};
+      cs.forEach((c: any) => {
+        let v = String(get(c) || '').trim();
+        if (!v) return;
+        if (norm) v = titleCase(v);
+        o[v] = (o[v] || 0) + 1;
+      });
+      return o;
+    };
+    const countries = count((c) => c.bcountry, true);
+    const states = count((c) => c.bstate, true);
+    const cities = count((c) => c.bcity, true);
+    const desigs = count((c) => c.desig, true);
+    const relations = count((c) => c.rel);
+    const genders = count((c) => c.gender);
+    const alive = { Living: cs.filter((c: any) => !c.died).length, 'Passed away': cs.filter((c: any) => c.died).length };
+    const byMonth = (field: string, skip?: (c: any) => boolean) => {
+      const m = Array(12).fill(0);
+      cs.forEach((c: any) => { if (c[field] && !skip?.(c)) m[+c[field].slice(5, 7) - 1]++; });
+      return m;
+    };
+    // ages of living contacts with a birthday
+    const t = new Date(today() + 'T12:00');
+    const ages = cs
+      .filter((c: any) => c.bday && !c.died)
+      .map((c: any) => {
+        const b = new Date(c.bday + 'T12:00');
+        return t.getFullYear() - b.getFullYear() - (t < new Date(t.getFullYear(), b.getMonth(), b.getDate()) ? 1 : 0);
+      })
+      .filter((a: number) => a >= 0);
+    const avgAge = ages.length ? ages.reduce((a: number, b: number) => a + b, 0) / ages.length : 0;
+    return (
+          <>
+            <div className="an-bar">
+              <span className="mu" style={{ fontSize: 13 }}>Show charts as</span>
+              <ChartModeToggle mode={chartMode} setMode={setChartMode} />
+            </div>
+            <Stats>
+              <Stat l="Contacts" v={cs.length} />
+              <Stat l="Average age" v={ages.length ? `${avgAge.toFixed(1)} yrs` : '—'} s={ages.length ? `youngest ${Math.min(...ages)} · oldest ${Math.max(...ages)} · ${ages.length} with a birthday` : 'Add birthdays to see this'} />
+              <Stat l="Countries" v={Object.keys(countries).length} />
+              <Stat l="States" v={Object.keys(states).length} />
+              <Stat l="Cities" v={Object.keys(cities).length} />
+            </Stats>
+            <div className="pie-grid">
+              <Pie mode={chartMode} title="🌍 By country" data={countries} />
+              <Pie mode={chartMode} title="🗺️ By state" data={states} />
+              <Pie mode={chartMode} title="🏙️ By city" data={cities} />
+              <Pie mode={chartMode} title="💼 By designation" data={desigs} />
+              <Pie mode={chartMode} title="🤝 By relationship type" data={relations} />
+              <Pie mode={chartMode} title="⚧️ By gender" data={genders} />
+              <Pie mode={chartMode} title="🕊️ Living vs passed away" data={cs.length ? alive : {}} />
+            </div>
+            <div className="an-grid">
+              <MonthCols title="🎂 Birthdays by month" months={byMonth('bday', (c) => !!c.died)} unit={['birthday', 'birthdays']} />
+              <MonthCols title="💍 Marriage anniversaries by month" months={byMonth('anniv')} unit={['anniversary', 'anniversaries']} />
+            </div>
+            <p className="mu" style={{ fontSize: 12 }}>Each chart leaves out contacts with that detail empty. Average age counts living contacts with a birthday.</p>
+          </>
+    );
   };
-  const countries = count((c) => c.bcountry, true);
-  const states = count((c) => c.bstate, true);
-  const cities = count((c) => c.bcity, true);
-  const desigs = count((c) => c.desig, true);
-  const relations = count((c) => c.rel);
-  const genders = count((c) => c.gender);
-  const alive = { Living: cs.filter((c: any) => !c.died).length, 'Passed away': cs.filter((c: any) => c.died).length };
-  const byMonth = (field: string, skip?: (c: any) => boolean) => {
-    const m = Array(12).fill(0);
-    cs.forEach((c: any) => { if (c[field] && !skip?.(c)) m[+c[field].slice(5, 7) - 1]++; });
-    return m;
-  };
-  // ages of living contacts with a birthday
-  const t = new Date(today() + 'T12:00');
-  const ages = cs
-    .filter((c: any) => c.bday && !c.died)
-    .map((c: any) => {
-      const b = new Date(c.bday + 'T12:00');
-      return t.getFullYear() - b.getFullYear() - (t < new Date(t.getFullYear(), b.getMonth(), b.getDate()) ? 1 : 0);
-    })
-    .filter((a: number) => a >= 0);
-  const avgAge = ages.length ? ages.reduce((a: number, b: number) => a + b, 0) / ages.length : 0;
 
   const conList = (biz?: string) => (
     <>
@@ -486,39 +519,10 @@ export function Contacts() {
     <Tabbed
       // next to a business's tab, the main one is your personal list
       label={tabBiz(list).length > 0 ? '👤 Personal' : 'Contacts'}
-      analytics={
-        <>
-          <div className="an-bar">
-            <span className="mu" style={{ fontSize: 13 }}>Show charts as</span>
-            <ChartModeToggle mode={chartMode} setMode={setChartMode} />
-          </div>
-          <Stats>
-            <Stat l="Contacts" v={cs.length} />
-            <Stat l="Average age" v={ages.length ? `${avgAge.toFixed(1)} yrs` : '—'} s={ages.length ? `youngest ${Math.min(...ages)} · oldest ${Math.max(...ages)} · ${ages.length} with a birthday` : 'Add birthdays to see this'} />
-            <Stat l="Countries" v={Object.keys(countries).length} />
-            <Stat l="States" v={Object.keys(states).length} />
-            <Stat l="Cities" v={Object.keys(cities).length} />
-          </Stats>
-          <div className="pie-grid">
-            <Pie mode={chartMode} title="🌍 By country" data={countries} />
-            <Pie mode={chartMode} title="🗺️ By state" data={states} />
-            <Pie mode={chartMode} title="🏙️ By city" data={cities} />
-            <Pie mode={chartMode} title="💼 By designation" data={desigs} />
-            <Pie mode={chartMode} title="🤝 By relationship type" data={relations} />
-            <Pie mode={chartMode} title="⚧️ By gender" data={genders} />
-            <Pie mode={chartMode} title="🕊️ Living vs passed away" data={cs.length ? alive : {}} />
-          </div>
-          <div className="an-grid">
-            <MonthCols title="🎂 Birthdays by month" months={byMonth('bday', (c) => !!c.died)} unit={['birthday', 'birthdays']} />
-            <MonthCols title="💍 Marriage anniversaries by month" months={byMonth('anniv')} unit={['anniversary', 'anniversaries']} />
-          </div>
-          <p className="mu" style={{ fontSize: 12 }}>Each chart leaves out contacts with that detail empty. Average age counts living contacts with a birthday.</p>
-        </>
-      }
-      main={conList()}
+      main={<ListOrAnalytics list={conList()} analytics={conAnalytics('')} />}
       // always: 🗂️ All, then 👤 Personal, then each business
-      before={tabBiz(list).length ? [['🗂️ All', conList('*')]] : undefined}
-      more={tabBiz(list).map((b: any) => [`🏢 ${b.name}`, conList(String(b.id))] as [string, ReactNode])}
+      before={tabBiz(list).length ? [['🗂️ All', <ListOrAnalytics key="all" list={conList('*')} analytics={conAnalytics('*')} />]] : undefined}
+      more={tabBiz(list).map((b: any) => [`🏢 ${b.name}`, <ListOrAnalytics key={b.id} list={conList(String(b.id))} analytics={conAnalytics(String(b.id))} />] as [string, ReactNode])}
     />
   );
 }
