@@ -22,7 +22,7 @@ const deg = (v: number) => `${Math.round(v)}°`;
 
 async function forecast(l: Loc) {
   const q = new URLSearchParams({
-    latitude: String(l.lat), longitude: String(l.lon), timezone: 'auto', forecast_days: '4',
+    latitude: String(l.lat), longitude: String(l.lon), timezone: 'auto', forecast_days: '2', // just today and tomorrow
     current: 'temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,is_day',
     daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
   });
@@ -83,7 +83,7 @@ export function WeatherLocation() {
   );
 }
 
-/** Overview card: now and the next days for the place set in Settings › Weather. */
+/** Overview card: now, today and tomorrow for the place set in Settings › Weather. */
 export function Weather({ onSettings }: { onSettings: () => void }) {
   const { S } = useStore();
   const loc: Loc | undefined = S[LOC_KEY];
@@ -131,7 +131,7 @@ export function Weather({ onSettings }: { onSettings: () => void }) {
               const x = code(d.weather_code[i]);
               return (
                 <div key={t} title={x.text}>
-                  <small>{i ? new Date(t + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short' }) : 'Today'}</small>
+                  <small>{i ? 'Tomorrow' : 'Today'}</small>
                   <span aria-hidden="true">{x.icon}</span>
                   <small><b>{deg(d.temperature_2m_max[i])}</b> {deg(d.temperature_2m_min[i])}</small>
                   {d.precipitation_probability_max[i] >= 20 ? <small className="mu">☔ {d.precipitation_probability_max[i]}%</small> : null}
