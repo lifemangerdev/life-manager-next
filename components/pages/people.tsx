@@ -1,5 +1,5 @@
 'use client';
-import { ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
 import { C, relCatOptions, tabBiz } from '@/lib/config';
@@ -559,7 +559,8 @@ export function Contacts() {
   const personal = (c: any) => (c.side ? c.side !== 'Professional' : !c.biz);
   const ledgerOf = (c: any) => [...list('inc'), ...list('exp')].filter((r: any) => String(r.con) === String(c.id));
   const [chartMode, setChartMode] = useChartMode('rel');
-  const cs = list('con');
+  // 🗄️ archived contacts are kept (and still linked from expenses, tasks…) but left out of the lists, analytics and birthdays
+  const cs = list('con').filter((c: any) => !c.arch);
   const soon = cs
     .filter((c: any) => c.bday && !c.died)
     .map((c: any) => ({ n: c.name, d: daysUntilAnnual(c.bday) }))
@@ -568,8 +569,8 @@ export function Contacts() {
 
   // 📊 analytics for one tab's contacts: '*' all, '' personal, else a business's
   const conAnalytics = (biz: string, workRole?: 'Customer' | 'Team' | 'Vendor') => {
-    const cs = list('con').filter((c: any) =>
-      (biz === '*' || (biz ? String(c.biz || '') === biz : personal(c))) && (!workRole || hasWorkRole(c, workRole))
+    const cs = list('con').filter((c: any) => !c.arch &&
+      ((biz === '*' || (biz ? String(c.biz || '') === biz : personal(c))) && (!workRole || hasWorkRole(c, workRole)))
     );
     const count = (get: (c: any) => string, norm?: boolean) => {
       const o: Record<string, number> = {};
@@ -643,16 +644,16 @@ export function Contacts() {
     if (wanted === 'customer' && (c.isCust || String(c.custOf || '') === String(c.biz || ''))) return true;
     return values.some((v: any) => String(v || '').replace(/[🛒🏪👥💼]/gu, '').replace(/^.*Professional\s*›\s*/i, '').split('›')[0].trim().toLowerCase() === wanted);
   };
-  const conList = (biz?: string, workRole?: 'Customer' | 'Team' | 'Vendor') => (
+  const conList = (biz?: string, workRole?: 'Customer' | 'Team' | 'Vendor', archived?: boolean) => (
     <>
-      {soon.length ? (
+      {soon.length && !archived ? (
         <Card title="🎂 Upcoming birthdays">
           {soon.map((x: any) => <div key={x.n + x.d}>{x.n} — {x.d ? `in ${x.d} days` : 'today!'}</div>)}
         </Card>
       ) : null}
       <ContactsIO />
       <Crud
-        key={biz || 'personal'}
+        key={archived ? 'archived' : biz || 'personal'}
         k="con"
         freeze
         editInName
@@ -662,7 +663,11 @@ export function Contacts() {
         fieldTotals={{ name: (rows) => `${rows.length} contact${rows.length === 1 ? '' : 's'}` }}
         empty={biz === '*' ? 'Add the people who matter.' : biz ? `No contacts for ${list('biz').find((b: any) => String(b.id) === biz)?.name || 'this business'} yet — add suppliers, staff and customers.` : 'Add the people who matter.'}
         // personal contacts, or (biz) one business's — each in its own tab
-        filter={biz === '*' ? (workRole ? (c) => hasWorkRole(c, workRole) : undefined) : biz ? (c) => String(c.biz || '') === biz && (!workRole || hasWorkRole(c, workRole)) : personal}
+        filter={archived ? (c) => !!c.arch
+          : biz === '*' ? (c) => !c.arch && (!workRole || hasWorkRole(c, workRole))
+          : biz ? (c) => !c.arch && String(c.biz || '') === biz && (!workRole || hasWorkRole(c, workRole))
+          : (c) => !c.arch && personal(c)}
+        noAdd={archived}
         // a new contact's languages start as Hindi and English (still editable); in a business's tab it's that business's
         defaults={{ langs: ['Hindi', 'English'], ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }) }}
         editable
@@ -686,7 +691,15 @@ export function Contacts() {
           }
         }}
         onOpen={(c) => setLedger(c)}
-        bulk={(rows, clear) => <BulkContacts rows={rows} onDone={(after) => { after.forEach((c, i) => { venLink(c, i); nickFill(c); }); clear(); }} />}
+        bulk={(rows, clear) => (
+          <>
+            <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
+              onClick={() => { rows.forEach((c) => patch('con', c.id, { arch: !archived, edited: new Date().toISOString() })); clear(); }}>
+              {archived ? `📤 Unarchive ${rows.length}` : `🗄️ Archive ${rows.length}`}
+            </button>
+            {archived ? null : <BulkContacts rows={rows} onDone={(after) => { after.forEach((c, i) => { venLink(c, i); nickFill(c); }); clear(); }} />}
+          </>
+        )}
         extra={[{ l: 'Introduced', ic: '🧑‍🤝‍🧑', cell: (c) => {
           // the contacts this one is the "Met reference of"
           const met = list('con').filter((x: any) => String(x.via || '') === String(c.id));
@@ -714,7 +727,7 @@ export function Contacts() {
             ['🏪 Vendors', <ListOrAnalytics key="vendors" list={conList(String(b.id), 'Vendor')} analytics={conAnalytics(String(b.id), 'Vendor')} />],
           ] as [string, ReactNode][])}
         />
-      )] as [string, ReactNode])}
+      )] as [string, ReactNode]).concat(list('con').some((c: any) => c.arch) ? [['🗄️ Archived', <Fragment key="archived">{conList('*', undefined, true)}</Fragment>]] : [])}
     />
   );
 }
