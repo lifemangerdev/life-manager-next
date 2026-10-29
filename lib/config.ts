@@ -90,6 +90,15 @@ export const relCatIcon = (l: (k: string) => any[], value: string) => catIcon(re
 const bizCatList = (l: (k: string) => any[]) => (l(BIZ_CATS_KEY).length ? l(BIZ_CATS_KEY) : DEFAULT_BIZ_CATS.map(([name, icon], i) => ({ id: i + 1, name, icon, subs: [] })));
 const bizCats = (when: [string, string[]]): Field['alt'] => ({ when, opts: (l) => catOptions(bizCatList(l)), vic: (l, v) => catIcon(bizCatList(l), v) });
 
+const knownSince = (r: any) => {
+  if (!r.met) return '—';
+  const met = new Date(`${r.met}T00:00:00`);
+  const todayDate = new Date();
+  todayDate.setHours(0, 0, 0, 0);
+  const days = Math.max(0, Math.floor((todayDate.getTime() - met.getTime()) / 86400000));
+  return `${days} day${days === 1 ? '' : 's'}`;
+};
+
 export const TODO_STATUS = ['Not started', 'In progress', 'Completed'];
 /** A task still to do. Tasks saved before Todo had a status only have `done`. */
 export const todoOpen = (r: any) => (r.status ? r.status !== 'Completed' : !r.done);
@@ -460,7 +469,7 @@ export const C: Record<string, Collection> = {
       f('bcity', 'Born in (city)', '🏙️', 'combo', { opt: true, oBy: ['bstate', INDIAN_CITIES], ph: 'Type a city' }),
       f('bday', 'Birthday', '🎂', 'date', { sec: '📅 Dates & meetings', blank: true }),
       f('anniv', 'Marriage anniversary', '💍', 'date', { blank: true }),
-      f('met', 'First met in person', '👋', 'date', { blank: true }), f('metAt', 'Met first at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }),
+      f('met', 'First met in person', '👋', 'date', { blank: true, opt: true }), f('known', 'Known since', '📆', 'text', { derive: knownSince, opt: true }), f('metAt', 'Met first at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }),
       f('last', 'Last contacted', '🕒', 'date', { blank: true }),
       f('died', 'Death anniversary', '🕊️', 'date', { blank: true }),
       // also a customer of one of your businesses (or the business you work in) — listed on it in Work › Business
