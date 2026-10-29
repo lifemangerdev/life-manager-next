@@ -1,4 +1,5 @@
 'use client';
+import { useState } from 'react';
 import { useStore } from '@/lib/store';
 import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodLabel } from '@/lib/categories';
@@ -7,74 +8,94 @@ import { AttImg, checkItems, ChecklistView, Crud, Hint } from '../Crud';
 
 /** Milestones ticked off, as "3 / 5". */
 const stepsDone = (g: any) => { const s = checkItems(g.steps); return s.length ? `${s.filter((x) => x.d).length} / ${s.length}` : ''; };
+/** Goal or project (rows saved before projects existed are goals). */
+const kindOf = (g: any) => (g.kind === 'Project' ? 'Project' : 'Goal');
+const ICON = { Goal: '🏔️', Project: '📁' } as const;
 
 /**
- * Goals: the higher vision — what you're aiming for over years, unlike Todo's day-to-day. Each has a time horizon, a target
- * date, why it matters, how you'll know you got there, milestones, progress and sub-goals; tasks link to one under "Towards goal".
+ * Goals & Projects: goals are the higher vision — where you're aiming over years (a time horizon, why it matters, how you'll
+ * know you got there); projects are the concrete work towards them (a start date and a deadline). Both have milestones,
+ * progress and a status; a project can sit under a goal, and tasks link to either under Todo › "Towards goal / project".
  */
 export function Goals() {
   const { list, patch } = useStore();
-  const goals = list('goal');
+  const all = list('goal');
+  const [tab, setTab] = useState<'' | 'Goal' | 'Project'>('');
   const tasksFor = (g: any) => list('todo').filter((t: any) => String(t.goal) === String(g.id));
   const t0 = today();
   const card = (g: any) => {
     const open = tasksFor(g).filter((t: any) => t.status !== 'Completed');
     const done = g.status === 'Achieved';
+    const k = kindOf(g);
     return (
       <>
-        {g.photo ? <AttImg att={g.photo} alt={g.title} className="cph fit" /> : <div className="cph">🏔️</div>}
+        {g.photo ? <AttImg att={g.photo} alt={g.title} className="cph fit" /> : <div className="cph">{ICON[k]}</div>}
         <h4>{done ? '🏆 ' : ''}{g.title}</h4>
         <div className="mu" style={{ fontSize: 13 }}>
-          {[g.horizon, g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.by ? `🎯 ${fmtDate(g.by)}${!done && g.by < t0 ? ' (passed)' : ''}` : '', g.status || 'Not started'].filter(Boolean).join(' · ')}
+          {[`${ICON[k]} ${k}`, k === 'Goal' ? g.horizon : g.start ? `▶️ ${fmtDate(g.start)}` : '', g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.by ? `🎯 ${fmtDate(g.by)}${!done && g.by < t0 ? ' (passed)' : ''}` : '', g.status || 'Not started'].filter(Boolean).join(' · ')}
         </div>
         {g.prog !== undefined && g.prog !== '' ? <><Bar pct={+g.prog || 0} /><small className="mu">📈 {+g.prog || 0}%</small></> : null}
         {g.why ? <p style={{ margin: '4px 0', fontSize: 13, whiteSpace: 'pre-line' }}>💭 {g.why}</p> : null}
-        {g.measure ? <div style={{ fontSize: 13 }}>📏 {g.measure}</div> : null}
+        {g.measure ? <div style={{ fontSize: 13 }}>📏 Done when: {g.measure}</div> : null}
         {checkItems(g.steps).length ? <div style={{ fontSize: 13 }}><span className="mu">🪜 Milestones {stepsDone(g)}</span><ChecklistView v={g.steps} onSet={(v) => patch('goal', g.id, { steps: v, edited: new Date().toISOString() })} /></div> : null}
         {tasksFor(g).length ? <div className="mu" style={{ fontSize: 12 }}>✅ {open.length} open task{open.length === 1 ? '' : 's'} of {tasksFor(g).length} towards it</div> : null}
       </>
     );
   };
   const [mode, setMode] = useChartMode('goals');
-  const count = (key: (g: any) => string) => goals.reduce((a: Record<string, number>, g: any) => { const k = key(g); a[k] = (a[k] || 0) + 1; return a; }, {});
+  const count = (rows: any[], key: (g: any) => string) => rows.reduce((a: Record<string, number>, g: any) => { const k = key(g); a[k] = (a[k] || 0) + 1; return a; }, {});
+  const n = (k: 'Goal' | 'Project') => all.filter((g: any) => kindOf(g) === k).length;
+  const noun = tab === 'Project' ? 'project' : tab === 'Goal' ? 'goal' : 'goal or project';
   return (
     <Tabbed
-      label="Goals"
+      label="Goals & Projects"
       analytics={
-        goals.length ? (
+        all.length ? (
           <>
             <Stats>
-              <Stat l="🏔️ Goals" v={goals.length} />
-              <Stat l="▶️ In progress" v={goals.filter((g: any) => g.status === 'In progress').length} />
-              <Stat l="🏆 Achieved" v={goals.filter((g: any) => g.status === 'Achieved').length} />
-              <Stat l="⏰ Target passed" v={goals.filter((g: any) => g.by && g.by < t0 && !['Achieved', 'Dropped'].includes(g.status)).length} s="not achieved yet" />
+              <Stat l="🏔️ Goals" v={n('Goal')} />
+              <Stat l="📁 Projects" v={n('Project')} />
+              <Stat l="▶️ In progress" v={all.filter((g: any) => g.status === 'In progress').length} />
+              <Stat l="🏆 Achieved" v={all.filter((g: any) => g.status === 'Achieved').length} />
+              <Stat l="⏰ Date passed" v={all.filter((g: any) => g.by && g.by < t0 && !['Achieved', 'Dropped'].includes(g.status)).length} s="not achieved yet" />
             </Stats>
             <ChartModeToggle mode={mode} setMode={setMode} />
             <div className="ph">
-              <Pie title="🔖 By status" mode={mode} data={count((g) => g.status || 'Not started')} />
-              <Pie title="🔭 By time horizon" mode={mode} data={count((g) => g.horizon || 'Not set')} />
-              <Pie title="🧩 By life area" mode={mode} data={count((g) => (g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : 'Not set'))} />
+              <Pie title="🧭 Goals vs projects" mode={mode} data={count(all, (g) => `${kindOf(g)}s`)} />
+              <Pie title="🔖 By status" mode={mode} data={count(all, (g) => g.status || 'Not started')} />
+              <Pie title="🔭 Goals by time horizon" mode={mode} data={count(all.filter((g: any) => kindOf(g) === 'Goal'), (g) => g.horizon || 'Not set')} />
+              <Pie title="🧩 By life area" mode={mode} data={count(all, (g) => (g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : 'Not set'))} />
             </div>
           </>
-        ) : <p className="mu">Add a goal first.</p>
+        ) : <p className="mu">Add a goal or a project first.</p>
       }
       main={
         <>
-          <Hint>Goals are the long view — where you want to be in a year, five, or a lifetime. Break one into milestones and sub-goals, and link everyday tasks to it from Todo (✏️ › Towards goal).</Hint>
+          <Hint>Goals are the long view — where you want to be in a year, five, or a lifetime. Projects are the work that gets you there, with a start and a deadline; put a project under its goal (Part of). Break either into milestones, and link everyday tasks to it from Todo (✏️ › Towards goal / project).</Hint>
+          <div className="sub" role="tablist" aria-label="Goals or projects">
+            <button role="tab" aria-selected={tab === ''} className={tab === '' ? 'on' : ''} onClick={() => setTab('')}>🗂️ All ({all.length})</button>
+            <button role="tab" aria-selected={tab === 'Goal'} className={tab === 'Goal' ? 'on' : ''} onClick={() => setTab('Goal')}>🏔️ Goals ({n('Goal')})</button>
+            <button role="tab" aria-selected={tab === 'Project'} className={tab === 'Project' ? 'on' : ''} onClick={() => setTab('Project')}>📁 Projects ({n('Project')})</button>
+          </div>
+          {/* keyed by tab, so adding from Goals / Projects starts as that type */}
           <Crud
+            key={tab}
             k="goal"
-            empty="No goals yet — add where you want to be in a few years."
+            empty={tab === 'Project' ? 'No projects yet — add a piece of work with a deadline.' : tab === 'Goal' ? 'No goals yet — add where you want to be in a few years.' : 'Nothing yet — add a goal or a project.'}
+            filter={tab ? (g) => kindOf(g) === tab : undefined}
             editable
             photoInTitle
-            confirmDelete="goal"
+            confirmDelete={noun}
             parentField="parent"
-            childLabel="sub-goal"
-            defaults={{ status: 'Not started', horizon: '1 year' }}
+            childLabel={tab === 'Goal' ? 'sub-goal' : 'project or sub-goal'}
+            defaults={{ kind: tab || 'Goal', status: 'Not started', horizon: '1 year' }}
             card={card}
             extra={[
+              { l: 'Type', ic: '🧭', cell: (g) => `${ICON[kindOf(g)]} ${kindOf(g)}` },
               { l: 'Milestones', ic: '🪜', after: 'steps', cell: (g) => stepsDone(g) || null },
               { l: 'Tasks', ic: '✅', cell: (g) => { const ts = tasksFor(g); return ts.length ? `${ts.filter((t: any) => t.status !== 'Completed').length} open / ${ts.length}` : null; } },
             ]}
+            tableHide={['kind']}
           />
         </>
       }

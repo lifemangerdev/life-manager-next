@@ -404,27 +404,30 @@ export const C: Record<string, Collection> = {
     asc: true,
   },
 
-  /* ---------- Goals: the higher vision, long term (unlike Todo's tasks) ---------- */
+  /* ---------- Goals & Projects: the higher vision (goals, long term) and the work towards it (projects, with a start and a deadline) ---------- */
   goal: {
     f: [
-      f('title', 'Goal', '🏔️', 'text', { wide: true, ph: 'What do you want to achieve?' }),
-      f('parent', 'Part of goal', '↳', 'ref', { ref: 'goal', rl: (r) => r.title, none: '— (a main goal)', opt: true, noCol: true, noShow: true }),
+      // saved before projects existed: no kind, so a goal
+      f('kind', 'Type', '🧭', 'select', { o: ['Goal', 'Project'], filter: true }),
+      f('title', 'Name', '🏔️', 'text', { wide: true, ph: 'A goal (what you want to achieve) or a project (a piece of work to finish)' }),
+      f('parent', 'Part of', '↳', 'ref', { ref: 'goal', rl: (r) => `${r.kind === 'Project' ? '📁' : '🏔️'} ${r.title}`, none: '— (on its own)', opt: true, noCol: true, noShow: true }),
       f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true }),
       f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true }),
-      f('horizon', 'Time horizon', '🔭', 'select', { o: ['1 year', '3 years', '5 years', '10 years', 'Lifetime'], filter: true }),
-      f('by', 'Target date', '🎯', 'date', { blank: true }),
-      f('why', 'Vision — why it matters', '💭', 'text', { para: true, opt: true, ph: 'What life looks like when you get there, and why you want it' }),
-      f('measure', 'How I’ll know I got there', '📏', 'text', { opt: true, ph: 'e.g. ₹1 crore saved, a marathon finished' }),
+      f('horizon', 'Time horizon', '🔭', 'select', { o: ['1 year', '3 years', '5 years', '10 years', 'Lifetime'], filter: true, showWhen: ['kind', ['Goal']] }),
+      f('start', 'Start date', '▶️', 'date', { blank: true, showWhen: ['kind', ['Project']] }),
+      f('by', 'Target date / deadline', '🎯', 'date', { blank: true }),
+      f('why', 'Vision / purpose — why it matters', '💭', 'text', { para: true, opt: true, ph: 'What it gives you, and why you want it' }),
+      f('measure', 'Done when…', '📏', 'text', { opt: true, ph: 'e.g. ₹1 crore saved, a marathon finished, the app launched' }),
       f('steps', 'Milestones', '🪜', 'checklist', { opt: true }),
       f('prog', 'Progress', '📈', 'number', { opt: true, ph: '0–100 %', fmt: (v) => (v === '' || v == null ? '—' : `${+v}%`) }),
-      f('status', 'Status', '🔖', 'select', { o: ['Not started', 'In progress', 'Achieved', 'Dropped'], inline: true, filter: true }),
+      f('status', 'Status', '🔖', 'select', { o: ['Not started', 'In progress', 'On hold', 'Achieved', 'Dropped'], inline: true, filter: true }),
       f('notes', 'Notes', '🗒️'),
     ],
     sort: 'by', asc: true,
   },
 
   /* ---------- Todo / Calendar / Schedule ---------- */
-  todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('why', 'Reason, why?', '💭', 'text', { opt: true, ph: 'Why it matters, e.g. to stay healthy' }), f('goal', 'Towards goal', '🏔️', 'ref', { ref: 'goal', rl: (r) => r.title, none: '—', opt: true, filter: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true, bare: true }), RELATED_F, f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), DELEG_F, f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), WORK_F, f('due', 'Due date', '⏳', 'date'), f('dueT', 'Due time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('left', 'Time left', '⌛', 'text', { derive: todoLeft }), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true })], sort: 'due', asc: true },
+  todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('why', 'Reason, why?', '💭', 'text', { opt: true, ph: 'Why it matters, e.g. to stay healthy' }), f('goal', 'Towards goal / project', '🏔️', 'ref', { ref: 'goal', rl: (r) => `${r.kind === 'Project' ? '📁' : '🏔️'} ${r.title}`, none: '—', opt: true, filter: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true, bare: true }), RELATED_F, f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), DELEG_F, f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), WORK_F, f('due', 'Due date', '⏳', 'date'), f('dueT', 'Due time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('left', 'Time left', '⌛', 'text', { derive: todoLeft }), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true })], sort: 'due', asc: true },
   ev: { f: [f('title', 'Event', '📌'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), TOD_F('time')], sort: 'date', asc: true },
   sch: { f: [IDEAL_F(['title'], false), ...SCH_F.slice(0, -2), f('isHab', 'Also a habit?', '🎯', 'checkbox'), f('isTodo', 'Also a todo?', '✅', 'checkbox'), ...SCH_F.slice(-2)], sort: 'from', asc: true },
   hab: { f: [f('isBud', 'Make it a budget also?', '💰', 'checkbox', { last: true }), f('cost', 'Cost each time', '💵', 'number', { m: true, opt: true, showWhen: ['isBud', ['on']], noCol: true }), IDEAL_F(), f('name', 'Habit', '🎯'), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), MIN_DUR_F, TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true })] },
@@ -545,7 +548,7 @@ export const NAV: NavItem[] = [
   { k: 'work', t: 'Work', i: '💼', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
   { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'contacts', t: 'Contacts' }, { k: 'notmet', t: 'Not Met' }], hrAfter: true },
   // goals: the long view (what you're aiming for over years), above Todo's day-to-day
-  { k: 'goals', t: 'Goals', i: '🏔️', group: 'Productivity', subs: [{ k: 'x', t: 'Goals' }] },
+  { k: 'goals', t: 'Goals & Projects', i: '🏔️', group: 'Productivity', subs: [{ k: 'x', t: 'Goals & Projects' }] },
   { k: 'todo', t: 'Todo', i: '✅', subs: [{ k: 'x', t: 'Todo' }] },
   { k: 'habits', t: 'Habits', i: '🔁', subs: [{ k: 'x', t: 'Tracker' }] },
   { k: 'jr', t: 'Journal', i: '📓', subs: [{ k: 'x', t: 'Journal' }] },
