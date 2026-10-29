@@ -455,6 +455,12 @@ export function TimeTracker() {
 /* ---------- App usage: time spent in Life Manager ---------- */
 
 const secsDur = (s: number) => (s < 60 ? `${Math.round(s)}s` : fmtDur(s / 60));
+const bytesDur = (bytes: number) => {
+  if (!bytes) return '0 MB';
+  if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(bytes >= 10 * 1024 ** 3 ? 0 : 1)} GB`;
+  if (bytes >= 1024 ** 2) return `${(bytes / 1024 ** 2).toFixed(bytes >= 100 * 1024 ** 2 ? 0 : 1)} MB`;
+  return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+};
 
 export function AppUsage() {
   const u = useUsage();
@@ -464,6 +470,7 @@ export function AppUsage() {
   const from = p === 'today' ? today() : p === 'week' ? monday : p === 'month' ? today().slice(0, 8) + '01' : '';
   const days = Object.entries(u).filter(([d]) => !from || d >= from);
   const total = days.reduce((a, [, x]) => a + x.t, 0);
+  const dataTotal = days.reduce((a, [, x]) => a + (x.b || 0), 0);
   const active = days.filter(([, x]) => x.t > 0).length;
   const sections: Record<string, number> = {};
   days.forEach(([, x]) => Object.entries(x.s || {}).forEach(([k, v]) => (sections[k] = (sections[k] || 0) + v)));
@@ -486,7 +493,8 @@ export function AppUsage() {
       </div>
       <Stats>
         <Stat l="Time in app" v={secsDur(total)} />
-        <Stat l="Today" v={secsDur(u[today()]?.t || 0)} />
+        <Stat l="Data used" v={bytesDur(dataTotal)} />
+        <Stat l="Today" v={`${secsDur(u[today()]?.t || 0)} · ${bytesDur(u[today()]?.b || 0)} data`} />
         <Stat l="Average per active day" v={secsDur(active ? total / active : 0)} s={`${active} day${active === 1 ? '' : 's'} used`} />
         <Stat l="Most used section" v={secRows[0]?.[0] || '—'} s={secRows[0] ? secsDur(secRows[0][1]) : undefined} />
       </Stats>

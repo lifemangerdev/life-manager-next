@@ -11,7 +11,7 @@ export const USAGE_KEY = 'lifemgr-usage';
 const TICK = 10; // seconds
 const IDLE = 5 * 60 * 1000;
 
-export type UsageDay = { t: number; s: Record<string, number> };
+export type UsageDay = { t: number; s: Record<string, number>; b?: number; sb?: Record<string, number> };
 export type Usage = Record<string, UsageDay>;
 
 export const readUsage = (): Usage => {
@@ -34,6 +34,19 @@ export function useUsageTracker(section: string) {
       const day = u[d] || { t: 0, s: {} };
       day.t += TICK;
       day.s[section] = (day.s[section] || 0) + TICK;
+
+      if (typeof window !== 'undefined') {
+        const entries = performance.getEntriesByType('resource') as PerformanceResourceTiming[];
+        const cursor = Number(sessionStorage.getItem('lifemgr-resource-cursor') || 0);
+        const newEntries = entries.slice(cursor);
+        const bytes = newEntries.reduce((sum, entry) => sum + (entry.transferSize || entry.encodedBodySize || 0), 0);
+        sessionStorage.setItem('lifemgr-resource-cursor', String(entries.length));
+        if (bytes > 0) {
+          day.b = (day.b || 0) + bytes;
+          day.sb = day.sb || {};
+          day.sb[section] = (day.sb[section] || 0) + bytes;
+        }
+      }
       u[d] = day;
       writeUsage(u);
     }, TICK * 1000);
