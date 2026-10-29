@@ -799,6 +799,36 @@ function SelectBox({ f, cur }: { f: Field; cur?: any }) {
   );
 }
 
+/** A number's digits without its country code: "+91 98765-43210" or "09876543210" → "9876543210" (the code is picked separately). */
+const phoneDigits = (v: string, code: string) => {
+  let d = String(v || '').replace(/\D/g, '');
+  const cd = code.replace(/\D/g, '');
+  if (cd && d.length > (cd === '91' ? 10 : 6) && d.startsWith(cd)) d = d.slice(cd.length);
+  return d.replace(/^0+(?=\d{10})/, '');
+};
+/**
+ * 📞 Country code + number: only digits, and an Indian (+91) number is exactly 10 of them (other codes up to 15, the
+ * international limit). A pasted number with its code or a leading 0 is trimmed to the number itself.
+ */
+function PhoneInput({ f, initial, code: start }: { f: Field; initial: string; code: string }) {
+  const [code, setCode] = useState(start);
+  const [num, setNum] = useState(() => phoneDigits(initial, start));
+  const india = code === '+91';
+  return (
+    <div style={{ display: 'flex', gap: 4 }}>
+      <select name={f.cc || 'cc'} value={code} onChange={(e) => { setCode(e.target.value); setNum((n) => n.slice(0, e.target.value === '+91' ? 10 : 15)); }} style={{ width: 'auto', flex: 'none' }}>
+        {COUNTRY_CODES.map(([c, flag]) => (
+          <option key={c} value={c}>{flag} {c}</option>
+        ))}
+      </select>
+      <input name={f.n} type="tel" inputMode="numeric" autoComplete="tel-national" placeholder={india ? '10-digit number' : 'Number'}
+        value={num} onChange={(e) => setNum(phoneDigits(e.target.value, code).slice(0, india ? 10 : 15))}
+        maxLength={india ? 10 : 15} pattern={india ? '\\d{10}' : '\\d{4,15}'} title={india ? 'An Indian mobile number: 10 digits, without +91' : 'Digits only, without the country code'}
+        style={{ minWidth: 0, flex: 1 }} />
+    </div>
+  );
+}
+
 function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<string, any>; cc?: string; k: string; current?: any }) {
   const t = f.t || 'text';
   const { list } = useStore();
@@ -824,18 +854,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   if (t === 'checkbox') {
     return <input name={f.n} type="checkbox" defaultChecked={!!defaults?.[f.n]} />;
   }
-  if (t === 'phone') {
-    return (
-      <div style={{ display: 'flex', gap: 4 }}>
-        <select name={f.cc || 'cc'} defaultValue={defaults?.[f.cc || 'cc'] || cc || '+91'} style={{ width: 'auto', flex: 'none' }}>
-          {COUNTRY_CODES.map(([code, flag]) => (
-            <option key={code} value={code}>{flag} {code}</option>
-          ))}
-        </select>
-        <input name={f.n} type="tel" placeholder="Number" defaultValue={defaults?.[f.n] ?? ''} style={{ minWidth: 0, flex: 1 }} />
-      </div>
-    );
-  }
+  if (t === 'phone') return <PhoneInput f={f} initial={String(defaults?.[f.n] ?? '')} code={String(defaults?.[f.cc || 'cc'] || cc || '+91')} />;
   if (t === 'select') return <SelectBox f={f} cur={defaults?.[f.n]} />;
   const def = defaults?.[f.n] ?? (t === 'date' && !f.blank && f.n !== 'dob' ? today() : f.now ? new Date().toTimeString().slice(0, 5) : '');
   // editing a row saved as "not sure" opens with the box ticked
