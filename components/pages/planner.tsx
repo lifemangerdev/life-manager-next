@@ -1352,12 +1352,13 @@ const toMins = (t?: string) => (t && /^\d{1,2}:\d{2}/.test(t) ? +t.split(':')[0]
  * A 24-hour day of a schedule: each activity due that day is a card placed at its time, as tall as it lasts.
  * Overlapping activities sit side by side; one that runs past midnight shows at both ends of the day.
  */
-function DayTimeline({ k }: { k: string }) {
+function DayTimeline({ k, only }: { k: string; only?: (r: any) => boolean }) {
   const { list } = useStore();
   const [day, setDay] = useState(today());
   const box = useRef<HTMLDivElement>(null);
   const cats = list(PROD_CATS_KEY);
-  const due = list(k).filter((x: any) => occursOn(x, day));
+  // `only`: just some of the activities (e.g. one business's, on the ideal schedule's business tabs)
+  const due = list(k).filter((x: any) => occursOn(x, day) && (!only || only(x)));
   const untimed = due.filter((x: any) => toMins(x.from) < 0);
   // one segment per block on screen: [start, end) in minutes
   type Seg = { x: any; s: number; e: number; col: number; cols: number };
@@ -1456,51 +1457,61 @@ export function ScheduleIdeal() {
   const [mode, setModeState] = useState<'list' | 'day'>('list');
   useEffect(() => { try { if (localStorage.getItem('lifemgr-schi-mode') === 'day') setModeState('day'); } catch {} }, []);
   const setMode = (m: 'list' | 'day') => { setModeState(m); try { localStorage.setItem('lifemgr-schi-mode', m); } catch {} };
-  const rows = list('schi');
   // total time of a set of activities, e.g. "480 min (8 hr)"
   const totalOf = (rs: any[]) => fmtSpan(rs.reduce((a: number, x: any) => a + spanMins(x.from, x.to), 0));
-  const inTab = dv.rows;
+  // a tab for each active business (its own day, whatever its tab switch in Settings), besides 🗂️ All and 👤 Personal
+  const bizs = list('biz').filter((b: any) => !b.status || b.status === 'Active');
+  // '*' = all activities, '' = personal ones, else a business's id
+  const body = (biz: string) => {
+    const mine = (r: any) => biz === '*' || String(r.biz || '') === biz;
+    const inTab = dv.rows.filter(mine);
+    const bizName = bizs.find((b: any) => String(b.id) === biz)?.name;
+    return (
+      <>
+        <IdealToggle />
+        <Hint>The week you’re aiming for. Compare it with your current schedule in Analytics.</Hint>
+        <div className="lbar" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+          <div className="vtog" role="group" aria-label="Ideal schedule view">
+            <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
+            <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
+          </div>
+          <button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule', false)}>🖨️ Print ideal schedule</button>
+        </div>
+        {mode === 'day' ? <DayTimeline k="schi" only={biz === '*' ? undefined : mine} /> : <>
+        {dv.tabs}
+        <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{dv.view ? ` · ${dv.label.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
+        {/* keyed by view (and tab) so the add form starts on that view's repeat and that tab's business */}
+        <Crud
+          key={`${biz}-${dv.view}`}
+          k="schi"
+          line={schLine}
+          freeze
+          hideCols={dv.hideCols}
+          nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined}
+          empty={bizName ? `Nothing in ${bizName}’s ideal schedule${dv.view ? ` for ${dv.label.toLowerCase()}` : ''} yet.` : dv.view ? `Nothing in your ideal schedule for ${dv.label.toLowerCase()}.` : 'No activities in your ideal schedule yet.'}
+          duplicable
+          photoInTitle
+          filter={(r) => mine(r) && (!dv.filter || dv.filter(r))}
+          defaults={{ ...dv.defaults, ...(biz !== '*' ? { biz } : {}) }}
+          editable
+          confirmDelete="activity"
+          extra={DURATION_COL}
+          onAdded={(r) => idealToAlbum(r)}
+          onEdited={(_, r) => { ideal.idealEdited(r); idealToAlbum(r); }}
+          onDeleted={ideal.idealGone}
+        />
+        </>}
+      </>
+    );
+  };
   return (
     <Tabbed
-      label="Ideal schedule"
+      // always: 🗂️ All, then 👤 Personal, then each business
+      label={bizs.length ? '👤 Personal' : 'Ideal schedule'}
+      before={bizs.length ? [['🗂️ All', <Fragment key="all">{body('*')}</Fragment>]] : undefined}
+      main={body(bizs.length ? '' : '*')}
+      more={bizs.map((b: any) => [`🏢 ${b.name}`, <Fragment key={b.id}>{body(String(b.id))}</Fragment>] as [string, ReactNode])}
       analytics={<><ScheduleByCategory k="schi" title="🧩 24-hour day — hours by category" /><ScheduleCompare /></>}
-      main={
-        <>
-          <IdealToggle />
-          <Hint>The week you’re aiming for. Compare it with your current schedule in Analytics.</Hint>
-          <div className="lbar" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-            <div className="vtog" role="group" aria-label="Ideal schedule view">
-              <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
-              <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
-            </div>
-            <button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule', false)}>🖨️ Print ideal schedule</button>
-          </div>
-          {mode === 'day' ? <DayTimeline k="schi" /> : <>
-          {dv.tabs}
-          <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{dv.view ? ` · ${dv.label.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
-          {/* keyed by view so the add form starts on that view's repeat */}
-          <Crud
-            key={dv.view}
-            k="schi"
-            line={schLine}
-            freeze
-            hideCols={dv.hideCols}
-            nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined}
-            empty={dv.view ? `Nothing in your ideal schedule for ${dv.label.toLowerCase()}.` : 'No activities in your ideal schedule yet.'}
-            duplicable
-            photoInTitle
-            filter={dv.filter}
-            defaults={dv.defaults}
-            editable
-            confirmDelete="activity"
-            extra={DURATION_COL}
-            onAdded={(r) => idealToAlbum(r)}
-            onEdited={(_, r) => { ideal.idealEdited(r); idealToAlbum(r); }}
-            onDeleted={ideal.idealGone}
-          />
-          </>}
-        </>
-      }
     />
   );
 }

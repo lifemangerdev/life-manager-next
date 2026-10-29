@@ -581,7 +581,8 @@ export const C: Record<string, Collection> = {
   sch: { f: [IDEAL_F(['title'], false), ...SCH_F.slice(0, -2), f('isHab', 'Also a habit?', '🎯', 'checkbox'), f('isTodo', 'Also a todo?', '✅', 'checkbox'), ...SCH_F.slice(-2)], sort: 'from', asc: true },
   hab: { f: [f('isBud', 'Make it a budget also?', '💰', 'checkbox', { last: true }), f('cost', 'Cost each time', '💵', 'number', { m: true, opt: true, showWhen: ['isBud', ['on']], noCol: true }), IDEAL_F(), f('name', 'Habit', '🎯'), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), MIN_DUR_F, TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true })] },
   // the ideal schedule has the current one's fields, plus a minimum duration after the end time
-  schi: { f: SCH_F.flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : [x])), sort: 'from', asc: true },
+  // ideal schedule: also which business an activity is for (blank = personal), each business has its own tab
+  schi: { f: SCH_F.flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : x.n === 'cat' ? [x, { ...BIZ_F, l: 'For business' }] : [x])), sort: 'from', asc: true },
 
   /* ---------- Docs ---------- */
   // any other document: insurance policy, rent agreement, warranty card, certificates…
