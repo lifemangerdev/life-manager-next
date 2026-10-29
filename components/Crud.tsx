@@ -1462,10 +1462,11 @@ export function Crud({
   ownView?: { label: string; ic: string; first?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void; add: (defaults?: Record<string, string>) => void }) => ReactNode };
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
 }) {
-  const { add, del, patch, list } = useStore();
+  const { S, add, del, patch, list } = useStore();
   const [err, setErr] = useState('');
   const [edit, setEdit] = useState<any>(null);
-  const c = C[k];
+  const collectionBase = C[k];
+  const c = collectionBase ? { ...collectionBase, f: collectionBase.f.filter((f) => !f.profileWhen || f.profileWhen(S.prof)) } : collectionBase;
   const [pendingDel, setPendingDel] = useState<any>(null);
   // ⧉ asks first, like delete
   const [pendingDup, setPendingDup] = useState<any>(null);

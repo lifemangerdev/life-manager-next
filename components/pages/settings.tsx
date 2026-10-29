@@ -576,6 +576,28 @@ export function Settings() {
         }}>Log out</button>
         <ChangePassword />
       </Card>
+      <Card title="📱 Devices">
+        <form onSubmit={saveLook}>
+          <label>
+            Mobile applications
+            <select name="mobileOS" defaultValue={p.mobileOS || 'both'}>
+              <option value="android">Android user</option>
+              <option value="ios">iOS user</option>
+              <option value="both">Use both Android and iOS</option>
+            </select>
+          </label>
+          <label>
+            Desktop and web applications
+            <select name="desktopOS" defaultValue={p.desktopOS || 'both'}>
+              <option value="android">Android user</option>
+              <option value="ios">iOS user</option>
+              <option value="both">Use both Android and iOS</option>
+            </select>
+          </label>
+          <button className="btn">Save</button>
+        </form>
+        <p className="mu" style={{ marginBottom: 0 }}>Only the app-store links for your devices will be asked for when you add software.</p>
+      </Card>
       <Card title="Appearance">
         <form onSubmit={saveLook}>
           <label>

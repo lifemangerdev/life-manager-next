@@ -31,6 +31,7 @@ export type Field = {
   refExtra?: [string, string][] | ((list: (k: string) => any[]) => [string, string][]); // extra [value, label] choices in a 'ref' dropdown besides the referenced rows, e.g. Cash, or businesses
   unsure?: string; // label of a tick box next to a date / time box that saves no value instead (e.g. "Not sure")
   hideWhen?: [string, string[]]; // hidden (and cleared) in the form while another field has one of these values
+  profileWhen?: (prof: any) => boolean; // field is shown only when the user's profile matches
   oHint?: string; // 'combo' / 'chips': the label shown beside its fixed choices (`o`) in the suggestions
   any?: string; // a choice that counts as every other one when filtering (e.g. a budget's "All seasons")
   showWhen?: [string, string[]]; // the other way round: only shown while another field has one of these values
@@ -565,8 +566,8 @@ export const C: Record<string, Collection> = {
   shop: { f: [f('item', 'Item', '🛍️'), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('price', 'Price', '💲', 'number', { m: true, opt: true }), f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL), f('store', 'Store', '🏬', 'text', { opt: true })], done: true, sort: 'item', asc: true },
   sw: { f: [f('name', 'Software name', '💻'), f('photo', 'Logo', '🖼️', 'file', { img: true, opt: true }), f('vendor', 'Vendor (brand)', '🏪', 'combo', { opt: true, ph: 'Search vendors or type a brand, e.g. Adobe', from: [['ven', 'name'], ['sw', 'vendor']], logoFrom: ['ven', 'name', 'logo'] }), f('plat', 'Platform type', '📱', 'multi', { o: PLATS, opt: true }),
       // each link only when its platform is ticked
-      f('iurl', 'iOS app link', '🍎', 'text', { opt: true, web: true, ph: 'Apple App Store link', showWhen: ['plat', ['Mobile application']] }),
-      f('aurl', 'Android app link', '🤖', 'text', { opt: true, web: true, ph: 'Google Play Store link', showWhen: ['plat', ['Mobile application']] }),
+      f('iurl', 'iOS app link', '🍎', 'text', { opt: true, web: true, ph: 'Apple App Store link', showWhen: ['plat', ['Mobile application']], profileWhen: (p) => !p?.mobileOS || p.mobileOS === 'ios' || p.mobileOS === 'both' }),
+      f('aurl', 'Android app link', '🤖', 'text', { opt: true, web: true, ph: 'Google Play Store link', showWhen: ['plat', ['Mobile application']], profileWhen: (p) => !p?.mobileOS || p.mobileOS === 'android' || p.mobileOS === 'both' }),
       f('wurl', 'Web app link', '🌐', 'text', { opt: true, web: true, ph: 'e.g. figma.com', showWhen: ['plat', ['Web application']] }),
       f('stock', 'Downloaded?', '⬇️', 'checkbox', { yn: ['Downloaded', 'Not downloaded'] }),
       f('durl', 'Desktop app link', '💻', 'text', { opt: true, web: true, ph: 'Download page link', showWhen: ['plat', ['Desktop application']] }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
