@@ -1150,6 +1150,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
         <a className="ph-btn" href={`tel:+${full}`} title={`Call ${shown}`} aria-label={`Call ${shown}`} onClick={(e) => e.stopPropagation()}>📞</a>
         <a className="ph-btn" href={`https://wa.me/${full}`} target="_blank" rel="noopener noreferrer" title={`WhatsApp ${shown}`} aria-label={`WhatsApp ${shown}`} onClick={(e) => e.stopPropagation()}><WaIcon /></a>
         <span>{shown}</span>
+        <CopyBtn text={shown} label={`Copy ${shown}`} />
       </span>
     ) : <></>;
   }
