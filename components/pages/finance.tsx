@@ -341,6 +341,8 @@ function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
 
 
       <div className="an-grid">
+        {/* All: how much is personal and how much each business's */}
+        {biz === '*' ? <Breakdown mode={chart} title="👥 Personal vs work" rows={groupSum(rows, (r) => (r.biz ? `🏢 ${list('biz').find((b: any) => String(b.id) === String(r.biz))?.name || 'Work'}` : '👤 Personal'))} total={total} /> : null}
         <Breakdown mode={chart} title="🎯 Planned vs unplanned" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Planned (in a budget)' : '⚠️ Unplanned (no budget)'))} total={total} />
         <Breakdown mode={chart} title="🏷️ By category" rows={groupSum(rows, (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)))} total={total} />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
@@ -692,7 +694,7 @@ const CostBreakdown = ({ b }: { b: any }) => {
   ) : null;
 };
 
-function BudgetAnalytics({ budgets }: { budgets: any[] }) {
+function BudgetAnalytics({ budgets, all }: { budgets: any[]; all?: boolean }) {
   const { list } = useStore();
   const [chart, setChart] = useChartMode('budget', 'pie');
   const group = (key: (budget: any) => string) => {
@@ -718,6 +720,8 @@ function BudgetAnalytics({ budgets }: { budgets: any[] }) {
         <ChartModeToggle mode={chart} setMode={setChart} />
       </div>
       <div className="an-grid">
+        {/* All: budgeted for personal life vs each business */}
+        {all ? <Pie title="👥 Personal vs work" mode={chart} fmt={money} data={group((b) => (b.biz ? list('biz').find((x: any) => String(x.id) === String(b.biz))?.name || 'Work' : 'Personal'))} /> : null}
         <Pie title="🔁 By recurring" mode={chart} fmt={money} data={group((b) => b.rec || 'Monthly')} />
         <Pie title="🏷️ By category" mode={chart} fmt={money} data={group((b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} />
         <Pie title="🧩 By life area" mode={chart} fmt={money} data={group((b) => b.area || 'Not set')} />
@@ -875,7 +879,7 @@ export function Budget() {
                 );
               })}
             </Card>
-            <BudgetAnalytics budgets={sb} />
+            <BudgetAnalytics budgets={sb} all={biz === '*'} />
           </>
         ) : (
           <Empty>Add a budget first.</Empty>
