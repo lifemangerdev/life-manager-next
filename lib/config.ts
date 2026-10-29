@@ -425,7 +425,8 @@ export const C: Record<string, Collection> = {
   /* ---------- Relationships ---------- */
   con: {
     f: [
-      f('name', 'Name', '👤'), BIZ_F,
+      // personal, or a business's (Work) — e.g. a supplier of Owala's Kitchen
+      f('name', 'Name', '👤'), { ...BIZ_F, l: 'Personal/Work?', ic: '👥', none: '👤 Personal', rl: (r: any) => `🏢 Work — ${r.name}` },
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
