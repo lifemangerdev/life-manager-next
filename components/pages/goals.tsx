@@ -4,7 +4,7 @@ import { useStore } from '@/lib/store';
 import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodLabel } from '@/lib/categories';
 import { Bar, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
-import { AttImg, checkItems, ChecklistView, Crud, Hint } from '../Crud';
+import { AttImg, checkItems, ChecklistView, Crud, Hint, safeText } from '../Crud';
 
 /** Milestones ticked off, as "3 / 5". */
 const stepsDone = (g: any) => { const s = checkItems(g.steps); return s.length ? `${s.filter((x) => x.d).length} / ${s.length}` : ''; };
@@ -61,8 +61,8 @@ export function Goals() {
     const k = kindOf(g);
     return (
       <>
-        {g.photo ? <AttImg att={g.photo} alt={g.title} className="cph fit" /> : <div className="cph">{ICON[k]}</div>}
-        <h4>{done ? '🏆 ' : ''}{g.title}</h4>
+        {g.photo ? <AttImg att={g.photo} alt={safeText(g.title)} className="cph fit" /> : <div className="cph">{ICON[k]}</div>}
+        <h4>{done ? '🏆 ' : ''}{safeText(g.title)}</h4>
         <div className="mu" style={{ fontSize: 13 }}>
           {[`${ICON[k]} ${k}`, k === 'Goal' ? g.horizon : g.start ? `▶️ ${fmtDate(g.start)}` : '', g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.by ? `🎯 ${fmtDate(g.by)}${!done && g.by < t0 ? ' (passed)' : ''}` : '', g.status || 'Not started'].filter(Boolean).join(' · ')}
         </div>

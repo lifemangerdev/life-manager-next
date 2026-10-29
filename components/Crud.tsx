@@ -1109,6 +1109,11 @@ export const refExtras = (f: Field, list: (k: string) => any[]): [string, string
 
 /** A row's value for a field: stored, or worked out from the row for derived fields (e.g. time of day). */
 export const fieldVal = (f: Field, r: any) => (f.derive ? f.derive(r) : r[f.n]);
+export const safeText = (v: any): string => {
+  if (typeof v === 'string' || typeof v === 'number') return String(v);
+  if (v && typeof v === 'object') return String(v.title ?? v.name ?? v.text ?? '');
+  return '';
+};
 
 function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   const { list } = useStore();
@@ -1175,7 +1180,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.mask) return v ? <span className="mask-cp"><MaskCell value={String(v ?? '')} hidden={f.mask === 2 ? '••••••••' : maskLast4(v)} />{f.t === 'password' ? <CopyBtn text={String(v)} label={`Copy ${f.l.toLowerCase()}`} /> : null}</span> : <MaskCell value="" hidden="" />;
   // any link (website fields, links typed into text fields) opens in a new tab and can be copied
   if ((f.t === 'url' || typeof v === 'string') && v && isUrl(String(v))) return <LinkOut url={String(v).trim()} />;
-  return <>{v ?? ''}</>;
+  return <>{safeText(v)}</>;
 }
 
 // lists whose rows get a picture found by name when saved without one (not people or documents)
@@ -1527,7 +1532,7 @@ export function Crud({
   };
   // the field that names a row in titles and confirmations; never a masked one (card / ID numbers must stay hidden)
   const nameF = (c.name && c.f.find((f) => f.n === c.name)) || c.f.find((f) => (!f.t || f.t === 'text' || f.t === 'combo') && !f.mask && f.n !== 'notes') || c.f.find((f) => f.t === 'select');
-  const nameOf = (r: any) => (nameF ? r[nameF.n] : undefined);
+  const nameOf = (r: any) => safeText(nameF ? r[nameF.n] : undefined);
   // saved without a photo: a picture is looked up by its name (Wikipedia, then Openverse) and linked in, in the background
   const autoPic = (r: any) => {
     const pf = c.f.find((f) => f.t === 'file' && f.img);
