@@ -239,7 +239,7 @@ export default function Shell() {
 }
 
 function AppShell() {
-  const { saveError } = useStore();
+  const { S, saveError } = useStore();
   // N opens this page's ＋ Add (its first one on screen), unless you're typing, a pop-up is open or a modifier is held
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -380,7 +380,7 @@ function AppShell() {
       </nav>
       <main>
         {saveError ? <p role="status" className="card" style={{ color: 'var(--rd)', padding: '8px 12px' }}>⚠️ {saveError}</p> : null}
-        <NowNext onOpen={() => go('sched', 'week')} />
+        <NowNext onOpen={() => go('sched', S.prof?.useIdeal ? 'ideal' : 'week')} />
         <Clock />
         <PageCover key={'cover-' + pageKey} page={pageKey} />
         {item.k === 'home' ? <Banner /> : null}

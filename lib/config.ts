@@ -75,6 +75,16 @@ const FIN_CAT_SEL: Partial<Field> = { opts: (l) => catOptions(l(FIN_CATS_KEY)), 
 /** Business expense / budget categories (Settings › Business), stored like the finance ones. */
 export const BIZ_CATS_KEY = 'bcat';
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
+
+/** Relationship categories and their terms, editable in Settings › Relationships. */
+export const REL_CATS_KEY = 'rcat';
+export const DEFAULT_REL_CATS: [string, string, string[]][] = [
+  ['Family', '👨‍👩‍👧', ['Parents', 'Parent', 'Grandparent', 'Brother', 'Sister', 'Uncle', 'Aunt', 'Mama', 'Mami', 'Chacha', 'Chachi', 'Mausi', 'Mausa']],
+  ['Friends', '🤝', []], ['Co-workers', '💼', []], ['Partner', '❤️', []], ['Acquaintance', '👋', []], ['Other', '🧑', []],
+];
+const relCatList = (l: (k: string) => any[]) => (l(REL_CATS_KEY).length ? l(REL_CATS_KEY) : DEFAULT_REL_CATS.map(([name, icon, subs], i) => ({ id: i + 1, name, icon, subs })));
+export const relCatOptions = (l: (k: string) => any[]) => catOptions(relCatList(l));
+export const relCatIcon = (l: (k: string) => any[], value: string) => catIcon(relCatList(l), value);
 // until they're set up in Settings › Business, the starting set
 const bizCatList = (l: (k: string) => any[]) => (l(BIZ_CATS_KEY).length ? l(BIZ_CATS_KEY) : DEFAULT_BIZ_CATS.map(([name, icon], i) => ({ id: i + 1, name, icon, subs: [] })));
 const bizCats = (when: [string, string[]]): Field['alt'] => ({ when, opts: (l) => catOptions(bizCatList(l)), vic: (l, v) => catIcon(bizCatList(l), v) });
@@ -298,6 +308,7 @@ export const C: Record<string, Collection> = {
   pcat: { f: [f('name', 'Life area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' })], sort: 'id', asc: true },
   // business expense / budget categories (Settings › Business)
   bcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true },
+  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('subs', 'Relations / names to use', '🏷️', 'chips', { opt: true, ph: 'Mama, Mami, Uncle…' })], sort: 'id', asc: true },
   fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true },
   bud: {
     f: [
@@ -434,7 +445,7 @@ export const C: Record<string, Collection> = {
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
-      f('rel', 'Relation', '🤝', 'select', { o: [{ g: 'Family', o: ['Parents', 'Brother', 'Sister', 'Mama', 'Mami', 'Grandparent'] }, 'Friend', 'Co-worker', 'Brother', 'Sister', 'Girlfriend', 'Boyfriend', 'Acquaintance'], vic: (_l, v) => REL_IC[String(v).split(' › ').pop()!] || '' }),
+      f('rel', 'Relation', '🤝', 'select', { opts: (l) => relCatOptions(l), vic: (l, v) => relCatIcon(l, v) || REL_IC[String(v).split(' › ').pop()!] || '' }),
       f('skills', 'Skills', '🛠️', 'links', { last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']] }),
       f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),

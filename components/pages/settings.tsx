@@ -1,6 +1,6 @@
 'use client';
 import { ChangeEvent, FormEvent, useContext, useEffect, useRef, useState } from 'react';
-import { BIZ_CATS_KEY, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, THEMES } from '@/lib/config';
+import { BIZ_CATS_KEY, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, DEFAULT_REL_CATS, Field, FONTS, LANGUAGES, REL_CATS_KEY, THEMES } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
 import { phoneEmail, supabase } from '@/lib/supabase';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
@@ -507,6 +507,19 @@ function BusinessSettings() {
   );
 }
 
+function RelationshipSettings() {
+  const { list, add } = useStore();
+  useEffect(() => {
+    if (!list(REL_CATS_KEY).length) DEFAULT_REL_CATS.forEach(([name, icon, subs], i) => add(REL_CATS_KEY, { id: Date.now() + i, name, icon, subs, created: new Date().toISOString() }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <Card title="🤝 Relationships">
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Create categories that match your culture and community, then add the names you use. These choices appear in the <b>Relation</b> field when adding a contact.</p>
+      <Crud k={REL_CATS_KEY} empty="No relationship categories — add one." editable reorderable confirmDelete="relationship category" />
+    </Card>
+  );
+}
+
 export function Settings() {
   const { S, setKey, replaceAll, logout } = useStore();
   const canInstall = useInstall().show;
@@ -541,7 +554,7 @@ export function Settings() {
   return (
     <Tabbed
       label="👤 Personal"
-      more={[['🏢 Business', <BusinessSettings key="biz" />]]}
+      more={[['🤝 Relationships', <RelationshipSettings key="relcats" />], ['🏢 Business', <BusinessSettings key="biz" />]]}
       main={
     <>
       {note ? <Card style={{ color: 'var(--ac)' }}>{note}</Card> : null}

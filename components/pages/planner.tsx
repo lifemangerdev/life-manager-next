@@ -1095,10 +1095,14 @@ export function NowNext({ onOpen }: { onOpen: () => void }) {
   const now = items.filter((x) => x.t && x.e && (x.e > x.t ? x.t <= t && t < x.e : t >= x.t || t < x.e));
   const next = items.find((x) => x.t && x.t > t);
   const span = (x: { t: string; e?: string }) => fmtTime(x.t) + (x.e ? ` – ${fmtTime(x.e)}` : '');
+  const active = activeSched(S.prof);
+  const scheduleName = active === 'schi' ? tr('Ideal schedule') : tr('Current schedule');
   return (
-    <button ref={ref} className="nownext" onClick={onOpen} title="Open today’s schedule">
+    <button ref={ref} className="nownext" onClick={onOpen} title={`Open ${scheduleName}`}>
+      <span><b>{active === 'schi' ? '✨' : '🗓️'} {scheduleName}:</b></span>
       <span><b>▶ {tr('Now')}:</b> {now.length ? now.map((x) => `${x.i} ${x.n} (${span(x)})`).join(', ') : <span className="mu">{tr('Nothing scheduled')}</span>}</span>
       <span><b>⏭ {tr('Up next')}:</b> {next ? `${next.i} ${next.n} · ${span(next)}` : <span className="mu">{tr('Nothing more today')}</span>}</span>
+      <span aria-hidden="true">→</span>
     </button>
   );
 }
