@@ -4,7 +4,7 @@ import { useStore } from '@/lib/store';
 import { fmtTime, ld } from '@/lib/util';
 import { NavCtx } from './pages/home';
 import { activeSched, habArchived, occursOn } from './pages/planner';
-import { ALARM_SOUND_NAMES } from '@/lib/config';
+import { ALARM_SOUND_NAMES, C, rowScope } from '@/lib/config';
 import { stopTimer } from './pages/timer';
 
 const LEAD = 2; // minutes before the start time, unless Settings › Reminders says otherwise
@@ -13,7 +13,7 @@ const RUN_KEY = 'ttRun'; // the running timer (Time Tracker)
 
 // `up`: the timer's planned duration is over (rather than something starting soon)
 // `tt`: a time entry (added with a start and a duration) whose duration is over, rather than the running timer
-type Pop = { key: string; name: string; from: string; to?: string; tab: string; sub: string; up?: boolean; tt?: number; sound?: string };
+type Pop = { key: string; name: string; from: string; to?: string; tab: string; sub: string; up?: boolean; tt?: number; sound?: string; work?: boolean }; // work: rings with the 💼 work sound
 // an activity's "Reminder sound" (its label) → the sound's id
 const soundId = (label?: string) => ALARM_SOUND_NAMES.find(([, l]) => l === label)?.[0];
 const toM = (hhmm: string) => { const [h, m] = String(hhmm || '').split(':').map(Number); return Number.isNaN(h) ? -1 : h * 60 + (m || 0); };
@@ -150,12 +150,12 @@ export function Reminders() {
     const check = () => {
       const now = new Date(), day = ld(now), nowM = now.getHours() * 60 + now.getMinutes();
       const due = new Map<string, Pop>();
-      const soon = (from: string, name: string, to: string | undefined, tab: string, sub: string, sound?: string) => {
+      const soon = (from: string, name: string, to: string | undefined, tab: string, sub: string, sound?: string, work?: boolean) => {
         const [h, m] = String(from).split(':').map(Number);
         const until = h * 60 + m - nowM;
         if (!on || until < 0 || until > lead) return;
         const key = `${from}|${String(name).trim().toLowerCase()}`;
-        if (!due.has(key)) due.set(key, { key, name, from, to, tab, sub, sound });
+        if (!due.has(key)) due.set(key, { key, name, from, to, tab, sub, sound, work });
       };
       // the schedule in use (the ideal one when "Ideal schedule on?" is ticked, else the current one), and habits
       const sk = activeSched(profRef.current);
@@ -163,13 +163,13 @@ export function Reminders() {
         listRef.current(k).forEach((x: any) => {
           if (!x.from || !x[nf] || !occursOn(x, day)) return;
           if (k === 'hab' && habArchived(x, listRef.current('hab'))) return; // paused
-          soon(x.from, x[nf], x.to, tab, sub, soundId(x.sound));
+          soon(x.from, x[nf], x.to, tab, sub, soundId(x.sound), rowScope(C[k], x) === 'work');
         })
       );
       // tasks due today that aren't done, at their start time (else their due time)
       listRef.current('todo').forEach((x: any) => {
         const at = x.from || x.dueT;
-        if (x.due === day && at && x.text && x.status !== 'Completed') soon(at, x.text, x.from ? x.to : undefined, 'todo', 'x');
+        if (x.due === day && at && x.text && x.status !== 'Completed') soon(at, x.text, x.from ? x.to : undefined, 'todo', 'x', undefined, rowScope(C.todo, x) === 'work');
       });
       // a time entry added before it ended (start + duration, or start – end, today) whose time is now up
       listRef.current('tt').forEach((x: any) => {
@@ -213,8 +213,9 @@ export function Reminders() {
   const ringing = pops.length > 0;
   useEffect(() => {
     if (!ringing) return;
-    // an activity's own sound when it has one, else the default from Settings
-    startRing(pops.find((p) => p.sound)?.sound || prof.alarmSound, prof.alarmVol ?? 100);
+    // an activity's own sound when it has one, else Settings' 💼 work sound for a work one (when set) or the 👤 personal sound
+    const first = pops.find((p) => p.sound) || pops[0];
+    startRing(first?.sound || (first?.work && prof.alarmSoundWork) || prof.alarmSound, prof.alarmVol ?? 100);
     return stopRing;
   }, [ringing]); // eslint-disable-line react-hooks/exhaustive-deps
 

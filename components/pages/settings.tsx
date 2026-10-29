@@ -698,12 +698,22 @@ export function Settings() {
         </label>
         {/* 🔊 the alarm's sound and loudness (reminders and the timer's time's-up) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
-          🔊 Sound
+          🔊 👤 Personal sound
           <select value={p.alarmSound || 'pop'} style={{ width: 'auto' }} onChange={(e) => { setKey('prof', { ...p, alarmSound: e.target.value }); previewSound(e.target.value, p.alarmVol ?? 100); }}>
             <optgroup label="Loud — to wake you from deep sleep">{SOUNDS.filter((x) => x.loud).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
             <optgroup label="Calm">{SOUNDS.filter((x) => !x.loud).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
           </select>
           <button type="button" className="fclear" onClick={() => previewSound(p.alarmSound || 'pop', p.alarmVol ?? 100)}>▶ Preview</button>
+        </div>
+        {/* a work activity, habit or task (Work life area, or a business's) rings with its own sound */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
+          🔊 💼 Work sound
+          <select value={p.alarmSoundWork || ''} style={{ width: 'auto' }} onChange={(e) => { setKey('prof', { ...p, alarmSoundWork: e.target.value }); if (e.target.value) previewSound(e.target.value, p.alarmVol ?? 100); }}>
+            <option value="">Same as personal</option>
+            <optgroup label="Loud — to wake you from deep sleep">{SOUNDS.filter((x) => x.loud).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
+            <optgroup label="Calm">{SOUNDS.filter((x) => !x.loud).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
+          </select>
+          <button type="button" className="fclear" onClick={() => previewSound(p.alarmSoundWork || p.alarmSound || 'pop', p.alarmVol ?? 100)}>▶ Preview</button>
         </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
           🔉 Volume
