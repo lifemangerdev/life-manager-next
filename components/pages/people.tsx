@@ -407,7 +407,7 @@ const titleOf = (c: any, myDob?: string) => {
 };
 
 /**
- * 🌳 Hierarchy: the family tree from contacts' Father of / Mother of. Parents who share children show as one couple
+ * 🌳 Hierarchy: the family tree from contacts' Father of / Mother of and Son / daughter of. Parents who share children show as one couple
  * ("Ramesh 💍 Sunita") with their children under them; a mother whose children all have a father shows beside him.
  */
 function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void } }) {
@@ -420,6 +420,14 @@ function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void 
     kidsIn(r, 'fatherOf').forEach((k) => { if (!father.has(k)) father.set(k, String(r.id)); });
     kidsIn(r, 'motherOf').forEach((k) => { if (!mother.has(k)) mother.set(k, String(r.id)); });
   });
+  // a child's own "Son / daughter of": a woman is the mother, anyone else the father (or the mother, when a father is set)
+  rows.forEach((r) => kidsIn(r, 'childOf').forEach((pid) => {
+    const id = String(r.id), p = byId.get(pid);
+    if (father.get(id) === pid || mother.get(id) === pid) return;
+    if (p?.gender === 'Female') { if (!mother.has(id)) mother.set(id, pid); }
+    else if (!father.has(id)) father.set(id, pid);
+    else if (!mother.has(id)) mother.set(id, pid);
+  }));
   const inTree = new Set([...father.keys(), ...mother.keys(), ...father.values(), ...mother.values()]);
   const byName = (a: string, b: string) => String(byId.get(a)?.name || '').localeCompare(String(byId.get(b)?.name || ''));
   // the children this person is drawn with: theirs as father, and as mother those without a father
@@ -453,7 +461,7 @@ function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void 
   };
   return (
     <div className="card wtree">
-      {tops.length ? <ul>{tops.map((id) => node(id, new Set()))}</ul> : <p className="mu" style={{ margin: 0 }}>No families yet — set <b>Father of</b> or <b>Mother of</b> on a contact to draw the tree.</p>}
+      {tops.length ? <ul>{tops.map((id) => node(id, new Set()))}</ul> : <p className="mu" style={{ margin: 0 }}>No families yet — set <b>Father of</b>, <b>Mother of</b> or <b>Son / daughter of</b> on a contact to draw the tree.</p>}
       {tops.length && out ? <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>{out} contact{out === 1 ? ' isn’t' : 's aren’t'} in a family yet.</p> : null}
     </div>
   );
