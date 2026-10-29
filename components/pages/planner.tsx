@@ -1492,7 +1492,8 @@ export function ScheduleIdeal() {
           freeze
           // ✏️ next to the name, in the column that stays put, so it's there however wide the table gets
           editInName
-          hideCols={dv.hideCols}
+          // a business's tab shows the Work category, not the life area (always Work there); 👤 Personal the other way round
+          hideCols={[...(dv.hideCols || []), ...(biz === '*' ? [] : biz ? ['cat'] : ['wcat'])]}
           nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined}
           empty={bizName ? `Nothing in ${bizName}’s ideal schedule${dv.view ? ` for ${dv.label.toLowerCase()}` : ''} yet.` : dv.view ? `Nothing in your ideal schedule for ${dv.label.toLowerCase()}.` : 'No activities in your ideal schedule yet.'}
           duplicable
