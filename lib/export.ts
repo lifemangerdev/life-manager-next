@@ -30,7 +30,7 @@ export async function toExcel(s: Sheet) {
   const ws = X.utils.aoa_to_sheet([s.head, ...s.rows]);
   ws['!cols'] = s.head.map((h, i) => ({ wch: Math.min(40, Math.max(h.length, ...s.rows.map((r) => String(r[i] ?? '').length)) + 2) }));
   const wb = X.utils.book_new();
-  X.utils.book_append_sheet(wb, ws, s.name.slice(0, 31));
+  X.utils.book_append_sheet(wb, ws, s.name.replace(/[:\\/?*[\]]+/g, ' ').trim().slice(0, 31) || 'Sheet1'); // Excel refuses : \ / ? * [ ] in sheet names
   X.writeFile(wb, fileName(s, 'xlsx'));
 }
 

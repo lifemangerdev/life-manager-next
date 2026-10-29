@@ -743,6 +743,8 @@ export function Contacts() {
           : biz ? (c) => !c.arch && String(c.biz || '') === biz && (!workRole || hasWorkRole(c, workRole))
           : (c) => !c.arch && personal(c)}
         noAdd={archived}
+        // 📤 Export: this tab's contacts (filters apply), or the ticked ones, to Excel, CSV or Google Sheets
+        exportable={['Contacts', archived ? 'Archived' : biz === '*' ? 'All' : biz ? list('biz').find((b: any) => String(b.id) === biz)?.name || 'Business' : 'Personal', workRole ? `${workRole}s` : ''].filter(Boolean).join(' – ')}
         // "Sunita Sharma Ma’am": a teacher's or mentor's title after the name, in every view
         titleSuffix={(c) => (titleOf(c) ? ` ${titleOf(c)}` : null)}
         ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
