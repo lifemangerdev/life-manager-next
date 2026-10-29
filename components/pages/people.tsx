@@ -2,7 +2,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
-import { tabBiz } from '@/lib/config';
+import { C, relCatOptions, tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, Crud, Hint, isUrl, setFieldValue } from '../Crud';
@@ -394,6 +394,86 @@ async function suggestGenderNow(form: HTMLFormElement, sel: HTMLSelectElement) {
   genderNote(sel, `🤖 Guessed ${r.why} — please check`);
 }
 
+/** ✏️ Edit in the selection bar: set the gender, or add / replace / remove a relation (and sub-relation), on every ticked contact. */
+function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) => void }) {
+  const { list, patch } = useStore();
+  const [open, setOpen] = useState(false);
+  const [gender, setGender] = useState('');
+  const [cat, setCat] = useState('');
+  const [sub, setSub] = useState('');
+  const [mode, setMode] = useState<'add' | 'replace' | 'remove'>('add');
+  const genders = C.con.f.find((f) => f.n === 'gender')?.o || [];
+  const cats = relCatOptions(list).map((o: any) => (typeof o === 'string' ? { name: o, subs: [] as string[] } : { name: o.g, subs: o.o as string[] }));
+  const subs = cats.find((c) => c.name === cat)?.subs || [];
+  const close = () => { setOpen(false); setGender(''); setCat(''); setSub(''); setMode('add'); };
+  const n = rows.length;
+  const apply = () => {
+    const value = cat && sub ? `${cat} › ${sub}` : cat;
+    // a relation and everything under it ("Family" covers "Family › Brother")
+    const under = (v: string) => v === cat || v.startsWith(cat + ' › ');
+    const after = rows.map((c) => {
+      const changes: any = {};
+      if (gender) changes.gender = gender === '-' ? '' : gender;
+      if (cat) {
+        const rels: string[] = [].concat(c.rel || []).map(String).filter(Boolean);
+        changes.rel = mode === 'replace' ? [value]
+          : mode === 'remove' ? rels.filter((v) => (sub ? v !== value : !under(v)))
+          // adding a sub-relation replaces its bare category ("Family" → "Family › Brother")
+          : [...new Set([...rels.filter((v) => !(sub && v === cat)), value])];
+      }
+      const row = { ...c, ...changes, edited: new Date().toISOString() };
+      patch('con', c.id, row);
+      return row;
+    });
+    onDone(after);
+    close();
+  };
+  const what = [gender ? `gender → ${gender === '-' ? 'not set' : gender}` : '', cat ? `${mode === 'add' ? 'add' : mode === 'replace' ? 'set relation to' : 'remove'} ${cat && sub ? `${cat} › ${sub}` : cat}${mode === 'remove' && !sub && subs.length ? ' (and its sub-relations)' : ''}` : ''].filter(Boolean).join(' · ');
+  return (
+    <>
+      <button type="button" className="btn" onClick={() => setOpen(true)}>✏️ Edit {n}</button>
+      {open ? (
+        <Popup title={`✏️ Edit ${n} contact${n === 1 ? '' : 's'}`} onClose={close}>
+          <p className="mu" style={{ marginTop: 0 }}>Only what you pick here changes — everything else on these contacts stays as it is.</p>
+          <label>⚧️ Gender
+            <select value={gender} onChange={(e) => setGender(e.target.value)}>
+              <option value="">— Don’t change —</option>
+              {genders.map((g) => <option key={g} value={g}>{g}</option>)}
+              <option value="-">Clear (not set)</option>
+            </select>
+          </label>
+          <label>🤝 Relation
+            <select value={cat} onChange={(e) => { setCat(e.target.value); setSub(''); }}>
+              <option value="">— Don’t change —</option>
+              {cats.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+            </select>
+          </label>
+          {cat && subs.length ? (
+            <label>🏷️ Sub-relation
+              <select value={sub} onChange={(e) => setSub(e.target.value)}>
+                <option value="">{mode === 'remove' ? `— All of ${cat} —` : `— Just ${cat} —`}</option>
+                {subs.map((x) => <option key={x} value={x}>{x}</option>)}
+              </select>
+            </label>
+          ) : null}
+          {cat ? (
+            <div className="chips" role="radiogroup" aria-label="What to do with the relation" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
+              {([['add', '➕ Add to their relations'], ['replace', '🔁 Replace their relations'], ['remove', '➖ Remove it']] as const).map(([m, l]) => (
+                <button key={m} type="button" role="radio" aria-checked={mode === m} className={'fclear' + (mode === m ? ' on' : '')} style={mode === m ? { background: 'var(--acs)', fontWeight: 600 } : undefined} onClick={() => setMode(m)}>{l}</button>
+              ))}
+            </div>
+          ) : null}
+          {what ? <p style={{ fontSize: 13 }}>Will {what} on {n} contact{n === 1 ? '' : 's'}.</p> : null}
+          <div className="modal-act">
+            <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={close}>Cancel</button>
+            <button type="button" className="btn" disabled={!what} onClick={apply}>Apply to {n}</button>
+          </div>
+        </Popup>
+      ) : null}
+    </>
+  );
+}
+
 export function Contacts() {
   const { list, add, patch } = useStore();
   const [ledger, setLedger] = useState<any>(null);
@@ -418,14 +498,15 @@ export function Contacts() {
   const nickFill = (c: any) => { if (!String(c.nick || '').trim() && firstWord(c.name)) patch('con', c.id, { nick: firstWord(c.name) }); };
   // contacts saved before this get theirs once
   useEffect(() => { list('con').forEach((c: any) => nickFill(c)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const venLink = (c: any) => {
+  // `n` keeps the ids of vendors made in one go (a bulk edit) apart
+  const venLink = (c: any, n = 0) => {
     const linked = list('ven').find((v: any) => String(v.con) === String(c.id));
     const vendorRelation = [].concat(c.rel || []).includes('Professional › Vendor') || c.bizRel === 'Vendor' || c.isVen;
     if (!vendorRelation) { if (linked) patch('ven', linked.id, { con: null }); return; }
     const phone = c.phone ? `${c.cc && !String(c.phone).startsWith('+') ? c.cc + ' ' : ''}${c.phone}` : '';
     const v = linked || list('ven').find((x: any) => String(x.name || '').trim().toLowerCase() === String(c.name || '').trim().toLowerCase());
     if (v) patch('ven', v.id, { name: c.name, ...(phone ? { phone } : {}), con: c.id, edited: new Date().toISOString() });
-    else add('ven', { id: Date.now(), name: c.name, phone, con: c.id, notes: c.email ? `Email: ${c.email}` : '', created: new Date().toISOString() });
+    else add('ven', { id: Date.now() + n, name: c.name, phone, con: c.id, notes: c.email ? `Email: ${c.email}` : '', created: new Date().toISOString() });
   };
   const ledgerOf = (c: any) => [...list('inc'), ...list('exp')].filter((r: any) => String(r.con) === String(c.id));
   const [chartMode, setChartMode] = useChartMode('rel');
@@ -553,6 +634,7 @@ export function Contacts() {
           }
         }}
         onOpen={(c) => setLedger(c)}
+        bulk={(rows, clear) => <BulkContacts rows={rows} onDone={(after) => { after.forEach((c, i) => { professionalFill(c); venLink(c, i); }); clear(); }} />}
         extra={[{ l: 'Ledger', ic: '📒', cell: (c) => { const n = ledgerOf(c).length; return <button type="button" className="fclear" onClick={() => setLedger(c)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }, { l: 'Time together', ic: '⏱️', cell: (c) => { const t = timeWith(list, c.name); return t.length ? <button type="button" className="fclear" onClick={() => setLedger(c)}>⏱️ {fmtDur(totalMins(t))}</button> : null; } }]}
       />
       {ledger ? <Ledger contact={ledger} onClose={() => setLedger(null)} /> : null}

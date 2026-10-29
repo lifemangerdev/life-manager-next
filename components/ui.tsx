@@ -63,8 +63,9 @@ export function useSelection(shownIds: (number | string)[]) {
 }
 
 /** Bar shown while items are ticked: how many, select all / clear, and delete them all after an "Are you sure?". */
-export function SelBar({ n, total, noun, plural, onAll, onClear, onDelete }: {
+export function SelBar({ n, total, noun, plural, onAll, onClear, onDelete, extra }: {
   n: number; total: number; noun: string; plural?: string; onAll: () => void; onClear: () => void; onDelete: () => void;
+  extra?: ReactNode; // more bulk actions, before Delete (e.g. contacts' ✏️ Edit)
 }) {
   const [ask, setAsk] = useState(false);
   useEffect(() => {
@@ -81,6 +82,7 @@ export function SelBar({ n, total, noun, plural, onAll, onClear, onDelete }: {
       {n < total ? <button type="button" className="fclear" onClick={onAll}>Select all {total}</button> : null}
       <button type="button" className="fclear" onClick={onClear}>Clear</button>
       <span style={{ flex: 1 }} />
+      {extra}
       <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => setAsk(true)}>🗑️ Delete {n}</button>
       {ask ? (
         <div className="modal-bg top" onClick={() => setAsk(false)}>

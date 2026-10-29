@@ -1407,6 +1407,7 @@ export function Crud({
   parentField,
   childLabel,
   tableHide,
+  bulk,
 }: {
   k: string;
   empty?: string;
@@ -1458,6 +1459,8 @@ export function Crud({
   parentField?: string;
   /** what a child is called on the add button, e.g. "sub-task" */
   childLabel?: string;
+  /** more actions for the ticked rows, shown in the selection bar (e.g. contacts' bulk edit); `clear` unticks them */
+  bulk?: (rows: any[], clear: () => void) => ReactNode;
   /** columns left out of the table view only (still in the form, filters, list and gallery) */
   tableHide?: string[];
   lineDone?: { get: (row: any) => boolean }; // rows struck through in the List view (default: ticked rows of lists with a done box)
@@ -1968,7 +1971,7 @@ export function Crud({
         ) : null}
       </div>
       {hasFilters && filtersOpen ? <FilterBar fields={hideCols ? c.f.filter((f) => !hideCols.includes(f.n)) : c.f} rows={base} flt={flt} setFlt={setFlt} shown={rows.length} done={!!c.done} total={moneyF ? <b className="ftotal">Total {moneyF.l.toLowerCase()}: {money(rows.reduce((a: number, r: any) => a + (+r[moneyF.n] || 0), 0))}</b> : null} /> : null}
-      <SelBar n={pick.ids.length} total={rows.length} noun={noun} onAll={pick.all} onClear={pick.clear} onDelete={removeMany} />
+      <SelBar n={pick.ids.length} total={rows.length} noun={noun} onAll={pick.all} onClear={pick.clear} onDelete={removeMany} extra={bulk && pick.some ? bulk(rows.filter((r: any) => pick.has(r.id)), pick.clear) : null} />
       {/* gallery and list have no column headings, so their totals go in a line above */}
       {fieldTotals && view !== 'table' && rows.length ? (
         <div className="fbar">
