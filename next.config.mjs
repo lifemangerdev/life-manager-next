@@ -6,7 +6,5 @@ const nextConfig = {
   reactStrictMode: true,
   distDir: process.env.NEXT_DIST_DIR || '.next',
   ...(mobile ? { output: 'export', images: { unoptimized: true } } : {}),
-  // server routes are named route.server.ts: the website builds them, the Android app's static copy (which can't run them) leaves them out
-  pageExtensions: mobile ? ['tsx', 'ts', 'jsx', 'js'] : ['tsx', 'ts', 'jsx', 'js', 'server.ts'],
 };
 export default nextConfig;
