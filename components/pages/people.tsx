@@ -472,11 +472,11 @@ export function Contacts() {
               <ChartModeToggle mode={chartMode} setMode={setChartMode} />
             </div>
             <Stats>
-              <Stat l="Contacts" v={cs.length} />
-              <Stat l="Average age" v={ages.length ? `${avgAge.toFixed(1)} yrs` : '—'} s={ages.length ? `youngest ${Math.min(...ages)} · oldest ${Math.max(...ages)} · ${ages.length} with a birthday` : 'Add birthdays to see this'} />
-              <Stat l="Countries" v={Object.keys(countries).length} />
-              <Stat l="States" v={Object.keys(states).length} />
-              <Stat l="Cities" v={Object.keys(cities).length} />
+              <Stat l="👥 Total contacts" v={cs.length} />
+              <Stat l="🎂 Average age" v={ages.length ? `${avgAge.toFixed(1)} yrs` : '—'} s={ages.length ? `youngest ${Math.min(...ages)} · oldest ${Math.max(...ages)} · ${ages.length} with a birthday` : 'Add birthdays to see this'} />
+              <Stat l="🌍 Countries" v={Object.keys(countries).length} />
+              <Stat l="🗺️ States" v={Object.keys(states).length} />
+              <Stat l="🏙️ Cities" v={Object.keys(cities).length} />
             </Stats>
             <div className="pie-grid">
               <Pie mode={chartMode} title="🌍 By country" data={countries} />
