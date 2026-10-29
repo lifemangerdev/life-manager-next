@@ -394,10 +394,11 @@ async function suggestGenderNow(form: HTMLFormElement, sel: HTMLSelectElement) {
   genderNote(sel, `🤖 Guessed ${r.why} — please check`);
 }
 
-/** ✏️ Edit in the selection bar: set the gender, or add / replace / remove a relation (and sub-relation), on every ticked contact. */
+/** ✏️ Edit in the selection bar: move to Personal or a business, set the gender, or add / replace / remove a relation (and sub-relation), on every ticked contact. */
 function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) => void }) {
   const { list, patch } = useStore();
   const [open, setOpen] = useState(false);
+  const [biz, setBiz] = useState(''); // '' = don't change, '-' = Personal, else a business's id
   const [gender, setGender] = useState('');
   const [cat, setCat] = useState('');
   const [sub, setSub] = useState('');
@@ -405,7 +406,7 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
   const genders = C.con.f.find((f) => f.n === 'gender')?.o || [];
   const cats = relCatOptions(list).map((o: any) => (typeof o === 'string' ? { name: o, subs: [] as string[] } : { name: o.g, subs: o.o as string[] }));
   const subs = cats.find((c) => c.name === cat)?.subs || [];
-  const close = () => { setOpen(false); setGender(''); setCat(''); setSub(''); setMode('add'); };
+  const close = () => { setOpen(false); setBiz(''); setGender(''); setCat(''); setSub(''); setMode('add'); };
   const n = rows.length;
   const apply = () => {
     const value = cat && sub ? `${cat} › ${sub}` : cat;
@@ -413,6 +414,7 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
     const under = (v: string) => v === cat || v.startsWith(cat + ' › ');
     const after = rows.map((c) => {
       const changes: any = {};
+      if (biz) changes.biz = biz === '-' ? '' : biz;
       if (gender) changes.gender = gender === '-' ? '' : gender;
       if (cat) {
         const rels: string[] = [].concat(c.rel || []).map(String).filter(Boolean);
@@ -428,13 +430,21 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
     onDone(after);
     close();
   };
-  const what = [gender ? `gender → ${gender === '-' ? 'not set' : gender}` : '', cat ? `${mode === 'add' ? 'add' : mode === 'replace' ? 'set relation to' : 'remove'} ${cat && sub ? `${cat} › ${sub}` : cat}${mode === 'remove' && !sub && subs.length ? ' (and its sub-relations)' : ''}` : ''].filter(Boolean).join(' · ');
+  const bizName = (id: string) => list('biz').find((b: any) => String(b.id) === id)?.name || 'a business';
+  const what = [biz ? (biz === '-' ? 'move to Personal' : `move to Work — ${bizName(biz)}`) : '', gender ? `gender → ${gender === '-' ? 'not set' : gender}` : '', cat ? `${mode === 'add' ? 'add' : mode === 'replace' ? 'set relation to' : 'remove'} ${cat && sub ? `${cat} › ${sub}` : cat}${mode === 'remove' && !sub && subs.length ? ' (and its sub-relations)' : ''}` : ''].filter(Boolean).join(' · ');
   return (
     <>
       <button type="button" className="btn" onClick={() => setOpen(true)}>✏️ Edit {n}</button>
       {open ? (
         <Popup title={`✏️ Edit ${n} contact${n === 1 ? '' : 's'}`} onClose={close}>
           <p className="mu" style={{ marginTop: 0 }}>Only what you pick here changes — everything else on these contacts stays as it is.</p>
+          <label>👥 Personal/Work?
+            <select value={biz} onChange={(e) => setBiz(e.target.value)}>
+              <option value="">— Don’t change —</option>
+              <option value="-">👤 Personal</option>
+              {list('biz').map((b: any) => <option key={b.id} value={String(b.id)}>🏢 Work — {b.name}</option>)}
+            </select>
+          </label>
           <label>⚧️ Gender
             <select value={gender} onChange={(e) => setGender(e.target.value)}>
               <option value="">— Don’t change —</option>
