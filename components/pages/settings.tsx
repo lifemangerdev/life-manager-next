@@ -1,7 +1,7 @@
 'use client';
 import { ChangeEvent, FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import { SUB_SEP } from '@/lib/categories';
-import { BIZ_CATS_KEY, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, REL_CATS_KEY, relPath, THEMES } from '@/lib/config';
+import { BIZ_CATS_KEY, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, REL_CATS_KEY, relPath, relSideOf, THEMES } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
 import { phoneEmail, supabase } from '@/lib/supabase';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
@@ -509,29 +509,38 @@ function BusinessSettings() {
 }
 
 export function RelationshipSettings() {
-  const { list, setKey } = useStore();
+  const { list, setKey, patch } = useStore();
   // contacts' relations are paths of names ("Family › Parent › Mother"): renaming or moving a category moves them too
   const movePaths = (moves: [string, string][]) => {
     moves = moves.filter(([from, to]) => from && from !== to);
     if (!moves.length) return;
     const moved = (v: string) => { for (const [from, to] of moves) { if (v === from) return to; if (v.startsWith(from + SUB_SEP)) return to + v.slice(from.length); } return v; };
-    setKey('con', list('con').map((c: any) => (Array.isArray(c.rel) && c.rel.some((v: any) => moved(String(v)) !== v) ? { ...c, rel: c.rel.map((v: any) => moved(String(v))) } : c)));
+    const fix = (vs: any) => (Array.isArray(vs) && vs.some((v: any) => moved(String(v)) !== v) ? vs.map((v: any) => moved(String(v))) : vs);
+    setKey('con', list('con').map((c: any) => { const rel = fix(c.rel), prel = fix(c.prel); return rel !== c.rel || prel !== c.prel ? { ...c, rel, prel } : c; }));
   };
+  const tab = (side: string) => (
+    <Crud key={side} k={REL_CATS_KEY} empty={`No ${side.toLowerCase()} relationship categories — add one.`} editable reorderable confirmDelete="relationship category"
+      parentField="parent" childLabel="sub-category"
+      // this tab's main categories and everything under them
+      filter={(r) => relSideOf(list(REL_CATS_KEY), r) === side}
+      defaults={{ side }}
+      onEdited={(before, after) => {
+        const rows = list(REL_CATS_KEY);
+        movePaths([[relPath(rows, before), relPath(rows.map((r: any) => (r.id === after.id ? after : r)), after)]]);
+      }}
+      // its sub-categories move up a level (keeping its side), so their contacts' relations drop its name
+      onDeleted={(row) => {
+        const rows = list(REL_CATS_KEY), path = relPath(rows, row);
+        const up = path.split(SUB_SEP).slice(0, -1).join(SUB_SEP);
+        const kids = rows.filter((r: any) => String(r.parent || '') === String(row.id));
+        if (!row.parent) kids.forEach((kid: any) => patch(REL_CATS_KEY, kid.id, { side: relSideOf(rows, row) }));
+        movePaths(kids.map((kid: any) => [path + SUB_SEP + kid.name, (up ? up + SUB_SEP : '') + kid.name]));
+      }} />
+  );
   return (
     <Card title="🤝 Relationships">
-      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Create categories that match your culture and community, and put the names you use under them (↳＋ adds one, e.g. Family › Parent › Mother), each with its own icon. These choices appear in the <b>Relation</b> field when adding a contact.</p>
-      <Crud k={REL_CATS_KEY} empty="No relationship categories — add one." editable reorderable confirmDelete="relationship category"
-        parentField="parent" childLabel="sub-category"
-        onEdited={(before, after) => {
-          const rows = list(REL_CATS_KEY);
-          movePaths([[relPath(rows, before), relPath(rows.map((r: any) => (r.id === after.id ? after : r)), after)]]);
-        }}
-        // its sub-categories move up a level, so their contacts' relations drop its name
-        onDeleted={(row) => {
-          const rows = list(REL_CATS_KEY), path = relPath(rows, row);
-          const up = path.split(SUB_SEP).slice(0, -1).join(SUB_SEP);
-          movePaths(rows.filter((r: any) => String(r.parent || '') === String(row.id)).map((kid: any) => [path + SUB_SEP + kid.name, (up ? up + SUB_SEP : '') + kid.name]));
-        }} />
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Create categories that match your culture and community, and put the names you use under them (↳＋ adds one, e.g. Family › Parent › Mother), each with its own icon. A contact asks whether they’re personal, professional or both, then offers the matching categories in <b>Personal relation</b> and <b>Professional relation</b>.</p>
+      <Tabbed label="👤 Personal" main={tab('Personal')} more={[['💼 Professional', tab('Professional')]]} />
     </Card>
   );
 }

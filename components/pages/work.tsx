@@ -73,7 +73,7 @@ export function Business() {
   const { list } = useStore();
   const r = list('biz');
   const customersOf = (b: any) => list('con').filter((c: any) => {
-    const workRole = [].concat(c.rel || []).concat([].concat(c.bizRel || []));
+    const workRole = [].concat(c.prel || []).concat([].concat(c.rel || [])).concat([].concat(c.bizRel || [])).map((v: any) => String(v).split(' › ')[0] === 'Customer' ? 'Customer' : String(v));
     return (workRole.includes('Professional › Customer') || workRole.includes('Customer')) && String(c.biz) === String(b.id) || c.isCust && String(c.custOf) === String(b.id);
   });
   const active = r.filter((b: any) => b.status === 'Active');

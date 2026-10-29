@@ -69,6 +69,26 @@ function upgrade(raw: any) {
     raw.rcat = rows;
     if (Object.keys(moved).length && Array.isArray(raw.con)) raw.con = raw.con.map((c: any) => (Array.isArray(c.rel) && c.rel.some((v: any) => moved[v]) ? { ...c, rel: c.rel.map((v: any) => moved[v] || v) } : c));
   }
+  // relationship categories split into Personal and Professional: what was under "Professional" (Customer, Vendor, Team…)
+  // becomes Professional main categories, and contacts get a side and keep professional relations apart (`prel`)
+  if (Array.isArray(raw.rcat) && raw.rcat.some((r: any) => !r.parent && !r.side)) {
+    const pro = raw.rcat.find((r: any) => !r.parent && String(r.name).trim().toLowerCase() === 'professional');
+    raw.rcat = raw.rcat.filter((r: any) => r !== pro).map((r: any) => {
+      if (pro && String(r.parent || '') === String(pro.id)) return { ...r, parent: '', side: 'Professional' };
+      return r.parent || r.side ? r : { ...r, side: 'Personal' };
+    });
+  }
+  if (Array.isArray(raw.con) && raw.con.some((c: any) => !c.side)) {
+    raw.con = raw.con.map((c: any) => {
+      if (c.side) return c;
+      const all: string[] = (Array.isArray(c.rel) ? c.rel : []).map(String);
+      const isPro = (v: string) => /^professional(\s*›|$)/i.test(v.trim());
+      const rel = all.filter((v) => !isPro(v));
+      const prel = [...new Set([...(Array.isArray(c.prel) ? c.prel : []), ...all.filter(isPro).map((v) => v.replace(/^professional\s*›?\s*/i, '')).filter(Boolean)])];
+      const pro = !!c.biz || all.some(isPro), personal = rel.length > 0 || !pro;
+      return { ...c, rel, prel, side: pro && personal ? 'Both' : pro ? 'Professional' : 'Personal' };
+    });
+  }
   REPEAT_KEYS.forEach((k) => { if (Array.isArray(raw[k])) raw[k] = withRepeat(raw[k]); });
   // workout plan / log: the old shared "sets × reps / duration" text becomes separate sets, reps and duration (or notes)
   ['wp', 'wl'].forEach((k) => {

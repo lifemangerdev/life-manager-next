@@ -98,9 +98,21 @@ export const relPath = (rows: any[], row: any): string => {
   }
   return names.join(SUB_SEP);
 };
-/** Every category's path, each main category followed by everything under it, in the order set in Settings. */
-export const relCatValues = (l: (k: string) => any[]) => {
-  const rows = relRows(l);
+/** Main categories are Personal or Professional (Settings › Relationships has a tab for each); sub-categories follow theirs. */
+export const REL_SIDES = ['Personal', 'Professional'] as const;
+export const relSideOf = (rows: any[], row: any): string => {
+  for (let r = row, seen = new Set<string>(); r && !seen.has(String(r.id)); ) {
+    seen.add(String(r.id));
+    const up = rows.find((x: any) => String(x.id) === String(r.parent || ''));
+    if (!up) return r.side || 'Personal';
+    r = up;
+  }
+  return 'Personal';
+};
+/** Every category's path (only one side's, when given), each main category followed by everything under it, in the order set in Settings. */
+export const relCatValues = (l: (k: string) => any[], side?: string) => {
+  const all = relRows(l);
+  const rows = side ? all.filter((r: any) => relSideOf(all, r) === side) : all;
   const ids = new Set(rows.map((r: any) => String(r.id)));
   const ordered = rows.map((r, i) => [r, i] as const).sort(([a, i], [b, j]) => (a.ord ?? 1e9) - (b.ord ?? 1e9) || i - j).map(([r]) => r);
   const out: string[] = [], seen = new Set<string>();
@@ -115,9 +127,9 @@ export const relCatValues = (l: (k: string) => any[]) => {
   return out;
 };
 /** Main categories with the paths under them ("Parent › Mother"), for dropdowns that pick a category then a sub-relation. */
-export const relCatOptions = (l: (k: string) => any[]) => {
+export const relCatOptions = (l: (k: string) => any[], side?: string) => {
   const groups = new Map<string, string[]>();
-  relCatValues(l).forEach((v) => { const [top, ...rest] = v.split(SUB_SEP); if (!groups.has(top)) groups.set(top, []); if (rest.length) groups.get(top)!.push(rest.join(SUB_SEP)); });
+  relCatValues(l, side).forEach((v) => { const [top, ...rest] = v.split(SUB_SEP); if (!groups.has(top)) groups.set(top, []); if (rest.length) groups.get(top)!.push(rest.join(SUB_SEP)); });
   return [...groups].map(([g, o]) => (o.length ? { g, o, self: true } : g));
 };
 /** The icon of a relation: its own, else the nearest category above it with one. */
@@ -360,7 +372,7 @@ export const C: Record<string, Collection> = {
   pcat: { f: [f('name', 'Life area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' })], sort: 'id', asc: true, unique: 'name' },
   // business expense / budget categories (Settings › Business)
   bcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
-  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main category)', opt: true, noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
+  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main category)', opt: true, noCol: true, noShow: true }), f('side', 'Personal or professional?', '🧭', 'select', { o: [...REL_SIDES], showWhen: ['parent', ['']], noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
   fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   bud: {
     f: [
@@ -493,11 +505,14 @@ export const C: Record<string, Collection> = {
   con: {
     f: [
       // personal, or a business's (Work) — e.g. a supplier of Owala's Kitchen
-      f('name', 'Name', '👤'), { ...BIZ_F, l: 'Personal/Work?', ic: '👥', none: '👤 Personal', rl: (r: any) => `🏢 Work — ${r.name}` },
+      // asked first: personal, professional or both — a professional one belongs to a business (e.g. a supplier of Owala's Kitchen)
+      f('name', 'Name', '👤'), f('side', 'Personal or professional?', '🧭', 'select', { o: ['Personal', 'Professional', 'Both'], filter: true }),
+      { ...BIZ_F, l: 'Which business', ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']] },
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
-      f('rel', 'Relation', '🤝', 'chips', { opts: (l) => relCatValues(l), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations configured in Settings' }),
+      f('rel', 'Personal relation', '🤝', 'chips', { opts: (l) => relCatValues(l, 'Personal'), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations set up in Settings › Personal', showWhen: ['side', ['Personal', 'Both']] }),
+      f('prel', 'Professional relation', '💼', 'chips', { opts: (l) => relCatValues(l, 'Professional'), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations set up in Settings › Professional', showWhen: ['side', ['Professional', 'Both']] }),
       f('phone', 'Phone', '📞', 'phone', { sec: '📞 Contact info' }),
       f('phone2', 'Secondary phone', '☎️', 'phone', { cc: 'cc2', opt: true }),
       f('email', 'Email', '✉️', 'email'),
@@ -645,7 +660,7 @@ export const C: Record<string, Collection> = {
 // Not Met people (Relationships › Not Met) take the same details as contacts — except relation and the meeting dates —
 // plus the roles they're known as and what they're known for
 C.nm = {
-  f: C.con.f.filter((x) => !['rel', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
+  f: C.con.f.filter((x) => !['side', 'rel', 'prel', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'
       ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true }),
           f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title']], ph: 'Search your books, movies, songs… or type a title' })]

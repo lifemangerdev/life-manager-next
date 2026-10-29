@@ -170,7 +170,7 @@ export function importContacts(text: string, existing: any[]) {
 const fullPhone = (c: any) => (c.phone ? `${c.cc || ''} ${c.phone}`.trim() : '');
 const linkOf = (c: any, k: string) => (c[k] ? linkField(k).tpl.replace('{v}', encodeURIComponent(c[k])) : '');
 const extraNotes = (c: any) =>
-  [c.notes, c.rel && `Relation: ${c.rel}`, c.met && `First met: ${c.met}`, c.last && `Last contacted: ${c.last}`, c.died && `Death anniversary: ${c.died}`,
+  [c.notes, c.rel?.length && `Relation: ${c.rel}`, c.prel?.length && `Professional relation: ${c.prel}`, c.met && `First met: ${c.met}`, c.last && `Last contacted: ${c.last}`, c.died && `Death anniversary: ${c.died}`,
     [c.bcity, c.bstate, c.bcountry].filter(Boolean).length && `Born in: ${[c.bcity, c.bstate, c.bcountry].filter(Boolean).join(', ')}`]
     .filter(Boolean).join('\n');
 

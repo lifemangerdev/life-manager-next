@@ -1880,7 +1880,8 @@ export function Crud({
       if (f.t === 'file' || f.derive) return;
       // sub-categories of a category are unique too
       if (f.t === 'chips' && uf) row[f.n] = uniqByName(fd.getAll(f.n).map((v) => ({ name: String(v).trim() }))).map((x) => x.name);
-      else if (f.t === 'multi' || f.t === 'chips' || f.t === 'links') row[f.n] = fd.getAll(f.n).map(String);
+      // (a chips field hidden by showWhen leaves a blank value)
+      else if (f.t === 'multi' || f.t === 'chips' || f.t === 'links') row[f.n] = fd.getAll(f.n).map(String).filter(Boolean);
       else if (f.t === 'tags') row[f.n] = [...new Set(fd.getAll(f.n).flatMap((v) => String(v).split(',')).map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
       else if (f.t === 'checkbox') row[f.n] = !!fd.get(f.n);
       else if (f.t === 'number') row[f.n] = +(fd.get(f.n) as string) || 0;

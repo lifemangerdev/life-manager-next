@@ -394,20 +394,23 @@ async function suggestGenderNow(form: HTMLFormElement, sel: HTMLSelectElement) {
   genderNote(sel, `🤖 Guessed ${r.why} — please check`);
 }
 
-/** ✏️ Edit in the selection bar: move to Personal or a business, set the gender or the place first met at, or add / replace / remove a relation (and sub-relation), on every ticked contact. */
+/** ✏️ Edit in the selection bar: make personal / professional / both (and pick the business), set the gender or the place first met at, or add / replace / remove a relation (and sub-relation), on every ticked contact. */
 function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) => void }) {
   const { list, patch } = useStore();
   const [open, setOpen] = useState(false);
-  const [biz, setBiz] = useState(''); // '' = don't change, '-' = Personal, else a business's id
+  const [side, setSide] = useState(''); // '' = don't change
+  const [biz, setBiz] = useState(''); // '' = don't change, '-' = none, else a business's id
   const [gender, setGender] = useState('');
   const [metAt, setMetAt] = useState(''); // '' = don't change, '-' = clear, else a place's id
   const [cat, setCat] = useState('');
   const [sub, setSub] = useState('');
   const [mode, setMode] = useState<'add' | 'replace' | 'remove'>('add');
   const genders = C.con.f.find((f) => f.n === 'gender')?.o || [];
-  const cats = relCatOptions(list).map((o: any) => (typeof o === 'string' ? { name: o, subs: [] as string[] } : { name: o.g, subs: o.o as string[] }));
+  // each side's categories; a professional one is filed under the contact's professional relations (`prel`)
+  const sideCats = (sd: string) => relCatOptions(list, sd).map((o: any) => (typeof o === 'string' ? { name: o, subs: [] as string[], sd } : { name: o.g, subs: o.o as string[], sd }));
+  const cats = [...sideCats('Personal'), ...sideCats('Professional')];
   const subs = cats.find((c) => c.name === cat)?.subs || [];
-  const close = () => { setOpen(false); setBiz(''); setGender(''); setMetAt(''); setCat(''); setSub(''); setMode('add'); };
+  const close = () => { setOpen(false); setSide(''); setBiz(''); setGender(''); setMetAt(''); setCat(''); setSub(''); setMode('add'); };
   const n = rows.length;
   const apply = () => {
     const value = cat && sub ? `${cat} › ${sub}` : cat;
@@ -415,12 +418,17 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
     const under = (v: string) => v === cat || v.startsWith(cat + ' › ');
     const after = rows.map((c) => {
       const changes: any = {};
+      if (side) changes.side = side;
+      // personal only: no business or professional relations; professional only: no personal relations
+      if (side === 'Personal') { changes.biz = ''; changes.prel = []; }
+      if (side === 'Professional') changes.rel = [];
       if (biz) changes.biz = biz === '-' ? '' : biz;
       if (gender) changes.gender = gender === '-' ? '' : gender;
       if (metAt) changes.metAt = metAt === '-' ? '' : metAt;
       if (cat) {
-        const rels: string[] = [].concat(c.rel || []).map(String).filter(Boolean);
-        changes.rel = mode === 'replace' ? [value]
+        const fld = cats.find((x) => x.name === cat)?.sd === 'Professional' ? 'prel' : 'rel';
+        const rels: string[] = [].concat(changes[fld] ?? c[fld] ?? []).map(String).filter(Boolean);
+        changes[fld] = mode === 'replace' ? [value]
           : mode === 'remove' ? rels.filter((v) => (sub ? v !== value : !under(v)))
           // adding a sub-relation replaces its bare category ("Family" → "Family › Brother")
           : [...new Set([...rels.filter((v) => !(sub && v === cat)), value])];
@@ -435,20 +443,28 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
   const bizName = (id: string) => list('biz').find((b: any) => String(b.id) === id)?.name || 'a business';
   const places = [...list('plc')].sort((a: any, b: any) => String(a.title || '').localeCompare(String(b.title || '')));
   const placeName = (id: string) => places.find((p: any) => String(p.id) === id)?.title || 'a place';
-  const what = [biz ? (biz === '-' ? 'move to Personal' : `move to Work — ${bizName(biz)}`) : '', gender ? `gender → ${gender === '-' ? 'not set' : gender}` : '', metAt ? `met first at → ${metAt === '-' ? 'not set' : placeName(metAt)}` : '', cat ? `${mode === 'add' ? 'add' : mode === 'replace' ? 'set relation to' : 'remove'} ${cat && sub ? `${cat} › ${sub}` : cat}${mode === 'remove' && !sub && subs.length ? ' (and its sub-relations)' : ''}` : ''].filter(Boolean).join(' · ');
+  const what = [side ? `make ${side === 'Both' ? 'personal and professional' : side.toLowerCase()}` : '', biz ? (biz === '-' ? 'clear the business' : `business → ${bizName(biz)}`) : '', gender ? `gender → ${gender === '-' ? 'not set' : gender}` : '', metAt ? `met first at → ${metAt === '-' ? 'not set' : placeName(metAt)}` : '', cat ? `${mode === 'add' ? 'add' : mode === 'replace' ? 'set relation to' : 'remove'} ${cat && sub ? `${cat} › ${sub}` : cat}${mode === 'remove' && !sub && subs.length ? ' (and its sub-relations)' : ''}` : ''].filter(Boolean).join(' · ');
   return (
     <>
       <button type="button" className="btn" onClick={() => setOpen(true)}>✏️ Edit {n}</button>
       {open ? (
         <Popup title={`✏️ Edit ${n} contact${n === 1 ? '' : 's'}`} onClose={close}>
           <p className="mu" style={{ marginTop: 0 }}>Only what you pick here changes — everything else on these contacts stays as it is.</p>
-          <label>👥 Personal/Work?
-            <select value={biz} onChange={(e) => setBiz(e.target.value)}>
+          <label>🧭 Personal or professional?
+            <select value={side} onChange={(e) => { setSide(e.target.value); if (e.target.value === 'Personal') setBiz(''); }}>
               <option value="">— Don’t change —</option>
-              <option value="-">👤 Personal</option>
-              {list('biz').map((b: any) => <option key={b.id} value={String(b.id)}>🏢 Work — {b.name}</option>)}
+              {['Personal', 'Professional', 'Both'].map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
           </label>
+          {side !== 'Personal' ? (
+            <label>🏢 Which business
+              <select value={biz} onChange={(e) => setBiz(e.target.value)}>
+                <option value="">— Don’t change —</option>
+                {list('biz').map((b: any) => <option key={b.id} value={String(b.id)}>🏢 {b.name}</option>)}
+                <option value="-">Clear (none)</option>
+              </select>
+            </label>
+          ) : null}
           <label>⚧️ Gender
             <select value={gender} onChange={(e) => setGender(e.target.value)}>
               <option value="">— Don’t change —</option>
@@ -466,7 +482,11 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
           <label>🤝 Relation
             <select value={cat} onChange={(e) => { setCat(e.target.value); setSub(''); }}>
               <option value="">— Don’t change —</option>
-              {cats.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+              {(['Personal', 'Professional'] as const).map((sd) => cats.some((c) => c.sd === sd) ? (
+                <optgroup key={sd} label={sd === 'Personal' ? '👤 Personal' : '💼 Professional'}>
+                  {cats.filter((c) => c.sd === sd).map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+                </optgroup>
+              ) : null)}
             </select>
           </label>
           {cat && subs.length ? (
@@ -509,26 +529,21 @@ export function Contacts() {
     const g = await regionOfPlace(c.bplace);
     if (g) patch('con', c.id, { ...(c.bcountry ? {} : { bcountry: g.country }), ...(c.bstate ? {} : { bstate: g.state }), ...(c.bcity ? {} : { bcity: g.city }) });
   };
-  const professionalFill = (c: any) => {
-    const rels = [].concat(c.rel || []).map((v: any) => String(v)).filter(Boolean);
-    const next = c.biz
-      ? [...new Set([...rels.filter((v) => v !== 'Other'), 'Professional'])]
-      : rels.filter((v) => !['Professional', 'Professional › Customer', 'Professional › Vendor', 'Professional › Team'].includes(v));
-    if (JSON.stringify(rels) !== JSON.stringify(next)) patch('con', c.id, { rel: next });
-  };
   const nickFill = (c: any) => { if (!String(c.nick || '').trim() && firstWord(c.name)) patch('con', c.id, { nick: firstWord(c.name) }); };
   // contacts saved before this get theirs once
   useEffect(() => { list('con').forEach((c: any) => nickFill(c)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // `n` keeps the ids of vendors made in one go (a bulk edit) apart
   const venLink = (c: any, n = 0) => {
     const linked = list('ven').find((v: any) => String(v.con) === String(c.id));
-    const vendorRelation = [].concat(c.rel || []).includes('Professional › Vendor') || c.bizRel === 'Vendor' || c.isVen;
+    const vendorRelation = [].concat(c.prel || []).some((v: any) => String(v).split(' › ')[0] === 'Vendor') || [].concat(c.rel || []).includes('Professional › Vendor') || c.bizRel === 'Vendor' || c.isVen;
     if (!vendorRelation) { if (linked) patch('ven', linked.id, { con: null }); return; }
     const phone = c.phone ? `${c.cc && !String(c.phone).startsWith('+') ? c.cc + ' ' : ''}${c.phone}` : '';
     const v = linked || list('ven').find((x: any) => String(x.name || '').trim().toLowerCase() === String(c.name || '').trim().toLowerCase());
     if (v) patch('ven', v.id, { name: c.name, ...(phone ? { phone } : {}), con: c.id, edited: new Date().toISOString() });
     else add('ven', { id: Date.now() + n, name: c.name, phone, con: c.id, notes: c.email ? `Email: ${c.email}` : '', created: new Date().toISOString() });
   };
+  // in the personal list: personal and both-sides contacts (older ones without a side: those without a business)
+  const personal = (c: any) => (c.side ? c.side !== 'Professional' : !c.biz);
   const ledgerOf = (c: any) => [...list('inc'), ...list('exp')].filter((r: any) => String(r.con) === String(c.id));
   const [chartMode, setChartMode] = useChartMode('rel');
   const cs = list('con');
@@ -541,7 +556,7 @@ export function Contacts() {
   // 📊 analytics for one tab's contacts: '*' all, '' personal, else a business's
   const conAnalytics = (biz: string, workRole?: 'Customer' | 'Team' | 'Vendor') => {
     const cs = list('con').filter((c: any) =>
-      (biz === '*' || String(c.biz || '') === biz) && (!workRole || hasWorkRole(c, workRole))
+      (biz === '*' || (biz ? String(c.biz || '') === biz : personal(c))) && (!workRole || hasWorkRole(c, workRole))
     );
     const count = (get: (c: any) => string, norm?: boolean) => {
       const o: Record<string, number> = {};
@@ -557,7 +572,9 @@ export function Contacts() {
     const states = count((c) => c.bstate, true);
     const cities = count((c) => c.bcity, true);
     const desigs = count((c) => c.desig, true);
-    const relations = count((c) => c.rel);
+    // each relation a contact has counts once (personal and professional)
+    const relations: Record<string, number> = {};
+    cs.forEach((c: any) => [...[].concat(c.rel || []), ...[].concat(c.prel || [])].forEach((v: any) => { if (v) relations[v] = (relations[v] || 0) + 1; }));
     const genders = count((c) => c.gender);
     const alive = { Living: cs.filter((c: any) => !c.died).length, 'Passed away': cs.filter((c: any) => c.died).length };
     const byMonth = (field: string, skip?: (c: any) => boolean) => {
@@ -608,10 +625,10 @@ export function Contacts() {
 
   const hasWorkRole = (c: any, role: 'Customer' | 'Team' | 'Vendor') => {
     const wanted = role.toLowerCase();
-    const values = [...[].concat(c.rel || []), ...[].concat(c.bizRel || [])];
+    const values = [...[].concat(c.prel || []), ...[].concat(c.rel || []), ...[].concat(c.bizRel || [])];
     if (wanted === 'vendor' && c.isVen) return true;
     if (wanted === 'customer' && (c.isCust || String(c.custOf || '') === String(c.biz || ''))) return true;
-    return values.some((v: any) => String(v || '').replace(/[🛒🏪👥💼]/gu, '').replace(/^.*Professional\s*›\s*/i, '').trim().toLowerCase() === wanted);
+    return values.some((v: any) => String(v || '').replace(/[🛒🏪👥💼]/gu, '').replace(/^.*Professional\s*›\s*/i, '').split('›')[0].trim().toLowerCase() === wanted);
   };
   const conList = (biz?: string, workRole?: 'Customer' | 'Team' | 'Vendor') => (
     <>
@@ -632,13 +649,13 @@ export function Contacts() {
         fieldTotals={{ name: (rows) => `${rows.length} contact${rows.length === 1 ? '' : 's'}` }}
         empty={biz === '*' ? 'Add the people who matter.' : biz ? `No contacts for ${list('biz').find((b: any) => String(b.id) === biz)?.name || 'this business'} yet — add suppliers, staff and customers.` : 'Add the people who matter.'}
         // personal contacts, or (biz) one business's — each in its own tab
-        filter={biz === '*' ? (workRole ? (c) => hasWorkRole(c, workRole) : undefined) : (c) => String(c.biz || '') === String(biz || '') && (!workRole || hasWorkRole(c, workRole))}
-        // a new contact's languages start as Hindi and English (still editable)
-        defaults={{ langs: ['Hindi', 'English'], ...(biz && biz !== '*' ? { biz } : {}) }}
+        filter={biz === '*' ? (workRole ? (c) => hasWorkRole(c, workRole) : undefined) : biz ? (c) => String(c.biz || '') === biz && (!workRole || hasWorkRole(c, workRole)) : personal}
+        // a new contact's languages start as Hindi and English (still editable); in a business's tab it's that business's
+        defaults={{ langs: ['Hindi', 'English'], ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }) }}
         editable
         confirmDelete="contact"
-        onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); professionalFill(c); bornFill(c); }}
-        onEdited={(b, c) => { photoToGallery(c); venLink(c); nickFill(c); professionalFill(c); bornFill(c, b); }}
+        onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); bornFill(c); }}
+        onEdited={(b, c) => { photoToGallery(c); venLink(c); nickFill(c); bornFill(c, b); }}
         onChange={(form, name) => {
           suggestGender(form, name);
           // 📍 Born in: the place found fills in the country, state and city below (still editable)
@@ -656,7 +673,7 @@ export function Contacts() {
           }
         }}
         onOpen={(c) => setLedger(c)}
-        bulk={(rows, clear) => <BulkContacts rows={rows} onDone={(after) => { after.forEach((c, i) => { professionalFill(c); venLink(c, i); }); clear(); }} />}
+        bulk={(rows, clear) => <BulkContacts rows={rows} onDone={(after) => { after.forEach((c, i) => venLink(c, i)); clear(); }} />}
         extra={[{ l: 'Introduced', ic: '🧑‍🤝‍🧑', cell: (c) => {
           // the contacts this one is the "Met reference of"
           const met = list('con').filter((x: any) => String(x.via || '') === String(c.id));
