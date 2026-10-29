@@ -651,6 +651,51 @@ function RefAdd({ f, initial }: { f: Field; initial: string }) {
   );
 }
 
+/** Set a category picked in two dropdowns (Category, Sub-category) from code, e.g. from a linked budget. */
+export const setSplitValue = (input: HTMLInputElement | null | undefined, v: string) => input?.dispatchEvent(new CustomEvent('split:set', { detail: v }));
+
+/**
+ * A grouped choice (e.g. "Transportation › Fuel") asked as two dropdowns: the main one, then its sub (or none); the form
+ * gets the combined value in a hidden input named like the field, which fires `change` so the form's onChange still sees it.
+ */
+function SplitSelect({ f, cur, opts, ic, selRef }: { f: Field; cur?: any; opts: any[]; ic: (v: string) => string; selRef: React.RefObject<HTMLSelectElement | null> }) {
+  const parse = (v: any): [string, string] => { const [m, ...r] = String(v || '').split(' › '); return [m || '', r.join(' › ')]; };
+  const [[main, sub], set] = useState<[string, string]>(() => parse(cur));
+  const hidden = useRef<HTMLInputElement>(null);
+  const first = useRef(true);
+  const value = sub ? `${main} › ${sub}` : main;
+  useEffect(() => {
+    if (first.current) { first.current = false; return; }
+    hidden.current?.dispatchEvent(new Event('change', { bubbles: true }));
+  }, [value]);
+  useEffect(() => {
+    const el = hidden.current;
+    const on = (e: Event) => set(parse((e as CustomEvent<string>).detail));
+    el?.addEventListener('split:set', on);
+    return () => el?.removeEventListener('split:set', on);
+  }, []);
+  const mains = opts.map((o: any) => (typeof o === 'string' ? o : o.g));
+  const subs: string[] = (opts.find((o: any) => typeof o !== 'string' && o.g === main) as any)?.o || [];
+  const known = !main || mains.includes(main);
+  return (
+    <span className="split-sel">
+      <input ref={hidden} type="hidden" name={f.n} value={value} />
+      <select ref={selRef} value={main} aria-label={f.l} onChange={(e) => set([e.target.value, ''])}>
+        <option value="">{f.none || 'Select…'}</option>
+        {known ? null : <option value={main}>{main}</option>}
+        {mains.map((m) => <option key={m} value={m}>{ic(m)}{m}</option>)}
+      </select>
+      {subs.length ? (
+        <select value={sub} aria-label={f.split} onChange={(e) => set([main, e.target.value])} title={f.split}>
+          <option value="">{`— ${f.split}: none`}</option>
+          {sub && !subs.includes(sub) ? <option value={sub}>{sub}</option> : null}
+          {subs.map((x) => <option key={x} value={x}>{x}</option>)}
+        </select>
+      ) : null}
+    </span>
+  );
+}
+
 /**
  * A dropdown; with `alt`, it switches to other choices while another field in the form has one of the given values
  * (e.g. an expense's Category lists the business categories when it's Related to Work; '*' = any value).
@@ -679,6 +724,7 @@ function SelectBox({ f, cur }: { f: Field; cur?: any }) {
   // keep a saved value that isn't in the list (e.g. typed before this became a dropdown) so editing doesn't lose it
   const ic = (v: string) => { const i = vic?.(list, v); return i ? i + ' ' : ''; };
   const known = !cur || opts.some((o: any) => (typeof o === 'string' ? o === cur : o.g === cur || o.o.some((x: string) => `${o.g} › ${x}` === cur)));
+  if (f.split) return <SplitSelect f={f} cur={cur} opts={opts} ic={ic} selRef={ref} key={alt ? 'alt' : 'main'} />;
   return (
     <select ref={ref} name={f.n} defaultValue={cur ?? (f.none ? '' : undefined)} key={alt ? 'alt' : 'main'}>
       {f.none ? <option value="">{f.none}</option> : null}

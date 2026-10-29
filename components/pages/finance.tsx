@@ -5,8 +5,8 @@ import { useStore } from '@/lib/store';
 import { groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
-import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
-import { AttImg, chipValues, copyAtt, Crud, Hint, setChipValues, setFieldValue } from '../Crud';
+import { Bar, Card, ChartMode, ChartModeToggle, Empty, InfoTip, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
+import { AttImg, chipValues, copyAtt, Crud, Hint, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 
@@ -380,7 +380,7 @@ export function Expenses() {
         linked ? (
           <p className="mu" style={{ marginTop: 0 }}>🎯 Counts towards budget <b>{linked.name}</b> · {catLabel(list(FIN_CATS_KEY), linked.cat)}</p>
         ) : (
-          <p className="mu" style={{ marginTop: 0 }}>⚠️ <b>Unplanned</b> — not in any budget yet. Start typing a budget’s name to link it (its category is filled in for you); otherwise it counts as unplanned in Analytics.</p>
+          <p className="mu" style={{ marginTop: 0 }}>⚠️ <b>Unplanned</b> <InfoTip text="Not in any budget yet. Start typing a budget’s name to link it (its category is filled in for you); otherwise it counts as unplanned in Analytics." /></p>
         )
       }
       onFormReset={() => setLinked(null)}
@@ -391,7 +391,9 @@ export function Expenses() {
           add('ven', { id: Date.now() + 1, name: m, logo: null, vcat: r.cat, web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
       }}
       prepEdit={(r) => {
-        const row = r.bud === undefined ? { ...r, bud: String(budgetOf(r, list('bud'))?.id ?? '') } : r;
+        let row = r.bud === undefined ? { ...r, bud: String(budgetOf(r, list('bud'))?.id ?? '') } : r;
+        // tagged for a business before "Related to" had Work: opens as Work, so editing keeps its business
+        if (row.biz && row.share !== 'Work') row = { ...row, share: 'Work' };
         setLinked(list('bud').find((b: any) => String(b.id) === String(row.bud)) || null);
         return row;
       }}
@@ -410,7 +412,7 @@ export function Expenses() {
           setChipValues(form, 'tags', [...new Set([...own, ...[].concat(b?.tags || [])])]);
         }
         if (!b) return;
-        el.cat.value = b.cat;
+        setSplitValue(el.cat, b.cat);
         // the budget's need / want is the starting answer for its expenses
         if (b.nw && el.nw && !el.nw.value) el.nw.value = b.nw;
         // and its price per piece (the budget's ideal price — or older budgets' price per piece — else its amount ÷ its qty), so Qty × price works out the total —
@@ -804,7 +806,8 @@ export function Budget() {
   };
   const habGoneFor = (r: any) => { if (r.hab) patch('hab', r.hab, { isBud: false }); };
   // pairs linked before the question existed open with it ticked
-  const prepBud = (r: any) => (r.hab && r.isHab === undefined ? { ...r, isHab: true } : r);
+  // (and budgets marked for a business before "Related to" existed open as Work, so editing keeps their business)
+  const prepBud = (r: any) => { let x = r.hab && r.isHab === undefined ? { ...r, isHab: true } : r; if (x.biz && !x.share) x = { ...x, share: 'Work' }; return x; };
   // a merchant's logo, from Vendors
   const venLogo = (m: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === String(m).trim().toLowerCase())?.logo;
   const card = (b: any) => {
@@ -879,7 +882,7 @@ export function Budget() {
       editable
       photoInTitle
       confirmDelete="budget"
-      defaults={{ rec: mode === 'today' ? 'Daily' : 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}), ...(biz && biz !== '*' ? { biz } : {}) }}
+      defaults={{ rec: mode === 'today' ? 'Daily' : 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}), ...(biz && biz !== '*' ? { biz, share: 'Work' } : {}) }}
       card={card}
       fieldTotals={{
         ideal: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0)),

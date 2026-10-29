@@ -45,6 +45,29 @@ export function AskClaude() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
   const end = useRef<HTMLDivElement>(null);
+  // 🎤 speak the question (the browser's speech recognition; Chrome / Edge / Safari / Android)
+  const [listening, setListening] = useState(false);
+  const rec = useRef<any>(null);
+  const SR = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+  const voice = () => {
+    if (listening) { rec.current?.stop(); return; }
+    if (!SR) return;
+    const r = new SR();
+    r.lang = navigator.language || 'en-IN';
+    r.interimResults = true;
+    r.continuous = false;
+    const before = q.trim();
+    r.onresult = (e: any) => {
+      const said = Array.from(e.results).map((x: any) => x[0].transcript).join('');
+      setQ((before ? before + ' ' : '') + said);
+    };
+    r.onerror = (e: any) => { if (e.error === 'not-allowed') setErr('Allow the microphone for this site to ask by voice.'); };
+    r.onend = () => setListening(false);
+    rec.current = r;
+    setErr('');
+    setListening(true);
+    r.start();
+  };
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [msgs, busy]);
 
   const ask = async (e?: FormEvent) => {
@@ -101,6 +124,7 @@ export function AskClaude() {
           <form className="ask-in" onSubmit={ask}>
             <textarea value={q} rows={2} placeholder="Ask about your tasks, money, habits, goals…" onChange={(e) => setQ(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); ask(); } }} />
+            {SR ? <button type="button" className={'fclear ask-mic' + (listening ? ' on' : '')} onClick={voice} title={listening ? 'Stop listening' : 'Ask by voice'} aria-label={listening ? 'Stop listening' : 'Ask by voice'} aria-pressed={listening}>{listening ? '⏺' : '🎤'}</button> : null}
             <button className="btn" disabled={busy || !q.trim()}>Ask</button>
           </form>
         </div>

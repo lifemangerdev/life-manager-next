@@ -447,3 +447,5 @@ nav .nsub{font-size:11px;letter-spacing:.04em;color:var(--mu);margin:10px 8px 2p
 .ask-msg{white-space:pre-wrap;font-size:14px;line-height:1.5;padding:8px 12px;border-radius:12px;max-width:90%}.ask-msg.user{align-self:flex-end;background:var(--ac);color:#fff}.ask-msg.assistant{align-self:flex-start;background:var(--acs)}
 .ask-in{display:flex;gap:8px;padding:10px;border-top:1px solid var(--bd)}.ask-in textarea{flex:1;resize:none;font:inherit}
 @media print{.ask-fab,.ask-panel{display:none}}
+.split-sel{display:flex;gap:6px;flex-wrap:wrap}.split-sel select{flex:1 1 140px;min-width:0}
+.ask-mic{font-size:18px;padding:4px 10px}.ask-mic.on{border-color:var(--rd);color:var(--rd);animation:askpulse 1s infinite}@keyframes askpulse{50%{opacity:.5}}
