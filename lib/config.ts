@@ -274,6 +274,34 @@ export const jobLabel = (r: any) => `💼 ${r.company || 'Job'}${r.role ? ' · '
 const WORK_SUB = (on: string) => f('work', 'Subcategory', '💼', 'ref', { showWhen: [on, ['Work']], ref: 'wk', rl: jobLabel, none: '—', refExtra: (l) => [...l('biz').map((b: any) => [`biz:${b.id}`, `🏢 ${b.name}`] as [string, string]), ...l('frl').map((x: any) => [`frl:${x.id}`, `🤝 ${x.client}${x.prof ? ` · ${x.prof}` : ''}`] as [string, string])] });
 export const WORK_F = WORK_SUB('cat');
 
+/** Work categories (Settings › Business): what a Work task, habit, schedule activity or time entry is about, nesting like
+ * relationship categories ("Kitchen › Prep"), each with an icon. Stored as the path of names. */
+export const WORK_CATS_KEY = 'wcat';
+const wcatRows = (l: (k: string) => any[]) => l(WORK_CATS_KEY).filter((r: any) => String(r.name || '').trim());
+export const wcatValues = (l: (k: string) => any[]) => {
+  const rows = wcatRows(l), ids = new Set(rows.map((r: any) => String(r.id)));
+  const ordered = rows.map((r, i) => [r, i] as const).sort(([a, i], [b, j]) => (a.ord ?? 1e9) - (b.ord ?? 1e9) || i - j).map(([r]) => r);
+  const out: string[] = [], seen = new Set<string>();
+  const walk = (r: any) => {
+    if (seen.has(String(r.id))) return;
+    seen.add(String(r.id));
+    const p = relPath(rows, r);
+    if (!out.includes(p)) out.push(p);
+    ordered.filter((c: any) => String(c.parent || '') === String(r.id)).forEach(walk);
+  };
+  ordered.filter((r: any) => !r.parent || !ids.has(String(r.parent))).forEach(walk);
+  return out;
+};
+// its own icon, else the nearest category above it with one
+const wcatIcon = (l: (k: string) => any[], v: string) => {
+  const rows = wcatRows(l), byPath = new Map(rows.map((r: any) => [relPath(rows, r), r]));
+  const parts = String(v || '').split(SUB_SEP);
+  for (let n = parts.length; n > 0; n--) { const ic = byPath.get(parts.slice(0, n).join(SUB_SEP))?.icon; if (ic) return ic; }
+  return '';
+};
+/** Asked once the life area is Work. */
+export const WCAT_F = f('wcat', 'Work category', '🧩', 'select', { opts: wcatValues, vic: wcatIcon, none: '—', opt: true, filter: true, showWhen: ['cat', ['Work']] });
+
 // how often a schedule activity or habit repeats; shared (rolled up) between an activity and its linked habit
 export const REPEAT = ['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
 const REPEAT_F: Field[] = [
@@ -324,7 +352,7 @@ const SCH_REPEAT_F: Field[] = REPEAT_F.map((x) => (x.n === 'rec' ? { ...x, o: ['
 export const ALARM_SOUND_NAMES: [string, string][] = [['siren', 'Siren (very loud)'], ['buzzer', 'Buzzer (very loud)'], ['beeps', 'Rapid beeps (loud)'], ['klaxon', 'Fire bell (loud)'], ['pop', 'Pop'], ['chime', 'Chime (calm)'], ['marimba', 'Marimba (calm)'], ['soft', 'Soft pulse (calm)']];
 // an activity's reminder sound; blank = the default from Settings
 const SOUND_F = f('sound', 'Reminder sound', '🔊', 'select', { o: ALARM_SOUND_NAMES.map(([, l]) => l), none: 'Default (Settings)', opt: true, noCol: true });
-const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), SOUND_F, f('sub', 'Sub', '☑️', 'checklist', { opt: true }), f('notes', 'Notes', '🗒️')];
+const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), SOUND_F, f('sub', 'Sub', '☑️', 'checklist', { opt: true }), f('notes', 'Notes', '🗒️')];
 
 export const C: Record<string, Collection> = {
   /* ---------- Finance ---------- */
@@ -375,6 +403,8 @@ export const C: Record<string, Collection> = {
   pcat: { f: [f('name', 'Life area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' })], sort: 'id', asc: true, unique: 'name' },
   // business expense / budget categories (Settings › Business)
   bcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
+  // work categories for Todo, Habits, Schedule and Time Tracker (Settings › Business)
+  wcat: { f: [f('name', 'Work category', '🧩'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍳' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'wcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main category)', opt: true, noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
   rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main category)', opt: true, noCol: true, noShow: true }), f('side', 'Personal or professional?', '🧭', 'select', { o: [...REL_SIDES], showWhen: ['parent', ['']], noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent', noScope: true }, // has its own Personal / Professional tabs
   fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   bud: {
@@ -485,7 +515,7 @@ export const C: Record<string, Collection> = {
       // a Todo task, a habit as "hab:<id>", a course as "crs:<id>" or a schedule activity as "sch:<id>" / "schi:<id>" (archived and "No …" habits aren't offered; one already linked still shows its name)
       f('todoId', 'Linked task / habit / course / schedule', '🔗', 'ref', { ref: 'todo', rl: (r) => r.text, none: 'Not linked', opt: true,
         refExtra: (l) => [...l('hab').filter((h: any) => !h.arch && !/^\s*no\b/i.test(String(h.name || ''))).map((h: any) => [`hab:${h.id}`, `🎯 ${h.name}`] as [string, string]), ...l('crs').map((c: any) => [`crs:${c.id}`, `🎓 ${c.title}`] as [string, string]), ...l('sch').map((r: any) => [`sch:${r.id}`, `🗓️ ${r.title}`] as [string, string]), ...l('schi').map((r: any) => [`schi:${r.id}`, `✨ ${r.title}`] as [string, string])] }),
-      f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WORK_F,
+      f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WORK_F, WCAT_F,
       f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), f('with', 'With', '👥', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts you were with' }),
       f('start', 'Start', '▶️', 'time', { now: true }), f('end', 'End', '⏹️', 'time'),
       f('mins', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes · auto from start / end', fmt: fmtMins }), f('notes', 'Notes', '🗒️'),
@@ -578,10 +608,10 @@ export const C: Record<string, Collection> = {
   },
 
   /* ---------- Todo / Calendar / Schedule ---------- */
-  todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('why', 'Reason, why?', '💭', 'text', { opt: true, ph: 'Why it matters, e.g. to stay healthy' }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. errands, deep work', filter: true }), f('goal', 'Towards goal / project', '🏔️', 'ref', { ref: 'goal', rl: (r) => `${r.kind === 'Project' ? '📁' : '🏔️'} ${r.title}`, none: '—', opt: true, filter: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true, bare: true }), RELATED_F, f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), DELEG_F, f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), WORK_F, f('due', 'Due date', '⏳', 'date'), f('dueT', 'Due time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('left', 'Time left', '⌛', 'text', { derive: todoLeft }), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true })], sort: 'due', asc: true },
+  todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('why', 'Reason, why?', '💭', 'text', { opt: true, ph: 'Why it matters, e.g. to stay healthy' }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. errands, deep work', filter: true }), f('goal', 'Towards goal / project', '🏔️', 'ref', { ref: 'goal', rl: (r) => `${r.kind === 'Project' ? '📁' : '🏔️'} ${r.title}`, none: '—', opt: true, filter: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true, bare: true }), RELATED_F, f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), DELEG_F, f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), WORK_F, WCAT_F, f('due', 'Due date', '⏳', 'date'), f('dueT', 'Due time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('left', 'Time left', '⌛', 'text', { derive: todoLeft }), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true })], sort: 'due', asc: true },
   ev: { f: [f('title', 'Event', '📌'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), TOD_F('time')], sort: 'date', asc: true },
   sch: { f: [IDEAL_F(['title'], false), ...SCH_F.slice(0, -2), f('isHab', 'Also a habit?', '🎯', 'checkbox'), f('isTodo', 'Also a todo?', '✅', 'checkbox'), ...SCH_F.slice(-2)], sort: 'from', asc: true },
-  hab: { f: [f('isBud', 'Make it a budget also?', '💰', 'checkbox', { last: true }), f('cost', 'Cost each time', '💵', 'number', { m: true, opt: true, showWhen: ['isBud', ['on']], noCol: true }), IDEAL_F(), f('name', 'Habit', '🎯'), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), MIN_DUR_F, TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true })] },
+  hab: { f: [f('isBud', 'Make it a budget also?', '💰', 'checkbox', { last: true }), f('cost', 'Cost each time', '💵', 'number', { m: true, opt: true, showWhen: ['isBud', ['on']], noCol: true }), IDEAL_F(), f('name', 'Habit', '🎯'), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), MIN_DUR_F, TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), WCAT_F, f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true })] },
   // the ideal schedule has the current one's fields, plus a minimum duration after the end time
   // ideal schedule: also which business an activity is for (blank = personal), each business has its own tab
   schi: { f: SCH_F.flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : x.n === 'cat' ? [x, { ...BIZ_F, l: 'For business' }] : [x])), sort: 'from', asc: true },

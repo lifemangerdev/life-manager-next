@@ -1,7 +1,7 @@
 'use client';
 import { ChangeEvent, FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import { SUB_SEP } from '@/lib/categories';
-import { BIZ_CATS_KEY, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, REL_CATS_KEY, relPath, relSideOf, THEMES } from '@/lib/config';
+import { BIZ_CATS_KEY, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, REL_CATS_KEY, relPath, relSideOf, THEMES, WORK_CATS_KEY } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
 import { phoneEmail, supabase } from '@/lib/supabase';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
@@ -482,7 +482,7 @@ function ChangePassword() {
 
 /** Settings › 🏢 Business: your businesses (Work › Business), and which get their own tab in Expenses, Budget and Contacts. */
 function BusinessSettings() {
-  const { list, patch, add } = useStore();
+  const { list, patch, add, setKey } = useStore();
   // a starting set of business categories the first time (edit them freely)
   useEffect(() => {
     if (!list(BIZ_CATS_KEY).length) DEFAULT_BIZ_CATS.forEach(([name, icon], i) => add(BIZ_CATS_KEY, { id: Date.now() + i, name, icon, subs: [], created: new Date().toISOString() }));
@@ -504,6 +504,17 @@ function BusinessSettings() {
       <h4 style={{ margin: '18px 0 4px' }}>🏷️ Business expense &amp; budget categories</h4>
       <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>An expense Related to <b>Work</b>, and a budget marked for a business, choose their Category from these instead of your personal ones.</p>
       <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category" />
+      <h4 style={{ margin: '18px 0 4px' }}>🧩 Work categories (Todo, Habits, Schedule, Time Tracker)</h4>
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>A task, habit, schedule activity or time entry in the <b>Work</b> life area picks its <b>Work category</b> from these (↳＋ adds a sub-category, e.g. Kitchen › Prep).</p>
+      <Crud k={WORK_CATS_KEY} empty="No work categories — add one." editable reorderable confirmDelete="work category" parentField="parent" childLabel="sub-category"
+        // renaming or moving one renames it on everything filed under it ("Kitchen" covers "Kitchen › Prep")
+        onEdited={(before, after) => {
+          const rows = list(WORK_CATS_KEY);
+          const from = relPath(rows, before), to = relPath(rows.map((r: any) => (r.id === after.id ? after : r)), after);
+          if (!from || from === to) return;
+          const moved = (v: any) => (v === from ? to : String(v || '').startsWith(from + SUB_SEP) ? to + String(v).slice(from.length) : v);
+          ['todo', 'hab', 'sch', 'schi', 'tt'].forEach((k) => { if (list(k).some((r: any) => moved(r.wcat) !== r.wcat)) setKey(k, list(k).map((r: any) => (moved(r.wcat) !== r.wcat ? { ...r, wcat: moved(r.wcat) } : r))); });
+        }} />
     </Card>
   );
 }
