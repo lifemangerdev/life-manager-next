@@ -474,3 +474,5 @@ form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;bor
 .preload-spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--bd);border-top-color:var(--ac);animation:preload-spin .8s linear infinite}
 @keyframes preload-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.preload-spin{animation-duration:2.4s}}
+/* a field on a row of its own (Field.full), e.g. a contact's relations, so its chips and suggestions have room */
+.modal.wide form label.ffull{grid-column:1/-1}

@@ -44,6 +44,7 @@ export type Field = {
   derive?: (row: any) => any; // worked out from the row (not asked, not stored), e.g. time of day from the start time
   fallbackIc?: (list: (k: string) => any[], row: any) => string; // photo field: icon shown when the row has no photo (e.g. its category's)
   maps?: boolean; // address: suggestions while typing, a Google Maps link and a map preview
+  full?: boolean; // takes a whole row of the form (e.g. chips that grow, like a contact's relations)
   noShow?: boolean; // asked in the form but not shown as its own column / card line (the page shows it its own way)
   addHide?: boolean; // not asked when adding (starts at its default), but can be changed when editing
   sl?: (r: any) => string; // hint shown next to each 'combo' suggestion
@@ -512,8 +513,8 @@ export const C: Record<string, Collection> = {
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
-      f('rel', 'Personal relation', '🤝', 'chips', { opts: (l) => relCatValues(l, 'Personal'), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations set up in Settings › Personal', showWhen: ['side', ['Personal', 'Both']] }),
-      f('prel', 'Professional relation', '💼', 'chips', { opts: (l) => relCatValues(l, 'Professional'), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations set up in Settings › Professional', showWhen: ['side', ['Professional', 'Both']] }),
+      f('rel', 'Personal relation', '🤝', 'chips', { opts: (l) => relCatValues(l, 'Personal'), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations set up in Settings › Personal', full: true, showWhen: ['side', ['Personal', 'Both']] }),
+      f('prel', 'Professional relation', '💼', 'chips', { opts: (l) => relCatValues(l, 'Professional'), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations set up in Settings › Professional', full: true, showWhen: ['side', ['Professional', 'Both']] }),
       f('phone', 'Phone', '📞', 'phone', { sec: '📞 Contact info' }),
       f('phone2', 'Secondary phone', '☎️', 'phone', { cc: 'cc2', opt: true }),
       f('email', 'Email', '✉️', 'email'),

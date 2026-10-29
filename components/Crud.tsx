@@ -1968,7 +1968,7 @@ export function Crud({
           ) : (
             // a checklist holds several boxes, so it isn't a <label> (a click on its blank space would tick the first one)
             f.t === 'checklist' ? <div key={f.n} data-f={f.n} className="mf fchk">{body}</div>
-            : <label key={f.n} data-f={f.n} className={f.t === 'phone' ? 'fphone' : f.wide || f.para ? 'fnotes fwide' : f.n === 'notes' || f.maps ? 'fnotes' : f.t === 'file' ? 'ffile' : undefined}>{body}</label>
+            : <label key={f.n} data-f={f.n} className={f.t === 'phone' ? 'fphone' : f.wide || f.para ? 'fnotes fwide' : f.n === 'notes' || f.maps ? 'fnotes' : f.t === 'file' ? 'ffile' : f.full ? 'ffull' : undefined}>{body}</label>
           );
         })()))}
         <div className="modal-act" style={{ flexBasis: '100%' }}>
