@@ -294,7 +294,7 @@ export const wcatValues = (l: (k: string) => any[]) => {
   return out;
 };
 // its own icon, else the nearest category above it with one
-const wcatIcon = (l: (k: string) => any[], v: string) => {
+export const wcatIcon = (l: (k: string) => any[], v: string) => {
   const rows = wcatRows(l), byPath = new Map(rows.map((r: any) => [relPath(rows, r), r]));
   const parts = String(v || '').split(SUB_SEP);
   for (let n = parts.length; n > 0; n--) { const ic = byPath.get(parts.slice(0, n).join(SUB_SEP))?.icon; if (ic) return ic; }
@@ -726,7 +726,7 @@ C.nm = {
 /* ---------- Navigation tree ---------- */
 
 // `group` puts a small heading (e.g. "Life Areas") above the item in the sidebar; `sub` groups items within it (e.g. Time)
-export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: string; g?: string }[]; hrAfter?: boolean; group?: string; sub?: string; scope?: 'life' | 'work' }; // scope: only shown in 🌱 Life / 💼 Work (and 🗂️ All)
+export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: string; g?: string }[]; hrAfter?: boolean; group?: string; sub?: string; scope?: 'life' | 'work' }; // scope: only shown in 👤 Personal / 💼 Work (and 🗂️ All)
 
 export const NAV: NavItem[] = [
   { k: 'home', t: 'Overview', i: '🏠', subs: [{ k: 'x', t: 'Overview' }], hrAfter: true },
@@ -758,7 +758,7 @@ export const NAV: NavItem[] = [
   { k: 'set', t: 'Settings', i: '⚙️', subs: [{ k: 'x', t: 'Settings' }] },
 ];
 
-/* ---------- 🗂️ All · 🌱 Life · 💼 Work ----------
+/* ---------- 🗂️ All · 👤 Personal · 💼 Work (Personal is stored as 'life') ----------
  * The switch at the top of the sidebar filters every list that says whether a row is personal or work: a contact's
  * Personal / Professional side, a business or job link (`biz`, `work`), "Related to" Work (`share`), or the Work life
  * area (`cat` / `area`). Lists without any of these show everything whatever the switch.
@@ -776,6 +776,10 @@ export const rowScope = (c: Collection, r: any): 'life' | 'work' | 'both' => {
   const area = c.f.some((f) => lifeArea(f) && r[f.n] === 'Work');
   return r.biz || r.work || r.share === 'Work' || area ? 'work' : 'life';
 };
+/** What a new row starts with in 💼 Work, so it lands in the view you're in: the Work life area, Related to Work, a professional contact. */
+export const workDefaults = (c: Collection): Record<string, string> => Object.fromEntries(c.noScope ? [] : c.f.flatMap((f) => (
+  lifeArea(f) ? [[f.n, 'Work']] : f.n === 'share' ? [['share', 'Work']] : f.n === 'side' ? [['side', 'Professional']] : []
+)));
 export const inScope = (c: Collection, r: any, scope: Scope) => scope === 'all' || !hasScope(c) || [scope, 'both'].includes(rowScope(c, r));
 
 /* ---------- Themes & fonts ---------- */

@@ -1,5 +1,5 @@
 'use client';
-/** 🗂️ All · 🌱 Life · 💼 Work: the switch at the top of the sidebar, remembered on this device (see Scope in config). */
+/** 🗂️ All · 👤 Personal · 💼 Work: the switch at the top of the sidebar, remembered on this device (see Scope in config). */
 import { useSyncExternalStore } from 'react';
 import type { Scope } from './config';
 

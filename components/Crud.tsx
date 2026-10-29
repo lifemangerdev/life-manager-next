@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
-import { C, COUNTRY_CODES, delegName, Field, inScope } from '@/lib/config';
+import { C, COUNTRY_CODES, delegName, Field, inScope, workDefaults } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays } from '@/lib/util';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -1696,7 +1696,7 @@ export function Crud({
   };
   // delete asks first, through the list's own confirmation
   controller?.({ edit: startEdit, remove: (r: any) => setPendingDel(r), add: (defs?: Record<string, string>) => { setErr(''); setAddDefs(defs || null); setAdding(true); } });
-  // 🗂️ All · 🌱 Life · 💼 Work (the switch at the top) leaves out the other side's rows
+  // 🗂️ All · 👤 Personal · 💼 Work (the switch at the top) leaves out the other side's rows
   const scope = useScope();
   const base = list(k).filter(filter || (() => true)).filter((r: any) => inScope(c, r, scope));
   // table or gallery, remembered per list in this browser; lists with their own cards start as a gallery
@@ -2019,7 +2019,8 @@ export function Crud({
   // a field with `sec` starts a section of the form (e.g. 🌐 Social media), headed above it
   const withSec = (f: Field, el: ReactNode) => (f.sec && el ? <Fragment key={'sec-' + f.n}><div className="fsec">{f.sec}</div>{el}</Fragment> : el);
   const form = (ed: any) => {
-    const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2 } : { ...defaults, ...addDefs };
+    // adding in 💼 Work: it starts as work (the page's own starting values still win)
+    const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2 } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
     return (
       <form key={ed ? 'edit' + ed.id : 'new' + formN} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
         {c.f.map((f) => withSec(f, (() => {

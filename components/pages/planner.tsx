@@ -1,6 +1,7 @@
 'use client';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { delegName, Field, FIXED_DAYS, festivalOn, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen } from '@/lib/config';
+import { C, delegName, Field, FIXED_DAYS, festivalOn, inScope, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
+import { useScope } from '@/lib/scope';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
 import { COVERS_KEY, coverToAlbum } from '../PageCover';
@@ -594,8 +595,16 @@ export function Habits() {
   const play = (h: any) => isNoHabit(h) ? null : timing(h)
     ? <span className="mu" style={{ fontSize: 12 }} title="The timer is running on this habit">⏺</span>
     : <button type="button" className="ttplay" title={`Start the timer on “${h.name}”`} aria-label={`Start the timer on ${h.name}`} onClick={() => startTimer(h)}>▶</button>;
-  // active habits in parent → sub-habit order, with each one's depth for indenting
-  const every = list('hab');
+  // active habits in parent → sub-habit order, with each one's depth for indenting; 👤 Personal / 💼 Work keeps that side's
+  // habits (a sub-habit goes with its main habit)
+  const scope = useScope();
+  const rawHabs = list('hab');
+  const inSide = (h: any, seen = new Set<string>()): boolean => {
+    if (inScope(C.hab, h, scope)) return true;
+    const up = rawHabs.find((x: any) => String(x.id) === String(h.parent ?? ''));
+    return !!up && !seen.has(String(h.id)) && inSide(up, seen.add(String(h.id)));
+  };
+  const every = scope === 'all' ? rawHabs : rawHabs.filter((h: any) => inSide(h));
   // in the order set by dragging them in Manage habits (main habits, and sub-habits under each)
   const all = activeHabits(every).map((h: any, i: number) => [h, i] as const).sort((a, b) => (a[0].ord ?? 1e9) - (b[0].ord ?? 1e9) || a[1] - b[1]).map(([h]) => h);
   const archivedN = every.length - all.length;
@@ -689,7 +698,9 @@ export function Habits() {
   const habitName = (h: any) => (
     <>
       <span className="withpic" style={hDepth.get(h.id) ? { paddingLeft: hDepth.get(h.id)! * 22 } : undefined}>{hDepth.get(h.id) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{h.photo ? <AttImg att={h.photo} alt="" className="logo" /> : null}{h.icon ? h.icon + ' ' : ''}{h.name}</span>
-      {h.cat ? <span className="tag" style={{ marginLeft: 6 }}>{prodLabel(list(PROD_CATS_KEY), h.cat)}</span> : null}
+      {/* a work habit shows its work category (e.g. 🍳 Kitchen › Prep) rather than just "Work" */}
+      {h.cat === 'Work' && h.wcat ? <span className="tag" style={{ marginLeft: 6 }} title="Work category">{wcatIcon(list, h.wcat) ? `${wcatIcon(list, h.wcat)} ` : '🧩 '}{h.wcat}</span>
+        : h.cat ? <span className="tag" style={{ marginLeft: 6 }}>{prodLabel(list(PROD_CATS_KEY), h.cat)}</span> : null}
       {h.deleg ? <span className="tag" style={{ marginLeft: 6 }} title="Delegated to">🤝 {delegName(list, h.deleg) || '—'}</span> : null}
       {list('bud').filter((b: any) => String(b.hab) === String(h.id)).map((b: any) => <span key={b.id} className="tag" style={{ marginLeft: 6 }} title={`Budget: ${b.name}`}>💰 {+b.ideal ? `${money(b.ideal)} each time` : b.name}</span>)}
       <span className="mu" style={{ fontSize: 11, marginLeft: 6 }}>{h.rec || 'Daily'}{h.from ? ` · ${timeOfDay(h.from)} · ${fmtTime(h.from)}${h.to ? ' ~ ' + fmtTime(h.to) : ''}` : ''}{h.isSch ? ' · 🗓️ in schedule' : ''}</span>

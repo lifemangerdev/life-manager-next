@@ -211,7 +211,7 @@ export const Empty = ({ children }: { children: ReactNode }) => <div className="
  */
 /** Same-page tabs: any `before` tabs (e.g. 🗂️ All — the page opens on the first of them), the main view, any `more` tabs ([label, content]), then 📊 Analytics. */
 export function Tabbed({ label, main, analytics, more: allMore, before: allBefore }: { label: string; main: ReactNode; analytics?: ReactNode; more?: [string, ReactNode][]; before?: [string, ReactNode][] }) {
-  // 🌱 Life hides a business's tabs (🏢 …), 💼 Work hides the 👤 Personal one
+  // 👤 Personal (the switch) hides a business's tabs (🏢 …), 💼 Work hides the 👤 Personal one
   const scope = useScope();
   const keep = ([l]: [string, ReactNode]) => !(scope === 'life' && l.startsWith('🏢'));
   const more = allMore?.filter(keep), before = allBefore?.filter(keep);

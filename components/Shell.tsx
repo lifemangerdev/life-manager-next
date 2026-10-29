@@ -240,10 +240,10 @@ export default function Shell() {
   return authenticated ? <AppShell /> : <Login />;
 }
 
-/** 🗂️ All · 🌱 Life · 💼 Work: what every page shows (see Scope in config). */
+/** 🗂️ All · 👤 Personal · 💼 Work: what every page shows (see Scope in config; Personal is stored as 'life'). */
 function ScopeSwitch({ mini }: { mini: boolean }) {
   const scope = useScope();
-  const opts: [Scope, string, string][] = [['all', '🗂️', 'All'], ['life', '🌱', 'Life'], ['work', '💼', 'Work']];
+  const opts: [Scope, string, string][] = [['all', '🗂️', 'All'], ['life', '👤', 'Personal'], ['work', '💼', 'Work']];
   // collapsed sidebar: one button cycling through them
   if (mini) {
     const i = opts.findIndex(([v]) => v === scope), [, ic, l] = opts[i];
@@ -339,7 +339,7 @@ function AppShell() {
       <header className="mbar">
         <button type="button" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>☰</button>
         <b>{item.i} {t(item.subs.length > 1 ? sub.t : item.t)}</b>
-        {scope !== 'all' ? <span className="mscope" title={`Showing ${scope === 'life' ? 'Life' : 'Work'} only`}>{scope === 'life' ? '🌱' : '💼'}</span> : null}
+        {scope !== 'all' ? <span className="mscope" title={`Showing ${scope === 'life' ? 'Personal' : 'Work'} only`}>{scope === 'life' ? '👤' : '💼'}</span> : null}
         <InstallButton compact />
         <button type="button" aria-label="Search tabs" onClick={() => { setDrawer(true); setTimeout(() => (document.querySelector('.nsearch input') as HTMLInputElement | null)?.focus(), 230); }}>🔎</button>
       </header>
