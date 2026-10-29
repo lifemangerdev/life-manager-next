@@ -278,7 +278,7 @@ export const C: Record<string, Collection> = {
   bud: {
     f: [
       f('isHab', 'Make it a habit also?', '🎯', 'checkbox', { last: true }),
-      f('name', 'Name', '🎯'), f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not a software subscription' }),
+      f('name', 'Name', '🎯'), BIZ_F, f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not a software subscription' }),
       // also a habit (e.g. Beard trimming, ₹50 each time): the two share their repeat, days, life area and photo; Qty = times per period
       f('hab', 'Habit', '🎯', 'ref', { ref: 'hab', rl: (r) => r.name, none: '—', hide: true }),
       f('rec', 'Recurring', '🔁', 'select', { o: RECUR }),

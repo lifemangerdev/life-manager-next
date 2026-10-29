@@ -853,7 +853,8 @@ export function Budget() {
   ) : null;
   // 🛒 Buy today: today's budgets against the money in the bank (fixed and recurring deposits left out, as they can't be spent today)
   const spendable = list('bank').filter((x: any) => !/deposit/i.test(String(x.atype || ''))).reduce((a: number, x: any) => a + (+x.bal || 0), 0);
-  const dueToday = buds.filter((b: any) => buyToday(b)).reduce((a: number, b: any) => a + amountPerDay(b), 0);
+  const activeBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status));
+  const dueToday = buds.filter((b: any) => !b.biz && buyToday(b)).reduce((a: number, b: any) => a + amountPerDay(b), 0);
   const gap = spendable - dueToday;
   const todayMoney = (
     <div className={'card buyt ' + (gap < 0 ? 'short' : 'ok')} role="status">
@@ -862,20 +863,22 @@ export function Budget() {
     </div>
   );
   // asap: Buy ASAP (important, urgent, out of stock); today: Buy today (falls on today)
-  const budList = (mode: '' | 'asap' | 'today' = '') => {
+  // biz: one business's budgets (its own tab); without it, personal ones only (the main, Buy ASAP and Buy today tabs)
+  const budList = (mode: '' | 'asap' | 'today' = '', biz?: string) => {
     const asap = mode === 'asap';
     return (
     <>
     {bagBar}
     <Crud
+      key={`${mode}-${biz || 'personal'}`}
       k="bud"
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
-      filter={(r) => bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
+      filter={(r) => String(r.biz || '') === String(biz || '') && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
       editable
       photoInTitle
       confirmDelete="budget"
-      defaults={{ rec: mode === 'today' ? 'Daily' : 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}) }}
+      defaults={{ rec: mode === 'today' ? 'Daily' : 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}), ...(biz ? { biz } : {}) }}
       card={card}
       fieldTotals={{
         ideal: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0)),
@@ -917,7 +920,8 @@ export function Budget() {
   };
   return (
     <Tabbed
-      label="Budget"
+      // next to a business's tab, the main one is your personal budget
+      label={activeBiz.length ? '👤 Personal' : 'Budget'}
       analytics={
         buds.length ? (
           <>
@@ -939,7 +943,7 @@ export function Budget() {
         )
       }
       main={budList()}
-      more={[['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>]]}
+      more={[['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>], ...activeBiz.map((b: any) => [`🏢 ${b.name}`, budList('', String(b.id))] as [string, ReactNode])]}
     />
   );
 }
