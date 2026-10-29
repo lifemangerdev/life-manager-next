@@ -459,7 +459,8 @@ function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: string[]
       {vals.map((v) => (
         <span key={v} className="tag">
           {hash ? '#' : ''}{v}
-          <button type="button" aria-label={`Remove ${v}`} onClick={() => setVals(vals.filter((x) => x !== v))}>×</button>
+          <button type="button" aria-label={`Edit ${v}`} title={`Edit ${v}`} onClick={() => { setVals(vals.filter((x) => x !== v)); setQ(v); requestAnimationFrame(() => box.current?.querySelector<HTMLInputElement>('input:not([type="hidden"])')?.focus()); }}>✎</button>
+          <button type="button" aria-label={`Remove ${v}`} title={`Remove ${v}`} onClick={() => setVals(vals.filter((x) => x !== v))}>×</button>
           <input type="hidden" name={f.n} value={v} />
         </span>
       ))}

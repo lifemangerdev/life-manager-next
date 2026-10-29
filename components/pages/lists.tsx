@@ -801,14 +801,6 @@ export const Videos = () => (
   </>
 );
 export const Documentaries = () => <StatusList k="dcm" label="Documentaries" statuses={WATCH} empty="No documentaries yet." tabs={WATCH_TABS} person={['Director', 'dir']} />;
-// "Last time visited" follows "First time visited" until it's set to a different date
-const syncLastVisit = (form: HTMLFormElement, name: string) => {
-  if (name !== 'first') return;
-  const el = form.elements as any;
-  const prev = el.first.dataset.prev ?? el.first.defaultValue;
-  if (!el.lastv.value || el.lastv.value === prev) el.lastv.value = el.first.value;
-  el.first.dataset.prev = el.first.value;
-};
 export function Places() {
   const { list, patch } = useStore();
   // city / state / country (for the filters) are worked out from the location after saving
@@ -830,7 +822,7 @@ export function Places() {
   }];
   return (
     <>
-      <StatusList k="plc" label="Places" statuses={['Want to visit', 'Visited']} empty="No places yet." tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} allFirst onChange={syncLastVisit} extra={extra} afterSave={locate} onOpen={setOpen} />
+      <StatusList k="plc" label="Places" statuses={['Want to visit', 'Visited']} empty="No places yet." tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} allFirst extra={extra} afterSave={locate} onOpen={setOpen} />
       {open ? (
         <Popup title={<>📍 {open.title} · Time spent here</>} onClose={() => setOpen(null)}>
           <TimeSpent rows={timeAtPlace(list, open.id)} empty={`No time logged at ${open.title} yet. In the Time Tracker, pick it as the Place on an entry.`} />
