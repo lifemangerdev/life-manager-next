@@ -215,6 +215,15 @@ export function Home() {
     )}
     <Running compact onOpen={() => nav('timer', 'x')} />
     <OnThisDay photos={photos} />
+    {/* 🌟 your vision and mission statement (written in Goals & Projects) */}
+    {S.mission?.vision || S.mission?.mission ? (
+      <button type="button" className="card stmt show hstmt" onClick={() => nav('goals', 'x')} title="Open Goals & Projects">
+        {S.mission.vision ? <div><small>🌟 My vision</small><p>{S.mission.vision}</p></div> : null}
+        {S.mission.mission ? <div><small>🧭 My mission</small><p>{S.mission.mission}</p></div> : null}
+      </button>
+    ) : (
+      <button className="mu" style={{ display: 'block', marginBottom: 14, background: 'none', border: 0, padding: 0, font: 'inherit', cursor: 'pointer', textAlign: 'left' }} onClick={() => nav('goals', 'x')}>🌟 Write your vision &amp; mission statement in Goals &amp; Projects</button>
+    )}
     <div className="hg">
       <Weather onSettings={() => nav('set', 'x')} />
       <HomeCard go="fin:overview" icon="💰" title="Finance" rows={[
