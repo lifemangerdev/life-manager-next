@@ -545,7 +545,7 @@ export const C: Record<string, Collection> = {
       // each link only when its platform is ticked
       f('murl', 'Mobile app link', '📱', 'text', { opt: true, web: true, ph: 'App Store / Play Store link', showWhen: ['plat', ['Mobile application']] }),
       f('wurl', 'Web app link', '🌐', 'text', { opt: true, web: true, ph: 'e.g. figma.com', showWhen: ['plat', ['Web application']] }),
-      f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'] }),
+      f('stock', 'Downloaded?', '⬇️', 'checkbox', { yn: ['Downloaded', 'Not downloaded'] }),
       f('durl', 'Desktop app link', '💻', 'text', { opt: true, web: true, ph: 'Download page link', showWhen: ['plat', ['Desktop application']] }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   pw: { f: [f('site', 'Website / App', '🌐', 'combo', { ph: 'Search your software list or type a site', from: [['sw', 'name'], ['pw', 'site']], logoFrom: ['sw', 'name', 'photo'] }), f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not in the software list', filter: true }), f('brand', 'Vendor (brand)', '🏪', 'ref', { ref: 'ven', rl: (r) => r.name, rimg: 'logo', none: '—', opt: true, filter: true,
     // also a business (Work › Business) as "biz:<id>" or a job as "wk:<id>"

@@ -130,7 +130,7 @@ export function ListsOverview() {
         <HomeCard go="lists:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
         <HomeCard go="lists:dcm" icon="📽️" title="Documentaries" rows={[['Watched', of('dcm', 'Watched')], ['To watch', n('dcm', 'To watch')]]} />
         <HomeCard go="lists:plc" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
-        <HomeCard go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['In stock', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
+        <HomeCard go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
         <HomeCard go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
         <HomeCard go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
         <HomeCard go="lists:qt" icon="💬" title="Quotes" rows={[['Quotes', n('qt')], ['Favourites', list('qt').filter((q: any) => q.fav).length]]} />
@@ -999,7 +999,7 @@ export function Software() {
       }
       main={
         <>
-          <Hint>Tick every platform the software is available on. To track what it costs, link it from a budget (Finance › Budget › Software) — the In stock switch stays the same on the software and its budgets.</Hint>
+          <Hint>Tick every platform the software is available on. To track what it costs, link it from a budget (Finance › Budget › Software) — the Downloaded switch (In stock on the budget) stays the same on the software and its budgets.</Hint>
           <Crud
             k="sw"
             empty="No software added yet."
