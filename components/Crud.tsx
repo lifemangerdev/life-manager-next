@@ -4,6 +4,7 @@ import { C, COUNTRY_CODES, delegName, Field } from '@/lib/config';
 import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays } from '@/lib/util';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { isMapsLink, parseMapsLink } from '@/lib/geo';
+import { nameKey, uniqByName } from '@/lib/categories';
 import { appLang, t } from '@/lib/i18n';
 import { Sheet, toCSV, toExcel, toGoogleSheets } from '@/lib/export';
 import { CopyBtn, Empty, LinkOut, MaskCell, SelAll, SelBar, useSelection, YNToggle } from './ui';
@@ -1832,6 +1833,12 @@ export function Crud({
     const fd = new FormData(form);
     const row: any = { id: edit ? edit.id : Date.now() };
     setErr('');
+    // e.g. categories: no two rows may have the same name
+    const uf = c.unique ? c.f.find((f) => f.n === c.unique) : undefined;
+    if (uf) {
+      const v = String(fd.get(uf.n) ?? '').trim();
+      if (v && list(k).some((r: any) => r.id !== edit?.id && nameKey(r[uf.n]) === nameKey(v))) return setErr(`“${v}” already exists — use a different ${uf.l.toLowerCase()}.`);
+    }
     for (const f of c.f) {
       if (f.t !== 'file') continue;
       const r = await readFileField(f, fd, edit?.[f.n], `${k}-${row.id}-${f.n}`);
@@ -1840,7 +1847,9 @@ export function Crud({
     }
     c.f.forEach((f) => {
       if (f.t === 'file' || f.derive) return;
-      if (f.t === 'multi' || f.t === 'chips' || f.t === 'links') row[f.n] = fd.getAll(f.n).map(String);
+      // sub-categories of a category are unique too
+      if (f.t === 'chips' && uf) row[f.n] = uniqByName(fd.getAll(f.n).map((v) => ({ name: String(v).trim() }))).map((x) => x.name);
+      else if (f.t === 'multi' || f.t === 'chips' || f.t === 'links') row[f.n] = fd.getAll(f.n).map(String);
       else if (f.t === 'tags') row[f.n] = [...new Set(fd.getAll(f.n).flatMap((v) => String(v).split(',')).map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
       else if (f.t === 'checkbox') row[f.n] = !!fd.get(f.n);
       else if (f.t === 'number') row[f.n] = +(fd.get(f.n) as string) || 0;

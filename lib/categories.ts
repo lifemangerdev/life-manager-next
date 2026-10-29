@@ -35,6 +35,15 @@ export const withCatIcons = (cats: FinCat[]) =>
 
 export const SUB_SEP = ' › ';
 
+/** A category name as compared for duplicates: "Diet", " diet " and "DIET" are the same name. */
+export const nameKey = (v: any) => String(v ?? '').trim().toLowerCase();
+
+/** Categories with a name used before (lists saved before names had to be unique) are left out of dropdowns. */
+export const uniqByName = <T extends { name?: any }>(cats: T[]) => {
+  const seen = new Set<string>();
+  return cats.filter((c) => { const n = nameKey(c.name); if (!n || seen.has(n)) return false; seen.add(n); return true; });
+};
+
 /** "Diet › Grocery" → "Diet". A budget for a main category also counts spend in its sub-categories. */
 export const topCat = (c: string) => String(c || '').split(SUB_SEP)[0];
 
@@ -42,7 +51,7 @@ export const topCat = (c: string) => String(c || '').split(SUB_SEP)[0];
  * Options for every category dropdown (expenses, budgets, vendors, shopping): plain names, or groups whose values are
  * "Category › Sub". `self` makes the main category itself pickable inside its group.
  */
-export const catOptions = (cats: FinCat[]) => cats.map((c) => ((c.subs || []).length ? { g: c.name, o: c.subs, self: true } : c.name));
+export const catOptions = (cats: FinCat[]) => uniqByName(cats).map((c) => ((c.subs || []).length ? { g: c.name, o: c.subs, self: true } : c.name));
 
 /** The icon of a category value's main category ("Diet › Grocery" uses Diet's), or ''. */
 export const catIcon = (cats: FinCat[], value: string) => cats.find((c) => c.name === topCat(value))?.icon || '';
@@ -84,7 +93,7 @@ export const seedProdCats = () => DEFAULT_PROD_CATS.map(([name, icon], i) => ({ 
 
 // in the order they were dragged into on Lists › Life Areas (`ord`), else as added
 export const prodCatNames = (cats: { name: string; ord?: number | null }[]) =>
-  cats.map((c, i) => [c, i] as const).sort(([a, i], [b, j]) => (a.ord ?? 1e9) - (b.ord ?? 1e9) || i - j).map(([c]) => c.name);
+  uniqByName(cats).map((c, i) => [c, i] as const).sort(([a, i], [b, j]) => (a.ord ?? 1e9) - (b.ord ?? 1e9) || i - j).map(([c]) => c.name);
 
 export const withProdIcons = (cats: { name: string; icon?: string }[]) =>
   cats.map((c) => (c.icon !== undefined ? c : { ...c, icon: DEFAULT_PROD_CATS.find(([name]) => name === c.name)?.[1] || '' }));

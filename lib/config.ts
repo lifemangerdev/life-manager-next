@@ -1,5 +1,5 @@
 import { DAYS, fmtMins } from './util';
-import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon } from './categories';
+import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon, uniqByName } from './categories';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from './countries';
 
 export type Field = {
@@ -70,7 +70,7 @@ export type Field = {
   inline?: boolean; // 'select' that can be changed straight from the list, without opening the form
 };
 
-export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string }; // name: the field that names a row, when it isn't the first text one
+export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string }; // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces)
 
 const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<Field> = {}): Field => ({ n, l, ic, t, ...x });
 
@@ -100,7 +100,7 @@ export const relCatOptions = (l: (k: string) => any[]) => catOptions(relCatList(
 export const relCatValues = (l: (k: string) => any[]) => relCatList(l).flatMap((c: any) => [c.name, ...(c.subs || []).map((s: string) => `${c.name} › ${s}`)]);
 export const relCatIcon = (l: (k: string) => any[], value: string) => catIcon(relCatList(l), value);
 // until they're set up in Settings › Business, the starting set
-const bizCatList = (l: (k: string) => any[]) => (l(BIZ_CATS_KEY).length ? l(BIZ_CATS_KEY) : DEFAULT_BIZ_CATS.map(([name, icon], i) => ({ id: i + 1, name, icon, subs: [] })));
+const bizCatList = (l: (k: string) => any[]) => (l(BIZ_CATS_KEY).length ? uniqByName(l(BIZ_CATS_KEY)) : DEFAULT_BIZ_CATS.map(([name, icon], i) => ({ id: i + 1, name, icon, subs: [] })));
 const bizCats = (when: [string, string[]]): Field['alt'] => ({ when, opts: (l) => catOptions(bizCatList(l)), vic: (l, v) => catIcon(bizCatList(l), v) });
 
 const knownSince = (r: any) => {
@@ -328,11 +328,11 @@ export const C: Record<string, Collection> = {
     ],
     sort: 'by', asc: true,
   },
-  pcat: { f: [f('name', 'Life area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' })], sort: 'id', asc: true },
+  pcat: { f: [f('name', 'Life area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' })], sort: 'id', asc: true, unique: 'name' },
   // business expense / budget categories (Settings › Business)
-  bcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true },
-  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('subs', 'Relations / names to use', '🏷️', 'chips', { opt: true, ph: 'For children, use Parent › Child (e.g. Parent › Mother)' })], sort: 'id', asc: true },
-  fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true },
+  bcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
+  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('subs', 'Relations / names to use', '🏷️', 'chips', { opt: true, ph: 'For children, use Parent › Child (e.g. Parent › Mother)' })], sort: 'id', asc: true, unique: 'name' },
+  fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   bud: {
     f: [
       // asked first: what it's related to (a work one belongs to a business, uses its categories and shows in its tab), then its name
