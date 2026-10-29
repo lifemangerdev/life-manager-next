@@ -83,7 +83,7 @@ export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredien
 export const REL_CATS_KEY = 'rcat';
 export const DEFAULT_REL_CATS: [string, string, string[]][] = [
   ['Family', '👨‍👩‍👧', ['Parents', 'Parent', 'Grandparent', 'Brother', 'Sister', 'Uncle', 'Aunt', 'Mama', 'Mami', 'Chacha', 'Chachi', 'Mausi', 'Mausa']],
-  ['Friends', '🤝', []], ['Co-workers', '💼', []], ['Partner', '❤️', []], ['Acquaintance', '👋', []], ['Professional', '💼', ['Customer', 'Vendor', 'Team']], ['Other', '🧑', []],
+  ['Friends', '🤝', []], ['Co-workers', '💼', []], ['Partner', '❤️', []], ['Acquaintance', '👋', []], ['Professional', '💼', ['🛒 Customer', '🏪 Vendor', '👥 Team']], ['Other', '🧑', []],
 ];
 const relCatList = (l: (k: string) => any[]) => {
   const rows = l(REL_CATS_KEY);
@@ -330,7 +330,7 @@ export const C: Record<string, Collection> = {
   pcat: { f: [f('name', 'Life area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' })], sort: 'id', asc: true },
   // business expense / budget categories (Settings › Business)
   bcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true },
-  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('subs', 'Relations / names to use', '🏷️', 'chips', { opt: true, ph: 'Mama, Mami, Uncle…' })], sort: 'id', asc: true },
+  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('subs', 'Relations / names to use', '🏷️', 'chips', { opt: true, ph: 'Type an emoji and name, e.g. 🛒 Customer' })], sort: 'id', asc: true },
   fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true },
   bud: {
     f: [

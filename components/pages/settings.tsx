@@ -523,7 +523,13 @@ function RelationshipSettings() {
   return (
     <Card title="🤝 Relationships">
       <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Create categories that match your culture and community, then add the names you use. These choices appear in the <b>Relation</b> field when adding a contact.</p>
-      <Crud k={REL_CATS_KEY} empty="No relationship categories — add one." editable reorderable confirmDelete="relationship category" />
+      <Crud k={REL_CATS_KEY} empty="No relationship categories — add one." editable reorderable confirmDelete="relationship category"
+        card={(c: any) => (
+          <>
+            <h4>{c.icon ? `${c.icon} ` : ''}{c.name}</h4>
+            <div>{(c.subs || []).length ? c.subs.map((s: string) => <span key={s} className="tag">{s}</span>) : <span className="mu">No sub-relations</span>}</div>
+          </>
+        )} />
     </Card>
   );
 }
