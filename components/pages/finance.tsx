@@ -424,7 +424,8 @@ export function Expenses() {
   );
   return (
     <Tabbed
-      label="Expenses"
+      // next to a business's tab, the main one is your personal list
+      label={list('biz').some((b: any) => !['Closed', 'Sold'].includes(b.status)) ? '👤 Personal' : 'Expenses'}
       analytics={<ExpenseAnalytics />}
       main={expList()}
       more={list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status)).map((b: any) => [`🏢 ${b.name}`, expList(String(b.id))] as [string, ReactNode])}

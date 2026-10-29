@@ -435,7 +435,8 @@ export function Contacts() {
   );
   return (
     <Tabbed
-      label="Contacts"
+      // next to a business's tab, the main one is your personal list
+      label={list('biz').some((b: any) => !['Closed', 'Sold'].includes(b.status)) ? '👤 Personal' : 'Contacts'}
       analytics={
         <>
           <div className="an-bar">
