@@ -511,3 +511,8 @@ form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;bor
 .htop-today{font:inherit;font-size:14px;font-weight:600;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);cursor:pointer}
 .htop-today.on{background:var(--ac);border-color:var(--ac);color:#fff}.htop-today.miss{border-color:var(--rd);color:var(--rd)}
 .htop-f{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;flex-wrap:wrap}.htop-w{display:inline-flex;gap:3px}.htop-w .hk{width:22px;height:22px;font-size:11px}
+/* table views: the header row stays at the top while scrolling down. A sticky header only sticks inside the box that
+   scrolls, and the table box already scrolls sideways, so a tall table scrolls inside itself (up to the window's height) */
+.tw{overflow:auto;max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px)}
+.tw thead th{position:sticky;top:0;z-index:3;background:var(--sf);box-shadow:inset 0 -1px 0 var(--bd)}
+table.freeze thead th.selcol,table.freeze thead th.tname{z-index:4}
