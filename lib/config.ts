@@ -462,7 +462,7 @@ export const C: Record<string, Collection> = {
       f('skills', 'Skills', '🛠️', 'links', { sec: 'Other info', last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']] }),
       f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
-      f('phone', 'Phone', '📞', 'phone'),
+      f('phone', 'Phone', '📞', 'phone', { sec: '📞 Contact info' }),
       f('phone2', 'Secondary phone', '☎️', 'phone', { cc: 'cc2', opt: true }),
       f('email', 'Email', '✉️', 'email'),
       f('addr', 'Current living address', '🏠', 'text', { opt: true, maps: true, ph: 'Search or enter the current address' }),
