@@ -644,7 +644,7 @@ export function Contacts() {
         freeze
         editInName
         photoInTitle
-        tableHide={['photo', 'gender', 'skills', 'desig', 'langs', 'biz', 'ig', 'x', 'bplace', 'bcountry', 'bstate', 'bcity', 'bday', 'anniv', 'died', 'notes']}
+        tableHide={['photo', 'gender', 'skills', 'langs', 'biz', 'ig', 'x', 'bplace', 'bcountry', 'bstate', 'bcity', 'bday', 'anniv', 'died', 'notes']}
         // how many contacts are listed (filters included), under the Name heading
         fieldTotals={{ name: (rows) => `${rows.length} contact${rows.length === 1 ? '' : 's'}` }}
         empty={biz === '*' ? 'Add the people who matter.' : biz ? `No contacts for ${list('biz').find((b: any) => String(b.id) === biz)?.name || 'this business'} yet — add suppliers, staff and customers.` : 'Add the people who matter.'}
