@@ -394,15 +394,17 @@ async function suggestGenderNow(form: HTMLFormElement, sel: HTMLSelectElement) {
 }
 
 export function Contacts() {
-  const { list, add, del } = useStore();
+  const { list, add, patch } = useStore();
   const [ledger, setLedger] = useState<any>(null);
-  // a business saved as a contact (e.g. from a phone import) moves to Lists › Vendors
-  const [toVendor, setToVendor] = useState<any>(null);
-  const moveToVendor = (c: any) => {
+  // "Also a vendor?": the contact is also in Lists › Vendors (e.g. a shopkeeper you know), with its name and phone kept in
+  // step; unticking unlinks them and keeps both
+  const venLink = (c: any) => {
+    const linked = list('ven').find((v: any) => String(v.con) === String(c.id));
+    if (!c.isVen) { if (linked) patch('ven', linked.id, { con: null }); return; }
     const phone = c.phone ? `${c.cc && !String(c.phone).startsWith('+') ? c.cc + ' ' : ''}${c.phone}` : '';
-    add('ven', { id: Date.now(), name: c.name, phone, notes: [c.notes, c.email ? `Email: ${c.email}` : ''].filter(Boolean).join('\n'), created: new Date().toISOString() });
-    del('con', c.id);
-    setToVendor(null);
+    const v = linked || list('ven').find((x: any) => String(x.name || '').trim().toLowerCase() === String(c.name || '').trim().toLowerCase());
+    if (v) patch('ven', v.id, { name: c.name, ...(phone ? { phone } : {}), con: c.id, edited: new Date().toISOString() });
+    else add('ven', { id: Date.now(), name: c.name, phone, con: c.id, notes: c.email ? `Email: ${c.email}` : '', created: new Date().toISOString() });
   };
   const ledgerOf = (c: any) => [...list('inc'), ...list('exp')].filter((r: any) => String(r.con) === String(c.id));
   const [chartMode, setChartMode] = useChartMode('rel');
@@ -465,25 +467,13 @@ export function Contacts() {
         defaults={biz && biz !== '*' ? { biz } : undefined}
         editable
         confirmDelete="contact"
-        onAdded={photoToGallery}
-        onEdited={(_, c) => photoToGallery(c)}
+        onAdded={(c) => { photoToGallery(c); venLink(c); }}
+        onEdited={(_, c) => { photoToGallery(c); venLink(c); }}
         onChange={(form, name) => { suggestGender(form, name); }}
         onOpen={(c) => setLedger(c)}
-        extra={[{ l: 'Ledger', ic: '📒', cell: (c) => { const n = ledgerOf(c).length; return <button type="button" className="fclear" onClick={() => setLedger(c)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }, { l: 'Time together', ic: '⏱️', cell: (c) => { const t = timeWith(list, c.name); return t.length ? <button type="button" className="fclear" onClick={() => setLedger(c)}>⏱️ {fmtDur(totalMins(t))}</button> : null; } }, { l: 'Business?', ic: '🏪', cell: (c) => <button type="button" className="fclear" title="This is a shop or business, not a person" onClick={() => setToVendor(c)}>🏪 Move to Vendors</button> }]}
+        extra={[{ l: 'Ledger', ic: '📒', cell: (c) => { const n = ledgerOf(c).length; return <button type="button" className="fclear" onClick={() => setLedger(c)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }, { l: 'Time together', ic: '⏱️', cell: (c) => { const t = timeWith(list, c.name); return t.length ? <button type="button" className="fclear" onClick={() => setLedger(c)}>⏱️ {fmtDur(totalMins(t))}</button> : null; } }]}
       />
       {ledger ? <Ledger contact={ledger} onClose={() => setLedger(null)} /> : null}
-      {toVendor ? (
-        <div className="modal-bg" onClick={() => setToVendor(null)}>
-          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="ven-title" onClick={(e) => e.stopPropagation()}>
-            <h3 id="ven-title">Move “{toVendor.name}” to Vendors?</h3>
-            <p>It will be removed from Contacts and added to Lists › Vendors with its name, phone, email and notes.{ledgerOf(toVendor).length ? ` Its ${ledgerOf(toVendor).length} money entr${ledgerOf(toVendor).length === 1 ? 'y' : 'ies'} will no longer be linked to it.` : ''}</p>
-            <div className="modal-act">
-              <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setToVendor(null)}>Cancel</button>
-              <button className="btn" onClick={() => moveToVendor(toVendor)}>🏪 Move</button>
-            </div>
-          </div>
-        </div>
-      ) : null}
     </>
   );
   return (
