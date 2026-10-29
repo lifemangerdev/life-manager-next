@@ -681,6 +681,8 @@ export function Contacts() {
     const relations: Record<string, number> = {};
     cs.forEach((c: any) => [...[].concat(c.rel || []), ...[].concat(c.prel || [])].forEach((v: any) => { if (v) relations[v] = (relations[v] || 0) + 1; }));
     const genders = count((c) => c.gender);
+    // the place first met at (Met first at), by its name in Lists › Places
+    const metAt = count((c) => (c.metAt ? list('plc').find((p: any) => String(p.id) === String(c.metAt))?.title || '' : ''));
     const alive = { Living: cs.filter((c: any) => !c.died).length, 'Passed away': cs.filter((c: any) => c.died).length };
     const byMonth = (field: string, skip?: (c: any) => boolean) => {
       const m = Array(12).fill(0);
@@ -717,6 +719,7 @@ export function Contacts() {
               <Pie mode={chartMode} title="💼 By designation" data={desigs} />
               <Pie mode={chartMode} title="🤝 By relationship type" data={relations} />
               <Pie mode={chartMode} title="⚧️ By gender" data={genders} />
+              <Pie mode={chartMode} title="📍 By place first met" data={metAt} />
               <Pie mode={chartMode} title="🕊️ Living vs passed away" data={cs.length ? alive : {}} />
             </div>
             <div className="an-grid">
