@@ -47,6 +47,7 @@ export type Field = {
   para?: boolean; // text in paragraphs: a box that grows as you type (Shift + Enter for a new line), shown with its line breaks
   last?: boolean; // shown after the other fields in tables, cards and lists (the form keeps it where it is)
   bare?: boolean; // 'file' photo: rows without one show nothing in its place (no placeholder icon)
+  create?: string; // 'combo': a name that isn't suggested yet is offered as "＋ Create <create> “…”" (e.g. a new merchant)
   addNew?: string; // 'ref': a "＋ Add a new …" choice that creates the row (named as typed) in the referenced list and picks it
   logoFrom?: [string, string, string]; // [collection, name field, photo field]: show that row's photo next to a matching 'combo' value or 'chips' name
   web?: boolean; // a web address: typed without https:// is fine, it's added on save
@@ -230,7 +231,7 @@ export const C: Record<string, Collection> = {
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
       f('nw', 'Need or want?', '⚖️', 'select', { o: ['Need', 'Want'], none: '—' }),
       f('bud', 'Budget', '🎯', 'ref', { ref: 'bud', rl: (r) => r.name || r.cat, none: 'No budget', hide: true }),
-      f('merch', 'Merchant', '🏪', 'combo', { opt: true, ph: 'Search vendors or type new', from: [['ven', 'name'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'] }),
+      f('merch', 'Merchant', '🏪', 'combo', { opt: true, ph: 'Search vendors or type new', from: [['ven', 'name'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'merchant' }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
       f('con', 'Paid to / for', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one' }),
       f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: 'No place' }),

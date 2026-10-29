@@ -226,7 +226,7 @@ function useSuggestions(f: Field, k: string): Sug[] {
 }
 
 /** Dropdown under a text input: opens on focus, filters as you type, arrow keys + Enter or click to pick. */
-function useDropdown(items: Sug[], q: string, onPick: (v: string) => void, create?: (v: string) => boolean) {
+function useDropdown(items: Sug[], q: string, onPick: (v: string) => void, create?: (v: string) => boolean, noun = '') {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const needle = q.trim().toLowerCase();
@@ -268,7 +268,7 @@ function useDropdown(items: Sug[], q: string, onPick: (v: string) => void, creat
             // mousedown, not click: keeps focus in the input so onBlur doesn't close the list first
             onMouseDown={(e) => { e.preventDefault(); pick(s.v); }}
           >
-            {s.isNew ? <span className="sug-new">＋ Create “{s.v}”</span> : <>
+            {s.isNew ? <span className="sug-new">＋ Create {noun ? `${noun} ` : ''}“{s.v}”</span> : <>
             {s.img ? <AttImg att={s.img} alt="" className="logo" /> : null}
             <span>{s.v}</span>
             {s.hint ? <small className="mu">{s.hint}</small> : null}
@@ -408,7 +408,8 @@ export function Combo({ f: field, k, initial }: { f: Field; k: string; initial: 
   const f = field.oBy ? { ...field, o: depKey ? field.oBy[1][depKey] : [], ph: depKey ? `Cities in ${depKey}` : field.ph } : field;
   const items = useSuggestions(f, k);
   const [q, setQ] = useState(initial);
-  const dd = useDropdown(items, q, (v) => setFieldValue(ref.current!, v));
+  // `create` (e.g. 'merchant'): a name that isn't one of the suggestions is offered as "＋ Create merchant “…”"
+  const dd = useDropdown(items, q, (v) => setFieldValue(ref.current!, v), f.create ? () => true : undefined, f.create || '');
   return (
     <div className="sug">
       <input
