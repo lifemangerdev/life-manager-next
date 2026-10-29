@@ -507,7 +507,7 @@ export const C: Record<string, Collection> = {
       f('addr', 'Current living address', '🏠', 'text', { opt: true, maps: true, ph: 'Search or enter the current address' }),
       f('bday', 'Birthday', '🎂', 'date', { sec: '📅 Dates & meetings', blank: true }),
       f('anniv', 'Marriage anniversary', '💍', 'date', { blank: true }),
-      f('met', 'First met in person', '👋', 'date', { blank: true, opt: true }), f('known', 'Known since', '📆', 'text', { derive: knownSince, opt: true }), f('metAt', 'Met first at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }),
+      f('met', 'First met in person', '👋', 'date', { blank: true, opt: true }), f('known', 'Known since', '📆', 'text', { derive: knownSince, opt: true }), f('metAt', 'Met first at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), f('via', 'Met reference of', '🧑‍🤝‍🧑', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, addNew: 'contact' }),
       f('last', 'Last contacted', '🕒', 'date', { blank: true }),
       f('died', 'Death anniversary', '🕊️', 'date', { blank: true }),
       f('skills', 'Skills', '🛠️', 'links', { sec: 'Other info', last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']] }),
@@ -645,7 +645,7 @@ export const C: Record<string, Collection> = {
 // Not Met people (Relationships › Not Met) take the same details as contacts — except relation and the meeting dates —
 // plus the roles they're known as and what they're known for
 C.nm = {
-  f: C.con.f.filter((x) => !['rel', 'met', 'metAt', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
+  f: C.con.f.filter((x) => !['rel', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'
       ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true }),
           f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title']], ph: 'Search your books, movies, songs… or type a title' })]

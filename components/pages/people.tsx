@@ -657,7 +657,11 @@ export function Contacts() {
         }}
         onOpen={(c) => setLedger(c)}
         bulk={(rows, clear) => <BulkContacts rows={rows} onDone={(after) => { after.forEach((c, i) => { professionalFill(c); venLink(c, i); }); clear(); }} />}
-        extra={[{ l: 'Ledger', ic: '📒', cell: (c) => { const n = ledgerOf(c).length; return <button type="button" className="fclear" onClick={() => setLedger(c)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }, { l: 'Time together', ic: '⏱️', cell: (c) => { const t = timeWith(list, c.name); return t.length ? <button type="button" className="fclear" onClick={() => setLedger(c)}>⏱️ {fmtDur(totalMins(t))}</button> : null; } }]}
+        extra={[{ l: 'Introduced', ic: '🧑‍🤝‍🧑', cell: (c) => {
+          // the contacts this one is the "Met reference of"
+          const met = list('con').filter((x: any) => String(x.via || '') === String(c.id));
+          return met.length ? met.map((x: any) => <button key={x.id} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={(e) => { e.stopPropagation(); setLedger(x); }}>{x.name}</button>) : null;
+        } }, { l: 'Ledger', ic: '📒', cell: (c) => { const n = ledgerOf(c).length; return <button type="button" className="fclear" onClick={() => setLedger(c)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }, { l: 'Time together', ic: '⏱️', cell: (c) => { const t = timeWith(list, c.name); return t.length ? <button type="button" className="fclear" onClick={() => setLedger(c)}>⏱️ {fmtDur(totalMins(t))}</button> : null; } }]}
       />
       {ledger ? <Ledger contact={ledger} onClose={() => setLedger(null)} /> : null}
     </>
