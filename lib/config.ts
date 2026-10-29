@@ -45,7 +45,7 @@ export type Field = {
   sl?: (r: any) => string; // hint shown next to each 'combo' suggestion
   oBy?: [string, Record<string, string[]>]; // 'combo' suggestions picked by another field's value, e.g. cities by the chosen state
   para?: boolean; // text in paragraphs: a box that grows as you type (Shift + Enter for a new line), shown with its line breaks
-  last?: boolean; // shown after the other fields in tables, cards and lists (the form keeps it where it is)
+  last?: boolean | number; // shown after the other fields in tables, cards and lists (the form keeps it where it is); numbers set their order
   bare?: boolean; // 'file' photo: rows without one show nothing in its place (no placeholder icon)
   split?: string; // 'select' with grouped choices: asked as two dropdowns — the main choice, then (this label) one of its subs
   alt?: { when: [string, string[]]; opts: (list: (k: string) => any[]) => any[]; vic?: (list: (k: string) => any[], v: string) => string }; // 'select': other choices while another field has one of these values ('*' = any)
@@ -428,11 +428,11 @@ export const C: Record<string, Collection> = {
       f('name', 'Name', '👤'), BIZ_F,
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true }),
-      f('gender', 'Gender', '⚧️', 'select', { o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
+      f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
       f('rel', 'Relation', '🤝', 'select', { o: [{ g: 'Family', o: ['Parents', 'Brother', 'Sister', 'Mama', 'Mami', 'Grandparent'] }, 'Friend', 'Co-worker', 'Brother', 'Sister', 'Girlfriend', 'Boyfriend', 'Acquaintance'] }),
-      f('skills', 'Skills', '🛠️', 'links', { opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']] }),
-      f('desig', 'Designation', '💼', 'combo', { opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
-      f('langs', 'Languages spoken', '🗣️', 'chips', { opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
+      f('skills', 'Skills', '🛠️', 'links', { last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']] }),
+      f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
+      f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
       f('phone', 'Phone', '📞', 'phone'),
       f('email', 'Email', '✉️', 'email'),
       f('li', 'LinkedIn', '💼', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.linkedin.com/in/{v}', from: /linkedin\.com\/in\/([^/?#]+)/i } }),

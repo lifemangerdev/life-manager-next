@@ -1504,7 +1504,7 @@ export function Crud({
   const quoted = (r: any) => (nameOf(r) ? `“${nameOf(r)}”` : `this ${noun}`);
   // extra columns that go right after a field (`after`), or at the end (undefined); one whose field is hidden goes at the end
   // fields in the order they're shown: those marked `last` (e.g. a budget's "Make it a habit also?") go after the rest
-  const showF = [...c.f.filter((f) => !f.last), ...c.f.filter((f) => f.last)];
+  const showF = [...c.f.filter((f) => !f.last), ...c.f.filter((f) => f.last).sort((a, b) => (typeof a.last === 'number' ? a.last : 99) - (typeof b.last === 'number' ? b.last : 99))];
   const shownCols = new Set(c.f.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n)).map((f) => f.n));
   const extrasAfter = (n: string | undefined) => (extra || []).filter((x) => (n === undefined ? !x.after || !shownCols.has(x.after) : x.after === n));
   const extraTh = (x: NonNullable<typeof extra>[number]) => <th key={x.l}>{x.l}{x.total ? <div className="thtot">{x.total(rows)}</div> : null}</th>;
