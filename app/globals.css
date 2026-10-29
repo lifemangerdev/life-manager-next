@@ -432,3 +432,7 @@ body{overflow-x:clip}
 .wt-m{font-size:12.5px;margin:-2px 0 4px 38px}
 .rmd-arm{position:fixed;left:16px;bottom:16px;z-index:200;padding:8px 14px;border:1px solid var(--rd);border-radius:20px;background:var(--sf);color:var(--tx);font:inherit;font-size:13px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.12)}
 nav .nsub{font-size:11px;letter-spacing:.04em;color:var(--mu);margin:10px 8px 2px}@media(min-width:721px){nav.mini .nsub{display:none}}
+/* Goals & Projects › personal vision / mission statement */
+.stmt{display:grid;gap:10px;margin-bottom:12px;padding:14px 18px}.stmt label{display:grid;gap:4px;font-size:13px}.stmt textarea{resize:vertical;font:inherit}
+.stmt.show{display:block;background:linear-gradient(160deg,var(--acs),var(--sf) 70%);border-left:4px solid var(--ac)}
+.stmt.show small{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu)}.stmt.show p{margin:2px 0 10px;font-family:Georgia,'Times New Roman',serif;font-size:17px;line-height:1.5;font-style:italic;white-space:pre-line}.stmt.show div:last-child p{margin-bottom:0}

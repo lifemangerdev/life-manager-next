@@ -12,6 +12,38 @@ const stepsDone = (g: any) => { const s = checkItems(g.steps); return s.length ?
 const kindOf = (g: any) => (g.kind === 'Project' ? 'Project' : 'Goal');
 const ICON = { Goal: '🏔️', Project: '📁' } as const;
 
+/** 🌟 Your personal vision and mission statement, at the top of Goals & Projects (one for you, not per goal). */
+function Statement() {
+  const { S, setKey } = useStore();
+  const st = S.mission || {};
+  const [edit, setEdit] = useState(false);
+  const empty = !String(st.vision || '').trim() && !String(st.mission || '').trim();
+  if (edit || empty) {
+    return (
+      <form className="card stmt" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); setKey('mission', { vision: String(fd.get('vision') || '').trim(), mission: String(fd.get('mission') || '').trim(), edited: new Date().toISOString() }); setEdit(false); }}>
+        <b>🌟 My personal statement</b>
+        <label>🌟 Vision — where I’m headed, the life I want
+          <textarea name="vision" rows={3} defaultValue={st.vision || ''} placeholder="e.g. A healthy, curious life of building things that help people, with time for family and the outdoors." />
+        </label>
+        <label>🧭 Mission — how I’ll live and work to get there
+          <textarea name="mission" rows={3} defaultValue={st.mission || ''} placeholder="e.g. Learn something every day, keep my word, move my body, and make decisions that I’ll be proud of in ten years." />
+        </label>
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button className="btn">Save</button>
+          {!empty ? <button type="button" className="fclear" onClick={() => setEdit(false)}>Cancel</button> : null}
+        </div>
+      </form>
+    );
+  }
+  return (
+    <div className="card stmt show">
+      <button type="button" className="x" title="Edit your statement" onClick={() => setEdit(true)} style={{ float: 'right' }}>✏️</button>
+      {st.vision ? <div><small>🌟 Vision</small><p>{st.vision}</p></div> : null}
+      {st.mission ? <div><small>🧭 Mission</small><p>{st.mission}</p></div> : null}
+    </div>
+  );
+}
+
 /**
  * Goals & Projects: goals are the higher vision — where you're aiming over years (a time horizon, why it matters, how you'll
  * know you got there); projects are the concrete work towards them (a start date and a deadline). Both have milestones,
@@ -71,6 +103,7 @@ export function Goals() {
       }
       main={
         <>
+          <Statement />
           <Hint>Goals are the long view — where you want to be in a year, five, or a lifetime. Projects are the work that gets you there, with a start and a deadline; put a project under its goal (Part of). Break either into milestones, and link everyday tasks to it from Todo (✏️ › Towards goal / project).</Hint>
           <div className="sub" role="tablist" aria-label="Goals or projects">
             <button role="tab" aria-selected={tab === ''} className={tab === '' ? 'on' : ''} onClick={() => setTab('')}>🗂️ All ({all.length})</button>
