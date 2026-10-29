@@ -633,7 +633,8 @@ export function Contacts() {
         empty={biz === '*' ? 'Add the people who matter.' : biz ? `No contacts for ${list('biz').find((b: any) => String(b.id) === biz)?.name || 'this business'} yet — add suppliers, staff and customers.` : 'Add the people who matter.'}
         // personal contacts, or (biz) one business's — each in its own tab
         filter={biz === '*' ? (workRole ? (c) => hasWorkRole(c, workRole) : undefined) : (c) => String(c.biz || '') === String(biz || '') && (!workRole || hasWorkRole(c, workRole))}
-        defaults={biz && biz !== '*' ? { biz } : undefined}
+        // a new contact's languages start as Hindi and English (still editable)
+        defaults={{ langs: ['Hindi', 'English'], ...(biz && biz !== '*' ? { biz } : {}) }}
         editable
         confirmDelete="contact"
         onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); professionalFill(c); bornFill(c); }}

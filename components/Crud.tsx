@@ -1438,7 +1438,7 @@ export function Crud({
 }: {
   k: string;
   empty?: string;
-  defaults?: Record<string, string>;
+  defaults?: Record<string, string | string[]>; // lists for chips fields, e.g. a contact's languages
   /** called with the row and its new done state, may return extra fields to store */
   beforeToggle?: (row: any, done: boolean) => any;
   onAdded?: (row: any) => void;
