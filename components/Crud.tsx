@@ -1988,6 +1988,12 @@ export function Crud({
       }
       if (f.t === 'phone') row[f.cc || 'cc'] = String(fd.get(f.cc || 'cc') || '+91');
     });
+    // a field hidden by showWhen / hideWhen is saved empty: an input that keeps its own value (e.g. chips) would otherwise
+    // save what was picked before it was hidden (a professional contact keeping its old personal relation)
+    c.f.forEach((f) => {
+      if (!(f.showWhen || f.hideWhen) || f.t === 'file' || f.derive) return;
+      if ((form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null)?.hidden) row[f.n] = ['multi', 'chips', 'tags', 'links'].includes(f.t || '') ? [] : f.t === 'checkbox' ? false : f.t === 'number' ? 0 : '';
+    });
     // locked fields of a linked row come from it, photos as this row's own copy
     for (const f of c.f.filter((f) => f.pull && row[f.n])) {
       const src = list(f.ref!).find((r: any) => String(r.id) === String(row[f.n]));

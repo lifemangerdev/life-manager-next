@@ -90,6 +90,9 @@ function upgrade(raw: any) {
       return { ...c, rel, prel, side: pro && personal ? 'Both' : pro ? 'Professional' : 'Personal' };
     });
   }
+  // a professional-only contact doesn't keep a personal relation (the form used to save one it had hidden)
+  if (Array.isArray(raw.con) && raw.con.some((c: any) => c.side === 'Professional' && Array.isArray(c.rel) && c.rel.length))
+    raw.con = raw.con.map((c: any) => (c.side === 'Professional' && Array.isArray(c.rel) && c.rel.length ? { ...c, rel: [] } : c));
   REPEAT_KEYS.forEach((k) => { if (Array.isArray(raw[k])) raw[k] = withRepeat(raw[k]); });
   // workout plan / log: the old shared "sets × reps / duration" text becomes separate sets, reps and duration (or notes)
   ['wp', 'wl'].forEach((k) => {
