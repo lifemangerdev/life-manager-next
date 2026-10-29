@@ -265,9 +265,11 @@ export const C: Record<string, Collection> = {
       f('payer', 'Who paid?', '💳', 'select', { o: ['I paid', 'Someone else paid'], showWhen: ['share', ['Group']], noCol: true }),
       f('nw', 'Need or want?', '⚖️', 'select', { o: ['Need', 'Want'], none: '—' }),
       f('bud', 'Budget', '🎯', 'ref', { ref: 'bud', rl: (r) => r.name || r.cat, none: 'No budget', hide: true }),
-      f('merch', 'Merchant', '🏪', 'combo', { opt: true, ph: 'Search vendors or type new', from: [['ven', 'name'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'merchant' }),
+      // who it was paid to: a vendor / shop or a contact, in one box (a contact's name links the expense to them, for their ledger)
+      f('merch', 'To', '🏪', 'combo', { opt: true, ph: 'Search vendors or contacts, or type a new name', from: [['ven', 'name', '🏪 Vendor'], ['con', 'name', '👤 Contact'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
-      f('con', 'Paid to / for', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one' }),
+      // set from "To" when it names a contact (kept for their ledger; not asked separately)
+      f('con', 'Paid to / for', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one', hide: true }),
       f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: 'No place' }),
       f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', filter: true }),
       f('att', 'Attachment', '📎', 'file', { opt: true }),

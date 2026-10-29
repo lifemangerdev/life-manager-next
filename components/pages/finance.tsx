@@ -356,11 +356,20 @@ function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
 }
 
 export function Expenses() {
-  const { list, add } = useStore();
+  const { list, add, patch } = useStore();
   const [linked, setLinked] = useState<any>(null);
   const budgetNamed = (n: string) => list('bud').find((b: any) => String(b.name || '').trim().toLowerCase() === n.trim().toLowerCase() && n.trim());
   // personal expenses, or (biz) one business's (Work › Business): each in its own tab, so the two stay apart; '*' is All of them
   const bizName = (id: any) => list('biz').find((b: any) => String(b.id) === String(id))?.name || 'the business';
+  // "To": a contact's name links the expense to them (their ledger); any other new name is added to Vendors
+  const payee = (r: any) => {
+    const m = String(r.merch || '').trim(), low = m.toLowerCase();
+    const c = m ? list('con').find((x: any) => String(x.name || '').trim().toLowerCase() === low) : null;
+    const conId = c ? String(c.id) : '';
+    if (String(r.con || '') !== conId) patch('exp', r.id, { con: conId });
+    if (m && !c && !list('ven').some((v: any) => String(v.name).trim().toLowerCase() === low))
+      add('ven', { id: Date.now() + 1, name: m, logo: null, vcat: r.cat, web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
+  };
   const expList = (biz?: string) => (
     <Crud
       key={biz || 'personal'}
@@ -389,16 +398,14 @@ export function Expenses() {
         )
       }
       onFormReset={() => setLinked(null)}
-      onAdded={(r) => {
-        // keep the vendor list in step with merchants used on expenses
-        const m = String(r.merch || '').trim();
-        if (m && !list('ven').some((v: any) => String(v.name).trim().toLowerCase() === m.toLowerCase()))
-          add('ven', { id: Date.now() + 1, name: m, logo: null, vcat: r.cat, web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
-      }}
+      onAdded={payee}
+      onEdited={(_, r) => payee(r)}
       prepEdit={(r) => {
         let row = r.bud === undefined ? { ...r, bud: String(budgetOf(r, list('bud'))?.id ?? '') } : r;
         // tagged for a business before "Related to" had Work: opens as Work, so editing keeps its business
         if (row.biz && row.share !== 'Work') row = { ...row, share: 'Work' };
+        // saved with "Paid to / for" (a contact) before it joined "To": shows that contact's name
+        if (row.con && !String(row.merch || '').trim()) row = { ...row, merch: list('con').find((c: any) => String(c.id) === String(row.con))?.name || '' };
         setLinked(list('bud').find((b: any) => String(b.id) === String(row.bud)) || null);
         return row;
       }}
