@@ -767,8 +767,8 @@ export function Contacts() {
         // "Sunita Sharma Ma’am", "Rohit Verma Bhaiya": the title after the name, in every view
         titleSuffix={(c) => (titleOf(c, S.me?.dob) ? ` ${titleOf(c, S.me?.dob)}` : null)}
         ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
-        // a new contact's languages start as Hindi and English (still editable); in a business's tab it's that business's
-        defaults={{ langs: ['Hindi', 'English'], ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }) }}
+        // a new contact starts as Not so close, speaking Hindi and English (still editable); in a business's tab it's that business's
+        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }) }}
         editable
         confirmDelete="contact"
         onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); bornFill(c); }}
