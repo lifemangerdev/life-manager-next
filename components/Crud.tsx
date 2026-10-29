@@ -1947,7 +1947,7 @@ export function Crud({
           }), <div key="now" className="nowline" role="separator"><span>{nowLabel}</span></div>)}
         </div>
       ) : view === 'gallery' && rows.length ? (
-        <div className={'cgrid' + (pick.some ? ' selmode' : '')}>
+        <div className={'cgrid' + (pick.some ? ' selmode' : '')} data-k={k}>
           {rows.map((r: any) => (
             <div
               key={r.id}
