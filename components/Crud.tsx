@@ -792,7 +792,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   if (t === 'phone') {
     return (
       <div style={{ display: 'flex', gap: 4 }}>
-        <select name="cc" defaultValue={defaults?.cc || cc || '+91'} style={{ width: 'auto', flex: 'none' }}>
+        <select name={f.cc || 'cc'} defaultValue={defaults?.[f.cc || 'cc'] || cc || '+91'} style={{ width: 'auto', flex: 'none' }}>
           {COUNTRY_CODES.map(([code, flag]) => (
             <option key={code} value={code}>{flag} {code}</option>
           ))}
@@ -1844,7 +1844,7 @@ export function Crud({
         if (f.web && v.trim() && !/^https?:\/\//i.test(v.trim())) v = 'https://' + v.trim();
         row[f.n] = v;
       }
-      if (f.t === 'phone') row.cc = String(fd.get('cc') || '+91');
+      if (f.t === 'phone') row[f.cc || 'cc'] = String(fd.get(f.cc || 'cc') || '+91');
     });
     // locked fields of a linked row come from it, photos as this row's own copy
     for (const f of c.f.filter((f) => f.pull && row[f.n])) {
@@ -1877,7 +1877,7 @@ export function Crud({
   // a field with `sec` starts a section of the form (e.g. 🌐 Social media), headed above it
   const withSec = (f: Field, el: ReactNode) => (f.sec && el ? <Fragment key={'sec-' + f.n}><div className="fsec">{f.sec}</div>{el}</Fragment> : el);
   const form = (ed: any) => {
-    const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc } : { ...defaults, ...addDefs };
+    const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2 } : { ...defaults, ...addDefs };
     return (
       <form key={ed ? 'edit' + ed.id : 'new' + formN} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
         {c.f.map((f) => withSec(f, (() => {

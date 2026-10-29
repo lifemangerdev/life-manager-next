@@ -30,6 +30,7 @@ export type Field = {
   filter?: boolean; // always offered in the filter bar, even before the rows differ on it
   ranges?: [string, number, number][]; // a number filtered by range: [label, from (inclusive), to (exclusive)]
   refExtra?: [string, string][] | ((list: (k: string) => any[]) => [string, string][]); // extra [value, label] choices in a 'ref' dropdown besides the referenced rows, e.g. Cash, or businesses
+  cc?: string; // country-code field stored alongside a phone field
   unsure?: string; // label of a tick box next to a date / time box that saves no value instead (e.g. "Not sure")
   hideWhen?: [string, string[]]; // hidden (and cleared) in the form while another field has one of these values
   profileWhen?: (prof: any) => boolean; // field is shown only when the user's profile matches
@@ -461,6 +462,7 @@ export const C: Record<string, Collection> = {
       f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
       f('phone', 'Phone', '📞', 'phone'),
+      f('phone2', 'Secondary phone', '☎️', 'phone', { cc: 'cc2', opt: true }),
       f('email', 'Email', '✉️', 'email'),
       f('addr', 'Current living address', '🏠', 'text', { opt: true, maps: true, ph: 'Search or enter the current address' }),
       f('li', 'LinkedIn', '💼', 'text', { sec: '🌐 Social media', opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.linkedin.com/in/{v}', from: /linkedin\.com\/in\/([^/?#]+)/i } }),
