@@ -457,3 +457,5 @@ nav .nsub{font-size:11px;letter-spacing:.04em;color:var(--mu);margin:10px 8px 2p
 form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--bd);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
 /* initials instead of a photo (contacts) */
 .avatar{display:inline-flex !important;align-items:center;justify-content:center;color:#fff;font-weight:700;letter-spacing:.02em;border:0}.avatar.logo-ic{border-radius:50%;font-size:12px}.avatar.line-pic{border-radius:50%;font-size:13px}.ccard .avatar.cph{font-size:42px;border-radius:8px}
+/* ✏️ beside the name in a table row, shown on hover (always on touch screens) */
+.name-edit{opacity:0;transition:opacity .12s;font-size:13px;padding:0 2px;margin-left:2px}tr:hover .name-edit,.name-edit:focus{opacity:1}@media(hover:none){.name-edit{opacity:1}}

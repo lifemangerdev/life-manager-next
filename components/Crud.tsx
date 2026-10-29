@@ -1390,6 +1390,7 @@ export function Crud({
   ownView,
   doneTick,
   titleSuffix,
+  editInName,
   exportable,
   nowLine,
   reorderable,
@@ -1453,6 +1454,8 @@ export function Crud({
   line?: (row: any) => ReactNode; // the List view's line for a row, in place of its name and details (its checklist and notes still follow)
   /** a 4th view of the list's own (e.g. Quotes' quote cards), next to Table / Gallery / List; `first` opens it by default */
   /** a "completed" tick of the list's own (e.g. a task's status), in place of the List view's select box and as the table's first column */
+  /** table: the ✏️ edit button sits beside the name (shown on hover) instead of in the last column */
+  editInName?: boolean;
   /** shown right after a row's name (List, Table, Gallery), e.g. a word's Sanskrit and Hindi */
   titleSuffix?: (row: any) => ReactNode;
   doneTick?: { get: (row: any) => boolean; set: (row: any, done: boolean) => void };
@@ -2049,6 +2052,7 @@ export function Crud({
                           <span className="withpic">{r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo tpic" /> : photoF.bare ? null : photoF.avatar ? <Avatar r={r} className="logo-ic tpic" /> : <span className="logo-ic tpic">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>}<Cell f={f} r={r} /></span>
                         ) : <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} />}
                         {fi === 0 ? titleSuffix?.(r) : null}
+                        {fi === 0 && editable && editInName ? <button type="button" className="x name-edit" title="Edit" aria-label={`Edit ${nameOf(r) || ''}`} onClick={() => startEdit(r)}>✏️</button> : null}
                       </span>
                     </td>
                   )).flatMap((td) => {
@@ -2059,7 +2063,7 @@ export function Crud({
                   {extrasAfter(undefined).map((x) => <td key={x.l}>{x.cell(r) ?? '—'}</td>)}
                   <td className="mu tstamp">{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}{r.edited ? <><br /><span title="Last edited">✏️ {fmtStamp(r.edited)}</span></> : null}</td>
                   <td className="ract" style={{ whiteSpace: 'nowrap' }}>
-                    {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
+                    {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable && !editInName ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
                     <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
                   </td>
                 </tr>
