@@ -466,3 +466,5 @@ form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;bor
 .crop-wrap{position:relative;display:inline-block;overflow:hidden;touch-action:none;user-select:none;line-height:0}.crop-wrap img{display:block;max-width:100%;max-height:60vh;pointer-events:none}
 .crop-box{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.5);outline:2px solid #fff;cursor:move;touch-action:none}
 .crop-h{position:absolute;width:18px;height:18px;background:#fff;border:2px solid var(--ac);border-radius:50%;touch-action:none}.crop-h.nw{left:-9px;top:-9px;cursor:nwse-resize}.crop-h.ne{right:-9px;top:-9px;cursor:nesw-resize}.crop-h.sw{left:-9px;bottom:-9px;cursor:nesw-resize}.crop-h.se{right:-9px;bottom:-9px;cursor:nwse-resize}
+/* long choices (e.g. "Family › Parent › Mother") wrap instead of being cut off with … */
+.sug-list li span{white-space:normal;overflow-wrap:anywhere}.chips .tag{white-space:normal;overflow-wrap:anywhere}
