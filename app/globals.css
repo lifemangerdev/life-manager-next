@@ -476,3 +476,5 @@ form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;bor
 @media (prefers-reduced-motion:reduce){.preload-spin{animation-duration:2.4s}}
 /* a field on a row of its own (Field.full), e.g. a contact's relations, so its chips and suggestions have room */
 .modal.wide form label.ffull{grid-column:1/-1}
+/* 🌳 contacts' family tree (FamilyTree in people.tsx), on the word tree's .wtree */
+.ft-who{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}.ft-who:hover b{text-decoration:underline}

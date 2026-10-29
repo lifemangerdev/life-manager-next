@@ -5,7 +5,7 @@ import { photoToAlbum, useStore } from '@/lib/store';
 import { C, relCatOptions, tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
-import { AttImg, Crud, Hint, isUrl, setFieldValue } from '../Crud';
+import { AttImg, Avatar, Crud, Hint, isUrl, setFieldValue } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { fmtDur, timeWith, TimeSpent, totalMins } from './timer';
 import { activeHabits } from './planner';
@@ -394,6 +394,58 @@ async function suggestGenderNow(form: HTMLFormElement, sel: HTMLSelectElement) {
   genderNote(sel, `🤖 Guessed ${r.why} — please check`);
 }
 
+/**
+ * 🌳 Hierarchy: the family tree from contacts' Father of / Mother of. Parents who share children show as one couple
+ * ("Ramesh 💍 Sunita") with their children under them; a mother whose children all have a father shows beside him.
+ */
+function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void } }) {
+  const ids = new Set(rows.map((r) => String(r.id)));
+  const byId = new Map(rows.map((r) => [String(r.id), r]));
+  const kidsIn = (r: any, field: string) => [].concat(r[field] || []).map((v: any) => String(v).replace(/^con:/, '')).filter((id) => ids.has(id) && id !== String(r.id));
+  const father = new Map<string, string>(), mother = new Map<string, string>();
+  rows.forEach((r) => {
+    kidsIn(r, 'fatherOf').forEach((k) => { if (!father.has(k)) father.set(k, String(r.id)); });
+    kidsIn(r, 'motherOf').forEach((k) => { if (!mother.has(k)) mother.set(k, String(r.id)); });
+  });
+  const inTree = new Set([...father.keys(), ...mother.keys(), ...father.values(), ...mother.values()]);
+  const byName = (a: string, b: string) => String(byId.get(a)?.name || '').localeCompare(String(byId.get(b)?.name || ''));
+  // the children this person is drawn with: theirs as father, and as mother those without a father
+  const kidsOf = (id: string) => [...byId.keys()].filter((k) => father.get(k) === id || (mother.get(k) === id && !father.has(k))).sort(byName);
+  const partners = (id: string) => [...new Set(kidsOf(id).map((k) => (father.get(k) === id ? mother.get(k) : '')).filter(Boolean) as string[])];
+  // a mother shown beside the father of all her children isn't a tree of her own
+  const tops = [...inTree].filter((id) => !father.has(id) && !mother.has(id) && kidsOf(id).length).sort(byName);
+  const out = rows.filter((r) => !inTree.has(String(r.id))).length;
+  const who = (id: string) => {
+    const r = byId.get(id);
+    return (
+      <button type="button" className="ft-who" title={`Edit ${r.name}`} onClick={() => act.edit(r)}>
+        {r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <Avatar r={r} className="logo" />}<b>{r.name}</b>
+      </button>
+    );
+  };
+  const node = (id: string, seen: Set<string>): ReactNode => {
+    if (seen.has(id)) return null; // a loop (A a parent of B, B of A) stops here
+    const next = new Set(seen).add(id);
+    const sub = kidsOf(id);
+    return (
+      <li key={id}>
+        <div className="wt-row">
+          {who(id)}
+          {partners(id).map((p) => <Fragment key={p}><span aria-label="and">💍</span>{who(p)}</Fragment>)}
+          {sub.length ? <span className="mu wt-n">{sub.length} child{sub.length === 1 ? '' : 'ren'}</span> : null}
+        </div>
+        {sub.length ? <ul>{sub.map((k) => node(k, next))}</ul> : null}
+      </li>
+    );
+  };
+  return (
+    <div className="card wtree">
+      {tops.length ? <ul>{tops.map((id) => node(id, new Set()))}</ul> : <p className="mu" style={{ margin: 0 }}>No families yet — set <b>Father of</b> or <b>Mother of</b> on a contact to draw the tree.</p>}
+      {tops.length && out ? <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>{out} contact{out === 1 ? ' isn’t' : 's aren’t'} in a family yet.</p> : null}
+    </div>
+  );
+}
+
 /** ✏️ Edit in the selection bar: make personal / professional / both (and pick the business), set the gender or the place first met at, or add / replace / remove a relation (and sub-relation), on every ticked contact. */
 function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) => void }) {
   const { list, patch } = useStore();
@@ -668,6 +720,7 @@ export function Contacts() {
           : biz ? (c) => !c.arch && String(c.biz || '') === biz && (!workRole || hasWorkRole(c, workRole))
           : (c) => !c.arch && personal(c)}
         noAdd={archived}
+        ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
         // a new contact's languages start as Hindi and English (still editable); in a business's tab it's that business's
         defaults={{ langs: ['Hindi', 'English'], ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }) }}
         editable
