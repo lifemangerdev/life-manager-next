@@ -8,6 +8,8 @@ import { useEffect, useState } from 'react';
  */
 export function UpdateCheck() {
   const [ready, setReady] = useState(false);
+  // the app loaded fine: a later stale-chunk crash may reload itself again (app/error.tsx)
+  useEffect(() => { const t = setTimeout(() => { try { sessionStorage.removeItem('lifemgr-chunk-reload'); } catch {} }, 15000); return () => clearTimeout(t); }, []);
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || (window as any).Capacitor?.isNativePlatform?.()) return;
     // this build's page script, e.g. /_next/static/chunks/app/page-5c6564321bc24f30.js
