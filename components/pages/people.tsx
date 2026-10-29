@@ -684,7 +684,7 @@ export function Contacts() {
   const personal = (c: any) => (c.side ? c.side !== 'Professional' : !c.biz);
   const ledgerOf = (c: any) => [...list('inc'), ...list('exp')].filter((r: any) => String(r.con) === String(c.id));
   const [chartMode, setChartMode] = useChartMode('rel');
-  // 🗄️ archived contacts are kept (and still linked from expenses, tasks…) but left out of the lists and birthdays (Analytics still counts them)
+  // 🗄️ archived contacts are kept (and still linked from expenses, tasks…) but left out of the lists, analytics and birthdays
   const cs = list('con').filter((c: any) => !c.arch);
   const soon = cs
     .filter((c: any) => c.bday && !c.died)
@@ -694,8 +694,7 @@ export function Contacts() {
 
   // 📊 analytics for one tab's contacts: '*' all, '' personal, else a business's
   const conAnalytics = (biz: string, workRole?: 'Customer' | 'Team' | 'Vendor') => {
-    // archived contacts still count here: archiving only hides them from the lists
-    const cs = list('con').filter((c: any) =>
+    const cs = list('con').filter((c: any) => !c.arch &&
       ((biz === '*' || (biz ? String(c.biz || '') === biz : personal(c))) && (!workRole || hasWorkRole(c, workRole)))
     );
     const count = (get: (c: any) => string, norm?: boolean) => {
