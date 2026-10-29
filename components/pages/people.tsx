@@ -2,7 +2,7 @@
 import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
-import { C, relCatOptions, tabBiz } from '@/lib/config';
+import { C, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, Avatar, Crud, Hint, isUrl, setFieldValue } from '../Crud';
@@ -463,12 +463,16 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
   const [cat, setCat] = useState('');
   const [sub, setSub] = useState('');
   const [mode, setMode] = useState<'add' | 'replace' | 'remove'>('add');
+  const [lang, setLang] = useState('');
+  const [langMode, setLangMode] = useState<'add' | 'replace' | 'remove'>('add');
+  // the usual languages, plus any typed on contacts
+  const langs = [...new Set([...LANGUAGES, ...list('con').flatMap((c: any) => [].concat(c.langs || []).map(String))])].filter(Boolean);
   const genders = C.con.f.find((f) => f.n === 'gender')?.o || [];
   // each side's categories; a professional one is filed under the contact's professional relations (`prel`)
   const sideCats = (sd: string) => relCatOptions(list, sd).map((o: any) => (typeof o === 'string' ? { name: o, subs: [] as string[], sd } : { name: o.g, subs: o.o as string[], sd }));
   const cats = [...sideCats('Personal'), ...sideCats('Professional')];
   const subs = cats.find((c) => c.name === cat)?.subs || [];
-  const close = () => { setOpen(false); setSide(''); setBiz(''); setGender(''); setMetAt(''); setCat(''); setSub(''); setMode('add'); };
+  const close = () => { setOpen(false); setSide(''); setBiz(''); setGender(''); setMetAt(''); setCat(''); setSub(''); setMode('add'); setLang(''); setLangMode('add'); };
   const n = rows.length;
   const apply = () => {
     const value = cat && sub ? `${cat} › ${sub}` : cat;
@@ -483,6 +487,10 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
       if (biz) changes.biz = biz === '-' ? '' : biz;
       if (gender) changes.gender = gender === '-' ? '' : gender;
       if (metAt) changes.metAt = metAt === '-' ? '' : metAt;
+      if (lang) {
+        const had: string[] = [].concat(c.langs || []).map(String).filter(Boolean);
+        changes.langs = langMode === 'replace' ? [lang] : langMode === 'remove' ? had.filter((x) => x !== lang) : [...new Set([...had, lang])];
+      }
       if (cat) {
         const fld = cats.find((x) => x.name === cat)?.sd === 'Professional' ? 'prel' : 'rel';
         const rels: string[] = [].concat(changes[fld] ?? c[fld] ?? []).map(String).filter(Boolean);
@@ -501,7 +509,8 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
   const bizName = (id: string) => list('biz').find((b: any) => String(b.id) === id)?.name || 'a business';
   const places = [...list('plc')].sort((a: any, b: any) => String(a.title || '').localeCompare(String(b.title || '')));
   const placeName = (id: string) => places.find((p: any) => String(p.id) === id)?.title || 'a place';
-  const what = [side ? `make ${side === 'Both' ? 'personal and professional' : side.toLowerCase()}` : '', biz ? (biz === '-' ? 'clear the business' : `business → ${bizName(biz)}`) : '', gender ? `gender → ${gender === '-' ? 'not set' : gender}` : '', metAt ? `met first at → ${metAt === '-' ? 'not set' : placeName(metAt)}` : '', cat ? `${mode === 'add' ? 'add' : mode === 'replace' ? 'set relation to' : 'remove'} ${cat && sub ? `${cat} › ${sub}` : cat}${mode === 'remove' && !sub && subs.length ? ' (and its sub-relations)' : ''}` : ''].filter(Boolean).join(' · ');
+  const langWhat = lang ? (langMode === 'add' ? `add language ${lang}` : langMode === 'replace' ? `set languages to ${lang}` : `remove language ${lang}`) : '';
+  const what = [langWhat, side ? `make ${side === 'Both' ? 'personal and professional' : side.toLowerCase()}` : '', biz ? (biz === '-' ? 'clear the business' : `business → ${bizName(biz)}`) : '', gender ? `gender → ${gender === '-' ? 'not set' : gender}` : '', metAt ? `met first at → ${metAt === '-' ? 'not set' : placeName(metAt)}` : '', cat ? `${mode === 'add' ? 'add' : mode === 'replace' ? 'set relation to' : 'remove'} ${cat && sub ? `${cat} › ${sub}` : cat}${mode === 'remove' && !sub && subs.length ? ' (and its sub-relations)' : ''}` : ''].filter(Boolean).join(' · ');
   return (
     <>
       <button type="button" className="btn" onClick={() => setOpen(true)}>✏️ Edit {n}</button>
@@ -537,6 +546,19 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
               <option value="-">Clear (not set)</option>
             </select>
           </label>
+          <label>🗣️ Languages spoken
+            <select value={lang} onChange={(e) => setLang(e.target.value)}>
+              <option value="">— Don’t change —</option>
+              {langs.map((x) => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </label>
+          {lang ? (
+            <div role="radiogroup" aria-label="What to do with the language" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', margin: '8px 0' }}>
+              {([['add', '➕ Add to their languages'], ['replace', '🔁 Replace their languages'], ['remove', '➖ Remove it']] as const).map(([m, l]) => (
+                <button key={m} type="button" role="radio" aria-checked={langMode === m} className="fclear" style={langMode === m ? { background: 'var(--acs)', fontWeight: 600 } : undefined} onClick={() => setLangMode(m)}>{l}</button>
+              ))}
+            </div>
+          ) : null}
           <label>🤝 Relation
             <select value={cat} onChange={(e) => { setCat(e.target.value); setSub(''); }}>
               <option value="">— Don’t change —</option>
