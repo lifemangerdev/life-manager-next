@@ -224,6 +224,20 @@ export function Tabbed({ label, main, analytics, more, before }: { label: string
   );
 }
 
+/** A tab's 📋 List / 📊 Analytics switch: the analytics cover just that tab's items (e.g. All, Personal or one business). */
+export function ListOrAnalytics({ list, analytics }: { list: ReactNode; analytics: ReactNode }) {
+  const [an, setAn] = useState(false);
+  return (
+    <>
+      <div className="vtog" role="group" aria-label="List or analytics" style={{ marginBottom: 10 }}>
+        <button type="button" className={!an ? 'on' : ''} aria-pressed={!an} onClick={() => setAn(false)}>📋 List</button>
+        <button type="button" className={an ? 'on' : ''} aria-pressed={an} onClick={() => setAn(true)}>📊 Analytics</button>
+      </div>
+      {an ? analytics : list}
+    </>
+  );
+}
+
 /** Click to reveal a hidden value (IDs, passwords). */
 export function MaskCell({ value, hidden }: { value: string; hidden: string }) {
   const [show, setShow] = useState(false);

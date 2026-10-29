@@ -5,7 +5,7 @@ import { useStore } from '@/lib/store';
 import { groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
-import { Bar, Card, ChartMode, ChartModeToggle, Empty, InfoTip, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
+import { Bar, Card, ChartMode, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, Hint, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
@@ -289,11 +289,13 @@ function HBars({ rows, total, max = 8, title }: { rows: [string, number, number]
   );
 }
 
-function ExpenseAnalytics() {
+/** Expense analytics for one scope: `biz` '*' = everything, '' = personal, else that business's. */
+const inScope = (biz: string) => (r: any) => biz === '*' || String(r.biz || '') === biz;
+function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
   const { list } = useStore();
   const [chart, setChart] = useChartMode('expenses', 'bar');
   const [p, setP] = useState('month');
-  const exps = list('exp'), buds = list('bud');
+  const exps = list('exp').filter(inScope(biz)), buds = list('bud').filter(inScope(biz));
   const [from, to] = periodRange(p);
   const rows = exps.filter((r: any) => (!from || r.date >= from) && (!to || r.date <= to));
   const total = sumOf(rows, 'amt');
@@ -428,11 +430,10 @@ export function Expenses() {
     <Tabbed
       // next to a business's tab, the main one is your personal list
       label={tabBiz(list).length > 0 ? '👤 Personal' : 'Expenses'}
-      analytics={<ExpenseAnalytics />}
-      main={expList()}
+      main={<ListOrAnalytics list={expList()} analytics={<ExpenseAnalytics biz="" />} />}
       // always: 🗂️ All, then 👤 Personal, then each business
-      before={[['🗂️ All', expList('*')]]}
-      more={tabBiz(list).map((b: any) => [`🏢 ${b.name}`, expList(String(b.id))] as [string, ReactNode])}
+      before={[['🗂️ All', <ListOrAnalytics key="all" list={expList('*')} analytics={<ExpenseAnalytics biz="*" />} />]]}
+      more={tabBiz(list).map((b: any) => [`🏢 ${b.name}`, <ListOrAnalytics key={b.id} list={expList(String(b.id))} analytics={<ExpenseAnalytics biz={String(b.id)} />} />] as [string, ReactNode])}
     />
   );
 }
@@ -857,6 +858,30 @@ export function Budget() {
       </select>
     </div>
   ) : null;
+  // 📊 budget analytics for one scope ('*' all, '' personal, else a business)
+  const budAnalytics = (biz: string) => {
+    const sb = buds.filter(inScope(biz));
+    return (
+        sb.length ? (
+          <>
+            <Card title="Spending in each budget's current period">
+              {sb.map((b: any) => {
+                const u = usage(b);
+                return (
+                  <div key={b.id}>
+                    <div className="row"><span>{b.name || b.cat} <span className="mu">· {u.label}</span></span><span className="mu">{money(u.s)} / {money(b.lim)}</span></div>
+                    <Bar pct={u.p} cls={u.cls} />
+                  </div>
+                );
+              })}
+            </Card>
+            <BudgetAnalytics budgets={sb} />
+          </>
+        ) : (
+          <Empty>Add a budget first.</Empty>
+        )
+    );
+  };
   // 🛒 Buy today: today's budgets against the money in the bank (fixed and recurring deposits left out, as they can't be spent today)
   const spendable = list('bank').filter((x: any) => !/deposit/i.test(String(x.atype || ''))).reduce((a: number, x: any) => a + (+x.bal || 0), 0);
   const activeBiz = tabBiz(list);
@@ -929,30 +954,10 @@ export function Budget() {
     <Tabbed
       // next to a business's tab, the main one is your personal budget
       label={activeBiz.length ? '👤 Personal' : 'Budget'}
-      analytics={
-        buds.length ? (
-          <>
-            <Card title="Spending in each budget's current period">
-              {buds.map((b: any) => {
-                const u = usage(b);
-                return (
-                  <div key={b.id}>
-                    <div className="row"><span>{b.name || b.cat} <span className="mu">· {u.label}</span></span><span className="mu">{money(u.s)} / {money(b.lim)}</span></div>
-                    <Bar pct={u.p} cls={u.cls} />
-                  </div>
-                );
-              })}
-            </Card>
-            <BudgetAnalytics budgets={buds} />
-          </>
-        ) : (
-          <Empty>Add a budget first.</Empty>
-        )
-      }
-      main={budList()}
+      main={<ListOrAnalytics list={budList()} analytics={budAnalytics('')} />}
       // always: 🗂️ All, then 👤 Personal, then each business (then Buy ASAP / Buy today)
-      before={[['🗂️ All', budList('', '*')]]}
-      more={[...activeBiz.map((b: any) => [`🏢 ${b.name}`, budList('', String(b.id))] as [string, ReactNode]), ['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>]]}
+      before={[['🗂️ All', <ListOrAnalytics key="all" list={budList('', '*')} analytics={budAnalytics('*')} />]]}
+      more={[...activeBiz.map((b: any) => [`🏢 ${b.name}`, <ListOrAnalytics key={b.id} list={budList('', String(b.id))} analytics={budAnalytics(String(b.id))} />] as [string, ReactNode]), ['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>]]}
     />
   );
 }
