@@ -4,6 +4,7 @@ import { setCurrency, setDateFormat, setWeekStart, today } from './util';
 import { setLang } from './i18n';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
 import { emailPhone, phoneEmail, supabase, supabaseConfigured } from './supabase';
+import { Preloader } from '@/components/Preloader';
 
 const withTodoStatus = (rows: any[]) => rows.map((r) => (r.status ? r : { ...r, status: r.done ? 'Completed' : 'Not started' }));
 // activities and habits saved before they had a repeat: ticked days meant weekly, none meant every day
@@ -327,7 +328,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       </main>
     );
   }
-  if (!S) return null;
+  if (!S) return <Preloader />;
   setCurrency(S.prof && S.prof.cur);
   setLang(S.prof && S.prof.appLang);
   setDateFormat(S.prof && S.prof.dfmt, S.prof && S.prof.tfmt);

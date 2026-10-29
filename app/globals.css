@@ -468,3 +468,9 @@ form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;bor
 .crop-h{position:absolute;width:18px;height:18px;background:#fff;border:2px solid var(--ac);border-radius:50%;touch-action:none}.crop-h.nw{left:-9px;top:-9px;cursor:nwse-resize}.crop-h.ne{right:-9px;top:-9px;cursor:nesw-resize}.crop-h.sw{left:-9px;bottom:-9px;cursor:nesw-resize}.crop-h.se{right:-9px;bottom:-9px;cursor:nwse-resize}
 /* long choices (e.g. "Family › Parent › Mother") wrap instead of being cut off with … */
 .sug-list li span{white-space:normal;overflow-wrap:anywhere}.chips .tag{white-space:normal;overflow-wrap:anywhere}
+/* ⏳ start-up preloader (components/Preloader.tsx) */
+.preload{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;min-height:100vh;width:100%;font-size:14px}
+.preload img{border-radius:14px}
+.preload-spin{width:28px;height:28px;border-radius:50%;border:3px solid var(--bd);border-top-color:var(--ac);animation:preload-spin .8s linear infinite}
+@keyframes preload-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.preload-spin{animation-duration:2.4s}}

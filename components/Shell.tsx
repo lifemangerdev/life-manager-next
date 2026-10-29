@@ -5,6 +5,7 @@ import { useStore } from '@/lib/store';
 import { searchData } from '@/lib/search';
 import { is12h } from '@/lib/util';
 import { t } from '@/lib/i18n';
+import { Preloader } from './Preloader';
 import { Crud, findInList, PasswordInput } from './Crud';
 import { usePastePhotos } from './ui';
 import { Reminders } from './Reminders';
@@ -234,7 +235,7 @@ function Login() {
 
 export default function Shell() {
   const { authReady, authenticated } = useStore();
-  if (!authReady) return null;
+  if (!authReady) return <Preloader />;
   return authenticated ? <AppShell /> : <Login />;
 }
 
@@ -255,15 +256,16 @@ function AppShell() {
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, []);
-  const [route, setRoute] = useState({ tab: 'home', sub: 'x' });
-  // a reload (refresh, or the dev server reloading) comes back to the same page in this tab instead of Overview
-  useEffect(() => {
+  // a reload (refresh, or the dev server reloading) comes back to the same page in this tab instead of Overview,
+  // read before the first paint so Overview doesn't flash first (this only renders in the browser, once data has loaded)
+  const [route, setRoute] = useState(() => {
     try {
       const r = JSON.parse(sessionStorage.getItem('lifemgr-route') || 'null');
       const n = r && NAV.find((x) => x.k === r.tab);
-      if (n) setRoute({ tab: n.k, sub: n.subs.some((x) => x.k === r.sub) ? r.sub : n.subs[0].k });
+      if (n) return { tab: n.k, sub: n.subs.some((x) => x.k === r.sub) ? r.sub : n.subs[0].k };
     } catch {}
-  }, []);
+    return { tab: 'home', sub: 'x' };
+  });
   const [open, setOpen] = useState<Record<string, boolean>>({});
   // collapsed sidebar (icons only) is a per-browser preference
   const [mini, setMini] = useState(false);
