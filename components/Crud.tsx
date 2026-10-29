@@ -1856,11 +1856,13 @@ export function Crud({
     onFormReset?.();
   };
 
+  // a field with `sec` starts a section of the form (e.g. 🌐 Social media), headed above it
+  const withSec = (f: Field, el: ReactNode) => (f.sec && el ? <Fragment key={'sec-' + f.n}><div className="fsec">{f.sec}</div>{el}</Fragment> : el);
   const form = (ed: any) => {
     const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc } : { ...defaults, ...addDefs };
     return (
       <form key={ed ? 'edit' + ed.id : 'new' + formN} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
-        {c.f.map((f) => {
+        {c.f.map((f) => withSec(f, (() => {
           // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange
           // worked out from other fields, never typed in
           if (f.derive) return null;
@@ -1885,7 +1887,7 @@ export function Crud({
             f.t === 'checklist' ? <div key={f.n} data-f={f.n} className="mf fchk">{body}</div>
             : <label key={f.n} data-f={f.n} className={f.t === 'phone' ? 'fphone' : f.wide || f.para ? 'fnotes fwide' : f.n === 'notes' || f.maps ? 'fnotes' : f.t === 'file' ? 'ffile' : undefined}>{body}</label>
           );
-        })}
+        })()))}
         <div className="modal-act" style={{ flexBasis: '100%' }}>
           <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={requestClose}>{t('Cancel')}</button>
           <button className="btn">{t(ed ? 'Save changes' : 'Add')}</button>

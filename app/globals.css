@@ -454,3 +454,4 @@ nav .nsub{font-size:11px;letter-spacing:.04em;color:var(--mu);margin:10px 8px 2p
 .mask-cp{display:inline-flex;align-items:center;gap:6px}
 .imp-list{max-height:46vh;overflow:auto;border:1px solid var(--bd);border-radius:10px}.imp-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--bd)}.imp-row:last-child{border-bottom:0}
 .ph-acts{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.ph-btn{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border:1px solid var(--bd);border-radius:50%;background:var(--sf);text-decoration:none;font-size:13px;flex:none}.ph-btn:hover{border-color:var(--ac);background:var(--acs)}
+form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;border-top:1px solid var(--bd);font-size:12px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}

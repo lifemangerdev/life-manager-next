@@ -45,6 +45,7 @@ export type Field = {
   sl?: (r: any) => string; // hint shown next to each 'combo' suggestion
   oBy?: [string, Record<string, string[]>]; // 'combo' suggestions picked by another field's value, e.g. cities by the chosen state
   para?: boolean; // text in paragraphs: a box that grows as you type (Shift + Enter for a new line), shown with its line breaks
+  sec?: string; // the form shows this as a section heading above the field (e.g. '🌐 Social media')
   last?: boolean | number; // shown after the other fields in tables, cards and lists (the form keeps it where it is); numbers set their order
   bare?: boolean; // 'file' photo: rows without one show nothing in its place (no placeholder icon)
   split?: string; // 'select' with grouped choices: asked as two dropdowns — the main choice, then (this label) one of its subs
@@ -436,7 +437,7 @@ export const C: Record<string, Collection> = {
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
       f('phone', 'Phone', '📞', 'phone'),
       f('email', 'Email', '✉️', 'email'),
-      f('li', 'LinkedIn', '💼', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.linkedin.com/in/{v}', from: /linkedin\.com\/in\/([^/?#]+)/i } }),
+      f('li', 'LinkedIn', '💼', 'text', { sec: '🌐 Social media', opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.linkedin.com/in/{v}', from: /linkedin\.com\/in\/([^/?#]+)/i } }),
       f('ig', 'Instagram', '📸', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.instagram.com/{v}', from: /instagram\.com\/([^/?#]+)/i } }),
       f('x', 'X', '𝕏', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://x.com/{v}', from: /(?:x|twitter)\.com\/([^/?#]+)/i } }),
       f('bcountry', 'Born in (country)', '🌍', 'combo', { opt: true, o: COUNTRIES, ph: 'Search countries' }),
