@@ -503,3 +503,11 @@ form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;bor
 .chk-row textarea.chk-txt{flex:1;min-width:0;resize:none;overflow:hidden;min-height:0;line-height:1.4;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
 .chk-view label{flex:1 1 auto}.chk-view label span{overflow-wrap:anywhere;white-space:normal}
 .tw td.tname,.tw td.tname .tname-in{white-space:normal;overflow-wrap:anywhere}.tname-in{flex-wrap:wrap}
+/* ⭐ Top 3 habits, above the habit tracker (Habits in planner.tsx) */
+.htop{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:0 0 14px}
+.htop-c{display:flex;flex-direction:column;gap:8px;padding:14px;border:1px solid var(--bd);border-radius:12px;background:var(--sf)}
+.htop-c.done{border-color:var(--ac);background:var(--acs)}.htop-c.empty{border-style:dashed;background:var(--bg)}
+.htop-h{display:flex;align-items:center;gap:8px}.htop-h b{flex:1;min-width:0;font-size:15px;overflow-wrap:anywhere}.htop-h .logo{width:28px;height:28px}
+.htop-today{font:inherit;font-size:14px;font-weight:600;padding:10px;border-radius:10px;border:1px solid var(--bd);background:var(--bg);color:var(--tx);cursor:pointer}
+.htop-today.on{background:var(--ac);border-color:var(--ac);color:#fff}.htop-today.miss{border-color:var(--rd);color:var(--rd)}
+.htop-f{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:13px;flex-wrap:wrap}.htop-w{display:inline-flex;gap:3px}.htop-w .hk{width:22px;height:22px;font-size:11px}

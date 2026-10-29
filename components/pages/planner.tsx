@@ -813,6 +813,49 @@ export function Habits() {
     );
   }
 
+  // ⭐ Top 3: the habits you most want to keep, picked here (synced), each a card of its own above the tracker
+  const top: string[] = (S.habTop || []).map(String);
+  // your top 3 show whatever the Personal / Work switch says
+  const topPool = activeHabits(rawHabs);
+  const setTop = (ids: string[]) => setKey('habTop', ids);
+  const last7 = Array.from({ length: 7 }, (_, i) => at(new Date(t + 'T12:00').getFullYear(), new Date(t + 'T12:00').getMonth(), new Date(t + 'T12:00').getDate() - 6 + i));
+  const topHabits = (
+    <div className="htop" aria-label="Top 3 habits">
+      {[0, 1, 2].map((slot) => {
+        const h = topPool.find((x: any) => String(x.id) === top[slot]);
+        if (!h) {
+          const free = topPool.filter((x: any) => !top.includes(String(x.id)) && !isNoHabit(x));
+          return (
+            <div key={slot} className="htop-c empty">
+              <b>⭐ Top habit {slot + 1}</b>
+              <select value="" aria-label={`Pick top habit ${slot + 1}`} onChange={(e) => { const n = [...top]; n[slot] = e.target.value; setTop(n.slice(0, 3)); }}>
+                <option value="">Pick a habit to keep in view…</option>
+                {free.map((x: any) => <option key={x.id} value={String(x.id)}>{x.name}</option>)}
+              </select>
+            </div>
+          );
+        }
+        const done = hDone(h, t), miss = !done && hMissed(h, t), st = hStreak(h);
+        return (
+          <div key={slot} className={'htop-c' + (done ? ' done' : '')}>
+            <div className="htop-h">
+              {h.photo ? <AttImg att={h.photo} alt="" className="logo" /> : <span aria-hidden="true">⭐</span>}
+              <b>{h.name}</b>
+              <button type="button" className="x" title="Remove from top 3" aria-label={`Remove ${h.name} from top 3`} onClick={() => { const n = [...top]; n[slot] = ''; setTop(n); }}>✕</button>
+            </div>
+            {h.cat === 'Work' && h.wcat ? <small className="mu">{wcatIcon(list, h.wcat) || '🧩'} {h.wcat}</small> : h.cat ? <small className="mu">{prodLabel(list(PROD_CATS_KEY), h.cat)}</small> : null}
+            <button type="button" className={'htop-today' + (done ? ' on' : miss ? ' miss' : '')} onClick={() => toggle(h, t)} aria-label={`${h.name} today: ${done ? 'done' : miss ? 'missed' : 'not done'}`}>
+              {done ? '✓ Done today' : miss ? '✕ Missed today' : dueOn(h, t) ? '○ Mark done today' : '○ Not due today'}
+            </button>
+            <div className="htop-f">
+              <span title="Current streak">🔥 {st} day{st === 1 ? '' : 's'}</span>
+              <span className="htop-w" aria-label="Last 7 days">{last7.map((d) => tick(h, d))}</span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
   return (
     <Tabbed
       label="Tracker"
@@ -830,6 +873,7 @@ export function Habits() {
             <button role="tab" aria-selected={htab === 'manage'} className={htab === 'manage' ? 'on' : ''} onClick={() => setHtab('manage')}>🎯 Manage habits ({every.length})</button>
           </div>
           {htab === 'track' ? <>
+          {topHabits}
           <div className="cn">
             <button onClick={() => move(-1)} aria-label="Previous">‹</button>
             <b>{title}</b>
