@@ -536,6 +536,8 @@ export const C: Record<string, Collection> = {
       f('skills', 'Skills', '🛠️', 'links', { sec: 'Other info', last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']], linkNew: 'sk' }),
       f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
+      // your own labels (e.g. #school, #gym, #wedding-guest); ones used on other contacts are suggested
+      f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. school, gym' }),
       f('li', 'LinkedIn', '💼', 'text', { sec: '🌐 Social media', opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.linkedin.com/in/{v}', from: /linkedin\.com\/in\/([^/?#]+)/i } }),
       f('ig', 'Instagram', '📸', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.instagram.com/{v}', from: /instagram\.com\/([^/?#]+)/i } }),
       f('x', 'X', '𝕏', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://x.com/{v}', from: /(?:x|twitter)\.com\/([^/?#]+)/i } }),
