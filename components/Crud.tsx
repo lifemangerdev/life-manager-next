@@ -1587,10 +1587,13 @@ export function Crud({
     c.f.filter((f) => f.hideWhen || f.showWhen).forEach((f) => {
       const [dep, vals] = (f.hideWhen || f.showWhen)!;
       const wrap = form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null;
-      const el = (form.elements as any).namedItem(dep) as HTMLInputElement | null;
-      // a tick box counts as 'on' when ticked and '' when not
-      const v = el?.type === 'checkbox' ? (el.checked ? 'on' : '') : el?.value ?? '';
-      const hide = f.showWhen ? !vals.includes(v) : vals.includes(v);
+      const el = (form.elements as any).namedItem(dep) as any;
+      // a tick box counts as 'on' when ticked and '' when not; a group of tick boxes (e.g. platforms) as the ticked ones
+      const group = el && typeof el.length === 'number' && !(el instanceof HTMLSelectElement) ? Array.from(el as ArrayLike<HTMLInputElement>) : null;
+      const picked = group ? group.filter((x) => x.checked).map((x) => x.value) : el?.type === 'checkbox' && el.value !== 'on' ? (el.checked ? [el.value] : []) : null;
+      const v = el?.type === 'checkbox' && !picked ? (el.checked ? 'on' : '') : el?.value ?? '';
+      const match = picked ? picked.some((x) => vals.includes(x)) : vals.includes(v);
+      const hide = f.showWhen ? !match : match;
       if (!wrap) return;
       wrap.hidden = hide;
       if (hide) wrap.querySelectorAll('input, select, textarea').forEach((x: any) => { if (x.type !== 'checkbox' && x.value) x.value = ''; });

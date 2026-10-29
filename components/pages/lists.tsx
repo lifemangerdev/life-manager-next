@@ -1004,6 +1004,11 @@ export function Software() {
             k="sw"
             empty="No software added yet."
             editable
+            // software saved with a link but without its platform ticked opens with it ticked, so the link stays
+            prepEdit={(r: any) => {
+              const plat = [...new Set([...[].concat(r.plat || []), ...(r.murl ? ['Mobile application'] : []), ...(r.wurl ? ['Web application'] : []), ...(r.durl ? ['Desktop application'] : [])])];
+              return plat.length !== [].concat(r.plat || []).length ? { ...r, plat } : r;
+            }}
             confirmDelete="software"
             onAdded={(s) => { syncStock(s); addVendor(s); }}
             onEdited={(_, s) => { syncStock(s); addVendor(s); }}
