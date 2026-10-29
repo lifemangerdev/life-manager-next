@@ -25,7 +25,7 @@ export type Field = {
   now?: boolean; // time field that starts at the current time
   img?: boolean; // file field that only takes photos
   hide?: boolean; // not asked in the form (set by code), still stored and shown in the table
-  mul?: [string, string]; // [qty, price]: worked out as qty × price (qty blank = 1) and locked while a price is entered; typed in when there's no price
+  mul?: [string, string, string?]; // [qty, price, fallback price]: worked out as qty × price (or the fallback when the price is blank; qty blank = 1) and locked while a price is entered; typed in when there's none
   filter?: boolean; // always offered in the filter bar, even before the rows differ on it
   ranges?: [string, number, number][]; // a number filtered by range: [label, from (inclusive), to (exclusive)]
   refExtra?: [string, string][] | ((list: (k: string) => any[]) => [string, string][]); // extra [value, label] choices in a 'ref' dropdown besides the referenced rows, e.g. Cash, or businesses
@@ -296,7 +296,10 @@ export const C: Record<string, Collection> = {
       f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Winter', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
       f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }),
       // prices are per piece; the total is worked out from the ideal one
-      f('ideal', 'Ideal price', '🎯', 'number', { m: true, opt: true }), f('min', 'Minimum price', '🔻', 'number', { m: true, opt: true }), f('lim', 'Total amount', '💵', 'number', { m: true, opt: true, mul: ['qty', 'ideal'] }),
+      f('ideal', 'Ideal price (best product)', '🎯', 'number', { m: true, opt: true }), f('min', 'Minimum price (need basis, cheapest)', '🔻', 'number', { m: true, opt: true }),
+      // what you're buying it at now / ready to pay; the total is worked out from it (from the ideal price when it's blank)
+      f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true }),
+      f('lim', 'Total amount', '💵', 'number', { m: true, opt: true, mul: ['qty', 'cur', 'ideal'] }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'] }),
       f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name'], ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office', filter: true }),

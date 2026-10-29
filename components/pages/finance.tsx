@@ -415,7 +415,7 @@ export function Expenses() {
         if (b.nw && el.nw && !el.nw.value) el.nw.value = b.nw;
         // and its price per piece (the budget's ideal price — or older budgets' price per piece — else its amount ÷ its qty), so Qty × price works out the total —
         // only while the expense's price and amount are still empty
-        const unit = +b.ideal || +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
+        const unit = +b.cur || +b.ideal || +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
         if (unit && !el.amt.value && !el.unit.value) setFieldValue(el.unit, String(unit));
         const ms = [].concat(b.merch || []);
         if (ms.length === 1 && !el.merch.value) setFieldValue(el.merch, ms[0]);
@@ -824,10 +824,11 @@ export function Budget() {
         </div>
         <YNToggle on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
         <div className="row"><b>{money(u.s)}</b><span className="mu">{+b.lim ? `of ${money(b.lim)} ${u.label}` : `${u.label} · no amount set`}</span></div>
-        {+b.qty > 1 && +b.ideal ? <div className="mu" style={{ fontSize: 12 }}>🔢 {b.qty} × {money(b.ideal)} = {money(b.lim)}</div> : null}
+        {+b.qty > 1 && (+b.cur || +b.ideal) ? <div className="mu" style={{ fontSize: 12 }}>🔢 {b.qty} × {money(+b.cur || +b.ideal)} = {money(b.lim)}</div> : null}
         {b.rec === 'Weekly' && [].concat(b.days || []).length > 1 && +b.lim ? <div className="mu" style={{ fontSize: 12 }}>🛒 {money(amountPerDay(b))} on each of its {[].concat(b.days).length} days</div> : null}
         {+b.ideal ? <div className="row"><span>🎯 Ideal price</span><b>{money(b.ideal)}</b></div> : null}
         {+b.min ? <div className="row"><span>🔻 Minimum price</span><b>{money(b.min)}</b></div> : null}
+        {+b.cur ? <div className="row"><span>🛒 Current price</span><b>{money(b.cur)}</b></div> : null}
         <Bar pct={u.p} cls={u.cls} />
         <CostBreakdown b={b} />
         {[].concat(b.merch || []).length ? <div>{[].concat(b.merch).map((m: string) => { const logo = venLogo(m); return <span key={m} className="tag withpic">{logo ? <AttImg att={logo} alt="" className="logo" /> : '🏪 '}{m}</span>; })}</div> : null}
@@ -883,6 +884,7 @@ export function Budget() {
       fieldTotals={{
         ideal: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0)),
         min: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.min || 0), 0)),
+        cur: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.cur || 0), 0)),
         lim: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0)),
       }}
       tableHide={['important', 'urgent']}

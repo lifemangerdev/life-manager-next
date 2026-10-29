@@ -8,7 +8,7 @@ export function habBudgetPatch(b: any, h: any): Record<string, any> | null {
   const rec = h.rec || 'Daily';
   const days = rec === 'Weekly' ? ([] as string[]).concat(h.days || []) : [];
   const qty = rec === 'Weekly' && days.length ? days.length : +b.qty || 1;
-  const next: Record<string, any> = { rec, days, qty: String(qty), ...(+b.ideal ? { lim: Math.round(qty * +b.ideal * 100) / 100 } : {}), ...(!String(b.name || '').trim() ? { name: h.name } : {}) };
+  const next: Record<string, any> = { rec, days, qty: String(qty), ...(+b.cur || +b.ideal ? { lim: Math.round(qty * (+b.cur || +b.ideal) * 100) / 100 } : {}), ...(!String(b.name || '').trim() ? { name: h.name } : {}) };
   const same = Object.entries(next).every(([k, v]) => JSON.stringify(b[k] ?? (k === 'days' ? [] : '')) === JSON.stringify(v) || (k === 'qty' && +b.qty === +v));
   return same ? null : next;
 }

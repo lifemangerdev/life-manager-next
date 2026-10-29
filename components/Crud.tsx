@@ -1480,14 +1480,15 @@ export function Crud({
   const autoCalc = (form: HTMLFormElement, name?: string) => {
     const el = form.elements as any;
     c.f.filter((f) => f.mul && (!name || f.mul.includes(name))).forEach((f) => {
-      const [q, p] = f.mul!.map((n) => el[n]?.value ?? '');
+      const [q, p0, p1] = f.mul!.map((n) => (n ? el[n]?.value ?? '' : ''));
       const t = el[f.n];
       if (!t) return;
+      const pn = p0 !== '' ? f.mul![1] : f.mul![2], p = p0 !== '' ? p0 : p1 ?? '';
       const locked = p !== '';
       if (locked) t.value = String(Math.round((q === '' ? 1 : +q) * +p * 100) / 100);
       t.readOnly = locked;
       t.classList.toggle('calc', locked);
-      t.title = locked ? `Worked out from Qty × ${c.f.find((x) => x.n === f.mul![1])?.l}. Clear the price to type the total yourself.` : '';
+      t.title = locked ? `Worked out from Qty × ${c.f.find((x) => x.n === pn)?.l}. Clear the price to type the total yourself.` : '';
     });
   };
   // a linked row ('ref' with `pull`): picking it copies its times etc. in (`fill`), and shows its `lock` fields as fixed
