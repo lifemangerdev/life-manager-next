@@ -447,7 +447,7 @@ export const C: Record<string, Collection> = {
       f('last', 'Last contacted', '🕒', 'date', { blank: true }),
       f('died', 'Death anniversary', '🕊️', 'date', { blank: true }),
       // also a vendor (Lists › Vendors), e.g. a shopkeeper or supplier you know
-      f('isVen', 'Also a vendor?', '🏪', 'checkbox', { last: 5 }),
+      f('isVen', 'Also a vendor?', '🏪', 'checkbox', { last: 5, noCol: true }),
       f('notes', 'Notes', '🗒️'),
     ],
     sort: 'name',
