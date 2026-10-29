@@ -651,6 +651,18 @@ function RefAdd({ f, initial }: { f: Field; initial: string }) {
   );
 }
 
+/**
+ * A person without a photo: their initials (first and last name, "Ramesh Kumar" → RK) on a colour that follows their
+ * gender — pink for female, blue for male, green otherwise.
+ */
+export function Avatar({ r, className }: { r: any; className?: string }) {
+  const words = String(r.name || '').trim().split(/\s+/).filter(Boolean);
+  const ini = ((words[0]?.[0] || '') + (words.length > 1 ? words[words.length - 1][0] : '')).toUpperCase() || '?';
+  const g = String(r.gender || '').toLowerCase();
+  const bg = g === 'female' ? '#e0579d' : g === 'male' ? '#3b82c4' : '#3f9a63';
+  return <span className={'avatar ' + (className || '')} style={{ background: bg }} aria-hidden="true">{ini}</span>;
+}
+
 /** The WhatsApp logo (its glyph, in WhatsApp green), for the chat button next to phone numbers. */
 const WaIcon = () => (
   <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" style={{ display: 'block' }}>
@@ -1123,6 +1135,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   }
   if (f.t === 'chips') return <>{[].concat(v || []).map((t: string) => <span key={t} className="tag">{t}</span>)}</>;
   if (f.t === 'links') return <>{linkedItems(f, v, list).map((x) => <span key={x.key} className="tag withpic">{x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}{x.name}</span>)}</>;
+  if (f.t === 'file' && f.img && !v && f.avatar) return <Avatar r={r} className="logo-ic" />;
   if (f.t === 'file' && f.img && !v && f.fallbackIc) return <span className="logo-ic" aria-hidden="true">{f.fallbackIc(list, r)}</span>;
   if (f.t === 'file' && f.img && v) return <span className="linkout"><button className="lk" title={v.url || v.name} onClick={() => openAtt(v)}><AttImg att={v} alt={f.l} className="logo" /></button>{v.url ? <CopyBtn text={v.url} /> : null}</span>;
   if (f.t === 'file') return v ? <AttActions att={v} /> : <>—</>;
@@ -1644,7 +1657,7 @@ export function Crud({
   /** Gallery card for lists without their own: photo, title, then every filled-in field. */
   const autoCard = (r: any) => (
     <>
-      {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt={String(nameOf(r) ?? '')} className="cph" /> : photoF.bare ? null : <div className="cph">{photoF.fallbackIc?.(list, r) || photoF.ic || '🖼️'}</div>) : null}
+      {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt={String(nameOf(r) ?? '')} className="cph" /> : photoF.bare ? null : photoF.avatar ? <Avatar r={r} className="cph" /> : <div className="cph">{photoF.fallbackIc?.(list, r) || photoF.ic || '🖼️'}</div>) : null}
       <h4 style={{ paddingRight: 56 }}>
         {c.done ? (
           <input
@@ -1953,7 +1966,7 @@ export function Crud({
                 {doneTick
                   ? <input type="checkbox" className="selck done-ck" aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} />
                   : <input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />}
-                {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : photoF.bare ? null : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
+                {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : photoF.bare ? null : photoF.avatar ? <Avatar r={r} className="line-pic" /> : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
                 <div className="line-body">
                   {line ? <><span className="line-t">{line(r)}</span>{c.f.filter((f) => f.t === 'checklist' && !hideCols?.includes(f.n) && checkItems(r[f.n]).length).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
                   {showF
@@ -2033,7 +2046,7 @@ export function Crud({
                         {fi === 0 && ind(r) ? <span className="subarrow" aria-hidden="true">↳</span> : null}
                         {photoInTitle && f === titleF && photoF ? (
                           // the photo sits to the left of the name instead of in its own column
-                          <span className="withpic">{r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo tpic" /> : photoF.bare ? null : <span className="logo-ic tpic">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>}<Cell f={f} r={r} /></span>
+                          <span className="withpic">{r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo tpic" /> : photoF.bare ? null : photoF.avatar ? <Avatar r={r} className="logo-ic tpic" /> : <span className="logo-ic tpic">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>}<Cell f={f} r={r} /></span>
                         ) : <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} />}
                         {fi === 0 ? titleSuffix?.(r) : null}
                       </span>

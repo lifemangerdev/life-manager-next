@@ -45,6 +45,7 @@ export type Field = {
   sl?: (r: any) => string; // hint shown next to each 'combo' suggestion
   oBy?: [string, Record<string, string[]>]; // 'combo' suggestions picked by another field's value, e.g. cities by the chosen state
   para?: boolean; // text in paragraphs: a box that grows as you type (Shift + Enter for a new line), shown with its line breaks
+  avatar?: boolean; // 'file' photo: without one, a person's initials on a colour by gender (Avatar)
   sec?: string; // the form shows this as a section heading above the field (e.g. '🌐 Social media')
   last?: boolean | number; // shown after the other fields in tables, cards and lists (the form keeps it where it is); numbers set their order
   bare?: boolean; // 'file' photo: rows without one show nothing in its place (no placeholder icon)
@@ -429,7 +430,7 @@ export const C: Record<string, Collection> = {
       // personal, or a business's (Work) — e.g. a supplier of Owala's Kitchen
       f('name', 'Name', '👤'), { ...BIZ_F, l: 'Personal/Work?', ic: '👥', none: '👤 Personal', rl: (r: any) => `🏢 Work — ${r.name}` },
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
-      f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true }),
+      f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
       f('rel', 'Relation', '🤝', 'select', { o: [{ g: 'Family', o: ['Parents', 'Brother', 'Sister', 'Mama', 'Mami', 'Grandparent'] }, 'Friend', 'Co-worker', 'Brother', 'Sister', 'Girlfriend', 'Boyfriend', 'Acquaintance'] }),
       f('skills', 'Skills', '🛠️', 'links', { last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']] }),
