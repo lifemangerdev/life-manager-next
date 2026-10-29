@@ -437,8 +437,10 @@ export function Contacts() {
     .sort((a: any, b: any) => a.d - b.d);
 
   // 📊 analytics for one tab's contacts: '*' all, '' personal, else a business's
-  const conAnalytics = (biz: string) => {
-    const cs = list('con').filter((c: any) => biz === '*' || String(c.biz || '') === biz);
+  const conAnalytics = (biz: string, workRole?: 'Customer' | 'Team' | 'Vendor') => {
+    const cs = list('con').filter((c: any) =>
+      (biz === '*' || String(c.biz || '') === biz) && (!workRole || hasWorkRole(c, workRole))
+    );
     const count = (get: (c: any) => string, norm?: boolean) => {
       const o: Record<string, number> = {};
       cs.forEach((c: any) => {
@@ -502,7 +504,14 @@ export function Contacts() {
     );
   };
 
-  const conList = (biz?: string) => (
+  const hasWorkRole = (c: any, role: 'Customer' | 'Team' | 'Vendor') => {
+    const wanted = role.toLowerCase();
+    const values = [...[].concat(c.rel || []), ...[].concat(c.bizRel || [])];
+    if (wanted === 'vendor' && c.isVen) return true;
+    if (wanted === 'customer' && (c.isCust || String(c.custOf || '') === String(c.biz || ''))) return true;
+    return values.some((v: any) => String(v || '').replace(/[🛒🏪👥💼]/gu, '').replace(/^.*Professional\s*›\s*/i, '').trim().toLowerCase() === wanted);
+  };
+  const conList = (biz?: string, workRole?: 'Customer' | 'Team' | 'Vendor') => (
     <>
       {soon.length ? (
         <Card title="🎂 Upcoming birthdays">
@@ -521,7 +530,7 @@ export function Contacts() {
         fieldTotals={{ name: (rows) => `${rows.length} contact${rows.length === 1 ? '' : 's'}` }}
         empty={biz === '*' ? 'Add the people who matter.' : biz ? `No contacts for ${list('biz').find((b: any) => String(b.id) === biz)?.name || 'this business'} yet — add suppliers, staff and customers.` : 'Add the people who matter.'}
         // personal contacts, or (biz) one business's — each in its own tab
-        filter={biz === '*' ? undefined : (c) => String(c.biz || '') === String(biz || '')}
+        filter={biz === '*' ? (workRole ? (c) => hasWorkRole(c, workRole) : undefined) : (c) => String(c.biz || '') === String(biz || '') && (!workRole || hasWorkRole(c, workRole))}
         defaults={biz && biz !== '*' ? { biz } : undefined}
         editable
         confirmDelete="contact"
@@ -556,7 +565,18 @@ export function Contacts() {
       main={<ListOrAnalytics list={conList()} analytics={conAnalytics('')} />}
       // always: 🗂️ All, then 👤 Personal, then each business
       before={tabBiz(list).length ? [['🗂️ All', <ListOrAnalytics key="all" list={conList('*')} analytics={conAnalytics('*')} />]] : undefined}
-      more={tabBiz(list).map((b: any) => [`🏢 ${b.name}`, <ListOrAnalytics key={b.id} list={conList(String(b.id))} analytics={conAnalytics(String(b.id))} />] as [string, ReactNode])}
+      more={tabBiz(list).map((b: any) => [`🏢 ${b.name}`, (
+        <Tabbed key={b.id}
+          label="🗂️ All"
+          main={<ListOrAnalytics list={conList(String(b.id))} analytics={conAnalytics(String(b.id))} />}
+          analytics={conAnalytics(String(b.id))}
+          more={([
+            ['🛒 Customers', <ListOrAnalytics key="customers" list={conList(String(b.id), 'Customer')} analytics={conAnalytics(String(b.id), 'Customer')} />],
+            ['👥 Team', <ListOrAnalytics key="team" list={conList(String(b.id), 'Team')} analytics={conAnalytics(String(b.id), 'Team')} />],
+            ['🏪 Vendors', <ListOrAnalytics key="vendors" list={conList(String(b.id), 'Vendor')} analytics={conAnalytics(String(b.id), 'Vendor')} />],
+          ] as [string, ReactNode][])}
+        />
+      )] as [string, ReactNode])}
     />
   );
 }

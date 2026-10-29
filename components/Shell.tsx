@@ -25,7 +25,7 @@ import { Notes } from './pages/notes';
 import { Docs } from './pages/docs';
 import { AppUsage, TimeTracker } from './pages/timer';
 import { useUsageTracker } from '@/lib/usage';
-import { BugReports, FeatureRequests, Profile, Settings } from './pages/settings';
+import { BugReports, FeatureRequests, Profile, RelationshipSettings, Settings } from './pages/settings';
 import { Banner, Home, NavCtx } from './pages/home';
 
 
@@ -34,7 +34,7 @@ const PAGES: Record<string, ComponentType> = {
   'fin:overview': FinOverview, 'fin:exp': Expenses, 'fin:inc': Income, 'fin:banks': Banks, 'fin:sav': Savings, 'fin:budget': Budget, 'fin:cats': Categories, 'fin:debt': Debt, 'fin:invest': Invest, 'fin:goal': EarningGoal,
   'diet:x': Diet, 'health:workout': Workout, 'health:log': PhysicalLogger,
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
-  'rel:contacts': Contacts, 'rel:notmet': NotMet,
+  'rel:contacts': Contacts, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
   'goals:x': Goals, 'todo:x': Todo, 'habits:x': Habits, 'cal:x': Calendar, 'sched:week': ScheduleWeek, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
   'lists:ov': ListsOverview, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:bk': Books, 'lists:mv': Movies, 'lists:mus': Music, 'lists:word': Words, 'lists:sk': Skills, 'lists:dcm': Documentaries, 'lists:crs': Courses, 'lists:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': Passwords, 'lists:idea': Ideas, 'lists:bag': Bags, 'lists:qt': Quotes, 'lists:ven': Vendors,
   'notes:x': Notes,

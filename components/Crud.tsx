@@ -451,11 +451,12 @@ function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: string[]
   const addVal = (v: string) => {
     v = v.trim();
     if (hash) v = v.replace(/^#+/, '').trim();
+    if (f.noCreate && !items.some((x) => x.v.trim().toLowerCase() === v.toLowerCase())) return;
     if (v && !vals.some((x) => x.toLowerCase() === v.toLowerCase())) setVals([...vals, v]);
     setQ('');
   };
-  // a name not used yet offers "＋ Create" (unless it's already picked)
-  const dd = useDropdown(items, q, addVal, (v) => !vals.some((x) => x.toLowerCase() === v.replace(hash ? /^#+/ : /^$/, '').toLowerCase()));
+  // a name not used yet offers "＋ Create" unless this field only allows configured choices
+  const dd = useDropdown(items, q, addVal, f.noCreate ? undefined : (v) => !vals.some((x) => x.toLowerCase() === v.replace(hash ? /^#+/ : /^$/, '').toLowerCase()));
   return (
     <div className="chips sug" ref={box} data-chips={f.n}>
       {vals.map((v) => (

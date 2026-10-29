@@ -507,7 +507,7 @@ function BusinessSettings() {
   );
 }
 
-function RelationshipSettings() {
+export function RelationshipSettings() {
   const { list, del } = useStore();
   useEffect(() => {
     const builtIns = new Set(['family', 'friends', 'co-workers', 'partner', 'acquaintance', 'professional', 'other']);
@@ -527,7 +527,22 @@ function RelationshipSettings() {
         card={(c: any) => (
           <>
             <h4>{c.icon ? `${c.icon} ` : ''}{c.name}</h4>
-            <div>{(c.subs || []).length ? c.subs.map((s: string) => <span key={s} className="tag">{s}</span>) : <span className="mu">No sub-relations</span>}</div>
+            {(c.subs || []).length ? (
+              <div style={{ display: 'grid', gap: 4 }}>
+                {(c.subs || []).map((relation: string, index: number) => {
+                  const arrow = relation.match(/^\s*(?:↳|[→>])\s*/);
+                  const path = relation.replace(/^\s*(?:↳|[→>])\s*/, '').split(/\s*›\s*/);
+                  const depth = arrow ? 1 : Math.max(0, path.length - 1);
+                  const label = path[path.length - 1];
+                  return (
+                    <div key={`${relation}-${index}`} style={{ display: 'flex', alignItems: 'center', minHeight: 27, marginLeft: depth * 28 }}>
+                      {depth > 0 ? <span style={{ color: 'var(--mu)', marginRight: 8 }} aria-hidden="true">↳</span> : null}
+                      <span className="tag">{label}</span>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : <span className="mu">No sub-relations</span>}
           </>
         )} />
     </Card>
@@ -568,7 +583,7 @@ export function Settings() {
   return (
     <Tabbed
       label="👤 Personal"
-      more={[['🤝 Relationships', <RelationshipSettings key="relcats" />], ['🏢 Business', <BusinessSettings key="biz" />]]}
+      more={[['🏢 Business', <BusinessSettings key="biz" />]]}
       main={
     <>
       {note ? <Card style={{ color: 'var(--ac)' }}>{note}</Card> : null}
