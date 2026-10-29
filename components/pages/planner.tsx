@@ -9,7 +9,7 @@ import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins } from '@/lib/util';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection } from '../ui';
-import { AttImg, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
+import { AttImg, checkItems, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -1335,8 +1335,27 @@ function useScheduleDays(k: string) {
   };
 }
 
+/**
+ * 🔁 Same steps as: an activity following another takes its Sub steps (each keeps its own ticks, matched by the step's
+ * text), and when an activity's steps change, every one following it gets them too.
+ */
+function useSameSteps(k: 'sch' | 'schi') {
+  const { list, patch } = useStore();
+  const copy = (steps: any, r: any) => {
+    const ticked = new Map(checkItems(r.sub).map((x) => [x.t, x.d]));
+    return checkItems(steps).map((x) => ({ ...x, d: ticked.get(x.t) || undefined }));
+  };
+  return (r: any) => {
+    let steps = r.sub;
+    const src = r.stepsOf && String(r.stepsOf) !== String(r.id) ? list(k).find((x: any) => String(x.id) === String(r.stepsOf)) : null;
+    if (src) { steps = copy(src.sub, r); patch(k, r.id, { sub: steps }); }
+    list(k).filter((x: any) => String(x.stepsOf || '') === String(r.id) && x.id !== r.id).forEach((x: any) => patch(k, x.id, { sub: copy(steps, x) }));
+  };
+}
+
 export function ScheduleWeek() {
   const { S, list } = useStore();
+  const sameSteps = useSameSteps('sch');
   const link = useSchHabLink();
   const tlink = useTodoSchLink();
   const dv = useScheduleDays('sch');
@@ -1351,7 +1370,7 @@ export function ScheduleWeek() {
           <PrintBtn label="Print schedule" onClick={() => printSchedule(list, 'sch', 'Current schedule')} />
           {dv.tabs}
           {/* keyed by view so the add form starts on that view's repeat */}
-          <Crud key={dv.view} k="sch" line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
+          <Crud key={dv.view} k="sch" line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
         </>
       }
     />
@@ -1464,6 +1483,7 @@ function IdealToggle() {
 
 export function ScheduleIdeal() {
   const { list, patch } = useStore();
+  const sameSteps = useSameSteps('schi');
   // a business's activity is Work: its life area isn't asked, so it's set here (charts and the Life / Work switch use it)
   const workIfBiz = (r: any) => { if (r.biz && r.cat !== 'Work') patch('schi', r.id, { cat: 'Work' }); };
   const ideal = useIdealLink();
@@ -1514,8 +1534,8 @@ export function ScheduleIdeal() {
           editable
           confirmDelete="activity"
           extra={DURATION_COL}
-          onAdded={(r) => { workIfBiz(r); idealToAlbum(r); }}
-          onEdited={(_, r) => { workIfBiz(r); ideal.idealEdited(r); idealToAlbum(r); }}
+          onAdded={(r) => { workIfBiz(r); sameSteps(r); idealToAlbum(r); }}
+          onEdited={(_, r) => { workIfBiz(r); sameSteps(r); ideal.idealEdited(r); idealToAlbum(r); }}
           onDeleted={ideal.idealGone}
         />
         </>}
