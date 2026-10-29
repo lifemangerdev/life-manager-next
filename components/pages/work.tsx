@@ -5,7 +5,13 @@ import { Stat, Stats, Tabbed } from '../ui';
 import { Crud, Hint } from '../Crud';
 
 export function Jobs() {
-  const { list } = useStore();
+  const { list, add } = useStore();
+  // a company typed on a job that isn't in Vendors yet is added there
+  const addVendor = (j: any) => {
+    const v = String(j.company || '').trim();
+    if (!v || list('ven').some((x: any) => String(x.name || '').trim().toLowerCase() === v.toLowerCase())) return;
+    add('ven', { id: Date.now() + 1, name: v, logo: null, vcat: 'Business', web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
+  };
   const r = list('wk');
   let months = 0;
   r.forEach((j: any) => {
@@ -26,7 +32,7 @@ export function Jobs() {
       main={
         <>
           <Hint>Leave the end date empty for your current job.</Hint>
-          <Crud k="wk" empty="No jobs added yet." editable confirmDelete="job" />
+          <Crud k="wk" empty="No jobs added yet." editable confirmDelete="job" onAdded={addVendor} onEdited={(_, j) => addVendor(j)} />
         </>
       }
     />

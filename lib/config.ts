@@ -476,7 +476,8 @@ export const C: Record<string, Collection> = {
     ],
     sort: 'start',
   },
-  wk: { f: [f('company', 'Company', '🏢'), f('role', 'Role', '💼', 'combo', { ph: 'Search or type a role', from: DESIG_FROM }), f('etype', 'Employment type', '🧾', 'select', { o: ['Full-time', 'Part-time', 'Contract', 'Internship', 'Freelance'] }), f('start', 'Start date', '📆', 'date', { blank: true }), f('end', 'End date', '🏁', 'date', { blank: true }), f('sal', 'Monthly salary', '💰', 'number', { m: true, opt: true }), f('loc', 'Location', '📍', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'start' },
+  // the company is picked from Lists › Vendors (a new name is added there when the job is saved)
+  wk: { f: [f('company', 'Company', '🏢', 'combo', { ph: 'Search your vendors, or type a new company', from: [['ven', 'name', '🏪 Vendor'], ['wk', 'company']], logoFrom: ['ven', 'name', 'logo'] }), f('role', 'Role', '💼', 'combo', { ph: 'Search or type a role', from: DESIG_FROM }), f('etype', 'Employment type', '🧾', 'select', { o: ['Full-time', 'Part-time', 'Contract', 'Internship', 'Freelance'] }), f('start', 'Start date', '📆', 'date', { blank: true }), f('end', 'End date', '🏁', 'date', { blank: true }), f('sal', 'Monthly salary', '💰', 'number', { m: true, opt: true }), f('loc', 'Location', '📍', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'start' },
   prj: { f: [f('title', 'Project', '📁'), f('team', 'Client / Team', '👥', 'text', { opt: true }), f('status', 'Status', '🔖', 'select', { o: ['Not started', 'In progress', 'On hold', 'Done'] }), f('pri', 'Priority', '🚩', 'select', { o: ['High', 'Medium', 'Low'] }), f('due', 'Deadline', '⏳', 'date', { blank: true }), f('notes', 'Notes', '🗒️')], sort: 'due', asc: true },
   tt: {
     f: [
