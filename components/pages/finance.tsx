@@ -524,7 +524,27 @@ function MoneyInAnalytics() {
   );
 }
 
-export const Income = () => <Tabbed label="Money In" analytics={<MoneyInAnalytics />} main={<Crud k="inc" exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']} />} />;
+/** Money In; one ticked "Do I owe it?" is also a debt you owe (Finance › Debts), kept in step with it. */
+export function Income() {
+  const { list, add, patch } = useStore();
+  const debtFor = (r: any) => list('debt').find((d: any) => String(d.inc) === String(r.id));
+  const owe = (r: any, before?: any) => {
+    const d = debtFor(r);
+    if (!r.owe) { if (d) patch('debt', d.id, { inc: null }); return; } // unticked: the debt stays, just unlinked
+    const who = r.con ? list('con').find((c: any) => String(c.id) === String(r.con))?.name : '';
+    const name = `${who ? `Owed to ${who}` : r.type ? `Owed (${String(r.type).replace(' › ', ' ')})` : 'Money I owe'}${r.date ? ` · ${r.date}` : ''}`;
+    // already a debt: a changed amount moves its balance by the difference (repayments made since are kept)
+    if (d) patch('debt', d.id, { bal: Math.max(0, (+d.bal || 0) + (+r.amt || 0) - (before?.owe ? +before.amt || 0 : 0)), con: r.con || d.con || '', edited: new Date().toISOString() });
+    else add('debt', { id: Date.now() + 1, direction: 'Owed', name, con: r.con || '', bal: +r.amt || 0, rate: 0, pay: '', payType: 'One-time', inc: r.id, created: new Date().toISOString() });
+  };
+  return (
+    <Tabbed label="Money In" analytics={<MoneyInAnalytics />} main={
+      <Crud k="inc" exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']}
+        onAdded={(r) => owe(r)} onEdited={(b, r) => owe(r, b)} onDeleted={(r) => { const d = debtFor(r); if (d) patch('debt', d.id, { inc: null }); }}
+        extra={[{ l: 'Debt', ic: '🤝', cell: (r) => (r.owe && debtFor(r) ? <span className="tag" title="In Finance › Debts">🤝 I owe {money(+debtFor(r).bal || 0)}</span> : null) }]} />
+    } />
+  );
+}
 
 /** Savings goals with progress, plus what's actually being saved each month (money in − money out). */
 /**
