@@ -535,6 +535,8 @@ export const C: Record<string, Collection> = {
       f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),
       f('skills', 'Skills', '🛠️', 'links', { sec: 'Other info', last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']], linkNew: 'sk' }),
       f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
+      // where they work or what they're connected with, from Lists › Vendors (a new name adds a vendor)
+      f('org', 'Organisation (works in / related to)', '🏢', 'links', { opt: true, links: [['ven', 'name', '🏪 Vendor', 'logo']], linkNew: 'ven', ph: 'Search your vendors, or type a new name' }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
       // your own labels (e.g. #school, #gym, #wedding-guest); ones used on other contacts are suggested
       f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. school, gym' }),
