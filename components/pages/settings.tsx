@@ -1,6 +1,7 @@
 'use client';
 import { ChangeEvent, FormEvent, useContext, useEffect, useRef, useState } from 'react';
-import { BIZ_CATS_KEY, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, REL_CATS_KEY, THEMES } from '@/lib/config';
+import { SUB_SEP } from '@/lib/categories';
+import { BIZ_CATS_KEY, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, REL_CATS_KEY, relPath, THEMES } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
 import { phoneEmail, supabase } from '@/lib/supabase';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
@@ -508,43 +509,29 @@ function BusinessSettings() {
 }
 
 export function RelationshipSettings() {
-  const { list, del } = useStore();
-  useEffect(() => {
-    // categories saved twice before names had to be unique: the later copies go
-    const rows = list(REL_CATS_KEY);
-    const seen = new Set<string>();
-    rows.forEach((row: any) => {
-      const name = String(row.name || '').trim().toLowerCase();
-      if (!name) return;
-      if (seen.has(name)) del(REL_CATS_KEY, row.id);
-      else seen.add(name);
-    });
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const { list, setKey } = useStore();
+  // contacts' relations are paths of names ("Family › Parent › Mother"): renaming or moving a category moves them too
+  const movePaths = (moves: [string, string][]) => {
+    moves = moves.filter(([from, to]) => from && from !== to);
+    if (!moves.length) return;
+    const moved = (v: string) => { for (const [from, to] of moves) { if (v === from) return to; if (v.startsWith(from + SUB_SEP)) return to + v.slice(from.length); } return v; };
+    setKey('con', list('con').map((c: any) => (Array.isArray(c.rel) && c.rel.some((v: any) => moved(String(v)) !== v) ? { ...c, rel: c.rel.map((v: any) => moved(String(v))) } : c)));
+  };
   return (
     <Card title="🤝 Relationships">
-      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Create categories that match your culture and community, then add the names you use. These choices appear in the <b>Relation</b> field when adding a contact.</p>
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Create categories that match your culture and community, and put the names you use under them (↳＋ adds one, e.g. Family › Parent › Mother), each with its own icon. These choices appear in the <b>Relation</b> field when adding a contact.</p>
       <Crud k={REL_CATS_KEY} empty="No relationship categories — add one." editable reorderable confirmDelete="relationship category"
-        card={(c: any) => (
-          <>
-            <h4>{c.icon ? `${c.icon} ` : ''}{c.name}</h4>
-            {(c.subs || []).length ? (
-              <div style={{ display: 'grid', gap: 4 }}>
-                {(c.subs || []).map((relation: string, index: number) => {
-                  const arrow = relation.match(/^\s*(?:↳|[→>])\s*/);
-                  const path = relation.replace(/^\s*(?:↳|[→>])\s*/, '').split(/\s*›\s*/);
-                  const depth = arrow ? 1 : Math.max(0, path.length - 1);
-                  const label = path[path.length - 1];
-                  return (
-                    <div key={`${relation}-${index}`} style={{ display: 'flex', alignItems: 'center', minHeight: 27, marginLeft: depth * 28 }}>
-                      {depth > 0 ? <span style={{ color: 'var(--mu)', marginRight: 8 }} aria-hidden="true">↳</span> : null}
-                      <span className="tag">{label}</span>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : <span className="mu">No sub-relations</span>}
-          </>
-        )} />
+        parentField="parent" childLabel="sub-category"
+        onEdited={(before, after) => {
+          const rows = list(REL_CATS_KEY);
+          movePaths([[relPath(rows, before), relPath(rows.map((r: any) => (r.id === after.id ? after : r)), after)]]);
+        }}
+        // its sub-categories move up a level, so their contacts' relations drop its name
+        onDeleted={(row) => {
+          const rows = list(REL_CATS_KEY), path = relPath(rows, row);
+          const up = path.split(SUB_SEP).slice(0, -1).join(SUB_SEP);
+          movePaths(rows.filter((r: any) => String(r.parent || '') === String(row.id)).map((kid: any) => [path + SUB_SEP + kid.name, (up ? up + SUB_SEP : '') + kid.name]));
+        }} />
     </Card>
   );
 }

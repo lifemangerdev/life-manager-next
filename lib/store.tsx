@@ -46,6 +46,29 @@ function upgrade(raw: any) {
       return [rest, ...kids];
     });
   }
+  // relationship sub-relations used to be text inside their category ("Parent › Mother", "🛒 Customer"): they become
+  // categories of their own under it (a leading emoji becomes the icon), and contacts' relations follow the new names
+  if (Array.isArray(raw.rcat) && raw.rcat.some((c: any) => Array.isArray(c.subs) && c.subs.length)) {
+    const rows: any[] = [], moved: Record<string, string> = {};
+    raw.rcat.forEach((c: any) => {
+      const { subs, ...rest } = c;
+      rows.push(rest);
+      (Array.isArray(subs) ? subs : []).forEach((sub: any) => {
+        let parent = rest, oldPath = String(rest.name), newPath = String(rest.name);
+        String(sub).replace(/^\s*(?:↳|[→>])\s*/, '').split(/\s*›\s*/).filter(Boolean).forEach((part) => {
+          const m = part.match(/^(\p{Extended_Pictographic}(?:\ufe0f|\u200d\p{Extended_Pictographic}|[\u{1F3FB}-\u{1F3FF}])*)\s*(.+)$/u);
+          const name = (m ? m[2] : part).trim(), icon = m ? m[1].trim() : '';
+          oldPath += ' › ' + part; newPath += ' › ' + name;
+          let row = rows.find((r) => String(r.parent || '') === String(parent.id) && String(r.name).trim().toLowerCase() === name.toLowerCase());
+          if (!row) { row = { id: nid++, name, icon, parent: String(parent.id), created: new Date().toISOString() }; rows.push(row); }
+          if (oldPath !== newPath) moved[oldPath] = newPath;
+          parent = row;
+        });
+      });
+    });
+    raw.rcat = rows;
+    if (Object.keys(moved).length && Array.isArray(raw.con)) raw.con = raw.con.map((c: any) => (Array.isArray(c.rel) && c.rel.some((v: any) => moved[v]) ? { ...c, rel: c.rel.map((v: any) => moved[v] || v) } : c));
+  }
   REPEAT_KEYS.forEach((k) => { if (Array.isArray(raw[k])) raw[k] = withRepeat(raw[k]); });
   // workout plan / log: the old shared "sets × reps / duration" text becomes separate sets, reps and duration (or notes)
   ['wp', 'wl'].forEach((k) => {

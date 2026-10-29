@@ -1,5 +1,5 @@
 import { DAYS, fmtMins } from './util';
-import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon, uniqByName } from './categories';
+import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon, SUB_SEP, uniqByName } from './categories';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from './countries';
 
 export type Field = {
@@ -70,7 +70,7 @@ export type Field = {
   inline?: boolean; // 'select' that can be changed straight from the list, without opening the form
 };
 
-export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string }; // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces)
+export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string }; // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
 
 const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<Field> = {}): Field => ({ n, l, ic, t, ...x });
 
@@ -86,19 +86,48 @@ export const DEFAULT_REL_CATS: [string, string, string[]][] = [
   ['Family', '👨‍👩‍👧', ['Parents', 'Parent', 'Grandparent', 'Brother', 'Sister', 'Uncle', 'Aunt', 'Mama', 'Mami', 'Chacha', 'Chachi', 'Mausi', 'Mausa']],
   ['Friends', '🤝', []], ['Co-workers', '💼', []], ['Partner', '❤️', []], ['Acquaintance', '👋', []], ['Professional', '💼', ['🛒 Customer', '🏪 Vendor', '👥 Team']], ['Other', '🧑', []],
 ];
-const relCatList = (l: (k: string) => any[]) => {
-  const rows = l(REL_CATS_KEY);
-  const seen = new Set<string>();
-  return rows.filter((row: any) => {
-    const name = String(row.name || '').trim().toLowerCase();
-    if (!name || seen.has(name)) return false;
-    seen.add(name);
-    return true;
-  });
+/* Relationship categories nest like sub-tasks: a row's `parent` is another category's id ("Family" › "Parent" › "Mother").
+ * A contact's relation is the path of names, e.g. "Family › Parent › Mother". */
+const relRows = (l: (k: string) => any[]) => l(REL_CATS_KEY).filter((r: any) => String(r.name || '').trim());
+/** The names from the main category down to this one, joined with › . */
+export const relPath = (rows: any[], row: any): string => {
+  const names: string[] = [];
+  for (let r = row, seen = new Set<string>(); r && !seen.has(String(r.id)); r = rows.find((x: any) => String(x.id) === String(r.parent || ''))) {
+    seen.add(String(r.id));
+    names.unshift(String(r.name).trim());
+  }
+  return names.join(SUB_SEP);
 };
-export const relCatOptions = (l: (k: string) => any[]) => catOptions(relCatList(l));
-export const relCatValues = (l: (k: string) => any[]) => relCatList(l).flatMap((c: any) => [c.name, ...(c.subs || []).map((s: string) => `${c.name} › ${s}`)]);
-export const relCatIcon = (l: (k: string) => any[], value: string) => catIcon(relCatList(l), value);
+/** Every category's path, each main category followed by everything under it, in the order set in Settings. */
+export const relCatValues = (l: (k: string) => any[]) => {
+  const rows = relRows(l);
+  const ids = new Set(rows.map((r: any) => String(r.id)));
+  const ordered = rows.map((r, i) => [r, i] as const).sort(([a, i], [b, j]) => (a.ord ?? 1e9) - (b.ord ?? 1e9) || i - j).map(([r]) => r);
+  const out: string[] = [], seen = new Set<string>();
+  const walk = (r: any) => {
+    if (seen.has(String(r.id))) return;
+    seen.add(String(r.id));
+    const p = relPath(rows, r);
+    if (!out.includes(p)) out.push(p);
+    ordered.filter((c: any) => String(c.parent || '') === String(r.id)).forEach(walk);
+  };
+  ordered.filter((r: any) => !r.parent || !ids.has(String(r.parent))).forEach(walk);
+  return out;
+};
+/** Main categories with the paths under them ("Parent › Mother"), for dropdowns that pick a category then a sub-relation. */
+export const relCatOptions = (l: (k: string) => any[]) => {
+  const groups = new Map<string, string[]>();
+  relCatValues(l).forEach((v) => { const [top, ...rest] = v.split(SUB_SEP); if (!groups.has(top)) groups.set(top, []); if (rest.length) groups.get(top)!.push(rest.join(SUB_SEP)); });
+  return [...groups].map(([g, o]) => (o.length ? { g, o, self: true } : g));
+};
+/** The icon of a relation: its own, else the nearest category above it with one. */
+export const relCatIcon = (l: (k: string) => any[], value: string) => {
+  const rows = relRows(l);
+  const byPath = new Map(rows.map((r: any) => [relPath(rows, r), r]));
+  const parts = String(value || '').split(SUB_SEP);
+  for (let n = parts.length; n > 0; n--) { const ic = byPath.get(parts.slice(0, n).join(SUB_SEP))?.icon; if (ic) return ic; }
+  return '';
+};
 // until they're set up in Settings › Business, the starting set
 const bizCatList = (l: (k: string) => any[]) => (l(BIZ_CATS_KEY).length ? uniqByName(l(BIZ_CATS_KEY)) : DEFAULT_BIZ_CATS.map(([name, icon], i) => ({ id: i + 1, name, icon, subs: [] })));
 const bizCats = (when: [string, string[]]): Field['alt'] => ({ when, opts: (l) => catOptions(bizCatList(l)), vic: (l, v) => catIcon(bizCatList(l), v) });
@@ -331,7 +360,7 @@ export const C: Record<string, Collection> = {
   pcat: { f: [f('name', 'Life area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' })], sort: 'id', asc: true, unique: 'name' },
   // business expense / budget categories (Settings › Business)
   bcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
-  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('subs', 'Relations / names to use', '🏷️', 'chips', { opt: true, ph: 'For children, use Parent › Child (e.g. Parent › Mother)' })], sort: 'id', asc: true, unique: 'name' },
+  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main category)', opt: true, noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
   fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   bud: {
     f: [
@@ -468,7 +497,7 @@ export const C: Record<string, Collection> = {
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
-      f('rel', 'Relation', '🤝', 'chips', { opts: (l) => relCatValues(l), oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations configured in Settings' }),
+      f('rel', 'Relation', '🤝', 'chips', { opts: (l) => relCatValues(l), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations configured in Settings' }),
       f('phone', 'Phone', '📞', 'phone', { sec: '📞 Contact info' }),
       f('phone2', 'Secondary phone', '☎️', 'phone', { cc: 'cc2', opt: true }),
       f('email', 'Email', '✉️', 'email'),

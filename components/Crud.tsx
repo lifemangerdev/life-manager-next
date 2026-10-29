@@ -1170,7 +1170,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
     const picOf = (t: string) => list(c).find((x: any) => String(x[n] || '').trim().toLowerCase() === String(t).trim().toLowerCase())?.[pf];
     return <>{[].concat(v || []).map((t: string) => { const pic = picOf(t); return <span key={t} className="tag withpic">{pic ? <AttImg att={pic} alt="" className="logo" /> : '🏪 '}{t}</span>; })}</>;
   }
-  if (f.t === 'chips') return <>{[].concat(v || []).map((t: string) => <span key={t} className="tag">{t}</span>)}</>;
+  if (f.t === 'chips') return <>{[].concat(v || []).map((t: string) => { const i = f.vic?.(list, t); return <span key={t} className="tag">{i ? `${i} ` : ''}{t}</span>; })}</>;
   if (f.t === 'links') return <>{linkedItems(f, v, list).map((x) => <span key={x.key} className="tag withpic">{x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}{x.name}</span>)}</>;
   if (f.t === 'file' && f.img && !v && f.avatar) return <Avatar r={r} className="logo-ic" />;
   if (f.t === 'file' && f.img && !v && f.fallbackIc) return <span className="logo-ic" aria-hidden="true">{f.fallbackIc(list, r)}</span>;
@@ -1867,7 +1867,8 @@ export function Crud({
     const uf = c.unique ? c.f.find((f) => f.n === c.unique) : undefined;
     if (uf) {
       const v = String(fd.get(uf.n) ?? '').trim();
-      if (v && list(k).some((r: any) => r.id !== edit?.id && nameKey(r[uf.n]) === nameKey(v))) return setErr(`“${v}” already exists — use a different ${uf.l.toLowerCase()}.`);
+      const scope = c.uniqueIn ? String(fd.get(c.uniqueIn) ?? '') : '';
+      if (v && list(k).some((r: any) => r.id !== edit?.id && nameKey(r[uf.n]) === nameKey(v) && (!c.uniqueIn || String(r[c.uniqueIn] ?? '') === scope))) return setErr(`“${v}” already exists — use a different ${uf.l.toLowerCase()}.`);
     }
     for (const f of c.f) {
       if (f.t !== 'file') continue;
