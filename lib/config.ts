@@ -73,6 +73,15 @@ export const TODO_STATUS = ['Not started', 'In progress', 'Completed'];
 /** A task still to do. Tasks saved before Todo had a status only have `done`. */
 export const todoOpen = (r: any) => (r.status ? r.status !== 'Completed' : !r.done);
 
+/** My part of a group expense (equal split: total ÷ (people + me); else the set amount); the whole amount when personal. */
+export const myShare = (e: any) => {
+  const amt = +e.amt || 0;
+  if (e.share !== 'Group') return amt;
+  if (e.split === 'My share is a set amount' && e.mine !== '' && e.mine != null) return Math.min(amt, +e.mine || 0);
+  return Math.round((amt / ([].concat(e.with || []).length + 1)) * 100) / 100;
+};
+/** What a group expense settles to: + others owe me (I paid), − I owe (someone else paid). */
+export const groupOwed = (e: any) => (e.share !== 'Group' ? 0 : e.payer === 'Someone else paid' ? -myShare(e) : (+e.amt || 0) - myShare(e));
 export const RECUR = ['One-time', 'Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
 export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 export const PAY_METHODS = ['UPI', 'Cash', 'Debit card', 'Credit card', 'Net banking', 'Wallet', 'Other'];
@@ -229,6 +238,12 @@ export const C: Record<string, Collection> = {
       f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure' }), f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name']], sl: (r) => r.cat, ph: 'Search budgets or type a name' }),
       f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
+      // shared with others: who it's split with, how, and who paid (the total stays the whole bill; My share is worked out)
+      f('share', 'Personal or group expense?', '👥', 'select', { o: ['Personal', 'Group'], filter: true }),
+      f('with', 'Split with', '🧑‍🤝‍🧑', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts or type a name', showWhen: ['share', ['Group']] }),
+      f('split', 'How to split', '➗', 'select', { o: ['Equally', 'My share is a set amount'], showWhen: ['share', ['Group']], noCol: true }),
+      f('mine', 'My share', '💵', 'number', { m: true, opt: true, showWhen: ['split', ['My share is a set amount']], noCol: true }),
+      f('payer', 'Who paid?', '💳', 'select', { o: ['I paid', 'Someone else paid'], showWhen: ['share', ['Group']], noCol: true }),
       f('nw', 'Need or want?', '⚖️', 'select', { o: ['Need', 'Want'], none: '—' }),
       f('bud', 'Budget', '🎯', 'ref', { ref: 'bud', rl: (r) => r.name || r.cat, none: 'No budget', hide: true }),
       f('merch', 'Merchant', '🏪', 'combo', { opt: true, ph: 'Search vendors or type new', from: [['ven', 'name'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'merchant' }),

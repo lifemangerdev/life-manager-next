@@ -2,7 +2,7 @@
 import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, syncTwin, topCat } from '@/lib/categories';
 import { useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
-import { MONTH_NAMES } from '@/lib/config';
+import { groupOwed, MONTH_NAMES, myShare } from '@/lib/config';
 import { habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
@@ -364,7 +364,15 @@ export function Expenses() {
           empty="No expenses yet."
           exportable="Expenses"
           hideSorts={['za']}
-          extra={[{ l: 'Planned?', ic: '🎯', cell: (r) => { const b = budgetOf(r, list('bud')); return b ? <span className="tag">🎯 {b.name || b.cat}</span> : <span className="tag" style={{ color: 'var(--am)' }}>⚠️ Unplanned</span>; } }]}
+          extra={[
+            { l: 'Planned?', ic: '🎯', cell: (r) => { const b = budgetOf(r, list('bud')); return b ? <span className="tag">🎯 {b.name || b.cat}</span> : <span className="tag" style={{ color: 'var(--am)' }}>⚠️ Unplanned</span>; } },
+            // a group expense: my share of it, and who owes whom
+            { l: 'Group split', ic: '👥', after: 'share', cell: (r) => {
+              if (r.share !== 'Group') return null;
+              const owed = groupOwed(r), n = [].concat(r.with || []).length + 1;
+              return <span>My share <b>{money(myShare(r))}</b>{r.split !== 'My share is a set amount' ? <span className="mu"> (÷{n})</span> : null}{owed ? <span style={{ color: owed > 0 ? 'var(--ac)' : 'var(--rd)' }}> · {owed > 0 ? `they owe me ${money(owed)}` : `I owe ${money(-owed)}`}</span> : null}</span>;
+            } },
+          ]}
           defaults={{ qty: '1' }}
           editable
           confirmDelete="expense"
