@@ -398,6 +398,11 @@ export function Contacts() {
   const [ledger, setLedger] = useState<any>(null);
   // "Also a vendor?": the contact is also in Lists › Vendors (e.g. a shopkeeper you know), with its name and phone kept in
   // step; unticking unlinks them and keeps both
+  // no nickname: the first word of the name (Ramesh Kumar → Ramesh)
+  const firstWord = (n: any) => String(n || '').trim().split(/\s+/)[0] || '';
+  const nickFill = (c: any) => { if (!String(c.nick || '').trim() && firstWord(c.name)) patch('con', c.id, { nick: firstWord(c.name) }); };
+  // contacts saved before this get theirs once
+  useEffect(() => { list('con').forEach((c: any) => nickFill(c)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const venLink = (c: any) => {
     const linked = list('ven').find((v: any) => String(v.con) === String(c.id));
     if (!c.isVen) { if (linked) patch('ven', linked.id, { con: null }); return; }
@@ -468,8 +473,8 @@ export function Contacts() {
         defaults={biz && biz !== '*' ? { biz } : undefined}
         editable
         confirmDelete="contact"
-        onAdded={(c) => { photoToGallery(c); venLink(c); }}
-        onEdited={(_, c) => { photoToGallery(c); venLink(c); }}
+        onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); }}
+        onEdited={(_, c) => { photoToGallery(c); venLink(c); nickFill(c); }}
         onChange={(form, name) => { suggestGender(form, name); }}
         onOpen={(c) => setLedger(c)}
         extra={[{ l: 'Ledger', ic: '📒', cell: (c) => { const n = ledgerOf(c).length; return <button type="button" className="fclear" onClick={() => setLedger(c)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }, { l: 'Time together', ic: '⏱️', cell: (c) => { const t = timeWith(list, c.name); return t.length ? <button type="button" className="fclear" onClick={() => setLedger(c)}>⏱️ {fmtDur(totalMins(t))}</button> : null; } }]}
