@@ -1135,7 +1135,8 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.t === 'time' && v) return <span style={{ whiteSpace: 'nowrap' }}>{fmtTime(v)}</span>;
   if (f.t === 'multi') return <>{[].concat(v || []).join(', ')}</>;
   if (f.t === 'phone') return <>{((r.cc || '') + ' ' + (v || '')).trim()}</>;
-  if (f.mask) return <MaskCell value={String(v ?? '')} hidden={f.mask === 2 ? '••••••••' : maskLast4(v)} />;
+  // hidden until clicked; passwords also get a copy button (copies without showing it)
+  if (f.mask) return v ? <span className="mask-cp"><MaskCell value={String(v ?? '')} hidden={f.mask === 2 ? '••••••••' : maskLast4(v)} />{f.t === 'password' ? <CopyBtn text={String(v)} label={`Copy ${f.l.toLowerCase()}`} /> : null}</span> : <MaskCell value="" hidden="" />;
   // any link (website fields, links typed into text fields) opens in a new tab and can be copied
   if ((f.t === 'url' || typeof v === 'string') && v && isUrl(String(v))) return <LinkOut url={String(v).trim()} />;
   return <>{v ?? ''}</>;

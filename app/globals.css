@@ -451,3 +451,4 @@ nav .nsub{font-size:11px;letter-spacing:.04em;color:var(--mu);margin:10px 8px 2p
 .ask-mic{font-size:18px;padding:4px 10px}.ask-mic.on{border-color:var(--rd);color:var(--rd);animation:askpulse 1s infinite}@keyframes askpulse{50%{opacity:.5}}
 /* vendors: logos sit on white (most are made for a white background) */
 .cgrid[data-k="ven"] .ccard img.cph{background:#fff;border:1px solid var(--bd)}
+.mask-cp{display:inline-flex;align-items:center;gap:6px}
