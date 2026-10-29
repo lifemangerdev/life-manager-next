@@ -375,7 +375,7 @@ export function Expenses() {
         { l: 'Group split', ic: '👥', after: 'share', cell: (r) => {
           if (r.share !== 'Group') return null;
           const owed = groupOwed(r), n = [].concat(r.with || []).length + 1;
-          return <span>My share <b>{money(myShare(r))}</b>{r.split !== 'My share is a set amount' ? <span className="mu"> (÷{n})</span> : null}{owed ? <span style={{ color: owed > 0 ? 'var(--ac)' : 'var(--rd)' }}> · {owed > 0 ? `they owe me ${money(owed)}` : `I owe ${money(-owed)}`}</span> : null}</span>;
+          return <span>My share <b>{money(myShare(r))}</b>{r.split === 'I pay all' ? <span className="mu"> (I pay all)</span> : r.split !== 'My share is a set amount' ? <span className="mu"> (÷{n})</span> : null}{owed ? <span style={{ color: owed > 0 ? 'var(--ac)' : 'var(--rd)' }}> · {owed > 0 ? `they owe me ${money(owed)}` : `I owe ${money(-owed)}`}</span> : null}</span>;
         } },
       ]}
       defaults={{ qty: '1', ...(biz && biz !== '*' ? { biz: String(biz), share: 'Work' } : {}) }}

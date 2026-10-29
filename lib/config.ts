@@ -87,10 +87,10 @@ export const tabBiz = (list: (k: string) => any[]) => list('biz').filter((b: any
 // personal (blank) or one of your businesses (Work › Business), for keeping a business's expenses and contacts apart
 export const BIZ_F = f('biz', 'For business', '🏢', 'ref', { ref: 'biz', rl: (r) => r.name, none: '— Personal', opt: true, noCol: true });
 
-/** My part of a group expense (equal split: total ÷ (people + me); else the set amount); the whole amount when personal. */
+/** My part of a group expense (equal split: total ÷ (people + me); a set amount; or all of it when I pay all); the whole amount when personal. */
 export const myShare = (e: any) => {
   const amt = +e.amt || 0;
-  if (e.share !== 'Group') return amt;
+  if (e.share !== 'Group' || e.split === 'I pay all') return amt;
   if (e.split === 'My share is a set amount' && e.mine !== '' && e.mine != null) return Math.min(amt, +e.mine || 0);
   return Math.round((amt / ([].concat(e.with || []).length + 1)) * 100) / 100;
 };
@@ -260,7 +260,7 @@ export const C: Record<string, Collection> = {
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
       f('with', 'Split with', '🧑‍🤝‍🧑', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts or type a name', showWhen: ['share', ['Group']] }),
-      f('split', 'How to split', '➗', 'select', { o: ['Equally', 'My share is a set amount'], showWhen: ['share', ['Group']], noCol: true }),
+      f('split', 'How to split', '➗', 'select', { o: ['Equally', 'My share is a set amount', 'I pay all'], showWhen: ['share', ['Group']], noCol: true }),
       f('mine', 'My share', '💵', 'number', { m: true, opt: true, showWhen: ['split', ['My share is a set amount']], noCol: true }),
       f('payer', 'Who paid?', '💳', 'select', { o: ['I paid', 'Someone else paid'], showWhen: ['share', ['Group']], noCol: true }),
       f('nw', 'Need or want?', '⚖️', 'select', { o: ['Need', 'Want'], none: '—' }),
