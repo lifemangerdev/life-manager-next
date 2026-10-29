@@ -508,9 +508,17 @@ function BusinessSettings() {
 }
 
 function RelationshipSettings() {
-  const { list, add } = useStore();
+  const { list, add, del } = useStore();
   useEffect(() => {
-    if (!list(REL_CATS_KEY).length) DEFAULT_REL_CATS.forEach(([name, icon, subs], i) => add(REL_CATS_KEY, { id: Date.now() + i, name, icon, subs, created: new Date().toISOString() }));
+    const rows = list(REL_CATS_KEY);
+    const seen = new Set<string>();
+    rows.forEach((row: any) => {
+      const name = String(row.name || '').trim().toLowerCase();
+      if (!name) return;
+      if (seen.has(name)) del(REL_CATS_KEY, row.id);
+      else seen.add(name);
+    });
+    if (!rows.length) DEFAULT_REL_CATS.forEach(([name, icon, subs], i) => add(REL_CATS_KEY, { id: Date.now() + i, name, icon, subs, created: new Date().toISOString() }));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Card title="🤝 Relationships">

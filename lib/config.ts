@@ -85,7 +85,16 @@ export const DEFAULT_REL_CATS: [string, string, string[]][] = [
   ['Family', '👨‍👩‍👧', ['Parents', 'Parent', 'Grandparent', 'Brother', 'Sister', 'Uncle', 'Aunt', 'Mama', 'Mami', 'Chacha', 'Chachi', 'Mausi', 'Mausa']],
   ['Friends', '🤝', []], ['Co-workers', '💼', []], ['Partner', '❤️', []], ['Acquaintance', '👋', []], ['Professional', '💼', ['Customer', 'Vendor', 'Team']], ['Other', '🧑', []],
 ];
-const relCatList = (l: (k: string) => any[]) => (l(REL_CATS_KEY).length ? l(REL_CATS_KEY) : DEFAULT_REL_CATS.map(([name, icon, subs], i) => ({ id: i + 1, name, icon, subs })));
+const relCatList = (l: (k: string) => any[]) => {
+  const rows = l(REL_CATS_KEY).length ? l(REL_CATS_KEY) : DEFAULT_REL_CATS.map(([name, icon, subs], i) => ({ id: i + 1, name, icon, subs }));
+  const seen = new Set<string>();
+  return rows.filter((row: any) => {
+    const name = String(row.name || '').trim().toLowerCase();
+    if (!name || seen.has(name)) return false;
+    seen.add(name);
+    return true;
+  });
+};
 export const relCatOptions = (l: (k: string) => any[]) => catOptions(relCatList(l));
 export const relCatValues = (l: (k: string) => any[]) => relCatList(l).flatMap((c: any) => [c.name, ...(c.subs || []).map((s: string) => `${c.name} › ${s}`)]);
 export const relCatIcon = (l: (k: string) => any[], value: string) => catIcon(relCatList(l), value);
