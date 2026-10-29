@@ -423,6 +423,53 @@ export function familyFixes(cons: any[], changes: [any, any][]): Map<string, Rec
   return out;
 }
 
+/** `cons` with `fixes` applied (as patches would be). */
+const withFixes = (cons: any[], fixes: Map<string, Record<string, string[]>>) => cons.map((c: any) => (fixes.has(String(c.id)) ? { ...c, ...fixes.get(String(c.id)) } : c));
+/** Two sets of fixes as one (the later wins field by field). */
+const mergeFixes = (a: Map<string, Record<string, string[]>>, b: Map<string, Record<string, string[]>>) => {
+  const out = new Map(a);
+  b.forEach((fs, id) => out.set(id, { ...(out.get(id) || {}), ...fs }));
+  return out;
+};
+/**
+ * Brothers and sisters, as families: siblings of siblings are siblings too, and they all share the father and mother any
+ * of them has (each child listed under that parent and the parent on each child), so the 🌳 Hierarchy draws one family.
+ */
+export function siblingFixes(cons: any[]): Map<string, Record<string, string[]>> {
+  const byId = new Map(cons.map((c: any) => [String(c.id), c]));
+  const work = new Map<string, Record<string, string[]>>();
+  const cur = (id: string, f: string) => work.get(id)?.[f] ?? linkIds(byId.get(id), f);
+  const add = (id: string, f: string, v: string) => { if (!cur(id, f).includes(v)) work.set(id, { ...(work.get(id) || {}), [f]: [...cur(id, f), v] }); };
+  // groups of siblings, linked either way and through each other
+  const up = new Map<string, string>();
+  const root = (id: string): string => { while (up.has(id) && up.get(id) !== id) id = up.get(id)!; return id; };
+  cons.forEach((c: any) => linkIds(c, 'sibOf').filter((o) => byId.has(o)).forEach((o) => { const a = root(String(c.id)), b = root(o); up.set(a, a); if (a !== b) up.set(b, a); }));
+  const groups = new Map<string, string[]>();
+  [...up.keys()].forEach((id) => { const g = root(id); groups.set(g, [...(groups.get(g) || []), id]); });
+  // each child's father and mother, from either side of the link
+  const father = new Map<string, string>(), mother = new Map<string, string>();
+  cons.forEach((p: any) => {
+    linkIds(p, 'fatherOf').forEach((k) => { if (!father.has(k)) father.set(k, String(p.id)); });
+    linkIds(p, 'motherOf').forEach((k) => { if (!mother.has(k)) mother.set(k, String(p.id)); });
+  });
+  cons.forEach((c: any) => linkIds(c, 'childOf').forEach((pid) => {
+    const id = String(c.id), p = byId.get(pid);
+    if (!p || father.get(id) === pid || mother.get(id) === pid) return;
+    if (p.gender === 'Female') { if (!mother.has(id)) mother.set(id, pid); } else if (!father.has(id)) father.set(id, pid); else if (!mother.has(id)) mother.set(id, pid);
+  }));
+  [...groups.values()].filter((g) => g.length > 1).forEach((g) => {
+    g.forEach((a) => g.forEach((b) => { if (a !== b) add(a, 'sibOf', b); }));
+    const f = g.map((id) => father.get(id)).find((p) => p && !g.includes(p)), m = g.map((id) => mother.get(id)).find((p) => p && !g.includes(p));
+    g.forEach((id) => {
+      if (f && !father.has(id)) { add(f, 'fatherOf', id); add(id, 'childOf', f); }
+      if (m && !mother.has(id)) { add(m, 'motherOf', id); add(id, 'childOf', m); }
+    });
+  });
+  const out = new Map<string, Record<string, string[]>>();
+  work.forEach((fs, id) => out.set(id, Object.fromEntries(Object.entries(fs).map(([fld, v]) => [fld, v.map((x) => `con:${x}`)]))));
+  return out;
+}
+
 /**
  * The title said after a contact's name, else '': a teacher or mentor (any relation with that word in it) is "Sir" /
  * "Ma’am" by their gender; otherwise a man older than you (both birthdays known) who isn't a friend or family is "Bhaiya".
@@ -701,9 +748,15 @@ export function Contacts() {
   useEffect(() => { list('con').forEach((c: any) => nickFill(c)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // family links set on one contact are added to the other (e.g. Sunil's brother Kaushal: Kaushal lists Sunil too)
   const famPatch = (fixes: Map<string, Record<string, string[]>>) => fixes.forEach((fs, id) => { const c = list('con').find((x: any) => String(x.id) === id); if (c) patch('con', c.id, fs); });
-  const famSync = (before: any, after: any) => famPatch(familyFixes(list('con'), [[before, after]]));
-  // links set before they went both ways get their other half, once
-  useEffect(() => { famPatch(familyFixes(list('con'), list('con').filter((c: any) => FAMILY.some((f) => linkIds(c, f).length)).map((c: any) => [null, c] as [any, any]))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // …both ways, then brothers and sisters share their parents (worked out on the contacts as they'll be after the first)
+  const famAll = (changes: [any, any][]) => {
+    const cons = list('con').map((c: any) => changes.find(([, a]) => a && String(a.id) === String(c.id))?.[1] || c);
+    const both = familyFixes(cons, changes);
+    famPatch(mergeFixes(both, siblingFixes(withFixes(cons, both))));
+  };
+  const famSync = (before: any, after: any) => famAll([[before, after]]);
+  // links set before they went both ways (or before siblings shared parents) get filled in, once per visit
+  useEffect(() => { famAll(list('con').filter((c: any) => FAMILY.some((f) => linkIds(c, f).length)).map((c: any) => [null, c] as [any, any])); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // `n` keeps the ids of vendors made in one go (a bulk edit) apart
   const venLink = (c: any, n = 0) => {
     const linked = list('ven').find((v: any) => String(v.con) === String(c.id));
