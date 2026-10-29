@@ -400,6 +400,8 @@ export function Contacts() {
   // step; unticking unlinks them and keeps both
   // no nickname: the first word of the name (Ramesh Kumar → Ramesh)
   const firstWord = (n: any) => String(n || '').trim().split(/\s+/)[0] || '';
+  // a contact for a business (Personal/Work?) is also its customer
+  const custFill = (c: any) => { if (c.biz && (!c.isCust || !c.custOf)) patch('con', c.id, { isCust: true, custOf: c.custOf || c.biz }); };
   const nickFill = (c: any) => { if (!String(c.nick || '').trim() && firstWord(c.name)) patch('con', c.id, { nick: firstWord(c.name) }); };
   // contacts saved before this get theirs once
   useEffect(() => { list('con').forEach((c: any) => nickFill(c)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -506,9 +508,17 @@ export function Contacts() {
         defaults={biz && biz !== '*' ? { biz } : undefined}
         editable
         confirmDelete="contact"
-        onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); }}
-        onEdited={(_, c) => { photoToGallery(c); venLink(c); nickFill(c); }}
-        onChange={(form, name) => { suggestGender(form, name); }}
+        onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); custFill(c); }}
+        onEdited={(_, c) => { photoToGallery(c); venLink(c); nickFill(c); custFill(c); }}
+        onChange={(form, name) => {
+          suggestGender(form, name);
+          // picked a business under Personal/Work? — they're its customer too
+          if (name === 'biz') {
+            const el = form.elements as any;
+            if (el.biz?.value && el.isCust && !el.isCust.checked) { el.isCust.checked = true; el.isCust.dispatchEvent(new Event('change', { bubbles: true })); }
+            if (el.biz?.value && el.custOf && !el.custOf.value) el.custOf.value = el.biz.value;
+          }
+        }}
         onOpen={(c) => setLedger(c)}
         extra={[{ l: 'Ledger', ic: '📒', cell: (c) => { const n = ledgerOf(c).length; return <button type="button" className="fclear" onClick={() => setLedger(c)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }, { l: 'Time together', ic: '⏱️', cell: (c) => { const t = timeWith(list, c.name); return t.length ? <button type="button" className="fclear" onClick={() => setLedger(c)}>⏱️ {fmtDur(totalMins(t))}</button> : null; } }]}
       />
