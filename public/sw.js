@@ -1,6 +1,6 @@
 // Offline support for the installed web app: pages load from the network when online (so updates arrive) and from
 // this cache when offline; built files (/_next/static) never change once built, so they're served from the cache.
-const CACHE = 'life-manager-v4';
+const CACHE = 'life-manager-v5';
 
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(['/', '/manifest.webmanifest', '/icon-192.png'])).then(() => self.skipWaiting()));

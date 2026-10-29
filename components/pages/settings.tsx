@@ -508,8 +508,17 @@ function BusinessSettings() {
 }
 
 export function RelationshipSettings() {
-  const { list, del } = useStore();
+  const { list, del, setKey, S } = useStore();
   useEffect(() => {
+    if (!S.prof?.relDataResetDone) {
+      list(REL_CATS_KEY).forEach((row: any) => del(REL_CATS_KEY, row.id));
+      setKey('con', list('con').map((contact: any) => {
+        const { rel: _rel, bizRel: _bizRel, ...rest } = contact;
+        return rest;
+      }));
+      setKey('prof', { ...(S.prof || {}), relDataResetDone: true });
+      return;
+    }
     const builtIns = new Set(['family', 'friends', 'co-workers', 'partner', 'acquaintance', 'professional', 'other']);
     const rows = list(REL_CATS_KEY);
     const seen = new Set<string>();
