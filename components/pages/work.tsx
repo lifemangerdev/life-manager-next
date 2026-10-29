@@ -72,6 +72,7 @@ export function Freelance() {
 export function Business() {
   const { list } = useStore();
   const r = list('biz');
+  const customersOf = (b: any) => list('con').filter((c: any) => c.isCust && String(c.custOf) === String(b.id));
   const active = r.filter((b: any) => b.status === 'Active');
   return (
     <Tabbed
@@ -86,7 +87,9 @@ export function Business() {
       main={
         <>
           <Hint>Businesses you own, run or have invested in. Leave “Closed / sold on” empty while it’s running.</Hint>
-          <Crud k="biz" empty="No businesses added yet." editable reorderable confirmDelete="business" defaults={{ status: 'Active' }} />
+          <Crud k="biz" empty="No businesses added yet." editable reorderable confirmDelete="business" defaults={{ status: 'Active' }}
+            // contacts marked "Also a customer?" of this business
+            extra={[{ l: 'Customers', ic: '🛒', cell: (b) => { const cs = customersOf(b); return cs.length ? <span title={cs.map((c: any) => c.name).join(', ')}>🛒 {cs.length} · {cs.slice(0, 3).map((c: any) => c.nick || c.name).join(', ')}{cs.length > 3 ? '…' : ''}</span> : null; } }]} />
         </>
       }
     />
