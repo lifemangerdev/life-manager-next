@@ -1,6 +1,6 @@
 'use client';
 import { ChangeEvent, FormEvent, useContext, useEffect, useRef, useState } from 'react';
-import { BIZ_CATS_KEY, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, DEFAULT_REL_CATS, Field, FONTS, LANGUAGES, REL_CATS_KEY, THEMES } from '@/lib/config';
+import { BIZ_CATS_KEY, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, REL_CATS_KEY, THEMES } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
 import { phoneEmail, supabase } from '@/lib/supabase';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
@@ -508,17 +508,17 @@ function BusinessSettings() {
 }
 
 function RelationshipSettings() {
-  const { list, add, del } = useStore();
+  const { list, del } = useStore();
   useEffect(() => {
+    const builtIns = new Set(['family', 'friends', 'co-workers', 'partner', 'acquaintance', 'professional', 'other']);
     const rows = list(REL_CATS_KEY);
     const seen = new Set<string>();
     rows.forEach((row: any) => {
       const name = String(row.name || '').trim().toLowerCase();
       if (!name) return;
-      if (seen.has(name)) del(REL_CATS_KEY, row.id);
+      if (builtIns.has(name) || seen.has(name)) del(REL_CATS_KEY, row.id);
       else seen.add(name);
     });
-    if (!rows.length) DEFAULT_REL_CATS.forEach(([name, icon, subs], i) => add(REL_CATS_KEY, { id: Date.now() + i, name, icon, subs, created: new Date().toISOString() }));
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <Card title="🤝 Relationships">

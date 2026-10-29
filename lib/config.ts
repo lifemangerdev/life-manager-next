@@ -86,7 +86,7 @@ export const DEFAULT_REL_CATS: [string, string, string[]][] = [
   ['Friends', '🤝', []], ['Co-workers', '💼', []], ['Partner', '❤️', []], ['Acquaintance', '👋', []], ['Professional', '💼', ['Customer', 'Vendor', 'Team']], ['Other', '🧑', []],
 ];
 const relCatList = (l: (k: string) => any[]) => {
-  const rows = l(REL_CATS_KEY).length ? l(REL_CATS_KEY) : DEFAULT_REL_CATS.map(([name, icon, subs], i) => ({ id: i + 1, name, icon, subs }));
+  const rows = l(REL_CATS_KEY);
   const seen = new Set<string>();
   return rows.filter((row: any) => {
     const name = String(row.name || '').trim().toLowerCase();
@@ -467,7 +467,7 @@ export const C: Record<string, Collection> = {
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
-      f('rel', 'Relation', '🤝', 'chips', { opts: (l) => relCatValues(l), oHint: 'Relationship categories', opt: false, ph: 'Add relationship, e.g. Friend or Professional › Customer', default: 'Other' }),
+      f('rel', 'Relation', '🤝', 'chips', { opts: (l) => relCatValues(l), oHint: 'Relationship categories', opt: true, ph: 'Choose relations configured in Settings' }),
       f('skills', 'Skills', '🛠️', 'links', { sec: 'Other info', last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']] }),
       f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
