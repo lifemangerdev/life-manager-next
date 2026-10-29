@@ -1134,7 +1134,18 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.t === 'date' && v) return <span style={{ whiteSpace: 'nowrap' }}>{fmtDate(v)}</span>;
   if (f.t === 'time' && v) return <span style={{ whiteSpace: 'nowrap' }}>{fmtTime(v)}</span>;
   if (f.t === 'multi') return <>{[].concat(v || []).join(', ')}</>;
-  if (f.t === 'phone') return <>{((r.cc || '') + ' ' + (v || '')).trim()}</>;
+  if (f.t === 'phone') {
+    // 📞 call and 💬 WhatsApp right from the number (WhatsApp wants the full number with country code, digits only)
+    const shown = ((r.cc || '') + ' ' + (v || '')).trim();
+    const full = `${String(r.cc || '+91').replace(/\D/g, '')}${String(v || '').replace(/\D/g, '').slice(-10)}`;
+    return v ? (
+      <span className="ph-acts">
+        <a className="ph-btn" href={`tel:+${full}`} title={`Call ${shown}`} aria-label={`Call ${shown}`} onClick={(e) => e.stopPropagation()}>📞</a>
+        <a className="ph-btn" href={`https://wa.me/${full}`} target="_blank" rel="noopener noreferrer" title={`WhatsApp ${shown}`} aria-label={`WhatsApp ${shown}`} onClick={(e) => e.stopPropagation()}>💬</a>
+        <span>{shown}</span>
+      </span>
+    ) : <></>;
+  }
   // hidden until clicked; passwords also get a copy button (copies without showing it)
   if (f.mask) return v ? <span className="mask-cp"><MaskCell value={String(v ?? '')} hidden={f.mask === 2 ? '••••••••' : maskLast4(v)} />{f.t === 'password' ? <CopyBtn text={String(v)} label={`Copy ${f.l.toLowerCase()}`} /> : null}</span> : <MaskCell value="" hidden="" />;
   // any link (website fields, links typed into text fields) opens in a new tab and can be copied
