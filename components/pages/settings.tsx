@@ -1,5 +1,5 @@
 'use client';
-import { ChangeEvent, FormEvent, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import { COUNTRY_CODES, CURRENCIES, Field, FONTS, LANGUAGES, THEMES } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
 import { phoneEmail, supabase } from '@/lib/supabase';
@@ -10,6 +10,7 @@ import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
 import { applyBackup, BAK_FREQS, BAK_KEEP, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, takeBackup } from '@/lib/backup';
 import { WeatherLocation } from '../Weather';
+import { NavCtx } from './home';
 import { previewSound, SOUNDS } from '../Reminders';
 import { APP_LANGS } from '@/lib/i18n';
 
@@ -478,6 +479,27 @@ function ChangePassword() {
   );
 }
 
+/** Settings › 🏢 Business: your businesses (Work › Business), and which get their own tab in Expenses, Budget and Contacts. */
+function BusinessSettings() {
+  const { list, patch } = useStore();
+  const nav = useContext(NavCtx);
+  const bizs = list('biz');
+  const closed = (b: any) => ['Closed', 'Sold'].includes(b.status);
+  return (
+    <Card title="🏢 Business">
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Each business gets its own tab in <b>Expenses</b>, <b>Budget</b> and <b>Contacts</b>, so its money and people stay apart from your personal ones (the main tab becomes 👤 Personal). Mark an expense, budget or contact for a business with its 🏢 For business field.</p>
+      {bizs.length ? bizs.map((b: any) => (
+        <label key={b.id} className="toggle" style={{ margin: '8px 0' }}>
+          <input type="checkbox" role="switch" checked={!b.noTab && !closed(b)} disabled={closed(b)} onChange={(e) => patch('biz', b.id, { noTab: !e.target.checked })} />
+          <span className="sw" aria-hidden="true" />
+          <span><b>{b.name}</b>{b.status ? <span className="mu"> · {b.status}</span> : null}<br /><small className="mu">{closed(b) ? 'Closed / sold, so no tab' : b.noTab ? 'No tab — its items stay hidden from Personal but only show in All' : 'Has its own tab in Expenses, Budget and Contacts'}</small></span>
+        </label>
+      )) : <p className="mu">No businesses yet.</p>}
+      <button type="button" className="fclear" onClick={() => nav('work', 'biz')}>🏢 Add or edit businesses in Work › Business</button>
+    </Card>
+  );
+}
+
 export function Settings() {
   const { S, setKey, replaceAll, logout } = useStore();
   const canInstall = useInstall().show;
@@ -510,6 +532,10 @@ export function Settings() {
   };
 
   return (
+    <Tabbed
+      label="👤 Personal"
+      more={[['🏢 Business', <BusinessSettings key="biz" />]]}
+      main={
     <>
       {note ? <Card style={{ color: 'var(--ac)' }}>{note}</Card> : null}
       {canInstall ? (
@@ -698,5 +724,7 @@ export function Settings() {
         </div>
       </Card>
     </>
+      }
+    />
   );
 }

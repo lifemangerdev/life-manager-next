@@ -2,6 +2,7 @@
 import { ReactNode, useEffect, useRef, useState } from 'react';
 import { contactsToCSV, contactsToVCard, downloadText, importContacts } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
+import { tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, Crud, Hint, isUrl } from '../Crud';
@@ -436,7 +437,7 @@ export function Contacts() {
   return (
     <Tabbed
       // next to a business's tab, the main one is your personal list
-      label={list('biz').some((b: any) => !['Closed', 'Sold'].includes(b.status)) ? '👤 Personal' : 'Contacts'}
+      label={tabBiz(list).length > 0 ? '👤 Personal' : 'Contacts'}
       analytics={
         <>
           <div className="an-bar">
@@ -467,7 +468,7 @@ export function Contacts() {
         </>
       }
       main={conList()}
-      more={list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status)).map((b: any) => [`🏢 ${b.name}`, conList(String(b.id))] as [string, ReactNode])}
+      more={tabBiz(list).map((b: any) => [`🏢 ${b.name}`, conList(String(b.id))] as [string, ReactNode])}
     />
   );
 }

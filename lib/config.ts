@@ -73,6 +73,9 @@ export const TODO_STATUS = ['Not started', 'In progress', 'Completed'];
 /** A task still to do. Tasks saved before Todo had a status only have `done`. */
 export const todoOpen = (r: any) => (r.status ? r.status !== 'Completed' : !r.done);
 
+/** Businesses that get their own tab in Expenses, Budget and Contacts: open ones (not Closed / Sold) not switched off in Settings › Business. */
+export const tabBiz = (list: (k: string) => any[]) => list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && !b.noTab);
+
 // personal (blank) or one of your businesses (Work › Business), for keeping a business's expenses and contacts apart
 export const BIZ_F = f('biz', 'For business', '🏢', 'ref', { ref: 'biz', rl: (r) => r.name, none: '— Personal', opt: true, noCol: true });
 

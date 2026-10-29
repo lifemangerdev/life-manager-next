@@ -2,7 +2,7 @@
 import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, syncTwin, topCat } from '@/lib/categories';
 import { ReactNode, useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
-import { groupOwed, MONTH_NAMES, myShare } from '@/lib/config';
+import { groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
@@ -425,10 +425,10 @@ export function Expenses() {
   return (
     <Tabbed
       // next to a business's tab, the main one is your personal list
-      label={list('biz').some((b: any) => !['Closed', 'Sold'].includes(b.status)) ? '👤 Personal' : 'Expenses'}
+      label={tabBiz(list).length > 0 ? '👤 Personal' : 'Expenses'}
       analytics={<ExpenseAnalytics />}
       main={expList()}
-      more={[...list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status)).map((b: any) => [`🏢 ${b.name}`, expList(String(b.id))] as [string, ReactNode]), ['🗂️ All', expList('*')]]}
+      more={[...tabBiz(list).map((b: any) => [`🏢 ${b.name}`, expList(String(b.id))] as [string, ReactNode]), ['🗂️ All', expList('*')]]}
     />
   );
 }
@@ -854,7 +854,7 @@ export function Budget() {
   ) : null;
   // 🛒 Buy today: today's budgets against the money in the bank (fixed and recurring deposits left out, as they can't be spent today)
   const spendable = list('bank').filter((x: any) => !/deposit/i.test(String(x.atype || ''))).reduce((a: number, x: any) => a + (+x.bal || 0), 0);
-  const activeBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status));
+  const activeBiz = tabBiz(list);
   const dueToday = buds.filter((b: any) => !b.biz && buyToday(b)).reduce((a: number, b: any) => a + amountPerDay(b), 0);
   const gap = spendable - dueToday;
   const todayMoney = (
