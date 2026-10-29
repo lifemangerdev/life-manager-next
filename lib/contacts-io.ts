@@ -220,3 +220,65 @@ export function downloadText(text: string, name: string, type: string) {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+
+/* ---------- Import with review: contacts you already have ---------- */
+
+export type ImportAction = 'merge' | 'replace' | 'both' | 'skip';
+export type ImportMatch = { incoming: any; existing: any; why: string; adds: string[]; differs: string[] };
+
+const digits10 = (v: any) => String(v || '').replace(/\D/g, '').slice(-10);
+const low = (v: any) => String(v || '').trim().toLowerCase();
+// the details an import can bring (the app's own fields — relation, dates met, business… — are never touched)
+const IMPORTED = ['name', 'nick', 'phone', 'cc', 'email', 'bday', 'anniv', 'gender', 'desig', 'li', 'ig', 'x', 'notes'];
+const empty = (v: any) => v == null || String(v).trim() === '';
+
+/**
+ * Reads an import and sorts it: new contacts, ones you already have with nothing new (skipped), and matches — same
+ * phone, email or name — that bring new or different details, for you to decide (merge, replace, keep both or skip).
+ */
+export function analyzeImport(text: string, existing: any[]) {
+  const drafts = /BEGIN:VCARD/i.test(text) ? fromVCard(text) : fromCSV(text);
+  const base = Date.now();
+  const fresh: any[] = [], matches: ImportMatch[] = [];
+  let same = 0, skipped = 0;
+  const seen = new Set<string>();
+  drafts.forEach((d, i) => {
+    if (!d.name.trim()) { skipped++; return; }
+    const r = toRow(d, base + i);
+    if (seen.has(key(r))) { same++; return; } // twice in the same file
+    seen.add(key(r));
+    const byPhone = digits10(r.phone) && existing.find((c) => digits10(c.phone) === digits10(r.phone));
+    const byMail = !byPhone && low(r.email) && existing.find((c) => low(c.email) === low(r.email));
+    const byName = !byPhone && !byMail && existing.find((c) => low(c.name) === low(r.name));
+    const hit = byPhone || byMail || byName;
+    if (!hit) { fresh.push(r); return; }
+    // the country code only counts along with its phone number
+    const adds = IMPORTED.filter((k) => k !== 'cc' && !empty(r[k]) && empty(hit[k]));
+    const differs = IMPORTED.filter((k) => k !== 'cc' && !empty(r[k]) && !empty(hit[k]) && low(r[k]) !== low(hit[k]) && !(k === 'phone' && digits10(r[k]) === digits10(hit[k])));
+    if (!adds.length && !differs.length) { same++; return; }
+    matches.push({ incoming: r, existing: hit, why: byPhone ? 'same phone' : byMail ? 'same email' : 'same name', adds, differs });
+  });
+  return { fresh, matches, same, skipped };
+}
+
+/** The contacts list after an import: new ones added, and each match handled as chosen. */
+export function applyImport(existing: any[], fresh: any[], matches: ImportMatch[], choice: (m: ImportMatch) => ImportAction) {
+  const out = existing.map((c) => ({ ...c }));
+  const now = new Date().toISOString();
+  matches.forEach((m) => {
+    const a = choice(m);
+    if (a === 'skip') return;
+    if (a === 'both') { fresh = [...fresh, m.incoming]; return; }
+    const c = out.find((x) => x.id === m.existing.id);
+    if (!c) return;
+    IMPORTED.forEach((k) => {
+      const v = m.incoming[k];
+      if (empty(v) || k === 'cc') return;
+      if (k === 'phone' && (a === 'replace' || empty(c.phone)) && !empty(m.incoming.cc)) c.cc = m.incoming.cc;
+      if (k === 'notes') { if (!low(c.notes).includes(low(v))) c.notes = [c.notes, v].filter((x) => !empty(x)).join('\n'); return; }
+      if (a === 'replace' || empty(c[k])) c[k] = v;
+    });
+    c.edited = now;
+  });
+  return [...out, ...fresh];
+}

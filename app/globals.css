@@ -452,3 +452,4 @@ nav .nsub{font-size:11px;letter-spacing:.04em;color:var(--mu);margin:10px 8px 2p
 /* vendors: logos sit on white (most are made for a white background) */
 .cgrid[data-k="ven"] .ccard img.cph{background:#fff;border:1px solid var(--bd)}
 .mask-cp{display:inline-flex;align-items:center;gap:6px}
+.imp-list{max-height:46vh;overflow:auto;border:1px solid var(--bd);border-radius:10px}.imp-row{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 10px;border-bottom:1px solid var(--bd)}.imp-row:last-child{border-bottom:0}

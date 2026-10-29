@@ -1,6 +1,6 @@
 'use client';
 import { ReactNode, useEffect, useRef, useState } from 'react';
-import { contactsToCSV, contactsToVCard, downloadText, importContacts } from '@/lib/contacts-io';
+import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
 import { tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
@@ -262,6 +262,9 @@ export function NotMet() {
 const photoToGallery = (c: any) => photoToAlbum(c.photo, 'Contacts', c.name, [c.name], { con: c.id });
 
 /** Import a Google Contacts export (CSV or vCard) and export the saved contacts in the same formats. */
+const ACTION_LABEL: Record<ImportAction, string> = { merge: '🔀 Merge (fill in what’s missing)', replace: '♻️ Replace with imported', both: '➕ Keep both', skip: '⏭️ Skip' };
+const FIELD_LABEL: Record<string, string> = { name: 'name', nick: 'nickname', phone: 'phone', cc: 'country code', email: 'email', bday: 'birthday', anniv: 'anniversary', gender: 'gender', desig: 'job title', li: 'LinkedIn', ig: 'Instagram', x: 'X', notes: 'notes' };
+
 function ContactsIO() {
   const { list, setKey } = useStore();
   const file = useRef<HTMLInputElement>(null);
@@ -269,16 +272,26 @@ function ContactsIO() {
   const cs = list('con');
   // a small button; the import / export options open in a pop-up
   const [open, setOpen] = useState(false);
+  // contacts you already have (same phone, email or name) with new or different details wait here for a decision
+  const [review, setReview] = useState<null | { fresh: any[]; matches: ImportMatch[]; same: number; skipped: number; pick: Record<number, ImportAction> }>(null);
+  const finish = (r: NonNullable<typeof review>) => {
+    const merged = r.matches.filter((m, i) => (r.pick[i] || 'merge') === 'merge').length;
+    const replaced = r.matches.filter((m, i) => r.pick[i] === 'replace').length;
+    const both = r.matches.filter((m, i) => r.pick[i] === 'both').length;
+    const skippedM = r.matches.filter((m, i) => r.pick[i] === 'skip').length;
+    setKey('con', applyImport(list('con'), r.fresh, r.matches, (m) => r.pick[r.matches.indexOf(m)] || 'merge'));
+    setNote([
+      `Added ${r.fresh.length + both} new contact${r.fresh.length + both === 1 ? '' : 's'}`,
+      merged ? `merged ${merged}` : '', replaced ? `replaced ${replaced}` : '', skippedM ? `skipped ${skippedM} you chose to skip` : '',
+      r.same ? `${r.same} already saved with nothing new` : '', r.skipped ? `${r.skipped} without a name` : '',
+    ].filter(Boolean).join(' · ') + '.');
+    setReview(null);
+  };
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     try {
-      const { rows, dupes, skipped } = importContacts(await f.text(), cs);
-      if (rows.length) setKey('con', [...list('con'), ...rows]);
-      setNote(
-        `Imported ${rows.length} contact${rows.length === 1 ? '' : 's'}` +
-        (dupes ? ` · ${dupes} already saved, skipped` : '') + (skipped ? ` · ${skipped} without a name, skipped` : '') +
-        (rows.length ? '. Set their relation by editing each one.' : '.')
-      );
+      const r = { ...analyzeImport(await f.text(), cs), pick: {} as Record<number, ImportAction> };
+      if (r.matches.length) setReview(r); else finish(r);
     } catch {
       setNote('Could not read that file. Export from Google Contacts as Google CSV or vCard and try again.');
     }
@@ -299,6 +312,34 @@ function ContactsIO() {
         <button type="button" className="fclear" disabled={!cs.length} onClick={() => downloadText(contactsToVCard(cs), `contacts-${today()}.vcf`, 'text/vcard')}>📤 Export vCard</button>
       </div>
       {note ? <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>{note}</p> : null}
+      {review ? (
+        <div className="imp-rev">
+          <p style={{ margin: '12px 0 6px' }}><b>{review.matches.length} contact{review.matches.length === 1 ? '' : 's'} you already have</b> came with new or different details — choose what to do with each. {review.fresh.length ? `${review.fresh.length} new contact${review.fresh.length === 1 ? '' : 's'} will be added.` : ''}</p>
+          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 8, fontSize: 13 }}>
+            Set all to: {(['merge', 'replace', 'both', 'skip'] as ImportAction[]).map((a) => <button key={a} type="button" className="fclear" onClick={() => setReview({ ...review, pick: Object.fromEntries(review.matches.map((_, i) => [i, a])) })}>{ACTION_LABEL[a]}</button>)}
+          </div>
+          <div className="imp-list">
+            {review.matches.map((m, i) => (
+              <div key={i} className="imp-row">
+                <div>
+                  <b>📥 {m.incoming.name}</b> ↔ <b>👤 {m.existing.name}</b> <span className="tag">{m.why}</span>
+                  <div className="mu" style={{ fontSize: 12 }}>
+                    {m.adds.length ? <>New: {m.adds.map((k) => FIELD_LABEL[k] || k).join(', ')}. </> : null}
+                    {m.differs.length ? <>Different: {m.differs.map((k) => `${FIELD_LABEL[k] || k} (${String(m.existing[k])} → ${String(m.incoming[k])})`).join(', ')}.</> : null}
+                  </div>
+                </div>
+                <select value={review.pick[i] || 'merge'} onChange={(e) => setReview({ ...review, pick: { ...review.pick, [i]: e.target.value as ImportAction } })} style={{ width: 'auto' }}>
+                  {(['merge', 'replace', 'both', 'skip'] as ImportAction[]).map((a) => <option key={a} value={a}>{ACTION_LABEL[a]}</option>)}
+                </select>
+              </div>
+            ))}
+          </div>
+          <div className="modal-act">
+            <button type="button" className="fclear" onClick={() => { setReview(null); setNote('Import cancelled — nothing was changed.'); }}>Cancel</button>
+            <button type="button" className="btn" onClick={() => finish(review)}>Import</button>
+          </div>
+        </div>
+      ) : null}
     </Popup>
     ) : null}
     </>
