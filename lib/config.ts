@@ -443,7 +443,7 @@ export const C: Record<string, Collection> = {
       f('li', 'LinkedIn', '💼', 'text', { sec: '🌐 Social media', opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.linkedin.com/in/{v}', from: /linkedin\.com\/in\/([^/?#]+)/i } }),
       f('ig', 'Instagram', '📸', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.instagram.com/{v}', from: /instagram\.com\/([^/?#]+)/i } }),
       f('x', 'X', '𝕏', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://x.com/{v}', from: /(?:x|twitter)\.com\/([^/?#]+)/i } }),
-      f('bcountry', 'Born in (country)', '🌍', 'combo', { opt: true, o: COUNTRIES, ph: 'Search countries' }),
+      f('bplace', 'Born in', '📍', 'text', { opt: true, maps: true, noCol: true, ph: 'Search the town or city — fills in the country, state and city' }), f('bcountry', 'Born in (country)', '🌍', 'combo', { opt: true, o: COUNTRIES, ph: 'Search countries' }),
       f('bstate', 'Born in (state)', '🗺️', 'combo', { opt: true, o: INDIAN_STATES, ph: 'Search or type a state' }),
       f('bcity', 'Born in (city)', '🏙️', 'combo', { opt: true, oBy: ['bstate', INDIAN_CITIES], ph: 'Type a city' }),
       f('bday', 'Birthday', '🎂', 'date', { blank: true }),

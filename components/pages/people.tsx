@@ -5,7 +5,7 @@ import { photoToAlbum, useStore } from '@/lib/store';
 import { tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
-import { AttImg, Crud, Hint, isUrl } from '../Crud';
+import { AttImg, Crud, Hint, isUrl, setFieldValue } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { fmtDur, timeWith, TimeSpent, totalMins } from './timer';
 import { activeHabits } from './planner';
@@ -350,6 +350,7 @@ function ContactsIO() {
  * Contact form: the name and photo suggest a gender while the Gender box is empty (or still holds an earlier suggestion).
  * The suggestion says what it's based on and "please check"; a gender picked by hand is never replaced.
  */
+let bornTimer: ReturnType<typeof setTimeout> | undefined;
 const genderTimers = new WeakMap<HTMLFormElement, ReturnType<typeof setTimeout>>();
 const genderRuns = new WeakMap<HTMLFormElement, number>();
 function suggestGender(form: HTMLFormElement, name: string) {
@@ -400,6 +401,13 @@ export function Contacts() {
   // step; unticking unlinks them and keeps both
   // no nickname: the first word of the name (Ramesh Kumar → Ramesh)
   const firstWord = (n: any) => String(n || '').trim().split(/\s+/)[0] || '';
+  // saved with a Born in place but no country / state / city: worked out from the place
+  const bornFill = async (c: any, before?: any) => {
+    if (!c.bplace || (c.bcountry && c.bstate && c.bcity) || (before && before.bplace === c.bplace && c.bcountry)) return;
+    const { regionOfPlace } = await import('@/lib/geo');
+    const g = await regionOfPlace(c.bplace);
+    if (g) patch('con', c.id, { ...(c.bcountry ? {} : { bcountry: g.country }), ...(c.bstate ? {} : { bstate: g.state }), ...(c.bcity ? {} : { bcity: g.city }) });
+  };
   // a contact for a business (Personal/Work?) is also its customer
   const custFill = (c: any) => { if (c.biz && (!c.isCust || !c.custOf)) patch('con', c.id, { isCust: true, custOf: c.custOf || c.biz }); };
   const nickFill = (c: any) => { if (!String(c.nick || '').trim() && firstWord(c.name)) patch('con', c.id, { nick: firstWord(c.name) }); };
@@ -508,10 +516,23 @@ export function Contacts() {
         defaults={biz && biz !== '*' ? { biz } : undefined}
         editable
         confirmDelete="contact"
-        onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); custFill(c); }}
-        onEdited={(_, c) => { photoToGallery(c); venLink(c); nickFill(c); custFill(c); }}
+        onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); custFill(c); bornFill(c); }}
+        onEdited={(b, c) => { photoToGallery(c); venLink(c); nickFill(c); custFill(c); bornFill(c, b); }}
         onChange={(form, name) => {
           suggestGender(form, name);
+          // 📍 Born in: the place found fills in the country, state and city below (still editable)
+          if (name === 'bplace') {
+            const el = form.elements as any, v = String(el.bplace?.value || '');
+            // looked up once typing pauses (or a suggestion is picked), not on every key
+            clearTimeout(bornTimer);
+            if (v.trim().length < 3) return;
+            bornTimer = setTimeout(() => import('@/lib/geo').then(({ regionOfPlace }) => regionOfPlace(v)).then((g) => {
+              if (!g || String(el.bplace?.value || '') !== v) return; // typed on since
+              if (g.country && el.bcountry) setFieldValue(el.bcountry, g.country);
+              if (g.state && el.bstate) setFieldValue(el.bstate, g.state);
+              if (g.city && el.bcity) setTimeout(() => setFieldValue(el.bcity, g.city), 50); // after the state's city list updates
+            }).catch(() => {}), 700);
+          }
           // picked a business under Personal/Work? — they're its customer too
           if (name === 'biz') {
             const el = form.elements as any;
