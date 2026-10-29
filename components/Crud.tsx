@@ -1907,6 +1907,7 @@ export function Crud({
           );
         })()))}
         <div className="modal-act" style={{ flexBasis: '100%' }}>
+          {ed ? <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff', marginRight: 'auto' }} onClick={() => setPendingDel(ed)}>Delete</button> : null}
           <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={requestClose}>{t('Cancel')}</button>
           <button className="btn">{t(ed ? 'Save changes' : 'Add')}</button>
         </div>
