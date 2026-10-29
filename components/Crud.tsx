@@ -1091,7 +1091,10 @@ const fmtMinsShort = (m: number) => (m < 60 ? `${Math.round(m)}m` : `${Math.floo
 function ChecklistInput({ name, initial }: { name: string; initial: any }) {
   const blank = (s?: boolean): CheckItem => (s ? { t: '', s: 1 } : { t: '' });
   const [items, setItems] = useState<CheckItem[]>(() => { const x = checkItems(initial); return x.length ? x : [blank()]; });
-  const boxes = useRef<(HTMLInputElement | null)[]>([]);
+  const boxes = useRef<(HTMLTextAreaElement | null)[]>([]);
+  // an item's box grows to fit its text, so a long item wraps instead of scrolling out of sight
+  const fit = (el: HTMLTextAreaElement | null) => { if (el) { el.style.height = 'auto'; el.style.height = `${el.scrollHeight}px`; } };
+  useEffect(() => { boxes.current.forEach(fit); });
   const [focus, setFocus] = useState<number | null>(null);
   useEffect(() => { if (focus !== null) { boxes.current[focus]?.focus(); setFocus(null); } }, [focus, items]);
   const set = (i: number, ch: Partial<CheckItem>) => setItems(items.map((x, j) => { if (j !== i) return x; const y = { ...x, ...ch }; if (!y.s) delete y.s; return y; }));
@@ -1154,10 +1157,12 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
             onDragStart={(e) => { setDragI(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(i)); }}
             onDragEnd={() => { setDragI(null); setOverI(null); }}>⠿</span>
           <input type="checkbox" checked={!!x.d} onChange={(e) => setItems(tick(items, i, e.target.checked))} aria-label={`Done: ${x.t || 'item'}`} />
-          <input
+          <textarea
+            className="chk-txt"
+            rows={1}
             ref={(el) => { boxes.current[i] = el; }}
             value={x.t}
-            onChange={(e) => set(i, { t: e.target.value })}
+            onChange={(e) => { set(i, { t: e.target.value.replace(/\n/g, ' ') }); fit(e.target); }}
             placeholder={x.s ? 'Sub-item' : i ? 'Item' : 'First item'}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;

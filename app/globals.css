@@ -497,3 +497,9 @@ form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;bor
 .spick{display:block;position:relative;min-width:0}.spick input{width:100%}
 .spick.chk-deleg{display:inline-block;width:150px;max-width:150px;padding:0;border:0;background:none}.spick.chk-deleg input{font-size:12px;padding:4px 6px}
 .spick.chk-deleg.set input{border-color:var(--ac);background:var(--acs)}.spick.chk-deleg .sug-list{min-width:220px}
+/* long text wraps instead of being cut off: checklist items (Sub ☑️) while editing and when shown, and names in a
+   table's name column (sub-tasks, sub-habits…), frozen or not */
+.chk-row{align-items:flex-start}.chk-row>.draghd,.chk-row>input[type=checkbox]{margin-top:9px}
+.chk-row textarea.chk-txt{flex:1;min-width:0;resize:none;overflow:hidden;min-height:0;line-height:1.4;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere}
+.chk-view label{flex:1 1 auto}.chk-view label span{overflow-wrap:anywhere;white-space:normal}
+.tw td.tname,.tw td.tname .tname-in{white-space:normal;overflow-wrap:anywhere}.tname-in{flex-wrap:wrap}
