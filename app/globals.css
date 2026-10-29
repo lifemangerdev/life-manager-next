@@ -460,3 +460,9 @@ form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;bor
 .avatar{display:inline-flex !important;align-items:center;justify-content:center;color:#fff;font-weight:700;letter-spacing:.02em;border:0}.avatar.logo-ic{border-radius:50%;font-size:12px}.avatar.line-pic{border-radius:50%;font-size:13px}.ccard .avatar.cph{font-size:42px;border-radius:8px}
 /* ✏️ beside the name in a table row, shown on hover (always on touch screens) */
 .name-edit{opacity:0;transition:opacity .12s;font-size:13px;padding:0 2px;margin-left:2px}tr:hover .name-edit,.name-edit:focus{opacity:1}@media(hover:none){.name-edit{opacity:1}}
+/* ⬚ photo cropper (components/Cropper.tsx) */
+.crop-modal{max-width:640px}.crop-tools{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:8px}.crop-tools .fclear{font-size:12px;padding:4px 10px}.crop-tools .fclear.on{background:var(--acs);border-color:var(--ac);font-weight:600}
+.crop-stage{display:flex;justify-content:center;background:var(--bg);border:1px solid var(--bd);border-radius:8px;padding:8px}
+.crop-wrap{position:relative;display:inline-block;overflow:hidden;touch-action:none;user-select:none;line-height:0}.crop-wrap img{display:block;max-width:100%;max-height:60vh;pointer-events:none}
+.crop-box{position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.5);outline:2px solid #fff;cursor:move;touch-action:none}
+.crop-h{position:absolute;width:18px;height:18px;background:#fff;border:2px solid var(--ac);border-radius:50%;touch-action:none}.crop-h.nw{left:-9px;top:-9px;cursor:nwse-resize}.crop-h.ne{right:-9px;top:-9px;cursor:nesw-resize}.crop-h.sw{left:-9px;bottom:-9px;cursor:nesw-resize}.crop-h.se{right:-9px;bottom:-9px;cursor:nwse-resize}

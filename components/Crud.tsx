@@ -5,6 +5,7 @@ import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays 
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { isMapsLink, parseMapsLink } from '@/lib/geo';
 import { nameKey, uniqByName } from '@/lib/categories';
+import { Cropper } from './Cropper';
 import { appLang, t } from '@/lib/i18n';
 import { Sheet, toCSV, toExcel, toGoogleSheets } from '@/lib/export';
 import { CopyBtn, Empty, LinkOut, MaskCell, SelAll, SelBar, useSelection, YNToggle } from './ui';
@@ -569,6 +570,30 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
     }
   };
   const busy = !!bg && !bg.startsWith('✓') && !bg.startsWith('Couldn');
+  // ⬚ crop the photo picked (or the current one) before saving; the crop replaces the picked file
+  const [crop, setCrop] = useState<{ src: string; name: string } | null>(null);
+  const startCrop = async () => {
+    const picked = fileBox.current?.files?.[0];
+    const link = urlBox.current?.value.trim();
+    const src = picked ? URL.createObjectURL(picked)
+      : link && isUrl(link) ? link
+      : current?.url ? current.url
+      : current ? (await attDB.get(current.id).catch(() => null))?.data : '';
+    if (src) setCrop({ src, name: picked?.name || current?.name || 'photo.jpg' });
+  };
+  const endCrop = (file?: File) => {
+    if (crop?.src.startsWith('blob:')) URL.revokeObjectURL(crop.src);
+    setCrop(null);
+    const box = fileBox.current;
+    if (!file || !box) return;
+    const dt = new DataTransfer();
+    dt.items.add(file);
+    box.files = dt.files;
+    if (urlBox.current) urlBox.current.value = '';
+    setRm(false);
+    setPrev(URL.createObjectURL(file));
+    setBg('✓ Cropped. Save to keep it.');
+  };
   return (
     <>
       <input
@@ -603,10 +628,12 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
       ) : null}
       {f.img && !rm && (prev || current) ? (
         <span className="bgrm">
+          <button type="button" className="fclear" disabled={busy} onClick={startCrop} title="Crop or rotate the photo before saving">⬚ Crop</button>
           <button type="button" className="fclear" disabled={busy} onClick={cutOut} title="Cut out the subject, on this device (the first time downloads a ~40 MB AI model)">✂️ {busy ? 'Working…' : 'Remove background'}</button>
           {bg ? <small className="mu" role="status">{bg}</small> : null}
         </span>
       ) : null}
+      {crop ? <Cropper src={crop.src} name={crop.name} onDone={endCrop} onClose={() => endCrop()} /> : null}
       {current ? (
         <span className="ms" style={{ padding: 0, fontSize: 12 }}>
           <span className="mu" title={current.name} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120 }}>Now: {current.name}</span>
