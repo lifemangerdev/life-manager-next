@@ -394,6 +394,35 @@ async function suggestGenderNow(form: HTMLFormElement, sel: HTMLSelectElement) {
   genderNote(sel, `🤖 Guessed ${r.why} — please check`);
 }
 
+/* 👪 Family links go both ways: Brother / sister of and Married to are mutual, and Father of / Mother of ↔ Son / daughter
+ * of (a parent is the father, or the mother when she's female). Links are stored as "con:<id>". */
+const FAMILY = ['sibOf', 'spouse', 'fatherOf', 'motherOf', 'childOf'] as const;
+const linkIds = (c: any, f: string) => [].concat(c?.[f] || []).map((v: any) => String(v).replace(/^con:/, '')).filter(Boolean);
+/**
+ * What the other contacts need so each link in `changes` ([before, after] of a contact; before null = all its links are
+ * new) is there both ways, and a removed one is gone both ways: contact id → the fields to patch.
+ */
+export function familyFixes(cons: any[], changes: [any, any][]): Map<string, Record<string, string[]>> {
+  const byId = new Map(cons.map((c: any) => [String(c.id), c]));
+  changes.forEach(([, a]) => a && byId.set(String(a.id), a));
+  const work = new Map<string, Record<string, string[]>>();
+  const cur = (id: string, f: string) => work.get(id)?.[f] ?? linkIds(byId.get(id), f);
+  const put = (id: string, f: string, v: string[]) => work.set(id, { ...(work.get(id) || {}), [f]: v });
+  const rev = (f: string, target: string) => (f === 'sibOf' || f === 'spouse' ? [f] : f === 'childOf' ? [byId.get(target)?.gender === 'Female' ? 'motherOf' : 'fatherOf'] : ['childOf']);
+  changes.forEach(([b, a]) => {
+    const me = String((a || b).id);
+    FAMILY.forEach((f) => {
+      const now = a ? linkIds(a, f) : [], was = b ? linkIds(b, f) : [];
+      now.filter((id) => !was.includes(id) && id !== me && byId.has(id)).forEach((id) => rev(f, id).forEach((rf) => { if (!cur(id, rf).includes(me)) put(id, rf, [...cur(id, rf), me]); }));
+      // a removed child link leaves either parent field of theirs
+      was.filter((id) => !now.includes(id) && byId.has(id)).forEach((id) => (f === 'childOf' ? ['fatherOf', 'motherOf'] : rev(f, id)).forEach((rf) => { if (cur(id, rf).includes(me)) put(id, rf, cur(id, rf).filter((x) => x !== me)); }));
+    });
+  });
+  const out = new Map<string, Record<string, string[]>>();
+  work.forEach((fs, id) => out.set(id, Object.fromEntries(Object.entries(fs).map(([f, v]) => [f, v.map((x) => `con:${x}`)]))));
+  return out;
+}
+
 /**
  * The title said after a contact's name, else '': a teacher or mentor (any relation with that word in it) is "Sir" /
  * "Ma’am" by their gender; otherwise a man older than you (both birthdays known) who isn't a friend or family is "Bhaiya".
@@ -670,6 +699,11 @@ export function Contacts() {
   };
   // contacts saved before this get theirs once
   useEffect(() => { list('con').forEach((c: any) => nickFill(c)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // family links set on one contact are added to the other (e.g. Sunil's brother Kaushal: Kaushal lists Sunil too)
+  const famPatch = (fixes: Map<string, Record<string, string[]>>) => fixes.forEach((fs, id) => { const c = list('con').find((x: any) => String(x.id) === id); if (c) patch('con', c.id, fs); });
+  const famSync = (before: any, after: any) => famPatch(familyFixes(list('con'), [[before, after]]));
+  // links set before they went both ways get their other half, once
+  useEffect(() => { famPatch(familyFixes(list('con'), list('con').filter((c: any) => FAMILY.some((f) => linkIds(c, f).length)).map((c: any) => [null, c] as [any, any]))); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // `n` keeps the ids of vendors made in one go (a bulk edit) apart
   const venLink = (c: any, n = 0) => {
     const linked = list('ven').find((v: any) => String(v.con) === String(c.id));
@@ -805,8 +839,8 @@ export function Contacts() {
         defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }) }}
         editable
         confirmDelete="contact"
-        onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); bornFill(c); }}
-        onEdited={(b, c) => { photoToGallery(c); venLink(c); nickFill(c); bornFill(c, b); }}
+        onAdded={(c) => { famSync(null, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c); }}
+        onEdited={(b, c) => { famSync(b, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c, b); }}
         onChange={(form, name) => {
           suggestGender(form, name);
           // 📍 Born in: the place found fills in the country, state and city below (still editable)
