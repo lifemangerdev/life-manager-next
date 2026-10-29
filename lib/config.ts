@@ -255,7 +255,7 @@ export const C: Record<string, Collection> = {
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
       f('con', 'Paid to / for', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one' }),
       f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: 'No place' }),
-      f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—' }),
+      f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', filter: true }),
       f('att', 'Attachment', '📎', 'file', { opt: true }),
     ],
     sort: 'date',
