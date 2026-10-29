@@ -408,14 +408,12 @@ export function Contacts() {
     const g = await regionOfPlace(c.bplace);
     if (g) patch('con', c.id, { ...(c.bcountry ? {} : { bcountry: g.country }), ...(c.bstate ? {} : { bstate: g.state }), ...(c.bcity ? {} : { bcity: g.city }) });
   };
-  // a contact for a business (Personal/Work?) is also its customer
-  const custFill = (c: any) => { if (c.biz && (!c.isCust || !c.custOf)) patch('con', c.id, { isCust: true, custOf: c.custOf || c.biz }); };
   const nickFill = (c: any) => { if (!String(c.nick || '').trim() && firstWord(c.name)) patch('con', c.id, { nick: firstWord(c.name) }); };
   // contacts saved before this get theirs once
   useEffect(() => { list('con').forEach((c: any) => nickFill(c)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const venLink = (c: any) => {
     const linked = list('ven').find((v: any) => String(v.con) === String(c.id));
-    if (!c.isVen) { if (linked) patch('ven', linked.id, { con: null }); return; }
+    if (c.bizRel !== 'Vendor' && !c.isVen) { if (linked) patch('ven', linked.id, { con: null }); return; }
     const phone = c.phone ? `${c.cc && !String(c.phone).startsWith('+') ? c.cc + ' ' : ''}${c.phone}` : '';
     const v = linked || list('ven').find((x: any) => String(x.name || '').trim().toLowerCase() === String(c.name || '').trim().toLowerCase());
     if (v) patch('ven', v.id, { name: c.name, ...(phone ? { phone } : {}), con: c.id, edited: new Date().toISOString() });
@@ -518,8 +516,8 @@ export function Contacts() {
         defaults={biz && biz !== '*' ? { biz } : undefined}
         editable
         confirmDelete="contact"
-        onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); custFill(c); bornFill(c); }}
-        onEdited={(b, c) => { photoToGallery(c); venLink(c); nickFill(c); custFill(c); bornFill(c, b); }}
+        onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); bornFill(c); }}
+        onEdited={(b, c) => { photoToGallery(c); venLink(c); nickFill(c); bornFill(c, b); }}
         onChange={(form, name) => {
           suggestGender(form, name);
           // 📍 Born in: the place found fills in the country, state and city below (still editable)
@@ -534,12 +532,6 @@ export function Contacts() {
               if (g.state && el.bstate) setFieldValue(el.bstate, g.state);
               if (g.city && el.bcity) setTimeout(() => setFieldValue(el.bcity, g.city), 50); // after the state's city list updates
             }).catch(() => {}), 700);
-          }
-          // picked a business under Personal/Work? — they're its customer too
-          if (name === 'biz') {
-            const el = form.elements as any;
-            if (el.biz?.value && el.isCust && !el.isCust.checked) { el.isCust.checked = true; el.isCust.dispatchEvent(new Event('change', { bubbles: true })); }
-            if (el.biz?.value && el.custOf && !el.custOf.value) el.custOf.value = el.biz.value;
           }
         }}
         onOpen={(c) => setLedger(c)}

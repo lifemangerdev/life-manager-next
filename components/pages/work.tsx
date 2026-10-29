@@ -72,7 +72,7 @@ export function Freelance() {
 export function Business() {
   const { list } = useStore();
   const r = list('biz');
-  const customersOf = (b: any) => list('con').filter((c: any) => c.isCust && String(c.custOf) === String(b.id));
+  const customersOf = (b: any) => list('con').filter((c: any) => (c.bizRel === 'Customer' && String(c.biz) === String(b.id)) || (c.isCust && String(c.custOf) === String(b.id)));
   const active = r.filter((b: any) => b.status === 'Active');
   return (
     <Tabbed

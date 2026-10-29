@@ -472,12 +472,7 @@ export const C: Record<string, Collection> = {
       f('met', 'First met in person', '👋', 'date', { blank: true, opt: true }), f('known', 'Known since', '📆', 'text', { derive: knownSince, opt: true }), f('metAt', 'Met first at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }),
       f('last', 'Last contacted', '🕒', 'date', { blank: true }),
       f('died', 'Death anniversary', '🕊️', 'date', { blank: true }),
-      // also a customer of one of your businesses (or the business you work in) — listed on it in Work › Business
-      f('isCust', 'Also a customer?', '🛒', 'checkbox', { last: 6, noCol: true }),
-      f('custOf', 'Which work?', '🏢', 'ref', { ref: 'biz', rl: (r) => `🏢 ${r.name}`, none: '—', opt: true, last: 7, showWhen: ['isCust', ['on']],
-        refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) }),
-      // also a vendor (Lists › Vendors), e.g. a shopkeeper or supplier you know
-      f('isVen', 'Also a vendor?', '🏪', 'checkbox', { last: 5, noCol: true }),
+      f('bizRel', 'Work relation', '🤝', 'select', { o: ['Customer', 'Team member', 'Vendor'], opt: true, none: 'Select…', showWhen: ['biz', ['*']], last: 6 }),
       f('notes', 'Notes', '🗒️'),
     ],
     sort: 'name',
@@ -607,7 +602,7 @@ export const C: Record<string, Collection> = {
 // Not Met people (Relationships › Not Met) take the same details as contacts — except relation and the meeting dates —
 // plus the roles they're known as and what they're known for
 C.nm = {
-  f: C.con.f.filter((x) => !['rel', 'met', 'metAt', 'last', 'biz', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
+  f: C.con.f.filter((x) => !['rel', 'met', 'metAt', 'last', 'biz', 'bizRel', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'
       ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true }),
           f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title']], ph: 'Search your books, movies, songs… or type a title' })]

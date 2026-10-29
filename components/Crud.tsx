@@ -1629,7 +1629,7 @@ export function Crud({
       const group = el && typeof el.length === 'number' && !(el instanceof HTMLSelectElement) ? Array.from(el as ArrayLike<HTMLInputElement>) : null;
       const picked = group ? group.filter((x) => x.checked).map((x) => x.value) : el?.type === 'checkbox' && el.value !== 'on' ? (el.checked ? [el.value] : []) : null;
       const v = el?.type === 'checkbox' && !picked ? (el.checked ? 'on' : '') : el?.value ?? '';
-      const match = picked ? picked.some((x) => vals.includes(x)) : vals.includes(v);
+      const match = picked ? picked.some((x) => vals.includes(x)) : vals.includes('*') ? Boolean(v) : vals.includes(v);
       const hide = f.showWhen ? !match : match;
       if (!wrap) return;
       wrap.hidden = hide;
