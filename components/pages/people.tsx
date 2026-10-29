@@ -4,7 +4,7 @@ import { contactsToCSV, contactsToVCard, downloadText, importContacts } from '@/
 import { photoToAlbum, useStore } from '@/lib/store';
 import { tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
-import { Card, ChartModeToggle, Empty, InfoTip, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
+import { Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, Crud, Hint, isUrl } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { fmtDur, timeWith, TimeSpent, totalMins } from './timer';
@@ -267,6 +267,8 @@ function ContactsIO() {
   const file = useRef<HTMLInputElement>(null);
   const [note, setNote] = useState('');
   const cs = list('con');
+  // a small button; the import / export options open in a pop-up
+  const [open, setOpen] = useState(false);
   const onFile = async (f: File | undefined) => {
     if (!f) return;
     try {
@@ -283,16 +285,23 @@ function ContactsIO() {
     if (file.current) file.current.value = '';
   };
   return (
-    <div className="card">
+    <>
+    <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+      <button type="button" className="fclear" onClick={() => { setOpen(true); setNote(''); }} title="Import from or export to Google Contacts, iPhone and Android">⇅ Import / Export</button>
+    </div>
+    {open ? (
+    <Popup title="⇅ Import / Export contacts" onClose={() => setOpen(false)}>
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>In Google Contacts, choose Export → Google CSV or vCard, then import that file here. Contacts already saved here (same name, phone and email) are skipped. Exports open in Google Contacts, iPhone and Android.</p>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
         <button type="button" className="btn" onClick={() => file.current?.click()}>📥 Import Google contacts</button>
         <input ref={file} type="file" accept=".csv,.vcf,text/csv,text/vcard,text/x-vcard" hidden onChange={(e) => onFile(e.target.files?.[0])} />
         <button type="button" className="fclear" disabled={!cs.length} onClick={() => downloadText(contactsToCSV(cs), `contacts-${today()}.csv`, 'text/csv')}>📤 Export CSV (Google)</button>
         <button type="button" className="fclear" disabled={!cs.length} onClick={() => downloadText(contactsToVCard(cs), `contacts-${today()}.vcf`, 'text/vcard')}>📤 Export vCard</button>
-        <InfoTip text="In Google Contacts, choose Export → Google CSV or vCard, then import that file here. Contacts already saved here (same name, phone and email) are skipped. Exports open in Google Contacts, iPhone and Android." />
       </div>
-      {note ? <p className="mu" style={{ margin: 0, fontSize: 13 }}>{note}</p> : null}
-    </div>
+      {note ? <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>{note}</p> : null}
+    </Popup>
+    ) : null}
+    </>
   );
 }
 
