@@ -461,6 +461,7 @@ export const C: Record<string, Collection> = {
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
       f('phone', 'Phone', '📞', 'phone'),
       f('email', 'Email', '✉️', 'email'),
+      f('addr', 'Current living address', '🏠', 'text', { opt: true, maps: true, ph: 'Search or enter the current address' }),
       f('li', 'LinkedIn', '💼', 'text', { sec: '🌐 Social media', opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.linkedin.com/in/{v}', from: /linkedin\.com\/in\/([^/?#]+)/i } }),
       f('ig', 'Instagram', '📸', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.instagram.com/{v}', from: /instagram\.com\/([^/?#]+)/i } }),
       f('x', 'X', '𝕏', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://x.com/{v}', from: /(?:x|twitter)\.com\/([^/?#]+)/i } }),
@@ -602,7 +603,7 @@ export const C: Record<string, Collection> = {
 // Not Met people (Relationships › Not Met) take the same details as contacts — except relation and the meeting dates —
 // plus the roles they're known as and what they're known for
 C.nm = {
-  f: C.con.f.filter((x) => !['rel', 'met', 'metAt', 'last', 'biz', 'bizRel', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
+  f: C.con.f.filter((x) => !['rel', 'met', 'metAt', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'
       ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true }),
           f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title']], ph: 'Search your books, movies, songs… or type a title' })]
