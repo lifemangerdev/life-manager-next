@@ -394,10 +394,16 @@ async function suggestGenderNow(form: HTMLFormElement, sel: HTMLSelectElement) {
   genderNote(sel, `🤖 Guessed ${r.why} — please check`);
 }
 
-/** A teacher or mentor (any relation with that word in it) is "Sir" / "Ma’am" by their gender, else ''. */
-const titleOf = (c: any) => {
-  const teaches = [...[].concat(c.rel || []), ...[].concat(c.prel || [])].some((v: any) => /\b(teacher|mentor)s?\b/i.test(String(v)));
-  return teaches ? (c.gender === 'Male' ? 'Sir' : c.gender === 'Female' ? 'Ma’am' : '') : '';
+/**
+ * The title said after a contact's name, else '': a teacher or mentor (any relation with that word in it) is "Sir" /
+ * "Ma’am" by their gender; otherwise a man older than you (both birthdays known) who isn't a friend or family is "Bhaiya".
+ */
+const titleOf = (c: any, myDob?: string) => {
+  const rels = [...[].concat(c.rel || []), ...[].concat(c.prel || [])].map(String);
+  if (rels.some((v) => /\b(teacher|mentor)s?\b/i.test(v))) return c.gender === 'Male' ? 'Sir' : c.gender === 'Female' ? 'Ma’am' : '';
+  const older = /^\d{4}-\d{2}-\d{2}/.test(c.bday || '') && /^\d{4}-\d{2}-\d{2}/.test(myDob || '') && c.bday < myDob!;
+  if (older && c.gender === 'Male' && !rels.some((v) => /\bfriends?\b/i.test(v) || /^\s*famil(y|ies)\b/i.test(v))) return 'Bhaiya';
+  return '';
 };
 
 /**
@@ -405,6 +411,7 @@ const titleOf = (c: any) => {
  * ("Ramesh 💍 Sunita") with their children under them; a mother whose children all have a father shows beside him.
  */
 function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void } }) {
+  const { S } = useStore();
   const ids = new Set(rows.map((r) => String(r.id)));
   const byId = new Map(rows.map((r) => [String(r.id), r]));
   const kidsIn = (r: any, field: string) => [].concat(r[field] || []).map((v: any) => String(v).replace(/^con:/, '')).filter((id) => ids.has(id) && id !== String(r.id));
@@ -425,7 +432,7 @@ function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void 
     const r = byId.get(id);
     return (
       <button type="button" className="ft-who" title={`Edit ${r.name}`} onClick={() => act.edit(r)}>
-        {r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <Avatar r={r} className="logo" />}<b>{r.name}{titleOf(r) ? ` ${titleOf(r)}` : ''}</b>
+        {r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <Avatar r={r} className="logo" />}<b>{r.name}{titleOf(r, S.me?.dob) ? ` ${titleOf(r, S.me?.dob)}` : ''}</b>
       </button>
     );
   };
@@ -596,7 +603,7 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
 }
 
 export function Contacts() {
-  const { list, add, patch } = useStore();
+  const { S, list, add, patch } = useStore();
   const [ledger, setLedger] = useState<any>(null);
   // "Also a vendor?": the contact is also in Lists › Vendors (e.g. a shopkeeper you know), with its name and phone kept in
   // step; unticking unlinks them and keeps both
@@ -613,8 +620,8 @@ export function Contacts() {
   const nickFill = (c: any) => {
     const first = firstWord(c.name);
     if (!first) return;
-    const nick = String(c.nick || '').trim(), title = titleOf(c);
-    const auto = !nick || [first, `${first} Sir`, `${first} Ma’am`, `${first} Ma'am`].includes(nick);
+    const nick = String(c.nick || '').trim(), title = titleOf(c, S.me?.dob);
+    const auto = !nick || [first, `${first} Sir`, `${first} Ma’am`, `${first} Ma'am`, `${first} Bhaiya`].includes(nick);
     const want = title ? `${first} ${title}` : first;
     if (auto && nick !== want) patch('con', c.id, { nick: want });
   };
@@ -745,8 +752,8 @@ export function Contacts() {
         noAdd={archived}
         // 📤 Export: this tab's contacts (filters apply), or the ticked ones, to Excel, CSV or Google Sheets
         exportable={['Contacts', archived ? 'Archived' : biz === '*' ? 'All' : biz ? list('biz').find((b: any) => String(b.id) === biz)?.name || 'Business' : 'Personal', workRole ? `${workRole}s` : ''].filter(Boolean).join(' – ')}
-        // "Sunita Sharma Ma’am": a teacher's or mentor's title after the name, in every view
-        titleSuffix={(c) => (titleOf(c) ? ` ${titleOf(c)}` : null)}
+        // "Sunita Sharma Ma’am", "Rohit Verma Bhaiya": the title after the name, in every view
+        titleSuffix={(c) => (titleOf(c, S.me?.dob) ? ` ${titleOf(c, S.me?.dob)}` : null)}
         ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
         // a new contact's languages start as Hindi and English (still editable); in a business's tab it's that business's
         defaults={{ langs: ['Hindi', 'English'], ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }) }}
