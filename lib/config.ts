@@ -447,7 +447,7 @@ export const C: Record<string, Collection> = {
       f('bstate', 'Born in (state)', '🗺️', 'combo', { opt: true, o: INDIAN_STATES, ph: 'Search or type a state' }),
       f('bcity', 'Born in (city)', '🏙️', 'combo', { opt: true, oBy: ['bstate', INDIAN_CITIES], ph: 'Type a city' }),
       f('bday', 'Birthday', '🎂', 'date', { blank: true }),
-      f('anniv', 'Marriage anniversary', '💍', 'date', { blank: true }),
+      f('anniv', 'Marriage anniversary', '💍', 'date', { sec: '📅 Dates & meetings', blank: true }),
       f('met', 'First met in person', '👋', 'date', { blank: true }), f('metAt', 'Met first at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }),
       f('last', 'Last contacted', '🕒', 'date', { blank: true }),
       f('died', 'Death anniversary', '🕊️', 'date', { blank: true }),
