@@ -128,6 +128,8 @@ export const LEARNING_RESOURCES: [string, string, string, string][] = [
   ['bk', 'title', '📖 Book', 'photo'], ['crs', 'title', '🎓 Course', 'photo'], ['mv', 'title', '🎬 Movie', 'photo'],
   ['dcm', 'title', '📽️ Documentary', 'photo'], ['mus', 'title', '🎵 Music', 'photo'], ['video', 'title', '▶️ Video', 'photo'],
 ];
+// an emoji for each relation (Family › Parents uses Parents')
+const REL_IC: Record<string, string> = { Family: '👨‍👩‍👧', Parents: '👪', Brother: '👦', Sister: '👧', Mama: '🧔', Mami: '👩', Grandparent: '👴', Friend: '🧑‍🤝‍🧑', 'Co-worker': '💼', Girlfriend: '💖', Boyfriend: '💙', Acquaintance: '👋' };
 const NOT_MET_PICK: Partial<Field> = { opt: true, from: [['nm', 'name']], sl: (r) => [].concat(r.roles || []).join(', '), logoFrom: ['nm', 'name', 'photo'] };
 // Doc checklist: is a photocopy / the original ready to hand over?
 const READY_F = [
@@ -432,7 +434,7 @@ export const C: Record<string, Collection> = {
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
-      f('rel', 'Relation', '🤝', 'select', { o: [{ g: 'Family', o: ['Parents', 'Brother', 'Sister', 'Mama', 'Mami', 'Grandparent'] }, 'Friend', 'Co-worker', 'Brother', 'Sister', 'Girlfriend', 'Boyfriend', 'Acquaintance'] }),
+      f('rel', 'Relation', '🤝', 'select', { o: [{ g: 'Family', o: ['Parents', 'Brother', 'Sister', 'Mama', 'Mami', 'Grandparent'] }, 'Friend', 'Co-worker', 'Brother', 'Sister', 'Girlfriend', 'Boyfriend', 'Acquaintance'], vic: (_l, v) => REL_IC[String(v).split(' › ').pop()!] || '' }),
       f('skills', 'Skills', '🛠️', 'links', { last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']] }),
       f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
