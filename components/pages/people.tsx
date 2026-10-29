@@ -408,12 +408,20 @@ export function Contacts() {
     const g = await regionOfPlace(c.bplace);
     if (g) patch('con', c.id, { ...(c.bcountry ? {} : { bcountry: g.country }), ...(c.bstate ? {} : { bstate: g.state }), ...(c.bcity ? {} : { bcity: g.city }) });
   };
+  const professionalFill = (c: any) => {
+    const rels = [].concat(c.rel || []).map((v: any) => String(v)).filter(Boolean);
+    const next = c.biz
+      ? [...new Set([...rels.filter((v) => v !== 'Other'), 'Professional'])]
+      : rels.filter((v) => !['Professional', 'Professional › Customer', 'Professional › Vendor', 'Professional › Team'].includes(v));
+    if (JSON.stringify(rels) !== JSON.stringify(next)) patch('con', c.id, { rel: next });
+  };
   const nickFill = (c: any) => { if (!String(c.nick || '').trim() && firstWord(c.name)) patch('con', c.id, { nick: firstWord(c.name) }); };
   // contacts saved before this get theirs once
   useEffect(() => { list('con').forEach((c: any) => nickFill(c)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const venLink = (c: any) => {
     const linked = list('ven').find((v: any) => String(v.con) === String(c.id));
-    if (c.bizRel !== 'Vendor' && !c.isVen) { if (linked) patch('ven', linked.id, { con: null }); return; }
+    const vendorRelation = [].concat(c.rel || []).includes('Professional › Vendor') || c.bizRel === 'Vendor' || c.isVen;
+    if (!vendorRelation) { if (linked) patch('ven', linked.id, { con: null }); return; }
     const phone = c.phone ? `${c.cc && !String(c.phone).startsWith('+') ? c.cc + ' ' : ''}${c.phone}` : '';
     const v = linked || list('ven').find((x: any) => String(x.name || '').trim().toLowerCase() === String(c.name || '').trim().toLowerCase());
     if (v) patch('ven', v.id, { name: c.name, ...(phone ? { phone } : {}), con: c.id, edited: new Date().toISOString() });
@@ -516,8 +524,8 @@ export function Contacts() {
         defaults={biz && biz !== '*' ? { biz } : undefined}
         editable
         confirmDelete="contact"
-        onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); bornFill(c); }}
-        onEdited={(b, c) => { photoToGallery(c); venLink(c); nickFill(c); bornFill(c, b); }}
+        onAdded={(c) => { photoToGallery(c); venLink(c); nickFill(c); professionalFill(c); bornFill(c); }}
+        onEdited={(b, c) => { photoToGallery(c); venLink(c); nickFill(c); professionalFill(c); bornFill(c, b); }}
         onChange={(form, name) => {
           suggestGender(form, name);
           // 📍 Born in: the place found fills in the country, state and city below (still editable)

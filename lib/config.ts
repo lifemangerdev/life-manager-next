@@ -83,10 +83,11 @@ export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredien
 export const REL_CATS_KEY = 'rcat';
 export const DEFAULT_REL_CATS: [string, string, string[]][] = [
   ['Family', '👨‍👩‍👧', ['Parents', 'Parent', 'Grandparent', 'Brother', 'Sister', 'Uncle', 'Aunt', 'Mama', 'Mami', 'Chacha', 'Chachi', 'Mausi', 'Mausa']],
-  ['Friends', '🤝', []], ['Co-workers', '💼', []], ['Partner', '❤️', []], ['Acquaintance', '👋', []], ['Other', '🧑', []],
+  ['Friends', '🤝', []], ['Co-workers', '💼', []], ['Partner', '❤️', []], ['Acquaintance', '👋', []], ['Professional', '💼', ['Customer', 'Vendor', 'Team']], ['Other', '🧑', []],
 ];
 const relCatList = (l: (k: string) => any[]) => (l(REL_CATS_KEY).length ? l(REL_CATS_KEY) : DEFAULT_REL_CATS.map(([name, icon, subs], i) => ({ id: i + 1, name, icon, subs })));
 export const relCatOptions = (l: (k: string) => any[]) => catOptions(relCatList(l));
+export const relCatValues = (l: (k: string) => any[]) => relCatList(l).flatMap((c: any) => [c.name, ...(c.subs || []).map((s: string) => `${c.name} › ${s}`)]);
 export const relCatIcon = (l: (k: string) => any[], value: string) => catIcon(relCatList(l), value);
 // until they're set up in Settings › Business, the starting set
 const bizCatList = (l: (k: string) => any[]) => (l(BIZ_CATS_KEY).length ? l(BIZ_CATS_KEY) : DEFAULT_BIZ_CATS.map(([name, icon], i) => ({ id: i + 1, name, icon, subs: [] })));
@@ -457,7 +458,7 @@ export const C: Record<string, Collection> = {
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
-      f('rel', 'Relation', '🤝', 'select', { opts: (l) => relCatOptions(l), vic: (l, v) => relCatIcon(l, v) || REL_IC[String(v).split(' › ').pop()!] || '', default: 'Other' }),
+      f('rel', 'Relation', '🤝', 'chips', { opts: (l) => relCatValues(l), oHint: 'Relationship categories', opt: false, ph: 'Add relationship, e.g. Friend or Professional › Customer', default: 'Other' }),
       f('skills', 'Skills', '🛠️', 'links', { sec: 'Other info', last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']] }),
       f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
@@ -476,7 +477,6 @@ export const C: Record<string, Collection> = {
       f('met', 'First met in person', '👋', 'date', { blank: true, opt: true }), f('known', 'Known since', '📆', 'text', { derive: knownSince, opt: true }), f('metAt', 'Met first at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }),
       f('last', 'Last contacted', '🕒', 'date', { blank: true }),
       f('died', 'Death anniversary', '🕊️', 'date', { blank: true }),
-      f('bizRel', 'Work relation', '🤝', 'select', { o: ['Customer', 'Team member', 'Vendor'], opt: true, none: 'Select…', showWhen: ['biz', ['*']], last: 6 }),
       f('notes', 'Notes', '🗒️'),
     ],
     sort: 'name',

@@ -207,6 +207,7 @@ function useSuggestions(f: Field, k: string): Sug[] {
   const out = new Map<string, Sug>();
   // a combo with fixed options (e.g. countries) suggests those, plus anything already typed in this list
   (f.o || []).forEach((v: string) => out.set(v.toLowerCase(), { v, hint: f.oHint }));
+  (f.opts ? f.opts(list) : []).forEach((v: string) => out.set(v.toLowerCase(), { v, hint: f.oHint }));
   (f.from || [[k, f.n]]).forEach(([c, n, label]) =>
     list(c).forEach((r: any) =>
       [].concat(r[n] || []).forEach((v: string) => {
@@ -436,7 +437,8 @@ export const setChipValues = (form: HTMLFormElement, name: string, vals: string[
   form.querySelector(`[data-chips="${name}"]`)?.dispatchEvent(new CustomEvent('chips:set', { detail: vals }));
 
 function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: string[]; hash?: boolean }) {
-  const [vals, setVals] = useState<string[]>(initial);
+  const fallback = f.default ? [f.default] : [];
+  const [vals, setVals] = useState<string[]>(initial.length ? initial : fallback);
   const [q, setQ] = useState('');
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
