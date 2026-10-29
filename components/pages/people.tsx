@@ -407,10 +407,10 @@ export function Contacts() {
       <Crud
         key={biz || 'personal'}
         k="con"
-        empty={biz ? `No contacts for ${list('biz').find((b: any) => String(b.id) === biz)?.name || 'this business'} yet — add suppliers, staff and customers.` : 'Add the people who matter.'}
+        empty={biz === '*' ? 'Add the people who matter.' : biz ? `No contacts for ${list('biz').find((b: any) => String(b.id) === biz)?.name || 'this business'} yet — add suppliers, staff and customers.` : 'Add the people who matter.'}
         // personal contacts, or (biz) one business's — each in its own tab
-        filter={(c) => String(c.biz || '') === String(biz || '')}
-        defaults={biz ? { biz } : undefined}
+        filter={biz === '*' ? undefined : (c) => String(c.biz || '') === String(biz || '')}
+        defaults={biz && biz !== '*' ? { biz } : undefined}
         editable
         confirmDelete="contact"
         onAdded={photoToGallery}
@@ -468,6 +468,8 @@ export function Contacts() {
         </>
       }
       main={conList()}
+      // always: 🗂️ All, then 👤 Personal, then each business
+      before={tabBiz(list).length ? [['🗂️ All', conList('*')]] : undefined}
       more={tabBiz(list).map((b: any) => [`🏢 ${b.name}`, conList(String(b.id))] as [string, ReactNode])}
     />
   );

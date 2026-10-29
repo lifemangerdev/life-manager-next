@@ -206,14 +206,15 @@ export const Empty = ({ children }: { children: ReactNode }) => <div className="
  * A page with an optional horizontal "Analytics" tab next to its main content.
  * Pass `analytics` only when the page has numbers to summarise.
  */
-/** Same-page tabs: the main view, any `more` tabs ([label, content]), then 📊 Analytics. */
-export function Tabbed({ label, main, analytics, more }: { label: string; main: ReactNode; analytics?: ReactNode; more?: [string, ReactNode][] }) {
-  const [tab, setTab] = useState('d');
-  if (!analytics && !more?.length) return <>{main}</>;
-  const extra = (more || []).find(([l]) => l === tab);
+/** Same-page tabs: any `before` tabs (e.g. 🗂️ All — the page opens on the first of them), the main view, any `more` tabs ([label, content]), then 📊 Analytics. */
+export function Tabbed({ label, main, analytics, more, before }: { label: string; main: ReactNode; analytics?: ReactNode; more?: [string, ReactNode][]; before?: [string, ReactNode][] }) {
+  const [tab, setTab] = useState(() => before?.[0]?.[0] ?? 'd');
+  if (!analytics && !more?.length && !before?.length) return <>{main}</>;
+  const extra = [...(before || []), ...(more || [])].find(([l]) => l === tab);
   return (
     <>
       <div className="sub">
+        {(before || []).map(([l]) => <button key={l} className={tab === l ? 'on' : ''} onClick={() => setTab(l)}>{l}</button>)}
         <button className={tab === 'd' ? 'on' : ''} onClick={() => setTab('d')}>{label}</button>
         {(more || []).map(([l]) => <button key={l} className={tab === l ? 'on' : ''} onClick={() => setTab(l)}>{l}</button>)}
         {analytics ? <button className={tab === 'an' ? 'on' : ''} onClick={() => setTab('an')}>📊 Analytics</button> : null}

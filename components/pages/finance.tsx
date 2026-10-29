@@ -430,7 +430,9 @@ export function Expenses() {
       label={tabBiz(list).length > 0 ? '👤 Personal' : 'Expenses'}
       analytics={<ExpenseAnalytics />}
       main={expList()}
-      more={[...tabBiz(list).map((b: any) => [`🏢 ${b.name}`, expList(String(b.id))] as [string, ReactNode]), ['🗂️ All', expList('*')]]}
+      // always: 🗂️ All, then 👤 Personal, then each business
+      before={[['🗂️ All', expList('*')]]}
+      more={tabBiz(list).map((b: any) => [`🏢 ${b.name}`, expList(String(b.id))] as [string, ReactNode])}
     />
   );
 }
@@ -948,7 +950,9 @@ export function Budget() {
         )
       }
       main={budList()}
-      more={[['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>], ...activeBiz.map((b: any) => [`🏢 ${b.name}`, budList('', String(b.id))] as [string, ReactNode]), ['🗂️ All', budList('', '*')]]}
+      // always: 🗂️ All, then 👤 Personal, then each business (then Buy ASAP / Buy today)
+      before={[['🗂️ All', budList('', '*')]]}
+      more={[...activeBiz.map((b: any) => [`🏢 ${b.name}`, budList('', String(b.id))] as [string, ReactNode]), ['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>]]}
     />
   );
 }
