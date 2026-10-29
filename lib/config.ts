@@ -515,6 +515,7 @@ export const C: Record<string, Collection> = {
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
       f('rel', 'Personal relation', '🤝', 'chips', { opts: (l) => relCatValues(l, 'Personal'), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations set up in Settings › Personal', full: true, showWhen: ['side', ['Personal', 'Both']] }),
       f('prel', 'Professional relation', '💼', 'chips', { opts: (l) => relCatValues(l, 'Professional'), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations set up in Settings › Professional', full: true, showWhen: ['side', ['Professional', 'Both']] }),
+      f('close', 'Closeness', '💞', 'select', { o: ['Close', 'Not so close'], none: 'Select…', opt: true, filter: true }),
       f('phone', 'Phone', '📞', 'phone', { sec: '📞 Contact info' }),
       f('phone2', 'Secondary phone', '☎️', 'phone', { cc: 'cc2', opt: true }),
       f('email', 'Email', '✉️', 'email'),
@@ -663,7 +664,7 @@ export const C: Record<string, Collection> = {
 // Not Met people (Relationships › Not Met) take the same details as contacts — except relation and the meeting dates —
 // plus the roles they're known as and what they're known for
 C.nm = {
-  f: C.con.f.filter((x) => !['side', 'arch', 'rel', 'prel', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
+  f: C.con.f.filter((x) => !['side', 'arch', 'rel', 'prel', 'close', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'
       ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true }),
           f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title']], ph: 'Search your books, movies, songs… or type a title' })]
