@@ -45,6 +45,7 @@ export type Field = {
   fallbackIc?: (list: (k: string) => any[], row: any) => string; // photo field: icon shown when the row has no photo (e.g. its category's)
   maps?: boolean; // address: suggestions while typing, a Google Maps link and a map preview
   crop?: number; // 'file' photo: the shape the ⬚ Crop box starts as (width ÷ height, e.g. 1 for a square profile photo)
+  search?: boolean; // 'ref': a search box instead of a plain dropdown (long lists, e.g. contacts to delegate to)
   full?: boolean; // takes a whole row of the form (e.g. chips that grow, like a contact's relations)
   noShow?: boolean; // asked in the form but not shown as its own column / card line (the page shows it its own way)
   addHide?: boolean; // not asked when adding (starts at its default), but can be changed when editing
@@ -331,7 +332,7 @@ const RELATED_F = f('rel', 'Related to', '🔗', 'chips', {
 });
 // a task or habit handed to someone in Contacts (their contact pop-up lists it)
 // a contact (Relationships) by id, or a vendor as "ven:<id>"
-const DELEG_F = f('deleg', 'Delegated to', '🤝', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '— (me)', opt: true,
+const DELEG_F = f('deleg', 'Delegated to', '🤝', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '— (me)', opt: true, search: true,
   refExtra: (l) => l('ven').map((v: any) => [`ven:${v.id}`, `🏪 ${v.name}`] as [string, string]) });
 /** Who a task / habit is delegated to: a contact's name, or 🏪 a vendor's ('' when nobody). */
 export function delegName(list: (k: string) => any[], v: any) {

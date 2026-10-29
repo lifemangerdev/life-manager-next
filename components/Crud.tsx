@@ -803,6 +803,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   const t = f.t || 'text';
   const { list } = useStore();
   if (t === 'ref' && f.addNew) return <RefAdd f={f} initial={String(defaults?.[f.n] ?? '')} />;
+  if (t === 'ref' && f.search) return <RefSearch f={f} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'ref') {
     return (
       <select name={f.n} defaultValue={defaults?.[f.n] ?? ''}>
@@ -1010,16 +1011,78 @@ function CheckPhoto({ p, onSet }: { p?: any; onSet: (p: any) => void }) {
   );
 }
 
-/** 🤝 who a checklist item is delegated to: me, a contact or a vendor ("ven:<id>"). */
+type PickOpt = { v: string; l: string; img?: any; hint?: string };
+/**
+ * 🔎 A dropdown you can type into: the list filters as you type (arrow keys + Enter, or click), for long lists such as
+ * the contacts and vendors a task can be delegated to. `none` is the empty choice (e.g. "— (me)").
+ */
+export function SearchPick({ opts, value, onPick, none, label, className }: { opts: PickOpt[]; value: string; onPick: (v: string) => void; none: string; label: string; className?: string }) {
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const cur = opts.find((o) => o.v === value);
+  const needle = q.trim().toLowerCase();
+  const shown = [{ v: '', l: none }, ...opts].filter((o) => !needle || o.l.toLowerCase().includes(needle) || (o.hint || '').toLowerCase().includes(needle)).slice(0, 100);
+  const pick = (v: string) => { onPick(v); setQ(''); setOpen(false); setHi(0); };
+  return (
+    <span className={'spick sug' + (className ? ' ' + className : '')}>
+      <input
+        value={open ? q : cur?.l || ''}
+        placeholder={open ? `🔎 Search… (now: ${cur?.l || none})` : none}
+        aria-label={label}
+        role="combobox"
+        aria-expanded={open}
+        autoComplete="off"
+        onFocus={() => { setOpen(true); setQ(''); setHi(0); }}
+        onBlur={() => setOpen(false)}
+        onChange={(e) => { setQ(e.target.value); setHi(0); setOpen(true); }}
+        onKeyDown={(e) => {
+          if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); setOpen(true); setHi((h) => Math.max(0, Math.min(shown.length - 1, h + (e.key === 'ArrowDown' ? 1 : -1)))); }
+          else if (e.key === 'Enter') { e.preventDefault(); if (open && shown[hi]) pick(shown[hi].v); }
+          else if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); (e.target as HTMLInputElement).blur(); }
+        }}
+      />
+      {open ? (
+        <ul className="sug-list" role="listbox">
+          {shown.length ? shown.map((o, i) => (
+            <li key={o.v || '-'} role="option" aria-selected={o.v === value} className={i === hi ? 'on' : ''} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); pick(o.v); }}>
+              {o.img ? <AttImg att={o.img} alt="" className="logo" /> : null}
+              <span>{o.l}</span>
+              {o.v === value ? <small className="mu">✓</small> : o.hint ? <small className="mu">{o.hint}</small> : null}
+            </li>
+          )) : <li className="mu" aria-disabled="true"><span>Nothing matches</span></li>}
+        </ul>
+      ) : null}
+    </span>
+  );
+}
+
+/** The choices of a 'ref' field: its extra ones (e.g. vendors as "ven:<id>"), then the referenced rows. */
+const refOpts = (f: Field, list: (k: string) => any[]): PickOpt[] => [
+  ...refExtras(f, list).map(([v, l]) => ({ v, l })),
+  ...list(f.ref!).map((r: any) => ({ v: String(r.id), l: f.rl ? f.rl(r) : String(r.id), img: f.rimg ? r[f.rimg] : undefined })),
+];
+
+/** A 'ref' field with `search`: the SearchPick, plus the hidden value the form saves. */
+function RefSearch({ f, initial }: { f: Field; initial: string }) {
+  const { list } = useStore();
+  const [v, setV] = useState(initial);
+  return (
+    <>
+      <SearchPick opts={refOpts(f, list)} value={v} onPick={setV} none={f.none || '—'} label={f.l} />
+      <input type="hidden" name={f.n} value={v} />
+    </>
+  );
+}
+
+/** 🤝 who a checklist item is delegated to: me, a contact or a vendor ("ven:<id>"), searchable. */
 function DelegPick({ v, label, onSet }: { v?: string; label: string; onSet: (g: string | undefined) => void }) {
   const { list } = useStore();
-  return (
-    <select className={'chk-deleg' + (v ? ' set' : '')} value={v || ''} onChange={(e) => onSet(e.target.value || undefined)} title="Delegated to" aria-label={`Delegate ${label || 'item'}`}>
-      <option value="">🤝 Me</option>
-      {list('con').length ? <optgroup label="👥 Contacts">{list('con').map((c: any) => <option key={c.id} value={String(c.id)}>{c.name}</option>)}</optgroup> : null}
-      {list('ven').length ? <optgroup label="🏪 Vendors">{list('ven').map((x: any) => <option key={x.id} value={`ven:${x.id}`}>{x.name}</option>)}</optgroup> : null}
-    </select>
-  );
+  const opts: PickOpt[] = [
+    ...list('con').map((c: any) => ({ v: String(c.id), l: c.name, img: c.photo, hint: '👤 Contact' })),
+    ...list('ven').map((x: any) => ({ v: `ven:${x.id}`, l: `🏪 ${x.name}`, img: x.logo, hint: 'Vendor' })),
+  ];
+  return <SearchPick className={'chk-deleg' + (v ? ' set' : '')} opts={opts} value={v || ''} onPick={(g) => onSet(g || undefined)} none="🤝 Me" label={`Delegate ${label || 'item'}`} />;
 }
 
 /** 90 → "1h 30m", 20 → "20m". */
