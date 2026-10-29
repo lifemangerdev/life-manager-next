@@ -459,7 +459,9 @@ export function usePhotos() {
  * Never throws: the row is saved either way, the gallery copy is a convenience. False when the copy failed.
  */
 let lastPhotoId = 0;
-export async function photoToAlbum(p: any, album: string, caption: string, tags: string[], link: Record<string, any> = {}, known?: any[]): Promise<boolean> {
+// `origin`: where the copy came from (e.g. { from: 'sch', fromId }), shown in Photos as "From / used in"; unlike `link` it
+// doesn't tell copies apart, so copies made before it existed aren't made again
+export async function photoToAlbum(p: any, album: string, caption: string, tags: string[], link: Record<string, any> = {}, known?: any[], origin: Record<string, any> = {}): Promise<boolean> {
   if (!p) return true;
   try {
     // `known`: the album's photos, when copying many at once (it's kept up to date here, so it's fetched only once)
@@ -467,7 +469,7 @@ export async function photoToAlbum(p: any, album: string, caption: string, tags:
     const same = inAlbum.filter((x: any) => Object.entries(link).every(([k, v]) => x[k] === v));
     // ids are times; two copies in the same millisecond still get different ones
     lastPhotoId = Math.max(Date.now(), lastPhotoId + 1);
-    const base = { id: lastPhotoId, date: today(), album, caption, tags: tags.filter(Boolean), ...link };
+    const base = { id: lastPhotoId, date: today(), album, caption, tags: tags.filter(Boolean), ...origin, ...link };
     if (p.url) {
       if (!same.some((x: any) => x.url === p.url)) { const x = { ...base, url: p.url }; await photoDB.put(x); known?.push(x); }
       return true;

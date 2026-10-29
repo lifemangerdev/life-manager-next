@@ -1,15 +1,44 @@
 'use client';
-import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
+import { FormEvent, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { photoDB, shrinkImage, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, today } from '@/lib/util';
 import { AddPopup, Card, CopyBtn, Empty, Popup, SelBar, useSelection } from '../ui';
 import { isUrl } from '../Crud';
+import { NavCtx } from './home';
 
 export const PASSPORT_ALBUM = 'Passport-size photographs';
 // album name → id of its cover photo (albums without one use their newest photo)
 const COVERS_KEY = 'albumCovers';
 // albums made from the Albums tab, so they exist before they have photos
 const ALBUMS_KEY = 'albumList';
+
+type Use = { ic: string; l: string; go?: [string, string]; origin?: boolean };
+// copies made by schedules and habits: [icon, what, page, name field]
+const FROM: Record<string, [string, string, [string, string], string]> = {
+  sch: ['🗓️', 'Schedule', ['sched', 'week'], 'title'], schi: ['✨', 'Ideal schedule', ['sched', 'ideal'], 'title'], hab: ['🔁', 'Habit', ['habits', 'x'], 'name'],
+};
+const FROM_TAG: Record<string, string> = { Schedule: 'sch', 'Ideal schedule': 'schi', Habit: 'hab' };
+/**
+ * 📍 Where a photo came from (the contact, journal entry, schedule activity, habit, page cover, progress photo or Google
+ * Takeout it was copied from, else uploaded here) and the contacts tagged in it by name.
+ */
+export function photoUses(x: any, list: (k: string) => any[]): Use[] {
+  const out: Use[] = [];
+  const row = (k: string, id: any) => list(k).find((r: any) => String(r.id) === String(id));
+  if (x.con) out.push({ ic: '👤', l: `Contact · ${row('con', x.con)?.name || x.caption || 'deleted'}`, go: ['rel', 'contacts'], origin: true });
+  if (x.jr) { const e = row('jr', x.jr); out.push({ ic: '📓', l: `Journal · ${e ? fmtDate(e.date) : x.caption || 'deleted entry'}`, go: ['jr', 'x'], origin: true }); }
+  // copies made before they said where from: the Productivity album's second tag ("Schedule", "Habit"…) or "Cover"
+  const from = x.from || (x.album === 'Productivity' ? FROM_TAG[(x.tags || [])[1]] : '');
+  if (from && FROM[from]) { const [ic, what, go, nf] = FROM[from]; out.push({ ic, l: `${what} · ${(x.fromId && row(from, x.fromId)?.[nf]) || x.caption || (x.tags || [])[0] || ''}`, go, origin: true }); }
+  else if (x.album === 'Productivity' && (x.tags || []).includes('Cover')) out.push({ ic: '🖼️', l: `Page cover · ${(x.tags || [])[0] || x.caption}`, origin: true });
+  if (x.pose) out.push({ ic: '🏃', l: 'Physical progress photo', go: ['health', 'log'], origin: true });
+  if (x.gp) out.push({ ic: '📦', l: 'Imported from Google Takeout', origin: true });
+  if (!out.length) out.push({ ic: '🖼️', l: 'Uploaded in Photos', origin: true });
+  // contacts tagged by their name
+  const byName = new Map(list('con').map((c: any) => [String(c.name || '').trim().toLowerCase(), c]));
+  [...new Set<string>(x.tags || [])].forEach((t) => { const c = byName.get(String(t).trim().toLowerCase()); if (c && String(c.id) !== String(x.con)) out.push({ ic: '🏷️', l: `Tagged · ${c.name}`, go: ['rel', 'contacts'] }); });
+  return out;
+}
 
 /**
  * 📦 Import a Google Takeout export of Google Photos: pick its zip(s); each photo is added (shrunk like any upload) to its
@@ -119,7 +148,8 @@ function AlbumMove({ photo, albums, onMove }: { photo: any; albums: string[]; on
 
 function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string; startAlbum?: string; onCover?: (photo: any) => void }) {
   const { photos, reload } = usePhotos();
-  const { S } = useStore();
+  const { S, list: listOf } = useStore();
+  const nav = useContext(NavCtx);
   const [album, setAlbum] = useState(startAlbum);
   const [tag, setTag] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -321,6 +351,8 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
               <input type="checkbox" className="selck psel" aria-label="Select photo" checked={pick.has(x.id)} onClick={(e) => e.stopPropagation()} onChange={() => pick.toggle(x.id)} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={x.th || x.data || x.url} alt={x.caption} referrerPolicy="no-referrer" />
+              {/* where it came from, e.g. 👤 a contact's photo, 📓 a journal entry's */}
+              {(() => { const u = photoUses(x, listOf)[0]; return u && u.ic !== '🖼️' ? <i className="puse" title={u.l} aria-label={u.l}>{u.ic}</i> : null; })()}
               <span>{x.caption || fmtDate(x.date)}</span>
             </button>
           ))}
@@ -337,6 +369,10 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
             <img src={cur.data || cur.url} alt={cur.caption} referrerPolicy="no-referrer" />
             <p><b>{fmtDate(cur.date)}</b> · 📁 {cur.album}{cur.url ? <> · <a href={cur.url} target="_blank" rel="noopener noreferrer">🔗 Open link</a> <CopyBtn text={cur.url} /></> : null}</p>
             {cur.caption ? <p>{cur.caption}</p> : null}
+            <p className="puses">📍 <span className="mu">From / used in:</span> {photoUses(cur, listOf).map((u, i) => (
+              u.go ? <button key={i} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} title={`Open ${u.l}`} onClick={() => { setOpen(null); nav(...u.go!); }}>{u.ic} {u.l}</button>
+                : <span key={i} className="tag">{u.ic} {u.l}</span>
+            ))}</p>
             {(cur.tags || []).length ? <p>{cur.tags.map((t: string) => <button key={t} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => { setTag(t); setOpen(null); }}>{cur.con ? '👤' : '#'} {t}</button>)}</p> : null}
             {fixedAlbum ? null : <AlbumMove key={cur.id} photo={cur} albums={albums} onMove={(album) => move(cur, album)} />}
             {onCover ? <><button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => onCover(cur)}>🖼️ Set as album cover</button>{' '}</> : null}

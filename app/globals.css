@@ -484,3 +484,6 @@ form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;bor
 .scope button.on{background:var(--sf);color:var(--tx);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
 .scope.mini{justify-content:center}.scope.mini button{flex:none;font-size:16px;padding:4px 6px}
 .mscope{margin-left:6px;font-size:14px}
+/* 📍 a photo's origin: a badge on its thumbnail, and "From / used in" when open (photoUses in photos.tsx) */
+.pg .th{position:relative}.puse{position:absolute;top:6px;right:6px;font-style:normal;font-size:13px;line-height:1;padding:3px 4px;border-radius:6px;background:rgba(0,0,0,.55)}
+.puses{display:flex;flex-wrap:wrap;gap:4px;align-items:center}

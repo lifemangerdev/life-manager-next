@@ -1248,8 +1248,10 @@ function ScheduleCompare() {
 
 // photos added to schedule activities and habits are also kept in Photos › Productivity (each picture once)
 const PROD_ALBUM = 'Productivity';
-const toAlbum = (where: string) => (r: any, known?: any[]) => photoToAlbum(r.photo, PROD_ALBUM, r.title || r.name || '', [r.title || r.name, where], {}, known);
-const schToAlbum = toAlbum('Schedule'), idealToAlbum = toAlbum('Ideal schedule'), habToAlbum = toAlbum('Habit');
+const toAlbum = (where: string, from: string) => (r: any, known?: any[]) => photoToAlbum(r.photo, PROD_ALBUM, r.title || r.name || '', [r.title || r.name, where], {}, known, { from, fromId: r.id });
+const schToAlbum = toAlbum('Schedule', 'sch'), idealToAlbum = toAlbum('Ideal schedule', 'schi'), habToAlbum = toAlbum('Habit', 'hab');
+/** A journal entry's photo is also kept in Photos › Journal, linked to its entry. */
+export const JOURNAL_ALBUM = 'Journal';
 
 /**
  * Photos added to schedules, habits and page covers before they were copied to Productivity: copied once, the first
@@ -1714,6 +1716,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
     if (!entry && html === cleanHtml(template.current) && !ph.v) return setErr('Fill in at least one part of the template first.');
     if (entry) patch('jr', id, { date, html, text: undefined, photo: ph.v, edited: new Date().toISOString() });
     else add('jr', { id, date, html, photo: ph.v, created: new Date().toISOString() });
+    if (ph.v) void photoToAlbum(ph.v, JOURNAL_ALBUM, `Journal · ${fmtDate(date)}`, ['Journal'], { jr: id });
     // a word of the day that isn't in the Words list yet is added to it
     const w = typedWord(html);
     if (w && !list('word').some((x: any) => String(x.word || '').trim().toLowerCase() === w.word.toLowerCase())) {
