@@ -407,8 +407,10 @@ const titleOf = (c: any, myDob?: string) => {
 };
 
 /**
- * 🌳 Hierarchy: the family tree from contacts' Father of / Mother of and Son / daughter of. Parents who share children show as one couple
- * ("Ramesh 💍 Sunita") with their children under them; a mother whose children all have a father shows beside him.
+ * 🌳 Hierarchy: the family tree from contacts' Father of / Mother of, Son / daughter of and Brother / sister of. Parents who
+ * share children show as one couple ("Ramesh 💍 Sunita") with their children under them; a mother whose children all have
+ * a father shows beside him. Brothers and sisters share the parents any of them has, or, with none known, are drawn
+ * together as a 👫 Siblings branch.
  */
 function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void } }) {
   const { S } = useStore();
@@ -428,13 +430,28 @@ function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void 
     else if (!father.has(id)) father.set(id, pid);
     else if (!mother.has(id)) mother.set(id, pid);
   }));
-  const inTree = new Set([...father.keys(), ...mother.keys(), ...father.values(), ...mother.values()]);
+  // brothers and sisters (linked either way, and through each other) form one group
+  const grp = new Map<string, string>();
+  const root = (id: string): string => { let r = id; while (grp.get(r) && grp.get(r) !== r) r = grp.get(r)!; return r; };
+  rows.forEach((r) => kidsIn(r, 'sibOf').forEach((o) => { const a = root(String(r.id)), b = root(o); grp.set(a, a); grp.set(b, a); }));
+  const groups = new Map<string, string[]>();
+  [...grp.keys()].forEach((id) => { const g = root(id); groups.set(g, [...(groups.get(g) || []), id]); });
+  const sibGroups = [...groups.values()].filter((g) => g.length > 1);
+  // a parent any of them has is all of theirs
+  sibGroups.forEach((g) => {
+    const f = g.map((id) => father.get(id)).find((p) => p && !g.includes(p)), m = g.map((id) => mother.get(id)).find((p) => p && !g.includes(p));
+    g.forEach((id) => { if (f && !father.has(id)) father.set(id, f); if (m && !mother.has(id)) mother.set(id, m); });
+  });
+  // with no parent known, they're drawn together
+  const orphanSibs = sibGroups.filter((g) => g.every((id) => !father.has(id) && !mother.has(id)));
+  const inSibBranch = new Set(orphanSibs.flat());
+  const inTree = new Set([...father.keys(), ...mother.keys(), ...father.values(), ...mother.values(), ...sibGroups.flat()]);
   const byName = (a: string, b: string) => String(byId.get(a)?.name || '').localeCompare(String(byId.get(b)?.name || ''));
   // the children this person is drawn with: theirs as father, and as mother those without a father
   const kidsOf = (id: string) => [...byId.keys()].filter((k) => father.get(k) === id || (mother.get(k) === id && !father.has(k))).sort(byName);
   const partners = (id: string) => [...new Set(kidsOf(id).map((k) => (father.get(k) === id ? mother.get(k) : '')).filter(Boolean) as string[])];
   // a mother shown beside the father of all her children isn't a tree of her own
-  const tops = [...inTree].filter((id) => !father.has(id) && !mother.has(id) && kidsOf(id).length).sort(byName);
+  const tops = [...inTree].filter((id) => !father.has(id) && !mother.has(id) && kidsOf(id).length && !inSibBranch.has(id)).sort(byName);
   const out = rows.filter((r) => !inTree.has(String(r.id))).length;
   const who = (id: string) => {
     const r = byId.get(id);
@@ -461,8 +478,18 @@ function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void 
   };
   return (
     <div className="card wtree">
-      {tops.length ? <ul>{tops.map((id) => node(id, new Set()))}</ul> : <p className="mu" style={{ margin: 0 }}>No families yet — set <b>Father of</b>, <b>Mother of</b> or <b>Son / daughter of</b> on a contact to draw the tree.</p>}
-      {tops.length && out ? <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>{out} contact{out === 1 ? ' isn’t' : 's aren’t'} in a family yet.</p> : null}
+      {tops.length || orphanSibs.length ? (
+        <ul>
+          {tops.map((id) => node(id, new Set()))}
+          {orphanSibs.map((g) => (
+            <li key={'sib-' + g.join('-')}>
+              <div className="wt-row"><b>👫 Siblings</b><span className="mu wt-n">{g.length}</span></div>
+              <ul>{[...g].sort(byName).map((id) => node(id, new Set()))}</ul>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mu" style={{ margin: 0 }}>No families yet — set <b>Father of</b>, <b>Mother of</b>, <b>Son / daughter of</b> or <b>Brother / sister of</b> on a contact to draw the tree.</p>}
+      {(tops.length || orphanSibs.length) && out ? <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>{out} contact{out === 1 ? ' isn’t' : 's aren’t'} in a family yet.</p> : null}
     </div>
   );
 }
