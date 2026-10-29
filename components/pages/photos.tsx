@@ -1,8 +1,8 @@
 'use client';
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { photoDB, shrinkImage, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, today } from '@/lib/util';
-import { AddPopup, Card, CopyBtn, Empty, SelBar, useSelection } from '../ui';
+import { AddPopup, Card, CopyBtn, Empty, Popup, SelBar, useSelection } from '../ui';
 import { isUrl } from '../Crud';
 
 export const PASSPORT_ALBUM = 'Passport-size photographs';
@@ -10,6 +10,81 @@ export const PASSPORT_ALBUM = 'Passport-size photographs';
 const COVERS_KEY = 'albumCovers';
 // albums made from the Albums tab, so they exist before they have photos
 const ALBUMS_KEY = 'albumList';
+
+/**
+ * 📦 Import a Google Takeout export of Google Photos: pick its zip(s); each photo is added (shrunk like any upload) to its
+ * album, with the date taken, description and tagged people from Google's sidecar files. Photos already imported are
+ * skipped, so an import can be stopped and run again.
+ */
+function TakeoutImport({ photos, onDone }: { photos: any[]; onDone: () => Promise<void> | void }) {
+  const [open, setOpen] = useState(false);
+  const [st, setSt] = useState<{ busy: boolean; total: number; done: number; added: number; had: number; bad: number; videos: number; msg: string } | null>(null);
+  const stop = useRef(false);
+  const run = async (files: File[]) => {
+    if (!files.length) return;
+    stop.current = false;
+    setSt({ busy: true, total: 0, done: 0, added: 0, had: 0, bad: 0, videos: 0, msg: 'Reading the zip…' });
+    const { readTakeout, readMeta, photoFile } = await import('@/lib/takeout');
+    let z: Awaited<ReturnType<typeof readTakeout>> | null = null;
+    try {
+      z = await readTakeout(files);
+      const have = new Set(photos.map((x: any) => x.gp).filter(Boolean));
+      const todo = z.photos.filter((p) => !have.has(p.key));
+      const c = { total: z.photos.length, done: z.photos.length - todo.length, added: 0, had: z.photos.length - todo.length, bad: 0, videos: z.videos };
+      if (!z.photos.length) return setSt({ busy: false, ...c, msg: 'No photos found — pick the zip(s) Google Takeout made for Google Photos.' });
+      setSt({ busy: true, ...c, msg: '' });
+      const base = Date.now();
+      for (const [i, p] of todo.entries()) {
+        if (stop.current) break;
+        try {
+          const [meta, file] = await Promise.all([readMeta(p), photoFile(p)]);
+          const sh = await shrinkImage(file);
+          await photoDB.put({ id: base + i, date: meta.date || today(), album: p.album, caption: meta.caption, tags: meta.tags, data: sh.data, th: sh.th, gp: p.key });
+          c.added++;
+        } catch {
+          c.bad++; // e.g. a HEIC photo this browser can't open
+        }
+        c.done++;
+        setSt({ busy: true, ...c, msg: '' });
+      }
+      setSt({ busy: false, ...c, msg: stop.current ? 'Stopped — import the same zip(s) again to carry on.' : '✓ Done' });
+    } catch (e) {
+      console.error('Could not read the Takeout zip.', e);
+      setSt((x) => ({ ...(x || { total: 0, done: 0, added: 0, had: 0, bad: 0, videos: 0 }), busy: false, msg: 'Couldn’t read this file — is it a .zip from Google Takeout?' }));
+    } finally {
+      await z?.close();
+      await onDone();
+    }
+  };
+  const close = () => { if (st?.busy) return; setOpen(false); setSt(null); };
+  const pct = st?.total ? Math.round((st.done / st.total) * 100) : 0;
+  return (
+    <>
+      <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)', marginLeft: 8 }} onClick={() => setOpen(true)}>📦 Import Google Takeout</button>
+      {open ? (
+        <Popup title="📦 Import from Google Photos (Takeout)" onClose={close}>
+          <ol className="mu" style={{ marginTop: 0, fontSize: 13, paddingLeft: 18 }}>
+            <li>At <a href="https://takeout.google.com" target="_blank" rel="noreferrer">takeout.google.com</a>, pick only <b>Google Photos</b> and export as <b>.zip</b>.</li>
+            <li>Download the zip(s) and pick them all here — a big export comes in parts (takeout-001.zip, -002.zip…).</li>
+          </ol>
+          <p className="mu" style={{ fontSize: 13 }}>Each album becomes an album here (Google’s “Photos from 2019”-style folders go into <b>Google Photos</b>), with the date taken, description and tagged people. Photos are shrunk like any upload; videos are skipped. Keep this page open while it runs.</p>
+          {st?.busy ? null : <input type="file" accept=".zip,application/zip" multiple onChange={(e) => { void run([...(e.target.files || [])]); e.target.value = ''; }} />}
+          {st ? (
+            <div role="status" style={{ marginTop: 10 }}>
+              {st.total ? <progress value={st.done} max={st.total} style={{ width: '100%' }} /> : null}
+              <p style={{ fontSize: 13, margin: '6px 0' }}>
+                {st.msg ? <b style={{ color: st.msg.startsWith('✓') ? 'var(--ac)' : st.msg.startsWith('Couldn') || st.msg.startsWith('No photos') ? 'var(--rd)' : undefined }}>{st.msg} </b> : null}
+                {st.total ? `${st.done} / ${st.total} (${pct}%) · ${st.added} added` : null}
+                {st.had ? ` · ${st.had} already here` : ''}{st.bad ? ` · ${st.bad} couldn’t be opened (e.g. HEIC)` : ''}{st.videos ? ` · ${st.videos} video${st.videos === 1 ? '' : 's'} skipped` : ''}
+              </p>
+              {st.busy ? <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => { stop.current = true; }}>Stop</button> : null}
+            </div>
+          ) : null}
+        </Popup>
+      ) : null}
+    </>
+  );
+}
 
 /** Move a photo to another album, or to a new one. */
 function AlbumMove({ photo, albums, onMove }: { photo: any; albums: string[]; onMove: (album: string) => Promise<void> }) {
@@ -205,6 +280,7 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
         </>
         )}
       </AddPopup>
+      {fixedAlbum ? null : <TakeoutImport photos={photos} onDone={reload} />}
       <p className="mu" style={{ fontSize: 12, margin: '0 0 12px' }}>Copy a photo, then press Ctrl+V or ⌘+V here to add it{album ? ` to “${album}”` : ' to General'}.</p>
 
       {!fixedAlbum && photos.length ? (
