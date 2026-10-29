@@ -529,7 +529,20 @@ export function Contacts() {
     const g = await regionOfPlace(c.bplace);
     if (g) patch('con', c.id, { ...(c.bcountry ? {} : { bcountry: g.country }), ...(c.bstate ? {} : { bstate: g.state }), ...(c.bcity ? {} : { bcity: g.city }) });
   };
-  const nickFill = (c: any) => { if (!String(c.nick || '').trim() && firstWord(c.name)) patch('con', c.id, { nick: firstWord(c.name) }); };
+  // a teacher or mentor (any relation with that word in it) is called "Ramesh Sir" / "Sunita Ma'am", by their gender
+  const titleOf = (c: any) => {
+    const teaches = [...[].concat(c.rel || []), ...[].concat(c.prel || [])].some((v: any) => /\b(teacher|mentor)s?\b/i.test(String(v)));
+    return teaches ? (c.gender === 'Male' ? 'Sir' : c.gender === 'Female' ? 'Ma’am' : '') : '';
+  };
+  // the nickname filled in for you (first name, plus Sir / Ma'am): kept up to date, while one you typed is left alone
+  const nickFill = (c: any) => {
+    const first = firstWord(c.name);
+    if (!first) return;
+    const nick = String(c.nick || '').trim(), title = titleOf(c);
+    const auto = !nick || [first, `${first} Sir`, `${first} Ma’am`, `${first} Ma'am`].includes(nick);
+    const want = title ? `${first} ${title}` : first;
+    if (auto && nick !== want) patch('con', c.id, { nick: want });
+  };
   // contacts saved before this get theirs once
   useEffect(() => { list('con').forEach((c: any) => nickFill(c)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // `n` keeps the ids of vendors made in one go (a bulk edit) apart
@@ -673,7 +686,7 @@ export function Contacts() {
           }
         }}
         onOpen={(c) => setLedger(c)}
-        bulk={(rows, clear) => <BulkContacts rows={rows} onDone={(after) => { after.forEach((c, i) => venLink(c, i)); clear(); }} />}
+        bulk={(rows, clear) => <BulkContacts rows={rows} onDone={(after) => { after.forEach((c, i) => { venLink(c, i); nickFill(c); }); clear(); }} />}
         extra={[{ l: 'Introduced', ic: '🧑‍🤝‍🧑', cell: (c) => {
           // the contacts this one is the "Met reference of"
           const met = list('con').filter((x: any) => String(x.via || '') === String(c.id));
