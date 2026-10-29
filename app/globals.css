@@ -478,3 +478,9 @@ form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;bor
 .modal.wide form label.ffull{grid-column:1/-1}
 /* 🌳 contacts' family tree (FamilyTree in people.tsx), on the word tree's .wtree */
 .ft-who{display:inline-flex;align-items:center;gap:6px;background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer}.ft-who:hover b{text-decoration:underline}
+/* 🗂️ All · 🌱 Life · 💼 Work switch at the top of the sidebar (ScopeSwitch in Shell.tsx) */
+.scope{display:flex;gap:2px;margin:6px 8px 8px;padding:3px;border:1px solid var(--bd);border-radius:10px;background:var(--bg)}
+.scope button{flex:1;border:0;background:none;color:var(--mu);font:inherit;font-size:12.5px;padding:5px 4px;border-radius:7px;cursor:pointer;white-space:nowrap}
+.scope button.on{background:var(--sf);color:var(--tx);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.scope.mini{justify-content:center}.scope.mini button{flex:none;font-size:16px;padding:4px 6px}
+.mscope{margin-left:6px;font-size:14px}

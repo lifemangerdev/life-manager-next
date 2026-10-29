@@ -1,6 +1,7 @@
 'use client';
 import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
-import { C, COUNTRY_CODES, delegName, Field } from '@/lib/config';
+import { C, COUNTRY_CODES, delegName, Field, inScope } from '@/lib/config';
+import { useScope } from '@/lib/scope';
 import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays } from '@/lib/util';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { isMapsLink, parseMapsLink } from '@/lib/geo';
@@ -1627,7 +1628,9 @@ export function Crud({
   };
   // delete asks first, through the list's own confirmation
   controller?.({ edit: startEdit, remove: (r: any) => setPendingDel(r), add: (defs?: Record<string, string>) => { setErr(''); setAddDefs(defs || null); setAdding(true); } });
-  const base = list(k).filter(filter || (() => true));
+  // 🗂️ All · 🌱 Life · 💼 Work (the switch at the top) leaves out the other side's rows
+  const scope = useScope();
+  const base = list(k).filter(filter || (() => true)).filter((r: any) => inScope(c, r, scope));
   // table or gallery, remembered per list in this browser; lists with their own cards start as a gallery
   const viewKey = `lifemgr-view-${k}`;
   const [view, setViewState] = useState<'table' | 'gallery' | 'list' | 'own'>(ownView?.first ? 'own' : LIST_FIRST.includes(k) ? 'list' : card || GALLERY_FIRST.includes(k) ? 'gallery' : 'table');

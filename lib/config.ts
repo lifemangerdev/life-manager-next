@@ -73,7 +73,7 @@ export type Field = {
   inline?: boolean; // 'select' that can be changed straight from the list, without opening the form
 };
 
-export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string }; // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
+export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string; noScope?: boolean }; // noScope: the Life / Work switch leaves this list alone // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
 
 const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<Field> = {}): Field => ({ n, l, ic, t, ...x });
 
@@ -375,7 +375,7 @@ export const C: Record<string, Collection> = {
   pcat: { f: [f('name', 'Life area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' })], sort: 'id', asc: true, unique: 'name' },
   // business expense / budget categories (Settings › Business)
   bcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
-  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main category)', opt: true, noCol: true, noShow: true }), f('side', 'Personal or professional?', '🧭', 'select', { o: [...REL_SIDES], showWhen: ['parent', ['']], noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
+  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main category)', opt: true, noCol: true, noShow: true }), f('side', 'Personal or professional?', '🧭', 'select', { o: [...REL_SIDES], showWhen: ['parent', ['']], noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent', noScope: true }, // has its own Personal / Professional tabs
   fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   bud: {
     f: [
@@ -692,14 +692,14 @@ C.nm = {
 /* ---------- Navigation tree ---------- */
 
 // `group` puts a small heading (e.g. "Life Areas") above the item in the sidebar; `sub` groups items within it (e.g. Time)
-export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: string; g?: string }[]; hrAfter?: boolean; group?: string; sub?: string };
+export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: string; g?: string }[]; hrAfter?: boolean; group?: string; sub?: string; scope?: 'life' | 'work' }; // scope: only shown in 🌱 Life / 💼 Work (and 🗂️ All)
 
 export const NAV: NavItem[] = [
   { k: 'home', t: 'Overview', i: '🏠', subs: [{ k: 'x', t: 'Overview' }], hrAfter: true },
   { k: 'fin', t: 'Finance', i: '💰', group: 'Life Areas', subs: [{ k: 'overview', t: 'Overview' }, { k: 'exp', t: 'Expenses' }, { k: 'inc', t: 'Money In' }, { k: 'banks', t: 'Banks' }, { k: 'budget', t: 'Budget' }, { k: 'sav', t: 'Savings' }, { k: 'cats', t: 'Categories' }, { k: 'debt', t: 'Debt' }, { k: 'invest', t: 'Investments' }, { k: 'goal', t: 'Earning Goal' }] },
-  { k: 'diet', t: 'Diet', i: '🥗', subs: [{ k: 'x', t: 'Diet' }] },
-  { k: 'health', t: 'Physical', i: '🏃', subs: [{ k: 'workout', t: 'Workout Plan' }, { k: 'log', t: 'Physical Logger' }] },
-  { k: 'work', t: 'Work', i: '💼', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
+  { k: 'diet', t: 'Diet', i: '🥗', scope: 'life', subs: [{ k: 'x', t: 'Diet' }] },
+  { k: 'health', t: 'Physical', i: '🏃', scope: 'life', subs: [{ k: 'workout', t: 'Workout Plan' }, { k: 'log', t: 'Physical Logger' }] },
+  { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
   { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'contacts', t: 'Contacts' }, { k: 'notmet', t: 'Not Met' }, { k: 'settings', t: 'Settings' }], hrAfter: true },
   // goals: the long view (what you're aiming for over years), above Todo's day-to-day
   { k: 'goals', t: 'Goals & Projects', i: '🏔️', group: 'Productivity', subs: [{ k: 'x', t: 'Goals & Projects' }] },
@@ -723,6 +723,26 @@ export const NAV: NavItem[] = [
   { k: 'profile', t: 'Profile', i: '🙋', subs: [{ k: 'x', t: 'Profile' }] },
   { k: 'set', t: 'Settings', i: '⚙️', subs: [{ k: 'x', t: 'Settings' }] },
 ];
+
+/* ---------- 🗂️ All · 🌱 Life · 💼 Work ----------
+ * The switch at the top of the sidebar filters every list that says whether a row is personal or work: a contact's
+ * Personal / Professional side, a business or job link (`biz`, `work`), "Related to" Work (`share`), or the Work life
+ * area (`cat` / `area`). Lists without any of these show everything whatever the switch.
+ */
+export type Scope = 'all' | 'life' | 'work';
+const lifeArea = (f: Field) => (f.n === 'cat' || f.n === 'area') && (f.opts === PROD_OPTS || f.vic === PROD_VIC);
+/** Whether a list's rows can be told apart as Life or Work. */
+export const hasScope = (c: Collection) => !c.noScope && c.f.some((f) => ['side', 'biz', 'share', 'work'].includes(f.n) || lifeArea(f));
+/** Which side a row is on: 'both' for a contact who's personal and professional. */
+export const rowScope = (c: Collection, r: any): 'life' | 'work' | 'both' => {
+  if (r.side === 'Both') return 'both';
+  if (r.side === 'Professional') return 'work';
+  if (r.side === 'Personal') return 'life';
+  // cat / area count only where they're the life area (an expense's category is a finance one)
+  const area = c.f.some((f) => lifeArea(f) && r[f.n] === 'Work');
+  return r.biz || r.work || r.share === 'Work' || area ? 'work' : 'life';
+};
+export const inScope = (c: Collection, r: any, scope: Scope) => scope === 'all' || !hasScope(c) || [scope, 'both'].includes(rowScope(c, r));
 
 /* ---------- Themes & fonts ---------- */
 // [name, light accent, light tint, light button text, dark accent, dark tint, dark button text]

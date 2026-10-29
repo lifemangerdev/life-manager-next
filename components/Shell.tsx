@@ -1,6 +1,7 @@
 'use client';
 import { ComponentType, FormEvent, useEffect, useRef, useState } from 'react';
-import { FONTS, NAV, THEMES } from '@/lib/config';
+import { FONTS, NAV, Scope, THEMES } from '@/lib/config';
+import { setScope, useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
 import { searchData } from '@/lib/search';
 import { is12h } from '@/lib/util';
@@ -239,8 +240,25 @@ export default function Shell() {
   return authenticated ? <AppShell /> : <Login />;
 }
 
+/** 🗂️ All · 🌱 Life · 💼 Work: what every page shows (see Scope in config). */
+function ScopeSwitch({ mini }: { mini: boolean }) {
+  const scope = useScope();
+  const opts: [Scope, string, string][] = [['all', '🗂️', 'All'], ['life', '🌱', 'Life'], ['work', '💼', 'Work']];
+  // collapsed sidebar: one button cycling through them
+  if (mini) {
+    const i = opts.findIndex(([v]) => v === scope), [, ic, l] = opts[i];
+    return <div className="scope mini"><button type="button" title={`Showing: ${l} (click to switch)`} aria-label={`Showing ${l}, switch`} onClick={() => setScope(opts[(i + 1) % 3][0])}>{ic}</button></div>;
+  }
+  return (
+    <div className="scope" role="radiogroup" aria-label="Show">
+      {opts.map(([v, ic, l]) => <button key={v} type="button" role="radio" aria-checked={scope === v} className={scope === v ? 'on' : ''} onClick={() => setScope(v)}>{ic} {t(l)}</button>)}
+    </div>
+  );
+}
+
 function AppShell() {
   const { S, saveError } = useStore();
+  const scope = useScope();
   // N opens this page's ＋ Add (its first one on screen), unless you're typing, a pop-up is open or a modifier is held
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -321,6 +339,7 @@ function AppShell() {
       <header className="mbar">
         <button type="button" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>☰</button>
         <b>{item.i} {t(item.subs.length > 1 ? sub.t : item.t)}</b>
+        {scope !== 'all' ? <span className="mscope" title={`Showing ${scope === 'life' ? 'Life' : 'Work'} only`}>{scope === 'life' ? '🌱' : '💼'}</span> : null}
         <InstallButton compact />
         <button type="button" aria-label="Search tabs" onClick={() => { setDrawer(true); setTimeout(() => (document.querySelector('.nsearch input') as HTMLInputElement | null)?.focus(), 230); }}>🔎</button>
       </header>
@@ -332,6 +351,7 @@ function AppShell() {
             {mini ? '»' : '«'}
           </button>
         </div>
+        <ScopeSwitch mini={mini && !phone} />
         <NavSearch go={go} mini={mini && !phone} expand={toggleMini} />
         {!(mini && !phone) ? (
           <div className="ncoll">
@@ -342,14 +362,14 @@ function AppShell() {
             )}
           </div>
         ) : null}
-        {NAV.map((n, ni) => {
+        {NAV.filter((n) => scope === 'all' || !n.scope || n.scope === scope).map((n, ni, nav) => {
           const multi = n.subs.length > 1;
           const isOpen = multi && open[n.k];
           return (
             <div key={n.k} className={n.sub ? 'nsub-item' : undefined}>
               {n.group ? <div className="g">{t(n.group)}</div> : null}
               {/* a group within a section (e.g. ⏰ Time: Calendar, Schedule, Time Tracker), headed where it starts */}
-              {n.sub && n.sub !== NAV[ni - 1]?.sub ? <div className="nsub">{n.sub}</div> : null}
+              {n.sub && n.sub !== nav[ni - 1]?.sub ? <div className="nsub">{n.sub}</div> : null}
               <button
                 className={route.tab === n.k && (!multi || mini) ? 'on' : ''}
                 style={route.tab === n.k && multi && !mini ? { fontWeight: 600 } : undefined}

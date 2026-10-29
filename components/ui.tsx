@@ -1,5 +1,6 @@
 'use client';
 import { ReactNode, useEffect, useState } from 'react';
+import { useScope } from '@/lib/scope';
 import { withIcon } from '@/lib/chartIcons';
 
 /**
@@ -209,15 +210,23 @@ export const Empty = ({ children }: { children: ReactNode }) => <div className="
  * Pass `analytics` only when the page has numbers to summarise.
  */
 /** Same-page tabs: any `before` tabs (e.g. 🗂️ All — the page opens on the first of them), the main view, any `more` tabs ([label, content]), then 📊 Analytics. */
-export function Tabbed({ label, main, analytics, more, before }: { label: string; main: ReactNode; analytics?: ReactNode; more?: [string, ReactNode][]; before?: [string, ReactNode][] }) {
-  const [tab, setTab] = useState(() => before?.[0]?.[0] ?? 'd');
+export function Tabbed({ label, main, analytics, more: allMore, before: allBefore }: { label: string; main: ReactNode; analytics?: ReactNode; more?: [string, ReactNode][]; before?: [string, ReactNode][] }) {
+  // 🌱 Life hides a business's tabs (🏢 …), 💼 Work hides the 👤 Personal one
+  const scope = useScope();
+  const keep = ([l]: [string, ReactNode]) => !(scope === 'life' && l.startsWith('🏢'));
+  const more = allMore?.filter(keep), before = allBefore?.filter(keep);
+  const noMain = scope === 'work' && label === '👤 Personal' && !!(before?.length || more?.length);
+  const [picked, setTab] = useState(() => allBefore?.[0]?.[0] ?? 'd');
+  const shown = [...(before || []), ...(more || [])];
+  // a tab the switch hid falls back to the first one still shown
+  const tab = (picked === 'd' && noMain) || (picked !== 'd' && picked !== 'an' && !shown.some(([l]) => l === picked)) ? (noMain ? shown[0]?.[0] : 'd') ?? 'd' : picked;
   if (!analytics && !more?.length && !before?.length) return <>{main}</>;
-  const extra = [...(before || []), ...(more || [])].find(([l]) => l === tab);
+  const extra = shown.find(([l]) => l === tab);
   return (
     <>
       <div className="sub">
         {(before || []).map(([l]) => <button key={l} className={tab === l ? 'on' : ''} onClick={() => setTab(l)}>{l}</button>)}
-        <button className={tab === 'd' ? 'on' : ''} onClick={() => setTab('d')}>{label}</button>
+        {noMain ? null : <button className={tab === 'd' ? 'on' : ''} onClick={() => setTab('d')}>{label}</button>}
         {(more || []).map(([l]) => <button key={l} className={tab === l ? 'on' : ''} onClick={() => setTab(l)}>{l}</button>)}
         {analytics ? <button className={tab === 'an' ? 'on' : ''} onClick={() => setTab('an')}>📊 Analytics</button> : null}
       </div>
