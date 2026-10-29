@@ -29,10 +29,10 @@ const fit = (a: number, nw: number, nh: number): Box => {
  * ✂️ Crop a photo before it's saved: drag the box or its corners, pick a shape, rotate.
  * `src` is a blob/data URL or a photo link; `onDone` gets the cropped file (PNG kept as PNG, else JPEG).
  */
-export function Cropper({ src, name, onDone, onClose }: { src: string; name: string; onDone: (file: File) => void; onClose: () => void }) {
+export function Cropper({ src, name, aspect: start = 0, onDone, onClose }: { src: string; name: string; aspect?: number; onDone: (file: File) => void; onClose: () => void }) {
   const [img, setImg] = useState<HTMLImageElement | null>(null);
   const [err, setErr] = useState('');
-  const [aspect, setAspect] = useState(0);
+  const [aspect, setAspect] = useState(start); // e.g. 1:1 for a profile photo (`Field.crop`), still changeable
   const [box, setBox] = useState<Box>({ x: 0.05, y: 0.05, w: 0.9, h: 0.9 });
   const wrap = useRef<HTMLDivElement>(null);
   const drag = useRef<{ g: Grip; px: number; py: number; b: Box } | null>(null);
@@ -40,7 +40,7 @@ export function Cropper({ src, name, onDone, onClose }: { src: string; name: str
 
   useEffect(() => {
     let on = true;
-    loadImg(src).then((im) => on && setImg(im)).catch(() => on && setErr('Couldn’t open this photo for cropping (a photo link may not allow it — download the photo and pick the file instead).'));
+    loadImg(src).then((im) => { if (!on) return; setImg(im); setBox(fit(start, im.naturalWidth, im.naturalHeight)); }).catch(() => on && setErr('Couldn’t open this photo for cropping (a photo link may not allow it — download the photo and pick the file instead).'));
     return () => { on = false; };
   }, [src]);
   // Escape closes the cropper only, not the form behind it

@@ -605,6 +605,8 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
           const file = e.target.files?.[0];
           setPrev(file && file.type.startsWith('image/') ? URL.createObjectURL(file) : '');
           if (file) readNumber(file, e.target.form); else setScan(null);
+          // a photo with a set shape (e.g. a square profile photo) opens the cropper as soon as it's picked or pasted
+          if (f.crop && file?.type.startsWith('image/') && !/-cropped\.(png|jpg)$/.test(file.name)) startCrop();
         }}
       />
       {scan ? (
@@ -633,7 +635,7 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
           {bg ? <small className="mu" role="status">{bg}</small> : null}
         </span>
       ) : null}
-      {crop ? <Cropper src={crop.src} name={crop.name} onDone={endCrop} onClose={() => endCrop()} /> : null}
+      {crop ? <Cropper src={crop.src} name={crop.name} aspect={f.crop} onDone={endCrop} onClose={() => endCrop()} /> : null}
       {current ? (
         <span className="ms" style={{ padding: 0, fontSize: 12 }}>
           <span className="mu" title={current.name} style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 120 }}>Now: {current.name}</span>
