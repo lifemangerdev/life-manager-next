@@ -565,7 +565,8 @@ export const C: Record<string, Collection> = {
   shop: { f: [f('item', 'Item', '🛍️'), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('price', 'Price', '💲', 'number', { m: true, opt: true }), f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL), f('store', 'Store', '🏬', 'text', { opt: true })], done: true, sort: 'item', asc: true },
   sw: { f: [f('name', 'Software name', '💻'), f('photo', 'Logo', '🖼️', 'file', { img: true, opt: true }), f('vendor', 'Vendor (brand)', '🏪', 'combo', { opt: true, ph: 'Search vendors or type a brand, e.g. Adobe', from: [['ven', 'name'], ['sw', 'vendor']], logoFrom: ['ven', 'name', 'logo'] }), f('plat', 'Platform type', '📱', 'multi', { o: PLATS, opt: true }),
       // each link only when its platform is ticked
-      f('murl', 'Mobile app link', '📱', 'text', { opt: true, web: true, ph: 'App Store / Play Store link', showWhen: ['plat', ['Mobile application']] }),
+      f('iurl', 'iOS app link', '🍎', 'text', { opt: true, web: true, ph: 'Apple App Store link', showWhen: ['plat', ['Mobile application']] }),
+      f('aurl', 'Android app link', '🤖', 'text', { opt: true, web: true, ph: 'Google Play Store link', showWhen: ['plat', ['Mobile application']] }),
       f('wurl', 'Web app link', '🌐', 'text', { opt: true, web: true, ph: 'e.g. figma.com', showWhen: ['plat', ['Web application']] }),
       f('stock', 'Downloaded?', '⬇️', 'checkbox', { yn: ['Downloaded', 'Not downloaded'] }),
       f('durl', 'Desktop app link', '💻', 'text', { opt: true, web: true, ph: 'Download page link', showWhen: ['plat', ['Desktop application']] }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },

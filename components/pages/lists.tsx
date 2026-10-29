@@ -1006,7 +1006,7 @@ export function Software() {
             editable
             // software saved with a link but without its platform ticked opens with it ticked, so the link stays
             prepEdit={(r: any) => {
-              const plat = [...new Set([...[].concat(r.plat || []), ...(r.murl ? ['Mobile application'] : []), ...(r.wurl ? ['Web application'] : []), ...(r.durl ? ['Desktop application'] : [])])];
+              const plat = [...new Set([...[].concat(r.plat || []), ...(r.iurl || r.aurl || r.murl ? ['Mobile application'] : []), ...(r.wurl ? ['Web application'] : []), ...(r.durl ? ['Desktop application'] : [])])];
               return plat.length !== [].concat(r.plat || []).length ? { ...r, plat } : r;
             }}
             confirmDelete="software"
@@ -1037,7 +1037,7 @@ export function Passwords() {
       const sw = list('sw').find((x: any) => String(x.id) === el.sw.value);
       if (!sw) return;
       if (!el.site.value.trim()) setFieldValue(el.site, sw.name);
-      if (!el.url.value.trim() && (sw.wurl || sw.murl)) setFieldValue(el.url, sw.wurl || sw.murl);
+      if (!el.url.value.trim() && (sw.wurl || sw.iurl || sw.aurl || sw.murl)) setFieldValue(el.url, sw.wurl || sw.iurl || sw.aurl || sw.murl);
       return;
     }
     if (name !== 'site') return;
@@ -1046,7 +1046,7 @@ export function Passwords() {
     const sel = el.sw as HTMLSelectElement | undefined;
     if (!sw || !sel) return;
     sel.value = String(sw.id);
-    const link = sw.wurl || sw.murl || sw.durl;
+    const link = sw.wurl || sw.iurl || sw.aurl || sw.murl || sw.durl;
     if (link && el.url && !el.url.value.trim()) setFieldValue(el.url, link);
   };
   return (
