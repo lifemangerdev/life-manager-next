@@ -1125,6 +1125,7 @@ function TodoLine({ r }: { r: any }) {
       {r.from ? <> from <b>{fmtTime(r.from)}</b></> : null}
       {r.to ? <>{r.from ? ',' : ''} to <b>{fmtTime(r.to)}</b></> : null}
       {r.why ? <> for <b>{r.why}</b></> : null}
+      {[].concat(r.tags || []).length ? <span style={{ fontWeight: 400 }}> {[].concat(r.tags).map((t: string) => <span key={t} className="tag">#{t}</span>)}</span> : null}
       {left ? <span className="mu" style={{ fontWeight: 400, fontSize: 12, color: left.endsWith('overdue') ? 'var(--rd)' : undefined }}> · ⌛ {left}</span> : null}
     </>
   );
