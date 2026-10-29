@@ -18,6 +18,9 @@ function NoteForm({ note, folders, onDone }: { note?: any; folders: string[]; on
   const { add, patch } = useStore();
   const ed = useRef<HTMLDivElement | null>(null);
   const [err, setErr] = useState('');
+  // 💾 Save keeps the note open (a new note becomes that note, so saving again updates it); Save & exit closes it
+  const [id, setId] = useState<number | null>(note?.id ?? null);
+  const [saved, setSaved] = useState('');
   const edRef = (el: HTMLDivElement | null) => {
     ed.current = el;
     if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = note?.html ? cleanHtml(note.html) : ''; }
@@ -35,9 +38,12 @@ function NoteForm({ note, folders, onDone }: { note?: any; folders: string[]; on
     if (!title && !plain(html)) return setErr('Give the note a title or write something.');
     const v = { title, folder: String(fd.get('folder') || '').trim(), tags: tagsOf(String(fd.get('tags') || '')), pin: !!fd.get('pin'), html };
     const now = new Date().toISOString();
-    if (note) patch('note', note.id, { ...v, edited: now });
-    else add('note', { id: Date.now(), ...v, created: now });
-    onDone();
+    if (id != null) patch('note', id, { ...v, edited: now });
+    else { const nid = Date.now(); add('note', { id: nid, ...v, created: now }); setId(nid); }
+    setErr('');
+    const exit = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value !== 'stay';
+    if (exit) { onDone(); return; }
+    setSaved(`Saved ✓ ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`);
   };
   return (
     <form onSubmit={save}>
@@ -60,8 +66,10 @@ function NoteForm({ note, folders, onDone }: { note?: any; folders: string[]; on
       </div>
       {err ? <p style={{ color: 'var(--rd)', margin: 0, flexBasis: '100%', gridColumn: '1 / -1' }}>{err}</p> : null}
       <div className="modal-act" style={{ gridColumn: '1 / -1' }}>
-        {note ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onDone}>Cancel</button> : null}
-        <button className="btn">{note ? 'Save changes' : 'Save note'}</button>
+        {saved ? <span className="mu" role="status" style={{ fontSize: 12, marginRight: 'auto' }}>{saved}</span> : null}
+        {note ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onDone}>{saved ? 'Close' : 'Cancel'}</button> : null}
+        <button className="btn" name="act" value="stay" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }}>💾 Save</button>
+        <button className="btn" name="act" value="exit">Save &amp; exit</button>
       </div>
     </form>
   );
