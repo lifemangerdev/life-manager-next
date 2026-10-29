@@ -93,6 +93,8 @@ function upgrade(raw: any) {
   // a professional-only contact doesn't keep a personal relation (the form used to save one it had hidden)
   if (Array.isArray(raw.con) && raw.con.some((c: any) => c.side === 'Professional' && Array.isArray(c.rel) && c.rel.length))
     raw.con = raw.con.map((c: any) => (c.side === 'Professional' && Array.isArray(c.rel) && c.rel.length ? { ...c, rel: [] } : c));
+  // backups became daily (kept 7 days) on 2026-10-30: a schedule saved before that switches to every day, once
+  if (raw.bak && typeof raw.bak === 'object' && !raw.bak.daily7) raw.bak = { ...raw.bak, freq: 'daily', daily7: true };
   REPEAT_KEYS.forEach((k) => { if (Array.isArray(raw[k])) raw[k] = withRepeat(raw[k]); });
   // workout plan / log: the old shared "sets × reps / duration" text becomes separate sets, reps and duration (or notes)
   ['wp', 'wl'].forEach((k) => {

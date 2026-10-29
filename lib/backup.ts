@@ -11,11 +11,19 @@ export const BAK_KEY = 'bak'; // settings: { freq, keep, photos, dl, last, err }
 export type BakFreq = 'off' | 'daily' | 'weekly' | 'monthly';
 export type BakSettings = { freq: BakFreq; keep: number; photos: boolean; dl: boolean; last?: string; err?: string };
 export const BAK_FREQS: [BakFreq, string][] = [['off', 'Off'], ['daily', 'Every day'], ['weekly', 'Every week'], ['monthly', 'Every month']];
-export const BAK_KEEP = [3, 5, 10, 20];
+/** Backups older than this many days are deleted (the newest one always stays). */
+export const KEEP_DAYS = 7;
 const DAYS: Record<BakFreq, number> = { off: 0, daily: 1, weekly: 7, monthly: 30 };
 
-/** Your backup settings, weekly and keeping 5 until you change them. */
-export const bakSettings = (S: any): BakSettings => ({ freq: 'weekly', keep: 5, photos: false, dl: false, ...(S[BAK_KEY] || {}) });
+/** Your backup settings, every day until you change them. */
+export const bakSettings = (S: any): BakSettings => ({ freq: 'daily', keep: KEEP_DAYS, photos: false, dl: false, ...(S[BAK_KEY] || {}) });
+
+/** Delete the backups older than KEEP_DAYS, always keeping the newest (so there's one even after a long break). */
+export async function pruneBackups() {
+  const all = await backupDB.list(); // newest first
+  const cut = Date.now() - KEEP_DAYS * 864e5;
+  for (const x of all.slice(1)) if (new Date(x.at).getTime() < cut) await backupDB.remove(x.id);
+}
 
 /** Whether a scheduled backup is due now. */
 export const backupDue = (b: BakSettings) => b.freq !== 'off' && (!b.last || Date.now() - new Date(b.last).getTime() >= DAYS[b.freq] * 864e5 - 60e3);
@@ -39,13 +47,12 @@ export function downloadBackup(o: any, name = `life-manager-backup-${today()}.js
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-/** Save a backup in your account, then drop the oldest beyond `keep`. */
+/** Save a backup in your account, then delete those older than KEEP_DAYS. */
 export async function takeBackup(S: any, b: BakSettings, auto: boolean) {
   const data = await buildBackup(S, b.photos);
   const at = new Date().toISOString();
   await backupDB.put({ id: `bak-${Date.now()}`, at, size: JSON.stringify(data).length, photos: b.photos, auto, data });
-  const all = await backupDB.list();
-  for (const x of all.slice(Math.max(1, b.keep))) await backupDB.remove(x.id);
+  await pruneBackups();
   if (b.dl) downloadBackup(data, `life-manager-backup-${at.slice(0, 16).replace('T', '-').replace(':', '')}.json`);
   return at;
 }

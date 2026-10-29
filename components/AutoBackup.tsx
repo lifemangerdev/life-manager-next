@@ -1,9 +1,9 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import { useStore } from '@/lib/store';
-import { BAK_KEY, backupDue, bakSettings, takeBackup } from '@/lib/backup';
+import { BAK_KEY, backupDue, bakSettings, pruneBackups, takeBackup } from '@/lib/backup';
 
-/** Takes the scheduled backup (Settings › Backups) when one is due: checked when the app opens and every hour. */
+/** Takes the scheduled backup (Settings › Backups) when one is due, and deletes those over a week old: checked when the app opens and every hour. */
 let running = false;
 export function AutoBackup() {
   const { S, setKey } = useStore();
@@ -12,7 +12,9 @@ export function AutoBackup() {
   useEffect(() => {
     const check = async () => {
       const S = latest.current, b = bakSettings(S);
-      if (running || !backupDue(b)) return;
+      if (running) return;
+      pruneBackups().catch(() => {});
+      if (!backupDue(b)) return;
       running = true;
       try {
         const at = await takeBackup(S, b, true);

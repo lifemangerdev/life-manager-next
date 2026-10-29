@@ -9,7 +9,7 @@ import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
 import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
-import { applyBackup, BAK_FREQS, BAK_KEEP, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, takeBackup } from '@/lib/backup';
+import { applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, KEEP_DAYS, takeBackup } from '@/lib/backup';
 import { WeatherLocation } from '../Weather';
 import { NavCtx } from './home';
 import { previewSound, SOUNDS } from '../Reminders';
@@ -375,16 +375,12 @@ function Backups({ onNote }: { onNote: (s: string) => void }) {
     <Card title="🗄️ Backups">
       <p className="mu" style={{ marginTop: 0 }}>
         A copy of all your data is saved in your account on a schedule, so you can go back to it if something is deleted or changed by mistake.
-        Backups are taken while the app is open.
+        Backups are taken while the app is open, and those older than {KEEP_DAYS} days are deleted (the newest always stays). Download one to keep it longer.
       </p>
       <form onSubmit={(e) => e.preventDefault()} style={{ alignItems: 'flex-end' }}>
         <label>
           🔁 Back up automatically
           <select value={b.freq} onChange={(e) => set({ freq: e.target.value as any })}>{BAK_FREQS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select>
-        </label>
-        <label>
-          🗂️ Keep the last
-          <select value={b.keep} onChange={(e) => set({ keep: +e.target.value })}>{BAK_KEEP.map((n) => <option key={n} value={n}>{n} backups</option>)}</select>
         </label>
         <label className="fcheck"><input type="checkbox" checked={b.photos} onChange={(e) => set({ photos: e.target.checked })} /><span>🖼️ Include photos and files (much larger)</span></label>
         <label className="fcheck"><input type="checkbox" checked={b.dl} onChange={(e) => set({ dl: e.target.checked })} /><span>⬇ Also download a copy to this device</span></label>
