@@ -362,7 +362,7 @@ function TimeChart({ title, rows, mode }: { title: string; rows: [string, number
 function TimeAnalytics() {
   const { list } = useStore();
   const [p, setP] = useState<'today' | 'yesterday' | 'week' | 'month' | 'quarter' | 'year' | 'all'>('week');
-  const [chart, setChart] = useChartMode('timetracker', 'bar');
+  const [chart, setChart] = useChartMode('timetracker', 'pie');
   const t = new Date(today() + 'T12:00');
   const monday = ld(new Date(t.getFullYear(), t.getMonth(), t.getDate() - weekPos(t))); // the week's first day (Settings)
   const yesterday = ld(new Date(t.getFullYear(), t.getMonth(), t.getDate() - 1));

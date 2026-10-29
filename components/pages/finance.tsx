@@ -293,7 +293,7 @@ function HBars({ rows, total, max = 8, title }: { rows: [string, number, number]
 const inScope = (biz: string) => (r: any) => biz === '*' || String(r.biz || '') === biz;
 function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
   const { list } = useStore();
-  const [chart, setChart] = useChartMode('expenses', 'bar');
+  const [chart, setChart] = useChartMode('expenses', 'pie');
   const [p, setP] = useState('month');
   const exps = list('exp').filter(inScope(biz)), buds = list('bud').filter(inScope(biz));
   const [from, to] = periodRange(p);
