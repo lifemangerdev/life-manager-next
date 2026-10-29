@@ -38,6 +38,7 @@ export type Field = {
   any?: string; // a choice that counts as every other one when filtering (e.g. a budget's "All seasons")
   showWhen?: [string, string[]]; // the other way round: only shown while another field has one of these values
   links?: [string, string, string, string?][]; // 'links': [collection, name field, label, photo field] it picks from (stored as "collection:id")
+  linkNew?: string; // 'links': a name not in the lists can be added to this one of them (e.g. 'sk' adds a new skill) and linked
   scan?: import('./docscan').ScanKind; // 'file': read this kind of document's number from the upload into the row's `no`
   noCol?: boolean; // left out of the table view (still in the form and on cards)
   derive?: (row: any) => any; // worked out from the row (not asked, not stored), e.g. time of day from the start time
@@ -525,7 +526,7 @@ export const C: Record<string, Collection> = {
       f('met', 'First met in person', '👋', 'date', { blank: true, opt: true }), f('known', 'Known since', '📆', 'text', { derive: knownSince, opt: true }), f('metAt', 'Met first at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), f('via', 'Met reference of', '🧑‍🤝‍🧑', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, addNew: 'contact' }),
       f('last', 'Last contacted', '🕒', 'date', { blank: true }),
       f('died', 'Death anniversary', '🕊️', 'date', { blank: true }),
-      f('skills', 'Skills', '🛠️', 'links', { sec: 'Other info', last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']] }),
+      f('skills', 'Skills', '🛠️', 'links', { sec: 'Other info', last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']], linkNew: 'sk' }),
       f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
       f('li', 'LinkedIn', '💼', 'text', { sec: '🌐 Social media', opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.linkedin.com/in/{v}', from: /linkedin\.com\/in\/([^/?#]+)/i } }),

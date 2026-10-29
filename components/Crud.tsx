@@ -889,7 +889,7 @@ export function linkedItems(f: Field, v: any, list: (k: string) => any[]) {
 }
 
 function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
-  const { list } = useStore();
+  const { list, add } = useStore();
   const [vals, setVals] = useState<string[]>(initial);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
@@ -899,6 +899,17 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
     .filter((x) => x.name && !vals.includes(x.key));
   const shown = all.filter((x) => !needle || x.name.toLowerCase().includes(needle) || x.label.toLowerCase().includes(needle)).slice(0, 50);
   const pick = (key: string) => { setVals([...vals, key]); setQ(''); setHi(0); };
+  // ＋ a name that isn't in the list yet (`linkNew`): added to it, e.g. as a new skill, and linked
+  const nl = f.linkNew ? (f.links || []).find(([k]) => k === f.linkNew) : undefined;
+  const typed = q.trim();
+  const canNew = !!nl && !!typed && !list(nl[0]).some((r: any) => String(r[nl[1]] || '').trim().toLowerCase() === typed.toLowerCase());
+  const addNew = () => {
+    if (!nl || !canNew) return;
+    const id = Date.now();
+    add(nl[0], { id, [nl[1]]: typed, created: new Date().toISOString() });
+    pick(`${nl[0]}:${id}`);
+  };
+  const newLabel = nl ? nl[2].replace(/^\S+ /, '').toLowerCase() : '';
   return (
     <div className="chips sug">
       {linkedItems(f, vals, list).map((x) => (
@@ -915,17 +926,22 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
         onKeyDown={(e) => {
           if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(h + 1, shown.length - 1)); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
-          else if (e.key === 'Enter') { e.preventDefault(); if (shown[hi]) pick(shown[hi].key); }
+          else if (e.key === 'Enter') { e.preventDefault(); if (shown[hi]) pick(shown[hi].key); else addNew(); }
           else if (e.key === 'Backspace' && !q && vals.length) setVals(vals.slice(0, -1));
         }}
       />
       {open ? (
         <span className="nsearch-list" role="listbox" style={{ display: 'block' }}>
+          {canNew ? (
+            <button type="button" role="option" aria-selected={!shown.length} className={'withpic' + (!shown.length ? ' on' : '')} onMouseDown={(e) => { e.preventDefault(); addNew(); }}>
+              <span style={{ flex: 1 }}>＋ Add “{typed}” as a new {newLabel}</span>
+            </button>
+          ) : null}
           {shown.length ? shown.map((x, i) => (
             <button key={x.key} type="button" role="option" aria-selected={i === hi} className={'withpic' + (i === hi ? ' on' : '')} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); pick(x.key); }}>
               {x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}<span style={{ flex: 1 }}>{x.name}</span><small className="mu">{x.label}</small>
             </button>
-          )) : <span className="mu" style={{ display: 'block', fontSize: 12, padding: '6px 10px' }}>{all.length ? 'Nothing matches' : `Nothing to link yet: add some in ${(f.links || []).map(([, , l]) => l.replace(/^\S+ /, '') + 's').join(', ')} first.`}</span>}
+          )) : canNew ? null : <span className="mu" style={{ display: 'block', fontSize: 12, padding: '6px 10px' }}>{all.length ? 'Nothing matches' : `Nothing to link yet: add some in ${(f.links || []).map(([, , l]) => l.replace(/^\S+ /, '') + 's').join(', ')} first.`}</span>}
         </span>
       ) : null}
     </div>
