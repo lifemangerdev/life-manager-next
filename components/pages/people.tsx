@@ -394,6 +394,12 @@ async function suggestGenderNow(form: HTMLFormElement, sel: HTMLSelectElement) {
   genderNote(sel, `🤖 Guessed ${r.why} — please check`);
 }
 
+/** A teacher or mentor (any relation with that word in it) is "Sir" / "Ma’am" by their gender, else ''. */
+const titleOf = (c: any) => {
+  const teaches = [...[].concat(c.rel || []), ...[].concat(c.prel || [])].some((v: any) => /\b(teacher|mentor)s?\b/i.test(String(v)));
+  return teaches ? (c.gender === 'Male' ? 'Sir' : c.gender === 'Female' ? 'Ma’am' : '') : '';
+};
+
 /**
  * 🌳 Hierarchy: the family tree from contacts' Father of / Mother of. Parents who share children show as one couple
  * ("Ramesh 💍 Sunita") with their children under them; a mother whose children all have a father shows beside him.
@@ -419,7 +425,7 @@ function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void 
     const r = byId.get(id);
     return (
       <button type="button" className="ft-who" title={`Edit ${r.name}`} onClick={() => act.edit(r)}>
-        {r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <Avatar r={r} className="logo" />}<b>{r.name}</b>
+        {r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <Avatar r={r} className="logo" />}<b>{r.name}{titleOf(r) ? ` ${titleOf(r)}` : ''}</b>
       </button>
     );
   };
@@ -581,11 +587,6 @@ export function Contacts() {
     const g = await regionOfPlace(c.bplace);
     if (g) patch('con', c.id, { ...(c.bcountry ? {} : { bcountry: g.country }), ...(c.bstate ? {} : { bstate: g.state }), ...(c.bcity ? {} : { bcity: g.city }) });
   };
-  // a teacher or mentor (any relation with that word in it) is called "Ramesh Sir" / "Sunita Ma'am", by their gender
-  const titleOf = (c: any) => {
-    const teaches = [...[].concat(c.rel || []), ...[].concat(c.prel || [])].some((v: any) => /\b(teacher|mentor)s?\b/i.test(String(v)));
-    return teaches ? (c.gender === 'Male' ? 'Sir' : c.gender === 'Female' ? 'Ma’am' : '') : '';
-  };
   // the nickname filled in for you (first name, plus Sir / Ma'am): kept up to date, while one you typed is left alone
   const nickFill = (c: any) => {
     const first = firstWord(c.name);
@@ -720,6 +721,8 @@ export function Contacts() {
           : biz ? (c) => !c.arch && String(c.biz || '') === biz && (!workRole || hasWorkRole(c, workRole))
           : (c) => !c.arch && personal(c)}
         noAdd={archived}
+        // "Sunita Sharma Ma’am": a teacher's or mentor's title after the name, in every view
+        titleSuffix={(c) => (titleOf(c) ? ` ${titleOf(c)}` : null)}
         ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
         // a new contact's languages start as Hindi and English (still editable); in a business's tab it's that business's
         defaults={{ langs: ['Hindi', 'English'], ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }) }}
