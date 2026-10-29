@@ -394,19 +394,20 @@ async function suggestGenderNow(form: HTMLFormElement, sel: HTMLSelectElement) {
   genderNote(sel, `🤖 Guessed ${r.why} — please check`);
 }
 
-/** ✏️ Edit in the selection bar: move to Personal or a business, set the gender, or add / replace / remove a relation (and sub-relation), on every ticked contact. */
+/** ✏️ Edit in the selection bar: move to Personal or a business, set the gender or the place first met at, or add / replace / remove a relation (and sub-relation), on every ticked contact. */
 function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) => void }) {
   const { list, patch } = useStore();
   const [open, setOpen] = useState(false);
   const [biz, setBiz] = useState(''); // '' = don't change, '-' = Personal, else a business's id
   const [gender, setGender] = useState('');
+  const [metAt, setMetAt] = useState(''); // '' = don't change, '-' = clear, else a place's id
   const [cat, setCat] = useState('');
   const [sub, setSub] = useState('');
   const [mode, setMode] = useState<'add' | 'replace' | 'remove'>('add');
   const genders = C.con.f.find((f) => f.n === 'gender')?.o || [];
   const cats = relCatOptions(list).map((o: any) => (typeof o === 'string' ? { name: o, subs: [] as string[] } : { name: o.g, subs: o.o as string[] }));
   const subs = cats.find((c) => c.name === cat)?.subs || [];
-  const close = () => { setOpen(false); setBiz(''); setGender(''); setCat(''); setSub(''); setMode('add'); };
+  const close = () => { setOpen(false); setBiz(''); setGender(''); setMetAt(''); setCat(''); setSub(''); setMode('add'); };
   const n = rows.length;
   const apply = () => {
     const value = cat && sub ? `${cat} › ${sub}` : cat;
@@ -416,6 +417,7 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
       const changes: any = {};
       if (biz) changes.biz = biz === '-' ? '' : biz;
       if (gender) changes.gender = gender === '-' ? '' : gender;
+      if (metAt) changes.metAt = metAt === '-' ? '' : metAt;
       if (cat) {
         const rels: string[] = [].concat(c.rel || []).map(String).filter(Boolean);
         changes.rel = mode === 'replace' ? [value]
@@ -431,7 +433,9 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
     close();
   };
   const bizName = (id: string) => list('biz').find((b: any) => String(b.id) === id)?.name || 'a business';
-  const what = [biz ? (biz === '-' ? 'move to Personal' : `move to Work — ${bizName(biz)}`) : '', gender ? `gender → ${gender === '-' ? 'not set' : gender}` : '', cat ? `${mode === 'add' ? 'add' : mode === 'replace' ? 'set relation to' : 'remove'} ${cat && sub ? `${cat} › ${sub}` : cat}${mode === 'remove' && !sub && subs.length ? ' (and its sub-relations)' : ''}` : ''].filter(Boolean).join(' · ');
+  const places = [...list('plc')].sort((a: any, b: any) => String(a.title || '').localeCompare(String(b.title || '')));
+  const placeName = (id: string) => places.find((p: any) => String(p.id) === id)?.title || 'a place';
+  const what = [biz ? (biz === '-' ? 'move to Personal' : `move to Work — ${bizName(biz)}`) : '', gender ? `gender → ${gender === '-' ? 'not set' : gender}` : '', metAt ? `met first at → ${metAt === '-' ? 'not set' : placeName(metAt)}` : '', cat ? `${mode === 'add' ? 'add' : mode === 'replace' ? 'set relation to' : 'remove'} ${cat && sub ? `${cat} › ${sub}` : cat}${mode === 'remove' && !sub && subs.length ? ' (and its sub-relations)' : ''}` : ''].filter(Boolean).join(' · ');
   return (
     <>
       <button type="button" className="btn" onClick={() => setOpen(true)}>✏️ Edit {n}</button>
@@ -449,6 +453,13 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
             <select value={gender} onChange={(e) => setGender(e.target.value)}>
               <option value="">— Don’t change —</option>
               {genders.map((g) => <option key={g} value={g}>{g}</option>)}
+              <option value="-">Clear (not set)</option>
+            </select>
+          </label>
+          <label>📍 Met first at
+            <select value={metAt} onChange={(e) => setMetAt(e.target.value)}>
+              <option value="">— Don’t change —</option>
+              {places.map((p: any) => <option key={p.id} value={String(p.id)}>{p.title}</option>)}
               <option value="-">Clear (not set)</option>
             </select>
           </label>
