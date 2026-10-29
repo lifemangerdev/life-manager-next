@@ -581,17 +581,17 @@ export function Settings() {
           <label>
             Mobile applications
             <select name="mobileOS" defaultValue={p.mobileOS || 'both'}>
-              <option value="android">Android user</option>
-              <option value="ios">iOS user</option>
-              <option value="both">Use both Android and iOS</option>
+              <option value="android">🤖 Android user</option>
+              <option value="ios">🍎 iOS user</option>
+              <option value="both">🤖 Android + 🍎 iOS user</option>
             </select>
           </label>
           <label>
             Desktop and web applications
             <select name="desktopOS" defaultValue={p.desktopOS || 'both'}>
-              <option value="android">Android user</option>
-              <option value="ios">iOS user</option>
-              <option value="both">Use both Android and iOS</option>
+              <option value="android">🤖 Android user</option>
+              <option value="ios">🍎 iOS user</option>
+              <option value="both">🤖 Android + 🍎 iOS user</option>
             </select>
           </label>
           <button className="btn">Save</button>
