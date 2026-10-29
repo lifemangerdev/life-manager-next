@@ -1,6 +1,6 @@
 'use client';
 import { ChangeEvent, FormEvent, useContext, useEffect, useRef, useState } from 'react';
-import { COUNTRY_CODES, CURRENCIES, Field, FONTS, LANGUAGES, THEMES } from '@/lib/config';
+import { BIZ_CATS_KEY, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, THEMES } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
 import { phoneEmail, supabase } from '@/lib/supabase';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
@@ -481,7 +481,11 @@ function ChangePassword() {
 
 /** Settings › 🏢 Business: your businesses (Work › Business), and which get their own tab in Expenses, Budget and Contacts. */
 function BusinessSettings() {
-  const { list, patch } = useStore();
+  const { list, patch, add } = useStore();
+  // a starting set of business categories the first time (edit them freely)
+  useEffect(() => {
+    if (!list(BIZ_CATS_KEY).length) DEFAULT_BIZ_CATS.forEach(([name, icon], i) => add(BIZ_CATS_KEY, { id: Date.now() + i, name, icon, subs: [], created: new Date().toISOString() }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const nav = useContext(NavCtx);
   const bizs = list('biz');
   const closed = (b: any) => ['Closed', 'Sold'].includes(b.status);
@@ -496,6 +500,9 @@ function BusinessSettings() {
         </label>
       )) : <p className="mu">No businesses yet.</p>}
       <button type="button" className="fclear" onClick={() => nav('work', 'biz')}>🏢 Add or edit businesses in Work › Business</button>
+      <h4 style={{ margin: '18px 0 4px' }}>🏷️ Business expense &amp; budget categories</h4>
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>An expense Related to <b>Work</b>, and a budget marked for a business, choose their Category from these instead of your personal ones.</p>
+      <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category" />
     </Card>
   );
 }

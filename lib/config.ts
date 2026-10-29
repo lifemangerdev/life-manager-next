@@ -47,6 +47,7 @@ export type Field = {
   para?: boolean; // text in paragraphs: a box that grows as you type (Shift + Enter for a new line), shown with its line breaks
   last?: boolean; // shown after the other fields in tables, cards and lists (the form keeps it where it is)
   bare?: boolean; // 'file' photo: rows without one show nothing in its place (no placeholder icon)
+  alt?: { when: [string, string[]]; opts: (list: (k: string) => any[]) => any[]; vic?: (list: (k: string) => any[], v: string) => string }; // 'select': other choices while another field has one of these values ('*' = any)
   create?: string; // 'combo': a name that isn't suggested yet is offered as "＋ Create <create> “…”" (e.g. a new merchant)
   addNew?: string; // 'ref': a "＋ Add a new …" choice that creates the row (named as typed) in the referenced list and picks it
   logoFrom?: [string, string, string]; // [collection, name field, photo field]: show that row's photo next to a matching 'combo' value or 'chips' name
@@ -68,6 +69,12 @@ const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<
 
 // a category dropdown over the Finance categories, showing each category's icon
 const FIN_CAT_SEL: Partial<Field> = { opts: (l) => catOptions(l(FIN_CATS_KEY)), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) };
+/** Business expense / budget categories (Settings › Business), stored like the finance ones. */
+export const BIZ_CATS_KEY = 'bcat';
+export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
+// until they're set up in Settings › Business, the starting set
+const bizCatList = (l: (k: string) => any[]) => (l(BIZ_CATS_KEY).length ? l(BIZ_CATS_KEY) : DEFAULT_BIZ_CATS.map(([name, icon], i) => ({ id: i + 1, name, icon, subs: [] })));
+const bizCats = (when: [string, string[]]): Field['alt'] => ({ when, opts: (l) => catOptions(bizCatList(l)), vic: (l, v) => catIcon(bizCatList(l), v) });
 
 export const TODO_STATUS = ['Not started', 'In progress', 'Completed'];
 /** A task still to do. Tasks saved before Todo had a status only have `done`. */
@@ -242,12 +249,13 @@ export const C: Record<string, Collection> = {
   exp: {
     f: [
       f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure' }), f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name']], sl: (r) => r.cat, ph: 'Search budgets or type a name' }),
-      f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
+      // work expenses use the business categories (Settings › Business)
+      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
-      // a business's (Work › Business, e.g. Owala's Kitchen) rather than personal: it shows in that business's tab, not the personal list
-      BIZ_F,
-      // shared with others: who it's split with, how, and who paid (the total stays the whole bill; My share is worked out)
-      f('share', 'Personal or group expense?', '👥', 'select', { o: ['Personal', 'Group'], filter: true }),
+      // what it's for: personal, shared with others (split), or work — a business's (Work › Business, e.g. Owala's Kitchen),
+      // which shows in that business's tab and uses its categories
+      f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Group', 'Work'], filter: true }),
+      { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']] },
       f('with', 'Split with', '🧑‍🤝‍🧑', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts or type a name', showWhen: ['share', ['Group']] }),
       f('split', 'How to split', '➗', 'select', { o: ['Equally', 'My share is a set amount'], showWhen: ['share', ['Group']], noCol: true }),
       f('mine', 'My share', '💵', 'number', { m: true, opt: true, showWhen: ['split', ['My share is a set amount']], noCol: true }),
@@ -277,6 +285,8 @@ export const C: Record<string, Collection> = {
     sort: 'by', asc: true,
   },
   pcat: { f: [f('name', 'Life area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' })], sort: 'id', asc: true },
+  // business expense / budget categories (Settings › Business)
+  bcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true },
   fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true },
   bud: {
     f: [
@@ -290,7 +300,7 @@ export const C: Record<string, Collection> = {
       // when it falls: a yearly one in which month, and the date (of the month / quarter / that month)
       f('ymon', 'Month', '🗓️', 'select', { o: MONTH_NAMES, none: '—', opt: true, showWhen: ['rec', ['Yearly']], noCol: true }),
       f('mday', 'Date', '📅', 'number', { opt: true, ph: 'Day of the month, 1–31', showWhen: ['rec', ['Monthly', 'Quarterly', 'Yearly']], noCol: true }),
-      f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL),
+      f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['biz', ['*']]) }),
       // the part of life it's for: the same categories as tasks and habits (Settings)
       f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true }),
       WORK_SUB('area'),

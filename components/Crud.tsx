@@ -651,6 +651,54 @@ function RefAdd({ f, initial }: { f: Field; initial: string }) {
   );
 }
 
+/**
+ * A dropdown; with `alt`, it switches to other choices while another field in the form has one of the given values
+ * (e.g. an expense's Category lists the business categories when it's Related to Work; '*' = any value).
+ */
+function SelectBox({ f, cur }: { f: Field; cur?: any }) {
+  const { list } = useStore();
+  const ref = useRef<HTMLSelectElement>(null);
+  const [alt, setAlt] = useState(false);
+  useEffect(() => {
+    const form = ref.current?.form;
+    if (!form || !f.alt) return;
+    const [dep, vals] = f.alt.when;
+    const read = () => {
+      const el = form.elements.namedItem(dep) as HTMLInputElement | null;
+      const v = String(el?.value || '');
+      setAlt(vals.includes('*') ? !!v : vals.includes(v));
+    };
+    read();
+    const on = (e: Event) => (e.target as HTMLInputElement).name === dep && read();
+    form.addEventListener('change', on);
+    form.addEventListener('input', on);
+    return () => { form.removeEventListener('change', on); form.removeEventListener('input', on); };
+  }, [f.alt]);
+  const opts = alt && f.alt ? f.alt.opts(list) : f.opts ? f.opts(list) : f.o!;
+  const vic = alt && f.alt?.vic ? f.alt.vic : f.vic;
+  // keep a saved value that isn't in the list (e.g. typed before this became a dropdown) so editing doesn't lose it
+  const ic = (v: string) => { const i = vic?.(list, v); return i ? i + ' ' : ''; };
+  const known = !cur || opts.some((o: any) => (typeof o === 'string' ? o === cur : o.g === cur || o.o.some((x: string) => `${o.g} › ${x}` === cur)));
+  return (
+    <select ref={ref} name={f.n} defaultValue={cur ?? (f.none ? '' : undefined)} key={alt ? 'alt' : 'main'}>
+      {f.none ? <option value="">{f.none}</option> : null}
+      {known ? null : <option value={cur}>{cur}</option>}
+      {opts.map((o: any) =>
+        typeof o === 'string' ? (
+          <option key={o} value={o}>{ic(o)}{o}</option>
+        ) : (
+          <optgroup key={o.g} label={ic(o.g) + o.g}>
+            {o.self ? <option value={o.g}>{ic(o.g)}{o.g} — main category</option> : null}
+            {o.o.map((x: string) => (
+              <option key={x} value={`${o.g} › ${x}`}>{x}</option>
+            ))}
+          </optgroup>
+        )
+      )}
+    </select>
+  );
+}
+
 function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<string, any>; cc?: string; k: string; current?: any }) {
   const t = f.t || 'text';
   const { list } = useStore();
@@ -687,31 +735,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
       </div>
     );
   }
-  if (t === 'select') {
-    const opts = f.opts ? f.opts(list) : f.o!;
-    const cur = defaults?.[f.n];
-    // keep a saved value that isn't in the list (e.g. typed before this became a dropdown) so editing doesn't lose it
-    const ic = (v: string) => { const i = f.vic?.(list, v); return i ? i + ' ' : ''; };
-    const known = !cur || opts.some((o: any) => (typeof o === 'string' ? o === cur : o.g === cur || o.o.some((x: string) => `${o.g} › ${x}` === cur)));
-    return (
-      <select name={f.n} defaultValue={cur ?? (f.none ? '' : undefined)}>
-        {f.none ? <option value="">{f.none}</option> : null}
-        {known ? null : <option value={cur}>{cur}</option>}
-        {opts.map((o: any) =>
-          typeof o === 'string' ? (
-            <option key={o} value={o}>{ic(o)}{o}</option>
-          ) : (
-            <optgroup key={o.g} label={ic(o.g) + o.g}>
-              {o.self ? <option value={o.g}>{ic(o.g)}{o.g} — main category</option> : null}
-              {o.o.map((x: string) => (
-                <option key={x} value={`${o.g} › ${x}`}>{x}</option>
-              ))}
-            </optgroup>
-          )
-        )}
-      </select>
-    );
-  }
+  if (t === 'select') return <SelectBox f={f} cur={defaults?.[f.n]} />;
   const def = defaults?.[f.n] ?? (t === 'date' && !f.blank && f.n !== 'dob' ? today() : f.now ? new Date().toTimeString().slice(0, 5) : '');
   // editing a row saved as "not sure" opens with the box ticked
   if (f.unsure) return <UnsureInput f={f} t={t} def={String(def)} startUnsure={!!defaults && f.n in defaults && defaults[f.n] === ''} />;
