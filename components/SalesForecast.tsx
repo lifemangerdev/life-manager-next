@@ -27,6 +27,7 @@ export function SalesForecast() {
   const perCustomer = +biz.customers ? variable.reduce((n: number, b: any) => n + monthlyCost(b), 0) / +biz.customers : 0;
   const rows = forecast({ ...v, fixed, perCustomer });
   const last = rows[rows.length - 1], even = firstMonthAt(rows), goal = +S.earnGoal || 0, atGoal = goal ? firstMonthAt(rows, goal) : 0;
+  const total = rows.reduce((n, r) => n + r.profit, 0);
   const need = customersFor({ price: v.price, fixed, perCustomer });
   const box = (k: keyof typeof v, l: string, ph = '0') => <label key={k}>{l}<input type="number" min="0" inputMode="decimal" value={v[k] || ''} placeholder={ph} onChange={(e) => set(k, e.target.value)} /></label>;
   return (
@@ -47,12 +48,14 @@ export function SalesForecast() {
           <Stats>
             <Stat l={`Customers in ${v.months || 12} months`} v={Math.round(last.customers).toLocaleString('en-IN')} />
             <Stat l="Monthly revenue by then" v={money(Math.round(last.revenue))} />
-            <Stat l="Monthly profit by then" v={money(Math.round(last.profit))} c={last.profit < 0 ? 'var(--rd)' : undefined} />
+            <Stat l="Monthly cost by then" v={money(Math.round(last.cost))} s="from its budget" />
+            <Stat l="Monthly profit by then" v={money(Math.round(last.profit))} s="revenue − monthly cost" c={last.profit < 0 ? 'var(--rd)' : undefined} />
+            <Stat l={`Total profit over ${rows.length} months`} v={money(Math.round(total))} c={total < 0 ? 'var(--rd)' : undefined} />
             <Stat l="Breaks even" v={even ? monthLabel(even) : 'Not in this period'} s={need ? `at ${need.toLocaleString('en-IN')} customers` : 'Price doesn’t cover the cost per customer'} />
             {goal ? <Stat l={`Reaches ${money(goal)} a month`} v={atGoal ? monthLabel(atGoal) : 'Not in this period'} s="your ideal earning goal" /> : null}
           </Stats>
           <Card>
-            <div className="tw"><table><thead><tr><th>Month</th><th>Customers</th><th>Revenue</th><th>Costs</th><th>Profit</th></tr></thead><tbody>
+            <div className="tw"><table><thead><tr><th>Month</th><th>Customers</th><th>Revenue</th><th>Monthly cost</th><th>Profit</th></tr></thead><tbody>
               {rows.map((r) => <tr key={r.month}><td>{monthLabel(r.month)}</td><td>{Math.round(r.customers).toLocaleString('en-IN')}</td><td>{money(Math.round(r.revenue))}</td><td>{money(Math.round(r.cost))}</td><td style={r.profit < 0 ? { color: 'var(--rd)' } : undefined}>{money(Math.round(r.profit))}</td></tr>)}
             </tbody></table></div>
           </Card>

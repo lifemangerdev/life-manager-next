@@ -50,9 +50,17 @@ export function downloadBackup(o: any, name = `life-manager-backup-${today()}.js
 
 /** Save a backup in your account, then delete those older than KEEP_DAYS. */
 export async function takeBackup(S: any, b: BakSettings, auto: boolean) {
-  const data = await buildBackup(S, b.photos);
+  let data = await buildBackup(S, b.photos), photos = b.photos;
   const at = new Date().toISOString();
-  await backupDB.put({ id: `bak-${Date.now()}`, at, size: JSON.stringify(data).length, photos: b.photos, auto, data });
+  try {
+    await backupDB.put({ id: `bak-${Date.now()}`, at, size: JSON.stringify(data).length, photos, auto, data });
+  } catch (err) {
+    if (!photos) throw err;
+    // too big with every photo: your data is what matters most, so that's still saved (photos stay in your account anyway)
+    data = await buildBackup(S, false);
+    photos = false;
+    await backupDB.put({ id: `bak-${Date.now()}`, at, size: JSON.stringify(data).length, photos, auto, data });
+  }
   await pruneBackups();
   if (b.dl) downloadBackup(data, `life-manager-backup-${at.slice(0, 16).replace('T', '-').replace(':', '')}.json`);
   return at;

@@ -893,7 +893,7 @@ export const THEMES: Record<string, string[]> = {
   teal: ['Teal', '#1f8a8a', '#dff2f2', '#ffffff', '#55c7c7', '#1d3636', '#062020'],
 };
 export const FONTS: Record<string, [string, string]> = {
-  system: ['System default', '-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",sans-serif'],
+  system: ['Roboto (default)', 'var(--font-roboto),Roboto,"Segoe UI",system-ui,sans-serif'],
   serif: ['Serif', 'Georgia,"Times New Roman",serif'],
   humanist: ['Humanist', '"Trebuchet MS","Gill Sans",sans-serif'],
   verdana: ['Verdana', 'Verdana,Geneva,sans-serif'],

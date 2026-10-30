@@ -24,6 +24,16 @@ describe('every list draws', () => {
     expect(html).not.toContain('Work categories');
   });
 });
+describe('filters', () => {
+  it('can be is or is not', async () => {
+    const { passesPick } = await import('@/components/Crud');
+    expect(passesPick(['Food', 'Food › Dairy'], 'Food', false)).toBe(true);
+    expect(passesPick(['Rent'], 'Food', false)).toBe(false);
+    expect(passesPick(['Food', 'Food › Dairy'], 'Food', true)).toBe(false);
+    expect(passesPick(['Rent'], 'Food', true)).toBe(true);
+    expect(passesPick(['Both'], 'Food', false, 'Both')).toBe(true);
+  });
+});
 describe('Finance Overview', () => {
   it('draws', async () => {
     const { FinOverview } = await import('@/components/pages/finance');
@@ -232,7 +242,7 @@ describe('questions shown only for certain answers', () => {
   it('tick boxes can be hidden too: every showWhen checkbox is marked in its form', async () => {
     const { readFileSync } = await import('node:fs');
     expect(readFileSync('components/Crud.tsx', 'utf8')).toContain("<label key={f.n} data-f={f.n} className={f.mini ? 'fcheck mini' : 'fcheck'}>");
-    expect(readFileSync('app/apple.css', 'utf8')).toContain('form [data-f][hidden]{display:none!important}');
+    expect(readFileSync('app/material.css', 'utf8')).toContain('form [data-f][hidden]{display:none!important}');
   });
 });
 describe('voice notes', () => {

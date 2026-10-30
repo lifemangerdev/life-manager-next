@@ -1490,11 +1490,16 @@ const exportCell = (f: Field, r: any, list: (k: string) => any[]): string | numb
   return String(v);
 };
 
+/** Whether a row's values pass one dropdown: "is" the picked value, or with `not`, anything else. */
+export const passesPick = (vals: string[], picked: string, not: boolean, any?: string) => (not ? !vals.includes(picked) : vals.includes(picked) || (!!any && vals.includes(any)));
+const NOT = '__not_';
+const filterCount = (flt: Record<string, string>) => Object.entries(flt).filter(([k, v]) => v && !k.startsWith(NOT)).length;
+
 function applyFilters(fields: Field[], rows: any[], flt: Record<string, string>, list: (k: string) => any[], done: boolean) {
   const q = (flt.__q || '').trim().toLowerCase();
   const d = mainDate(fields);
   return rows.filter((r) => {
-    for (const f of pickFields(fields)) if (flt[f.n] && !valuesOf(f, r).includes(flt[f.n]) && !(f.any && valuesOf(f, r).includes(f.any))) return false;
+    for (const f of pickFields(fields)) if (flt[f.n] && !passesPick(valuesOf(f, r), flt[f.n], !!flt[NOT + f.n], f.any)) return false;
     if (d && flt.__from && String(r[d.n] || '') < flt.__from) return false;
     if (d && flt.__to && String(r[d.n] || '') > flt.__to) return false;
     if (done && flt.__done) if ((flt.__done === 'done') !== !!r.done) return false;
@@ -1520,7 +1525,8 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total }: { fields: 
   const { list } = useStore();
   const set = (key: string, v: string) => setFlt({ ...flt, [key]: v });
   const d = mainDate(fields);
-  const active = Object.values(flt).some(Boolean);
+  const active = filterCount(flt) > 0;
+  const pick = (n: string, v: string) => setFlt({ ...flt, [n]: v, ...(v ? {} : { [NOT + n]: '' }) });
   const picks = pickFields(fields)
     .map((f) => {
       // a checkbox always offers both choices, even while every row is ticked (or none is)
@@ -1549,10 +1555,18 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total }: { fields: 
     <div className="fbar" role="search">
       <input type="search" placeholder={`🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => set('__q', e.target.value)} aria-label="Search" />
       {picks.map(({ f, opts }) => (
-        <select key={f.n} value={flt[f.n] || ''} onChange={(e) => set(f.n, e.target.value)} aria-label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : ''}>
-          <option value="">{f.ic ? f.ic + ' ' : ''}{f.l}: All</option>
-          {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
+        <span key={f.n} className="fpick">
+          {flt[f.n] ? (
+            <select value={flt[NOT + f.n] || ''} onChange={(e) => set(NOT + f.n, e.target.value)} aria-label={`${f.l}: is or is not`} title={f.l} className={flt[NOT + f.n] ? 'set fnot' : 'fnot'}>
+              <option value="">{f.l} is</option>
+              <option value="1">{f.l} is not</option>
+            </select>
+          ) : null}
+          <select value={flt[f.n] || ''} onChange={(e) => pick(f.n, e.target.value)} aria-label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : ''}>
+            <option value="">{f.ic ? f.ic + ' ' : ''}{f.l}: All</option>
+            {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </span>
       ))}
       {done ? (
         <select value={flt.__done || ''} onChange={(e) => set('__done', e.target.value)} aria-label="Filter by done" className={flt.__done ? 'set' : ''}>
@@ -1990,7 +2004,7 @@ export function Crud({
   const ind = (r: any) => depth.get(r.id) || 0;
   const subBtn = (r: any) => (parentField ? <button className="x" title={`Add a ${childLabel || 'sub-item'} under this`} onClick={() => { setErr(''); setAddDefs({ [parentField]: String(r.id) }); setAdding(true); }}>↳＋</button> : null);
   const hasFilters = base.length > 1 || (base.length > 0 && c.f.some((f) => f.filter));
-  const activeFilterCount = Object.values(flt).filter(Boolean).length;
+  const activeFilterCount = filterCount(flt);
   // drag to reorder (Default order only): the whole list is renumbered so rows hidden by filters keep their place
   const canDrag = !!reorderable && sortBy === 'default';
   const [dragId, setDragIdState] = useState<number | null>(null);

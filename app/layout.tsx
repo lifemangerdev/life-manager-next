@@ -1,8 +1,11 @@
 import type { Metadata, Viewport } from 'next';
+import { Roboto_Flex } from 'next/font/google';
 import './globals.css';
-import './apple.css';
+import './material.css';
 import { InstallApp } from '@/components/InstallApp';
 import { UpdateCheck } from '@/components/UpdateCheck';
+
+const roboto = Roboto_Flex({ subsets: ['latin'], variable: '--font-roboto', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'Life Manager',
@@ -17,7 +20,7 @@ export const viewport: Viewport = { width: 'device-width', initialScale: 1, view
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="en" className={roboto.variable} suppressHydrationWarning>
       <body>
         <InstallApp />
         <UpdateCheck />
