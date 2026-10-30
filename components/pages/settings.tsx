@@ -486,7 +486,7 @@ function BusinessSettings() {
   const nav = useContext(NavCtx);
   const bizs = list('biz');
   const closed = (b: any) => ['Closed', 'Sold'].includes(b.status);
-  // a finance category and a main Work category with the same name are one category: a new name or emoji goes to both
+  // a finance category and a main Work category with the same name are one category: name, emoji, sub-categories and deleting go to both
   const sameName = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
   const finTwin = (name: any) => list(BIZ_CATS_KEY).find((c: any) => sameName(c.name, name));
   const workTwin = (name: any) => list(WORK_CATS_KEY).find((c: any) => !c.parent && sameName(c.name, name));
@@ -506,15 +506,63 @@ function BusinessSettings() {
     ...(before.name !== after.name ? (others.some((c: any) => c !== twin && sameName(c.name, after.name)) ? {} : { name: after.name }) : {}),
     ...((before.icon || '') !== (after.icon || '') ? { icon: after.icon || '' } : {}),
   });
+  const subsOf = (c: any): string[] => ([] as string[]).concat(c?.subs || []);
+  const kidsOf = (rows: any[], w: any) => rows.filter((c: any) => String(c.parent || '') === String(w.id));
+  const newKid = (w: any, name: string, i = 0) => ({ id: Date.now() + i, name, icon: '', parent: String(w.id), created: new Date().toISOString() });
+  // linked pairs share their sub-categories, and a blank emoji takes the other's (on opening, and when a new one makes a pair)
+  const alignTwins = (fin: any[], work: any[]) => {
+    let nf = fin, nw = work, n = 0;
+    fin.forEach((f: any) => {
+      const w = nw.find((c: any) => !c.parent && sameName(c.name, f.name));
+      if (!w) return;
+      const kids = kidsOf(nw, w).map((c: any) => c.name);
+      const subs = [...subsOf(f), ...kids.filter((x: string) => !subsOf(f).some((y) => sameName(x, y)))];
+      const icon = f.icon || w.icon || '';
+      if (subs.length !== subsOf(f).length || (f.icon || '') !== icon) nf = nf.map((c: any) => (c === f ? { ...c, subs, icon } : c));
+      nw = nw.map((c: any) => (c === w && (c.icon || '') !== icon ? { ...c, icon } : c));
+      const add = subs.filter((x) => !kids.some((y: string) => sameName(x, y)));
+      if (add.length) nw = [...nw, ...add.map((x) => newKid(w, x, ++n))];
+    });
+    if (nf !== fin) setKey(BIZ_CATS_KEY, nf);
+    if (nw !== work) setKey(WORK_CATS_KEY, nw);
+  };
+  useEffect(() => { alignTwins(list(BIZ_CATS_KEY), list(WORK_CATS_KEY)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const onFinEdited = (before: any, after: any) => {
     const t = catTxn(list, setKey);
     if (before.name !== after.name) moveFinUses(t, before.name, after.name);
-    const twin = workTwin(before.name);
+    const gone = subsOf(before).filter((x) => !subsOf(after).includes(x)), fresh = subsOf(after).filter((x) => !subsOf(before).includes(x));
+    // one sub-category out and one in is a rename: what's filed under it follows
+    const renamed = gone.length === 1 && fresh.length === 1;
+    if (renamed) moveFinUses(t, after.name + SUB_SEP + gone[0], after.name + SUB_SEP + fresh[0]);
+    let twin = workTwin(before.name);
     if (!twin) return;
     const ch: any = twinChanges(before, after, list(WORK_CATS_KEY), twin);
-    if (!Object.keys(ch).length) return;
-    t.setKey(WORK_CATS_KEY, list(WORK_CATS_KEY).map((c: any) => (c === twin ? { ...c, ...ch } : c)));
-    if (ch.name) moveWorkUses(t, twin.name, ch.name);
+    if (Object.keys(ch).length) {
+      t.setKey(WORK_CATS_KEY, t.list(WORK_CATS_KEY).map((c: any) => (c.id === twin.id ? { ...c, ...ch } : c)));
+      if (ch.name) moveWorkUses(t, twin.name, ch.name);
+    }
+    // a new name the other list already has ends the link
+    if (before.name !== after.name && !ch.name) return;
+    twin = { ...twin, ...ch };
+    let rows = t.list(WORK_CATS_KEY);
+    const kid = (name: string) => kidsOf(rows, twin).find((c: any) => sameName(c.name, name));
+    if (renamed) {
+      const k = kid(gone[0]);
+      if (k) {
+        rows = rows.map((c: any) => (c.id === k.id ? { ...c, name: fresh[0] } : c));
+        moveWorkUses(t, twin.name + SUB_SEP + k.name, twin.name + SUB_SEP + fresh[0]);
+      } else rows = [...rows, newKid(twin, fresh[0])];
+    } else {
+      // a removed one's own sub-categories move up, as when it's deleted in the Work list
+      gone.forEach((x) => { const k = kid(x); if (k) rows = rows.filter((c: any) => c.id !== k.id).map((c: any) => (String(c.parent || '') === String(k.id) ? { ...c, parent: String(twin.id) } : c)); });
+      fresh.forEach((x, i) => { if (!kid(x)) rows = [...rows, newKid(twin, x, i)]; });
+    }
+    if (rows !== t.list(WORK_CATS_KEY)) t.setKey(WORK_CATS_KEY, rows);
+  };
+  // the linked finance category of the main Work category a sub-category sits under
+  const finOfParent = (rows: any[], parent: any) => {
+    const p = rows.find((c: any) => String(c.id) === String(parent || ''));
+    return p && !p.parent ? finTwin(p.name) : null;
   };
   const onWorkEdited = (before: any, after: any) => {
     const t = catTxn(list, setKey);
@@ -523,13 +571,46 @@ function BusinessSettings() {
     const from = relPath(rows, before), to = relPath(rows.map((r: any) => (r.id === after.id ? after : r)), after);
     if (from && from !== to) moveWorkUses(t, from, to);
     const twin = !before.parent && !after.parent ? finTwin(before.name) : null;
-    if (!twin) return;
-    const ch: any = twinChanges(before, after, list(BIZ_CATS_KEY), twin);
-    if (!Object.keys(ch).length) return;
-    t.setKey(BIZ_CATS_KEY, list(BIZ_CATS_KEY).map((c: any) => (c === twin ? { ...c, ...ch } : c)));
-    if (ch.name) moveFinUses(t, twin.name, ch.name);
+    if (twin) {
+      const ch: any = twinChanges(before, after, list(BIZ_CATS_KEY), twin);
+      if (Object.keys(ch).length) t.setKey(BIZ_CATS_KEY, list(BIZ_CATS_KEY).map((c: any) => (c === twin ? { ...c, ...ch } : c)));
+      if (ch.name) moveFinUses(t, twin.name, ch.name);
+      return;
+    }
+    // a sub-category renamed or moved between main categories
+    const was = finOfParent(rows, before.parent), now = finOfParent(rows, after.parent);
+    if (!was && !now) return;
+    if (was && was === now && before.name !== after.name) moveFinUses(t, was.name + SUB_SEP + before.name, was.name + SUB_SEP + after.name);
+    t.setKey(BIZ_CATS_KEY, t.list(BIZ_CATS_KEY).map((c: any) => {
+      if (was && now && c.id === was.id && was === now) return { ...c, subs: subsOf(c).map((x) => (sameName(x, before.name) ? after.name : x)) };
+      if (was && c.id === was.id) return { ...c, subs: subsOf(c).filter((x) => !sameName(x, before.name)) };
+      if (now && c.id === now.id && !subsOf(c).some((x) => sameName(x, after.name))) return { ...c, subs: [...subsOf(c), after.name] };
+      return c;
+    }));
   };
-  const linked = (show: boolean, other: string) => (show ? <span className="tag" title={`A new name or emoji here also changes it in ${other}`}>🔗 Linked</span> : null);
+  // a new category with the other list's name joins it; a new sub-category goes to both
+  const onFinAdded = (r: any) => alignTwins([...list(BIZ_CATS_KEY).filter((c: any) => c.id !== r.id), r], list(WORK_CATS_KEY));
+  const onWorkAdded = (r: any) => alignTwins(list(BIZ_CATS_KEY), [...list(WORK_CATS_KEY).filter((c: any) => c.id !== r.id), r]);
+  // deleted here, deleted there (rows filed under it keep their value); its Work sub-categories go with it, as finance ones do
+  // several deleted together (bulk) build on each other's result
+  const dels = catTxn(list, setKey);
+  const onFinDeleted = (r: any) => {
+    const w = dels.list(WORK_CATS_KEY).find((c: any) => !c.parent && sameName(c.name, r.name));
+    if (!w) return;
+    const rows = dels.list(WORK_CATS_KEY), gone = new Set<string>([String(w.id)]);
+    for (let grew = true; grew;) { grew = false; rows.forEach((c: any) => { if (c.parent && gone.has(String(c.parent)) && !gone.has(String(c.id))) { gone.add(String(c.id)); grew = true; } }); }
+    dels.setKey(WORK_CATS_KEY, rows.filter((c: any) => !gone.has(String(c.id))));
+  };
+  const onWorkDeleted = (r: any) => {
+    const rows = list(WORK_CATS_KEY);
+    const fins = dels.list(BIZ_CATS_KEY), p = rows.find((c: any) => String(c.id) === String(r.parent || ''));
+    const f = fins.find((c: any) => sameName(c.name, r.parent ? (p && !p.parent ? p.name : '') : r.name));
+    if (!f) return;
+    dels.setKey(BIZ_CATS_KEY, r.parent
+      ? fins.map((c: any) => (c === f ? { ...c, subs: subsOf(c).filter((x) => !sameName(x, r.name)) } : c))
+      : fins.filter((c: any) => c !== f));
+  };
+  const linked = (show: boolean, other: string) => (show ? <span className="tag" title={`Its name, emoji and sub-categories stay the same in ${other}, and deleting it removes both`}>🔗 Linked</span> : null);
   return (
     <Card title="🏢 Business">
       <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Each business gets its own tab in <b>Expenses</b>, <b>Budget</b> and <b>Contacts</b>, so its money and people stay apart from your personal ones (the main tab becomes 👤 Personal). Mark an expense, budget or contact for a business with its 🏢 For business field.</p>
@@ -542,13 +623,15 @@ function BusinessSettings() {
       )) : <p className="mu">No businesses yet.</p>}
       <button type="button" className="fclear" onClick={() => nav('work', 'biz')}>🏢 Add or edit businesses in Work › Business</button>
       <h4 style={{ margin: '18px 0 4px' }}>🏷️ Finance categories for business (Work)</h4>
-      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>An expense Related to <b>Work</b>, and a budget marked for a business, choose their Category from these instead of your personal ones. One with the same name as a main Work category is 🔗 linked to it: a new name or emoji changes both.</p>
-      <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category" onEdited={onFinEdited}
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>An expense Related to <b>Work</b>, and a budget marked for a business, choose their Category from these instead of your personal ones. One with the same name as a main Work category is 🔗 linked to it: its name, emoji and sub-categories stay the same in both, and deleting it removes both.</p>
+      <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category" onAdded={onFinAdded} onEdited={onFinEdited} onDeleted={onFinDeleted}
         extra={[{ l: 'Linked', ic: '🔗', cell: (c) => linked(!!workTwin(c.name), 'Work categories') }]} />
       <h4 style={{ margin: '18px 0 4px' }}>🧩 Work categories (Todo, Habits, Schedule, Time Tracker)</h4>
       <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>A task, habit, schedule activity or time entry in the <b>Work</b> life area picks its <b>Work category</b> from these (↳＋ adds a sub-category, e.g. Kitchen › Prep).</p>
       <Crud k={WORK_CATS_KEY} empty="No work categories — add one." editable reorderable confirmDelete="work category" parentField="parent" childLabel="sub-category"
+        onAdded={onWorkAdded}
         onEdited={onWorkEdited}
+        onDeleted={onWorkDeleted}
         extra={[{ l: 'Linked', ic: '🔗', cell: (c) => linked(!c.parent && !!finTwin(c.name), 'Finance categories for business') }]} />
     </Card>
   );
