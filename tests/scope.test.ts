@@ -1,0 +1,52 @@
+import { describe, expect, it } from 'vitest';
+import { bizIds, C, inBiz, inScope, rowScope } from '@/lib/config';
+import { renameCat } from '@/lib/categories';
+import { syncBackLinks } from '@/lib/backlinks';
+
+describe('which business', () => {
+  it('reads old single values and new lists alike', () => {
+    expect(bizIds({ biz: 12 })).toEqual(['12']);
+    expect(bizIds({ biz: ['1', 'wk:2'] })).toEqual(['1', 'wk:2']);
+    expect(bizIds({ biz: '' })).toEqual([]);
+    expect(bizIds({ biz: [] })).toEqual([]);
+    expect(inBiz({ biz: ['1', 'wk:2'] }, 'wk:2')).toBe(true);
+    expect(inBiz({ biz: '1' }, 1)).toBe(true);
+    expect(inBiz({}, 1)).toBe(false);
+  });
+});
+
+describe('the Personal / Work switch', () => {
+  it('an empty business list is not work', () => expect(rowScope(C.ven, { share: 'Personal', biz: [] })).toBe('life'));
+  it('Both shows on both sides', () => {
+    expect(inScope(C.ven, { share: 'Both', biz: ['1'] }, 'life')).toBe(true);
+    expect(inScope(C.ven, { share: 'Both', biz: ['1'] }, 'work')).toBe(true);
+  });
+  it('Work hides from Personal', () => expect(inScope(C.pw, { share: 'Work' }, 'life')).toBe(false));
+  it('a professional contact is work', () => expect(rowScope(C.con, { side: 'Professional' })).toBe('work'));
+});
+
+describe('renaming a category', () => {
+  it('moves the category and its sub-categories, nothing else', () => {
+    expect(renameCat('Logistics', 'Logistics', 'Delivery')).toBe('Delivery');
+    expect(renameCat('Logistics › Repair', 'Logistics', 'Delivery')).toBe('Delivery › Repair');
+    expect(renameCat('Logistics2', 'Logistics', 'Delivery')).toBe('Logistics2');
+  });
+});
+
+describe('two-way links', () => {
+  const setup = () => {
+    const data: Record<string, any[]> = { adh: [{ id: 1, buds: [] }], bud: [{ id: 2 }] };
+    return { data, list: (k: string) => data[k] || [], patch: (k: string, id: any, ch: any) => { data[k] = data[k].map((r) => (r.id === id ? { ...r, ...ch } : r)); } };
+  };
+  it('adds the link back, and removes it when unlinked or deleted', () => {
+    const { data, list, patch } = setup();
+    const bud = { id: 2, docs: ['adh:1'] };
+    syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, bud);
+    expect(data.adh[0].buds).toEqual(['bud:2']);
+    syncBackLinks(list, patch, 'bud', 'docs', 'buds', bud, { id: 2, docs: [] });
+    expect(data.adh[0].buds).toEqual([]);
+    syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, bud);
+    syncBackLinks(list, patch, 'bud', 'docs', 'buds', bud, null);
+    expect(data.adh[0].buds).toEqual([]);
+  });
+});

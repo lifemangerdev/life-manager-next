@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest';
+import { upgrade } from '@/lib/upgrade';
+
+// the same data run twice must come out the same: upgrade() runs on every load
+const twice = (raw: any) => upgrade(JSON.parse(JSON.stringify(upgrade(JSON.parse(JSON.stringify(raw))))));
+
+describe('upgrade', () => {
+  it('sorts logins into Work and Personal, keeping a set value', () => {
+    const { pw } = upgrade({ pw: [{ id: 1, pcat: 'Work' }, { id: 2, brand: 'biz:9' }, { id: 3, brand: 'wk:4' }, { id: 4, pcat: 'Social' }, { id: 5, pcat: 'Work', share: 'Both' }] });
+    expect(pw.map((r: any) => r.share)).toEqual(['Work', 'Work', 'Work', 'Personal', 'Both']);
+  });
+
+  it('turns a downloaded software into ticks for its platforms only', () => {
+    const { sw } = upgrade({ sw: [{ id: 1, stock: true, plat: ['Mobile application'] }, { id: 2, stock: true, plat: ['Mobile application', 'Desktop application'] }, { id: 3, plat: ['Desktop application'] }] });
+    expect([sw[0].dlm, sw[0].dld]).toEqual([true, false]);
+    expect([sw[1].dlm, sw[1].dld]).toEqual([true, true]);
+    expect(sw[2].dlm).toBeUndefined();
+  });
+
+  it('never undoes a platform someone unticked later', () => {
+    const { sw } = upgrade({ sw: [{ id: 1, stock: true, dlm: false, dld: true, plat: ['Mobile application', 'Desktop application'] }] });
+    expect([sw[0].dlm, sw[0].dld]).toEqual([false, true]);
+  });
+
+  it('moves a saved backup schedule to daily once', () => {
+    expect(upgrade({ bak: { freq: 'weekly' } }).bak).toMatchObject({ freq: 'daily', daily7: true });
+    expect(upgrade({ bak: { freq: 'off', daily7: true } }).bak.freq).toBe('off');
+  });
+
+  it('keeps every row: nothing is dropped from contacts, vendors or budgets', () => {
+    const raw = { con: [{ id: 1, name: 'A' }, { id: 2, name: 'B', side: 'Professional', rel: ['Friend'] }], ven: [{ id: 3, name: 'V', con: 1 }], bud: [{ id: 4, name: 'X' }] };
+    const out = upgrade(JSON.parse(JSON.stringify(raw)));
+    expect(out.con).toHaveLength(2);
+    expect(out.ven).toEqual(raw.ven);
+    expect(out.bud).toEqual(raw.bud);
+  });
+
+  it('gives the same result when run again', () => {
+    const raw = { pw: [{ id: 1, pcat: 'Work' }], sw: [{ id: 2, stock: true, plat: ['Mobile application'] }], con: [{ id: 3, name: 'A' }], bak: { freq: 'weekly' }, sch: [{ id: 4, days: ['Monday'] }] };
+    const once = upgrade(JSON.parse(JSON.stringify(raw)));
+    expect(twice(raw)).toEqual(once);
+  });
+});

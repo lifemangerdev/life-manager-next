@@ -6,13 +6,15 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check": "tsc --noEmit && vitest run",
     "build:mobile": "mv app/api .api-set-aside && MOBILE=1 next build; s=$?; mv .api-set-aside app/api; exit $s",
     "android:sync": "npm run build:mobile && cap sync android",
     "android:open": "cap open android",
     "android:apk": "npm run android:sync && cd android && ./gradlew assembleDebug"
   },
   "dependencies": {
-    "@anthropic-ai/claude-code": "^2.1.310",
     "@anthropic-ai/sdk": "1.3.0",
     "@capacitor/android": "^7.6.9",
     "@capacitor/core": "^7.6.9",
@@ -31,7 +33,8 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "supabase": "^2.122.0",
-    "typescript": "^5.6.0"
+    "typescript": "^5.6.0",
+    "vitest": "^3.2.7"
   },
   "allowScripts": {
     "@anthropic-ai/claude-code@2.1.310": true

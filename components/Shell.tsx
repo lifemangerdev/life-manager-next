@@ -1,5 +1,5 @@
 'use client';
-import { ComponentType, FormEvent, useEffect, useRef, useState } from 'react';
+import { ComponentType, FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FONTS, NAV, Scope, THEMES } from '@/lib/config';
 import { setScope, useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
@@ -17,19 +17,34 @@ import { InstallButton } from './InstallApp';
 import { AutoBackup } from './AutoBackup';
 import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest } from './pages/finance';
 import { Diet, PhysicalLogger, Workout } from './pages/health';
-import { Business, Freelance, Jobs } from './pages/work';
-import { Bags, Books, LifeAreas, Quotes, Clothing, Courses, Videos, Documentaries, Ideas, ListsOverview, Movies, Music, Words, Passwords, Places, Skills, Software, Vendors } from './pages/lists';
 import { Calendar, Habits, Journal, JournalDailyScheduler, NowNext, ProductivityAlbumBackfill, ScheduleIdeal, ScheduleWeek, Todo } from './pages/planner';
-import { Goals } from './pages/goals';
-import { Contacts, NotMet } from './pages/people';
-import { Photos } from './pages/photos';
-import { Notes } from './pages/notes';
-import { Docs } from './pages/docs';
 import { AppUsage, TimeTracker } from './pages/timer';
 import { useUsageTracker } from '@/lib/usage';
-import { BugReports, FeatureRequests, Profile, RelationshipSettings, Settings } from './pages/settings';
 import { Banner, Home, NavCtx } from './pages/home';
 
+
+// Pages that load when first opened, to keep the start fast (Overview, Planner, Finance, Timer and Health depend on each other and load up front).
+const LOADERS: Record<string, () => Promise<any>> = {
+  work: () => import('./pages/work'), lists: () => import('./pages/lists'), goals: () => import('./pages/goals'), people: () => import('./pages/people'),
+  photos: () => import('./pages/photos'), notes: () => import('./pages/notes'), docs: () => import('./pages/docs'), settings: () => import('./pages/settings'),
+};
+// a page from before a new version went live may ask for files that no longer exist: reload once to get the new ones
+const RELOADED = 'lifemgr-chunk-reload';
+const onDemand = (mod: string, name: string) => lazy(() => LOADERS[mod]().then((m) => { try { sessionStorage.removeItem(RELOADED); } catch {} return { default: m[name] as ComponentType }; }).catch((err) => {
+  let again = false;
+  try { again = !sessionStorage.getItem(RELOADED); if (again) sessionStorage.setItem(RELOADED, '1'); } catch {}
+  if (again) { location.reload(); return new Promise<never>(() => {}); }
+  throw err;
+}));
+const many = (mod: string, names: string[]) => Object.fromEntries(names.map((n) => [n, onDemand(mod, n)]));
+const { Business, Freelance, Jobs } = many('work', ['Business', 'Freelance', 'Jobs']);
+const { Bags, Books, LifeAreas, Quotes, Clothing, Courses, Videos, Documentaries, Ideas, ListsOverview, Movies, Music, Words, Passwords, Places, Skills, Software, Vendors } = many('lists', ['Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'Courses', 'Videos', 'Documentaries', 'Ideas', 'ListsOverview', 'Movies', 'Music', 'Words', 'Passwords', 'Places', 'Skills', 'Software', 'Vendors']);
+const { Goals } = many('goals', ['Goals']);
+const { Contacts, NotMet } = many('people', ['Contacts', 'NotMet']);
+const { Photos } = many('photos', ['Photos']);
+const { Notes } = many('notes', ['Notes']);
+const { Docs } = many('docs', ['Docs']);
+const { BugReports, FeatureRequests, Profile, RelationshipSettings, Settings } = many('settings', ['BugReports', 'FeatureRequests', 'Profile', 'RelationshipSettings', 'Settings']);
 
 const PAGES: Record<string, ComponentType> = {
   'home:x': Home,
@@ -325,6 +340,11 @@ function AppShell() {
 
   const item = NAV.find((n) => n.k === route.tab)!;
   useUsageTracker(item.t);
+  // once settled, fetch the on-demand pages too: opening them is instant, and they're cached for offline use
+  useEffect(() => {
+    const t = setTimeout(() => Object.values(LOADERS).forEach((load) => load().catch(() => {})), 3000);
+    return () => clearTimeout(t);
+  }, []);
   const sub = item.subs.find((s) => s.k === route.sub) || item.subs[0];
   const pageKey = ALIAS[`${item.k}:${sub.k}`] || `${item.k}:${sub.k}`;
   const Page = PAGES[pageKey] || (() => null);
@@ -420,7 +440,9 @@ function AppShell() {
             ])}
           </div>
         ) : null}
-        <Page key={pageKey} />
+        <Suspense fallback={<p className="mu" role="status">Loading…</p>}>
+          <Page key={pageKey} />
+        </Suspense>
       </main>
     </NavCtx.Provider>
   );
