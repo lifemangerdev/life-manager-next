@@ -59,3 +59,7 @@ describe('the ideal schedule form', () => {
     expect(C.schi.f.find((x) => x.n === 'cat')!.hideWhen).toBeUndefined();
   });
 });
+
+describe('the ideal schedule form asks', () => {
+  it('whether to track it as a habit', () => expect(C.schi.f.find((x) => x.n === 'isHab')?.l).toBe('Track it as a habit also?'));
+});

@@ -554,13 +554,26 @@ function useTodoSchLink() {
 
 /** Current-schedule activities and habits linked to an ideal activity follow its category and photo (activities its name too); deleting it unlinks them. */
 function useIdealLink() {
-  const { list, patch } = useStore();
+  const { list, patch, add } = useStore();
   const linked = (id: number) => (['sch', 'hab'] as const).flatMap((k) => list(k).filter((r: any) => String(r.ideal) === String(id)).map((r: any) => [k, r] as const));
   const idealEdited = async (r: any) => {
     for (const [k, x] of linked(r.id)) patch(k, x.id, { ...(k === 'sch' ? { title: r.title } : {}), cat: r.cat ?? '', photo: await copyAtt(r.photo, `${k}-${x.id}-photo`, x.photo), edited: new Date().toISOString() });
   };
   const idealGone = (r: any) => linked(r.id).forEach(([k, x]) => patch(k, x.id, { ideal: '' }));
-  return { idealEdited, idealGone };
+  // "Track it as a habit also?": ticked, it gets a habit (or takes the one with its name) that follows its name, repeat, times and category; unticked, the habit stays but stops following
+  const idealHabit = async (r: any) => {
+    const habs = list('hab').filter((h: any) => String(h.ideal) === String(r.id));
+    if (!r.isHab) { habs.forEach((h: any) => patch('hab', h.id, { ideal: '' })); return; }
+    const same = (h: any) => !h.ideal && String(h.name || '').trim().toLowerCase() === String(r.title || '').trim().toLowerCase();
+    const rows = habs.length ? habs : list('hab').filter(same).slice(0, 1);
+    const now = new Date().toISOString();
+    const v = { ...Object.fromEntries(ROLLED.map((k) => [k, r[k] ?? (k === 'days' ? [] : '')])), name: r.title, ideal: r.id };
+    for (const h of rows) patch('hab', h.id, { ...v, photo: await copyAtt(r.photo, `hab-${h.id}-photo`, h.photo), edited: now });
+    if (!rows.length) { const id = Date.now() + 5; add('hab', { id, log: {}, created: now, ...v, photo: await copyAtt(r.photo, `hab-${id}-photo`) }); }
+  };
+  // opens ticked when a habit is following it
+  const prepIdeal = (r: any) => ({ ...r, isHab: list('hab').some((h: any) => String(h.ideal) === String(r.id)) });
+  return { idealEdited, idealGone, idealHabit, prepIdeal };
 }
 
 type HabView = 'day' | 'week' | 'month' | 'quarter' | 'year';
@@ -1599,8 +1612,9 @@ export function ScheduleIdeal() {
           editable
           confirmDelete="activity"
           extra={DURATION_COL}
-          onAdded={(r) => { workIfBiz(r); sameSteps(r); idealToAlbum(r); }}
-          onEdited={(_, r) => { workIfBiz(r); sameSteps(r); ideal.idealEdited(r); idealToAlbum(r); }}
+          prepEdit={ideal.prepIdeal}
+          onAdded={(r) => { workIfBiz(r); sameSteps(r); idealToAlbum(r); ideal.idealHabit(r); }}
+          onEdited={(_, r) => { workIfBiz(r); sameSteps(r); ideal.idealEdited(r); idealToAlbum(r); ideal.idealHabit(r); }}
           onDeleted={ideal.idealGone}
         />
         </>}
