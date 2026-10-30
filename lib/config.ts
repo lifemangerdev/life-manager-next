@@ -812,7 +812,7 @@ export const NAV: NavItem[] = [
   { k: 'diet', t: 'Diet', i: '🥗', scope: 'life', subs: [{ k: 'x', t: 'Diet' }] },
   { k: 'health', t: 'Physical', i: '🏃', scope: 'life', subs: [{ k: 'workout', t: 'Workout Plan' }, { k: 'log', t: 'Physical Logger' }] },
   { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
-  { k: 'study', t: 'Study', i: '🎓', subs: [{ k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'qt', t: 'Quotes' }, { k: 'edu', t: 'Educational Institutes' }] },
+  { k: 'study', t: 'Study', i: '📚', subs: [{ k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'qt', t: 'Quotes' }, { k: 'edu', t: 'Educational Institutes' }] },
   { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'contacts', t: 'Contacts' }, { k: 'notmet', t: 'Not Met' }, { k: 'settings', t: 'Settings' }], hrAfter: true },
   // goals: the long view (what you're aiming for over years), above Todo's day-to-day
   { k: 'goals', t: 'Goals & Projects', i: '🏔️', group: 'Productivity', subs: [{ k: 'x', t: 'Goals & Projects' }] },
