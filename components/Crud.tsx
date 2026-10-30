@@ -1408,6 +1408,25 @@ function sortRows(by: string, a: any, b: any, nameOf: (r: any) => any, amt: (r: 
 /* ---------- Filters ---------- */
 
 // field types that get their own dropdown in the filter bar
+/**
+ * A table's columns in a chosen order: its fields in sequence, and which extra columns follow each field.
+ * Listed items take their place, '*' takes everything not listed, and anything not listed goes last when there's no '*'.
+ */
+export function orderColumns<F extends { n: string }, X extends { l: string }>(fields: F[], extras: X[], order: string[]) {
+  const f = new Map(fields.map((x) => [x.n, x])), x = new Map(extras.map((e) => [e.l, e]));
+  const listed = new Set(order);
+  const rest = [...fields.filter((a) => !listed.has(a.n)), ...extras.filter((e) => !listed.has(e.l))];
+  const seq: (F | X)[] = order.flatMap((o) => (o === '*' ? rest : [f.get(o) ?? x.get(o)].filter(Boolean) as (F | X)[]));
+  if (!listed.has('*')) seq.push(...rest);
+  const cols: F[] = [], after = new Map<string, X[]>();
+  seq.forEach((c) => {
+    if ('n' in c) { cols.push(c); return; }
+    const last = cols[cols.length - 1]?.n ?? '';
+    after.set(last, [...(after.get(last) || []), c]);
+  });
+  return { cols, after };
+}
+
 const PICK_TYPES = ['select', 'ref', 'combo', 'multi', 'tags', 'chips', 'checkbox'];
 const SEARCH_SKIP = ['file', 'password', 'checkbox'];
 // the row's name field (e.g. an expense name searched from budgets) is left to the search box: names are mostly unique
@@ -1571,6 +1590,7 @@ export function Crud({
   parentField,
   childLabel,
   tableHide,
+  tableOrder,
   bulk,
 }: {
   k: string;
@@ -1627,6 +1647,7 @@ export function Crud({
   bulk?: (rows: any[], clear: () => void) => ReactNode;
   /** columns left out of the table view only (still in the form, filters, list and gallery) */
   tableHide?: string[];
+  tableOrder?: string[]; // the table's columns in order: field names and extra columns' labels; '*' is where any others go
   lineDone?: { get: (row: any) => boolean }; // rows struck through in the List view (default: ticked rows of lists with a done box)
   line?: (row: any) => ReactNode; // the List view's line for a row, in place of its name and details (its checklist and notes still follow)
   /** a 4th view of the list's own (e.g. Quotes' quote cards), next to Table / Gallery / List; `first` opens it by default */
@@ -1720,6 +1741,11 @@ export function Crud({
   const showF = [...c.f.filter((f) => !f.last), ...c.f.filter((f) => f.last).sort((a, b) => (typeof a.last === 'number' ? a.last : 99) - (typeof b.last === 'number' ? b.last : 99))];
   const shownCols = new Set(c.f.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n)).map((f) => f.n));
   const extrasAfter = (n: string | undefined) => (extra || []).filter((x) => (n === undefined ? !x.after || !shownCols.has(x.after) : x.after === n));
+  // the table's columns: in the form's order with extras beside their field, or the order this view asks for
+  const tblBase = showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF));
+  const tblOrdered = tableOrder ? orderColumns(tblBase, extra || [], tableOrder) : null;
+  const tblF = tblOrdered ? tblOrdered.cols : tblBase;
+  const tblAfter = (n: string | undefined) => (tblOrdered ? (n === undefined ? [] : tblOrdered.after.get(n) || []) : extrasAfter(n));
   const extraTh = (x: NonNullable<typeof extra>[number]) => <th key={x.l}>{x.l}{x.total ? <div className="thtot">{x.total(rows)}</div> : null}</th>;
   /** A copy of a row (with its own copies of any stored photos / files), opened straight away for editing. */
   const duplicate = async (r: any) => {
@@ -2218,13 +2244,13 @@ export function Crud({
               <tr>
                 <th className="selcol"><SelAll on={pick.allOn} some={pick.some} onChange={(v) => (v ? pick.all() : pick.clear())} /></th>
                 {c.done || doneTick ? <th title={doneTick ? 'Completed' : undefined}>{doneTick ? '✓' : null}</th> : null}
-                {showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF)).map((f, fi) => (
+                {tblF.map((f, fi) => (
                   <Fragment key={f.n}>
                     <th className={fi === 0 ? 'tname' : undefined}>{f.l}{fieldTotals?.[f.n] ? <div className="thtot">Total: {fieldTotals[f.n](rows)}</div> : null}</th>
-                    {extrasAfter(f.n).map(extraTh)}
+                    {tblAfter(f.n).map(extraTh)}
                   </Fragment>
                 ))}
-                {extrasAfter(undefined).map(extraTh)}
+                {tblAfter(undefined).map(extraTh)}
                 <th>Added / edited</th>
                 <th />
               </tr>
@@ -2244,7 +2270,7 @@ export function Crud({
                       />
                     </td>
                   ) : null}
-                  {showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF)).map((f, fi) => (
+                  {tblF.map((f, fi) => (
                     // the name column has room to wrap (and the sub-item arrow beside it); long text wraps; short values stay on one line
                     <td key={f.n} className={fi === 0 ? 'tname' : f.para ? 'twrap tnotes tpara' : f.n === 'notes' ? 'twrap tnotes' : f.wide || f.t === 'tags' || f.t === 'chips' || f.t === 'multi' ? 'twrap' : undefined} style={fi === 0 && ind(r) ? { paddingLeft: 10 + ind(r) * 24 } : undefined}>
                       <span className={fi === 0 ? 'tname-in' : undefined}>
@@ -2260,9 +2286,9 @@ export function Crud({
                   )).flatMap((td) => {
                     // extra columns placed right after a field (e.g. Duration after End time)
                     const n = String(td.key);
-                    return [td, ...extrasAfter(n).map((x) => <td key={'x-' + x.l}>{x.cell(r) ?? '—'}</td>)];
+                    return [td, ...tblAfter(n).map((x) => <td key={'x-' + x.l}>{x.cell(r) ?? '—'}</td>)];
                   })}
-                  {extrasAfter(undefined).map((x) => <td key={x.l}>{x.cell(r) ?? '—'}</td>)}
+                  {tblAfter(undefined).map((x) => <td key={x.l}>{x.cell(r) ?? '—'}</td>)}
                   <td className="mu tstamp">{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}{r.edited ? <><br /><span title="Last edited">✏️ {fmtStamp(r.edited)}</span></> : null}</td>
                   <td className="ract" style={{ whiteSpace: 'nowrap' }}>
                     {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable && !editInName ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}

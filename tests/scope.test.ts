@@ -63,3 +63,18 @@ describe('the ideal schedule form', () => {
 describe('the ideal schedule form asks', () => {
   it('whether to track it as a habit', () => expect(C.schi.f.find((x) => x.n === 'isHab')?.l).toBe('Track it as a habit also?'));
 });
+
+describe('table column order', () => {
+  const F = (n: string) => ({ n }), X = (l: string) => ({ l });
+  it('follows the list, puts others at *, and attaches extras after the column before them', async () => {
+    const { orderColumns } = await import('@/components/Crud');
+    const { cols, after } = orderColumns([F('name'), F('rec'), F('notes'), F('share')], [X('Range'), X('When')], ['name', 'Range', 'rec', '*', 'notes']);
+    expect(cols.map((c) => c.n)).toEqual(['name', 'rec', 'share', 'notes']);
+    expect(after.get('name')!.map((x) => x.l)).toEqual(['Range']);
+    expect(after.get('share')!.map((x) => x.l)).toEqual(['When']);
+  });
+  it('drops a listed column this view hides, and adds unlisted ones last without a *', async () => {
+    const { orderColumns } = await import('@/components/Crud');
+    expect(orderColumns([F('a'), F('b')], [], ['b', 'gone']).cols.map((c) => c.n)).toEqual(['b', 'a']);
+  });
+});

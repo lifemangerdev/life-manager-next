@@ -1006,6 +1006,7 @@ export function Budget() {
         lim: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0)),
       }}
       tableHide={['important', 'urgent']}
+      tableOrder={['name', 'merch', 'rec', 'qty', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
       // the minimum and ideal prices show as one range (both are still asked in the form)
       hideCols={['ideal', 'min']}
       extra={[
