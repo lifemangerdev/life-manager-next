@@ -1615,6 +1615,7 @@ export function Crud({
   childLabel,
   tableHide,
   tableOrder,
+  totalTiles,
   bulk,
 }: {
   k: string;
@@ -1671,6 +1672,7 @@ export function Crud({
   bulk?: (rows: any[], clear: () => void) => ReactNode;
   /** columns left out of the table view only (still in the form, filters, list and gallery) */
   tableHide?: string[];
+  totalTiles?: (rows: any[]) => [string, ReactNode][]; // the totals above cards and lists, instead of one per field
   tableOrder?: string[]; // the table's columns in order: field names and extra columns' labels; '*' is where any others go
   lineDone?: { get: (row: any) => boolean }; // rows struck through in the List view (default: ticked rows of lists with a done box)
   line?: (row: any) => ReactNode; // the List view's line for a row, in place of its name and details (its checklist and notes still follow)
@@ -2196,7 +2198,7 @@ export function Crud({
       {/* gallery and list have no column headings, so their totals go in a line above */}
       {fieldTotals && view !== 'table' && rows.length ? (
         <div className="fbar">
-          {c.f.filter((f) => fieldTotals[f.n]).map((f) => <div key={f.n} className="ftile"><small>{f === titleF ? 'Showing' : totalLabel(f.l)}</small><b>{fieldTotals[f.n](rows)}</b></div>)}
+          {totalTiles ? totalTiles(rows).map(([l, v]) => <div key={l} className="ftile"><small>{l}</small><b>{v}</b></div>) : c.f.filter((f) => fieldTotals[f.n]).map((f) => <div key={f.n} className="ftile"><small>{f === titleF ? 'Showing' : totalLabel(f.l)}</small><b>{fieldTotals[f.n](rows)}</b></div>)}
         </div>
       ) : null}
       {view === 'own' && ownView && rows.length ? (

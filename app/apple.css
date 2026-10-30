@@ -89,7 +89,7 @@ form [data-f][hidden]{display:none!important}
 /* a budget card: who, what kind, how much, then the rest */
 .cgrid[data-k="bud"]{grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
 .cgrid[data-k="bud"] .ccard{gap:10px;padding:16px;padding-top:16px}
-.bc-head{display:flex;gap:12px;align-items:center;padding-right:52px;min-height:52px}
+.bc-head{display:flex;gap:12px;align-items:center}
 .bc-pic{width:48px;height:48px;flex:none;border-radius:12px;object-fit:cover;background:var(--fill);display:flex;align-items:center;justify-content:center;font-size:22px}
 .bc-title{min-width:0;display:grid;gap:1px}.bc-title h4{margin:0;font-size:15px;line-height:1.25}.bc-title small{font-size:12.5px}
 .bc-tags{display:flex;flex-wrap:wrap;gap:4px}.bc-tags .tag{margin:0;font-size:11.5px;font-weight:500}

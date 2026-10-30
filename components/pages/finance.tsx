@@ -955,6 +955,8 @@ export function Budget() {
     setKey('biz', bizs);
     setKey('bud', list('bud').map((r: any) => { if (!inBiz(r, id)) return r; const lim = variableLim(r, count(r)); return lim === null || lim === +r.lim ? r : { ...r, lim }; }));
   };
+  // what it comes to at the current price: for all its quantity, and customers on a variable cost
+  const totalCurrent = (r: any) => (+r.cur ? variableLim(r, customersOf(r)) ?? bothLim(r) ?? (+r.qty || 1) * +r.cur : 0);
   const bothTotal = (r: any) => {
     const lim = variableLim(r, customersOf(r)) ?? bothLim(r);
     if (lim !== null && lim !== +r.lim) patch('bud', r.id, { lim });
@@ -974,7 +976,7 @@ export function Budget() {
     const when = `${b.rec || 'Monthly'}${b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}${budgetWhen(b)}`;
     const facts: [string, ReactNode][] = [
       ...(priceRange(b) ? [['💰 Price range', priceRange(b)] as [string, ReactNode]] : []),
-      ...(+b.cur ? [['🛒 Current price', money(b.cur)] as [string, ReactNode]] : []),
+      ...(+b.cur ? [['🛒 Total current price', money(totalCurrent(b))] as [string, ReactNode]] : []),
       ...(+b.qty > 1 || (b.share === 'Both' && +b.qtyWork) ? [['🔢 Qty', b.share === 'Both' && +b.qtyWork ? `👤 ${+b.qty || 0} + 💼 ${+b.qtyWork}` : b.qty] as [string, ReactNode]] : []),
       ...(variableLim(b, customersOf(b)) !== null ? [['👥 Per customer', money((+b.cur || +b.ideal) * (b.share === 'Both' && +b.qtyWork ? +b.qtyWork : +b.qty || 1))] as [string, ReactNode], ['👥 Active customers', customersOf(b)] as [string, ReactNode]] : []),
       ...(costPerUse(b) ? [[`♻️ Per use (${String(b.use).toLowerCase()})`, fmAmt(costPerUse(b))] as [string, ReactNode]] : []),
@@ -982,8 +984,8 @@ export function Budget() {
     ];
     return (
       <>
+        {pic ? <AttImg att={pic} alt={b.name || b.cat} className="cph fit" /> : <div className="cph">🎯</div>}
         <div className="bc-head">
-          {pic ? <AttImg att={pic} alt="" className="bc-pic" /> : <div className="bc-pic" aria-hidden="true">🎯</div>}
           <div className="bc-title">
             <h4>{b.name || b.cat}{lookOf(b)}</h4>
             <small className="mu">{catLabel(catList, b.cat) || 'Unassigned'}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}</small>
@@ -1088,9 +1090,15 @@ export function Budget() {
         name: (rows) => `${rows.length} item${rows.length === 1 ? '' : 's'}`,
         ideal: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0)),
         min: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.min || 0), 0)),
-        cur: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.cur || 0), 0)),
+        cur: (rows) => money(rows.reduce((a: number, r: any) => a + totalCurrent(r), 0)),
         lim: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0)),
       }}
+      totalTiles={(rows) => [
+        ['Showing', `${rows.length} item${rows.length === 1 ? '' : 's'}`],
+        ['Price range', priceRange({ min: rows.reduce((a: number, r: any) => a + (+r.min || 0), 0), ideal: rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0) }) || '—'],
+        ['Total current price', money(rows.reduce((a: number, r: any) => a + totalCurrent(r), 0))],
+        ['Total amount', money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0))],
+      ]}
       tableHide={['important', 'urgent']}
       tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
       // the minimum and ideal prices show as one range (both are still asked in the form)
