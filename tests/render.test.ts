@@ -60,6 +60,13 @@ describe('meal planner', () => {
     for (const x of ['Early morning', 'Breakfast', 'Lunch', 'Afternoon ~ Evening mid', 'Dinner', 'Night', 'Mon', 'Sun', 'Dal rice']) expect(html).toContain(x);
   });
 });
+describe('a sub-item photo', () => {
+  it('can come from a link', async () => {
+    const { checkPhotoLink } = await import('@/components/Crud');
+    expect(checkPhotoLink(' https://x.com/a.jpg ', 'i')).toEqual({ id: 'i', name: 'a.jpg', type: 'link', url: 'https://x.com/a.jpg' });
+    expect(checkPhotoLink('not a link')).toBeNull();
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

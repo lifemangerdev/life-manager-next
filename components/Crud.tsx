@@ -1018,9 +1018,21 @@ const tick = (items: CheckItem[], i: number, d: boolean) => {
 };
 
 /** 🖼️ a photo on a checklist item: pick one (saved as an attachment), or click the thumbnail to remove it. */
+/** A sub-item's photo from a pasted link; null when it isn't a link. */
+export const checkPhotoLink = (text: string, id = `chk-${Date.now()}`) => { const url = text.trim(); return isUrl(url) ? { id, name: linkName(url), type: 'link', url } : null; };
+
 function CheckPhoto({ p, onSet }: { p?: any; onSet: (p: any) => void }) {
   const pick = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [link, setLink] = useState<string | null>(null);
+  const [bad, setBad] = useState(false);
+  const useLink = () => {
+    const text = link || '';
+    if (!text.trim()) { setLink(null); setBad(false); return; }
+    const att = checkPhotoLink(text);
+    if (!att) { setBad(true); return; }
+    onSet(att); setLink(null); setBad(false);
+  };
   const read = async (file?: File) => {
     if (!file || !file.type.startsWith('image/')) return;
     setBusy(true);
@@ -1050,7 +1062,22 @@ function CheckPhoto({ p, onSet }: { p?: any; onSet: (p: any) => void }) {
           <button type="button" className="x" title="Remove the photo's background" aria-label="Remove the photo's background" disabled={busy} onClick={cut}>{busy ? '…' : '✂️'}</button>
         </>
       ) : (
-        <button type="button" className="x" title="Add a photo" aria-label="Add a photo" disabled={busy} onClick={() => pick.current?.click()}>{busy ? '…' : '🖼️'}</button>
+        link !== null ? (
+          <input
+            type="url" autoFocus className={'chk-link' + (bad ? ' bad' : '')} value={link} placeholder="Paste photo link, then Enter"
+            aria-label="Photo link" title={bad ? 'The link must start with http:// or https://' : 'Photo link'} aria-invalid={bad}
+            onChange={(e) => { setLink(e.target.value); setBad(false); }} onBlur={useLink}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') { e.preventDefault(); useLink(); }
+              else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setLink(null); setBad(false); }
+            }}
+          />
+        ) : (
+          <>
+            <button type="button" className="x" title="Upload a photo" aria-label="Upload a photo" disabled={busy} onClick={() => pick.current?.click()}>{busy ? '…' : '🖼️'}</button>
+            <button type="button" className="x" title="Add a photo from a link" aria-label="Add a photo from a link" disabled={busy} onClick={() => setLink('')}>🔗</button>
+          </>
+        )
       )}
     </>
   );
