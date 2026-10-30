@@ -57,3 +57,13 @@ describe('new screens', () => {
     expect(searchData(list, ['1234'])).toEqual([]);
   });
 });
+describe('Finance categories', () => {
+  it('has a Business tab beside Personal, with the list gone from Settings', async () => {
+    const { Categories } = await import('@/components/pages/finance');
+    const html = renderToString(h(Categories));
+    expect(html).toContain('Personal');
+    expect(html).toContain('Business');
+    const { Settings } = await import('@/components/pages/settings');
+    expect(renderToString(h(Settings))).not.toContain('No business categories');
+  });
+});

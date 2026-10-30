@@ -6,6 +6,7 @@ import { useScope } from '@/lib/scope';
 import { BIZ_CATS_KEY, bizIds, C, DEFAULT_BIZ_CATS, inBiz, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
+import { useBizAreas } from '../useBizAreas';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
@@ -1080,9 +1081,24 @@ export function Budget() {
 
 /** The shared category list used by Expenses, Budgets and Vendors. */
 export function Categories() {
-  const { S, list, setKey } = useStore();
-  const used = (name: string) => list('exp').filter((r: any) => topCat(r.cat) === name).length;
-  return (
+  const { S, list, setKey, add } = useStore();
+  const biz = useBizAreas();
+  const isWork = (r: any) => r.share === 'Work' || bizIds(r).length > 0;
+  const used = (name: string, work = false) => list('exp').filter((r: any) => topCat(r.cat) === name && isWork(r) === work).length;
+  // a starting set of business categories the first time (edit them freely)
+  useEffect(() => {
+    if (!list(BIZ_CATS_KEY).length) DEFAULT_BIZ_CATS.forEach(([name, icon], i) => add(BIZ_CATS_KEY, { id: Date.now() + i, name, icon, subs: [], created: new Date().toISOString() }));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const card = (c: any, work: boolean, tag: ReactNode) => (
+    <>
+      <h4>{c.icon ? c.icon + ' ' : ''}{c.name}</h4>
+      <div>{(c.subs || []).length ? c.subs.map((s: string) => <span key={s} className="tag">{s}</span>) : <span className="mu">No sub-categories</span>}</div>
+      {tag ? <div>{tag}</div> : null}
+      <small className="mu">{used(c.name, work)} expense{used(c.name, work) === 1 ? '' : 's'}</small>
+    </>
+  );
+  const personalTag = (c: any) => (hasTwin(list, 'fin', c.name) ? <span className="tag" title="Editing it here also edits it in Lists › Areas">🔗 Linked with Lists › Areas</span> : null);
+  const personal = (
     <>
       <Hint>
         These categories are used everywhere money is tagged: Expenses, Budgets and Vendors. Renaming a category also updates everything
@@ -1094,14 +1110,7 @@ export function Categories() {
         editable
         extra={[{ l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'fin', c.name) ? <span className="tag" title="Editing it here also edits it in Lists › Areas">🔗 Linked with Lists › Areas</span> : null) }]}
         confirmDelete="category"
-        card={(c) => (
-          <>
-            <h4>{c.icon ? c.icon + ' ' : ''}{c.name}</h4>
-            <div>{(c.subs || []).length ? c.subs.map((s: string) => <span key={s} className="tag">{s}</span>) : <span className="mu">No sub-categories</span>}</div>
-            {hasTwin(list, 'fin', c.name) ? <div><span className="tag" title="Editing it here also edits it in Lists › Areas">🔗 Linked with Lists › Areas</span></div> : null}
-            <small className="mu">{used(c.name)} expense{used(c.name) === 1 ? '' : 's'}</small>
-          </>
-        )}
+        card={(c) => card(c, false, personalTag(c))}
         onEdited={(before, after) => {
           const t = catTxn(list, setKey);
           if (before.name !== after.name) renameFinUses(t.list, t.setKey, before.name, after.name);
@@ -1111,6 +1120,16 @@ export function Categories() {
       />
     </>
   );
+  const business = (
+    <>
+      <Hint>Used by anything Related to Work: expenses, budgets and vendors, for all your businesses. Renaming one also updates the work rows filed under it. One with the same name as a main Business area stays the same in both.</Hint>
+      <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category"
+        onAdded={biz.onFinAdded} onEdited={biz.onFinEdited} onDeleted={biz.onFinDeleted}
+        extra={[{ l: 'Linked', ic: '🔗', cell: (c) => biz.linked(!!biz.workTwin(c.name), 'Business areas') }]}
+        card={(c) => card(c, true, biz.linked(!!biz.workTwin(c.name), 'Business areas'))} />
+    </>
+  );
+  return <Tabbed label="👤 Personal" main={personal} more={[['💼 Business', business]]} />;
 }
 
 export const Debt = () => <SideTabs page={DebtSide} />;

@@ -13,7 +13,6 @@ import { applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBack
 import { WeatherLocation } from '../Weather';
 import { NavCtx } from './home';
 import { VaultSettings } from '../Vault';
-import { useBizAreas } from '../useBizAreas';
 import { previewSound, SOUNDS } from '../Reminders';
 import { APP_LANGS } from '@/lib/i18n';
 
@@ -481,14 +480,9 @@ function ChangePassword() {
 /** Settings › 🏢 Business: your businesses (Work › Business), and which get their own tab in Expenses, Budget and Contacts. */
 function BusinessSettings() {
   const { list, patch, add, setKey } = useStore();
-  // a starting set of business categories the first time (edit them freely)
-  useEffect(() => {
-    if (!list(BIZ_CATS_KEY).length) DEFAULT_BIZ_CATS.forEach(([name, icon], i) => add(BIZ_CATS_KEY, { id: Date.now() + i, name, icon, subs: [], created: new Date().toISOString() }));
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const nav = useContext(NavCtx);
   const bizs = list('biz');
   const closed = (b: any) => ['Closed', 'Sold'].includes(b.status);
-  const { onFinAdded, onFinEdited, onFinDeleted, workTwin, linked } = useBizAreas();
   return (
     <Card title="🏢 Business">
       <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Each business gets its own tab in <b>Expenses</b>, <b>Budget</b> and <b>Contacts</b>, so its money and people stay apart from your personal ones (the main tab becomes 👤 Personal). Mark an expense, budget or contact for a business with its 🏢 For business field.</p>
@@ -500,10 +494,9 @@ function BusinessSettings() {
         </label>
       )) : <p className="mu">No businesses yet.</p>}
       <button type="button" className="fclear" onClick={() => nav('work', 'biz')}>🏢 Add or edit businesses in Work › Business</button>
-      <h4 style={{ margin: '18px 0 4px' }}>🏷️ Finance categories for business (Work)</h4>
-      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>An expense Related to <b>Work</b>, and a budget marked for a business, choose their Category from these instead of your personal ones. One with the same name as a main Business area is 🔗 linked to it: its name, emoji and sub-categories stay the same in both, and deleting it removes both.</p>
-      <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category" onAdded={onFinAdded} onEdited={onFinEdited} onDeleted={onFinDeleted}
-        extra={[{ l: 'Linked', ic: '🔗', cell: (c) => linked(!!workTwin(c.name), 'Business areas') }]} />
+      <h4 style={{ margin: '18px 0 4px' }}>🏷️ Finance categories for business</h4>
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>What work expenses, budgets and vendors are filed under. They now live next to your personal ones.</p>
+      <button type="button" className="fclear" onClick={() => nav('fin', 'cats')}>🏷️ Open Finance › Categories</button>
       <h4 style={{ margin: '18px 0 4px' }}>🧩 Business areas</h4>
       <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>What a work task, habit, schedule activity or time entry is about. They now live with your personal areas.</p>
       <button type="button" className="fclear" onClick={() => nav('lists', 'area')}>🧩 Open Lists › Areas</button>

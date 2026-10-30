@@ -4,7 +4,7 @@ import { useStore } from '@/lib/store';
 import { catTxn, renameCat, SUB_SEP } from '@/lib/categories';
 import { BIZ_CATS_KEY, bizIds, relPath, WORK_CATS_KEY } from '@/lib/config';
 
-/** Business areas (stored as `wcat`, Lists › Areas) and finance categories for business (Settings › Business) stay linked by name. */
+/** Business areas (stored as `wcat`, Lists › Areas) and finance categories for business (Finance › Categories) stay linked by name. */
 export function useBizAreas() {
   const { list, setKey } = useStore();
   // a finance category and a main Work category with the same name are one category: name, emoji, sub-categories and deleting go to both
