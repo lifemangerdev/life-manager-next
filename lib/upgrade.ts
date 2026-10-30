@@ -11,6 +11,8 @@ export function upgrade(raw: any) {
   if (!raw.me && raw.prof && (raw.prof.name || raw.prof.email || raw.prof.phone)) {
     raw.me = { name: raw.prof.name, email: raw.prof.email, phone: raw.prof.phone, cc: raw.prof.cc };
   }
+  // the daily calorie goal used to share its name with the Goals list
+  if (typeof raw.goal === 'number') { raw.calGoal = raw.goal; delete raw.goal; }
   // Finance categories start from the built-in list until the user edits them
   // Todo used a done checkbox before it had a status
   if (Array.isArray(raw.todo)) raw.todo = withTodoStatus(raw.todo);

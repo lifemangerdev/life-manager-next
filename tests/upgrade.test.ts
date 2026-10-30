@@ -41,3 +41,12 @@ describe('upgrade', () => {
     expect(twice(raw)).toEqual(once);
   });
 });
+describe('the daily calorie goal', () => {
+  it('moves out of the Goals list key, and leaves real goals alone', () => {
+    const old = upgrade({ goal: 1800 });
+    expect(old.calGoal).toBe(1800);
+    expect(old.goal).toBeUndefined();
+    const rows = [{ id: 1, title: 'Run a marathon' }];
+    expect(upgrade({ goal: rows }).goal).toEqual(rows);
+  });
+});

@@ -21,14 +21,14 @@ const MACROS: [string, string, string, string][] = [['carb', 'Carbs', '🍞', 'm
 export function DietGoals() {
   const { S, setKey } = useStore();
   const [saved, setSaved] = useState(false);
-  const goal = S.goal || 2000;
+  const goal = +S.calGoal || 2000;
   const macros = S.macros || {};
   return (
         <form
           onSubmit={(e: FormEvent<HTMLFormElement>) => {
             e.preventDefault();
             const fd = new FormData(e.currentTarget);
-            setKey('goal', +fd.get('g')! || 2000);
+            setKey('calGoal', +fd.get('g')! || 2000);
             setKey('dtype', String(fd.get('dtype') || ''));
             setKey('macros', Object.fromEntries(MACROS.map(([, , , g]) => [g, +(fd.get(g) as string) || 0])));
             setKey('stepGoal', +(fd.get('stepGoal') as string) || 10000);
@@ -58,7 +58,7 @@ export function DietGoals() {
 
 export function Diet() {
   const { S, list } = useStore();
-  const goal = S.goal || 2000;
+  const goal = +S.calGoal || 2000;
   const t = today();
   const kcal = sumOf(list('meal'), 'cal', (r) => r.date === t);
   const eaten = (n: string) => sumOf(list('meal'), n, (r) => r.date === t);

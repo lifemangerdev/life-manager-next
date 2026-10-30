@@ -147,7 +147,7 @@ export function Home() {
   const inP = (d: any) => !!d && String(d).slice(0, 10) >= pFrom && String(d).slice(0, 10) <= pTo;
   const pDays = Math.round((new Date(pTo + 'T12:00').getTime() - new Date(pFrom + 'T12:00').getTime()) / 864e5) + 1;
   const isToday = per === 'today';
-  const goal = S.goal || 2000;
+  const goal = +S.calGoal || 2000;
   const kcal = sumOf(list('meal'), 'cal', (r) => inP(r.date));
   const inc = sumOf(list('inc'), 'amt', (r) => inP(r.date));
   const exp = sumOf(list('exp'), 'amt', (r) => inP(r.date));
