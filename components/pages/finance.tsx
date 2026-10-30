@@ -8,6 +8,7 @@ import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
 import { useBizAreas } from '../useBizAreas';
 import { BudgetImport } from '../BudgetImport';
+import { BulkBudget } from '../BulkBudget';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, InfoTip, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
@@ -1088,9 +1089,12 @@ export function Budget() {
       // 📄 linked documents list this budget item back
       // 🗄️ archive, or bring back, the ticked items
       bulk={(rows, clear) => (
+        <>
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { rows.forEach((r) => patch('bud', r.id, { arch: !archived, edited: new Date().toISOString() })); clear(); }}>
           {archived ? `📤 Unarchive ${rows.length}` : `🗄️ Archive ${rows.length}`}
         </button>
+        {archived ? null : <BulkBudget rows={rows} onDone={(pairs) => { pairs.forEach(([b, r]) => { bothTotal(r); syncStock(r); habSync(r); twinSync(b, r); }); clear(); }} />}
+        </>
       )}
       onAdded={(r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); }}
       onEdited={(b, r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); }}

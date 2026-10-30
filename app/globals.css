@@ -583,3 +583,6 @@ table.freeze thead th.selcol,table.freeze thead th.tname{z-index:4}
 /* a page drawn off screen for ⬇️ Export (PDF, PNG): on white, whatever the theme */
 .xstage{--bg:#fff;--sf:#fff;--tx:#111;--mu:#5c6862;--bd:#ddd;position:fixed;left:-20000px;top:0;width:1120px;padding:24px;background:#fff;color:#111;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}.xstage h1{font-size:22px;margin:0 0 14px}.xstage .tw{overflow:visible;max-height:none}.xstage th,.xstage td{position:static!important;background:none!important;white-space:normal!important}.xstage .card{box-shadow:none}.xstage .cgrid{grid-template-columns:repeat(3,1fr)}
 .hd{gap:8px;flex-wrap:wrap}
+
+/* bulk edit */
+.bulk-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-bottom:12px}.bulk-grid label{display:grid;gap:4px;font-size:13px}

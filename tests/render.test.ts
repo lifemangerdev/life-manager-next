@@ -187,3 +187,31 @@ describe('Usage recurring on demand', () => {
     expect(habitFromBudget(b, { rec: 'Weekly' }).rec).toBe('Weekly');
   });
 });
+describe('budget bulk edit', () => {
+  it('changes only what was picked', async () => {
+    const { bulkChanges } = await import('@/components/BulkBudget');
+    expect(bulkChanges({})).toEqual({});
+    expect(bulkChanges({ ctype: 'Fixed cost', material: ' Steel ', color: '' })).toEqual({ ctype: 'Fixed cost', material: 'Steel' });
+    expect(bulkChanges({ material: '-' })).toEqual({ material: '' });
+  });
+  it('joins category and sub-category, and clears dates the new repeat no longer uses', async () => {
+    const { bulkChanges } = await import('@/components/BulkBudget');
+    expect(bulkChanges({ cat: 'Logistics', sub: 'Repair' })).toEqual({ cat: 'Logistics › Repair' });
+    expect(bulkChanges({ cat: 'Logistics', sub: '' })).toEqual({ cat: 'Logistics' });
+    expect(bulkChanges({ rec: 'Daily' })).toEqual({ rec: 'Daily', days: [], mday: '', ymon: '' });
+    expect(bulkChanges({ rec: 'Monthly' })).toEqual({ rec: 'Monthly', days: [], ymon: '' });
+    expect(bulkChanges({ rec: 'Weekly' })).toEqual({ rec: 'Weekly', mday: '', ymon: '' });
+    expect(bulkChanges({ use: 'On demand' })).toEqual({ use: 'On demand', useDays: [] });
+  });
+  it('handles stock, merchants and season as their real types', async () => {
+    const { bulkChanges } = await import('@/components/BulkBudget');
+    expect(bulkChanges({ stock: 'In stock' })).toEqual({ stock: true });
+    expect(bulkChanges({ stock: 'Out of stock' })).toEqual({ stock: false });
+    expect(bulkChanges({ season: 'Winter' })).toEqual({ season: ['Winter'] });
+    expect(bulkChanges({ season: '-' })).toEqual({ season: [] });
+  });
+  it('draws', async () => {
+    const { BulkBudget } = await import('@/components/BulkBudget');
+    expect(renderToString(h(BulkBudget, { rows: [{ id: 1 }], onDone() {} }))).toContain('✏️ Edit');
+  });
+});
