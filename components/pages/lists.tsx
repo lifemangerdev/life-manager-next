@@ -1088,12 +1088,13 @@ export function Vendors() {
     const same = (x: any) => String(x.name || '').trim().toLowerCase() === String(v.name || '').trim().toLowerCase();
     // its own row, or (the first time) one already in Software by that name
     const sw = list('sw').find((x: any) => String(x.fromVen || '') === String(v.id)) || (v.isSw ? list('sw').find((x: any) => !x.fromVen && same(x)) : undefined);
-    if (!v.isSw) { if (sw) { await copyAtt(null, `sw-${sw.id}-photo`, sw.photo); del('sw', sw.id); } return; }
+    // unticked: a row it made goes; one that was already in Software just stops following it
+    if (!v.isSw) { if (sw?.venMade) { await copyAtt(null, `sw-${sw.id}-photo`, sw.photo); del('sw', sw.id); } else if (sw) patch('sw', sw.id, { fromVen: '' }); return; }
     const id = sw ? sw.id : Date.now() + 2;
     const plat = [].concat(v.plat || []);
     const row = { name: v.name, vendor: v.name, plat, ...(v.web && plat.includes('Web application' as never) && !sw?.wurl ? { wurl: v.web } : {}), ...(v.logo || !sw ? { photo: await copyAtt(v.logo, `sw-${id}-photo`, sw?.photo) } : {}), fromVen: v.id };
     if (sw) patch('sw', sw.id, row);
-    else add('sw', { id, created: new Date().toISOString(), ...row });
+    else add('sw', { id, created: new Date().toISOString(), venMade: true, ...row });
   };
   const [ledger, setLedger] = useState<any>(null);
   const open = (v: any) => setLedger({ id: v.id, name: v.name, photo: v.logo });
