@@ -85,6 +85,15 @@ describe('Finance categories, indented', () => {
     const html = renderToString(h(Categories));
     store.list = list;
     expect(html).toContain('ct-sub');
+    // always this view: no buttons to leave it, and a saved choice can't hide it
+    expect(html).not.toContain('aria-label="View"');
     expect(html).toContain('Grocery');
+  });
+});
+describe('a list shown only its own way', () => {
+  it('ignores the view saved in this browser', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('components/Crud.tsx', 'utf8');
+    expect(src).toContain("const view = ownView?.only ? 'own' : savedView;");
   });
 });

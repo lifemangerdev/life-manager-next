@@ -1153,7 +1153,7 @@ export function Categories() {
         k={FIN_CATS_KEY}
         empty="No categories — add one above."
         editable
-        ownView={{ label: 'Indented', ic: '↳', first: true, render: (rows, act) => (
+        ownView={{ label: 'Indented', ic: '↳', only: true, render: (rows, act) => (
           <CatTree rows={rows} act={act} uses={(v) => usedIn(v, false)} onSubs={(c, subs, moved) => {
             patch(FIN_CATS_KEY, c.id, { subs, edited: new Date().toISOString() });
             if (moved) { const t = catTxn(list, setKey); renameFinUses(t.list, t.setKey, `${c.name}${SUB_SEP}${moved[0]}`, `${c.name}${SUB_SEP}${moved[1]}`); }
@@ -1175,7 +1175,7 @@ export function Categories() {
     <>
       <Hint>Used by anything Related to Work: expenses, budgets and vendors, for all your businesses. Renaming one also updates the work rows filed under it. One with the same name as a main Business area stays the same in both.</Hint>
       <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category"
-        ownView={{ label: 'Indented', ic: '↳', first: true, render: (rows, act) => (
+        ownView={{ label: 'Indented', ic: '↳', only: true, render: (rows, act) => (
           <CatTree rows={rows} act={act} uses={(v) => usedIn(v, true)} onSubs={(c, subs) => {
             const after = { ...c, subs, edited: new Date().toISOString() };
             patch(BIZ_CATS_KEY, c.id, after);
