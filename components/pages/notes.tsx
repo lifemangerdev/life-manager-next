@@ -1,7 +1,8 @@
 'use client';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
-import { AddPopup, Empty, FullView, SelAll, SelBar, useFullEditor, useSelection } from '../ui';
+import { AddPopup, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
+import { bizIds } from '@/lib/config';
 import { createdIso, fmtStamp, Stamps } from '../Crud';
 import { cleanHtml, TOOLBAR } from './planner';
 import { printRich } from '@/lib/print';
@@ -13,9 +14,14 @@ const plain = (html: string) => {
 };
 const tagsOf = (v: string) => [...new Set(v.split(',').map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
 
-/** Add / edit form: title, folder, tags, pin and a rich-text body. */
-function NoteForm({ note, folders, onDone }: { note?: any; folders: string[]; onDone: () => void }) {
-  const { add, patch } = useStore();
+type Which = '*' | 'life' | 'work';
+// 👤 Personal: Personal and Both (and notes from before this was asked); 💼 Work: Work and Both
+const inTab = (n: any, which: Which) => which === '*' || (which === 'work' ? ['Work', 'Both'].includes(n.share) : n.share !== 'Work');
+
+/** Add / edit form: related to (personal / work / both, and which businesses), title, folder, tags, pin and a rich-text body. */
+function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders: string[]; onDone: () => void; which?: Which }) {
+  const { add, patch, list } = useStore();
+  const [share, setShare] = useState<string>(note?.share || (which === 'work' ? 'Work' : 'Personal'));
   const ed = useRef<HTMLDivElement | null>(null);
   const [err, setErr] = useState('');
   // 💾 Save keeps the note open (a new note becomes that note, so saving again updates it); Save & exit closes it
@@ -36,7 +42,8 @@ function NoteForm({ note, folders, onDone }: { note?: any; folders: string[]; on
     const title = String(fd.get('title') || '').trim();
     const html = ed.current ? cleanHtml(ed.current.innerHTML) : '';
     if (!title && !plain(html)) return setErr('Give the note a title or write something.');
-    const v = { title, folder: String(fd.get('folder') || '').trim(), tags: tagsOf(String(fd.get('tags') || '')), pin: !!fd.get('pin'), html };
+    const work = share === 'Work' || share === 'Both';
+    const v = { share, biz: work ? fd.getAll('biz').map(String) : [], title, folder: String(fd.get('folder') || '').trim(), tags: tagsOf(String(fd.get('tags') || '')), pin: !!fd.get('pin'), html };
     const now = new Date().toISOString();
     if (id != null) patch('note', id, { ...v, edited: now });
     else { const nid = Date.now(); add('note', { id: nid, ...v, created: now }); setId(nid); }
@@ -47,6 +54,22 @@ function NoteForm({ note, folders, onDone }: { note?: any; folders: string[]; on
   };
   return (
     <form onSubmit={save}>
+      <label>
+        👥 Related to
+        <select name="share" value={share} onChange={(e) => setShare(e.target.value)}>
+          {['Personal', 'Work', 'Both'].map((o) => <option key={o}>{o}</option>)}
+        </select>
+      </label>
+      {(share === 'Work' || share === 'Both') && list('biz').length ? (
+        <div style={{ fontSize: 12, color: 'var(--mu)' }}>
+          🏢 Which business (optional)
+          <div className="ms">
+            {list('biz').map((b: any) => (
+              <label key={b.id}><input type="checkbox" name="biz" value={String(b.id)} defaultChecked={bizIds(note).includes(String(b.id))} /> {b.name}</label>
+            ))}
+          </div>
+        </div>
+      ) : null}
       <label style={{ flexBasis: '100%', gridColumn: '1 / -1' }}>📝 Title<input name="title" defaultValue={note?.title || ''} placeholder="Note title" autoFocus={!note} /></label>
       <label>
         📁 Folder
@@ -75,8 +98,13 @@ function NoteForm({ note, folders, onDone }: { note?: any; folders: string[]; on
   );
 }
 
-/** Free-form notes: pinned first, then most recently changed; search, folder and tag filters. */
+/** Notes in tabs: 🗂️ All, 👤 Personal, 💼 Work. */
 export function Notes() {
+  return <Tabbed label="👤 Personal" before={[['🗂️ All', <NoteList key="all" which="*" />]]} main={<NoteList key="life" which="life" />} more={[['💼 Work', <NoteList key="work" which="work" />]]} />;
+}
+
+/** Free-form notes: pinned first, then most recently changed; search, folder and tag filters. */
+function NoteList({ which }: { which: Which }) {
   const { list, del, patch } = useStore();
   const [q, setQ] = useState('');
   const [folder, setFolder] = useState('');
@@ -90,10 +118,11 @@ export function Notes() {
   const [mode, setModeState] = useState<'gallery' | 'table'>('gallery');
   useEffect(() => { try { if (localStorage.getItem('lifemgr-notes-view') === 'table') setModeState('table'); } catch {} }, []);
   const setMode = (v: 'gallery' | 'table') => { setModeState(v); try { localStorage.setItem('lifemgr-notes-view', v); } catch {} };
-  const all = list('note');
+  const all = list('note').filter((n: any) => inTab(n, which));
   const folders = [...new Set(all.map((n: any) => n.folder).filter(Boolean))].sort() as string[];
   const tags = [...new Set(all.flatMap((n: any) => n.tags || []))].sort() as string[];
   const at = (n: any) => n.edited || n.created || '';
+  const bizName = (n: any) => bizIds(n).map((id) => list('biz').find((b: any) => String(b.id) === id)?.name).filter(Boolean).join(', ');
   const print = (n: any) => printRich(n.title || 'Untitled', [n.folder ? `📁 ${n.folder}` : '', ...(n.tags || []).map((t: string) => '#' + t), n.edited ? `Edited ${fmtStamp(n.edited)}` : createdIso(n) ? `Created ${fmtStamp(createdIso(n))}` : ''].filter(Boolean).join(' · '), cleanHtml(n.html || ''));
   const rows = all
     .filter((n: any) => !folder || n.folder === folder)
@@ -108,7 +137,7 @@ export function Notes() {
 
   return (
     <>
-      <AddPopup label="Add note" expandable>{(done) => <NoteForm folders={folders} onDone={done} />}</AddPopup>
+      <AddPopup label="Add note" expandable>{(done) => <NoteForm folders={folders} onDone={done} which={which} />}</AddPopup>
       {all.length ? (
         <div className="lbar">
           {all.length > 1 ? <button type="button" className={'fclear' + (active ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>🔎 Filter{active ? ' (active)' : ''}</button> : null}
@@ -185,6 +214,7 @@ export function Notes() {
               <h4 style={{ paddingRight: 110 }}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</h4>
               <div className="rt note-body" dangerouslySetInnerHTML={{ __html: cleanHtml(n.html || '') }} />
               <div>
+                {bizName(n) ? <span className="tag">🏢 {bizName(n)}</span> : n.share === 'Work' ? <span className="tag">💼 Work</span> : null}
                 {n.folder ? <span className="tag">📁 {n.folder}</span> : null}
                 {(n.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}
               </div>
