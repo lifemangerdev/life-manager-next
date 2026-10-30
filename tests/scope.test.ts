@@ -137,3 +137,14 @@ describe('an institute is also a place', () => {
     expect(eduPlace({ id: 7, name: 'DPS' })).not.toHaveProperty('loc');
   });
 });
+
+describe('Areas', () => {
+  it('are named Areas and Business area, on the same stored lists', async () => {
+    const { NAV, WORK_CATS_KEY } = await import('@/lib/config');
+    expect(WORK_CATS_KEY).toBe('wcat');
+    expect(NAV.find((n: any) => n.k === 'fin')!.group).toBe('Areas');
+    expect((NAV.find((n: any) => n.k === 'lists')!.subs as any[]).find((x) => x.k === 'area').t).toBe('Areas');
+    expect(C.todo.f.find((x) => x.n === 'wcat')?.l).toBe('Business area');
+    expect(C.wcat.f[0].l).toBe('Business area');
+  });
+});

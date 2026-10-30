@@ -302,7 +302,7 @@ export const jobLabel = (r: any) => `💼 ${r.company || 'Job'}${r.role ? ' · '
 const WORK_SUB = (on: string) => f('work', 'Subcategory', '💼', 'ref', { showWhen: [on, ['Work']], ref: 'wk', rl: jobLabel, none: '—', refExtra: (l) => [...l('biz').map((b: any) => [`biz:${b.id}`, `🏢 ${b.name}`] as [string, string]), ...l('frl').map((x: any) => [`frl:${x.id}`, `🤝 ${x.client}${x.prof ? ` · ${x.prof}` : ''}`] as [string, string])] });
 export const WORK_F = WORK_SUB('cat');
 
-/** Work categories (Settings › Business): what a Work task, habit, schedule activity or time entry is about, nesting like
+/** Business areas (Lists › Areas), stored as `wcat`: what a Work task, habit, schedule activity or time entry is about, nesting like
  * relationship categories ("Kitchen › Prep"), each with an icon. Stored as the path of names. */
 export const WORK_CATS_KEY = 'wcat';
 const wcatRows = (l: (k: string) => any[]) => l(WORK_CATS_KEY).filter((r: any) => String(r.name || '').trim());
@@ -328,7 +328,7 @@ export const wcatIcon = (l: (k: string) => any[], v: string) => {
   return '';
 };
 /** Asked once the life area is Work. */
-export const WCAT_F = f('wcat', 'Work category', '🧩', 'select', { opts: wcatValues, vic: wcatIcon, none: '—', opt: true, filter: true, showWhen: [['cat', ['Work']], ['biz', ['*']]] }); // or once a business is picked
+export const WCAT_F = f('wcat', 'Business area', '🧩', 'select', { opts: wcatValues, vic: wcatIcon, none: '—', opt: true, filter: true, showWhen: [['cat', ['Work']], ['biz', ['*']]] }); // or once a business is picked
 
 // how often a schedule activity or habit repeats; shared (rolled up) between an activity and its linked habit
 export const REPEAT = ['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
@@ -432,12 +432,12 @@ export const C: Record<string, Collection> = {
     ],
     sort: 'by', asc: true,
   },
-  pcat: { f: [f('name', 'Life area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' })], sort: 'id', asc: true, unique: 'name' },
+  pcat: { f: [f('name', 'Area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' })], sort: 'id', asc: true, unique: 'name' },
   // business expense / budget categories (Settings › Business)
   bcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   // work categories for Todo, Habits, Schedule and Time Tracker (Settings › Business)
-  wcat: { f: [f('name', 'Work category', '🧩'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍳' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'wcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main category)', opt: true, noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
-  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main category)', opt: true, noCol: true, noShow: true }), f('side', 'Personal or professional?', '🧭', 'select', { o: [...REL_SIDES], showWhen: ['parent', ['']], noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent', noScope: true }, // has its own Personal / Professional tabs
+  wcat: { f: [f('name', 'Business area', '🧩'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍳' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'wcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
+  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true }), f('side', 'Personal or professional?', '🧭', 'select', { o: [...REL_SIDES], showWhen: ['parent', ['']], noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent', noScope: true }, // has its own Personal / Professional tabs
   fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   bud: {
     f: [
@@ -462,7 +462,7 @@ export const C: Record<string, Collection> = {
       f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('important', 'Important?', '⚠️', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]) }),
       // the part of life it's for: the same categories as tasks and habits (Settings)
       // not asked for a work budget (it belongs to a business)
-      f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),
+      f('area', 'Area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),
       WORK_SUB('area'),
       f('kind', 'Service / Goods', '📦', 'select', { o: ['Goods', 'Service', 'Both'], filter: true }),
       // what a product is made of and its colour; suggests what was typed before
@@ -643,7 +643,7 @@ export const C: Record<string, Collection> = {
       f('title', 'Name', '🏔️', 'text', { wide: true, ph: 'A goal (what you want to achieve) or a project (a piece of work to finish)' }),
       f('parent', 'Part of', '↳', 'ref', { ref: 'goal', rl: (r) => `${r.kind === 'Project' ? '📁' : '🏔️'} ${r.title}`, none: '— (on its own)', opt: true, noCol: true, noShow: true }),
       f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true }),
-      f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true }),
+      f('area', 'Area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true }),
       f('horizon', 'Time horizon', '🔭', 'select', { o: ['1 year', '3 years', '5 years', '10 years', 'Lifetime'], filter: true, showWhen: ['kind', ['Goal']] }),
       f('start', 'Start date', '▶️', 'date', { blank: true, showWhen: ['kind', ['Project']] }),
       f('by', 'Target date / deadline', '🎯', 'date', { blank: true }),
@@ -808,7 +808,7 @@ export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: s
 
 export const NAV: NavItem[] = [
   { k: 'home', t: 'Overview', i: '🏠', subs: [{ k: 'x', t: 'Overview' }], hrAfter: true },
-  { k: 'fin', t: 'Finance', i: '💰', group: 'Life Areas', subs: [{ k: 'overview', t: 'Overview' }, { k: 'exp', t: 'Expenses' }, { k: 'inc', t: 'Money In' }, { k: 'banks', t: 'Banks' }, { k: 'budget', t: 'Budget' }, { k: 'sav', t: 'Savings' }, { k: 'cats', t: 'Categories' }, { k: 'debt', t: 'Debt' }, { k: 'invest', t: 'Investments' }, { k: 'goal', t: 'Earning Goal' }] },
+  { k: 'fin', t: 'Finance', i: '💰', group: 'Areas', subs: [{ k: 'overview', t: 'Overview' }, { k: 'exp', t: 'Expenses' }, { k: 'inc', t: 'Money In' }, { k: 'banks', t: 'Banks' }, { k: 'budget', t: 'Budget' }, { k: 'sav', t: 'Savings' }, { k: 'cats', t: 'Categories' }, { k: 'debt', t: 'Debt' }, { k: 'invest', t: 'Investments' }, { k: 'goal', t: 'Earning Goal' }] },
   { k: 'diet', t: 'Diet', i: '🥗', scope: 'life', subs: [{ k: 'x', t: 'Diet' }] },
   { k: 'health', t: 'Physical', i: '🏃', scope: 'life', subs: [{ k: 'workout', t: 'Workout Plan' }, { k: 'log', t: 'Physical Logger' }] },
   { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
@@ -825,7 +825,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }], hrAfter: true },
   // the things you own (Belongings) and the lists you learn from (Learning resources) are grouped at the end, under their headings
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Life Areas' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' },
     { k: 'cloth', t: 'Clothing', g: 'Belongings' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Vendors (Brands)', g: 'Belongings' },
     { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' },
   ] },

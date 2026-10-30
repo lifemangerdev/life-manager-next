@@ -1,6 +1,6 @@
 'use client';
-import { ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { bizIds, C, inBiz, PLATS, WATCH } from '@/lib/config';
+import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { bizIds, C, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { cm, fmtDateTime, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
@@ -9,6 +9,7 @@ import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTr
 import { HomeCard, NavCtx } from './home';
 import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
 import { budgetOf } from './finance';
+import { useBizAreas } from '../useBizAreas';
 import { syncBackLinks } from '@/lib/backlinks';
 import { regionOfPlace } from '@/lib/geo';
 import { Ledger } from './people';
@@ -829,7 +830,7 @@ export function Places() {
     </>
   );
 }
-/** Lists › Life Areas: the categories tasks, habits, schedules, time, quotes and budgets are filed under. */
+/** Lists › Areas: your 👤 personal areas and 💼 business areas: the categories tasks, habits, schedules, time, quotes and budgets are filed under. */
 // Life Areas opens as a gallery: a view picked back when it was a Settings card (same list) is forgotten once
 if (typeof window !== 'undefined') {
   try { if (!localStorage.getItem('lifemgr-pcat-gallery')) { localStorage.removeItem('lifemgr-view-pcat'); localStorage.setItem('lifemgr-pcat-gallery', '1'); } } catch {}
@@ -837,6 +838,7 @@ if (typeof window !== 'undefined') {
 
 export function LifeAreas() {
   const { S, list, setKey } = useStore();
+  const biz = useBizAreas();
   // what's gone into each life area: time tracked under it, and money spent on it — expenses in its twin finance category
   // (Work ↔ Work) or linked to a budget with it as Life area (each expense counted once)
   const month = ym(today());
@@ -882,29 +884,39 @@ export function LifeAreas() {
         <Pie title="⏱️ Time invested (hours)" mode={mode} data={timeBy} fmt={(v) => fmtDur(v * 60)} />
         <Pie title="💰 Money spent" mode={mode} data={moneyBy} fmt={money} />
       </div>
-      <p className="mu" style={{ fontSize: 12 }}>Time: Time Tracker entries filed under each life area. Money: expenses in its linked finance category, or linked to a budget with it as Life area.</p>
+      <p className="mu" style={{ fontSize: 12 }}>Time: Time Tracker entries filed under each area. Money: expenses in its linked finance category, or linked to a budget with it as Area.</p>
     </>
   );
   return (
     <Tabbed
-      label="Life Areas"
+      label="👤 Personal"
       analytics={analytics}
+      more={[['💼 Business', (
+        <Fragment key="biz">
+          <Hint>What a work task, habit, schedule activity or time entry is about, shared by all your businesses. ↳＋ adds a sub-area, e.g. Kitchen › Prep. One with the same name as a finance category for business stays the same in both.</Hint>
+          <Crud k={WORK_CATS_KEY} empty="No business areas — add one." editable reorderable confirmDelete="business area" parentField="parent" childLabel="sub-area"
+            onAdded={biz.onWorkAdded} onEdited={biz.onWorkEdited} onDeleted={biz.onWorkDeleted}
+            extra={[{ l: 'Linked', ic: '🔗', cell: (c) => biz.linked(!c.parent && !!biz.finTwin(c.name), 'Finance categories for business') }]} />
+        </Fragment>
+      )]]}
       main={
         <>
       <Hint>
-        Used by Todo, Habits, Schedule, Time Tracker, Quotes and budgets’ Life area. Add your own; renaming one also updates everything already
+        Used by Todo, Habits, Schedule, Time Tracker, Quotes and budgets’ Area. Add your own; renaming one also updates everything already
         filed under it. One that’s also a finance category (e.g. Work) stays the same in both. Drag ⠿ to reorder — dropdowns everywhere follow it.
       </Hint>
       <Crud
         k={PROD_CATS_KEY}
-        empty="No life areas — add one."
+        // the Work area is what opens Business areas on a form, so it isn't listed as a personal one
+        filter={(c) => c.name !== 'Work'}
+        empty="No areas — add one."
         editable
         reorderable
         extra={[
           { l: 'Time invested', ic: '⏱️', cell: (c) => { const rs = timeIn(c); return pair(totalMins(rs), totalMins(rs.filter((r: any) => String(r.date || '').startsWith(month))), fmtDur); } },
           { l: 'Money spent', ic: '💰', cell: (c) => { const rs = spentIn(c); return pair(totalAmt(rs), totalAmt(rs.filter((r: any) => String(r.date || '').startsWith(month))), money); } },
           { l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'prod', c.name) ? <span className="tag" title="Editing it here also edits it in Finance › Categories">🔗 Linked with Finance › Categories</span> : null) }]}
-        confirmDelete="life area"
+        confirmDelete="area"
         onEdited={(before, after) => {
           const t = catTxn(list, setKey);
           if (before.name !== after.name) renameProdUses(t.list, t.setKey, before.name, after.name, S.ttRun);

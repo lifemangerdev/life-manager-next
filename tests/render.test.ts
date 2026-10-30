@@ -16,4 +16,11 @@ describe('every list draws', () => {
       expect(typeof html, k).toBe('string');
     }
   });
+  it('the Areas page and Settings draw, with Business areas in the right place', async () => {
+    const { LifeAreas } = await import('@/components/pages/lists');
+    const { Settings } = await import('@/components/pages/settings');
+    expect(renderToString(h(LifeAreas))).toContain('Personal');
+    const html = renderToString(h(Settings));
+    expect(html).not.toContain('Work categories');
+  });
 });

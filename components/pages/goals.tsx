@@ -96,7 +96,7 @@ export function Goals() {
               <Pie title="🧭 Goals vs projects" mode={mode} data={count(all, (g) => `${kindOf(g)}s`)} />
               <Pie title="🔖 By status" mode={mode} data={count(all, (g) => g.status || 'Not started')} />
               <Pie title="🔭 Goals by time horizon" mode={mode} data={count(all.filter((g: any) => kindOf(g) === 'Goal'), (g) => g.horizon || 'Not set')} />
-              <Pie title="🧩 By life area" mode={mode} data={count(all, (g) => (g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : 'Not set'))} />
+              <Pie title="🧩 By area" mode={mode} data={count(all, (g) => (g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : 'Not set'))} />
             </div>
           </>
         ) : <p className="mu">Add a goal or a project first.</p>

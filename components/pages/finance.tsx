@@ -793,7 +793,7 @@ function BudgetAnalytics({ budgets, all }: { budgets: any[]; all?: boolean }) {
         {all ? <Pie title="👥 Personal vs work" mode={chart} fmt={money} data={group((b) => (bizIds(b).length ? list('biz').find((x: any) => String(x.id) === bizIds(b)[0])?.name || 'Work' : 'Personal'))} /> : null}
         <Pie title="🔁 By recurring" mode={chart} fmt={money} data={group((b) => b.rec || 'Monthly')} />
         <Pie title="🏷️ By category" mode={chart} fmt={money} data={group((b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} />
-        <Pie title="🧩 By life area" mode={chart} fmt={money} data={group((b) => b.area || 'Not set')} />
+        <Pie title="🧩 By area" mode={chart} fmt={money} data={group((b) => b.area || 'Not set')} />
         <Pie title="📦 Service / Goods" mode={chart} fmt={money} data={group((b) => b.kind || 'Not set')} />
         <Pie title="🏪 By merchant" mode={chart} fmt={money} data={byMerchant} />
       </div>
@@ -1030,7 +1030,7 @@ export function Budget() {
       ]}
       onChange={(form, name) => {
         const el = form.elements as any;
-        // a category that's also a life area (e.g. Work) fills in the Life area, when it's still empty
+        // a category that's also an area (e.g. Work) fills in the Life area, when it's still empty
         if (name === 'cat') {
           const twin = prodTwinOf(list, el.cat.value);
           if (twin && el.area && !el.area.value) { el.area.value = twin; el.area.dispatchEvent(new Event('change', { bubbles: true })); }
@@ -1079,26 +1079,26 @@ export function Categories() {
     <>
       <Hint>
         These categories are used everywhere money is tagged: Expenses, Budgets and Vendors. Renaming a category also updates everything
-        already filed under it. One that’s also a life area (e.g. Work) stays the same in both.
+        already filed under it. One that’s also an area (e.g. Work) stays the same in both.
       </Hint>
       <Crud
         k={FIN_CATS_KEY}
         empty="No categories — add one above."
         editable
-        extra={[{ l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'fin', c.name) ? <span className="tag" title="Editing it here also edits it in Lists › Life Areas">🔗 Linked with Lists › Life Areas</span> : null) }]}
+        extra={[{ l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'fin', c.name) ? <span className="tag" title="Editing it here also edits it in Lists › Areas">🔗 Linked with Lists › Areas</span> : null) }]}
         confirmDelete="category"
         card={(c) => (
           <>
             <h4>{c.icon ? c.icon + ' ' : ''}{c.name}</h4>
             <div>{(c.subs || []).length ? c.subs.map((s: string) => <span key={s} className="tag">{s}</span>) : <span className="mu">No sub-categories</span>}</div>
-            {hasTwin(list, 'fin', c.name) ? <div><span className="tag" title="Editing it here also edits it in Lists › Life Areas">🔗 Linked with Lists › Life Areas</span></div> : null}
+            {hasTwin(list, 'fin', c.name) ? <div><span className="tag" title="Editing it here also edits it in Lists › Areas">🔗 Linked with Lists › Areas</span></div> : null}
             <small className="mu">{used(c.name)} expense{used(c.name) === 1 ? '' : 's'}</small>
           </>
         )}
         onEdited={(before, after) => {
           const t = catTxn(list, setKey);
           if (before.name !== after.name) renameFinUses(t.list, t.setKey, before.name, after.name);
-          // the same category in Lists › Life Areas (e.g. Work) follows
+          // the same category in Lists › Areas (e.g. Work) follows
           syncTwin(t.list, t.setKey, 'fin', before, after, S.ttRun);
         }}
       />
