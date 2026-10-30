@@ -286,3 +286,18 @@ describe('Unassigned', () => {
     for (const f of [{ n: 'no', mask: 1 }, { n: 'pic', t: 'file' }, { n: 'pw', t: 'password' }, { n: 'x', derive: () => '' }]) expect(isUnassigned(F(f), {})).toBe(false);
   });
 });
+describe('software that is also a vendor', () => {
+  it('passes on its details, and leaves a website the vendor already has', async () => {
+    const { vendorFromSoftware } = await import('@/components/pages/lists');
+    const s = { name: 'Canva', plat: ['Web application'], wurl: 'https://canva.com', share: 'Both', biz: ['7'] };
+    expect(vendorFromSoftware(s)).toEqual({ name: 'Canva', isSw: true, plat: ['Web application'], share: 'Both', biz: ['7'], web: 'https://canva.com' });
+    expect(vendorFromSoftware(s, { web: 'https://x.com' })).not.toHaveProperty('web');
+    expect(vendorFromSoftware({ name: 'A' })).toEqual({ name: 'A', isSw: true, plat: [], share: 'Personal', biz: [] });
+  });
+  it('the question is in the form, and the Software page draws', async () => {
+    const { C } = await import('@/lib/config');
+    expect(C.sw.f.find((f) => f.n === 'isVen')?.l).toBe('Is it a vendor also?');
+    const { Software } = await import('@/components/pages/lists');
+    expect(renderToString(h(Software))).toBeTruthy();
+  });
+});

@@ -1043,8 +1043,14 @@ function useArchBtn() {
   );
 }
 
+/** What a vendor takes from the software it's also listed as. A website or logo it already has stays. */
+export const vendorFromSoftware = (s: any, ven?: any) => ({
+  name: s.name, isSw: true, plat: [].concat(s.plat || []), share: s.share || 'Personal', biz: [].concat(s.biz ?? []),
+  ...(!ven?.web && (s.wurl || s.durl) ? { web: s.wurl || s.durl } : {}),
+});
+
 export function Software() {
-  const { list, patch, add } = useStore();
+  const { list, patch, add, del } = useStore();
   const scopedList = useScopedList();
   const archBtn = useArchBtn();
   const r = scopedList('sw').filter((s: any) => !s.arch);
@@ -1062,6 +1068,23 @@ export function Software() {
   };
   const syncStock = (s: any) => subs(s).filter((b: any) => !!b.stock !== !!s.stock).forEach((b: any) => patch('bud', b.id, { stock: !!s.stock }));
   // a brand typed on software that isn't in Vendors yet is added there (with the software's web link)
+  // 🏪 a software that's also a vendor is listed in Vendors too (one link, whichever side it was ticked on); unticked, a vendor it made goes
+  const sameVendor = (x: any, s: any) => String(x.name || '').trim().toLowerCase() === String(s.name || '').trim().toLowerCase();
+  const asVendor = async (s: any) => {
+    const linked = list('ven').find((v: any) => String(v.id) === String(s.fromVen || ''));
+    if (!s.isVen) {
+      if (!linked) return;
+      if (linked.swMade) { await copyAtt(null, `ven-${linked.id}-logo`, linked.logo); del('ven', linked.id); } else patch('ven', linked.id, { isSw: false });
+      patch('sw', s.id, { fromVen: '', venMade: false });
+      return;
+    }
+    const v = linked || list('ven').find((x: any) => sameVendor(x, s));
+    const id = v ? v.id : Date.now() + 7;
+    const row = { ...vendorFromSoftware(s, v), ...(s.photo && (!v?.logo || v.swMade) ? { logo: await copyAtt(s.photo, `ven-${id}-logo`, v?.logo) } : {}) };
+    if (v) patch('ven', v.id, row);
+    else add('ven', { id, vcat: '', phone: '', addr: '', notes: '', logo: null, web: '', swMade: true, created: new Date().toISOString(), ...row });
+    patch('sw', s.id, { fromVen: id, ...(s.vendor ? {} : { vendor: s.name }) });
+  };
   const addVendor = (s: any) => {
     const v = String(s.vendor || '').trim();
     if (!v || list('ven').some((x: any) => String(x.name || '').trim().toLowerCase() === v.toLowerCase())) return;
@@ -1087,13 +1110,15 @@ export function Software() {
       // software saved with a link but without its platform ticked opens with it ticked, so the link stays
       prepEdit={(r: any) => {
         const plat = [...new Set([...[].concat(r.plat || []), ...(r.iurl || r.aurl || r.murl ? ['Mobile application'] : []), ...(r.wurl ? ['Web application'] : []), ...(r.durl ? ['Desktop application'] : [])])];
-        return plat.length !== [].concat(r.plat || []).length ? { ...r, plat } : r;
+        // one listed in Vendors opens with its tick on
+        const isVen = !!r.fromVen && list('ven').some((v: any) => String(v.id) === String(r.fromVen));
+        return { ...r, plat, isVen };
       }}
       confirmDelete="software"
       // each platform tab shows only its own Downloaded tick
       hideCols={plat === 'Mobile application' ? ['dld'] : plat === 'Desktop application' ? ['dlm'] : plat ? ['dlm', 'dld'] : undefined}
-      onAdded={(s) => { anyDownloaded(s); addVendor(s); }}
-      onEdited={(_, s) => { anyDownloaded(s); addVendor(s); }}
+      onAdded={(s) => { anyDownloaded(s); asVendor(s); if (!s.isVen) addVendor(s); }}
+      onEdited={(_, s) => { anyDownloaded(s); asVendor(s); if (!s.isVen) addVendor(s); }}
       extra={[{
         l: 'Subscription', ic: '💳',
         cell: (s) => subs(s).length ? subs(s).map((b: any) => <div key={b.id}>{b.name || b.cat} · {money(b.lim)} / {b.rec || 'Monthly'}</div>) : null,
@@ -1208,12 +1233,12 @@ export function Vendors() {
     // its own row, or (the first time) one already in Software by that name
     const sw = list('sw').find((x: any) => String(x.fromVen || '') === String(v.id)) || (v.isSw ? list('sw').find((x: any) => !x.fromVen && same(x)) : undefined);
     // unticked: a row it made goes; one that was already in Software just stops following it
-    if (!v.isSw) { if (sw?.venMade) { await copyAtt(null, `sw-${sw.id}-photo`, sw.photo); del('sw', sw.id); } else if (sw) patch('sw', sw.id, { fromVen: '' }); return; }
+    if (!v.isSw) { if (sw?.venMade) { await copyAtt(null, `sw-${sw.id}-photo`, sw.photo); del('sw', sw.id); } else if (sw) patch('sw', sw.id, { fromVen: '', isVen: false }); return; }
     const id = sw ? sw.id : Date.now() + 2;
     const plat = [].concat(v.plat || []);
     const row = { name: v.name, vendor: v.name, plat, share: v.share || 'Personal', biz: bizIds(v), ...(v.web && plat.includes('Web application' as never) && !sw?.wurl ? { wurl: v.web } : {}), ...(v.logo || !sw ? { photo: await copyAtt(v.logo, `sw-${id}-photo`, sw?.photo) } : {}), fromVen: v.id };
-    if (sw) patch('sw', sw.id, row);
-    else add('sw', { id, created: new Date().toISOString(), venMade: true, ...row });
+    if (sw) patch('sw', sw.id, { ...row, isVen: true });
+    else add('sw', { id, created: new Date().toISOString(), venMade: true, isVen: true, ...row });
   };
   const [ledger, setLedger] = useState<any>(null);
   const open = (v: any) => setLedger({ id: v.id, name: v.name, photo: v.logo });
