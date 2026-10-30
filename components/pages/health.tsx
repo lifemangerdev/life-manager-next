@@ -57,7 +57,7 @@ export function DietGoals() {
 }
 
 export function Diet() {
-  return <Tabbed label="🍽️ Today" main={<DietToday />} more={[['🗓️ Meal planner', <MealPlanner key="plan" />]]} />;
+  return <Tabbed label="🍽️ Today" main={<DietToday />} more={[['🍴 Food logger', <Crud key="log" k="meal" empty="Log your first meal." />], ['🗓️ Meal planner', <MealPlanner key="plan" />]]} />;
 }
 
 const MEAL_SLOTS: [string, string][] = [['early', 'Early morning'], ['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['mid', 'Afternoon ~ Evening mid'], ['dinner', 'Dinner'], ['night', 'Night']];
@@ -114,7 +114,6 @@ function DietToday() {
         <DietGoals />
         <p className="mu" style={{ marginBottom: 0 }}>Today’s meals above are compared with these goals.</p>
       </Card>
-      <Crud k="meal" empty="Log your first meal." />
     </>
   );
 }
