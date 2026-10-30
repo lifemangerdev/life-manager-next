@@ -159,13 +159,15 @@ describe('budget: archive and quantity on each side', () => {
   });
 });
 describe('Docs: All / Personal / Work', () => {
-  it('has the tabs, and asks Related to on every document type', async () => {
+  it('has the tabs, and asks Related to only on custom documents', async () => {
     const { Docs } = await import('@/components/pages/docs');
     const html = renderToString(h(Docs));
     expect(html).toContain('Personal');
     expect(html).toContain('Aadhaar Card');
     const { C } = await import('@/lib/config');
-    for (const k of ['cdoc', 'adh', 'pan', 'vid', 'bcert', 'dlc', 'psp', 'msh']) expect(C[k].f.some((f) => f.n === 'share'), k).toBe(true);
+    expect(C.cdoc.f.some((f) => f.n === 'share')).toBe(true);
+    // the rest are personal documents: never asked, never work
+    for (const k of ['adh', 'pan', 'vid', 'bcert', 'dlc', 'psp', 'msh']) expect(C[k].f.some((f) => f.n === 'share'), k).toBe(false);
   });
   it('a document is still titled by its own details, not Related to', async () => {
     const { C } = await import('@/lib/config');
@@ -213,5 +215,14 @@ describe('budget bulk edit', () => {
   it('draws', async () => {
     const { BulkBudget } = await import('@/components/BulkBudget');
     expect(renderToString(h(BulkBudget, { rows: [{ id: 1 }], onDone() {} }))).toContain('✏️ Edit');
+  });
+});
+describe('Docs in Work', () => {
+  it('shows only custom documents', async () => {
+    const { DocsSide } = await import('@/components/pages/docs');
+    const work = renderToString(h(DocsSide, { side: 'work' }));
+    expect(work).toContain('My Documents');
+    expect(work).not.toContain('Aadhaar Card');
+    expect(renderToString(h(DocsSide, { side: 'life' }))).toContain('Aadhaar Card');
   });
 });
