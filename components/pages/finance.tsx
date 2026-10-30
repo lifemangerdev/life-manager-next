@@ -210,6 +210,11 @@ export const bothLim = (r: any) => {
   const price = +r.cur || +r.ideal;
   return r.share === 'Both' && +r.qtyWork && price ? ((+r.qty || 0) + +r.qtyWork) * price : null;
 };
+/** What a budget item comes to in a month: as it is if monthly, weekly × 4, daily × 30, quarterly ÷ 3, yearly ÷ 12, 5-yearly ÷ 60. A one-time cost isn't monthly, so it's 0. */
+export const monthlyCost = (b: any) => {
+  const per: Record<string, number> = { Daily: 30, Weekly: 4, Monthly: 1, Quarterly: 1 / 3, Yearly: 1 / 12, 'Every 5 years': 1 / 60 };
+  return (+b.lim || 0) * (per[b.rec || 'Monthly'] ?? 0);
+};
 /** A variable cost grows with active customers: qty is per customer, so the total is qty × price × customers (a Both item's personal qty isn't multiplied). Null when it doesn't apply or customers aren't set. */
 export const variableLim = (r: any, customers: number) => {
   const price = +r.cur || +r.ideal;
@@ -1101,7 +1106,7 @@ export function Budget() {
         ['Showing', `${rows.length} item${rows.length === 1 ? '' : 's'}`],
         ['Price range', priceRange({ min: rows.reduce((a: number, r: any) => a + (+r.min || 0), 0), ideal: rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0) }) || '—'],
         ['Total current price', money(rows.reduce((a: number, r: any) => a + totalCurrent(r), 0))],
-        ['Total amount', money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0))],
+        ['Total amount', <>{money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0))}<small className="ftile-sub">{money(Math.round(rows.reduce((a: number, r: any) => a + monthlyCost(r), 0)))} per month</small></>],
       ]}
       tableHide={['important', 'urgent']}
       tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}

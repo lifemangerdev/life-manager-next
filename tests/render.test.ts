@@ -358,3 +358,17 @@ describe('cost breakdown', () => {
     expect(costBreakdown({ rec: 'Monthly', lim: 3000 }).filter(([l]) => l === 'Per month')).toEqual([]);
   });
 });
+describe('cost per month', () => {
+  it('converts each repeat, and leaves one-time costs out', async () => {
+    const { monthlyCost } = await import('@/components/pages/finance');
+    expect(monthlyCost({ rec: 'Monthly', lim: 500 })).toBe(500);
+    expect(monthlyCost({ rec: 'Weekly', lim: 4200 })).toBe(16800);
+    expect(monthlyCost({ rec: 'Daily', lim: 100 })).toBe(3000);
+    expect(monthlyCost({ rec: 'Quarterly', lim: 900 })).toBeCloseTo(300);
+    expect(monthlyCost({ rec: 'Yearly', lim: 1200 })).toBeCloseTo(100);
+    expect(monthlyCost({ rec: 'Every 5 years', lim: 6000 })).toBeCloseTo(100);
+    expect(monthlyCost({ rec: 'One-time', lim: 5000 })).toBe(0);
+    expect(monthlyCost({ lim: 300 })).toBe(300);
+    expect(monthlyCost({ rec: 'Monthly' })).toBe(0);
+  });
+});
