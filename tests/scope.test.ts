@@ -119,3 +119,12 @@ describe('educational institutes', () => {
 describe('Not Met people', () => {
   it('are not asked which school they went to', () => expect(C.nm.f.some((x) => x.n === 'edu')).toBe(false));
 });
+
+describe('the Study tab', () => {
+  it('has Words, Skills, Quotes and Institutes, moved out of Lists', async () => {
+    const { NAV } = await import('@/lib/config');
+    const keys = (k: string) => (NAV.find((n: any) => n.k === k)!.subs as any[]).map((x) => x.k);
+    expect(keys('study')).toEqual(['word', 'sk', 'qt', 'edu']);
+    expect(keys('lists').filter((k) => ['word', 'sk', 'qt', 'edu'].includes(k))).toEqual([]);
+  });
+});

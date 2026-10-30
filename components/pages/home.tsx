@@ -319,7 +319,7 @@ export function Home() {
         return [l, e ? <button className="lk" title={`Open entry for ${fmtDate(d)}`} onClick={() => { openJournalEntry(e.id); nav('jr', 'x'); }}>{jrSnippet(e)}</button> : <span className="mu">—</span>] as [string, ReactNode];
       })} />}
       {/* words learned today, and on this day a week, a month, a year and five years ago */}
-      <HomeCard go="lists:word" icon="🔤" title="Words" rows={(() => {
+      <HomeCard go="study:word" icon="🔤" title="Words" rows={(() => {
         const all = list('word'), st = (v: string) => all.filter((w: any) => (w.status || 'Learning') === v).length;
         const counts: ([string, ReactNode] | [string])[] = [['Total words', all.length], [`Added ${pLabel}`, all.filter((w: any) => inP(w.date)).length], ['⏸️ Not started', st('Not started')], ['🧠 Learning', st('Learning')], ['✅ Learned', st('Mastered')], ['Learned on']];
         return [...counts, ...WORD_BACK.map(([l, at]) => {

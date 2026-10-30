@@ -125,8 +125,6 @@ export function ListsOverview() {
         <HomeCard go="lists:mv" icon="🎬" title="Movies" rows={[['Watched', of('mv', 'Watched')], ['Watching', n('mv', 'Watching')], ['To watch', n('mv', 'To watch')]]} />
         <HomeCard go="lists:mus" icon="🎵" title="Favourite Music" rows={[['Songs', n('mus')], ['Singers', new Set(list('mus').map((x: any) => String(x.artist || '').trim()).filter(Boolean)).size]]} />
         <HomeCard go="lists:cloth" icon="👕" title="Clothing" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} />
-        <HomeCard go="lists:word" icon="🔤" title="Words" rows={[['Words', n('word')], ['Mastered', of('word', 'Mastered')], ['Learning', n('word', 'Learning')], ['Latest', list('word').slice().sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)))[0]?.word || '—']]} />
-        <HomeCard go="lists:sk" icon="🛠️" title="Skills" rows={[['Have it', of('sk', 'Have it')], ['Learning', n('sk', 'Learning')], ['Want to learn', n('sk', 'Want to learn')]]} />
         <HomeCard go="lists:crs" icon="🎓" title="Courses" rows={[['Completed', of('crs', 'Completed')], ['In progress', n('crs', 'In progress')], ['Want to take', n('crs', 'Want to take')]]} />
         <HomeCard go="lists:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
         <HomeCard go="lists:dcm" icon="📽️" title="Documentaries" rows={[['Watched', of('dcm', 'Watched')], ['To watch', n('dcm', 'To watch')]]} />
@@ -134,7 +132,6 @@ export function ListsOverview() {
         <HomeCard go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
         <HomeCard go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
         <HomeCard go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
-        <HomeCard go="lists:qt" icon="💬" title="Quotes" rows={[['Quotes', n('qt')], ['Favourites', list('qt').filter((q: any) => q.fav).length]]} />
         <HomeCard go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.inside || []).length, 0)]]} />
         <HomeCard go="lists:ven" icon="🏪" title="Vendors (Brands)" rows={[['Vendors', n('ven')]]} />
       </div>
