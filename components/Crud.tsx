@@ -829,9 +829,30 @@ function PhoneInput({ f, initial, code: start }: { f: Field; initial: string; co
   );
 }
 
+/** A 'ref' that takes several (`many`): a tick box per row (and extra choice), e.g. the businesses a vendor serves. */
+function RefMany({ f, initial }: { f: Field; initial: string[] }) {
+  const { list } = useStore();
+  const [sel, setSel] = useState<string[]>(initial);
+  const opts: [string, ReactNode][] = [
+    ...refExtras(f, list).map(([v, l]) => [v, l] as [string, ReactNode]),
+    ...list(f.ref!).map((r: any) => [String(r.id), <span key={r.id} className="withpic">{f.rimg && r[f.rimg] ? <AttImg att={r[f.rimg]} alt="" className="logo" /> : null}{f.rl ? f.rl(r) : r.id}</span>] as [string, ReactNode]),
+  ];
+  if (!opts.length) return <span className="mu">{f.none || 'Nothing to pick yet'}</span>;
+  return (
+    <div className="ms">
+      {opts.map(([v, l]) => (
+        <label key={v}>
+          <input type="checkbox" name={f.n} value={v} checked={sel.includes(v)} onChange={(e) => setSel(e.target.checked ? [...sel, v] : sel.filter((x) => x !== v))} /> {l}
+        </label>
+      ))}
+    </div>
+  );
+}
+
 function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<string, any>; cc?: string; k: string; current?: any }) {
   const t = f.t || 'text';
   const { list } = useStore();
+  if (t === 'ref' && f.many) return <RefMany f={f} initial={([] as any[]).concat(defaults?.[f.n] ?? []).map(String).filter(Boolean)} />;
   if (t === 'ref' && f.addNew) return <RefAdd f={f} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'ref' && f.search) return <RefSearch f={f} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'ref') {
@@ -1256,6 +1277,8 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   const { list } = useStore();
   const v = fieldVal(f, r);
   if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} />;
+  // several picked (Which business: Owala's Kitchen, Wayane)
+  if (f.t === 'ref' && Array.isArray(v)) return v.length ? <>{v.map((x) => refLabel(f, list, x)).filter(Boolean).join(', ') || '—'}</> : <>—</>;
   if (f.t === 'ref') {
     const extra = refExtras(f, list).find(([e]) => e === String(v));
     if (extra) return <>{extra[1]}</>;
@@ -1405,17 +1428,19 @@ const valuesOf = (f: Field, r: any): string[] => {
   return s.includes(' › ') ? [s, s.split(' › ')[0]] : [s];
 };
 
+/** A 'ref' value's label: an extra choice's, or the picked row's (blank when it's gone). */
+const refLabel = (f: Field, list: (k: string) => any[], v: any): string => {
+  const e = refExtras(f, list).find(([x]) => x === String(v));
+  if (e) return String(e[1]);
+  const x = list(f.ref!).find((y: any) => String(y.id) === String(v));
+  return x ? (f.rl ? String(f.rl(x)) : String(x.id)) : '';
+};
 /** A field's value as plain text / number for a spreadsheet: picked rows by their name, ticks as Yes / No, lists joined. */
 const exportCell = (f: Field, r: any, list: (k: string) => any[]): string | number => {
   const v = fieldVal(f, r);
   if (f.t === 'checkbox') return f.yn ? f.yn[v ? 0 : 1] : v ? 'Yes' : 'No';
   if (v === undefined || v === null || v === '') return '';
-  if (f.t === 'ref') {
-    const e = refExtras(f, list).find(([x]) => x === String(v));
-    if (e) return e[1];
-    const x = list(f.ref!).find((y: any) => String(y.id) === String(v));
-    return x ? (f.rl ? f.rl(x) : String(x.id)) : '';
-  }
+  if (f.t === 'ref') return ([] as any[]).concat(v).map((x) => refLabel(f, list, x)).filter(Boolean).join(', ');
   if (f.t === 'number') return +v || 0;
   if (Array.isArray(v)) return v.join(', ');
   return String(v);
@@ -1433,7 +1458,7 @@ function applyFilters(fields: Field[], rows: any[], flt: Record<string, string>,
       const hay = fields
         .filter((f) => !SEARCH_SKIP.includes(f.t || 'text') && !f.mask)
         .map((f) => {
-          if (f.t === 'ref') { const e = refExtras(f, list).find(([v]) => v === String(r[f.n])); if (e) return e[1]; const x = list(f.ref!).find((y: any) => String(y.id) === String(r[f.n])); return x && f.rl ? f.rl(x) : ''; }
+          if (f.t === 'ref') return ([] as any[]).concat(r[f.n] ?? []).map((v) => refLabel(f, list, v)).join(' ');
           if (f.t === 'checklist') return checkItems(r[f.n]).map((x) => x.t).join(' ');
           if (f.t === 'links') return linkedItems(f, r[f.n], list).map((x) => x.name).join(' ');
           return [].concat(fieldVal(f, r) ?? '').join(' ');
@@ -1780,7 +1805,7 @@ export function Crud({
         const group = el && typeof el.length === 'number' && !(el instanceof HTMLSelectElement) ? Array.from(el as ArrayLike<HTMLInputElement>) : null;
         const picked = group ? group.filter((x) => x.checked).map((x) => x.value) : el?.type === 'checkbox' && el.value !== 'on' ? (el.checked ? [el.value] : []) : null;
         const v = el?.type === 'checkbox' && !picked ? (el.checked ? 'on' : '') : el?.value ?? '';
-        return picked ? picked.some((x) => vals.includes(x)) : vals.includes('*') ? Boolean(v) : vals.includes(v);
+        return picked ? (vals.includes('*') ? picked.length > 0 : picked.some((x) => vals.includes(x))) : vals.includes('*') ? Boolean(v) : vals.includes(v);
       };
       // several showWhen conditions: shown while any of them holds
       const match = conds.some(matches);
@@ -1996,7 +2021,7 @@ export function Crud({
       // sub-categories of a category are unique too
       if (f.t === 'chips' && uf) row[f.n] = uniqByName(fd.getAll(f.n).map((v) => ({ name: String(v).trim() }))).map((x) => x.name);
       // (a chips field hidden by showWhen leaves a blank value)
-      else if (f.t === 'multi' || f.t === 'chips' || f.t === 'links') row[f.n] = fd.getAll(f.n).map(String).filter(Boolean);
+      else if (f.t === 'multi' || f.t === 'chips' || f.t === 'links' || (f.t === 'ref' && f.many)) row[f.n] = fd.getAll(f.n).map(String).filter(Boolean);
       else if (f.t === 'tags') row[f.n] = [...new Set(fd.getAll(f.n).flatMap((v) => String(v).split(',')).map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
       else if (f.t === 'checkbox') row[f.n] = !!fd.get(f.n);
       else if (f.t === 'number') row[f.n] = +(fd.get(f.n) as string) || 0;
@@ -2014,7 +2039,7 @@ export function Crud({
     // save what was picked before it was hidden (a professional contact keeping its old personal relation)
     c.f.forEach((f) => {
       if (!(f.showWhen || f.hideWhen) || f.t === 'file' || f.derive) return;
-      if ((form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null)?.hidden) row[f.n] = ['multi', 'chips', 'tags', 'links'].includes(f.t || '') ? [] : f.t === 'checkbox' ? false : f.t === 'number' ? 0 : '';
+      if ((form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null)?.hidden) row[f.n] = ['multi', 'chips', 'tags', 'links'].includes(f.t || '') || f.many ? [] : f.t === 'checkbox' ? false : f.t === 'number' ? 0 : '';
     });
     // locked fields of a linked row come from it, photos as this row's own copy
     for (const f of c.f.filter((f) => f.pull && row[f.n])) {

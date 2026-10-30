@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { C, delegName, Field, FIXED_DAYS, festivalOn, inScope, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
+import { bizIds, C, delegName, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
@@ -1529,7 +1529,7 @@ export function ScheduleIdeal() {
   const { list, patch } = useStore();
   const sameSteps = useSameSteps('schi');
   // a business's activity is Work: its life area isn't asked, so it's set here (charts and the Life / Work switch use it)
-  const workIfBiz = (r: any) => { if (r.biz && r.cat !== 'Work') patch('schi', r.id, { cat: 'Work' }); };
+  const workIfBiz = (r: any) => { if (bizIds(r).length && r.cat !== 'Work') patch('schi', r.id, { cat: 'Work' }); };
   const ideal = useIdealLink();
   const dv = useScheduleDays('schi');
   // list (table / gallery, with repeat tabs) or the 24-hour day view; remembered in this browser
@@ -1542,7 +1542,7 @@ export function ScheduleIdeal() {
   const bizs = list('biz').filter((b: any) => !b.status || b.status === 'Active');
   // '*' = all activities, '' = personal ones, else a business's id
   const body = (biz: string) => {
-    const mine = (r: any) => biz === '*' || String(r.biz || '') === biz;
+    const mine = (r: any) => biz === '*' || (biz ? inBiz(r, biz) : !bizIds(r).length);
     const inTab = dv.rows.filter(mine);
     const bizName = bizs.find((b: any) => String(b.id) === biz)?.name;
     return (

@@ -2,7 +2,7 @@
 import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
-import { C, jobLabel, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
+import { bizIds, C, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, Avatar, Crud, Hint, isUrl, setFieldValue } from '../Crud';
@@ -772,7 +772,7 @@ export function Contacts() {
     else add('ven', { id: Date.now() + n, name: c.name, phone, con: c.id, notes: c.email ? `Email: ${c.email}` : '', created: new Date().toISOString() });
   };
   // in the personal list: personal and both-sides contacts (older ones without a side: those without a business)
-  const personal = (c: any) => (c.side ? c.side !== 'Professional' : !c.biz);
+  const personal = (c: any) => (c.side ? c.side !== 'Professional' : !bizIds(c).length);
   const ledgerOf = (c: any) => [...list('inc'), ...list('exp')].filter((r: any) => String(r.con) === String(c.id));
   const [chartMode, setChartMode] = useChartMode('rel');
   // 🗄️ archived contacts are kept (and still linked from expenses, tasks…) but left out of the lists, analytics and birthdays
@@ -786,7 +786,7 @@ export function Contacts() {
   // 📊 analytics for one tab's contacts: '*' all, '' personal, else a business's
   const conAnalytics = (biz: string, workRole?: 'Customer' | 'Team' | 'Vendor') => {
     const cs = list('con').filter((c: any) => !c.arch &&
-      ((biz === '*' || (biz ? String(c.biz || '') === biz : personal(c))) && (!workRole || hasWorkRole(c, workRole)))
+      ((biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole)))
     );
     const count = (get: (c: any) => string, norm?: boolean) => {
       const o: Record<string, number> = {};
@@ -860,7 +860,7 @@ export function Contacts() {
     const wanted = role.toLowerCase();
     const values = [...[].concat(c.prel || []), ...[].concat(c.rel || []), ...[].concat(c.bizRel || [])];
     if (wanted === 'vendor' && c.isVen) return true;
-    if (wanted === 'customer' && (c.isCust || String(c.custOf || '') === String(c.biz || ''))) return true;
+    if (wanted === 'customer' && (c.isCust || (!!c.custOf && inBiz(c, c.custOf)))) return true;
     return values.some((v: any) => String(v || '').replace(/[🛒🏪👥💼]/gu, '').replace(/^.*Professional\s*›\s*/i, '').split('›')[0].trim().toLowerCase() === wanted);
   };
   // a business's or a job's (wk:id) name, for its tab
@@ -886,7 +886,7 @@ export function Contacts() {
         // personal contacts, or (biz) one business's — each in its own tab
         filter={archived ? (c) => !!c.arch
           : biz === '*' ? (c) => !c.arch && (!workRole || hasWorkRole(c, workRole))
-          : biz ? (c) => !c.arch && String(c.biz || '') === biz && (!workRole || hasWorkRole(c, workRole))
+          : biz ? (c) => !c.arch && inBiz(c, biz) && (!workRole || hasWorkRole(c, workRole))
           : (c) => !c.arch && personal(c)}
         noAdd={archived}
         // 📤 Export: this tab's contacts (filters apply), or the ticked ones, to Excel, CSV or Google Sheets
@@ -936,9 +936,9 @@ export function Contacts() {
     </>
   );
   // a business's tab: the ones set to have one, and any other open business you've saved contacts for
-  const bizTabs = list('biz').filter((b: any) => tabBiz(list).includes(b) || (!['Closed', 'Sold'].includes(b.status) && list('con').some((c: any) => !c.arch && String(c.biz || '') === String(b.id))));
+  const bizTabs = list('biz').filter((b: any) => tabBiz(list).includes(b) || (!['Closed', 'Sold'].includes(b.status) && list('con').some((c: any) => !c.arch && inBiz(c, b.id))));
   // and a job's tab (e.g. Cofynd) once you've saved contacts for it
-  const jobTabs = list('wk').filter((w: any) => list('con').some((c: any) => !c.arch && String(c.biz || '') === `wk:${w.id}`));
+  const jobTabs = list('wk').filter((w: any) => list('con').some((c: any) => !c.arch && inBiz(c, `wk:${w.id}`)));
   const workTabs = [...bizTabs.map((b: any) => ({ id: String(b.id), name: b.name })), ...jobTabs.map((w: any) => ({ id: `wk:${w.id}`, name: w.company || 'Job' }))];
   return (
     <Tabbed

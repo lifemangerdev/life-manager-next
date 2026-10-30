@@ -67,6 +67,7 @@ export type Field = {
   rimg?: string; // photo field on the referenced row to show next to a 'ref' label (e.g. a bank logo)
   from?: ([string, string] | [string, string, string])[]; // [collection, field, label?] pairs a 'combo' / 'chips' field takes suggestions from; the label is shown beside each one
   yn?: [string, string]; // labels for a ticked / unticked 'checkbox' (default Yes / No)
+  many?: boolean; // 'ref': several can be picked (tick boxes), saved as a list of ids, e.g. Which business
   tick?: boolean; // a 'yn' checkbox shown in lists as a plain tick box with its label, not a toggle switch
   mini?: boolean; // 'checkbox' shown as a small tick, side by side with the other mini ticks on one line
   wide?: boolean; // the main text box of a form: full width and a little larger (e.g. a task)
@@ -166,6 +167,10 @@ export const todoOpen = (r: any) => (r.status ? r.status !== 'Completed' : !r.do
 export const tabBiz = (list: (k: string) => any[]) => list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && !b.noTab);
 
 // personal (blank) or one of your businesses (Work › Business), for keeping a business's expenses and contacts apart
+/** The businesses (or jobs, "wk:<id>") a row is for: Which business can hold one or several. */
+export const bizIds = (r: any): string[] => ([] as any[]).concat(r?.biz ?? []).map(String).filter(Boolean);
+/** Whether a row is for that business (or job). */
+export const inBiz = (r: any, id: any) => bizIds(r).includes(String(id));
 export const BIZ_F = f('biz', 'For business', '🏢', 'ref', { ref: 'biz', rl: (r) => r.name, none: '— Personal', opt: true, noCol: true });
 
 /** My part of a group expense (equal split: total ÷ (people + me); a set amount; or all of it when I pay all); the whole amount when personal. */
@@ -425,7 +430,7 @@ export const C: Record<string, Collection> = {
       // asked first: what it's related to (a work one belongs to a business, uses its categories and shows in its tab), then its name
       // Both: bought for personal use and for a business (shows in the Personal tab and in that business's)
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
-      { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work', 'Both']] },
+      { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
       f('isHab', 'Make it a habit also?', '🎯', 'checkbox', { last: true }),
       f('name', 'Name', '🎯'),
       // the same item bought for personal use and for a business (e.g. Phone recharge): name, photo, prices, goods / service,
@@ -564,7 +569,7 @@ export const C: Record<string, Collection> = {
       // asked first: personal, professional or both — a professional one belongs to a business (e.g. a supplier of Owala's Kitchen)
       f('name', 'Name', '👤'), f('side', 'Personal or professional?', '🧭', 'select', { o: ['Personal', 'Professional', 'Both'], filter: true }),
       // one of your businesses (its id: the contact shows in that business's tab) or one of your jobs ("wk:<id>")
-      { ...BIZ_F, l: 'Which work', ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
+      { ...BIZ_F, l: 'Which work', many: true, ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true, crop: 1 }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
@@ -639,7 +644,7 @@ export const C: Record<string, Collection> = {
   // the ideal schedule has the current one's fields, plus a minimum duration after the end time
   // ideal schedule: also which business an activity is for (blank = personal), each business has its own tab
   // (picked first: a business's activity is Work, so it asks the work category instead of the life area)
-  schi: { f: SCH_F.flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : x.n === 'cat' ? [{ ...BIZ_F, l: 'For business' }, { ...x, hideWhen: ['biz', ['*']] as [string, string[]] }] : [x])).flatMap(withSteps('schi')), sort: 'from', asc: true },
+  schi: { f: SCH_F.flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : x.n === 'cat' ? [{ ...BIZ_F, l: 'For business', many: true }, { ...x, hideWhen: ['biz', ['*']] as [string, string[]] }] : [x])).flatMap(withSteps('schi')), sort: 'from', asc: true },
 
   /* ---------- Docs ---------- */
   // any other document: insurance policy, rent agreement, warranty card, certificates…
@@ -720,8 +725,8 @@ export const C: Record<string, Collection> = {
     f: [
       // asked first: personal, a business's (Which business: its own tab), or both
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
-      { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work', 'Both']] },
-      f('name', 'Vendor / Brand', '🏪'), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), f('vcat', 'Category', '🏷️', 'select', FIN_CAT_SEL),
+      { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
+      f('name', 'Vendor / Brand', '🏪'), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]) }),
       f('web', 'Website', '🔗', 'url', { opt: true }), f('phone', 'Contact', '📞', 'text', { opt: true }),
       f('addr', 'Address', '📍', 'text', { opt: true, ph: 'Search an address or place', maps: true }),
       // a vendor that's also a software (e.g. Canva): it shows in Lists › Software too, with its name, logo, website and platforms
@@ -802,7 +807,7 @@ export const rowScope = (c: Collection, r: any): 'life' | 'work' | 'both' => {
   if (r.side === 'Personal') return 'life';
   // cat / area count only where they're the life area (an expense's category is a finance one)
   const area = c.f.some((f) => lifeArea(f) && r[f.n] === 'Work');
-  return r.biz || r.work || r.share === 'Work' || area ? 'work' : 'life';
+  return bizIds(r).length || r.work || r.share === 'Work' || area ? 'work' : 'life';
 };
 /** What a new row starts with in 💼 Work, so it lands in the view you're in: the Work life area, Related to Work, a professional contact. */
 export const workDefaults = (c: Collection): Record<string, string> => Object.fromEntries(c.noScope ? [] : c.f.flatMap((f) => (

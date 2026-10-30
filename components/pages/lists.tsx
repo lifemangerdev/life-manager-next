@@ -1,6 +1,6 @@
 'use client';
 import { ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { C, PLATS, WATCH } from '@/lib/config';
+import { C, inBiz, PLATS, WATCH } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { cm, fmtDateTime, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
@@ -1110,7 +1110,7 @@ export function Vendors() {
           <Crud
             key={biz || 'personal'}
             k="ven"
-            filter={biz === '*' ? undefined : biz ? (v) => String(v.biz || '') === biz : (v) => v.share !== 'Work'}
+            filter={biz === '*' ? undefined : biz ? (v) => inBiz(v, biz) : (v) => v.share !== 'Work'}
             defaults={biz && biz !== '*' ? { share: 'Work', biz } : { share: 'Personal' }}
             empty="No vendors yet."
             editable
@@ -1126,7 +1126,7 @@ export function Vendors() {
         </>
   );
   // businesses with a tab here: open ones you've saved vendors for
-  const venBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && list('ven').some((v: any) => v.share !== 'Personal' && String(v.biz || '') === String(b.id)));
+  const venBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && list('ven').some((v: any) => v.share !== 'Personal' && inBiz(v, b.id)));
   const rows = list('ven').map((v: any) => ({ v, ...spent(v.name) })).sort((a: any, b: any) => b.total - a.total);
   return (
     <Tabbed

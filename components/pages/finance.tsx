@@ -2,7 +2,7 @@
 import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, syncTwin, topCat } from '@/lib/categories';
 import { ReactNode, useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
-import { BIZ_CATS_KEY, C, DEFAULT_BIZ_CATS, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
+import { BIZ_CATS_KEY, bizIds, C, DEFAULT_BIZ_CATS, inBiz, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
 import { habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
@@ -292,7 +292,7 @@ function HBars({ rows, total, max = 8, title }: { rows: [string, number, number]
 }
 
 /** Expense analytics for one scope: `biz` '*' = everything, '' = personal, else that business's. */
-const inScope = (biz: string) => (r: any) => biz === '*' || String(r.biz || '') === biz;
+const inScope = (biz: string) => (r: any) => biz === '*' || (biz ? inBiz(r, biz) : !bizIds(r).length);
 function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
   const { list } = useStore();
   const [chart, setChart] = useChartMode('expenses', 'pie');
@@ -344,7 +344,7 @@ function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
 
       <div className="an-grid">
         {/* All: how much is personal and how much each business's */}
-        {biz === '*' ? <Breakdown mode={chart} title="👥 Personal vs work" rows={groupSum(rows, (r) => (r.biz ? `🏢 ${list('biz').find((b: any) => String(b.id) === String(r.biz))?.name || 'Work'}` : '👤 Personal'))} total={total} /> : null}
+        {biz === '*' ? <Breakdown mode={chart} title="👥 Personal vs work" rows={groupSum(rows, (r) => (bizIds(r).length ? `🏢 ${list('biz').find((b: any) => String(b.id) === bizIds(r)[0])?.name || 'Work'}` : '👤 Personal'))} total={total} /> : null}
         <Breakdown mode={chart} title="🎯 Planned vs unplanned" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Planned (in a budget)' : '⚠️ Unplanned (no budget)'))} total={total} />
         <Breakdown mode={chart} title="🏷️ By category" rows={groupSum(rows, (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)))} total={total} />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
@@ -376,7 +376,7 @@ export function Expenses() {
       key={biz || 'personal'}
       k="exp"
       empty={biz === '*' ? 'No expenses yet.' : biz ? `No expenses for ${bizName(biz)} yet.` : 'No expenses yet.'}
-      filter={biz === '*' ? undefined : (r) => String(r.biz || '') === String(biz || '')}
+      filter={biz === '*' ? undefined : (r) => (biz ? inBiz(r, biz) : !bizIds(r).length)}
       exportable="Expenses"
       hideSorts={['za']}
       extra={[
@@ -404,7 +404,7 @@ export function Expenses() {
       prepEdit={(r) => {
         let row = r.bud === undefined ? { ...r, bud: String(budgetOf(r, list('bud'))?.id ?? '') } : r;
         // tagged for a business before "Related to" had Work: opens as Work, so editing keeps its business
-        if (row.biz && row.share !== 'Work') row = { ...row, share: 'Work' };
+        if (bizIds(row).length && row.share !== 'Work') row = { ...row, share: 'Work' };
         // saved with "Paid to / for" (a contact) before it joined "To": shows that contact's name
         if (row.con && !String(row.merch || '').trim()) row = { ...row, merch: list('con').find((c: any) => String(c.id) === String(row.con))?.name || '' };
         setLinked(list('bud').find((b: any) => String(b.id) === String(row.bud)) || null);
@@ -762,7 +762,7 @@ function BudgetAnalytics({ budgets, all }: { budgets: any[]; all?: boolean }) {
       </div>
       <div className="an-grid">
         {/* All: budgeted for personal life vs each business */}
-        {all ? <Pie title="👥 Personal vs work" mode={chart} fmt={money} data={group((b) => (b.biz ? list('biz').find((x: any) => String(x.id) === String(b.biz))?.name || 'Work' : 'Personal'))} /> : null}
+        {all ? <Pie title="👥 Personal vs work" mode={chart} fmt={money} data={group((b) => (bizIds(b).length ? list('biz').find((x: any) => String(x.id) === bizIds(b)[0])?.name || 'Work' : 'Personal'))} /> : null}
         <Pie title="🔁 By recurring" mode={chart} fmt={money} data={group((b) => b.rec || 'Monthly')} />
         <Pie title="🏷️ By category" mode={chart} fmt={money} data={group((b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} />
         <Pie title="🧩 By life area" mode={chart} fmt={money} data={group((b) => b.area || 'Not set')} />
@@ -877,7 +877,7 @@ export function Budget() {
   const habGoneFor = (r: any) => { if (r.hab) patch('hab', r.hab, { isBud: false }); };
   // pairs linked before the question existed open with it ticked
   // (and budgets marked for a business before "Related to" existed open as Work, so editing keeps their business)
-  const prepBud = (r: any) => { let x = r.hab && r.isHab === undefined ? { ...r, isHab: true } : r; if (x.biz && !x.share) x = { ...x, share: 'Work' }; return x; };
+  const prepBud = (r: any) => { let x = r.hab && r.isHab === undefined ? { ...r, isHab: true } : r; if (bizIds(x).length && !x.share) x = { ...x, share: 'Work' }; return x; };
   // a merchant's logo, from Vendors
   const venLogo = (m: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === String(m).trim().toLowerCase())?.logo;
   const card = (b: any) => {
@@ -895,7 +895,7 @@ export function Budget() {
         <div className="mu" style={{ fontSize: 13 }}>
           {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}{budgetWhen(b)}{b.kind ? ` · ${b.kind}` : ''}{b.material ? ` · ${b.material}` : ''}{b.color ? ` · ${b.color}` : ''}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}
         </div>
-        {twinsOf(b).length ? <div style={{ fontSize: 13 }}>🔗 Also for {twinsOf(b).map((x: any) => (x.share === 'Work' || x.share === 'Both' ? list('biz').find((z: any) => String(z.id) === String(x.biz))?.name || 'Work' : 'Personal')).join(', ')}</div> : null}
+        {twinsOf(b).length ? <div style={{ fontSize: 13 }}>🔗 Also for {twinsOf(b).map((x: any) => (x.share === 'Work' || x.share === 'Both' ? bizIds(x).map((id) => list('biz').find((z: any) => String(z.id) === id)?.name).filter(Boolean).join(', ') || 'Work' : 'Personal')).join(', ')}</div> : null}
         {[].concat(b.docs || []).length ? <div style={{ fontSize: 13 }}>📄 {linkedItems(C.bud.f.find((x) => x.n === 'docs')!, b.docs, list).map((x) => x.name).join(', ')}</div> : null}
         <YNToggle tick on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
         <div className="row"><b>{money(u.s)}</b><span className="mu">{+b.lim ? `of ${money(b.lim)} ${u.label}` : `${u.label} · no amount set`}</span></div>
@@ -952,7 +952,7 @@ export function Budget() {
   // 🛒 Buy today: today's budgets against the money in the bank (fixed and recurring deposits left out, as they can't be spent today)
   const spendable = list('bank').filter((x: any) => !/deposit/i.test(String(x.atype || ''))).reduce((a: number, x: any) => a + (+x.bal || 0), 0);
   const activeBiz = tabBiz(list);
-  const dueToday = buds.filter((b: any) => !b.biz && buyToday(b)).reduce((a: number, b: any) => a + amountPerDay(b), 0);
+  const dueToday = buds.filter((b: any) => !bizIds(b).length && buyToday(b)).reduce((a: number, b: any) => a + amountPerDay(b), 0);
   const gap = spendable - dueToday;
   const todayMoney = (
     <div className={'card buyt ' + (gap < 0 ? 'short' : 'ok')} role="status">
@@ -972,7 +972,7 @@ export function Budget() {
       k="bud"
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
-      filter={(r) => (biz === '*' || String(r.biz || '') === String(biz || '') || (!biz && r.share === 'Both')) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
+      filter={(r) => (biz === '*' || (biz ? inBiz(r, biz) : !bizIds(r).length) || (!biz && r.share === 'Both')) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
       editable
       photoInTitle
       confirmDelete="budget"

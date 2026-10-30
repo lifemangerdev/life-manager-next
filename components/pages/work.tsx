@@ -3,6 +3,7 @@ import { useStore } from '@/lib/store';
 import { money, sumOf, today } from '@/lib/util';
 import { Stat, Stats, Tabbed } from '../ui';
 import { Crud, Hint } from '../Crud';
+import { inBiz } from '@/lib/config';
 
 export function Jobs() {
   const { list, add } = useStore();
@@ -80,7 +81,7 @@ export function Business() {
   const r = list('biz');
   const customersOf = (b: any) => list('con').filter((c: any) => {
     const workRole = [].concat(c.prel || []).concat([].concat(c.rel || [])).concat([].concat(c.bizRel || [])).map((v: any) => String(v).split(' › ')[0] === 'Customer' ? 'Customer' : String(v));
-    return (workRole.includes('Professional › Customer') || workRole.includes('Customer')) && String(c.biz) === String(b.id) || c.isCust && String(c.custOf) === String(b.id);
+    return (workRole.includes('Professional › Customer') || workRole.includes('Customer')) && inBiz(c, b.id) || c.isCust && String(c.custOf) === String(b.id);
   });
   const active = r.filter((b: any) => b.status === 'Active');
   return (

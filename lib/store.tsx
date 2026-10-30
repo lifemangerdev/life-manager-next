@@ -86,7 +86,7 @@ function upgrade(raw: any) {
       const isPro = (v: string) => /^professional(\s*›|$)/i.test(v.trim());
       const rel = all.filter((v) => !isPro(v));
       const prel = [...new Set([...(Array.isArray(c.prel) ? c.prel : []), ...all.filter(isPro).map((v) => v.replace(/^professional\s*›?\s*/i, '')).filter(Boolean)])];
-      const pro = !!c.biz || all.some(isPro), personal = rel.length > 0 || !pro;
+      const pro = ([] as any[]).concat(c.biz ?? []).filter(Boolean).length > 0 || all.some(isPro), personal = rel.length > 0 || !pro;
       return { ...c, rel, prel, side: pro && personal ? 'Both' : pro ? 'Professional' : 'Personal' };
     });
   }
