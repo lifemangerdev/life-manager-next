@@ -1278,6 +1278,7 @@ export const safeText = (v: any): string => {
 function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   const { list } = useStore();
   const v = fieldVal(f, r);
+  if (f.onlyIf && !f.onlyIf(r)) return <>—</>;
   if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} />;
   // several picked (Which business: Owala's Kitchen, Wayane)
   if (f.t === 'ref' && Array.isArray(v)) return v.length ? <>{v.map((x) => refLabel(f, list, x)).filter(Boolean).join(', ') || '—'}</> : <>—</>;
@@ -1858,7 +1859,7 @@ export function Crud({
       </h4>
       <dl className="kv">
         {showF
-          .filter((f) => f !== titleF && f !== photoF && f.n !== 'notes' && !f.noShow && !f.mini && !hideCols?.includes(f.n) && (f.yn || f.inline || fieldVal(f, r) !== undefined) && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
+          .filter((f) => f !== titleF && f !== photoF && f.n !== 'notes' && !f.noShow && !f.mini && !hideCols?.includes(f.n) && (!f.onlyIf || f.onlyIf(r)) && (f.yn || f.inline || fieldVal(f, r) !== undefined) && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
           .map((f) => (
             <Fragment key={f.n}>
               <div><dt>{f.ic} {f.l}</dt><dd><Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></dd></div>

@@ -68,6 +68,7 @@ export type Field = {
   from?: ([string, string] | [string, string, string])[]; // [collection, field, label?] pairs a 'combo' / 'chips' field takes suggestions from; the label is shown beside each one
   yn?: [string, string]; // labels for a ticked / unticked 'checkbox' (default Yes / No)
   many?: boolean; // 'ref': several can be picked (tick boxes), saved as a list of ids, e.g. Which business
+  onlyIf?: (r: any) => boolean; // shown on a row only when this holds (a list's own rows, unlike showWhen in the form)
   tick?: boolean; // a 'yn' checkbox shown in lists as a plain tick box with its label, not a toggle switch
   mini?: boolean; // 'checkbox' shown as a small tick, side by side with the other mini ticks on one line
   wide?: boolean; // the main text box of a form: full width and a little larger (e.g. a task)
@@ -719,7 +720,9 @@ export const C: Record<string, Collection> = {
       f('iurl', 'iOS app link', '🍎', 'text', { opt: true, web: true, ph: 'Apple App Store link', showWhen: ['plat', ['Mobile application']], profileWhen: (p) => !p?.mobileOS || p.mobileOS === 'ios' || p.mobileOS === 'both' }),
       f('aurl', 'Android app link', '🤖', 'text', { opt: true, web: true, ph: 'Google Play Store link', showWhen: ['plat', ['Mobile application']], profileWhen: (p) => !p?.mobileOS || p.mobileOS === 'android' || p.mobileOS === 'both' }),
       f('wurl', 'Web app link', '🌐', 'text', { opt: true, web: true, ph: 'e.g. figma.com', showWhen: ['plat', ['Web application']] }),
-      f('stock', 'Downloaded?', '⬇️', 'checkbox', { yn: ['Downloaded', 'Not downloaded'], tick: true }),
+      // one tick per platform you download it on (a row's `stock` stays "downloaded on any", shared with its budgets)
+      f('dlm', 'Downloaded on mobile?', '📱', 'checkbox', { yn: ['Downloaded on mobile', 'Not on mobile'], tick: true, showWhen: ['plat', ['Mobile application']], onlyIf: (r) => [].concat(r.plat || []).includes('Mobile application' as never) }),
+      f('dld', 'Downloaded on desktop?', '🖥️', 'checkbox', { yn: ['Downloaded on desktop', 'Not on desktop'], tick: true, showWhen: ['plat', ['Desktop application']], onlyIf: (r) => [].concat(r.plat || []).includes('Desktop application' as never) }),
       f('durl', 'Desktop app link', '💻', 'text', { opt: true, web: true, ph: 'Download page link', showWhen: ['plat', ['Desktop application']] }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. design, AI, productivity', filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   pw: { f: [f('site', 'Website / App', '🌐', 'combo', { ph: 'Search your software list or type a site', from: [['sw', 'name'], ['pw', 'site']], logoFrom: ['sw', 'name', 'photo'] }), f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not in the software list', filter: true }), f('brand', 'Vendor (brand)', '🏪', 'ref', { ref: 'ven', rl: (r) => r.name, rimg: 'logo', none: '—', opt: true, filter: true,
     // also a business (Work › Business) as "biz:<id>" or a job as "wk:<id>"

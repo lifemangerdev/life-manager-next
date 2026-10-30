@@ -95,6 +95,9 @@ function upgrade(raw: any) {
     raw.con = raw.con.map((c: any) => (c.side === 'Professional' && Array.isArray(c.rel) && c.rel.length ? { ...c, rel: [] } : c));
   // backups became daily (kept 7 days) on 2026-10-30: a schedule saved before that switches to every day, once
   if (raw.bak && typeof raw.bak === 'object' && !raw.bak.daily7) raw.bak = { ...raw.bak, freq: 'daily', daily7: true };
+  // Software's Downloaded became one tick per platform on 2026-10-30: one already downloaded starts ticked on each of its platforms
+  if (Array.isArray(raw.sw) && raw.sw.some((s: any) => s.stock && s.dlm === undefined && s.dld === undefined))
+    raw.sw = raw.sw.map((s: any) => (s.stock && s.dlm === undefined && s.dld === undefined ? { ...s, dlm: [].concat(s.plat || []).includes('Mobile application' as never), dld: [].concat(s.plat || []).includes('Desktop application' as never) } : s));
   REPEAT_KEYS.forEach((k) => { if (Array.isArray(raw[k])) raw[k] = withRepeat(raw[k]); });
   // workout plan / log: the old shared "sets × reps / duration" text becomes separate sets, reps and duration (or notes)
   ['wp', 'wl'].forEach((k) => {

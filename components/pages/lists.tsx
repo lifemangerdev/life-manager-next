@@ -973,6 +973,14 @@ export function Software() {
   const subs = (s: any) => list('bud').filter((b: any) => String(b.sw) === String(s.id));
   const logins = (s: any) => list('pw').filter((p: any) => String(p.sw) === String(s.id));
   // the software's stock status is shared with its linked budgets
+  // downloaded on any platform counts as downloaded (and in stock on its budgets); web-only software keeps what it had
+  const anyDownloaded = (s: any) => {
+    const plats: string[] = [].concat(s.plat || []);
+    if (!plats.includes('Mobile application') && !plats.includes('Desktop application')) return syncStock(s);
+    const stock = !!(s.dlm || s.dld);
+    if (!!s.stock !== stock) patch('sw', s.id, { stock });
+    syncStock({ ...s, stock });
+  };
   const syncStock = (s: any) => subs(s).filter((b: any) => !!b.stock !== !!s.stock).forEach((b: any) => patch('bud', b.id, { stock: !!s.stock }));
   // a brand typed on software that isn't in Vendors yet is added there (with the software's web link)
   const addVendor = (s: any) => {
@@ -999,8 +1007,10 @@ export function Software() {
         return plat.length !== [].concat(r.plat || []).length ? { ...r, plat } : r;
       }}
       confirmDelete="software"
-      onAdded={(s) => { syncStock(s); addVendor(s); }}
-      onEdited={(_, s) => { syncStock(s); addVendor(s); }}
+      // each platform tab shows only its own Downloaded tick
+      hideCols={plat === 'Mobile application' ? ['dld'] : plat === 'Desktop application' ? ['dlm'] : plat ? ['dlm', 'dld'] : undefined}
+      onAdded={(s) => { anyDownloaded(s); addVendor(s); }}
+      onEdited={(_, s) => { anyDownloaded(s); addVendor(s); }}
       extra={[{
         l: 'Subscription', ic: '💳',
         cell: (s) => subs(s).length ? subs(s).map((b: any) => <div key={b.id}>{b.name || b.cat} · {money(b.lim)} / {b.rec || 'Monthly'}</div>) : null,
@@ -1023,7 +1033,7 @@ export function Software() {
   // businesses with a tab: open ones you've saved software for
   const swBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && r.some((s: any) => s.share !== 'Personal' && inBiz(s, b.id)));
   const scoped = (biz: string) => <Tabbed key={biz || 'personal'} label="🗂️ All" main={swList(undefined, undefined, biz)} more={platTabs(biz)} />;
-  const hint = <Hint>Tick every platform the software is available on. To track what it costs, link it from a budget (Finance › Budget › Software) — the Downloaded switch (In stock on the budget) stays the same on the software and its budgets.</Hint>;
+  const hint = <Hint>Tick every platform the software is available on. To track what it costs, link it from a budget (Finance › Budget › Software) — downloaded on any platform shows as In stock on the budget.</Hint>;
   return (
     <Tabbed
       // 🗂️ All, 👤 Personal and each business, each with its platform tabs (just the platform tabs while no business has software)

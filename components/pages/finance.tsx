@@ -845,7 +845,8 @@ export function Budget() {
   const syncStock = (r: any) => {
     if (!r.sw) return;
     const sw = list('sw').find((x: any) => String(x.id) === String(r.sw));
-    if (sw && !!sw.stock !== !!r.stock) patch('sw', sw.id, { stock: !!r.stock });
+    // in stock ticks every platform it's on; out of stock unticks them
+    if (sw && !!sw.stock !== !!r.stock) { const plats: string[] = [].concat(sw.plat || []); patch('sw', sw.id, { stock: !!r.stock, dlm: !!r.stock && plats.includes('Mobile application'), dld: !!r.stock && plats.includes('Desktop application') }); }
     buds.filter((b: any) => b.id !== r.id && String(b.sw) === String(r.sw) && !!b.stock !== !!r.stock).forEach((b: any) => patch('bud', b.id, { stock: !!r.stock }));
   };
   const usage = (b: any) => {
