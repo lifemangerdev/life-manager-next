@@ -728,6 +728,9 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
 export function Contacts() {
   const { S, list, add, patch } = useStore();
   const [ledger, setLedger] = useState<any>(null);
+  const [showArch, setShowArchState] = useState(false);
+  useEffect(() => { try { setShowArchState(localStorage.getItem('lifemgr-con-arch') === '1'); } catch {} }, []);
+  const setShowArch = (v: boolean) => { setShowArchState(v); try { localStorage.setItem('lifemgr-con-arch', v ? '1' : '0'); } catch {} };
   // "Also a vendor?": the contact is also in Lists › Vendors (e.g. a shopkeeper you know), with its name and phone kept in
   // step; unticking unlinks them and keeps both
   // no nickname: the first word of the name (Ramesh Kumar → Ramesh)
@@ -865,6 +868,8 @@ export function Contacts() {
   };
   // a business's or a job's (wk:id) name, for its tab
   const tabName = (id: string) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : list('biz').find((b: any) => String(b.id) === id)?.name || '');
+  // whose contacts a tab shows, archived or not
+  const inConTab = (c: any, biz?: string, workRole?: 'Customer' | 'Team' | 'Vendor') => (biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole));
   const conList = (biz?: string, workRole?: 'Customer' | 'Team' | 'Vendor', archived?: boolean) => (
     <>
       {soon.length && !archived ? (
@@ -872,9 +877,9 @@ export function Contacts() {
           {soon.map((x: any) => <div key={x.n + x.d}>{x.n} — {x.d ? `in ${x.d} days` : 'today!'}</div>)}
         </Card>
       ) : null}
-      <ContactsIO />
+      {archived ? null : <ContactsIO />}
       <Crud
-        key={archived ? 'archived' : biz || 'personal'}
+        key={archived ? `archived-${biz || 'personal'}` : biz || 'personal'}
         k="con"
         freeze
         editInName
@@ -884,7 +889,7 @@ export function Contacts() {
         fieldTotals={{ name: (rows) => `${rows.length} contact${rows.length === 1 ? '' : 's'}` }}
         empty={biz === '*' ? 'Add the people who matter.' : biz ? `No contacts for ${tabName(biz) || 'this business'} yet — add suppliers, staff and customers.` : 'Add the people who matter.'}
         // personal contacts, or (biz) one business's — each in its own tab
-        filter={archived ? (c) => !!c.arch
+        filter={archived ? (c) => !!c.arch && inConTab(c, biz, workRole)
           : biz === '*' ? (c) => !c.arch && (!workRole || hasWorkRole(c, workRole))
           : biz ? (c) => !c.arch && inBiz(c, biz) && (!workRole || hasWorkRole(c, workRole))
           : (c) => !c.arch && personal(c)}
@@ -932,7 +937,19 @@ export function Contacts() {
           return met.length ? met.map((x: any) => <button key={x.id} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={(e) => { e.stopPropagation(); setLedger(x); }}>{x.name}</button>) : null;
         } }, { l: 'Ledger', ic: '📒', cell: (c) => { const n = ledgerOf(c).length; return <button type="button" className="fclear" onClick={() => setLedger(c)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }, { l: 'Time together', ic: '⏱️', cell: (c) => { const t = timeWith(list, c.name); return t.length ? <button type="button" className="fclear" onClick={() => setLedger(c)}>⏱️ {fmtDur(totalMins(t))}</button> : null; } }]}
       />
-      {ledger ? <Ledger contact={ledger} onClose={() => setLedger(null)} /> : null}
+      {archived ? null : (() => {
+        // 🗄️ this tab's archived contacts, in their own section at the bottom, folded away until opened
+        const n = list('con').filter((c: any) => c.arch && inConTab(c, biz, workRole)).length;
+        return n ? (
+          <div className="done-sec">
+            <button type="button" className="done-h" aria-expanded={showArch} onClick={() => setShowArch(!showArch)}>
+              <span>{showArch ? '▾' : '▸'}</span> 🗄️ Archived ({n})
+            </button>
+            {showArch ? conList(biz, workRole, true) : null}
+          </div>
+        ) : null;
+      })()}
+      {ledger && !archived ? <Ledger contact={ledger} onClose={() => setLedger(null)} /> : null}
     </>
   );
   // a business's tab: the ones set to have one, and any other open business you've saved contacts for
@@ -958,7 +975,7 @@ export function Contacts() {
             ['🏪 Vendors', <ListOrAnalytics key="vendors" list={conList(b.id, 'Vendor')} analytics={conAnalytics(b.id, 'Vendor')} />],
           ] as [string, ReactNode][])}
         />
-      )] as [string, ReactNode]).concat(list('con').some((c: any) => c.arch) ? [['🗄️ Archived', <Fragment key="archived">{conList('*', undefined, true)}</Fragment>]] : [])}
+      )] as [string, ReactNode])}
     />
   );
 }
