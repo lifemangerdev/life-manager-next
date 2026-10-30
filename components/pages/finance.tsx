@@ -893,7 +893,7 @@ export function Budget() {
         <div className="mu" style={{ fontSize: 13 }}>
           {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}{budgetWhen(b)}{b.kind ? ` · ${b.kind}` : ''}{b.material ? ` · ${b.material}` : ''}{b.color ? ` · ${b.color}` : ''}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}
         </div>
-        {twinsOf(b).length ? <div style={{ fontSize: 13 }}>🔗 Also for {twinsOf(b).map((x: any) => (x.share === 'Work' ? list('biz').find((z: any) => String(z.id) === String(x.biz))?.name || 'Work' : 'Personal')).join(', ')}</div> : null}
+        {twinsOf(b).length ? <div style={{ fontSize: 13 }}>🔗 Also for {twinsOf(b).map((x: any) => (x.share === 'Work' || x.share === 'Both' ? list('biz').find((z: any) => String(z.id) === String(x.biz))?.name || 'Work' : 'Personal')).join(', ')}</div> : null}
         {[].concat(b.docs || []).length ? <div style={{ fontSize: 13 }}>📄 {linkedItems(C.bud.f.find((x) => x.n === 'docs')!, b.docs, list).map((x) => x.name).join(', ')}</div> : null}
         <YNToggle tick on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
         <div className="row"><b>{money(u.s)}</b><span className="mu">{+b.lim ? `of ${money(b.lim)} ${u.label}` : `${u.label} · no amount set`}</span></div>
@@ -972,7 +972,7 @@ export function Budget() {
       k="bud"
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
-      filter={(r) => (biz === '*' || String(r.biz || '') === String(biz || '')) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
+      filter={(r) => (biz === '*' || String(r.biz || '') === String(biz || '') || (!biz && r.share === 'Both')) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
       editable
       photoInTitle
       confirmDelete="budget"

@@ -423,13 +423,14 @@ export const C: Record<string, Collection> = {
   bud: {
     f: [
       // asked first: what it's related to (a work one belongs to a business, uses its categories and shows in its tab), then its name
-      f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work'], filter: true }),
-      { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']] },
+      // Both: bought for personal use and for a business (shows in the Personal tab and in that business's)
+      f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
+      { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work', 'Both']] },
       f('isHab', 'Make it a habit also?', '🎯', 'checkbox', { last: true }),
       f('name', 'Name', '🎯'),
       // the same item bought for personal use and for a business (e.g. Phone recharge): name, photo, prices, goods / service,
       // material, colour and repeat stay the same in both; each keeps its own Related to, business, category, qty and stock
-      f('twin', 'Same item as', '🔗', 'ref', { ref: 'bud', rl: (r) => `${r.name || 'Untitled'} (${r.share === 'Work' ? 'Work' : 'Personal'})`, none: '— (not linked)', opt: true, noCol: true, search: true }),
+      f('twin', 'Same item as', '🔗', 'ref', { ref: 'bud', rl: (r) => `${r.name || 'Untitled'} (${r.share === 'Work' || r.share === 'Both' ? r.share : 'Personal'})`, none: '— (not linked)', opt: true, noCol: true, search: true }),
       f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not a software subscription' }),
       // also a habit (e.g. Beard trimming, ₹50 each time): the two share their repeat, days, life area and photo; Qty = times per period
       f('hab', 'Habit', '🎯', 'ref', { ref: 'hab', rl: (r) => r.name, none: '—', hide: true }),
@@ -789,7 +790,7 @@ const lifeArea = (f: Field) => (f.n === 'cat' || f.n === 'area') && (f.opts === 
 export const hasScope = (c: Collection) => !c.noScope && c.f.some((f) => ['side', 'biz', 'share', 'work'].includes(f.n) || lifeArea(f));
 /** Which side a row is on: 'both' for a contact who's personal and professional. */
 export const rowScope = (c: Collection, r: any): 'life' | 'work' | 'both' => {
-  if (r.side === 'Both') return 'both';
+  if (r.side === 'Both' || r.share === 'Both') return 'both';
   if (r.side === 'Professional') return 'work';
   if (r.side === 'Personal') return 'life';
   // cat / area count only where they're the life area (an expense's category is a finance one)
