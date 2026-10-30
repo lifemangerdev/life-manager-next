@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
+import './apple.css';
 import { InstallApp } from '@/components/InstallApp';
 import { UpdateCheck } from '@/components/UpdateCheck';
 

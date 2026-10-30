@@ -1,0 +1,75 @@
+/*
+ * The look: calm neutrals, system type, translucent panes, soft surfaces instead of outlines. Only appearance lives here.
+ * Loaded after globals.css. Accent colours still come from Settings › Appearance (--ac, --acs, --acx).
+ */
+:root{--bg:#f5f5f7;--sf:#fff;--tx:#1d1d1f;--mu:#6e6e73;--bd:rgba(0,0,0,.09);--rd:#d70015;--am:#b25000;--lift:0 1px 2px rgba(0,0,0,.04),0 4px 16px rgba(0,0,0,.04);--pane:rgba(245,245,247,.78);--fill:rgba(118,118,128,.12);--r:14px}
+:root[data-theme="dark"]{--bg:#000;--sf:#1c1c1e;--tx:#f5f5f7;--mu:#98989d;--bd:rgba(255,255,255,.11);--rd:#ff453a;--am:#ffb340;--lift:none;--pane:rgba(28,28,30,.72);--fill:rgba(118,118,128,.24)}
+@media(prefers-color-scheme:dark){:root[data-theme="auto"]{--bg:#000;--sf:#1c1c1e;--tx:#f5f5f7;--mu:#98989d;--bd:rgba(255,255,255,.11);--rd:#ff453a;--am:#ffb340;--lift:none;--pane:rgba(28,28,30,.72);--fill:rgba(118,118,128,.24)}}
+
+body{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,"Helvetica Neue",sans-serif;-webkit-font-smoothing:antialiased;letter-spacing:-.006em;font-size:14px;line-height:1.47}
+main{padding:32px 40px}
+h2{font-size:28px;font-weight:600;letter-spacing:-.022em;line-height:1.14}
+h3{font-size:17px;font-weight:600;letter-spacing:-.016em}h4{font-weight:600;letter-spacing:-.012em}
+
+/* sidebar: a translucent pane */
+nav{background:var(--pane);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-right:1px solid var(--bd);padding:16px 10px}
+nav h1{font-size:15px;font-weight:600;letter-spacing:-.012em}
+nav .g{font-size:11px;font-weight:600;text-transform:none;letter-spacing:0;color:var(--mu);margin:18px 10px 4px}
+nav button{padding:6px 10px;border-radius:8px;font-size:13.5px}
+nav button:hover:not(.on){background:var(--fill)}
+nav button.on{background:var(--acs);color:var(--tx);font-weight:500}
+
+/* surfaces: lifted, not outlined */
+.card,.stat,.hc{border:0;border-radius:var(--r);box-shadow:var(--lift)}
+.card{padding:20px}.stat{padding:16px 18px}.stat small{font-size:12px}.stat b{font-size:24px;font-weight:600;letter-spacing:-.022em}
+.hg{gap:16px}.hc{padding:18px 20px;transition:box-shadow .2s,transform .2s}.hc:not(.static):hover{transform:none;box-shadow:var(--lift),0 8px 28px rgba(0,0,0,.07)}
+
+/* controls */
+.btn{border-radius:980px;height:34px;padding:0 18px;font-weight:500;font-size:13.5px;transition:opacity .15s}.btn:hover{opacity:.86}.btn:disabled{opacity:.4}
+.fclear{border:0;background:var(--fill);color:var(--tx);border-radius:980px;padding:5px 12px;font-size:13px;font-weight:500}.fclear:hover{background:rgba(118,118,128,.2)}.fclear.set{background:var(--acs)}
+input,select,textarea{background:var(--fill);border:1px solid transparent;border-radius:10px;padding:8px 11px}
+.chips{background:var(--fill);border-color:transparent;border-radius:10px}.chips input{background:none}
+:where(input,select,textarea):focus-visible{background:var(--sf);border-color:var(--ac);box-shadow:0 0 0 3px var(--acs)}
+input[type=checkbox],input[type=radio]{accent-color:var(--ac)}
+.x{border-radius:8px;color:var(--mu)}.x:hover{background:var(--fill);color:var(--tx)}
+.tag{background:var(--fill);color:var(--tx);padding:2px 9px;font-weight:500}
+
+/* tabs and view switches: a segmented control */
+.sub{display:inline-flex;flex-wrap:wrap;gap:2px;padding:2px;background:var(--fill);border-radius:10px;margin:0 0 20px}
+.sub button,.sub a{border:0;background:none;border-radius:8px;padding:5px 13px;font-weight:500}
+.sub button.on{background:var(--sf);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.14)}.sub button:hover:not(.on){background:none;opacity:.7}
+.vtog{border:0;background:var(--fill);border-radius:9px;padding:2px;gap:2px}.vtog button{border:0;border-radius:7px;background:none;font-weight:500}.vtog button.on{background:var(--sf);color:var(--tx);box-shadow:0 1px 3px rgba(0,0,0,.14)}
+.pills button{border:0;background:var(--fill);font-weight:500}.pills button.on{background:var(--ac)}
+
+/* tables and lists: hairlines only */
+.tw{border-radius:var(--r)}
+th{font-size:11.5px;font-weight:500;color:var(--mu);padding:9px 10px;border-bottom:1px solid var(--bd)}
+td{padding:10px;border-bottom:1px solid var(--bd)}tbody tr:last-child td{border-bottom:0}
+tbody tr:hover td{background:rgba(118,118,128,.05)}
+.line{padding:11px 18px}.ct-row{border-top-color:var(--bd)}
+
+/* sheets */
+.modal-bg{background:rgba(0,0,0,.28);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.modal{border:0;border-radius:18px;box-shadow:0 24px 70px rgba(0,0,0,.22)}
+.xport-m{border:0;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.18)}.share-menu{border:0;border-radius:12px;box-shadow:0 10px 40px rgba(0,0,0,.18)}
+.xport summary{border:0;background:var(--fill);border-radius:980px;padding:5px 12px;font-weight:500}
+
+/* page header */
+.hd{margin-bottom:2px}.hd .fclear,.hd .xport summary{font-size:12.5px}
+.today li{border-top-color:var(--bd)}.today-go b{font-weight:500}
+.ask-fab{border-radius:980px;font-weight:500;box-shadow:0 6px 22px rgba(0,0,0,.16)}.qc-fab{box-shadow:0 6px 22px rgba(0,0,0,.14)}
+.done-h{border-top-color:var(--bd)}
+
+@media(max-width:720px){
+  main{padding:16px}h2{font-size:24px}
+  .card{padding:16px}.btn{height:44px}.fclear{min-height:36px}
+  nav{background:var(--sf);-webkit-backdrop-filter:none;backdrop-filter:none}
+  .sub{display:flex;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.sub button{white-space:nowrap}
+}
+@media(prefers-reduced-transparency:reduce){nav{background:var(--bg);-webkit-backdrop-filter:none;backdrop-filter:none}.modal-bg{-webkit-backdrop-filter:none;backdrop-filter:none;background:rgba(0,0,0,.45)}}
+@media print{.modal-bg,nav{-webkit-backdrop-filter:none;backdrop-filter:none}}
+
+/* details seen on screen */
+.card h3,.today h3{color:var(--tx)}
+.sortsel{background:var(--fill);border:0;border-radius:980px}
+.ovper button{border:0!important;background:var(--fill);box-shadow:none;font-weight:500}.ovper button.on{background:var(--ac);color:var(--acx,#fff)}
