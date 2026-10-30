@@ -27,7 +27,7 @@
 .chainKind{font-size:12px;letter-spacing:.09em;text-transform:uppercase;color:#b7d3c5}
 .chain b{font-size:19px;font-weight:600}
 .chain small{font-size:14px;color:#cfe2d8}
-.problem{padding-block:72px;background:#fff;border-block:1px solid var(--line)}
+.problem{padding-block:72px;background:#fff;border-block:1px solid var(--line);display:grid;grid-template-columns:320px 1fr;gap:56px;align-items:center}
 .problem p{margin:0;max-width:30em;font-family:var(--lp-display),Georgia,serif;font-size:clamp(26px,3.4vw,40px);line-height:1.25;letter-spacing:-.01em}
 .problem b{font-weight:500;color:var(--green)}
 .h2{font-family:var(--lp-display),Georgia,serif;font-weight:500;font-size:clamp(32px,4.2vw,50px);line-height:1.1;letter-spacing:-.015em;margin:0 0 18px;text-wrap:balance}
@@ -65,8 +65,20 @@
 .trustGrid p{margin:0;font-size:16px;color:#37493f}
 .close{text-align:center;padding-block:110px}
 .close p{margin:0 0 28px;color:var(--mute);font-size:19px}
+.heroArt{display:block;width:100%;max-width:280px;margin:0 auto 20px}
+.scatter{width:100%}
+.switchArt{display:block;width:220px;margin-bottom:22px}
+.icon{display:block;width:44px;height:44px;margin-bottom:14px}
+.head{display:flex;justify-content:space-between;align-items:center;gap:32px}
+.head .h2{margin:0}
+.funnel{width:280px;flex:none}
+.shield{width:150px;flex:none}
+.langArt{display:block;width:100%;max-width:340px;margin-bottom:18px}
+.puzzle{display:block;width:240px;margin:0 auto 22px}
 .foot{padding-block:24px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 @media(max-width:900px){
+  .problem{grid-template-columns:1fr;gap:32px}
+  .scatter{max-width:300px}
   .hero,.switch,.india{grid-template-columns:1fr;gap:40px}
   .hero{padding-block:28px 64px}
   .switch,.india,.benefits,.trust{padding-block:68px}
@@ -76,6 +88,9 @@
   .benefits dl,.trustGrid{grid-template-columns:1fr 1fr}
 }
 @media(max-width:560px){
+  .head{flex-direction:column;align-items:flex-start}
+  .funnel{width:220px}
+  .shield{width:110px}
   .page{font-size:16px}
   .lead{font-size:18px}
   .areas,.benefits dl,.trustGrid{grid-template-columns:1fr}

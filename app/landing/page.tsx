@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { DM_Sans, Fraunces } from 'next/font/google';
+import { AreaIcon, FunnelArt, HeroArt, LanguageArt, PuzzleArt, ScatterArt, ShieldArt, SwitchArt } from './art';
 import s from './landing.module.css';
 
 const display = Fraunces({ subsets: ['latin'], axes: ['opsz', 'SOFT'], variable: '--lp-display' });
@@ -17,9 +18,9 @@ export const metadata: Metadata = {
 
 const LINKS: [string, string, string][] = [
   ['Budget', 'Phone recharge', '₹429 a month'],
-  ['Vendor', 'Airtel', 'Logo, category, spend so far'],
-  ['Login', 'Airtel Thanks', 'Saved with its app, encryption optional'],
-  ['Business', "Owala's Kitchen", 'Also shows in its tab'],
+  ['Vendor', 'Your mobile network', 'Logo, category, spend so far'],
+  ['Login', 'Your account login', 'Saved with its app, encryption optional'],
+  ['Business', 'Your business', 'Also shows in its tab'],
 ];
 
 const AREAS: { t: string; b: string; items: string[] }[] = [
@@ -57,6 +58,7 @@ export default function Landing() {
           </div>
         </div>
         <figure className={s.chain} aria-label="Example: one phone recharge linked to a budget, a vendor, a login and a business">
+          <HeroArt className={s.heroArt} />
           <figcaption>One phone recharge, everywhere it matters</figcaption>
           <ol>
             {LINKS.map(([k, t, d]) => (
@@ -67,11 +69,13 @@ export default function Landing() {
       </section>
 
       <section className={s.problem}>
+        <ScatterArt className={s.scatter} />
         <p>A spreadsheet for money. A notes app for ideas. A folder of ID photos. A habit tracker you stopped opening. <b>None of them know about each other, and you’re the one holding it all together.</b></p>
       </section>
 
       <section className={s.switch}>
         <div className={s.switchText}>
+          <SwitchArt className={s.switchArt} />
           <h2 className={s.h2}>Personal and Work, one tap apart</h2>
           <p>A switch at the top of the app changes every page at once. See only your own life, only your work, or both. Items used on both sides can be marked Both, and a contact or vendor can belong to several businesses.</p>
         </div>
@@ -80,7 +84,7 @@ export default function Landing() {
           <ul>
             <li><b>Gym membership</b><small>Budget</small></li>
             <li><b>Mum’s birthday</b><small>Contact</small></li>
-            <li><b>Pranayam, 6:30 am</b><small>Ideal schedule</small></li>
+            <li><b>Morning meditation, 6:30 am</b><small>Ideal schedule</small></li>
           </ul>
         </div>
       </section>
@@ -90,6 +94,7 @@ export default function Landing() {
         <div className={s.areas}>
           {AREAS.map((a) => (
             <article key={a.t} className={s.area}>
+              <AreaIcon name={a.t} className={s.icon} />
               <h3>{a.t}</h3>
               <p>{a.b}</p>
               <ul>{a.items.map((i) => <li key={i}>{i}</li>)}</ul>
@@ -99,7 +104,10 @@ export default function Landing() {
       </section>
 
       <section className={s.benefits}>
-        <h2 className={s.h2}>What changes when it’s all in one place</h2>
+        <div className={s.head}>
+          <h2 className={s.h2}>What changes when it’s all in one place</h2>
+          <FunnelArt className={s.funnel} />
+        </div>
         <dl>
           {BENEFITS.map(([t, d]) => <div key={t}><dt>{t}</dt><dd>{d}</dd></div>)}
         </dl>
@@ -110,11 +118,17 @@ export default function Landing() {
           <h2 className={s.h2}>Made for how life works in India</h2>
           <p>Aadhaar, PAN, Voter ID and driving licence have their own places. Prices are in rupees by default. Relations like Mama and Mami are built in, you can add your own, and the app speaks your language.</p>
         </div>
-        <p className={s.langs} lang="hi">English · हिन्दी · ગુજરાતી · मराठी · ਪੰਜਾਬੀ</p>
+        <div>
+          <LanguageArt className={s.langArt} />
+          <p className={s.langs} lang="hi">English · हिन्दी · ગુજરાતી · मराठी · ਪੰਜਾਬੀ</p>
+        </div>
       </section>
 
       <section className={s.trust}>
-        <h2 className={s.h2}>Your data stays yours</h2>
+        <div className={s.head}>
+          <h2 className={s.h2}>Your data stays yours</h2>
+          <ShieldArt className={s.shield} />
+        </div>
         <div className={s.trustGrid}>
           <div><h3>Private to your account</h3><p>Each account can only read its own data, enforced by the database itself.</p></div>
           <div><h3>Optional encryption</h3><p>Turn it on to encrypt passwords and ID numbers on your device with a passphrase only you know.</p></div>
@@ -124,6 +138,7 @@ export default function Landing() {
       </section>
 
       <section className={s.close}>
+        <PuzzleArt className={s.puzzle} />
         <h2 className={s.h2}>Put it all in one place</h2>
         <p>Sign up with your phone number and start with whatever’s on your mind today.</p>
         <a href="/" className={s.primary}>Create your account</a>
