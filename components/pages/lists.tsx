@@ -3,7 +3,7 @@ import { ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { bizIds, C, inBiz, PLATS, WATCH } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { cm, fmtDateTime, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
-import { Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
+import { ArchivedFold, Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
@@ -966,9 +966,21 @@ export function Bags() {
 }
 export const Ideas = () => <StatusList k="idea" label="Ideas" statuses={['New', 'Exploring', 'In progress', 'Done']} empty="No ideas yet — jot one down." />;
 
+/** The selection bar's 🗄️ Archive / 📤 Unarchive button. */
+function useArchBtn() {
+  const { patch } = useStore();
+  return (k: string, rows: any[], clear: () => void, archived: boolean) => (
+    <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
+      onClick={() => { rows.forEach((r) => patch(k, r.id, { arch: !archived, edited: new Date().toISOString() })); clear(); }}>
+      {archived ? `📤 Unarchive ${rows.length}` : `🗄️ Archive ${rows.length}`}
+    </button>
+  );
+}
+
 export function Software() {
   const { list, patch, add } = useStore();
-  const r = list('sw');
+  const archBtn = useArchBtn();
+  const r = list('sw').filter((s: any) => !s.arch);
   // budgets linked to a software item (its subscriptions)
   const subs = (s: any) => list('bud').filter((b: any) => String(b.sw) === String(s.id));
   const logins = (s: any) => list('pw').filter((p: any) => String(p.sw) === String(s.id));
@@ -992,12 +1004,16 @@ export function Software() {
   // 🏠 Local: built into the device (clock, calculator…), tagged "local"; 📲 Apps: the rest
   const isLocal = (s: any) => [].concat(s.tags || []).some((t: string) => String(t).toLowerCase() === 'local');
   // biz: '*' all, a business's id, or '' the personal ones (Personal and Both)
-  const swList = (plat?: string, kind?: 'apps' | 'local', biz = '*') => (
+  const swIn = (s: any, plat?: string, kind?: 'apps' | 'local', biz = '*') => (biz === '*' || (biz ? inBiz(s, biz) : s.share !== 'Work')) && (!plat || [].concat(s.plat || []).includes(plat as never)) && (!kind || (kind === 'local') === isLocal(s));
+  const swList = (plat?: string, kind?: 'apps' | 'local', biz = '*', archived = false): ReactNode => (
+    <>
     <Crud
-      key={`${biz}-${plat || 'all'}-${kind || ''}`}
+      key={`${biz}-${plat || 'all'}-${kind || ''}-${archived}`}
       k="sw"
       empty={kind === 'local' ? 'No built-in apps yet — tag software "local" to list it here.' : plat ? `No ${plat.toLowerCase()}s added yet.` : 'No software added yet.'}
-      filter={(s) => (biz === '*' || (biz ? inBiz(s, biz) : s.share !== 'Work')) && (!plat || [].concat(s.plat || []).includes(plat as never)) && (!kind || (kind === 'local') === isLocal(s))}
+      filter={(s) => !!s.arch === archived && swIn(s, plat, kind, biz)}
+      noAdd={archived}
+      bulk={(rows, clear) => archBtn('sw', rows, clear, archived)}
       defaults={{ ...(plat ? { plat: [plat] } : {}), ...(kind === 'local' ? { tags: ['local'] } : {}), ...(biz === '*' ? {} : biz ? { share: 'Work', biz: [biz] } : { share: 'Personal' }) }}
       editable
       fieldTotals={{ name: (rows) => `${rows.length} software` }}
@@ -1024,6 +1040,8 @@ export function Software() {
         cell: (s) => (s.fromVen && list('ven').some((v: any) => String(v.id) === String(s.fromVen)) ? '🏪 Also a vendor' : null),
       }]}
     />
+    {archived ? null : <ArchivedFold n={list('sw').filter((s: any) => s.arch && swIn(s, plat, kind, biz)).length} id="sw">{swList(plat, kind, biz, true)}</ArchivedFold>}
+    </>
   );
   const PLAT_TABS: [string, string][] = [['📱 Mobile app', 'Mobile application'], ['🖥️ Desktop application', 'Desktop application'], ['🌐 Web application', 'Web application']];
   // mobile and desktop split into downloaded apps and the device's own (local) ones
@@ -1119,6 +1137,7 @@ export function Passwords() {
 /** Vendors double as the merchant list for expenses and budgets; spend is matched by name. */
 export function Vendors() {
   const { list, patch, add, del } = useStore();
+  const archBtn = useArchBtn();
   // 💻 a vendor that's also a software is listed in Software too (its own row there, kept in step); unticked, that row goes
   const swVendor = async (v: any) => {
     const same = (x: any) => String(x.name || '').trim().toLowerCase() === String(v.name || '').trim().toLowerCase();
@@ -1140,13 +1159,16 @@ export function Vendors() {
     return { total: rows.reduce((a: number, r: any) => a + (+r.amt || 0), 0), month: rows.filter((r: any) => ym(r.date) === cm()).reduce((a: number, r: any) => a + (+r.amt || 0), 0), n: rows.length };
   };
   // a tab's vendors: '*' all, a business's id, or (none) the personal ones
-  const venList = (biz?: string) => (
+  const venIn = (v: any, biz?: string) => (biz === '*' ? true : biz ? inBiz(v, biz) : v.share !== 'Work');
+  const venList = (biz?: string, archived = false): ReactNode => (
         <>
           <Hint>Vendors show up as suggestions in the Merchant field when adding expenses. New merchants typed on an expense are added here automatically.</Hint>
           <Crud
-            key={biz || 'personal'}
+            key={`${biz || 'personal'}-${archived}`}
             k="ven"
-            filter={biz === '*' ? undefined : biz ? (v) => inBiz(v, biz) : (v) => v.share !== 'Work'}
+            filter={(v) => !!v.arch === archived && venIn(v, biz)}
+            noAdd={archived}
+            bulk={(rows, clear) => archBtn('ven', rows, clear, archived)}
             defaults={biz && biz !== '*' ? { share: 'Work', biz } : { share: 'Personal' }}
             empty="No vendors yet."
             editable
@@ -1158,12 +1180,13 @@ export function Vendors() {
             onOpen={open}
             extra={[{ l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } }]}
           />
-          {ledger ? <Ledger contact={ledger} vendor onClose={() => setLedger(null)} /> : null}
+          {archived ? null : <ArchivedFold n={list('ven').filter((v: any) => v.arch && venIn(v, biz)).length} id="ven">{venList(biz, true)}</ArchivedFold>}
+          {ledger && !archived ? <Ledger contact={ledger} vendor onClose={() => setLedger(null)} /> : null}
         </>
   );
   // businesses with a tab here: open ones you've saved vendors for
-  const venBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && list('ven').some((v: any) => v.share !== 'Personal' && inBiz(v, b.id)));
-  const rows = list('ven').map((v: any) => ({ v, ...spent(v.name) })).sort((a: any, b: any) => b.total - a.total);
+  const venBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && list('ven').some((v: any) => !v.arch && v.share !== 'Personal' && inBiz(v, b.id)));
+  const rows = list('ven').filter((v: any) => !v.arch).map((v: any) => ({ v, ...spent(v.name) })).sort((a: any, b: any) => b.total - a.total);
   return (
     <Tabbed
       label={venBiz.length ? '👤 Personal' : 'Vendors'}

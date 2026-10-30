@@ -737,7 +737,7 @@ export const C: Record<string, Collection> = {
       // one tick per platform you download it on (a row's `stock` stays "downloaded on any", shared with its budgets)
       f('dlm', 'Downloaded on mobile?', '📱', 'checkbox', { yn: ['Downloaded on mobile', 'Not on mobile'], tick: true, showWhen: ['plat', ['Mobile application']], onlyIf: (r) => [].concat(r.plat || []).includes('Mobile application' as never) }),
       f('dld', 'Downloaded on desktop?', '🖥️', 'checkbox', { yn: ['Downloaded on desktop', 'Not on desktop'], tick: true, showWhen: ['plat', ['Desktop application']], onlyIf: (r) => [].concat(r.plat || []).includes('Desktop application' as never) }),
-      f('durl', 'Desktop app link', '💻', 'text', { opt: true, web: true, ph: 'Download page link', showWhen: ['plat', ['Desktop application']] }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. design, AI, productivity', filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
+      f('durl', 'Desktop app link', '💻', 'text', { opt: true, web: true, ph: 'Download page link', showWhen: ['plat', ['Desktop application']] }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. design, AI, productivity', filter: true }), f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   pw: { f: [
       // personal, work (which business), or both: its tab on the Logins page
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
@@ -763,6 +763,7 @@ export const C: Record<string, Collection> = {
       // a vendor that's also a software (e.g. Canva): it shows in Lists › Software too, with its name, logo, website and platforms
       f('isSw', 'Is it a software also?', '💻', 'checkbox'),
       f('plat', 'Platform type', '📱', 'multi', { o: PLATS, opt: true, showWhen: ['isSw', ['on']] }),
+      f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),
       f('notes', 'Notes', '🗒️'),
     ],
     sort: 'name',

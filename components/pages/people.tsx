@@ -725,6 +725,36 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
   );
 }
 
+/** 📤 Share a contact as text: the device's own share sheet (WhatsApp, SMS, DMs…), or a small menu where there isn't one. */
+export const contactText = (c: any) => `Name :- ${String(c.name || '').trim()}\nContact number :- ${c.phone ? `${c.cc && !String(c.phone).startsWith('+') ? `${c.cc} ` : ''}${c.phone}` : '—'}`;
+function ShareContact({ c }: { c: any }) {
+  // the menu's spot on screen (fixed, so a scrolling table can't cut it off); null when closed
+  const [menu, setMenu] = useState<{ top: number; left: number } | null>(null);
+  const [copied, setCopied] = useState(false);
+  const text = contactText(c), q = encodeURIComponent(text);
+  const share = async (e: React.MouseEvent<HTMLButtonElement>) => {
+    const box = e.currentTarget.getBoundingClientRect();
+    if (navigator.share) {
+      try { await navigator.share({ text }); return; } catch (err: any) { if (err?.name === 'AbortError') return; }
+    }
+    setMenu(menu ? null : { top: Math.min(box.bottom + 4, window.innerHeight - 180), left: Math.min(box.left, window.innerWidth - 150) });
+  };
+  const copy = async () => { try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => { setCopied(false); setMenu(null); }, 1200); } catch {} };
+  return (
+    <span className="share-c">
+      <button type="button" className="fclear" aria-expanded={!!menu} onClick={share}>📤 Share</button>
+      {menu ? (
+        <span className="share-menu" style={menu}>
+          <a href={`https://wa.me/?text=${q}`} target="_blank" rel="noreferrer" onClick={() => setMenu(null)}>WhatsApp</a>
+          <a href={`sms:?&body=${q}`} onClick={() => setMenu(null)}>SMS</a>
+          <a href={`mailto:?subject=${encodeURIComponent(String(c.name || 'Contact'))}&body=${q}`} onClick={() => setMenu(null)}>Email</a>
+          <button type="button" onClick={copy}>{copied ? 'Copied ✓' : 'Copy'}</button>
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function Contacts() {
   const { S, list, add, patch } = useStore();
   const [ledger, setLedger] = useState<any>(null);
@@ -931,7 +961,7 @@ export function Contacts() {
             {archived ? null : <BulkContacts rows={rows} onDone={(after) => { after.forEach((c, i) => { venLink(c, i); nickFill(c); }); clear(); }} />}
           </>
         )}
-        extra={[{ l: 'Introduced', ic: '🧑‍🤝‍🧑', cell: (c) => {
+        extra={[{ l: 'Share', ic: '📤', cell: (c) => <ShareContact c={c} /> }, { l: 'Introduced', ic: '🧑‍🤝‍🧑', cell: (c) => {
           // the contacts this one is the "Met reference of"
           const met = list('con').filter((x: any) => String(x.via || '') === String(c.id));
           return met.length ? met.map((x: any) => <button key={x.id} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={(e) => { e.stopPropagation(); setLedger(x); }}>{x.name}</button>) : null;

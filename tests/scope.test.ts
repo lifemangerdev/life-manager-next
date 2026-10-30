@@ -90,3 +90,11 @@ describe('All / Personal / Work tabs', () => {
     expect(t({ biz: '1' })).toEqual([true, false, true]);
   });
 });
+
+describe('sharing a contact', () => {
+  it('uses the agreed format', async () => {
+    const { contactText } = await import('@/components/pages/people');
+    expect(contactText({ name: 'Asha ', cc: '+91', phone: '9876543210' })).toBe('Name :- Asha\nContact number :- +91 9876543210');
+    expect(contactText({ name: 'B' })).toBe('Name :- B\nContact number :- —');
+  });
+});

@@ -215,6 +215,21 @@ export const Empty = ({ children }: { children: ReactNode }) => <div className="
  * A page with an optional horizontal "Analytics" tab next to its main content.
  * Pass `analytics` only when the page has numbers to summarise.
  */
+/** 🗄️ A list's archived rows, in their own section at the bottom, folded until opened (remembered in this browser). */
+export function ArchivedFold({ n, id, children }: { n: number; id: string; children: ReactNode }) {
+  const key = `lifemgr-arch-${id}`;
+  const [open, setOpen] = useState(false);
+  useEffect(() => { try { setOpen(localStorage.getItem(key) === '1'); } catch {} }, [key]);
+  if (!n) return null;
+  const flip = () => { setOpen(!open); try { localStorage.setItem(key, open ? '0' : '1'); } catch {} };
+  return (
+    <div className="done-sec">
+      <button type="button" className="done-h" aria-expanded={open} onClick={flip}><span>{open ? '▾' : '▸'}</span> 🗄️ Archived ({n})</button>
+      {open ? children : null}
+    </div>
+  );
+}
+
 /** Same-page tabs: any `before` tabs (e.g. 🗂️ All — the page opens on the first of them), the main view, any `more` tabs ([label, content]), then 📊 Analytics. */
 export function Tabbed({ label, main, analytics, more: allMore, before: allBefore }: { label: string; main: ReactNode; analytics?: ReactNode; more?: [string, ReactNode][]; before?: [string, ReactNode][] }) {
   // 👤 Personal (the switch) hides a business's tabs (🏢 …), 💼 Work hides the 👤 Personal one
