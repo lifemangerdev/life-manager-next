@@ -854,6 +854,8 @@ export function Budget() {
   };
   // 🔗 Same item as: a personal and a work budget for one thing (e.g. Phone recharge) share these details
   const TWIN_KEYS = ['name', 'photo', 'sw', 'rec', 'days', 'ymon', 'mday', 'nw', 'kind', 'material', 'color', 'season', 'ideal', 'min', 'cur', 'merch'];
+  // the minimum (cheapest) ~ ideal (best product) price, e.g. ₹349 ~ ₹429
+  const priceRange = (r: any) => [+r.min, +r.ideal].filter(Boolean).map(money).filter((v, i, a) => a.indexOf(v) === i).join(' ~ ');
   const twinRoot = (r: any) => String(r.twin && String(r.twin) !== String(r.id) ? r.twin : r.id);
   const twinsOf = (r: any) => list('bud').filter((x: any) => x.id !== r.id && (twinRoot(x) === twinRoot(r) || String(x.id) === twinRoot(r)));
   const twinSync = async (before: any, r: any) => {
@@ -899,10 +901,8 @@ export function Budget() {
         <div className="row"><b>{money(u.s)}</b><span className="mu">{+b.lim ? `of ${money(b.lim)} ${u.label}` : `${u.label} · no amount set`}</span></div>
         {+b.qty > 1 && (+b.cur || +b.ideal) ? <div className="mu" style={{ fontSize: 12 }}>🔢 {b.qty} × {money(+b.cur || +b.ideal)} = {money(b.lim)}</div> : null}
         {b.rec === 'Weekly' && [].concat(b.days || []).length > 1 && +b.lim ? <div className="mu" style={{ fontSize: 12 }}>🛒 {money(amountPerDay(b))} on each of its {[].concat(b.days).length} days</div> : null}
-        {+b.ideal ? <div className="row"><span>🎯 Ideal price</span><b>{money(b.ideal)}</b></div> : null}
-        {+b.min ? <div className="row"><span>🔻 Minimum price</span><b>{money(b.min)}</b></div> : null}
+        {priceRange(b) ? <div className="row"><span>💰 Price range</span><b>{priceRange(b)}</b></div> : null}
         {+b.cur ? <div className="row"><span>🛒 Current price</span><b>{money(b.cur)}</b></div> : null}
-        <Bar pct={u.p} cls={u.cls} />
         <CostBreakdown b={b} />
         {[].concat(b.merch || []).length ? <div>{[].concat(b.merch).map((m: string) => { const logo = venLogo(m); return <span key={m} className="tag withpic">{logo ? <AttImg att={logo} alt="" className="logo" /> : '🏪 '}{m}</span>; })}</div> : null}
         {inBags(b).length ? <div>{inBags(b).map((g: any) => <span key={g.id} className="tag withpic" title="Kept in this bag">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : '👜 '}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>)}</div> : null}
@@ -985,7 +985,10 @@ export function Budget() {
         lim: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0)),
       }}
       tableHide={['important', 'urgent']}
+      // the minimum and ideal prices show as one range (both are still asked in the form)
+      hideCols={['ideal', 'min']}
       extra={[
+        { l: 'Price range', ic: '💰', after: 'qty', cell: (r) => priceRange(r) || null, total: (rows) => priceRange({ min: rows.reduce((a: number, r: any) => a + (+r.min || 0), 0), ideal: rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0) }) },
         // when a weekly / monthly / quarterly / yearly budget falls
         { l: 'When', ic: '📅', after: 'rec', cell: (r) => (r.rec === 'Weekly' && [].concat(r.days || []).length ? [].concat(r.days).map((d: string) => d.slice(0, 3)).join(', ') : budgetWhen(r).replace(/^ \(|\)$/g, '') || null) },
         // Important / Urgent as small badges in the table, like Todo
