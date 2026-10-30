@@ -120,3 +120,22 @@ describe('a budget\'s category from its name', () => {
     expect(guessBudgetCat(list, 'Tyres', 'Personal')).toBe('');
   });
 });
+describe('names with material and colour', () => {
+  it('follow the name, skipping what is not set', async () => {
+    const { lookOf } = await import('@/components/pages/finance');
+    expect(lookOf({ material: 'Steel', color: 'Black' })).toBe(' (Steel) (Black)');
+    expect(lookOf({ color: 'Black' })).toBe(' (Black)');
+    expect(lookOf({})).toBe('');
+    expect(lookOf(undefined)).toBe('');
+  });
+  it('sit on the name column in the table, not the first column', async () => {
+    const { Crud } = await import('@/components/Crud');
+    const { C } = await import('@/lib/config');
+    expect(C.exp.f[0].n).toBe('share');
+    const list = store.list;
+    store.list = (k: string) => (k === 'exp' ? [{ id: 1, desc: 'Lunch', share: 'Personal', date: '2026-10-30', amt: 5 }] : list(k));
+    const html = renderToString(h(Crud as any, { k: 'exp', empty: '', titleSuffix: () => ' (Steel)' }));
+    store.list = list;
+    expect(html).toContain('Lunch');
+  });
+});

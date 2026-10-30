@@ -7,6 +7,7 @@ import { BIZ_CATS_KEY, bizIds, C, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope
 import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
 import { useBizAreas } from '../useBizAreas';
+import { BudgetImport } from '../BudgetImport';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, InfoTip, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
@@ -203,6 +204,8 @@ export function FinOverview() {
 }
 
 /** The budget an expense counts against: the one picked on the expense, or (for older expenses) the one for its category. */
+/** What follows a budget item's name, and its expenses': " (Steel) (Black)". */
+export const lookOf = (b: any) => (b ? [b.material, b.color].filter(Boolean).map((x) => ` (${x})`).join('') : '');
 export const budgetOf = (r: any, buds: any[]) =>
   r.bud !== undefined ? buds.find((b) => String(b.id) === String(r.bud)) : catBudget(r.cat, buds);
 
@@ -382,6 +385,7 @@ export function Expenses() {
     <Crud
       key={biz || 'personal'}
       k="exp"
+      titleSuffix={(r) => lookOf(budgetOf(r, list('bud'))) || null}
       empty={biz === '*' ? 'No expenses yet.' : biz ? `No expenses for ${bizName(biz)} yet.` : 'No expenses yet.'}
       filter={biz === '*' ? undefined : (r) => (biz ? inBiz(r, biz) : !bizIds(r).length)}
       exportable="Expenses"
@@ -927,7 +931,7 @@ export function Budget() {
     return (
       <>
         {pic ? <AttImg att={pic} alt={b.name || b.cat} className="cph fit" /> : <div className="cph">🎯</div>}
-        <h4>{b.name || b.cat}{b.important ? <span className="tag" title="Important">⚠️</span> : null}{b.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</h4>
+        <h4>{b.name || b.cat}{lookOf(b)}{b.important ? <span className="tag" title="Important">⚠️</span> : null}{b.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</h4>
         {b.sw && list('sw').find((x: any) => String(x.id) === String(b.sw)) ? (
           <div style={{ fontSize: 13 }}>💻 {list('sw').find((x: any) => String(x.id) === String(b.sw)).name} subscription</div>
         ) : null}
@@ -996,9 +1000,12 @@ export function Budget() {
     return (
     <>
     {bagBar}
+    {/* ⬆️ import a report into this tab: the main list of a business, or your personal one */}
+    {mode === '' && biz !== '*' ? <div style={{ margin: '0 0 8px' }}><BudgetImport biz={biz || ''} bizName={list('biz').find((b: any) => String(b.id) === biz)?.name || 'Personal'} onDone={addVendors} /></div> : null}
     <Crud
       key={`${mode}-${biz || 'personal'}`}
       k="bud"
+      titleSuffix={(r) => lookOf(r) || null}
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
       filter={(r) => (biz === '*' || (biz ? inBiz(r, biz) : !bizIds(r).length) || (!biz && r.share === 'Both')) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}

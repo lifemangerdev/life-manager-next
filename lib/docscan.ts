@@ -63,7 +63,7 @@ export function findNumber(kind: ScanKind, text: string): string {
 
 const PDFJS_VER = '4.10.38'; // keep in step with package.json
 
-async function pdfjs() {
+export async function pdfjs() {
   const lib = await import('pdfjs-dist/legacy/build/pdf.mjs');
   lib.GlobalWorkerOptions.workerSrc = `https://cdn.jsdelivr.net/npm/pdfjs-dist@${PDFJS_VER}/legacy/build/pdf.worker.min.mjs`;
   return lib;

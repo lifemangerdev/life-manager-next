@@ -2271,7 +2271,7 @@ export function Crud({
                           // the photo sits to the left of the name instead of in its own column
                           <span className="withpic">{r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo tpic" /> : photoF.bare ? null : photoF.avatar ? <Avatar r={r} className="logo-ic tpic" /> : <span className="logo-ic tpic">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>}<Cell f={f} r={r} /></span>
                         ) : <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} />}
-                        {fi === 0 ? titleSuffix?.(r) : null}
+                        {f === titleF ? titleSuffix?.(r) : null}
                         {fi === 0 && editable && editInName ? <button type="button" className="x name-edit" title="Edit" aria-label={`Edit ${nameOf(r) || ''}`} onClick={() => startEdit(r)}>✏️</button> : null}
                       </span>
                     </td>
