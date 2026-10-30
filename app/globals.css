@@ -559,3 +559,20 @@ table.freeze thead th.selcol,table.freeze thead th.tname{z-index:4}
 .qc-fab{position:fixed;right:16px;bottom:68px;z-index:150;width:46px;height:46px;border:0;border-radius:50%;background:var(--sf);color:var(--tx);font-size:20px;cursor:pointer;box-shadow:0 6px 18px rgb(0 0 0/.22)}.qc-fab:hover{background:var(--acs)}
 .qc{display:block}.qc input{width:100%;font-size:16px;padding:12px}.qc-kinds{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0 0}.qc-kinds button{font:inherit;font-size:13px;padding:5px 10px;border-radius:99px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);cursor:pointer}.qc-kinds button.on{background:var(--ac);border-color:var(--ac);color:var(--acx,#fff)}.qc-sum{margin:12px 0 0;font-size:14px}.qc-err{margin:6px 0 0;font-size:13px;color:var(--rd)}
 @media print{.qc-fab{display:none}}
+
+/* 🎯 what needs you today */
+.today h3{margin:0 0 8px}.today ul{list-style:none;margin:0 0 6px;padding:0}.today li{display:flex;align-items:center;gap:8px;border-top:1px solid var(--bd)}.today li:first-child{border-top:0}.today-go{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:9px 0;min-height:48px;background:none;border:0;color:inherit;font:inherit;text-align:left;cursor:pointer}.today-go span:last-child{display:grid;min-width:0}.today-go small{color:var(--mu)}.today li.late small{color:var(--rd)}
+.weekrev summary{cursor:pointer;font-weight:600}.weekrev dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:12px 0 0}.weekrev dt{font-size:13px;color:var(--mu)}.weekrev dd{margin:2px 0 0;font-size:18px;font-weight:600}.weekrev dd small{display:block;font-size:12px;font-weight:400;color:var(--mu)}
+.renew-alert{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-left:4px solid var(--am)}.renew-alert .x{margin-left:auto}.follow{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}.follow .late{color:var(--rd)}
+/* More details on a form: fields keep their place in the form's layout */
+.fm{display:contents}form:not(.fm-open)>.fm{display:none}.fm-tog{flex-basis:100%;grid-column:1/-1;justify-self:start}.fm-b{display:none}form.fm-open .fm-a{display:none}form.fm-open .fm-b{display:inline}
+/* a row of filters instead of tabs inside tabs */
+.pills{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px}.pills button{font:inherit;font-size:13px;padding:5px 12px;min-height:32px;border-radius:99px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);cursor:pointer}.pills button.on{background:var(--ac);border-color:var(--ac);color:var(--acx,#fff)}.pills-sep{width:1px;height:20px;background:var(--bd);margin:0 4px}
+.hd{align-items:center}.hd h2{margin-right:auto}
+/* phones: thumb-sized controls, no zoom on typing, the form's buttons always in reach */
+@media(max-width:720px){
+  .btn{height:44px}.fclear{min-height:40px}.x{min-width:40px;min-height:40px}
+  input,select,textarea{font-size:16px}
+  .modal form .modal-act{position:sticky;bottom:0;background:var(--sf);padding:10px 0;margin-bottom:-10px;z-index:2}
+  .pills button{min-height:40px}.line,.today-go{min-height:52px}
+}

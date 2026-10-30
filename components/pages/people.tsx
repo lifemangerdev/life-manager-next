@@ -8,6 +8,7 @@ import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Sta
 import { AttImg, Avatar, Crud, Hint, isUrl, setFieldValue } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { syncBackLinks } from '@/lib/backlinks';
+import { FOLLOW_EVERY, followDue } from '@/lib/today';
 import { fmtDur, timeWith, TimeSpent, totalMins } from './timer';
 import { activeHabits } from './planner';
 
@@ -960,10 +961,21 @@ export function Contacts() {
               onClick={() => { rows.forEach((c) => patch('con', c.id, { arch: !archived, edited: new Date().toISOString() })); clear(); }}>
               {archived ? `📤 Unarchive ${rows.length}` : `🗄️ Archive ${rows.length}`}
             </button>
+            {archived ? null : (
+              // 📞 keep in touch with everyone ticked, e.g. all your leads
+              <select aria-label="Stay in touch" value="" onChange={(e) => { const v = e.target.value; if (!v) return; rows.forEach((c) => patch('con', c.id, { followEvery: v === '-' ? '' : v, edited: new Date().toISOString() })); clear(); }}>
+                <option value="">📞 Stay in touch…</option>
+                {Object.keys(FOLLOW_EVERY).map((o) => <option key={o}>{o}</option>)}
+                <option value="-">Stop</option>
+              </select>
+            )}
             {archived ? null : <BulkContacts rows={rows} onDone={(after) => { after.forEach((c, i) => { venLink(c, i); nickFill(c); }); clear(); }} />}
           </>
         )}
-        extra={[{ l: 'Share', ic: '📤', cell: (c) => <ShareContact c={c} /> }, { l: 'Introduced', ic: '🧑‍🤝‍🧑', cell: (c) => {
+        extra={[{ l: 'Follow-up', ic: '📞', cell: (c) => {
+          const due = followDue(c, today());
+          return due || c.followEvery ? <span className="follow"><small className={due && due <= today() ? 'late' : 'mu'}>{due ? fmtDate(due) : ''}</small><button type="button" className="fclear" onClick={() => patch('con', c.id, { last: today(), followOn: '', edited: new Date().toISOString() })}>✓ Spoke today</button></span> : null;
+        } }, { l: 'Share', ic: '📤', cell: (c) => <ShareContact c={c} /> }, { l: 'Introduced', ic: '🧑‍🤝‍🧑', cell: (c) => {
           // the contacts this one is the "Met reference of"
           const met = list('con').filter((x: any) => String(x.via || '') === String(c.id));
           return met.length ? met.map((x: any) => <button key={x.id} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={(e) => { e.stopPropagation(); setLedger(x); }}>{x.name}</button>) : null;

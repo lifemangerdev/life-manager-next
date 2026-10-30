@@ -95,6 +95,11 @@ export const sideDefaults = (side: Side): Record<string, string> => (side === 'w
 const FIN_CAT_SEL: Partial<Field> = { opts: (l) => catOptions(l(FIN_CATS_KEY)), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v), split: 'Sub-category' };
 /** Finance categories for business (Settings › Business): work expenses and budgets, stored like the personal finance ones. */
 export const BIZ_CATS_KEY = 'bcat';
+/** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
+export const ASK_FIRST: Record<string, string[]> = {
+  con: ['phone', 'photo', 'close', 'biz'], bud: ['merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con'], sw: ['plat', 'vendor', 'photo'],
+  ven: ['web', 'phone', 'logo'], pw: ['pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo'], cdoc: ['att', 'expd'],
+};
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
 
 /** Relationship categories and their terms, editable in Settings › Relationships. */
@@ -447,9 +452,10 @@ export const C: Record<string, Collection> = {
       { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
       f('isHab', 'Make it a habit also?', '🎯', 'checkbox', { last: true }),
       f('name', 'Name', '🎯'),
+      // only for an item tracked separately on each side (one used on both is simply Related to Both):
       // the same item bought for personal use and for a business (e.g. Phone recharge): name, photo, prices, goods / service,
       // material, colour and repeat stay the same in both; each keeps its own Related to, business, category, qty and stock
-      f('twin', 'Same item as', '🔗', 'ref', { ref: 'bud', rl: (r) => `${r.name || 'Untitled'} (${r.share === 'Work' || r.share === 'Both' ? r.share : 'Personal'})`, none: '— (not linked)', opt: true, noCol: true, search: true }),
+      f('twin', 'Same item as', '🔗', 'ref', { ref: 'bud', rl: (r) => `${r.name || 'Untitled'} (${r.share === 'Work' || r.share === 'Both' ? r.share : 'Personal'})`, none: '— (not linked)', opt: true, noCol: true, search: true, showWhen: ['share', ['Personal', 'Work']] }),
       f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not a software subscription' }),
       // also a habit (e.g. Beard trimming, ₹50 each time): the two share their repeat, days, life area and photo; Qty = times per period
       f('hab', 'Habit', '🎯', 'ref', { ref: 'hab', rl: (r) => r.name, none: '—', hide: true }),
@@ -615,7 +621,7 @@ export const C: Record<string, Collection> = {
       f('bday', 'Birthday', '🎂', 'date', { sec: '📅 Dates & meetings', blank: true }),
       f('anniv', 'Marriage anniversary', '💍', 'date', { blank: true }),
       f('met', 'First met in person', '👋', 'date', { blank: true, opt: true }), f('known', 'Known since', '📆', 'text', { derive: knownSince, opt: true }), f('metAt', 'Met first at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), f('via', 'Met reference of', '🧑‍🤝‍🧑', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, addNew: 'contact' }),
-      f('last', 'Last contacted', '🕒', 'date', { blank: true }),
+      f('last', 'Last spoke', '🕒', 'date', { blank: true }), f('followEvery', 'Stay in touch', '📞', 'select', { o: ['Every week', 'Every 2 weeks', 'Every month', 'Every 3 months', 'Every 6 months', 'Every year'], none: '—', opt: true, filter: true, noCol: true }), f('followOn', 'Follow up on', '📌', 'date', { blank: true, opt: true }),
       f('died', 'Death anniversary', '🕊️', 'date', { blank: true }),
       f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),
       f('edu', 'School / college', '🏫', 'links', { sec: 'Other info', last: 3, opt: true, noCol: true, ph: 'Search your institutes, or type a new one', links: [['edu', 'name', '🏫 Institute', 'photo']], linkNew: 'edu' }),
@@ -791,7 +797,7 @@ export const C: Record<string, Collection> = {
 // Not Met people (Relationships › Not Met) take the same details as contacts — except relation and the meeting dates —
 // plus the roles they're known as and what they're known for
 C.nm = {
-  f: C.con.f.filter((x) => !['edu', 'side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'spouse', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
+  f: C.con.f.filter((x) => !['followEvery', 'followOn', 'edu', 'side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'spouse', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'
       ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true }),
           f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title']], ph: 'Search your books, movies, songs… or type a title' })]

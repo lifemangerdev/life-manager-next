@@ -6,6 +6,7 @@ import { fmtDur, Running, totalMins } from './timer';
 import { useBody } from './health';
 import { Weather } from '../Weather';
 import { useFullSrc, usePhotos, useStore } from '@/lib/store';
+import { NeedsToday, WeeklyReview } from './today';
 import { cm, daysUntilAnnual, ld, money, sumOf, today, todayName, weekStartOf, ym, fmtDate, fmtTime } from '@/lib/util';
 import { activeHabits, hDone, dayItems, occursOn, openJournalEntry } from './planner';
 
@@ -189,6 +190,8 @@ export function Home() {
 
   return (
     <>
+    <NeedsToday />
+    <WeeklyReview />
     {lifeDay >= 0 ? (
       <>
       {lifeFold.passed ? (

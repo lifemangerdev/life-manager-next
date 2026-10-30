@@ -1015,6 +1015,23 @@ export function Education() {
 }
 export const Ideas = () => <StatusList k="idea" label="Ideas" statuses={['New', 'Exploring', 'In progress', 'Done']} empty="No ideas yet — jot one down." />;
 
+const PLAT_PILLS: [string, string][] = [['', 'All'], ['Mobile application', '📱 Mobile'], ['Desktop application', '🖥️ Desktop'], ['Web application', '🌐 Web']];
+const KIND_PILLS: ['' | 'apps' | 'local', string][] = [['', 'All'], ['apps', '📲 Apps'], ['local', '🏠 Local']];
+function SoftwareFilters({ render }: { render: (plat?: string, kind?: 'apps' | 'local') => ReactNode }) {
+  const [plat, setPlat] = useState('');
+  const [kind, setKind] = useState<'' | 'apps' | 'local'>('');
+  const k = plat === 'Web application' ? '' : kind;
+  return (
+    <>
+      <div className="pills" role="group" aria-label="Filter software">
+        {PLAT_PILLS.map(([v, l]) => <button key={l} type="button" aria-pressed={plat === v} className={plat === v ? 'on' : ''} onClick={() => setPlat(v)}>{l}</button>)}
+        {plat === 'Web application' ? null : <><span className="pills-sep" aria-hidden="true" />{KIND_PILLS.slice(1).map(([v, l]) => <button key={l} type="button" aria-pressed={k === v} className={k === v ? 'on' : ''} onClick={() => setKind(k === v ? '' : v)}>{l}</button>)}</>}
+      </div>
+      {render(plat || undefined, k || undefined)}
+    </>
+  );
+}
+
 /** The selection bar's 🗄️ Archive / 📤 Unarchive button. */
 function useArchBtn() {
   const { patch } = useStore();
@@ -1092,14 +1109,10 @@ export function Software() {
     {archived ? null : <ArchivedFold n={list('sw').filter((s: any) => s.arch && swIn(s, plat, kind, biz)).length} id="sw">{swList(plat, kind, biz, true)}</ArchivedFold>}
     </>
   );
-  const PLAT_TABS: [string, string][] = [['📱 Mobile app', 'Mobile application'], ['🖥️ Desktop application', 'Desktop application'], ['🌐 Web application', 'Web application']];
-  // mobile and desktop split into downloaded apps and the device's own (local) ones
-  const platTabs = (biz: string) => PLAT_TABS.map(([l, p]) => [l, p === 'Web application' ? swList(p, undefined, biz) : (
-    <Tabbed key={`${biz}-${p}`} label="🗂️ All" main={swList(p, undefined, biz)} more={[['📲 Apps', swList(p, 'apps', biz)], ['🏠 Local', swList(p, 'local', biz)]]} />
-  )] as [string, ReactNode]);
   // businesses with a tab: open ones you've saved software for
   const swBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && r.some((s: any) => s.share !== 'Personal' && inBiz(s, b.id)));
-  const scoped = (biz: string) => <Tabbed key={biz || 'personal'} label="🗂️ All" main={swList(undefined, undefined, biz)} more={platTabs(biz)} />;
+  // one row of filters instead of tabs inside tabs: which platform, and downloaded apps or the device's own (local) ones
+  const scoped = (biz: string) => <SoftwareFilters key={biz || 'personal'} render={(plat, kind) => swList(plat, kind, biz)} />;
   const hint = <Hint>Tick every platform the software is available on. To track what it costs, link it from a budget (Finance › Budget › Software) — downloaded on any platform shows as In stock on the budget.</Hint>;
   return (
     <Tabbed
@@ -1112,8 +1125,8 @@ export function Software() {
           {PLATS.map((p) => <Stat key={p} l={p} v={r.filter((x: any) => [].concat(x.plat || []).includes(p as never)).length} />)}
         </Stats>
       }
-      main={<>{hint}{swBiz.length ? scoped('') : swList()}</>}
-      more={swBiz.length ? swBiz.map((x: any) => [`🏢 ${x.name}`, scoped(String(x.id))] as [string, ReactNode]) : platTabs('*')}
+      main={<>{hint}{scoped(swBiz.length ? '' : '*')}</>}
+      more={swBiz.map((x: any) => [`🏢 ${x.name}`, scoped(String(x.id))] as [string, ReactNode])}
     />
   );
 }

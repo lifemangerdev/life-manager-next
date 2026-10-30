@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
-import { C, COUNTRY_CODES, delegName, Field, inScope, workDefaults } from '@/lib/config';
+import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, workDefaults } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays } from '@/lib/util';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -2099,12 +2099,18 @@ export function Crud({
   };
 
   // a field with `sec` starts a section of the form (e.g. 🌐 Social media), headed above it
-  const withSec = (f: Field, el: ReactNode) => (f.sec && el ? <Fragment key={'sec-' + f.n}><div className="fsec">{f.sec}</div>{el}</Fragment> : el);
+  // a new row's optional questions wait under "More details" (not ones another answer brings up, or those asked first)
+  const isMore = (f: Field) => !!(f.opt || f.n === 'notes') && !f.showWhen && !f.hideWhen && !f.hide && !f.derive && f.t !== 'checklist' && !ASK_FIRST[k]?.includes(f.n);
+  const moreCount = c.f.filter(isMore).length;
+  const withSec = (f: Field, el: ReactNode) => {
+    const body = f.sec && el ? <Fragment key={'sec-' + f.n}><div className="fsec">{f.sec}</div>{el}</Fragment> : el;
+    return el && isMore(f) ? <div key={'more-' + f.n} className="fm">{body}</div> : body;
+  };
   const form = (ed: any) => {
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
     const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2 } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
     return (
-      <form key={ed ? 'edit' + ed.id : 'new' + formN} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
+      <form key={ed ? 'edit' + ed.id : 'new' + formN} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
         {c.f.map((f) => withSec(f, (() => {
           // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange
           // worked out from other fields, never typed in
@@ -2131,6 +2137,7 @@ export function Crud({
             : <label key={f.n} data-f={f.n} className={f.t === 'phone' ? 'fphone' : f.wide || f.para ? 'fnotes fwide' : f.n === 'notes' || f.maps ? 'fnotes' : f.t === 'file' ? 'ffile' : f.full ? 'ffull' : undefined}>{body}</label>
           );
         })()))}
+        {moreCount >= 3 && !ed ? <button type="button" className="fclear fm-tog" onClick={(e) => e.currentTarget.form?.classList.toggle('fm-open')}><span className="fm-a">＋ More details ({moreCount})</span><span className="fm-b">− Fewer details</span></button> : null}
         <div className="modal-act" style={{ flexBasis: '100%' }}>
           {ed ? <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff', marginRight: 'auto' }} onClick={() => setPendingDel(ed)}>Delete</button> : null}
           <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={requestClose}>{t('Cancel')}</button>

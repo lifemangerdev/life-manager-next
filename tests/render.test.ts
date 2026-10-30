@@ -36,3 +36,24 @@ describe('Quick capture', () => {
     expect(renderToString(h(QuickCapture, { go() {} }))).toContain('Quick capture');
   });
 });
+describe('new screens', () => {
+  it('Overview with today list and review, and Software with its filters, draw', async () => {
+    const { Home } = await import('@/components/pages/home');
+    const html = renderToString(h(Home));
+    expect(html).toContain('Needs you today');
+    expect(html).toContain('Weekly review');
+    const { Software } = await import('@/components/pages/lists');
+    const sw = renderToString(h(Software));
+    expect(sw).toContain('Mobile');
+    expect(sw).toContain('Local');
+  });
+  it('questions asked first are real fields, and search finds vendors and documents', async () => {
+    const { ASK_FIRST, C } = await import('@/lib/config');
+    for (const [k, names] of Object.entries(ASK_FIRST)) for (const n of names) expect(C[k].f.some((f) => f.n === n), `${k}.${n}`).toBe(true);
+    const { searchData } = await import('@/lib/search');
+    const list = (k: string): any[] => (k === 'ven' ? [{ id: 1, name: 'Airtel' }] : k === 'adh' ? [{ id: 2, no: '123412341234' }] : []);
+    expect(searchData(list, ['airtel'])[0].k).toBe('ven');
+    expect(searchData(list, ['aadhaar'])[0].k).toBe('adh');
+    expect(searchData(list, ['1234'])).toEqual([]);
+  });
+});

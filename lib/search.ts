@@ -14,15 +14,19 @@ const SOURCES: [string, string, string][] = [
   ['exp', 'fin', 'exp'], ['inc', 'fin', 'inc'], ['bank', 'fin', 'banks'], ['bud', 'fin', 'budget'], ['sav', 'fin', 'sav'], ['debt', 'fin', 'debt'], ['inv', 'fin', 'invest'],
   ['wk', 'work', 'wk'], ['frl', 'work', 'frl'], ['biz', 'work', 'biz'],
   ['wp', 'health', 'workout'], ['muscle', 'health', 'workout'], ['meal', 'diet', 'x'], ['cdoc', 'docs', 'x'],
-  ['fb', 'feedback', 'fb'], ['bug', 'feedback', 'bug'],
+  ['adh', 'docs', 'x'], ['pan', 'docs', 'x'], ['vid', 'docs', 'x'], ['bcert', 'docs', 'x'], ['dlc', 'docs', 'x'], ['psp', 'docs', 'x'], ['msh', 'docs', 'x'],
+  ['ven', 'lists', 'ven'], ['qt', 'lists', 'qt'], ['fb', 'feedback', 'fb'], ['bug', 'feedback', 'bug'],
 ];
 
 export type DataHit = { k: string; id: any; tab: string; sub: string; icon: string; name: string; where: string; detail: string };
 
+const DOC_NAMES: Record<string, string> = { adh: 'Aadhaar Card', pan: 'PAN Card', vid: 'Voter ID', bcert: 'Birth Certificate', dlc: 'Driving Licence', psp: 'Passport', msh: 'Marksheet' };
 const plain = (html: string) => String(html || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 /** A row's name: the collection's naming field (Journal: its date, Notes: its title). */
 const nameOf = (k: string, r: any) => {
   if (k === 'jr') return `Journal · ${r.date || ''}`;
+  // documents named by their type (their numbers stay out of search)
+  if (DOC_NAMES[k]) return DOC_NAMES[k];
   if (k === 'note') return r.title || plain(r.html).slice(0, 60) || 'Untitled note';
   const c = C[k];
   const f = c && ((c.name && c.f.find((x) => x.n === c.name)) || c.f.find((x) => (!x.t || x.t === 'text' || x.t === 'combo') && !x.mask && x.n !== 'notes'));

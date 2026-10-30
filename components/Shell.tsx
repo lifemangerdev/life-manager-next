@@ -24,6 +24,7 @@ import { Calendar, Habits, Journal, JournalDailyScheduler, NowNext, Productivity
 import { AppUsage, TimeTracker } from './pages/timer';
 import { useUsageTracker } from '@/lib/usage';
 import { Banner, Home, NavCtx } from './pages/home';
+import { RenewalAlert } from './pages/today';
 
 
 // Pages that load when first opened, to keep the start fast (Overview, Planner, Finance, Timer and Health depend on each other and load up front).
@@ -432,11 +433,14 @@ function AppShell() {
         {saveError ? <p role="status" className="card" style={{ color: 'var(--rd)', padding: '8px 12px' }}>⚠️ {saveError}</p> : null}
         <NowNext onOpen={() => go('sched', S.prof?.useIdeal ? 'ideal' : 'week')} />
         <Clock />
+        <RenewalAlert />
         <PageCover key={'cover-' + pageKey} page={pageKey} />
         {item.k === 'home' ? <Banner /> : null}
         <div className="hd">
           <h2>{item.i} {t(item.t)}{item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}</h2>
           <button type="button" className="fclear" title="Print this page as it's set up now: its tab, view, filters and sort" onClick={() => { if (pageBody.current) printView(pageBody.current, `${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`); }}>🖨️ Print</button>
+          {/* the sidebar's search, one tap away on a phone too */}
+          <button type="button" className="fclear hd-search" title="Search everything (Ctrl/⌘ K)" onClick={() => { setDrawer(true); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })), 0); }}>🔎 Search</button>
         </div>
         <div style={{ height: 14 }} />
         {item.subs.length > 1 ? (
