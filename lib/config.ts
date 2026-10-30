@@ -720,7 +720,11 @@ export const C: Record<string, Collection> = {
     f: [
       f('name', 'Vendor / Brand', '🏪'), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), f('vcat', 'Category', '🏷️', 'select', FIN_CAT_SEL),
       f('web', 'Website', '🔗', 'url', { opt: true }), f('phone', 'Contact', '📞', 'text', { opt: true }),
-      f('addr', 'Address', '📍', 'text', { opt: true, ph: 'Search an address or place', maps: true }), f('notes', 'Notes', '🗒️'),
+      f('addr', 'Address', '📍', 'text', { opt: true, ph: 'Search an address or place', maps: true }),
+      // a vendor that's also a software (or makes some, e.g. Adobe): picked from Lists › Software, or added there; each one's Vendor becomes this
+      f('isSw', 'Is it a software also?', '💻', 'checkbox'),
+      f('sws', 'Software', '💻', 'links', { opt: true, links: [['sw', 'name', '💻 Software', 'photo']], linkNew: 'sw', ph: 'Search your software, or type a new one', showWhen: ['isSw', ['on']] }),
+      f('notes', 'Notes', '🗒️'),
     ],
     sort: 'name',
     asc: true,

@@ -1068,7 +1068,12 @@ export function Passwords() {
 
 /** Vendors double as the merchant list for expenses and budgets; spend is matched by name. */
 export function Vendors() {
-  const { list } = useStore();
+  const { list, patch } = useStore();
+  // 💻 the software a vendor makes (or is) list it as their vendor
+  const swVendor = (v: any) => [].concat(v.isSw ? v.sws || [] : []).forEach((key: string) => {
+    const sw = list('sw').find((x: any) => `sw:${x.id}` === key);
+    if (sw && sw.vendor !== v.name) patch('sw', sw.id, { vendor: v.name });
+  });
   const [ledger, setLedger] = useState<any>(null);
   const open = (v: any) => setLedger({ id: v.id, name: v.name, photo: v.logo });
   const spent = (name: string) => {
@@ -1102,6 +1107,8 @@ export function Vendors() {
             empty="No vendors yet."
             editable
             confirmDelete="vendor"
+            onAdded={swVendor}
+            onEdited={(_, v) => swVendor(v)}
             onOpen={open}
             extra={[{ l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } }]}
           />
