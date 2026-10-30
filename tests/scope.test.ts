@@ -50,3 +50,12 @@ describe('two-way links', () => {
     expect(data.adh[0].buds).toEqual([]);
   });
 });
+
+describe('the ideal schedule form', () => {
+  it('asks For business only for Work, after the life area', () => {
+    const names = C.schi.f.map((x) => x.n);
+    expect(names.indexOf('biz')).toBeGreaterThan(names.indexOf('cat'));
+    expect(C.schi.f.find((x) => x.n === 'biz')!.showWhen).toEqual(['cat', ['Work']]);
+    expect(C.schi.f.find((x) => x.n === 'cat')!.hideWhen).toBeUndefined();
+  });
+});

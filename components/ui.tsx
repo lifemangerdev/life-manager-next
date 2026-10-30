@@ -219,7 +219,7 @@ export const Empty = ({ children }: { children: ReactNode }) => <div className="
 export function Tabbed({ label, main, analytics, more: allMore, before: allBefore }: { label: string; main: ReactNode; analytics?: ReactNode; more?: [string, ReactNode][]; before?: [string, ReactNode][] }) {
   // 👤 Personal (the switch) hides a business's tabs (🏢 …), 💼 Work hides the 👤 Personal one
   const scope = useScope();
-  const keep = ([l]: [string, ReactNode]) => !(scope === 'life' && l.startsWith('🏢'));
+  const keep = ([l]: [string, ReactNode]) => !(scope === 'life' && (l.startsWith('🏢') || l === '💼 Work'));
   const more = allMore?.filter(keep), before = allBefore?.filter(keep);
   const noMain = scope === 'work' && label === '👤 Personal' && !!(before?.length || more?.length);
   const [picked, setTab] = useState(() => allBefore?.[0]?.[0] ?? 'd');

@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { bizIds, C, delegName, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
+import { bizIds, C, delegName, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
@@ -42,13 +42,32 @@ function printTodo(list: (k: string) => any[]) {
   ], true);
 }
 
+/** Todo in tabs: 🗂️ All, 👤 Personal, 💼 Work (the Work category). */
 export function Todo() {
+  return <Tabbed label="👤 Personal" before={[['🗂️ All', <TodoTab key="all" which="*" />]]} main={<TodoTab key="life" which="life" />} more={[['💼 Work', <TodoTab key="work" which="work" />]]} />;
+}
+
+function TodoTab({ which }: { which: '*' | 'life' | 'work' }) {
   const { S, list, add, setKey, patch } = useStore();
+  // a sub-task goes with its main task, whatever its own category
+  const inTab = (r: any) => {
+    if (which === '*') return true;
+    const rows = list('todo'), seen = new Set<string>();
+    let top = r;
+    for (;;) {
+      seen.add(String(top.id));
+      const up = top.parent && rows.find((x: any) => String(x.id) === String(top.parent));
+      if (!up || seen.has(String(up.id))) break;
+      top = up;
+    }
+    return rowScope(C.todo, top) === which;
+  };
+  const tabDefaults = which === 'work' ? { cat: 'Work' } : {};
   // completed tasks sit in their own section at the bottom, folded away until opened (remembered in this browser)
   const [showDone, setShowDoneState] = useState(false);
   useEffect(() => { try { setShowDoneState(localStorage.getItem('lifemgr-todo-done') === '1'); } catch {} }, []);
   const setShowDone = (v: boolean) => { setShowDoneState(v); try { localStorage.setItem('lifemgr-todo-done', v ? '1' : '0'); } catch {} };
-  const doneN = list('todo').filter((r: any) => r.status === 'Completed').length;
+  const doneN = list('todo').filter((r: any) => inTab(r) && r.status === 'Completed').length;
   // 📋 the task list, or 🧩 a grid of categories (remembered in this browser); the grid uses the list's add / edit forms
   const [tview, setTviewState] = useState<'list' | 'cat' | 'mx'>('list');
   useEffect(() => { try { const v = localStorage.getItem('lifemgr-todo-view'); if (v === 'cat' || v === 'mx') setTviewState(v); } catch {} }, []);
@@ -111,15 +130,15 @@ export function Todo() {
         tableHide={['tod', 'important', 'urgent']}
         lineDone={{ get: (r) => r.status === 'Completed' }}
         card={todoCard}
-        defaults={{ due: t0 }}
-        filter={(r) => r.status !== 'Completed' && !!r.due && r.due <= t0}
+        defaults={{ ...tabDefaults, due: t0 }}
+        filter={(r) => inTab(r) && r.status !== 'Completed' && !!r.due && r.due <= t0}
       />
     </div>
   );
   return (
     <Tabbed
-      label="Todo"
-      analytics={<TodoAnalytics />}
+      label="📋 Tasks"
+      analytics={<TodoAnalytics only={inTab} />}
       more={[['📅 Today', todayTab]]}
       main={
         <>
@@ -129,8 +148,8 @@ export function Todo() {
             <button type="button" className={tview === 'cat' ? 'on' : ''} aria-pressed={tview === 'cat'} onClick={() => setTview('cat')}>🧩 By category</button>
             <button type="button" className={tview === 'mx' ? 'on' : ''} aria-pressed={tview === 'mx'} onClick={() => setTview('mx')} title="Eisenhower matrix: important × urgent">⊞ Matrix</button>
           </div>
-          {tview === 'cat' ? <TodoByCategory onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
-          {tview === 'mx' ? <TodoMatrix onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
+          {tview === 'cat' ? <TodoByCategory only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
+          {tview === 'mx' ? <TodoMatrix only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
           {/* open tasks (in the grid view: only their pop-ups); completed ones move to their own section underneath */}
           <div className={'todo-tbl' + (tview !== 'list' ? ' only-modals' : '')}>
           <Crud
@@ -164,7 +183,8 @@ export function Todo() {
                 </span>
               ) },
             ]}
-            filter={(r) => r.status !== 'Completed'}
+            filter={(r) => inTab(r) && r.status !== 'Completed'}
+            defaults={tabDefaults}
             controller={(api) => (todoApi.current = api)}
           />
           </div>
@@ -205,7 +225,7 @@ export function Todo() {
               ) },
             ]}
             noAdd
-            filter={(r) => r.status === 'Completed'}
+            filter={(r) => inTab(r) && r.status === 'Completed'}
               />
             ) : null}
           </div>
@@ -252,10 +272,10 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid' }: { groups: Task
 }
 
 /** Todo › By category: a card per category that has open tasks. */
-function TodoByCategory({ onAdd, onEdit }: { onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
+function TodoByCategory({ only, onAdd, onEdit }: { only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list } = useStore();
   const cats = list(PROD_CATS_KEY), names = prodCatNames(cats);
-  const open = list('todo').filter((r: any) => r.status !== 'Completed');
+  const open = list('todo').filter((r: any) => only(r) && r.status !== 'Completed');
   const groups: TaskGroup[] = [
     ...names.map((c) => ({ key: c, title: prodLabel(cats, c), rows: open.filter((r: any) => r.cat === c), defaults: { cat: c }, ...(c === 'Work' ? { subOf: (r: any) => workName(list, r.work) } : {}) })),
     { key: '', title: '❔ No category', rows: open.filter((r: any) => !r.cat || !names.includes(r.cat)), defaults: {} },
@@ -270,9 +290,9 @@ function TodoByCategory({ onAdd, onEdit }: { onAdd: (d: Record<string, string>) 
 }
 
 /** Todo › Matrix: open tasks by their Important / Urgent tags (the Eisenhower matrix). */
-function TodoMatrix({ onAdd, onEdit }: { onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
+function TodoMatrix({ only, onAdd, onEdit }: { only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list } = useStore();
-  const open = list('todo').filter((r: any) => r.status !== 'Completed');
+  const open = list('todo').filter((r: any) => only(r) && r.status !== 'Completed');
   const q = (imp: boolean, urg: boolean) => open.filter((r: any) => !!r.important === imp && !!r.urgent === urg);
   const yes = 'on'; // what a ticked box submits
   const groups: TaskGroup[] = [
@@ -290,11 +310,11 @@ function TodoMatrix({ onAdd, onEdit }: { onAdd: (d: Record<string, string>) => v
 }
 
 /** Todo › Analytics: where tasks stand, what's overdue, the urgent / important split, and tasks finished each week. */
-function TodoAnalytics() {
+function TodoAnalytics({ only }: { only: (r: any) => boolean }) {
   const { list } = useStore();
   const [mode, setMode] = useChartMode('todo');
   const [period, setPeriod] = useState<'today' | 'yesterday' | 'month' | 'quarter' | 'year' | 'lastYear'>('today');
-  const tasks = list('todo');
+  const tasks = list('todo').filter(only);
   if (!tasks.length) return <Empty>Add some tasks to see analytics.</Empty>;
   const t = today();
   const todayDate = new Date(t + 'T12:00');
@@ -1528,7 +1548,7 @@ function IdealToggle() {
 export function ScheduleIdeal() {
   const { list, patch } = useStore();
   const sameSteps = useSameSteps('schi');
-  // a business's activity is Work: its life area isn't asked, so it's set here (charts and the Life / Work switch use it)
+  // a business's activity is Work (charts and the Personal / Work switch use it)
   const workIfBiz = (r: any) => { if (bizIds(r).length && r.cat !== 'Work') patch('schi', r.id, { cat: 'Work' }); };
   const ideal = useIdealLink();
   const dv = useScheduleDays('schi');
@@ -1574,7 +1594,8 @@ export function ScheduleIdeal() {
           duplicable
           photoInTitle
           filter={(r) => mine(r) && (!dv.filter || dv.filter(r))}
-          defaults={{ ...dv.defaults, ...(biz !== '*' ? { biz } : {}) }}
+          // a business's tab starts as Work, which is what asks For business
+          defaults={{ ...dv.defaults, ...(biz && biz !== '*' ? { biz, cat: 'Work' } : {}) }}
           editable
           confirmDelete="activity"
           extra={DURATION_COL}
