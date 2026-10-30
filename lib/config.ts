@@ -611,6 +611,10 @@ export const C: Record<string, Collection> = {
       f('name', 'Name', '👤'), f('side', 'Personal or professional?', '🧭', 'select', { o: ['Personal', 'Professional', 'Both'], filter: true }),
       // one of your businesses (its id: the contact shows in that business's tab) or one of your jobs ("wk:<id>")
       { ...BIZ_F, l: 'Which work', many: true, ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
+      // "Add in budget?": someone you pay for work (e.g. staff on a salary) gets one budget item, linked to them, instead of being entered twice
+      f('inBud', 'Add in budget?', '💰', 'checkbox', { noShow: true, showWhen: ['side', ['Professional', 'Both']] }),
+      f('budCost', 'Pay', '💵', 'number', { m: true, opt: true, noCol: true, noShow: true, ph: 'e.g. 20000', showWhen: ['inBud', ['on']] }),
+      f('budRec', 'Paid', '🔁', 'select', { o: RECUR, noCol: true, noShow: true, showWhen: ['inBud', ['on']] }),
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true, crop: 1 }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),

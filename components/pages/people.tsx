@@ -2,7 +2,7 @@
 import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
-import { bizIds, C, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
+import { BIZ_CATS_KEY, bizIds, C, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { AttImg, Avatar, Crud, Hint, isUrl, setFieldValue } from '../Crud';
@@ -87,6 +87,16 @@ function Delegated({ contact, vendor }: { contact: any; vendor?: boolean }) {
  * Money in and out with a contact, or (`vendor`) every expense whose Merchant is this vendor, with a running balance.
  * `contact` is the contact, or a vendor as { id, name, photo }.
  */
+/** What a contact's pay means for its budget item. */
+const payPatch = (c: any, b: any) => { const cost = +c.budCost || 0; return { name: c.name, rec: c.budRec || b.rec || 'Monthly', biz: bizIds(c).filter((x) => !x.startsWith('wk:')), edited: new Date().toISOString(), ...(cost ? { ideal: cost, lim: cost * (+b.qty || 1) } : {}) }; };
+/** A work budget item already there under this contact's name, not yet linked: linked rather than entered twice. */
+export const findPayBudget = (buds: any[], c: any) => buds.find((b: any) => !b.conId && !b.arch && b.share !== 'Personal' && String(b.name || '').trim().toLowerCase() === String(c.name || '').trim().toLowerCase());
+/** The budget item a contact's "Add in budget?" creates: what the business pays them. */
+export const budgetFromContact = (c: any, id: number, cats: any[]) => ({
+  id, share: 'Work', qty: '1', kind: 'Service', nw: 'Need', ctype: 'Fixed cost', cdir: 'Indirect cost', conId: c.id, madeByCon: true, created: new Date().toISOString(),
+  cat: cats.find((x: any) => /salar|wage/i.test(x.name))?.name || '', ...payPatch(c, {}),
+});
+
 export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: () => void; vendor?: boolean }) {
   const { list } = useStore();
   useEffect(() => {
@@ -758,7 +768,7 @@ function ShareContact({ c }: { c: any }) {
 }
 
 export function Contacts() {
-  const { S, list, add, patch } = useStore();
+  const { S, list, add, patch, del } = useStore();
   const [ledger, setLedger] = useState<any>(null);
   const [showArch, setShowArchState] = useState(false);
   useEffect(() => { try { setShowArchState(localStorage.getItem('lifemgr-con-arch') === '1'); } catch {} }, []);
@@ -775,6 +785,20 @@ export function Contacts() {
     if (g) patch('con', c.id, { ...(c.bcountry ? {} : { bcountry: g.country }), ...(c.bstate ? {} : { bstate: g.state }), ...(c.bcity ? {} : { bcity: g.city }) });
   };
   // the nickname filled in for you (first name, plus Sir / Ma'am): kept up to date, while one you typed is left alone
+  // 💰 "Add in budget?": ticked, the contact has one budget item (kept up to date, and picking up one already there under their name); unticked, one it made goes, unless expenses use it
+  const budOfCon = (c: any) => list('bud').find((b: any) => String(b.conId || '') === String(c.id));
+  const toBudget = (c: any) => {
+    const have = budOfCon(c);
+    if (!c.inBud) {
+      if (!have) return;
+      if (have.madeByCon && !list('exp').some((e: any) => String(e.bud) === String(have.id))) del('bud', have.id);
+      else patch('bud', have.id, { conId: '' });
+      return;
+    }
+    const match = have || findPayBudget(list('bud'), c);
+    if (match) { patch('bud', match.id, { ...payPatch(c, match), conId: c.id }); return; }
+    add('bud', budgetFromContact(c, Date.now() + 9, list(BIZ_CATS_KEY)));
+  };
   const nickFill = (c: any) => {
     const first = firstWord(c.name);
     if (!first) return;
@@ -933,12 +957,13 @@ export function Contacts() {
         titleSuffix={(c) => (titleOf(c, S.me?.dob) ? ` ${titleOf(c, S.me?.dob)}` : null)}
         ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
         // a new contact starts as Not so close, speaking Hindi and English (still editable); in a business's tab it's that business's
-        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }) }}
+        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }) }}
         editable
         confirmDelete="contact"
-        onAdded={(c) => { famSync(null, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c); syncBackLinks(list, patch, 'con', 'edu', 'people', null, c); }}
-        onEdited={(b, c) => { famSync(b, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c, b); syncBackLinks(list, patch, 'con', 'edu', 'people', b, c); }}
-        onDeleted={(c) => syncBackLinks(list, patch, 'con', 'edu', 'people', c, null)}
+        prepEdit={(c) => { const b = budOfCon(c); return { ...c, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '', budRec: b?.rec || 'Monthly' }; }}
+        onAdded={(c) => { toBudget(c); famSync(null, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c); syncBackLinks(list, patch, 'con', 'edu', 'people', null, c); }}
+        onEdited={(b, c) => { toBudget(c); famSync(b, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c, b); syncBackLinks(list, patch, 'con', 'edu', 'people', b, c); }}
+        onDeleted={(c) => { const b = budOfCon(c); if (b) patch('bud', b.id, { conId: '' }); syncBackLinks(list, patch, 'con', 'edu', 'people', c, null); }}
         onChange={(form, name) => {
           suggestGender(form, name);
           // 📍 Born in: the place found fills in the country, state and city below (still editable)

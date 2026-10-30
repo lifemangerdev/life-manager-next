@@ -36,6 +36,20 @@ describe('budget questions', () => {
     }
   });
 });
+describe('a contact in the budget', () => {
+  const ramesh = { id: 7, name: 'Ramesh', side: 'Professional', biz: ['b1', 'wk:3'], inBud: true, budCost: 20000, budRec: 'Monthly' };
+  it('makes a work salary item for their business', async () => {
+    const { budgetFromContact } = await import('@/components/pages/people');
+    const b = budgetFromContact(ramesh, 1, [{ name: 'Rent' }, { name: 'Salaries & wages' }]);
+    expect(b).toMatchObject({ name: 'Ramesh', share: 'Work', biz: ['b1'], rec: 'Monthly', ideal: 20000, lim: 20000, cat: 'Salaries & wages', conId: 7, ctype: 'Fixed cost' });
+  });
+  it('picks up an item already entered under their name, not a personal one', async () => {
+    const { findPayBudget } = await import('@/components/pages/people');
+    expect(findPayBudget([{ id: 1, name: ' ramesh ', share: 'Work' }], ramesh)?.id).toBe(1);
+    expect(findPayBudget([{ id: 1, name: 'Ramesh', share: 'Personal' }], ramesh)).toBeUndefined();
+    expect(findPayBudget([{ id: 1, name: 'Ramesh', share: 'Work', conId: 3 }], ramesh)).toBeUndefined();
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');
