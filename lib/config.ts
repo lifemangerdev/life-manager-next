@@ -95,6 +95,7 @@ export const sideDefaults = (side: Side): Record<string, string> => (side === 'w
 const FIN_CAT_SEL: Partial<Field> = { opts: (l) => catOptions(l(FIN_CATS_KEY)), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v), split: 'Sub-category' };
 /** Finance categories for business (Settings › Business): work expenses and budgets, stored like the personal finance ones. */
 export const BIZ_CATS_KEY = 'bcat';
+const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bottle', 'bag', 'carton', 'can', 'roll', 'pair', 'set', 'metre', 'feet'];
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
   con: ['phone', 'photo', 'close', 'biz'], bud: ['ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con'], sw: ['plat', 'vendor', 'photo', 'isVen'],
@@ -485,6 +486,9 @@ export const C: Record<string, Collection> = {
       // when it applies; "All seasons" shows under every season's filter
       f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Winter', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
       f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }),
+      // base: the unit it's measured in when used (g, ml); purchase: the unit it's bought in (kg, litre, box). Not asked for a service
+      f('baseUnit', 'Base unit', '📏', 'combo', { opt: true, create: 'unit', o: UNITS, from: [['bud', 'baseUnit'], ['bud', 'buyUnit']], hideWhen: ['kind', ['Service']] }),
+      f('buyUnit', 'Purchase unit', '🛒', 'combo', { opt: true, create: 'unit', o: UNITS, from: [['bud', 'baseUnit'], ['bud', 'buyUnit']], hideWhen: ['kind', ['Service']] }),
       // an item for Both can need a different number on each side: Qty is the personal one, and the total covers both
       f('qtyWork', 'Qty for work', '💼', 'number', { opt: true, noCol: true, showWhen: ['share', ['Both']] }),
       f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),

@@ -24,6 +24,18 @@ describe('every list draws', () => {
     expect(html).not.toContain('Work categories');
   });
 });
+describe('budget questions', () => {
+  it('ask the base and purchase unit, except for a service', async () => {
+    const { C } = await import('@/lib/config');
+    const { fieldApplies } = await import('@/components/Crud');
+    for (const n of ['baseUnit', 'buyUnit']) {
+      const f: any = C.bud.f.find((x: any) => x.n === n);
+      expect(f.t).toBe('combo');
+      expect(fieldApplies(f, { kind: 'Goods' })).toBe(true);
+      expect(fieldApplies(f, { kind: 'Service' })).toBe(false);
+    }
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

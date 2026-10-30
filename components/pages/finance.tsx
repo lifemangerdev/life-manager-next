@@ -989,6 +989,8 @@ export function Budget() {
     const when = `${b.rec || 'Monthly'}${b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}${budgetWhen(b)}`;
     const facts: [string, ReactNode][] = [
       ...(priceRange(b) ? [['💰 Total price range', priceRange({ min: (+b.qty || 1) * +b.min, ideal: (+b.qty || 1) * +b.ideal })] as [string, ReactNode]] : []),
+      ...(b.baseUnit ? [['📏 Base unit', b.baseUnit] as [string, ReactNode]] : []),
+      ...(b.buyUnit ? [['🛒 Purchase unit', b.buyUnit] as [string, ReactNode]] : []),
       ...(+b.qty > 1 || (b.share === 'Both' && +b.qtyWork) ? [['🔢 Qty', b.share === 'Both' && +b.qtyWork ? `👤 ${+b.qty || 0} + 💼 ${+b.qtyWork}` : b.qty] as [string, ReactNode]] : []),
       ...(variableLim(b, customersOf(b)) !== null ? [['👥 Per customer', money((+b.cur || +b.ideal) * (b.share === 'Both' && +b.qtyWork ? +b.qtyWork : +b.qty || 1))] as [string, ReactNode], ['👥 Active customers', customersOf(b)] as [string, ReactNode]] : []),
       ...(costPerUse(b) ? [[`♻️ Per use (${String(b.use).toLowerCase()})`, fmAmt(costPerUse(b))] as [string, ReactNode]] : []),
@@ -1113,7 +1115,7 @@ export function Budget() {
         ['Total amount', <>{money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0))}<small className="ftile-sub">{money(Math.round(rows.reduce((a: number, r: any) => a + monthlyCost(r), 0)))} per month</small></>],
       ]}
       tableHide={['important', 'urgent']}
-      tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
+      tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'baseUnit', 'buyUnit', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
       // the minimum and ideal prices show as one range (both are still asked in the form)
       hideCols={['ideal', 'min']}
       extra={[
