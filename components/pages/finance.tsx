@@ -818,6 +818,8 @@ function BudgetAnalytics({ budgets, all }: { budgets: any[]; all?: boolean }) {
         {/* All: budgeted for personal life vs each business */}
         {all && scope === 'all' ? <Pie title="👥 Personal vs work" mode={chart} fmt={money} data={group((b) => (bizIds(b).length ? list('biz').find((x: any) => String(x.id) === bizIds(b)[0])?.name || 'Work' : 'Personal'))} /> : null}
         <Pie title="📐 Fixed vs variable" mode={chart} fmt={money} data={group((b) => b.ctype || 'Not set')} />
+        <Pie title="♻️ By usage recurring" mode={chart} fmt={money} data={group((b) => b.use || 'Same as payment')} />
+        <Pie title="📦 In stock vs out of stock" mode={chart} fmt={money} data={group((b) => (b.stock ? 'In stock' : 'Out of stock'))} />
         <Pie title="🔁 By payment recurring" mode={chart} fmt={money} data={group((b) => b.rec || 'Monthly')} />
         <Pie title="🏷️ By category" mode={chart} fmt={money} data={group((b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} />
         <Pie title="🧩 By area" mode={chart} fmt={money} data={group((b) => b.area || 'Not set')} />
