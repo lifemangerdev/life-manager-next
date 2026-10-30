@@ -83,6 +83,15 @@ export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: bool
 const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<Field> = {}): Field => ({ n, l, ic, t, ...x });
 
 // a category dropdown over the Finance categories, showing each category's icon
+/** Which tab a row shows in: Both is on each side, and a row for a business counts as work. */
+export type Side = '*' | 'life' | 'work';
+export const onSide = (r: any, side: Side) => {
+  if (side === '*') return true;
+  const work = r?.share === 'Work' || r?.share === 'Both' || bizIds(r).length > 0;
+  return side === 'work' ? work : r?.share === 'Both' || !work;
+};
+/** What a new row starts as in a tab. */
+export const sideDefaults = (side: Side): Record<string, string> => (side === 'work' ? { share: 'Work' } : side === 'life' ? { share: 'Personal' } : {});
 const FIN_CAT_SEL: Partial<Field> = { opts: (l) => catOptions(l(FIN_CATS_KEY)), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v), split: 'Sub-category' };
 /** Finance categories for business (Settings › Business): work expenses and budgets, stored like the personal finance ones. */
 export const BIZ_CATS_KEY = 'bcat';
@@ -174,6 +183,8 @@ export const bizIds = (r: any): string[] => ([] as any[]).concat(r?.biz ?? []).m
 /** Whether a row is for that business (or job). */
 export const inBiz = (r: any, id: any) => bizIds(r).includes(String(id));
 export const BIZ_F = f('biz', 'For business', '🏢', 'ref', { ref: 'biz', rl: (r) => r.name, none: '— Personal', opt: true, noCol: true });
+/** Asked first on a list with All / Personal / Work tabs. */
+const SIDE_F = (): Field[] => [f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }), { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] }];
 
 /** My part of a group expense (equal split: total ÷ (people + me); a set amount; or all of it when I pay all); the whole amount when personal. */
 export const myShare = (e: any) => {
@@ -405,11 +416,12 @@ export const C: Record<string, Collection> = {
     ],
     sort: 'date',
   },
-  inc: { f: [f('date', 'Date', '📅', 'date'), f('type', 'Type', '🧩', 'select', { o: [{ g: 'Parents', o: ['Mother', 'Father'], self: true }, 'Family', 'Friends', 'Bank loan', 'Earning'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one' }),
+  inc: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date'), f('type', 'Type', '🧩', 'select', { o: [{ g: 'Parents', o: ['Mother', 'Father'], self: true }, 'Family', 'Friends', 'Bank loan', 'Earning'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one' }),
     // money you'll have to pay back (a loan): ticked, it's added to Finance › Debts as money you owe
     f('owe', 'Do I owe it?', '🤝', 'checkbox')], sort: 'date' },
   sav: {
     f: [
+      ...SIDE_F(),
       f('name', 'Saving for', '🎯'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
       f('kind', 'Type', '🧩', 'select', { o: ['Emergency fund', 'Travel', 'Gadget', 'Education', 'Home', 'Vehicle', 'Wedding', 'Health', 'Retirement', 'Gift', 'Other'], none: 'Select…' }),
       f('target', 'Target amount', '🏁', 'number', { m: true }), f('saved', 'Saved so far', '💰', 'number', { m: true, opt: true }),
@@ -473,6 +485,7 @@ export const C: Record<string, Collection> = {
   },
   debt: {
     f: [
+      ...SIDE_F(),
       f('direction', 'Direction', '↔️', 'text', { hide: true }),
       f('name', 'Debt name', '💳'),
       f('con', 'Contact', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No contact', opt: true }),
@@ -482,7 +495,7 @@ export const C: Record<string, Collection> = {
       f('payType', 'Payment type', '🔁', 'select', { o: ['Monthly', 'One-time', 'Yearly', 'Quarterly'] }),
     ],
   },
-  inv: { f: [f('name', 'Investment', '💹'), f('type', 'Type', '🧩', 'select', { o: ['Stocks', 'Mutual Fund', 'FD', 'Gold', 'Crypto', 'Real Estate', 'PPF/EPF', 'Other'] }), f('cost', 'Amount invested', '💰', 'number', { m: true }), f('val', 'Current value', '📊', 'number', { m: true })] },
+  inv: { f: [...SIDE_F(), f('name', 'Investment', '💹'), f('type', 'Type', '🧩', 'select', { o: ['Stocks', 'Mutual Fund', 'FD', 'Gold', 'Crypto', 'Real Estate', 'PPF/EPF', 'Other'] }), f('cost', 'Amount invested', '💰', 'number', { m: true }), f('val', 'Current value', '📊', 'number', { m: true })] },
   // the bank is picked from Vendors (Brands), with its logo; a new one is added there
   bank: { f: [
       // personal, a business's (its own tab), or both

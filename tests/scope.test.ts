@@ -78,3 +78,15 @@ describe('table column order', () => {
     expect(orderColumns([F('a'), F('b')], [], ['b', 'gone']).cols.map((c) => c.n)).toEqual(['b', 'a']);
   });
 });
+
+describe('All / Personal / Work tabs', () => {
+  it('old rows are Personal, Both is on each side, a business row is work', async () => {
+    const { onSide } = await import('@/lib/config');
+    const t = (r: any) => [onSide(r, '*'), onSide(r, 'life'), onSide(r, 'work')];
+    expect(t({})).toEqual([true, true, false]);
+    expect(t({ share: 'Personal' })).toEqual([true, true, false]);
+    expect(t({ share: 'Work' })).toEqual([true, false, true]);
+    expect(t({ share: 'Both', biz: ['1'] })).toEqual([true, true, true]);
+    expect(t({ biz: '1' })).toEqual([true, false, true]);
+  });
+});

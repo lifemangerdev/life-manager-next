@@ -1,8 +1,8 @@
 'use client';
 import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, syncTwin, topCat } from '@/lib/categories';
-import { ReactNode, useEffect, useState } from 'react';
+import { ComponentType, ReactNode, useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
-import { BIZ_CATS_KEY, bizIds, C, DEFAULT_BIZ_CATS, inBiz, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
+import { BIZ_CATS_KEY, bizIds, C, DEFAULT_BIZ_CATS, inBiz, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
 import { habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
@@ -461,11 +461,11 @@ export function Expenses() {
   );
 }
 /** Money In analytics: totals for a period, money in vs money out, the last 6 months, and where it came from. */
-function MoneyInAnalytics() {
+function MoneyInAnalytics({ side }: { side: Side }) {
   const { list } = useStore();
   const [chart, setChart] = useChartMode('moneyin', 'pie');
   const [p, setP] = useState('month');
-  const all = list('inc');
+  const all = list('inc').filter((r: any) => onSide(r, side));
   const [from, to] = periodRange(p);
   const inRange = (r: any) => (!from || r.date >= from) && (!to || r.date <= to);
   const rows = all.filter(inRange);
@@ -526,7 +526,13 @@ function MoneyInAnalytics() {
 }
 
 /** Money In; one ticked "Do I owe it?" is also a debt you owe (Finance › Debts), kept in step with it. */
-export function Income() {
+/** 🗂️ All, 👤 Personal and 💼 Work tabs around a page that shows one side. */
+const SideTabs = ({ page: P }: { page: ComponentType<{ side: Side }> }) => (
+  <Tabbed label="👤 Personal" before={[['🗂️ All', <P key="all" side="*" />]]} main={<P key="life" side="life" />} more={[['💼 Work', <P key="work" side="work" />]]} />
+);
+
+export const Income = () => <SideTabs page={IncomeSide} />;
+function IncomeSide({ side }: { side: Side }) {
   const { list, add, patch } = useStore();
   const debtFor = (r: any) => list('debt').find((d: any) => String(d.inc) === String(r.id));
   const owe = (r: any, before?: any) => {
@@ -536,11 +542,11 @@ export function Income() {
     const name = `${who ? `Owed to ${who}` : r.type ? `Owed (${String(r.type).replace(' › ', ' ')})` : 'Money I owe'}${r.date ? ` · ${r.date}` : ''}`;
     // already a debt: a changed amount moves its balance by the difference (repayments made since are kept)
     if (d) patch('debt', d.id, { bal: Math.max(0, (+d.bal || 0) + (+r.amt || 0) - (before?.owe ? +before.amt || 0 : 0)), con: r.con || d.con || '', edited: new Date().toISOString() });
-    else add('debt', { id: Date.now() + 1, direction: 'Owed', name, con: r.con || '', bal: +r.amt || 0, rate: 0, pay: '', payType: 'One-time', inc: r.id, created: new Date().toISOString() });
+    else add('debt', { id: Date.now() + 1, direction: 'Owed', name, con: r.con || '', share: r.share || 'Personal', biz: bizIds(r), bal: +r.amt || 0, rate: 0, pay: '', payType: 'One-time', inc: r.id, created: new Date().toISOString() });
   };
   return (
-    <Tabbed label="Money In" analytics={<MoneyInAnalytics />} main={
-      <Crud k="inc" exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']}
+    <Tabbed label="💰 Money In" analytics={<MoneyInAnalytics side={side} />} main={
+      <Crud key={side} k="inc" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']}
         onAdded={(r) => owe(r)} onEdited={(b, r) => owe(r, b)} onDeleted={(r) => { const d = debtFor(r); if (d) patch('debt', d.id, { inc: null }); }}
         extra={[{ l: 'Debt', ic: '🤝', cell: (r) => (r.owe && debtFor(r) ? <span className="tag" title="In Finance › Debts">🤝 I owe {money(+debtFor(r).bal || 0)}</span> : null) }]} />
     } />
@@ -604,16 +610,17 @@ function EmergencyFund() {
   );
 }
 
-export function Savings() {
+export const Savings = () => <SideTabs page={SavingsSide} />;
+function SavingsSide({ side }: { side: Side }) {
   const { list } = useStore();
-  const goals = list('sav');
+  const goals = list('sav').filter((g: any) => onSide(g, side));
   const open = goals.filter((g: any) => g.status !== 'Reached');
   const saved = sumOf(goals, 'saved'), target = sumOf(goals, 'target');
   const t = new Date(today() + 'T12:00');
   // money in − money out for each of the last 6 months
   const months = Array.from({ length: 6 }, (_, i) => {
     const d = new Date(t.getFullYear(), t.getMonth() - 5 + i, 1), key = ld(d).slice(0, 7);
-    const v = sumOf(list('inc'), 'amt', (r) => ym(r.date) === key) - sumOf(list('exp'), 'amt', (r) => ym(r.date) === key);
+    const v = sumOf(list('inc'), 'amt', (r) => onSide(r, side) && ym(r.date) === key) - sumOf(list('exp'), 'amt', (r) => onSide(r, side) && ym(r.date) === key);
     return { key, label: MON[d.getMonth()], v };
   });
   const thisMonth = months[5].v, avg = months.reduce((a, x) => a + x.v, 0) / 6;
@@ -645,8 +652,9 @@ export function Savings() {
   };
   return (
     <Tabbed
-      label="Savings"
-      more={[['🛟 Emergency fund', <EmergencyFund key="ef" />]]}
+      label="🐖 Goals"
+      // your own safety net, so not on the Work side
+      more={side === 'work' ? undefined : [['🛟 Emergency fund', <EmergencyFund key="ef" />]]}
       analytics={
         <>
           <Stats>
@@ -675,7 +683,7 @@ export function Savings() {
       main={
         <>
           <Hint>Set a goal, how much it needs and by when — each card shows how much to put aside a month. Update “Saved so far” as you go.</Hint>
-          <Crud k="sav" empty="No savings goals yet — add your first one." editable confirmDelete="savings goal" defaults={{ status: 'Saving' }} card={card} />
+          <Crud key={side} k="sav" filter={(g) => onSide(g, side)} empty="No savings goals yet — add your first one." editable confirmDelete="savings goal" defaults={{ ...sideDefaults(side), status: 'Saving' }} card={card} />
         </>
       }
     />
@@ -1098,10 +1106,11 @@ export function Categories() {
   );
 }
 
-export function Debt() {
+export const Debt = () => <SideTabs page={DebtSide} />;
+function DebtSide({ side }: { side: Side }) {
   const { list } = useStore();
   const [tab, setTab] = useState<'Owed' | 'Lent'>('Owed');
-  const debts = list('debt');
+  const debts = list('debt').filter((r: any) => onSide(r, side));
   const owed = debts.filter((r: any) => !r.direction || r.direction === 'Owed');
   const lent = debts.filter((r: any) => r.direction === 'Lent');
   const rows = tab === 'Owed' ? owed : lent;
@@ -1118,7 +1127,7 @@ export function Debt() {
   const oneTimePayments = sumOf(rows.filter((r: any) => r.payType === 'One-time'), 'pay');
   return (
     <Tabbed
-      label="Debt"
+      label="🤝 Debts"
       analytics={
         <>
           <Stats>
@@ -1140,12 +1149,13 @@ export function Debt() {
             ))}
           </div>
           <Crud
+            key={side}
             k="debt"
             empty={tab === 'Owed' ? 'No money owed yet.' : 'No money lent yet.'}
             editable
             confirmDelete="debt"
-            filter={(r: any) => tab === 'Owed' ? !r.direction || r.direction === 'Owed' : r.direction === 'Lent'}
-            defaults={{ direction: tab }}
+            filter={(r: any) => onSide(r, side) && (tab === 'Owed' ? !r.direction || r.direction === 'Owed' : r.direction === 'Lent')}
+            defaults={{ ...sideDefaults(side), direction: tab }}
             fieldTotals={{
               bal: (shown) => money(sumOf(shown, 'bal')),
               pay: (shown) => money(sumOf(shown, 'pay')),
@@ -1157,12 +1167,14 @@ export function Debt() {
   );
 }
 
-export function Invest() {
+export const Invest = () => <SideTabs page={InvestSide} />;
+function InvestSide({ side }: { side: Side }) {
   const { list } = useStore();
-  const c = sumOf(list('inv'), 'cost'), v = sumOf(list('inv'), 'val');
+  const rows = list('inv').filter((r: any) => onSide(r, side));
+  const c = sumOf(rows, 'cost'), v = sumOf(rows, 'val');
   return (
     <Tabbed
-      label="Investments"
+      label="💹 Holdings"
       analytics={
         <Stats>
           <Stat l="Invested" v={money(c)} />
@@ -1170,7 +1182,7 @@ export function Invest() {
           <Stat l="Gain / loss" v={money(v - c)} c={v >= c ? 'var(--ac)' : 'var(--rd)'} />
         </Stats>
       }
-      main={<Crud k="inv" empty="Nothing here yet." />}
+      main={<Crud key={side} k="inv" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} empty="Nothing here yet." />}
     />
   );
 }
