@@ -95,6 +95,17 @@ function upgrade(raw: any) {
     raw.con = raw.con.map((c: any) => (c.side === 'Professional' && Array.isArray(c.rel) && c.rel.length ? { ...c, rel: [] } : c));
   // backups became daily (kept 7 days) on 2026-10-30: a schedule saved before that switches to every day, once
   if (raw.bak && typeof raw.bak === 'object' && !raw.bak.daily7) raw.bak = { ...raw.bak, freq: 'daily', daily7: true };
+  // Vendor contacts stopped being copied into Vendors on 2026-10-30: the copies made from them go (a vendor
+  // with brand details, e.g. a logo or website, or one listed in Software, stays and is just unlinked)
+  if (Array.isArray(raw.ven) && raw.ven.some((v: any) => v.con)) {
+    const inSw = new Set((raw.sw || []).map((s: any) => String(s.fromVen || '')));
+    raw.ven = raw.ven.flatMap((v: any) => {
+      if (!v.con) return [v];
+      if (!v.logo && !v.web && !v.vcat && !v.addr && !v.isSw && !inSw.has(String(v.id))) return [];
+      const { con, ...rest } = v;
+      return [rest];
+    });
+  }
   REPEAT_KEYS.forEach((k) => { if (Array.isArray(raw[k])) raw[k] = withRepeat(raw[k]); });
   // workout plan / log: the old shared "sets × reps / duration" text becomes separate sets, reps and duration (or notes)
   ['wp', 'wl'].forEach((k) => {

@@ -761,16 +761,6 @@ export function Contacts() {
   const famSync = (before: any, after: any) => famAll([[before, after]]);
   // links set before they went both ways (or before siblings shared parents) get filled in, once per visit
   useEffect(() => { famAll(list('con').filter((c: any) => FAMILY.some((f) => linkIds(c, f).length)).map((c: any) => [null, c] as [any, any])); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // `n` keeps the ids of vendors made in one go (a bulk edit) apart
-  const venLink = (c: any, n = 0) => {
-    const linked = list('ven').find((v: any) => String(v.con) === String(c.id));
-    const vendorRelation = [].concat(c.prel || []).some((v: any) => String(v).split(' › ')[0] === 'Vendor') || [].concat(c.rel || []).includes('Professional › Vendor') || c.bizRel === 'Vendor' || c.isVen;
-    if (!vendorRelation) { if (linked) patch('ven', linked.id, { con: null }); return; }
-    const phone = c.phone ? `${c.cc && !String(c.phone).startsWith('+') ? c.cc + ' ' : ''}${c.phone}` : '';
-    const v = linked || list('ven').find((x: any) => String(x.name || '').trim().toLowerCase() === String(c.name || '').trim().toLowerCase());
-    if (v) patch('ven', v.id, { name: c.name, ...(phone ? { phone } : {}), con: c.id, edited: new Date().toISOString() });
-    else add('ven', { id: Date.now() + n, name: c.name, phone, con: c.id, notes: c.email ? `Email: ${c.email}` : '', created: new Date().toISOString() });
-  };
   // in the personal list: personal and both-sides contacts (older ones without a side: those without a business)
   const personal = (c: any) => (c.side ? c.side !== 'Professional' : !bizIds(c).length);
   const ledgerOf = (c: any) => [...list('inc'), ...list('exp')].filter((r: any) => String(r.con) === String(c.id));
@@ -898,8 +888,8 @@ export function Contacts() {
         defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }) }}
         editable
         confirmDelete="contact"
-        onAdded={(c) => { famSync(null, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c); }}
-        onEdited={(b, c) => { famSync(b, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c, b); }}
+        onAdded={(c) => { famSync(null, c); photoToGallery(c); nickFill(c); bornFill(c); }}
+        onEdited={(b, c) => { famSync(b, c); photoToGallery(c); nickFill(c); bornFill(c, b); }}
         onChange={(form, name) => {
           suggestGender(form, name);
           // 📍 Born in: the place found fills in the country, state and city below (still editable)
@@ -923,7 +913,7 @@ export function Contacts() {
               onClick={() => { rows.forEach((c) => patch('con', c.id, { arch: !archived, edited: new Date().toISOString() })); clear(); }}>
               {archived ? `📤 Unarchive ${rows.length}` : `🗄️ Archive ${rows.length}`}
             </button>
-            {archived ? null : <BulkContacts rows={rows} onDone={(after) => { after.forEach((c, i) => { venLink(c, i); nickFill(c); }); clear(); }} />}
+            {archived ? null : <BulkContacts rows={rows} onDone={(after) => { after.forEach((c) => nickFill(c)); clear(); }} />}
           </>
         )}
         extra={[{ l: 'Introduced', ic: '🧑‍🤝‍🧑', cell: (c) => {
