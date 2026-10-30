@@ -981,13 +981,15 @@ export function Software() {
     add('ven', { id: Date.now() + 1, name: v, logo: null, vcat: '', web: s.wurl || '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
   };
   // 🗂️ All, then a tab per platform (software on several platforms shows in each of theirs)
-  const swList = (plat?: string) => (
+  // 🏠 Local: built into the device (clock, calculator…), tagged "local"; 📲 Apps: the rest
+  const isLocal = (s: any) => [].concat(s.tags || []).some((t: string) => String(t).toLowerCase() === 'local');
+  const swList = (plat?: string, kind?: 'apps' | 'local') => (
     <Crud
-      key={plat || 'all'}
+      key={`${plat || 'all'}-${kind || ''}`}
       k="sw"
-      empty={plat ? `No ${plat.toLowerCase()}s added yet.` : 'No software added yet.'}
-      filter={plat ? (s) => [].concat(s.plat || []).includes(plat as never) : undefined}
-      defaults={plat ? { plat: [plat] } : undefined}
+      empty={kind === 'local' ? 'No built-in apps yet — tag software "local" to list it here.' : plat ? `No ${plat.toLowerCase()}s added yet.` : 'No software added yet.'}
+      filter={plat || kind ? (s) => (!plat || [].concat(s.plat || []).includes(plat as never)) && (!kind || (kind === 'local') === isLocal(s)) : undefined}
+      defaults={plat || kind === 'local' ? { ...(plat ? { plat: [plat] } : {}), ...(kind === 'local' ? { tags: ['local'] } : {}) } : undefined}
       editable
       fieldTotals={{ name: (rows) => `${rows.length} software` }}
       // software saved with a link but without its platform ticked opens with it ticked, so the link stays
@@ -1028,7 +1030,10 @@ export function Software() {
           {swList()}
         </>
       }
-      more={PLAT_TABS.map(([l, p]) => [l, swList(p)] as [string, ReactNode])}
+      // mobile and desktop split into downloaded apps and the device's own (local) ones
+      more={PLAT_TABS.map(([l, p]) => [l, p === 'Web application' ? swList(p) : (
+        <Tabbed key={p} label="🗂️ All" main={swList(p)} more={[['📲 Apps', swList(p, 'apps')], ['🏠 Local', swList(p, 'local')]]} />
+      )] as [string, ReactNode])}
     />
   );
 }
