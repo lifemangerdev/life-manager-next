@@ -155,7 +155,13 @@ export const Bar = ({ pct, cls = '' }: { pct: number; cls?: string }) => (
 );
 
 /** Green / red switch for a yes-no field such as "In stock", flipped in place. */
-export const YNToggle = ({ on, labels, onChange }: { on: boolean; labels: [string, string]; onChange: (v: boolean) => void }) => (
+export const YNToggle = ({ on, labels, onChange, tick }: { on: boolean; labels: [string, string]; onChange: (v: boolean) => void; tick?: boolean }) => tick ? (
+  // a plain tick box with its label (e.g. ☑ In stock), instead of a switch
+  <label className={'yn-tick' + (on ? ' on' : '')}>
+    <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
+    {on ? labels[0] : labels[1]}
+  </label>
+) : (
   <label className={'toggle stock' + (on ? ' on' : '')}>
     <input type="checkbox" checked={on} onChange={(e) => onChange(e.target.checked)} />
     <span className="sw" aria-hidden="true" />

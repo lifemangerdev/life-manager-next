@@ -1,4 +1,4 @@
-import { DAYS, fmtMins } from './util';
+import { DAYS, fmtMins, maskLast4 } from './util';
 import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon, SUB_SEP, uniqByName } from './categories';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from './countries';
 
@@ -37,7 +37,7 @@ export type Field = {
   oHint?: string; // 'combo' / 'chips': the label shown beside its fixed choices (`o`) in the suggestions
   any?: string; // a choice that counts as every other one when filtering (e.g. a budget's "All seasons")
   showWhen?: [string, string[]] | [string, string[]][]; // the other way round: only shown while another field has one of these values (several: while any of them does)
-  links?: [string, string, string, string?][]; // 'links': [collection, name field, label, photo field] it picks from (stored as "collection:id")
+  links?: [string, string | ((r: any) => string), string, string?][]; // 'links': [collection, name field (or how to name a row), label, photo field] it picks from (stored as "collection:id")
   linkNew?: string; // 'links': a name not in the lists can be added to this one of them (e.g. 'sk' adds a new skill) and linked
   scan?: import('./docscan').ScanKind; // 'file': read this kind of document's number from the upload into the row's `no`
   noCol?: boolean; // left out of the table view (still in the form and on cards)
@@ -67,6 +67,7 @@ export type Field = {
   rimg?: string; // photo field on the referenced row to show next to a 'ref' label (e.g. a bank logo)
   from?: ([string, string] | [string, string, string])[]; // [collection, field, label?] pairs a 'combo' / 'chips' field takes suggestions from; the label is shown beside each one
   yn?: [string, string]; // labels for a ticked / unticked 'checkbox' (default Yes / No)
+  tick?: boolean; // a 'yn' checkbox shown in lists as a plain tick box with its label, not a toggle switch
   mini?: boolean; // 'checkbox' shown as a small tick, side by side with the other mini ticks on one line
   wide?: boolean; // the main text box of a form: full width and a little larger (e.g. a task)
   fmt?: (v: any) => string; // how the value is shown in lists (the form still takes the raw value)
@@ -214,6 +215,14 @@ const READY_F = [
   f('copy', 'Photo copy ready?', '🖨️', 'checkbox', { yn: ['Ready', 'Not ready'], mini: true }),
   f('orig', 'Original card ready?', '🪪', 'checkbox', { yn: ['Ready', 'Not ready'], mini: true }),
 ];
+// 📄 Docs ↔ 🎯 Budget: a document that costs money (an Aadhaar update fee, a passport fee…) linked to its budget item, both ways
+const docName = (t: string) => (r: any) => [t, r.no ? maskLast4(r.no) : ''].filter(Boolean).join(' ');
+export const DOC_LINKS: [string, string | ((r: any) => string), string][] = [
+  ['adh', docName('Aadhaar Card'), '🪪 Aadhaar'], ['pan', docName('PAN Card'), '💳 PAN'], ['vid', docName('Voter ID'), '🗳️ Voter ID'],
+  ['bcert', docName('Birth Certificate'), '📜 Birth certificate'], ['dlc', (r) => docName(r.kind || 'Driving Licence')(r), '🚗 Licence'],
+  ['psp', docName('Passport'), '🛂 Passport'], ['msh', (r) => r.qual || 'Marksheet', '🎓 Marksheet'], ['cdoc', 'title', '📄 Document'],
+];
+const BUD_LINK_F = f('buds', 'Budget items', '🎯', 'links', { opt: true, noCol: true, ph: 'Search your budget items (fees, charges…)', links: [['bud', 'name', '🎯 Budget item', 'photo']] });
 
 export const MUSIC_GENRES = [
   'Pop', 'Rock', 'Hip-Hop / Rap', 'R&B / Soul', 'Electronic / Dance', 'Indie', 'Jazz', 'Blues', 'Classical', 'Country', 'Folk',
@@ -433,8 +442,8 @@ export const C: Record<string, Collection> = {
       WORK_SUB('area'),
       f('kind', 'Service / Goods', '📦', 'select', { o: ['Goods', 'Service', 'Both'], filter: true }),
       // what a product is made of and its colour; suggests what was typed before
-      f('material', 'Material type', '🧵', 'combo', { opt: true, from: [['bud', 'material']], ph: 'e.g. Cotton, Steel, Plastic, Leather', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
-      f('color', 'Colour', '🎨', 'combo', { opt: true, from: [['bud', 'color']], ph: 'e.g. Black, White, Navy blue', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
+      f('material', 'Material type', '🧵', 'combo', { opt: true, create: 'material', o: ['Cotton', 'Polyester', 'Wool', 'Silk', 'Linen', 'Denim', 'Leather', 'Rubber', 'Plastic', 'Steel', 'Stainless steel', 'Aluminium', 'Iron', 'Copper', 'Brass', 'Glass', 'Wood', 'Bamboo', 'Paper', 'Cardboard', 'Ceramic', 'Silicone', 'Gold', 'Silver'], from: [['bud', 'material']], ph: 'e.g. Cotton, Steel, Plastic, Leather', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
+      f('color', 'Colour', '🎨', 'combo', { opt: true, create: 'colour', o: ['Black', 'White', 'Grey', 'Silver', 'Gold', 'Red', 'Maroon', 'Pink', 'Orange', 'Yellow', 'Beige', 'Brown', 'Green', 'Olive', 'Blue', 'Navy blue', 'Sky blue', 'Purple', 'Multicolour', 'Transparent'], from: [['bud', 'color']], ph: 'e.g. Black, White, Navy blue', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
       // when it applies; "All seasons" shows under every season's filter
       f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Winter', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
       f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }),
@@ -443,9 +452,10 @@ export const C: Record<string, Collection> = {
       // what you're buying it at now / ready to pay; the total is worked out from it (from the ideal price when it's blank)
       f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true }),
       f('lim', 'Total amount', '💵', 'number', { m: true, opt: true, mul: ['qty', 'cur', 'ideal'] }),
-      f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'] }),
+      f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'], tick: true }),
       f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name'], ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office', filter: true }),
+      f('docs', 'Documents', '📄', 'links', { opt: true, noCol: true, ph: 'Search your docs (Aadhaar, PAN, passport…)', links: DOC_LINKS }),
       f('notes', 'Description', '🗒️'),
     ],
   },
@@ -628,14 +638,14 @@ export const C: Record<string, Collection> = {
 
   /* ---------- Docs ---------- */
   // any other document: insurance policy, rent agreement, warranty card, certificates…
-  cdoc: { f: [f('title', 'Document name', '📄'), f('dtype', 'Type', '🗂️', 'combo', { ph: 'e.g. Insurance, Property, Warranty', from: [['cdoc', 'dtype']] }), f('no', 'Document number', '🔢', 'text', { opt: true, mask: 1 }), f('by', 'Issued by', '🏛️', 'text', { opt: true }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('expd', 'Expiry date', '⌛', 'date', { blank: true }), ...READY_F, f('att', 'File', '📎', 'file', { opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. car, home' }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
-  adh: { f: [f('no', 'Aadhaar number', '🆔', 'text', { mask: 1, p: '[0-9]{12}', ph: '12 digits' }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true, scan: 'adh' }), f('notes', 'Notes', '🗒️')] },
-  pan: { f: [f('no', 'PAN number', '💳', 'text', { mask: 1, up: true, p: '[A-Za-z]{5}[0-9]{4}[A-Za-z]', ph: 'ABCDE1234F' }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true, scan: 'pan' }), f('notes', 'Notes', '🗒️')] },
-  vid: { f: [f('no', 'Voter ID number', '🗳️', 'text', { mask: 1, up: true, p: '[A-Za-z]{3}[0-9]{7}', ph: 'ABC1234567' }), f('place', 'Constituency', '🏛️'), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true, scan: 'vid' }), f('notes', 'Notes', '🗒️')] },
-  bcert: { f: [f('no', 'Registration number', '🔢', 'text', { opt: true }), f('bplace', 'Place of birth', '🏥', 'text', { opt: true }), f('by', 'Issued by', '🏛️', 'text', { opt: true }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true }), f('notes', 'Notes', '🗒️')] },
-  dlc: { f: [f('kind', 'Licence type', '📑', 'select', { o: ['Driving Licence', 'Learner’s Licence (LL)'] }), f('no', 'Licence number', '🪪', 'text', { mask: 1, up: true, opt: true }), f('cls', 'Vehicle class', '🚗', 'select', { o: ['LMV (Car)', 'MCWG (Motorcycle with gear)', 'MCWOG (Motorcycle without gear)', 'HMV (Heavy)', 'Other'] }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('valid', 'Valid till', '⌛', 'date', { blank: true }), f('rto', 'Issuing RTO', '🏢', 'text', { opt: true }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true, scan: 'dlc' }), f('notes', 'Notes', '🗒️')] },
-  psp: { f: [f('no', 'Passport number', '🛂', 'text', { mask: 1, up: true, p: '[A-Za-z][0-9]{7}', ph: 'A1234567' }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('expd', 'Expiry date', '⌛', 'date', { blank: true }), f('place', 'Place of issue', '📍', 'text', { opt: true }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true, scan: 'psp' }), f('notes', 'Notes', '🗒️')] },
-  msh: { f: [f('qual', 'Qualification', '🎓', 'select', { o: ['10th (SSC)', '12th (HSC)', 'Diploma', 'Bachelor’s', 'Master’s', 'Doctorate', 'Other'] }), f('board', 'Board / University', '🏫', 'text', { opt: true }), f('year', 'Year of passing', '📅', 'number', { opt: true }), f('score', 'Score (% / CGPA)', '📊', 'text', { opt: true }), f('roll', 'Roll number', '🔢', 'text', { opt: true }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'year' },
+  cdoc: { f: [f('title', 'Document name', '📄'), f('dtype', 'Type', '🗂️', 'combo', { ph: 'e.g. Insurance, Property, Warranty', from: [['cdoc', 'dtype']] }), f('no', 'Document number', '🔢', 'text', { opt: true, mask: 1 }), f('by', 'Issued by', '🏛️', 'text', { opt: true }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('expd', 'Expiry date', '⌛', 'date', { blank: true }), ...READY_F, f('att', 'File', '📎', 'file', { opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. car, home' }), BUD_LINK_F, f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+  adh: { f: [f('no', 'Aadhaar number', '🆔', 'text', { mask: 1, p: '[0-9]{12}', ph: '12 digits' }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true, scan: 'adh' }), BUD_LINK_F, f('notes', 'Notes', '🗒️')] },
+  pan: { f: [f('no', 'PAN number', '💳', 'text', { mask: 1, up: true, p: '[A-Za-z]{5}[0-9]{4}[A-Za-z]', ph: 'ABCDE1234F' }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true, scan: 'pan' }), BUD_LINK_F, f('notes', 'Notes', '🗒️')] },
+  vid: { f: [f('no', 'Voter ID number', '🗳️', 'text', { mask: 1, up: true, p: '[A-Za-z]{3}[0-9]{7}', ph: 'ABC1234567' }), f('place', 'Constituency', '🏛️'), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true, scan: 'vid' }), BUD_LINK_F, f('notes', 'Notes', '🗒️')] },
+  bcert: { f: [f('no', 'Registration number', '🔢', 'text', { opt: true }), f('bplace', 'Place of birth', '🏥', 'text', { opt: true }), f('by', 'Issued by', '🏛️', 'text', { opt: true }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true }), BUD_LINK_F, f('notes', 'Notes', '🗒️')] },
+  dlc: { f: [f('kind', 'Licence type', '📑', 'select', { o: ['Driving Licence', 'Learner’s Licence (LL)'] }), f('no', 'Licence number', '🪪', 'text', { mask: 1, up: true, opt: true }), f('cls', 'Vehicle class', '🚗', 'select', { o: ['LMV (Car)', 'MCWG (Motorcycle with gear)', 'MCWOG (Motorcycle without gear)', 'HMV (Heavy)', 'Other'] }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('valid', 'Valid till', '⌛', 'date', { blank: true }), f('rto', 'Issuing RTO', '🏢', 'text', { opt: true }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true, scan: 'dlc' }), BUD_LINK_F, f('notes', 'Notes', '🗒️')] },
+  psp: { f: [f('no', 'Passport number', '🛂', 'text', { mask: 1, up: true, p: '[A-Za-z][0-9]{7}', ph: 'A1234567' }), f('issue', 'Issue date', '📆', 'date', { blank: true }), f('expd', 'Expiry date', '⌛', 'date', { blank: true }), f('place', 'Place of issue', '📍', 'text', { opt: true }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true, scan: 'psp' }), BUD_LINK_F, f('notes', 'Notes', '🗒️')] },
+  msh: { f: [f('qual', 'Qualification', '🎓', 'select', { o: ['10th (SSC)', '12th (HSC)', 'Diploma', 'Bachelor’s', 'Master’s', 'Doctorate', 'Other'] }), f('board', 'Board / University', '🏫', 'text', { opt: true }), f('year', 'Year of passing', '📅', 'number', { opt: true }), f('score', 'Score (% / CGPA)', '📊', 'text', { opt: true }), f('roll', 'Roll number', '🔢', 'text', { opt: true }), ...READY_F, f('att', 'Photo / PDF', '📎', 'file', { opt: true }), BUD_LINK_F, f('notes', 'Notes', '🗒️')], sort: 'year' },
 
   /* ---------- Lists ---------- */
   bk: { f: [f('title', 'Book title', '📖'), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }), f('author', 'Author', '✍️', 'combo', { ...NOT_MET_PICK, ph: 'Search Not Met people or type a name' }), f('pages', 'No. of pages', '📄', 'number', { opt: true, ph: 'e.g. 320' }), f('year', 'Year published', '📅', 'number', { opt: true, ph: 'e.g. 2018' }), LANG_F(), f('genre', 'Genre', '🎭', 'select', { o: BOOK_GENRES, none: 'Select genre' }), f('status', 'Status', '🔖', 'select', { o: ['To read', 'Reading', 'Finished'] }), f('doneOn', 'Completed reading on', '🏁', 'date', { blank: true, hideWhen: ['status', ['To read', 'Reading']] }), f('due', 'Due date', '⏳', 'date', { blank: true }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },

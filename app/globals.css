@@ -548,3 +548,6 @@ table.freeze thead th.selcol,table.freeze thead th.tname{z-index:4}
 .ftc b{font-size:12.5px;line-height:1.25;overflow-wrap:anywhere}.ftc small{font-size:11px;color:var(--mu)}
 .ft-sib{display:inline-block;padding:5px 12px;border:1px dashed var(--ftl);border-radius:99px;font-size:12.5px;background:var(--sf)}
 .ftree{justify-content:safe center}.ftree>ul{flex:none}
+
+/* a yes / no field as a plain tick box with its label (Budget › In stock) */
+.yn-tick{display:inline-flex;align-items:center;gap:6px;font-size:13px;color:var(--mu);cursor:pointer;padding:4px 0;white-space:nowrap}.yn-tick.on{color:var(--tx)}.yn-tick input{width:16px;height:16px;margin:0;padding:0;accent-color:var(--ac);cursor:pointer}

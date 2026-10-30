@@ -901,13 +901,16 @@ function NotesInput({ name, def, ph }: { name: string; def: string; ph?: string 
 
 /* ---------- Links: items picked from other lists, e.g. the courses / books / videos a skill was learned from ---------- */
 
+/** A linked row's name: its name field, or what the source works out (e.g. "Aadhaar Card ••••1234"). */
+const linkedName = (n: string | ((r: any) => string), r: any) => String((typeof n === 'function' ? n(r) : r[n]) || '').trim();
+
 /** A 'links' value ("crs:12", …) as the items it points to (ones since deleted are skipped). */
 export function linkedItems(f: Field, v: any, list: (k: string) => any[]) {
   return ([].concat(v || []) as string[]).flatMap((key) => {
     const [k, id] = String(key).split(':');
     const src = (f.links || []).find(([c]) => c === k);
     const r = src && list(k).find((x: any) => String(x.id) === id);
-    return r ? [{ key, name: String(r[src[1]] || '—'), label: src[2], img: src[3] ? r[src[3]] : null }] : [];
+    return r ? [{ key, name: linkedName(src[1], r) || '—', label: src[2], img: src[3] ? r[src[3]] : null }] : [];
   });
 }
 
@@ -918,18 +921,18 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const needle = q.trim().toLowerCase();
-  const all = (f.links || []).flatMap(([k, n, label, pf]) => list(k).map((r: any) => ({ key: `${k}:${r.id}`, name: String(r[n] || '').trim(), label, img: pf ? r[pf] : null })))
+  const all = (f.links || []).flatMap(([k, n, label, pf]) => list(k).map((r: any) => ({ key: `${k}:${r.id}`, name: linkedName(n, r), label, img: pf ? r[pf] : null })))
     .filter((x) => x.name && !vals.includes(x.key));
   const shown = all.filter((x) => !needle || x.name.toLowerCase().includes(needle) || x.label.toLowerCase().includes(needle)).slice(0, 50);
   const pick = (key: string) => { setVals([...vals, key]); setQ(''); setHi(0); };
   // ＋ a name that isn't in the list yet (`linkNew`): added to it, e.g. as a new skill, and linked
   const nl = f.linkNew ? (f.links || []).find(([k]) => k === f.linkNew) : undefined;
   const typed = q.trim();
-  const canNew = !!nl && !!typed && !list(nl[0]).some((r: any) => String(r[nl[1]] || '').trim().toLowerCase() === typed.toLowerCase());
+  const canNew = !!nl && !!typed && !list(nl[0]).some((r: any) => linkedName(nl[1], r).toLowerCase() === typed.toLowerCase());
   const addNew = () => {
     if (!nl || !canNew) return;
     const id = Date.now();
-    add(nl[0], { id, [nl[1]]: typed, created: new Date().toISOString() });
+    add(nl[0], { id, [String(nl[1])]: typed, created: new Date().toISOString() });
     pick(`${nl[0]}:${id}`);
   };
   const newLabel = nl ? nl[2].replace(/^\S+ /, '').toLowerCase() : '';
@@ -1286,7 +1289,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.vic && v) { const i = f.vic(list, v); if (i) return <>{i} {v}</>; }
   if (f.m) return <>{money(v)}</>;
   if (f.t === 'checkbox' && f.mini && onSet) return <label className="mini-tick"><input type="checkbox" checked={!!v} onChange={(e) => onSet(e.target.checked)} />{f.ic} {f.l}</label>;
-  if (f.t === 'checkbox' && f.yn && onSet) return <YNToggle on={!!v} labels={f.yn} onChange={onSet} />;
+  if (f.t === 'checkbox' && f.yn && onSet) return <YNToggle on={!!v} labels={f.yn} onChange={onSet} tick={f.tick} />;
   if (f.t === 'select' && f.inline && onSet)
     return (
       <select className={'isel s-' + String(v || '').toLowerCase().replace(/\s+/g, '-')} value={v || ''} onChange={(e) => onSet(e.target.value)} aria-label={f.l}>

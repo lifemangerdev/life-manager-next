@@ -1,6 +1,7 @@
 'use client';
 import { ComponentType } from 'react';
 import { useStore } from '@/lib/store';
+import { syncBackLinks } from '@/lib/backlinks';
 import { Crud } from '../Crud';
 import { PassportPhotos } from './photos';
 
@@ -33,7 +34,9 @@ const DOC_GROUPS: { g: string; items: DocSection[] }[] = [
 ];
 
 export function Docs() {
-  const { list } = useStore();
+  const { list, patch } = useStore();
+  // 🎯 linked budget items (e.g. the fee for an Aadhaar update) list this document back
+  const sync = (k: string, b: any, r: any) => syncBackLinks(list, patch, k, 'buds', 'docs', b, r);
   const jump = (k: string) => document.getElementById(`doc-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return (
     <>
@@ -50,7 +53,7 @@ export function Docs() {
           {grp.items.map((d) => (
             <section key={d.k} id={`doc-${d.k}`} className="dsec">
               <h3>{d.i} {d.t}</h3>
-              {d.page ? <d.page /> : <Crud k={d.k} empty={d.empty} editable confirmDelete={d.t} />}
+              {d.page ? <d.page /> : <Crud k={d.k} empty={d.empty} editable confirmDelete={d.t} onAdded={(r) => sync(d.k, null, r)} onEdited={(b, r) => sync(d.k, b, r)} onDeleted={(r) => sync(d.k, r, null)} />}
             </section>
           ))}
         </div>
