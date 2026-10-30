@@ -1741,11 +1741,6 @@ export function Crud({
   const showF = [...c.f.filter((f) => !f.last), ...c.f.filter((f) => f.last).sort((a, b) => (typeof a.last === 'number' ? a.last : 99) - (typeof b.last === 'number' ? b.last : 99))];
   const shownCols = new Set(c.f.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n)).map((f) => f.n));
   const extrasAfter = (n: string | undefined) => (extra || []).filter((x) => (n === undefined ? !x.after || !shownCols.has(x.after) : x.after === n));
-  // the table's columns: in the form's order with extras beside their field, or the order this view asks for
-  const tblBase = showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF));
-  const tblOrdered = tableOrder ? orderColumns(tblBase, extra || [], tableOrder) : null;
-  const tblF = tblOrdered ? tblOrdered.cols : tblBase;
-  const tblAfter = (n: string | undefined) => (tblOrdered ? (n === undefined ? [] : tblOrdered.after.get(n) || []) : extrasAfter(n));
   const extraTh = (x: NonNullable<typeof extra>[number]) => <th key={x.l}>{x.l}{x.total ? <div className="thtot">{x.total(rows)}</div> : null}</th>;
   /** A copy of a row (with its own copies of any stored photos / files), opened straight away for editing. */
   const duplicate = async (r: any) => {
@@ -1861,6 +1856,11 @@ export function Crud({
   };
   const titleF = nameF || c.f[0];
   const photoF = c.f.find((f) => f.t === 'file' && f.img);
+  // the table's columns: in the form's order with extras beside their field, or the order this view asks for
+  const tblBase = showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF));
+  const tblOrdered = tableOrder ? orderColumns(tblBase, extra || [], tableOrder) : null;
+  const tblF = tblOrdered ? tblOrdered.cols : tblBase;
+  const tblAfter = (n: string | undefined) => (tblOrdered ? (n === undefined ? [] : tblOrdered.after.get(n) || []) : extrasAfter(n));
   /** A yes-no switch or inline status changed from the list counts as an edit, so the list's onEdited hook (e.g. syncing linked rows) runs. */
   const flip = (r: any, f: Field, v: any) => {
     const after = { ...r, [f.n]: v, edited: new Date().toISOString() };
