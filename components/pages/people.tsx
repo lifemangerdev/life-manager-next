@@ -752,14 +752,7 @@ export function Contacts() {
   const famAll = (changes: [any, any][]) => {
     const cons = list('con').map((c: any) => changes.find(([, a]) => a && String(a.id) === String(c.id))?.[1] || c);
     const both = familyFixes(cons, changes);
-    const fixes = mergeFixes(both, siblingFixes(withFixes(cons, both)));
-    famPatch(fixes);
-    // a father is male and a mother female: an empty gender is filled in from Father of / Mother of (a set one is kept)
-    withFixes(cons, fixes).forEach((c: any) => {
-      if (c.gender) return;
-      const g = linkIds(c, 'fatherOf').length ? 'Male' : linkIds(c, 'motherOf').length ? 'Female' : '';
-      if (g) patch('con', c.id, { gender: g });
-    });
+    famPatch(mergeFixes(both, siblingFixes(withFixes(cons, both))));
   };
   const famSync = (before: any, after: any) => famAll([[before, after]]);
   // links set before they went both ways (or before siblings shared parents) get filled in, once per visit
