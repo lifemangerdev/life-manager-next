@@ -1,7 +1,7 @@
 'use client';
 import { ChangeEvent, FormEvent, useContext, useEffect, useRef, useState } from 'react';
-import { SUB_SEP } from '@/lib/categories';
-import { BIZ_CATS_KEY, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, REL_CATS_KEY, relPath, relSideOf, THEMES, WORK_CATS_KEY } from '@/lib/config';
+import { catTxn, renameCat, SUB_SEP } from '@/lib/categories';
+import { BIZ_CATS_KEY, bizIds, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, REL_CATS_KEY, relPath, relSideOf, THEMES, WORK_CATS_KEY } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
 import { phoneEmail, supabase } from '@/lib/supabase';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
@@ -486,6 +486,50 @@ function BusinessSettings() {
   const nav = useContext(NavCtx);
   const bizs = list('biz');
   const closed = (b: any) => ['Closed', 'Sold'].includes(b.status);
+  // a finance category and a main Work category with the same name are one category: a new name or emoji goes to both
+  const sameName = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const finTwin = (name: any) => list(BIZ_CATS_KEY).find((c: any) => sameName(c.name, name));
+  const workTwin = (name: any) => list(WORK_CATS_KEY).find((c: any) => !c.parent && sameName(c.name, name));
+  type Txn = ReturnType<typeof catTxn>;
+  // what's filed under a category moves with its new name (only work rows: a personal category can share the name)
+  const moveFinUses = (t: Txn, from: string, to: string) => ([['exp', 'cat'], ['bud', 'cat'], ['ven', 'vcat']] as const).forEach(([k, n]) => {
+    const isWork = (r: any) => r.share === 'Work' || r.share === 'Both' || bizIds(r).length > 0;
+    const next = (r: any) => (r[n] && isWork(r) ? renameCat(r[n], from, to) : r[n]);
+    if (t.list(k).some((r: any) => next(r) !== r[n])) t.setKey(k, t.list(k).map((r: any) => ({ ...r, [n]: next(r) })));
+  });
+  const moveWorkUses = (t: Txn, from: string, to: string) => {
+    const moved = (v: any) => (v === from ? to : String(v || '').startsWith(from + SUB_SEP) ? to + String(v).slice(from.length) : v);
+    ['todo', 'hab', 'sch', 'schi', 'tt'].forEach((k) => { if (t.list(k).some((r: any) => moved(r.wcat) !== r.wcat)) t.setKey(k, t.list(k).map((r: any) => (moved(r.wcat) !== r.wcat ? { ...r, wcat: moved(r.wcat) } : r))); });
+  };
+  // the other list's row takes only what was changed; a new name it already has elsewhere is left alone
+  const twinChanges = (before: any, after: any, others: any[], twin: any) => ({
+    ...(before.name !== after.name ? (others.some((c: any) => c !== twin && sameName(c.name, after.name)) ? {} : { name: after.name }) : {}),
+    ...((before.icon || '') !== (after.icon || '') ? { icon: after.icon || '' } : {}),
+  });
+  const onFinEdited = (before: any, after: any) => {
+    const t = catTxn(list, setKey);
+    if (before.name !== after.name) moveFinUses(t, before.name, after.name);
+    const twin = workTwin(before.name);
+    if (!twin) return;
+    const ch: any = twinChanges(before, after, list(WORK_CATS_KEY), twin);
+    if (!Object.keys(ch).length) return;
+    t.setKey(WORK_CATS_KEY, list(WORK_CATS_KEY).map((c: any) => (c === twin ? { ...c, ...ch } : c)));
+    if (ch.name) moveWorkUses(t, twin.name, ch.name);
+  };
+  const onWorkEdited = (before: any, after: any) => {
+    const t = catTxn(list, setKey);
+    // renaming or moving one renames it on everything filed under it ("Kitchen" covers "Kitchen › Prep")
+    const rows = list(WORK_CATS_KEY);
+    const from = relPath(rows, before), to = relPath(rows.map((r: any) => (r.id === after.id ? after : r)), after);
+    if (from && from !== to) moveWorkUses(t, from, to);
+    const twin = !before.parent && !after.parent ? finTwin(before.name) : null;
+    if (!twin) return;
+    const ch: any = twinChanges(before, after, list(BIZ_CATS_KEY), twin);
+    if (!Object.keys(ch).length) return;
+    t.setKey(BIZ_CATS_KEY, list(BIZ_CATS_KEY).map((c: any) => (c === twin ? { ...c, ...ch } : c)));
+    if (ch.name) moveFinUses(t, twin.name, ch.name);
+  };
+  const linked = (show: boolean, other: string) => (show ? <span className="tag" title={`A new name or emoji here also changes it in ${other}`}>🔗 Linked</span> : null);
   return (
     <Card title="🏢 Business">
       <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Each business gets its own tab in <b>Expenses</b>, <b>Budget</b> and <b>Contacts</b>, so its money and people stay apart from your personal ones (the main tab becomes 👤 Personal). Mark an expense, budget or contact for a business with its 🏢 For business field.</p>
@@ -497,20 +541,15 @@ function BusinessSettings() {
         </label>
       )) : <p className="mu">No businesses yet.</p>}
       <button type="button" className="fclear" onClick={() => nav('work', 'biz')}>🏢 Add or edit businesses in Work › Business</button>
-      <h4 style={{ margin: '18px 0 4px' }}>🏷️ Business expense &amp; budget categories</h4>
-      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>An expense Related to <b>Work</b>, and a budget marked for a business, choose their Category from these instead of your personal ones.</p>
-      <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category" />
+      <h4 style={{ margin: '18px 0 4px' }}>🏷️ Finance categories for business (Work)</h4>
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>An expense Related to <b>Work</b>, and a budget marked for a business, choose their Category from these instead of your personal ones. One with the same name as a main Work category is 🔗 linked to it: a new name or emoji changes both.</p>
+      <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category" onEdited={onFinEdited}
+        extra={[{ l: 'Linked', ic: '🔗', cell: (c) => linked(!!workTwin(c.name), 'Work categories') }]} />
       <h4 style={{ margin: '18px 0 4px' }}>🧩 Work categories (Todo, Habits, Schedule, Time Tracker)</h4>
       <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>A task, habit, schedule activity or time entry in the <b>Work</b> life area picks its <b>Work category</b> from these (↳＋ adds a sub-category, e.g. Kitchen › Prep).</p>
       <Crud k={WORK_CATS_KEY} empty="No work categories — add one." editable reorderable confirmDelete="work category" parentField="parent" childLabel="sub-category"
-        // renaming or moving one renames it on everything filed under it ("Kitchen" covers "Kitchen › Prep")
-        onEdited={(before, after) => {
-          const rows = list(WORK_CATS_KEY);
-          const from = relPath(rows, before), to = relPath(rows.map((r: any) => (r.id === after.id ? after : r)), after);
-          if (!from || from === to) return;
-          const moved = (v: any) => (v === from ? to : String(v || '').startsWith(from + SUB_SEP) ? to + String(v).slice(from.length) : v);
-          ['todo', 'hab', 'sch', 'schi', 'tt'].forEach((k) => { if (list(k).some((r: any) => moved(r.wcat) !== r.wcat)) setKey(k, list(k).map((r: any) => (moved(r.wcat) !== r.wcat ? { ...r, wcat: moved(r.wcat) } : r))); });
-        }} />
+        onEdited={onWorkEdited}
+        extra={[{ l: 'Linked', ic: '🔗', cell: (c) => linked(!c.parent && !!finTwin(c.name), 'Finance categories for business') }]} />
     </Card>
   );
 }

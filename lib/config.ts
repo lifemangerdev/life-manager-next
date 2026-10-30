@@ -82,7 +82,7 @@ const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<
 
 // a category dropdown over the Finance categories, showing each category's icon
 const FIN_CAT_SEL: Partial<Field> = { opts: (l) => catOptions(l(FIN_CATS_KEY)), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v), split: 'Sub-category' };
-/** Business expense / budget categories (Settings › Business), stored like the finance ones. */
+/** Finance categories for business (Settings › Business): work expenses and budgets, stored like the personal finance ones. */
 export const BIZ_CATS_KEY = 'bcat';
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
 
