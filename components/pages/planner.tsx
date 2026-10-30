@@ -172,7 +172,7 @@ function TodoTab({ which }: { which: '*' | 'life' | 'work' }) {
             card={todoCard}
             extra={[
               // Important / Urgent as small badges in the table (their own columns are left out there)
-              { l: 'Flags', ic: '🚩', after: 'dur', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
+              { l: 'Flags', ic: '🚩', after: 'dur', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">📌</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
               // time tracked on the task, with the button that starts the timer for it
               { l: 'Time', ic: '⏱️', cell: (r) => (
                 <span className="ttime">
@@ -213,7 +213,7 @@ function TodoTab({ which }: { which: '*' | 'life' | 'work' }) {
             card={todoCard}
             extra={[
               // Important / Urgent as small badges in the table (their own columns are left out there)
-              { l: 'Flags', ic: '🚩', after: 'dur', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
+              { l: 'Flags', ic: '🚩', after: 'dur', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">📌</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
               // time tracked on the task, with the button that starts the timer for it
               { l: 'Time', ic: '⏱️', cell: (r) => (
                 <span className="ttime">

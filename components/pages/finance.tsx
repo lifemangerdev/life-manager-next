@@ -942,7 +942,7 @@ export function Budget() {
     return (
       <>
         {pic ? <AttImg att={pic} alt={b.name || b.cat} className="cph fit" /> : <div className="cph">🎯</div>}
-        <h4>{b.name || b.cat}{lookOf(b)}{b.important ? <span className="tag" title="Important">⚠️</span> : null}{b.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</h4>
+        <h4>{b.name || b.cat}{lookOf(b)}{b.important ? <span className="tag" title="Important">📌</span> : null}{b.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</h4>
         {b.sw && list('sw').find((x: any) => String(x.id) === String(b.sw)) ? (
           <div style={{ fontSize: 13 }}>💻 {list('sw').find((x: any) => String(x.id) === String(b.sw)).name} subscription</div>
         ) : null}
@@ -1046,7 +1046,7 @@ export function Budget() {
         // when a weekly / monthly / quarterly / yearly budget falls
         { l: 'When', ic: '📅', after: 'rec', cell: (r) => (r.rec === 'Weekly' && [].concat(r.days || []).length ? [].concat(r.days).map((d: string) => d.slice(0, 3)).join(', ') : budgetWhen(r).replace(/^ \(|\)$/g, '') || null) },
         // Important / Urgent as small badges in the table, like Todo
-        { l: 'Flags', ic: '🚩', after: 'nw', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">⚠️</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
+        { l: 'Flags', ic: '🚩', after: 'nw', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">📌</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
         // the bags (Lists › Bags) this item is kept in
         { l: 'In bag', ic: '👜', after: 'merch', cell: (r) => inBags(r).length ? inBags(r).map((g: any) => <span key={g.id} className="tag withpic">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : '👜 '}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>) : null },
         ...(mode === 'today' ? [{ l: "Today's cost", ic: '🛒', after: 'lim', cell: (r: any) => money(amountPerDay(r)), total: (rows: any[]) => `Total ${money(rows.reduce((a, r) => a + amountPerDay(r), 0))}` }] : []),
