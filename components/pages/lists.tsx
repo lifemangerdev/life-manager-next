@@ -1,6 +1,6 @@
 'use client';
 import { ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { C, inBiz, PLATS, WATCH } from '@/lib/config';
+import { bizIds, C, inBiz, PLATS, WATCH } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { cm, fmtDateTime, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
@@ -983,13 +983,14 @@ export function Software() {
   // 🗂️ All, then a tab per platform (software on several platforms shows in each of theirs)
   // 🏠 Local: built into the device (clock, calculator…), tagged "local"; 📲 Apps: the rest
   const isLocal = (s: any) => [].concat(s.tags || []).some((t: string) => String(t).toLowerCase() === 'local');
-  const swList = (plat?: string, kind?: 'apps' | 'local') => (
+  // biz: '*' all, a business's id, or '' the personal ones (Personal and Both)
+  const swList = (plat?: string, kind?: 'apps' | 'local', biz = '*') => (
     <Crud
-      key={`${plat || 'all'}-${kind || ''}`}
+      key={`${biz}-${plat || 'all'}-${kind || ''}`}
       k="sw"
       empty={kind === 'local' ? 'No built-in apps yet — tag software "local" to list it here.' : plat ? `No ${plat.toLowerCase()}s added yet.` : 'No software added yet.'}
-      filter={plat || kind ? (s) => (!plat || [].concat(s.plat || []).includes(plat as never)) && (!kind || (kind === 'local') === isLocal(s)) : undefined}
-      defaults={plat || kind === 'local' ? { ...(plat ? { plat: [plat] } : {}), ...(kind === 'local' ? { tags: ['local'] } : {}) } : undefined}
+      filter={(s) => (biz === '*' || (biz ? inBiz(s, biz) : s.share !== 'Work')) && (!plat || [].concat(s.plat || []).includes(plat as never)) && (!kind || (kind === 'local') === isLocal(s))}
+      defaults={{ ...(plat ? { plat: [plat] } : {}), ...(kind === 'local' ? { tags: ['local'] } : {}), ...(biz === '*' ? {} : biz ? { share: 'Work', biz: [biz] } : { share: 'Personal' }) }}
       editable
       fieldTotals={{ name: (rows) => `${rows.length} software` }}
       // software saved with a link but without its platform ticked opens with it ticked, so the link stays
@@ -1015,25 +1016,27 @@ export function Software() {
     />
   );
   const PLAT_TABS: [string, string][] = [['📱 Mobile app', 'Mobile application'], ['🖥️ Desktop application', 'Desktop application'], ['🌐 Web application', 'Web application']];
+  // mobile and desktop split into downloaded apps and the device's own (local) ones
+  const platTabs = (biz: string) => PLAT_TABS.map(([l, p]) => [l, p === 'Web application' ? swList(p, undefined, biz) : (
+    <Tabbed key={`${biz}-${p}`} label="🗂️ All" main={swList(p, undefined, biz)} more={[['📲 Apps', swList(p, 'apps', biz)], ['🏠 Local', swList(p, 'local', biz)]]} />
+  )] as [string, ReactNode]);
+  // businesses with a tab: open ones you've saved software for
+  const swBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && r.some((s: any) => s.share !== 'Personal' && inBiz(s, b.id)));
+  const scoped = (biz: string) => <Tabbed key={biz || 'personal'} label="🗂️ All" main={swList(undefined, undefined, biz)} more={platTabs(biz)} />;
+  const hint = <Hint>Tick every platform the software is available on. To track what it costs, link it from a budget (Finance › Budget › Software) — the Downloaded switch (In stock on the budget) stays the same on the software and its budgets.</Hint>;
   return (
     <Tabbed
-      label="🗂️ All"
+      // 🗂️ All, 👤 Personal and each business, each with its platform tabs (just the platform tabs while no business has software)
+      label={swBiz.length ? '👤 Personal' : '🗂️ All'}
+      before={swBiz.length ? [['🗂️ All', scoped('*')]] : undefined}
       analytics={
         <Stats>
           <Stat l="Total" v={r.length} />
           {PLATS.map((p) => <Stat key={p} l={p} v={r.filter((x: any) => [].concat(x.plat || []).includes(p as never)).length} />)}
         </Stats>
       }
-      main={
-        <>
-          <Hint>Tick every platform the software is available on. To track what it costs, link it from a budget (Finance › Budget › Software) — the Downloaded switch (In stock on the budget) stays the same on the software and its budgets.</Hint>
-          {swList()}
-        </>
-      }
-      // mobile and desktop split into downloaded apps and the device's own (local) ones
-      more={PLAT_TABS.map(([l, p]) => [l, p === 'Web application' ? swList(p) : (
-        <Tabbed key={p} label="🗂️ All" main={swList(p)} more={[['📲 Apps', swList(p, 'apps')], ['🏠 Local', swList(p, 'local')]]} />
-      )] as [string, ReactNode])}
+      main={<>{hint}{swBiz.length ? scoped('') : swList()}</>}
+      more={swBiz.length ? swBiz.map((x: any) => [`🏢 ${x.name}`, scoped(String(x.id))] as [string, ReactNode]) : platTabs('*')}
     />
   );
 }
@@ -1097,7 +1100,7 @@ export function Vendors() {
     if (!v.isSw) { if (sw?.venMade) { await copyAtt(null, `sw-${sw.id}-photo`, sw.photo); del('sw', sw.id); } else if (sw) patch('sw', sw.id, { fromVen: '' }); return; }
     const id = sw ? sw.id : Date.now() + 2;
     const plat = [].concat(v.plat || []);
-    const row = { name: v.name, vendor: v.name, plat, ...(v.web && plat.includes('Web application' as never) && !sw?.wurl ? { wurl: v.web } : {}), ...(v.logo || !sw ? { photo: await copyAtt(v.logo, `sw-${id}-photo`, sw?.photo) } : {}), fromVen: v.id };
+    const row = { name: v.name, vendor: v.name, plat, share: v.share || 'Personal', biz: bizIds(v), ...(v.web && plat.includes('Web application' as never) && !sw?.wurl ? { wurl: v.web } : {}), ...(v.logo || !sw ? { photo: await copyAtt(v.logo, `sw-${id}-photo`, sw?.photo) } : {}), fromVen: v.id };
     if (sw) patch('sw', sw.id, row);
     else add('sw', { id, created: new Date().toISOString(), venMade: true, ...row });
   };
