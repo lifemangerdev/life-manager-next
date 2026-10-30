@@ -818,6 +818,7 @@ function BudgetAnalytics({ budgets, all }: { budgets: any[]; all?: boolean }) {
         {/* All: budgeted for personal life vs each business */}
         {all && scope === 'all' ? <Pie title="👥 Personal vs work" mode={chart} fmt={money} data={group((b) => (bizIds(b).length ? list('biz').find((x: any) => String(x.id) === bizIds(b)[0])?.name || 'Work' : 'Personal'))} /> : null}
         <Pie title="📐 Fixed vs variable" mode={chart} fmt={money} data={group((b) => b.ctype || 'Not set')} />
+        <Pie title="🧭 Direct vs indirect" mode={chart} fmt={money} data={group((b) => b.cdir || 'Not set')} />
         <Pie title="♻️ By usage recurring" mode={chart} fmt={money} data={group((b) => b.use || 'Same as payment')} />
         <Pie title="📦 In stock vs out of stock" mode={chart} fmt={money} data={group((b) => (b.stock ? 'In stock' : 'Out of stock'))} />
         <Pie title="🔁 By payment recurring" mode={chart} fmt={money} data={group((b) => b.rec || 'Monthly')} />
@@ -997,6 +998,7 @@ export function Budget() {
           {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}
           <span className="tag">{when}</span>
           {b.ctype ? <span className="tag">{b.ctype}</span> : null}
+          {b.cdir ? <span className="tag">{b.cdir}</span> : null}
           {b.kind ? <span className="tag">{b.kind}</span> : null}
           {b.use ? <span className="tag">Used {String(b.use).toLowerCase()}</span> : null}
         </div>
@@ -1100,7 +1102,7 @@ export function Budget() {
         ['Total amount', money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0))],
       ]}
       tableHide={['important', 'urgent']}
-      tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
+      tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
       // the minimum and ideal prices show as one range (both are still asked in the form)
       hideCols={['ideal', 'min']}
       extra={[

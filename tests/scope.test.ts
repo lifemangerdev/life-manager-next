@@ -168,3 +168,15 @@ describe('budget cost type', () => {
     expect(ASK_FIRST.bud).toContain('ctype');
   });
 });
+
+describe('budget direct or indirect cost', () => {
+  it('is asked first, optional, and can be bulk edited', async () => {
+    const { ASK_FIRST } = await import('@/lib/config');
+    const x = C.bud.f.find((f) => f.n === 'cdir')!;
+    expect(x.o).toEqual(['Direct cost', 'Indirect cost']);
+    expect(x.opt).toBe(true);
+    expect(ASK_FIRST.bud).toContain('cdir');
+    const { bulkChanges } = await import('@/components/BulkBudget');
+    expect(bulkChanges({ cdir: 'Direct cost' })).toEqual({ cdir: 'Direct cost' });
+  });
+});
