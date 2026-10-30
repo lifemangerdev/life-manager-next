@@ -683,8 +683,15 @@ export function Savings() {
 }
 
 export function Banks() {
-  const { list } = useStore();
+  const { list, add } = useStore();
   const r = list('bank');
+  // a bank that isn't in Vendors (Brands) yet is added there, with the account's logo
+  const addVendor = async (b: any) => {
+    const n = String(b.bank || '').trim();
+    if (!n || list('ven').some((v: any) => String(v.name || '').trim().toLowerCase() === n.toLowerCase())) return;
+    const id = Date.now() + 1;
+    add('ven', { id, name: n, logo: await copyAtt(b.logo, `ven-${id}-logo`), vcat: '', web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
+  };
   const sv = sumOf(r, 'bal', (x) => x.atype === 'Savings' || x.atype === 'Salary');
   return (
     <Tabbed
@@ -703,6 +710,8 @@ export function Banks() {
             k="bank"
             empty="No bank accounts added yet."
             editable
+            onAdded={addVendor}
+            onEdited={(_, b) => addVendor(b)}
             confirmDelete="bank account"
             // businesses (Work › Business) that use this account
             extra={[{ l: 'Business', ic: '🏢', cell: (b) => { const bs = list('biz').filter((x: any) => String(x.bank) === String(b.id)); return bs.length ? bs.map((x: any) => <span key={x.id} className="tag">🏢 {x.name}</span>) : null; } }]}
