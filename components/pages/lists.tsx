@@ -963,10 +963,42 @@ export function Bags() {
   return <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" fieldTotals={{ inside: (rows) => `${qtyIn(rows)} qty` }} />;
 }
 /** 🏫 Your schools, colleges and universities; each one's people are linked both ways with Contacts. */
+/** What a place takes from its institute: being your school or college, you've been there. */
+export const eduPlace = (e: any) => ({ title: e.name, ptype: 'Educational institute', fromEdu: e.id, ...(e.addr ? { loc: e.addr } : {}) });
+// places other things point to (a time entry, a task, a schedule, where you met someone) are kept when their institute goes
+const PLACE_USES: [string, string][] = [['tt', 'plc'], ['todo', 'plc'], ['sch', 'plc'], ['schi', 'plc'], ['con', 'metAt']];
+
 export function Education() {
-  const { list, patch } = useStore();
+  const { list, patch, add, del } = useStore();
   const sync = (b: any, r: any) => syncBackLinks(list, patch, 'edu', 'people', 'edu', b, r);
-  return <Crud k="edu" empty="No institutes yet — add your schools, colleges and universities." editable confirmDelete="institute" photoInTitle onAdded={(r) => sync(null, r)} onEdited={sync} onDeleted={(r) => sync(r, null)} fieldTotals={{ name: (rows) => `${rows.length} institute${rows.length === 1 ? '' : 's'}` }} />;
+  const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  // 📍 every institute is also a place: its own row in Places, or the one already there by its name
+  const toPlace = async (e: any) => {
+    const mine = list('plc').find((p: any) => String(p.fromEdu || '') === String(e.id));
+    const p = mine || list('plc').find((x: any) => !x.fromEdu && same(x.title, e.name));
+    const id = p ? p.id : Date.now() + 6 + (+e.id % 1000);
+    const photo = e.photo && (!p || !p.photo || mine) ? { photo: await copyAtt(e.photo, `plc-${id}-photo`, p?.photo) } : {};
+    const g = e.addr && e.addr !== p?.loc ? await regionOfPlace(e.addr).catch(() => null) : null;
+    if (p) patch('plc', p.id, { ...eduPlace(e), ...photo, ...(g || {}) });
+    else add('plc', { id, status: 'Visited', eduMade: true, created: new Date().toISOString(), ...eduPlace(e), ...photo, ...(g || {}) });
+  };
+  // a place it made goes with it, unless something else uses that place; otherwise it just stops following
+  const fromPlace = async (e: any) => {
+    const p = list('plc').find((x: any) => String(x.fromEdu || '') === String(e.id));
+    if (!p) return;
+    const used = PLACE_USES.some(([k, n]) => list(k).some((r: any) => String(r[n] || '') === String(p.id)));
+    if (!p.eduMade || used) { patch('plc', p.id, { fromEdu: '' }); return; }
+    await copyAtt(null, `plc-${p.id}-photo`, p.photo);
+    del('plc', p.id);
+  };
+  // institutes added before this: their places are filled in on opening
+  const filled = useRef(false);
+  useEffect(() => {
+    if (filled.current) return;
+    filled.current = true;
+    list('edu').filter((e: any) => !list('plc').some((p: any) => String(p.fromEdu || '') === String(e.id))).forEach(toPlace);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return <Crud k="edu" empty="No institutes yet — add your schools, colleges and universities." editable confirmDelete="institute" photoInTitle onAdded={(r) => { sync(null, r); toPlace(r); }} onEdited={(b, r) => { sync(b, r); toPlace(r); }} onDeleted={(r) => { sync(r, null); fromPlace(r); }} fieldTotals={{ name: (rows) => `${rows.length} institute${rows.length === 1 ? '' : 's'}` }} />;
 }
 export const Ideas = () => <StatusList k="idea" label="Ideas" statuses={['New', 'Exploring', 'In progress', 'Done']} empty="No ideas yet — jot one down." />;
 

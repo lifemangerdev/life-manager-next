@@ -127,3 +127,13 @@ describe('the Study tab', () => {
     expect(keys('lists').filter((k) => ['word', 'sk', 'qt', 'edu'].includes(k))).toEqual([]);
   });
 });
+
+describe('an institute is also a place', () => {
+  it('takes its name and address, and a place type that exists', async () => {
+    const { eduPlace } = await import('@/components/pages/lists');
+    const p = eduPlace({ id: 7, name: 'DPS', addr: 'Delhi' });
+    expect(p).toEqual({ title: 'DPS', ptype: 'Educational institute', fromEdu: 7, loc: 'Delhi' });
+    expect(C.plc.f.find((x) => x.n === 'ptype')!.o).toContain(p.ptype);
+    expect(eduPlace({ id: 7, name: 'DPS' })).not.toHaveProperty('loc');
+  });
+});
