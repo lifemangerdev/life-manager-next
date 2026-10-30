@@ -111,3 +111,6 @@ label.yn-tick{display:inline-flex;flex-direction:row;align-items:center;gap:8px}
 
 /* a filter: is or is not, then the value */
 .fpick{display:inline-flex;align-items:center;gap:4px;max-width:100%}.fbar select.fnot{max-width:170px;color:var(--mu)}.fbar select.fnot.set{color:var(--rd);background:none;font-weight:500}
+
+/* the meal planner: a week as a grid you type straight into */
+.mealplan{background:var(--sf);box-shadow:var(--lift)}.mealplan table{min-width:880px;table-layout:fixed}.mealplan thead th:first-child{width:64px}.mealplan tbody th{font-size:13px;color:var(--tx);border-bottom:1px solid var(--bd);padding:10px}.mealplan tr.on th{color:var(--ac)}.mealplan tr.on td{background:var(--acs)}.mealplan th+th,.mealplan td{border-left:1px solid var(--bd)}.mealplan td{padding:0;vertical-align:top}.mealplan tbody tr:hover td{background:none}.mealplan tr.on:hover td{background:var(--acs)}.mealplan textarea{display:block;width:100%;min-height:60px;resize:vertical;background:none;border:0;border-radius:0;padding:10px;font:inherit;font-size:13.5px}.mealplan textarea:focus-visible{background:var(--sf);box-shadow:inset 0 0 0 2px var(--ac)}

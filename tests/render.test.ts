@@ -50,6 +50,16 @@ describe('a contact in the budget', () => {
     expect(findPayBudget([{ id: 1, name: 'Ramesh', share: 'Work', conId: 3 }], ramesh)).toBeUndefined();
   });
 });
+describe('meal planner', () => {
+  it('draws the week by meal, with what is saved', async () => {
+    const { MealPlanner } = await import('@/components/pages/health');
+    const before = store.S;
+    store.S = { ...before, mealPlan: { Mon: { lunch: 'Dal rice' } } };
+    const html = renderToString(h(MealPlanner));
+    store.S = before;
+    for (const x of ['Early morning', 'Breakfast', 'Lunch', 'Afternoon ~ Evening mid', 'Dinner', 'Night', 'Mon', 'Sun', 'Dal rice']) expect(html).toContain(x);
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

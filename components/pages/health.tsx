@@ -57,6 +57,37 @@ export function DietGoals() {
 }
 
 export function Diet() {
+  return <Tabbed label="🍽️ Today" main={<DietToday />} more={[['🗓️ Meal planner', <MealPlanner key="plan" />]]} />;
+}
+
+const MEAL_SLOTS: [string, string][] = [['early', 'Early morning'], ['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['mid', 'Afternoon ~ Evening mid'], ['dinner', 'Dinner'], ['night', 'Night']];
+/** 🗓️ What to eat through the week: one box per day and meal, saved as you leave it. */
+export function MealPlanner() {
+  const { S, setKey } = useStore();
+  const plan = S.mealPlan || {};
+  const set = (day: string, slot: string, v: string) => {
+    if ((plan[day]?.[slot] || '') !== v) setKey('mealPlan', { ...plan, [day]: { ...plan[day], [slot]: v } });
+  };
+  return (
+    <div className="tw mealplan">
+      <table>
+        <thead><tr><th aria-label="Day" />{MEAL_SLOTS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
+        <tbody>
+          {Object.keys(DAY_NAMES).map((d) => (
+            <tr key={d} className={d === todayName() ? 'on' : ''}>
+              <th scope="row">{d}</th>
+              {MEAL_SLOTS.map(([k, l]) => (
+                <td key={k}><textarea key={plan[d]?.[k] || ''} rows={2} aria-label={`${DAY_NAMES[d]} ${l}`} defaultValue={plan[d]?.[k] || ''} onBlur={(e) => set(d, k, e.target.value.trim())} /></td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function DietToday() {
   const { S, list } = useStore();
   const goal = +S.calGoal || 2000;
   const t = today();
