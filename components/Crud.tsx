@@ -758,6 +758,7 @@ function SelectBox({ f, cur }: { f: Field; cur?: any }) {
   const { list } = useStore();
   const ref = useRef<HTMLSelectElement>(null);
   const [alt, setAlt] = useState(false);
+  const [dep, setDep] = useState('');
   useEffect(() => {
     const form = ref.current?.form;
     if (!form || !f.alt) return;
@@ -766,6 +767,7 @@ function SelectBox({ f, cur }: { f: Field; cur?: any }) {
       const el = form.elements.namedItem(dep) as HTMLInputElement | null;
       const v = String(el?.value || '');
       setAlt(vals.includes('*') ? !!v : vals.includes(v));
+      setDep(v);
     };
     read();
     const on = (e: Event) => (e.target as HTMLInputElement).name === dep && read();
@@ -773,14 +775,14 @@ function SelectBox({ f, cur }: { f: Field; cur?: any }) {
     form.addEventListener('input', on);
     return () => { form.removeEventListener('change', on); form.removeEventListener('input', on); };
   }, [f.alt]);
-  const opts = alt && f.alt ? f.alt.opts(list) : f.opts ? f.opts(list) : f.o!;
+  const opts = alt && f.alt ? f.alt.opts(list, dep) : f.opts ? f.opts(list) : f.o!;
   const vic = alt && f.alt?.vic ? f.alt.vic : f.vic;
   // keep a saved value that isn't in the list (e.g. typed before this became a dropdown) so editing doesn't lose it
   const ic = (v: string) => { const i = vic?.(list, v); return i ? i + ' ' : ''; };
   const known = !cur || opts.some((o: any) => (typeof o === 'string' ? o === cur : o.g === cur || o.o.some((x: string) => `${o.g} › ${x}` === cur)));
-  if (f.split) return <SplitSelect f={f} cur={cur} opts={opts} ic={ic} selRef={ref} key={alt ? 'alt' : 'main'} />;
+  if (f.split) return <SplitSelect f={f} cur={cur} opts={opts} ic={ic} selRef={ref} key={alt ? `alt-${dep}` : 'main'} />;
   return (
-    <select ref={ref} name={f.n} defaultValue={cur ?? f.default ?? (f.none ? '' : undefined)} key={alt ? 'alt' : 'main'}>
+    <select ref={ref} name={f.n} defaultValue={cur ?? f.default ?? (f.none ? '' : undefined)} key={alt ? `alt-${dep}` : 'main'}>
       {f.none ? <option value="">{f.none}</option> : null}
       {known ? null : <option value={cur}>{cur}</option>}
       {opts.map((o: any) =>

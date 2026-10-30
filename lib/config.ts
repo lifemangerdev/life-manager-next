@@ -57,7 +57,7 @@ export type Field = {
   last?: boolean | number; // shown after the other fields in tables, cards and lists (the form keeps it where it is); numbers set their order
   bare?: boolean; // 'file' photo: rows without one show nothing in its place (no placeholder icon)
   split?: string; // 'select' with grouped choices: asked as two dropdowns — the main choice, then (this label) one of its subs
-  alt?: { when: [string, string[]]; opts: (list: (k: string) => any[]) => any[]; vic?: (list: (k: string) => any[], v: string) => string }; // 'select': other choices while another field has one of these values ('*' = any)
+  alt?: { when: [string, string[]]; opts: (list: (k: string) => any[], dep: string) => any[]; vic?: (list: (k: string) => any[], v: string) => string }; // 'select': other choices while another field has one of these (dep: its value) values ('*' = any)
   create?: string; // 'combo': a name that isn't suggested yet is offered as "＋ Create <create> “…”" (e.g. a new merchant)
   noCreate?: boolean; // chips: only configured suggestions may be selected; typing a new value is not allowed
   addNew?: string; // 'ref': a "＋ Add a new …" choice that creates the row (named as typed) in the referenced list and picks it
@@ -731,8 +731,8 @@ export const C: Record<string, Collection> = {
       // asked first: personal, a business's (Which business: its own tab), or both
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
       { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
-      f('name', 'Vendor / Brand', '🏪'), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), // a work vendor (Related to Work / Both) picks from the business categories and the Work categories (Settings › Business)
-      f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l) => catOptions(uniqByName([...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) } }),
+      f('name', 'Vendor / Brand', '🏪'), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), // a work vendor picks from the business categories and the Work categories (Settings › Business); one for Both, from those and the personal ones too
+      f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l, dep) => catOptions(uniqByName([...(dep === 'Both' ? l(FIN_CATS_KEY) : []), ...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) || catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) } }),
       f('web', 'Website', '🔗', 'url', { opt: true }), f('phone', 'Contact', '📞', 'text', { opt: true }),
       f('addr', 'Address', '📍', 'text', { opt: true, ph: 'Search an address or place', maps: true }),
       // a vendor that's also a software (e.g. Canva): it shows in Lists › Software too, with its name, logo, website and platforms
