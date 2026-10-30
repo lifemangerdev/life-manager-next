@@ -1,7 +1,7 @@
 'use client';
 import { FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import { NavCtx } from './home';
-import { attDB, photoDB, shrinkImage, usePhotos, useStore } from '@/lib/store';
+import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, Crud } from '../Crud';
@@ -378,6 +378,7 @@ function ProgressPhotos() {
   const nav = useContext(NavCtx);
   const [busy, setBusy] = useState('');
   const [view, setView] = useState<any>(null);
+  const viewSrc = useFullSrc(view);
   const t = today(), thisWeek = weekOf(t);
   const mine = (photos || []).filter((x) => x.album === PROGRESS_ALBUM && x.pose);
   // weeks with photos, newest first, plus this week so its empty slots can be filled
@@ -437,7 +438,7 @@ function ProgressPhotos() {
         <div className="lbw">
           <button className="lbk" aria-label="Close" onClick={() => setView(null)} />
           <div className="lbp">
-            <img src={view.data} alt={view.caption} />
+            <img src={viewSrc} alt={view.caption} />
             <p><b>{view.caption}</b> · {fmtDate(view.date)}</p>
             <label className="btn" style={{ display: 'inline-block', cursor: 'pointer' }}>
               Replace<input type="file" accept="image/*" hidden onChange={(e) => { const p = POSES.find(([k]) => k === view.pose)!; upload(e.target.files?.[0], p[0], p[1], weekOf(view.date)); setView(null); }} />

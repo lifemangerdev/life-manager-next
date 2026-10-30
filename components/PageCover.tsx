@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { attDB, photoDB, photoToAlbum, shrinkImage, useStore } from '@/lib/store';
+import { attDB, fullPhoto, photoDB, photoToAlbum, shrinkImage, useStore } from '@/lib/store';
 import { Popup } from './ui';
 import { NAV } from '@/lib/config';
 import { AttImg, isUrl } from './Crud';
@@ -9,7 +9,7 @@ import { AttImg, isUrl } from './Crud';
 function PhotoPicker({ onPick, onClose }: { onPick: (p: any) => void; onClose: () => void }) {
   const [photos, setPhotos] = useState<any[] | null>(null);
   const [album, setAlbum] = useState('');
-  useEffect(() => { photoDB.all().then((x) => setPhotos(x.sort((a: any, b: any) => (b.id || 0) - (a.id || 0)))).catch(() => setPhotos([])); }, []);
+  useEffect(() => { photoDB.thumbs().then((x) => setPhotos(x.sort((a: any, b: any) => (b.id || 0) - (a.id || 0)))).catch(() => setPhotos([])); }, []);
   const albums = [...new Set((photos || []).map((p) => p.album || 'Unsorted'))].sort();
   const shown = (photos || []).filter((p) => !album || (p.album || 'Unsorted') === album);
   return (
@@ -169,7 +169,7 @@ export function PageCover({ page }: { page: string }) {
     try {
       if (p.url) { set({ id: `cover-${page}-${Date.now()}`, url: p.url, type: 'link' }); setErr(''); return; }
       const meta = { id: `cover-${page}-${Date.now()}`, name: p.caption || 'photo.jpg', type: 'image/jpeg' };
-      await attDB.put({ ...meta, data: p.data });
+      await attDB.put({ ...meta, data: (await fullPhoto(p)).data });
       set(meta);
       setErr('');
     } catch {

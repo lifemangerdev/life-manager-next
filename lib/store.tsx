@@ -325,6 +325,17 @@ function files(store: 'p' | 'att' | 'bak') {
       return data ? data.value : undefined;
     },
     put: async (x: any) => {
+      // a thumbnail-only copy (see thumbs) is merged onto the stored photo, so its full image is never lost
+      if (x._lite) {
+        const { _lite, ...rest } = x;
+        if (rest.data) x = rest;
+        else {
+          const { data: had, error: readErr } = await supabase.from('user_files').select('value').eq('store', store).eq('id', String(x.id)).maybeSingle();
+          if (readErr) throw readErr;
+          if (!had?.value?.data) throw new Error('Could not find the full photo to save.');
+          x = { ...had.value, ...rest };
+        }
+      }
       const { error } = await supabase.from('user_files').upsert({ user_id: uid, store, id: String(x.id), value: x, updated_at: new Date().toISOString() });
       if (error) throw error;
     },
@@ -339,7 +350,33 @@ function files(store: 'p' | 'att' | 'bak') {
   };
 }
 
-export const photoDB = files('p');
+export const photoDB = {
+  ...files('p'),
+  /** Every photo without its full image (`_lite`, with its thumbnail): what lists need, a fraction of the download. */
+  thumbs: async (): Promise<any[]> => {
+    const out: any[] = [];
+    for (let from = 0; ; from += PAGE) {
+      const { data, error } = await supabase.rpc('photo_thumbs', { from_row: from, page_size: PAGE });
+      if (error) return photoDB.all();
+      out.push(...(data as any[]));
+      if ((data as any[]).length < PAGE) return out;
+    }
+  },
+};
+
+/** A photo's full image: what it has, or (a thumbnail-only copy) fetched from the account. */
+export const fullPhoto = async (p: any) => (p?._lite && !p.data ? { ...p, ...(await photoDB.get(p.id)) } : p);
+/** The picture to show when a photo is opened: its thumbnail straight away, then the full image. */
+export function useFullSrc(p: any) {
+  const [full, setFull] = useState<{ id: any; src: string } | null>(null);
+  useEffect(() => {
+    if (!p?._lite || p.data) return;
+    let on = true;
+    photoDB.get(p.id).then((x) => { if (on && x?.data) setFull({ id: p.id, src: x.data }); }).catch(() => {});
+    return () => { on = false; };
+  }, [p?.id, p?._lite, p?.data]);
+  return p ? (full?.id === p.id ? full.src : p.data || p.url || p.th || '') : '';
+}
 
 /** Attachments: { id, name, type, data (data URL) }. Rows keep only { id, name, type }. */
 export const attDB = files('att');
@@ -399,7 +436,7 @@ export function usePhotos() {
   const [photos, setPhotos] = useState<any[] | null>(null);
   const load = useCallback(async () => {
     try {
-      setPhotos(await photoDB.all());
+      setPhotos(await photoDB.thumbs());
     } catch {
       setPhotos([]);
     }

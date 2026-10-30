@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { photoDB, shrinkImage, usePhotos, useStore } from '@/lib/store';
+import { fullPhoto, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, today } from '@/lib/util';
 import { AddPopup, Card, CopyBtn, Empty, Popup, SelBar, useSelection } from '../ui';
 import { isUrl } from '../Crud';
@@ -162,10 +162,11 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
     try {
       setBg('Getting the photo…');
       const { removeBg } = await import('@/lib/bgremove');
-      const png = await removeBg(cur.data || cur.url, setBg);
+      const whole = await fullPhoto(cur);
+      const png = await removeBg(whole.data || whole.url, setBg);
       const s = await shrinkImage(new File([png], 'cutout.png', { type: 'image/png' }));
       const id = Date.now();
-      const { url, ...rest } = cur;
+      const { url, _lite, ...rest } = cur;
       await photoDB.put({ ...rest, id, date: today(), caption: cur.caption ? `${cur.caption} (no background)` : 'No background', data: s.data, th: s.th });
       await reload();
       setOpen(id);
@@ -230,6 +231,7 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
     .filter((x) => !tag || (x.tags || []).includes(tag))
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   const cur = open ? pool.find((x) => x.id === open) : null;
+  const curSrc = useFullSrc(cur);
 
   const upload = async (e: FormEvent<HTMLFormElement>, done: () => void) => {
     e.preventDefault();
@@ -350,7 +352,7 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
             <button key={x.id} className={'th' + (pick.has(x.id) ? ' on' : '')} title={x.caption} onClick={() => (pick.some ? pick.toggle(x.id) : setOpen(x.id))}>
               <input type="checkbox" className="selck psel" aria-label="Select photo" checked={pick.has(x.id)} onClick={(e) => e.stopPropagation()} onChange={() => pick.toggle(x.id)} />
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={x.th || x.data || x.url} alt={x.caption} referrerPolicy="no-referrer" />
+              <img src={x.th || x.data || x.url} alt={x.caption} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
               {/* where it came from, e.g. 👤 a contact's photo, 📓 a journal entry's */}
               {(() => { const u = photoUses(x, listOf)[0]; return u && u.ic !== '🖼️' ? <i className="puse" title={u.l} aria-label={u.l}>{u.ic}</i> : null; })()}
               <span>{x.caption || fmtDate(x.date)}</span>
@@ -366,7 +368,7 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
           <button className="lbk" aria-label="Close" onClick={() => setOpen(null)} />
           <div className="lbp">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={cur.data || cur.url} alt={cur.caption} referrerPolicy="no-referrer" />
+            <img src={curSrc} alt={cur.caption} referrerPolicy="no-referrer" />
             <p><b>{fmtDate(cur.date)}</b> · 📁 {cur.album}{cur.url ? <> · <a href={cur.url} target="_blank" rel="noopener noreferrer">🔗 Open link</a> <CopyBtn text={cur.url} /></> : null}</p>
             {cur.caption ? <p>{cur.caption}</p> : null}
             <p className="puses">📍 <span className="mu">From / used in:</span> {photoUses(cur, listOf).map((u, i) => (
@@ -486,7 +488,7 @@ function Albums({ covers, setCovers, saved, setSaved, onOpen }: {
             <div key={a} className="card albc">
               <button className="albc-cov" title={`Open “${a}”`} onClick={() => onOpen(a)}>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {c ? <img src={c.th || c.data || c.url} alt="" referrerPolicy="no-referrer" /> : <span className="albc-empty">📁</span>}
+                {c ? <img src={c.th || c.data || c.url} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" /> : <span className="albc-empty">📁</span>}
               </button>
               {renaming === a ? (
                 <form className="albc-ren" onSubmit={(e) => { e.preventDefault(); rename(a); }}>
@@ -517,7 +519,7 @@ function Albums({ covers, setCovers, saved, setSaved, onOpen }: {
               {pickAlbum.map((x) => (
                 <button key={x.id} className={'th' + (coverOf(picking)?.id === x.id ? ' on' : '')} onClick={() => choose(picking, x.id)}>
                   {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={x.th || x.data || x.url} alt={x.caption} referrerPolicy="no-referrer" />
+                  <img src={x.th || x.data || x.url} alt={x.caption} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
                   <span>{coverOf(picking)?.id === x.id ? '✓ Cover' : x.caption || fmtDate(x.date)}</span>
                 </button>
               ))}

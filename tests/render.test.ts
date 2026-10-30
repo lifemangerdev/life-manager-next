@@ -24,3 +24,9 @@ describe('every list draws', () => {
     expect(html).not.toContain('Work categories');
   });
 });
+describe('Finance Overview', () => {
+  it('draws', async () => {
+    const { FinOverview } = await import('@/components/pages/finance');
+    expect(renderToString(h(FinOverview))).toContain('Net worth');
+  });
+});

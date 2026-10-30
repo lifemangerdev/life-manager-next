@@ -5,7 +5,7 @@ import { budgetSpent } from './finance';
 import { fmtDur, Running, totalMins } from './timer';
 import { useBody } from './health';
 import { Weather } from '../Weather';
-import { usePhotos, useStore } from '@/lib/store';
+import { useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { cm, daysUntilAnnual, ld, money, sumOf, today, todayName, weekStartOf, ym, fmtDate, fmtTime } from '@/lib/util';
 import { activeHabits, hDone, dayItems, occursOn, openJournalEntry } from './planner';
 
@@ -80,6 +80,7 @@ const jrSnippet = (r: any) => {
 function OnThisDay({ photos }: { photos: any[] | null }) {
   const nav = useContext(NavCtx);
   const [open, setOpen] = useState<any>(null);
+  const openSrc = useFullSrc(open);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);
@@ -106,7 +107,7 @@ function OnThisDay({ photos }: { photos: any[] | null }) {
           {mem.map((p) => (
             <button key={p.id} className="th" title={p.caption || fmtDay(p.date)} onClick={() => setOpen(p)}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.th || p.data || p.url} alt={p.caption || `Photo from ${fmtDay(p.date)}`} referrerPolicy="no-referrer" />
+              <img src={p.th || p.data || p.url} alt={p.caption || `Photo from ${fmtDay(p.date)}`} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
               <span><b>{ago(p.date)}</b> · {fmtDay(p.date)}</span>
             </button>
           ))}
@@ -119,7 +120,7 @@ function OnThisDay({ photos }: { photos: any[] | null }) {
           <button className="lbk" aria-label="Close" onClick={() => setOpen(null)} />
           <div className="lbp">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={open.data || open.url || open.th} alt={open.caption || ''} referrerPolicy="no-referrer" />
+            <img src={openSrc} alt={open.caption || ''} referrerPolicy="no-referrer" />
             <p><b>{ago(open.date)}</b> · {fmtDay(open.date)} · 📁 {open.album}</p>
             {open.caption ? <p>{open.caption}</p> : null}
             <button className="btn" onClick={() => setOpen(null)}>Close</button>

@@ -2,6 +2,7 @@
 import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, ReactNode, useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
+import { useScope } from '@/lib/scope';
 import { BIZ_CATS_KEY, bizIds, C, DEFAULT_BIZ_CATS, inBiz, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
@@ -145,7 +146,11 @@ function GoalBreakdown({ goalKey, title, ask }: { goalKey: string; title: string
 }
 
 export function FinOverview() {
-  const { list } = useStore();
+  const { list: all } = useStore();
+  // follows the switch at the top: 🗂️ All, 👤 Personal or 💼 Work (what's marked Both counts on each side)
+  const scope = useScope();
+  const side: Side = scope === 'all' ? '*' : scope;
+  const list = (k: string): any[] => all(k).filter((r: any) => onSide(r, side));
   const m = cm();
   const inc = sumOf(list('inc'), 'amt', (r) => ym(r.date) === m);
   const exp = sumOf(list('exp'), 'amt', (r) => ym(r.date) === m);
@@ -184,7 +189,7 @@ export function FinOverview() {
         {Object.keys(by).length ? (
           Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
             <div key={k}>
-              <div className="row"><span>{catLabel(list(FIN_CATS_KEY), k)}</span><span>{money(v)}</span></div>
+              <div className="row"><span>{catLabel(all(FIN_CATS_KEY), k)}</span><span>{money(v)}</span></div>
               <Bar pct={(v / mx) * 100} />
             </div>
           ))
