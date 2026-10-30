@@ -692,10 +692,35 @@ export function Banks() {
     const id = Date.now() + 1;
     add('ven', { id, name: n, logo: await copyAtt(b.logo, `ven-${id}-logo`), vcat: '', web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
   };
+  // the businesses an account is for: picked on it, or (Work › Business) that business's bank
+  const usedBy = (b: any) => [...new Set([...bizIds(b), ...list('biz').filter((x: any) => String(x.bank) === String(b.id)).map((x: any) => String(x.id))])];
+  const bankBiz = list('biz').filter((x: any) => !['Closed', 'Sold'].includes(x.status) && r.some((b: any) => b.share !== 'Personal' && usedBy(b).includes(String(x.id))));
+  // a tab's accounts: '*' all, a business's id, or (none) the personal ones
+  const bankList = (biz?: string) => (
+        <>
+          <Hint>Account numbers show only the last 4 digits — click one to show it. Balances count toward your net worth.</Hint>
+          <Crud
+            key={biz || 'personal'}
+            k="bank"
+            filter={biz === '*' ? undefined : biz ? (b) => usedBy(b).includes(biz) : (b) => (b.share ? b.share !== 'Work' : !usedBy(b).length)}
+            defaults={biz && biz !== '*' ? { share: 'Work', biz: [biz] } : { share: 'Personal' }}
+            empty="No bank accounts added yet."
+            editable
+            onAdded={addVendor}
+            onEdited={(_, b) => addVendor(b)}
+            confirmDelete="bank account"
+            // the businesses that use this account (picked here, or in Work › Business)
+            extra={[{ l: 'Business', ic: '🏢', cell: (b) => { const bs = list('biz').filter((x: any) => usedBy(b).includes(String(x.id))); return bs.length ? bs.map((x: any) => <span key={x.id} className="tag">🏢 {x.name}</span>) : null; } }]}
+          />
+        </>
+  );
   const sv = sumOf(r, 'bal', (x) => x.atype === 'Savings' || x.atype === 'Salary');
   return (
     <Tabbed
-      label="Banks"
+      label={bankBiz.length ? '👤 Personal' : 'Banks'}
+      // always: 🗂️ All, then 👤 Personal, then each business
+      before={bankBiz.length ? [['🗂️ All', bankList('*')]] : undefined}
+      more={bankBiz.map((x: any) => [`🏢 ${x.name}`, bankList(String(x.id))] as [string, ReactNode])}
       analytics={
         <Stats>
           <Stat l="Accounts" v={r.length} />
@@ -703,21 +728,7 @@ export function Banks() {
           <Stat l="Savings + Salary" v={money(sv)} />
         </Stats>
       }
-      main={
-        <>
-          <Hint>Account numbers show only the last 4 digits — click one to show it. Balances count toward your net worth.</Hint>
-          <Crud
-            k="bank"
-            empty="No bank accounts added yet."
-            editable
-            onAdded={addVendor}
-            onEdited={(_, b) => addVendor(b)}
-            confirmDelete="bank account"
-            // businesses (Work › Business) that use this account
-            extra={[{ l: 'Business', ic: '🏢', cell: (b) => { const bs = list('biz').filter((x: any) => String(x.bank) === String(b.id)); return bs.length ? bs.map((x: any) => <span key={x.id} className="tag">🏢 {x.name}</span>) : null; } }]}
-          />
-        </>
-      }
+      main={bankList()}
     />
   );
 }

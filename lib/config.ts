@@ -482,7 +482,11 @@ export const C: Record<string, Collection> = {
   },
   inv: { f: [f('name', 'Investment', '💹'), f('type', 'Type', '🧩', 'select', { o: ['Stocks', 'Mutual Fund', 'FD', 'Gold', 'Crypto', 'Real Estate', 'PPF/EPF', 'Other'] }), f('cost', 'Amount invested', '💰', 'number', { m: true }), f('val', 'Current value', '📊', 'number', { m: true })] },
   // the bank is picked from Vendors (Brands), with its logo; a new one is added there
-  bank: { f: [f('bank', 'Bank name', '🏦', 'combo', { ph: 'Search vendors or type a bank, e.g. HDFC Bank', from: [['ven', 'name'], ['bank', 'bank']], logoFrom: ['ven', 'name', 'logo'], create: 'vendor' }), f('logo', 'Bank logo', '🏛️', 'file', { img: true, opt: true }), f('atype', 'Account type', '🧩', 'select', { o: ['Savings', 'Salary', 'Current', 'Fixed Deposit', 'Recurring Deposit', 'Other'] }), f('acc', 'Account number', '🔢', 'text', { mask: 1 }), f('card', 'Card number', '💳', 'text', { opt: true, mask: 1, p: '[0-9 ]{12,23}', ph: '16 digits' }),
+  bank: { f: [
+      // personal, a business's (its own tab), or both
+      f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
+      { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
+      f('bank', 'Bank name', '🏦', 'combo', { ph: 'Search vendors or type a bank, e.g. HDFC Bank', from: [['ven', 'name'], ['bank', 'bank']], logoFrom: ['ven', 'name', 'logo'], create: 'vendor' }), f('logo', 'Bank logo', '🏛️', 'file', { img: true, opt: true }), f('atype', 'Account type', '🧩', 'select', { o: ['Savings', 'Salary', 'Current', 'Fixed Deposit', 'Recurring Deposit', 'Other'] }), f('acc', 'Account number', '🔢', 'text', { mask: 1 }), f('card', 'Card number', '💳', 'text', { opt: true, mask: 1, p: '[0-9 ]{12,23}', ph: '16 digits' }),
       f('cexp', 'Card expiry', '📆', 'text', { opt: true, p: '(0[1-9]|1[0-2])/[0-9]{2}', ph: 'MM/YY' }), f('cvv', 'CVV', '🔒', 'password', { opt: true, mask: 2, p: '[0-9]{3,4}', ph: '3–4 digits' }),
       f('ifsc', 'IFSC code', '🔤', 'text', { opt: true, up: true, p: '[A-Za-z]{4}0[A-Za-z0-9]{6}', ph: 'HDFC0001234' }), f('branch', 'Branch', '🏢', 'text', { opt: true }), f('bal', 'Balance', '🧾', 'number', { m: true, opt: true }), f('upi', 'UPI ID', '📲', 'text', { opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. primary, joint, business', filter: true }), f('notes', 'Notes', '🗒️')], sort: 'bank', asc: true },
 
