@@ -95,6 +95,9 @@ function upgrade(raw: any) {
     raw.con = raw.con.map((c: any) => (c.side === 'Professional' && Array.isArray(c.rel) && c.rel.length ? { ...c, rel: [] } : c));
   // backups became daily (kept 7 days) on 2026-10-30: a schedule saved before that switches to every day, once
   if (raw.bak && typeof raw.bak === 'object' && !raw.bak.daily7) raw.bak = { ...raw.bak, freq: 'daily', daily7: true };
+  // logins got Related to on 2026-10-30: one in the Work category, or for a business or job, starts as Work
+  if (Array.isArray(raw.pw) && raw.pw.some((r: any) => !r.share))
+    raw.pw = raw.pw.map((r: any) => (r.share ? r : { ...r, share: r.pcat === 'Work' || /^(biz|wk):/.test(String(r.brand || '')) ? 'Work' : 'Personal' }));
   // Software's Downloaded became one tick per platform on 2026-10-30: one already downloaded starts ticked on each of its platforms
   if (Array.isArray(raw.sw) && raw.sw.some((s: any) => s.stock && s.dlm === undefined && s.dld === undefined))
     raw.sw = raw.sw.map((s: any) => (s.stock && s.dlm === undefined && s.dld === undefined ? { ...s, dlm: [].concat(s.plat || []).includes('Mobile application' as never), dld: [].concat(s.plat || []).includes('Desktop application' as never) } : s));

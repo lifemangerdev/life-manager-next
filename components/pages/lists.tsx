@@ -1084,11 +1084,8 @@ export function Passwords() {
     const link = sw.wurl || sw.iurl || sw.aurl || sw.murl || sw.durl;
     if (link && el.url && !el.url.value.trim()) setFieldValue(el.url, link);
   };
-  return (
-    <Tabbed
-      label="Passwords"
-      analytics={<Stats><Stat l="Saved logins" v={list('pw').length} /></Stats>}
-      main={
+  // a tab's logins: Both shows in Personal and in Work; a new one starts as that tab's
+  const pwList = (which: '*' | 'Personal' | 'Work') => (
         <>
           <Card style={{ color: 'var(--am)' }}>
             ⚠️ Passwords are saved as plain text in this browser, and they are included in Export data. Anyone using this device or
@@ -1096,14 +1093,24 @@ export function Passwords() {
           </Card>
           <Hint>Click the dots in the table to show or hide a password. Link a login to an app from your Software list to see it there too.</Hint>
           <Crud
+            key={which}
             k="pw"
+            filter={which === '*' ? undefined : (r) => r.share === which || r.share === 'Both'}
+            defaults={which === '*' ? undefined : { share: which }}
             onChange={linkSoftware}
-            empty="No passwords saved yet."
+            empty={which === '*' ? 'No passwords saved yet.' : `No ${which.toLowerCase()} logins saved yet.`}
             editable
             confirmDelete="login"
           />
         </>
-      }
+  );
+  return (
+    <Tabbed
+      label="👤 Personal"
+      before={[['🗂️ All', pwList('*')]]}
+      analytics={<Stats><Stat l="Saved logins" v={list('pw').length} /></Stats>}
+      main={pwList('Personal')}
+      more={[['💼 Work', pwList('Work')]]}
     />
   );
 }
