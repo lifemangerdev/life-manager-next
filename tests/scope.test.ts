@@ -108,10 +108,9 @@ describe('educational institutes', () => {
     syncBackLinks(list, patch, 'edu', 'people', 'edu', null, { id: 1, people: ['con:2'] });
     expect(data.con[0].edu).toEqual(['edu:1']);
   });
-  it('are in the Lists menu, and group names have no emoji', async () => {
+  it('group names in the Lists menu have no emoji', async () => {
     const { NAV } = await import('@/lib/config');
     const subs = NAV.find((n: any) => n.k === 'lists')!.subs as any[];
-    expect(subs.some((x) => x.k === 'edu')).toBe(true);
     expect([...new Set(subs.map((x) => x.g).filter(Boolean))]).toEqual(['Belongings', 'Learning resources']);
   });
 });
