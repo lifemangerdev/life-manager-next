@@ -67,6 +67,13 @@ describe('a sub-item photo', () => {
     expect(checkPhotoLink('not a link')).toBeNull();
   });
 });
+describe('food logger', () => {
+  it('does not require calories, but still asks them up front', async () => {
+    const { ASK_FIRST, C } = await import('@/lib/config');
+    expect(C.meal.f.find((x: any) => x.n === 'cal')?.opt).toBe(true);
+    expect(ASK_FIRST.meal).toContain('cal');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

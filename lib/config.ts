@@ -98,7 +98,7 @@ export const BIZ_CATS_KEY = 'bcat';
 const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bottle', 'bag', 'carton', 'can', 'roll', 'pair', 'set', 'metre', 'feet'];
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
-  con: ['phone', 'photo', 'close', 'biz'], bud: ['ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con'], sw: ['plat', 'vendor', 'photo', 'isVen'],
+  meal: ['cal'], con: ['phone', 'photo', 'close', 'biz'], bud: ['ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con'], sw: ['plat', 'vendor', 'photo', 'isVen'],
   ven: ['web', 'phone', 'logo'], pw: ['pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['att', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -527,7 +527,7 @@ export const C: Record<string, Collection> = {
       f('ifsc', 'IFSC code', '🔤', 'text', { opt: true, up: true, p: '[A-Za-z]{4}0[A-Za-z0-9]{6}', ph: 'HDFC0001234' }), f('branch', 'Branch', '🏢', 'text', { opt: true }), f('bal', 'Balance', '🧾', 'number', { m: true, opt: true }), f('upi', 'UPI ID', '📲', 'text', { opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. primary, joint, business', filter: true }), f('notes', 'Notes', '🗒️')], sort: 'bank', asc: true },
 
   /* ---------- Health ---------- */
-  meal: { f: [f('date', 'Date', '📅', 'date'), f('meal', 'Meal', '🍽️', 'select', { o: ['Breakfast', 'Lunch', 'Dinner', 'Snack'] }), f('food', 'Food', '🥗'), f('cal', 'Calories', '🔥', 'number'), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true })], sort: 'date' },
+  meal: { f: [f('date', 'Date', '📅', 'date'), f('meal', 'Meal', '🍽️', 'select', { o: ['Breakfast', 'Lunch', 'Dinner', 'Snack'] }), f('food', 'Food', '🥗'), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true })], sort: 'date' },
   // sets, reps and duration are separate boxes (they used to share one "Sets × reps / duration" text box, `det`)
   // the muscles you train: a name, a photo and notes (the Workout Plan's Muscles tab lists each one's exercises)
   muscle: { f: [f('name', 'Muscle', '💪'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
