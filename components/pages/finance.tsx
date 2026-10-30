@@ -1015,6 +1015,8 @@ export function Budget() {
       defaults={{ rec: mode === 'today' ? 'Daily' : 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}), ...(biz && biz !== '*' ? { biz, share: 'Work' } : {}) }}
       card={card}
       fieldTotals={{
+        // how many items are listed (filters included), under the Name heading
+        name: (rows) => `${rows.length} item${rows.length === 1 ? '' : 's'}`,
         ideal: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0)),
         min: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.min || 0), 0)),
         cur: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.cur || 0), 0)),
