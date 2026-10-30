@@ -1,6 +1,7 @@
 'use client';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { useStore } from '@/lib/store';
+import { attDB, useStore } from '@/lib/store';
+import { VoiceClip, VoicePlayer, VoiceRecorder } from '../VoiceNotes';
 import { AddPopup, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
 import { bizIds } from '@/lib/config';
 import { createdIso, fmtStamp, Stamps } from '../Crud';
@@ -27,6 +28,8 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
   // 💾 Save keeps the note open (a new note becomes that note, so saving again updates it); Save & exit closes it
   const [id, setId] = useState<number | null>(note?.id ?? null);
   const [saved, setSaved] = useState('');
+  const [clips, setClips] = useState<VoiceClip[]>(note?.voice || []);
+  const [saving, setSaving] = useState(false);
   const edRef = (el: HTMLDivElement | null) => {
     ed.current = el;
     if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = note?.html ? cleanHtml(note.html) : ''; }
@@ -36,20 +39,30 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
     if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
     document.execCommand(cmd, false, a);
   };
-  const save = (e: FormEvent<HTMLFormElement>) => {
+  const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    const stay = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value === 'stay';
     const fd = new FormData(e.currentTarget);
     const title = String(fd.get('title') || '').trim();
     const html = ed.current ? cleanHtml(ed.current.innerHTML) : '';
-    if (!title && !plain(html)) return setErr('Give the note a title or write something.');
+    if (!title && !plain(html) && !clips.length) return setErr('Give the note a title, write something, or record a voice note.');
     const work = share === 'Work' || share === 'Both';
-    const v = { share, biz: work ? fd.getAll('biz').map(String) : [], title, folder: String(fd.get('folder') || '').trim(), tags: tagsOf(String(fd.get('tags') || '')), pin: !!fd.get('pin'), html };
+    // new recordings are stored first, so a note never points to one that didn't save; removed ones go afterwards
+    setSaving(true);
+    let voice: VoiceClip[];
+    try {
+      voice = await Promise.all(clips.map(async ({ data, ...c }) => { if (data) await attDB.put({ id: c.id, name: c.name, type: c.type, data }); return c; }));
+    } catch { setSaving(false); return setErr('Couldn’t save the voice note. Check your connection and try again.'); }
+    setSaving(false);
+    setClips(voice);
+    const gone = ((note?.voice || []) as VoiceClip[]).filter((c) => !voice.some((x) => x.id === c.id));
+    gone.forEach((c) => attDB.remove(c.id).catch(() => {}));
+    const v = { voice, share, biz: work ? fd.getAll('biz').map(String) : [], title, folder: String(fd.get('folder') || '').trim(), tags: tagsOf(String(fd.get('tags') || '')), pin: !!fd.get('pin'), html };
     const now = new Date().toISOString();
     if (id != null) patch('note', id, { ...v, edited: now });
     else { const nid = Date.now(); add('note', { id: nid, ...v, created: now }); setId(nid); }
     setErr('');
-    const exit = ((e.nativeEvent as SubmitEvent).submitter as HTMLButtonElement | null)?.value !== 'stay';
-    if (exit) { onDone(); return; }
+    if (!stay) { onDone(); return; }
     setSaved(`Saved ✓ ${new Date().toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' })}`);
   };
   return (
@@ -87,12 +100,16 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
         </div>
         <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write your note…" />
       </div>
+      <div className="voice-list" style={{ flexBasis: '100%', gridColumn: '1 / -1' }}>
+        <VoiceRecorder onDone={(c) => setClips((x) => [...x, c])} />
+        {clips.map((c) => <VoicePlayer key={c.id} clip={c} onRemove={() => setClips((x) => x.filter((y) => y.id !== c.id))} />)}
+      </div>
       {err ? <p style={{ color: 'var(--rd)', margin: 0, flexBasis: '100%', gridColumn: '1 / -1' }}>{err}</p> : null}
       <div className="modal-act" style={{ gridColumn: '1 / -1' }}>
         {saved ? <span className="mu" role="status" style={{ fontSize: 12, marginRight: 'auto' }}>{saved}</span> : null}
         {note ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onDone}>{saved ? 'Close' : 'Cancel'}</button> : null}
         <button className="btn" name="act" value="stay" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }}>💾 Save</button>
-        <button className="btn" name="act" value="exit">Save &amp; exit</button>
+        <button className="btn" name="act" value="exit" disabled={saving}>{saving ? 'Saving…' : 'Save & exit'}</button>
       </div>
     </form>
   );
@@ -183,7 +200,7 @@ function NoteList({ which }: { which: Which }) {
                   <tr key={n.id} className={pick.has(n.id) ? 'picked' : ''} onClick={() => setViewId(n.id)} style={{ cursor: 'pointer' }} title="Open full page">
                     <td className="selcol" onClick={stop}><input type="checkbox" className="selck" aria-label="Select" checked={pick.has(n.id)} onChange={() => pick.toggle(n.id)} /></td>
                     <td style={{ fontWeight: 600 }}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</td>
-                    <td className="mu" style={{ maxWidth: 360 }}>{txt.length > 90 ? txt.slice(0, 89) + '…' : txt || '—'}</td>
+                    <td className="mu" style={{ maxWidth: 360 }}>{(n.voice || []).length ? `🎙️ ${n.voice.length} · ` : ''}{txt.length > 90 ? txt.slice(0, 89) + '…' : txt || '—'}</td>
                     <td>{n.folder ? <span className="tag">📁 {n.folder}</span> : '—'}</td>
                     <td>{(n.tags || []).length ? (n.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>) : '—'}</td>
                     <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{createdIso(n) ? fmtStamp(createdIso(n)) : '—'}</td>
@@ -213,6 +230,7 @@ function NoteList({ which }: { which: Which }) {
               </div>
               <h4 style={{ paddingRight: 110 }}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</h4>
               <div className="rt note-body" dangerouslySetInnerHTML={{ __html: cleanHtml(n.html || '') }} />
+              {(n.voice || []).length ? <div className="voice-list">{n.voice.map((c: VoiceClip) => <VoicePlayer key={c.id} clip={c} />)}</div> : null}
               <div>
                 {bizName(n) ? <span className="tag">🏢 {bizName(n)}</span> : n.share === 'Work' ? <span className="tag">💼 Work</span> : null}
                 {n.folder ? <span className="tag">📁 {n.folder}</span> : null}
@@ -240,7 +258,8 @@ function NoteList({ which }: { which: Which }) {
           onPrev={vi > 0 ? () => setViewId(rows[vi - 1].id) : undefined}
           onNext={vi < rows.length - 1 ? () => setViewId(rows[vi + 1].id) : undefined}
         >
-          <div className="rt" dangerouslySetInnerHTML={{ __html: cleanHtml(view.html || '') || '<p class="mu">This note is empty.</p>' }} />
+          {(view.voice || []).length ? <div className="voice-list" style={{ marginBottom: 12 }}>{view.voice.map((c: VoiceClip) => <VoicePlayer key={c.id} clip={c} />)}</div> : null}
+          <div className="rt" dangerouslySetInnerHTML={{ __html: cleanHtml(view.html || '') || ((view.voice || []).length ? '' : '<p class="mu">This note is empty.</p>') }} />
         </FullView>
       ) : null}
       {editing ? (
