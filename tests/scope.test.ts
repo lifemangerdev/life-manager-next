@@ -120,11 +120,12 @@ describe('Not Met people', () => {
 });
 
 describe('the Study tab', () => {
-  it('has Words, Skills, Quotes and Institutes, moved out of Lists', async () => {
+  it('has Words, Skills and Institutes, moved out of Lists; Quotes stay in Lists', async () => {
     const { NAV } = await import('@/lib/config');
     const keys = (k: string) => (NAV.find((n: any) => n.k === k)!.subs as any[]).map((x) => x.k);
-    expect(keys('study')).toEqual(['word', 'sk', 'qt', 'edu']);
-    expect(keys('lists').filter((k) => ['word', 'sk', 'qt', 'edu'].includes(k))).toEqual([]);
+    expect(keys('study')).toEqual(['word', 'sk', 'edu']);
+    expect(keys('lists')).toContain('qt');
+    expect(keys('lists').filter((k) => ['word', 'sk', 'edu'].includes(k))).toEqual([]);
   });
 });
 
