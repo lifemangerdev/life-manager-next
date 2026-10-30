@@ -252,3 +252,37 @@ describe('voice notes', () => {
     expect(readFileSync('lib/print.ts', 'utf8')).toContain('.voice-clip');
   });
 });
+describe('Unassigned', () => {
+  const F = (x: any) => x;
+  it('labels blank fields for filtering, and only blank ones', async () => {
+    const { valuesOf } = await import('@/components/Crud');
+    const sel = F({ n: 'cat', t: 'select' }), tags = F({ n: 'tags', t: 'tags' });
+    expect(valuesOf(sel, {})).toEqual(['Unassigned']);
+    expect(valuesOf(sel, { cat: '' })).toEqual(['Unassigned']);
+    expect(valuesOf(sel, { cat: 'Bills' })).toEqual(['Bills']);
+    expect(valuesOf(tags, { tags: [] })).toEqual(['Unassigned']);
+    expect(valuesOf(tags, { tags: ['a'] })).toEqual(['a']);
+  });
+  it('tick boxes stay Yes or No', async () => {
+    const { valuesOf } = await import('@/components/Crud');
+    expect(valuesOf(F({ n: 'stock', t: 'checkbox' }), {})).toEqual(['No']);
+  });
+  it('a question that does not apply to the row is not unassigned', async () => {
+    const { isUnassigned } = await import('@/components/Crud');
+    const days = F({ n: 'days', t: 'multi', showWhen: ['rec', ['Weekly']] });
+    expect(isUnassigned(days, { rec: 'Monthly' })).toBe(false);
+    expect(isUnassigned(days, { rec: 'Weekly' })).toBe(true);
+    const wcat = F({ n: 'wcat', t: 'select', showWhen: [['cat', ['Work']], ['biz', ['*']]] });
+    expect(isUnassigned(wcat, { cat: 'Home' })).toBe(false);
+    expect(isUnassigned(wcat, { cat: 'Work' })).toBe(true);
+    expect(isUnassigned(wcat, { biz: ['1'] })).toBe(true);
+    const off = F({ n: 'x', t: 'select', showWhen: ['isSw', ['on']] });
+    expect(isUnassigned(off, { isSw: false })).toBe(false);
+    expect(isUnassigned(off, { isSw: true })).toBe(true);
+    expect(isUnassigned(F({ n: 'area', t: 'select', hideWhen: ['share', ['Work']] }), { share: 'Work' })).toBe(false);
+  });
+  it('never marks numbers kept hidden, photos or worked-out values', async () => {
+    const { isUnassigned } = await import('@/components/Crud');
+    for (const f of [{ n: 'no', mask: 1 }, { n: 'pic', t: 'file' }, { n: 'pw', t: 'password' }, { n: 'x', derive: () => '' }]) expect(isUnassigned(F(f), {})).toBe(false);
+  });
+});

@@ -1439,9 +1439,29 @@ const pickFields = (fields: Field[]) => {
 const mainDate = (fields: Field[]) => fields.find((f) => f.t === 'date' && !f.blank);
 
 /** Values a row has for a field; "Diet › Grocery" also counts as "Diet" so picking a main category matches its subs. */
-const valuesOf = (f: Field, r: any): string[] => {
+export const UNASSIGNED = 'Unassigned';
+const isBlank = (v: any) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
+/** Whether a question applies to a row at all: one that only follows certain answers (a weekly item's days) isn't "unassigned" on the others. */
+export function fieldApplies(f: Field, r: any) {
+  if (f.onlyIf && !f.onlyIf(r)) return false;
+  const holds = ([dep, vals]: [string, string[]]) => {
+    const got = ([] as any[]).concat(r[dep] ?? []).map(String).filter((x) => x && x !== 'false');
+    return vals.includes('*') || vals.includes('on') ? got.length > 0 : got.some((x) => vals.includes(x));
+  };
+  if (f.hideWhen && holds(f.hideWhen)) return false;
+  if (f.showWhen) {
+    const conds: [string, string[]][] = Array.isArray(f.showWhen[0]) ? (f.showWhen as [string, string[]][]) : [f.showWhen as [string, string[]]];
+    if (!conds.some(holds)) return false;
+  }
+  return true;
+}
+/** A blank that's worth saying so: fields you fill in, not tick boxes, files or worked-out values. */
+export const isUnassigned = (f: Field, r: any) => !['checkbox', 'file', 'password', 'checklist'].includes(f.t || '') && !f.derive && !f.mask && fieldApplies(f, r) && isBlank(fieldVal(f, r));
+
+export const valuesOf = (f: Field, r: any): string[] => {
   const v = fieldVal(f, r);
   if (f.t === 'checkbox') return [v ? 'Yes' : 'No'];
+  if (isUnassigned(f, r)) return [UNASSIGNED];
   if (v === undefined || v === null || v === '') return [];
   // a number filtered by ranges (e.g. length) counts as the range it falls in
   if (f.ranges) { const r = f.ranges.find(([, lo, hi]) => +v >= lo && +v < hi); return r ? [r[0]] : []; }
@@ -1517,6 +1537,8 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total }: { fields: 
       };
       const opts = vals.map((v) => [v, label(v)]);
       if (f.t !== 'checkbox' && !f.ranges && !(f.filter && (f.t === 'select' || (f.t === 'multi' && f.o)))) opts.sort((a, b) => a[1].localeCompare(b[1]));
+      // "Unassigned" always comes last
+      opts.sort((a, b) => Number(a[0] === UNASSIGNED) - Number(b[0] === UNASSIGNED));
       return { f, opts };
     })
     // a dropdown only helps when rows differ on that field (keep it if it's in use)
@@ -2270,7 +2292,7 @@ export function Crud({
                         {photoInTitle && f === titleF && photoF ? (
                           // the photo sits to the left of the name instead of in its own column
                           <span className="withpic">{r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo tpic" /> : photoF.bare ? null : photoF.avatar ? <Avatar r={r} className="logo-ic tpic" /> : <span className="logo-ic tpic">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>}<Cell f={f} r={r} /></span>
-                        ) : <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} />}
+                        ) : isUnassigned(f, r) ? <span className="unasg">{UNASSIGNED}</span> : <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} />}
                         {f === titleF ? titleSuffix?.(r) : null}
                         {fi === 0 && editable && editInName ? <button type="button" className="x name-edit" title="Edit" aria-label={`Edit ${nameOf(r) || ''}`} onClick={() => startEdit(r)}>✏️</button> : null}
                       </span>
