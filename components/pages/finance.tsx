@@ -9,6 +9,7 @@ import { syncBackLinks } from '@/lib/backlinks';
 import { useBizAreas } from '../useBizAreas';
 import { BudgetImport } from '../BudgetImport';
 import { BulkBudget } from '../BulkBudget';
+import { SalesForecast } from '../SalesForecast';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, InfoTip, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
@@ -32,12 +33,16 @@ const GOALS: [string, string, string][] = [['earnGoal', '🎯 Ideal goal', 'I wa
 
 export function EarningGoal() {
   const [tab, setTab] = useState(0);
+  // 💼 Work mode adds a sales forecast for a subscription business
+  const work = useScope() === 'work';
+  const forecasting = work && tab === GOALS.length;
   return (
     <>
       <div className="sub">
         {GOALS.map(([, l], i) => <button key={l} className={tab === i ? 'on' : ''} onClick={() => setTab(i)}>{l}</button>)}
+        {work ? <button className={forecasting ? 'on' : ''} onClick={() => setTab(GOALS.length)}>📈 Sales forecast</button> : null}
       </div>
-      <GoalBreakdown key={tab} goalKey={GOALS[tab][0]} title={GOALS[tab][1]} ask={GOALS[tab][2]} />
+      {forecasting ? <SalesForecast /> : <GoalBreakdown key={tab} goalKey={GOALS[Math.min(tab, GOALS.length - 1)][0]} title={GOALS[Math.min(tab, GOALS.length - 1)][1]} ask={GOALS[Math.min(tab, GOALS.length - 1)][2]} />}
     </>
   );
 }

@@ -17,3 +17,10 @@ describe('analytics in Work mode', () => {
     expect(html).toContain('222');
   });
 });
+
+describe('Earning Goal in Work mode', () => {
+  it('offers the sales forecast', async () => {
+    const { EarningGoal } = await import('@/components/pages/finance');
+    expect(renderToString(h(EarningGoal))).toContain('Sales forecast');
+  });
+});
