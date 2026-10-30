@@ -1103,10 +1103,34 @@ export function Vendors() {
     const rows = list('exp').filter((r: any) => String(r.merch || '').trim().toLowerCase() === n);
     return { total: rows.reduce((a: number, r: any) => a + (+r.amt || 0), 0), month: rows.filter((r: any) => ym(r.date) === cm()).reduce((a: number, r: any) => a + (+r.amt || 0), 0), n: rows.length };
   };
+  // a tab's vendors: '*' all, a business's id, or (none) the personal ones
+  const venList = (biz?: string) => (
+        <>
+          <Hint>Vendors show up as suggestions in the Merchant field when adding expenses. New merchants typed on an expense are added here automatically.</Hint>
+          <Crud
+            key={biz || 'personal'}
+            k="ven"
+            filter={biz === '*' ? undefined : biz ? (v) => String(v.biz || '') === biz : (v) => v.share !== 'Work'}
+            defaults={biz && biz !== '*' ? { share: 'Work', biz } : { share: 'Personal' }}
+            empty="No vendors yet."
+            editable
+            confirmDelete="vendor"
+            // how many vendors are listed (filters included): under the Name heading, and above the list
+            fieldTotals={{ name: (rows) => `${rows.length} vendor${rows.length === 1 ? '' : 's'}` }}
+            onAdded={swVendor}
+            onEdited={(_, v) => swVendor(v)}
+            onOpen={open}
+            extra={[{ l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } }]}
+          />
+          {ledger ? <Ledger contact={ledger} vendor onClose={() => setLedger(null)} /> : null}
+        </>
+  );
+  // businesses with a tab here: open ones you've saved vendors for
+  const venBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && list('ven').some((v: any) => v.share !== 'Personal' && String(v.biz || '') === String(b.id)));
   const rows = list('ven').map((v: any) => ({ v, ...spent(v.name) })).sort((a: any, b: any) => b.total - a.total);
   return (
     <Tabbed
-      label="Vendors"
+      label={venBiz.length ? '👤 Personal' : 'Vendors'}
       analytics={
         rows.length ? (
           <Card title="Spend by vendor">
@@ -1121,24 +1145,10 @@ export function Vendors() {
           <Card>No vendors yet.</Card>
         )
       }
-      main={
-        <>
-          <Hint>Vendors show up as suggestions in the Merchant field when adding expenses. New merchants typed on an expense are added here automatically.</Hint>
-          <Crud
-            k="ven"
-            empty="No vendors yet."
-            editable
-            confirmDelete="vendor"
-            // how many vendors are listed (filters included): under the Name heading, and above the list
-            fieldTotals={{ name: (rows) => `${rows.length} vendor${rows.length === 1 ? '' : 's'}` }}
-            onAdded={swVendor}
-            onEdited={(_, v) => swVendor(v)}
-            onOpen={open}
-            extra={[{ l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } }]}
-          />
-          {ledger ? <Ledger contact={ledger} vendor onClose={() => setLedger(null)} /> : null}
-        </>
-      }
+      // always: 🗂️ All, then 👤 Personal, then each business (a vendor for Both shows in Personal and its business)
+      before={venBiz.length ? [['🗂️ All', venList('*')]] : undefined}
+      more={venBiz.map((b: any) => [`🏢 ${b.name}`, venList(String(b.id))] as [string, ReactNode])}
+      main={venList()}
     />
   );
 }
