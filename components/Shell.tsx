@@ -60,7 +60,7 @@ const PAGES: Record<string, ComponentType> = {
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
   'rel:contacts': Contacts, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
   'goals:x': Goals, 'todo:x': Todo, 'habits:x': Habits, 'cal:x': Calendar, 'sched:week': ScheduleWeek, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
-  'lists:ov': ListsOverview, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'learn:bk': Books, 'learn:mv': Movies, 'learn:mus': Music, 'study:word': Words, 'study:sk': Skills, 'learn:dcm': Documentaries, 'learn:crs': Courses, 'learn:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:bag': Bags, 'lists:qt': Quotes, 'lists:ven': Vendors,
+  'lists:ov': ListsOverview, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'study:bk': Books, 'study:mv': Movies, 'study:mus': Music, 'study:word': Words, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:bag': Bags, 'lists:qt': Quotes, 'lists:ven': Vendors,
   'notes:x': Notes,
   'photos:x': Photos,
   'docs:x': gated(Docs),

@@ -123,7 +123,7 @@ describe('the Study tab', () => {
   it('has Words, Skills and Institutes, moved out of Lists; Quotes stay in Lists', async () => {
     const { NAV } = await import('@/lib/config');
     const keys = (k: string) => (NAV.find((n: any) => n.k === k)!.subs as any[]).map((x) => x.k);
-    expect(keys('study')).toEqual(['word', 'sk', 'edu']);
+    expect(keys('study').slice(0, 3)).toEqual(['word', 'sk', 'edu']);
     expect(keys('lists')).toContain('qt');
     expect(keys('lists').filter((k) => ['word', 'sk', 'edu'].includes(k))).toEqual([]);
   });
@@ -150,11 +150,11 @@ describe('Areas', () => {
   });
 });
 
-describe('Learning Resources', () => {
-  it('is its own tab, out of Lists', async () => {
+describe('Learning resources', () => {
+  it('are pages in Study under a heading, with no tab of their own', async () => {
     const { NAV } = await import('@/lib/config');
-    const keys = (k: string) => (NAV.find((n: any) => n.k === k)!.subs as any[]).map((x) => x.k);
-    expect(keys('learn')).toEqual(['bk', 'video', 'crs', 'mus', 'mv', 'dcm']);
-    expect(keys('lists').filter((k) => keys('learn').includes(k))).toEqual([]);
+    const study = NAV.find((n: any) => n.k === 'study')!.subs as any[];
+    expect(study.filter((x) => x.g === 'Learning resources').map((x) => x.k)).toEqual(['bk', 'video', 'crs', 'mus', 'mv', 'dcm']);
+    expect(NAV.some((n: any) => n.k === 'learn')).toBe(false);
   });
 });
