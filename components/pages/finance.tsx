@@ -1038,6 +1038,18 @@ export function Budget() {
       ]}
       onChange={(form, name) => {
         const el = form.elements as any;
+        // the name suggests the category and sub-category, unless you've picked one yourself (Related to changes which list it's from)
+        if (name === 'name' || name === 'share') {
+          const guess = () => {
+            const cat = (form.elements as any).cat as HTMLInputElement | undefined;
+            if (!cat || (cat.value && cat.value !== (cat.dataset.auto || ''))) return;
+            const g = guessBudgetCat(list, el.name.value, el.share?.value);
+            if (g && g !== cat.value) { cat.dataset.auto = g; setSplitValue(cat, g); }
+          };
+          // a new Related to swaps the category list first
+          if (name === 'share') setTimeout(guess, 50); else guess();
+          return;
+        }
         // a category that's also an area (e.g. Work) fills in the Life area, when it's still empty
         if (name === 'cat') {
           const twin = prodTwinOf(list, el.cat.value);
@@ -1080,6 +1092,15 @@ export function Budget() {
 }
 
 /** The shared category list used by Expenses, Budgets and Vendors. */
+/** A budget's likely category from its name: an earlier budget or expense with that name, a category named in it, or common words. */
+export function guessBudgetCat(list: (k: string) => any[], name: string, share?: string) {
+  const work = share === 'Work';
+  const cats = work ? (list(BIZ_CATS_KEY).length ? list(BIZ_CATS_KEY) : DEFAULT_BIZ_CATS.map(([n]) => ({ name: n, subs: [] }))) : list(FIN_CATS_KEY);
+  const budgets = list('bud').filter((b: any) => (b.share === 'Work') === work).map((b: any) => ({ desc: b.name, cat: b.cat }));
+  const expenses = list('exp').filter((e: any) => (e.share === 'Work') === work).slice().sort((x: any, y: any) => String(y.date || '').localeCompare(String(x.date || '')));
+  return guessCategory(name, cats, [...budgets, ...expenses]);
+}
+
 /** A category's sub-categories after adding, renaming or removing one; null when nothing should change (blank, or the name's taken). */
 export function nextSubs(subs: string[], from: string | null, to: string | null) {
   const name = (to || '').trim();

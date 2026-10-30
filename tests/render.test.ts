@@ -97,3 +97,26 @@ describe('a list shown only its own way', () => {
     expect(src).toContain("const view = ownView?.only ? 'own' : savedView;");
   });
 });
+describe('a budget\'s category from its name', () => {
+  const data: Record<string, any[]> = {
+    fcat: [{ name: 'Transportation', subs: ['Fuel'] }, { name: 'Bills', subs: ['Phone recharge'] }, { name: 'Diet', subs: [] }],
+    bcat: [{ name: 'Logistics', subs: ['Repair'] }],
+    bud: [{ name: 'Gym', cat: 'Health › Gym' }, { name: 'Gym', cat: 'Work gym', share: 'Work' }],
+    exp: [{ desc: 'Chai', cat: 'Diet', date: '2026-10-01' }, { desc: 'Tyres', cat: 'Logistics › Repair', share: 'Work', date: '2026-10-01' }],
+  };
+  const list = (k: string) => data[k] || [];
+  it('finds it from past rows, category names and common words', async () => {
+    const { guessBudgetCat } = await import('@/components/pages/finance');
+    expect(guessBudgetCat(list, 'gym')).toBe('Health › Gym');
+    expect(guessBudgetCat(list, 'Chai')).toBe('Diet');
+    expect(guessBudgetCat(list, 'Phone recharge')).toBe('Bills › Phone recharge');
+    expect(guessBudgetCat(list, 'Petrol')).toBe('Transportation › Fuel');
+    expect(guessBudgetCat(list, 'zzz')).toBe('');
+  });
+  it('keeps personal and work apart', async () => {
+    const { guessBudgetCat } = await import('@/components/pages/finance');
+    expect(guessBudgetCat(list, 'gym', 'Work')).toBe('Work gym');
+    expect(guessBudgetCat(list, 'Tyres', 'Work')).toBe('Logistics › Repair');
+    expect(guessBudgetCat(list, 'Tyres', 'Personal')).toBe('');
+  });
+});
