@@ -15,6 +15,7 @@ import { PageCover } from './PageCover';
 import { Logo } from './Logo';
 import { InstallButton } from './InstallApp';
 import { AutoBackup } from './AutoBackup';
+import { printView } from '@/lib/print';
 import { VaultGate } from './Vault';
 import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest } from './pages/finance';
 import { Diet, PhysicalLogger, Workout } from './pages/health';
@@ -344,6 +345,7 @@ function AppShell() {
 
   const item = NAV.find((n) => n.k === route.tab)!;
   useUsageTracker(item.t);
+  const pageBody = useRef<HTMLDivElement>(null);
   // once settled, fetch the on-demand pages too: opening them is instant, and they're cached for offline use
   useEffect(() => {
     const t = setTimeout(() => Object.values(LOADERS).forEach((load) => load().catch(() => {})), 3000);
@@ -432,6 +434,7 @@ function AppShell() {
         {item.k === 'home' ? <Banner /> : null}
         <div className="hd">
           <h2>{item.i} {t(item.t)}{item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}</h2>
+          <button type="button" className="fclear" title="Print this page as it's set up now: its tab, view, filters and sort" onClick={() => { if (pageBody.current) printView(pageBody.current, `${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`); }}>🖨️ Print</button>
         </div>
         <div style={{ height: 14 }} />
         {item.subs.length > 1 ? (
@@ -444,9 +447,11 @@ function AppShell() {
             ])}
           </div>
         ) : null}
-        <Suspense fallback={<p className="mu" role="status">Loading…</p>}>
-          <Page key={pageKey} />
-        </Suspense>
+        <div ref={pageBody}>
+          <Suspense fallback={<p className="mu" role="status">Loading…</p>}>
+            <Page key={pageKey} />
+          </Suspense>
+        </div>
       </main>
     </NavCtx.Provider>
   );

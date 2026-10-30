@@ -2363,4 +2363,4 @@ export function Crud({
   );
 }
 
-export const Hint = ({ children }: { children: ReactNode }) => <p className="mu" style={{ marginTop: 0 }}>{children}</p>;
+export const Hint = ({ children }: { children: ReactNode }) => <p className="mu hint" style={{ marginTop: 0 }}>{children}</p>;

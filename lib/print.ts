@@ -23,7 +23,7 @@ export function printRich(title: string, subtitle: string, html: string) {
   printPage(title, subtitle, `<div class="rt">${html}</div>`);
 }
 
-function printPage(title: string, subtitle: string, body: string) {
+function printPage(title: string, subtitle: string, body: string, styles = '', waitMs = 250) {
   const w = window.open('', '_blank', 'width=900,height=700');
   if (!w) { alert('Allow pop-ups for this site to print.'); return; }
   w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
@@ -35,9 +35,50 @@ function printPage(title: string, subtitle: string, body: string) {
     .rt img{max-width:100%}.rt mark{background:#eef4f0;border-left:3px solid #2d6a4f;border-radius:3px;padding:0 5px}.rt blockquote{border-left:3px solid #ccc;margin:8px 0;padding-left:12px;color:#444}.rt p{margin:0 0 8px}
     .mu{color:#777}footer{margin-top:24px;color:#888;font-size:11px}
     @media print{body{margin:12mm}tr{break-inside:avoid}}
-  </style></head><body><h1>${esc(title)}</h1><p class="sub">${esc(subtitle)}</p>${body}<footer>Printed from Life Manager · ${esc(new Date().toLocaleString('en-IN'))}</footer></body></html>`);
+  </style>${styles}</head><body><h1>${esc(title)}</h1><p class="sub">${esc(subtitle)}</p>${body}<footer>Printed from Life Manager · ${esc(new Date().toLocaleString('en-IN'))}</footer></body></html>`);
   w.document.close();
   w.focus();
   // let the page lay out before the dialog opens
-  setTimeout(() => { w.print(); }, 250);
+  setTimeout(() => { w.print(); }, waitMs);
+}
+
+/**
+ * A copy of what's on screen, ready for paper: controls gone (buttons, filters, tick boxes for selecting, hints), ticked rows
+ * only when some are ticked, and table columns left empty by that removed. Masked values stay masked, as they're only what's shown.
+ */
+export function printableCopy(root: HTMLElement) {
+  const c = root.cloneNode(true) as HTMLElement;
+  // what's ticked stays ticked (a copy's markup doesn't carry it otherwise)
+  const from = root.querySelectorAll('input'), to = c.querySelectorAll('input');
+  from.forEach((x, i) => { if ((x as HTMLInputElement).checked) to[i].setAttribute('checked', ''); });
+  const picked = c.querySelectorAll('.picked');
+  if (picked.length) c.querySelectorAll('tbody tr, .ccard, .line').forEach((r) => { if (!r.classList.contains('picked')) r.remove(); });
+  c.querySelectorAll('.lbar, .fbar, .sub, .vtog, .msubs, .modal-bg, .hint, details, select, form, .selcol, .ract, .cact, .selck, .selbar, .nowrow, .share-c, [role="tablist"]').forEach((x) => x.remove());
+  // a clickable tag still reads as a tag, a section heading as a heading; other buttons go
+  c.querySelectorAll('button').forEach((b) => {
+    if (b.classList.contains('tag') || b.classList.contains('done-h')) { const s = document.createElement('span'); s.className = b.className; s.textContent = b.textContent; b.replaceWith(s); } else b.remove();
+  });
+  c.querySelectorAll('table').forEach((t) => {
+    const rows = [...t.querySelectorAll('tr')];
+    const n = Math.max(0, ...rows.map((r) => r.children.length));
+    for (let i = n - 1; i >= 0; i--) {
+      const bodyRows = rows.filter((r) => r.parentElement?.tagName !== 'THEAD');
+      const body = bodyRows.map((r) => r.children[i]).filter(Boolean);
+      if (bodyRows.length && body.every((d) => !d.textContent?.replace(/[—\s]/g, '') && !d.querySelector('img, svg, input'))) rows.forEach((r) => r.children[i]?.remove());
+    }
+  });
+  return c;
+}
+
+/** Prints a page as it's set up right now: its tab, view, filters and sort, in the app's own styles. */
+export function printView(root: HTMLElement, title: string) {
+  const tabs = [...root.querySelectorAll('.sub button.on, .sub [aria-selected="true"]')].map((b) => b.textContent?.trim()).filter(Boolean);
+  const links = [...document.querySelectorAll('link[rel="stylesheet"]')].map((l) => `<link rel="stylesheet" href="${esc((l as HTMLLinkElement).href)}">`).join('');
+  const css = `${links}<style>
+    body{display:block;background:#fff;color:#111;margin:20px}.tw{overflow:visible!important;max-height:none!important}
+    .card{box-shadow:none;break-inside:avoid}.cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    table{font-size:12px}th,td{position:static!important;background:none!important;white-space:normal!important}thead{display:table-header-group}
+    @page{size:landscape;margin:10mm}@media print{body{margin:0}*{-webkit-print-color-adjust:exact;print-color-adjust:exact}.line,.ccard,tr{break-inside:avoid}}
+  </style>`;
+  printPage(title, tabs.join(' › '), printableCopy(root).innerHTML, css, 800);
 }
