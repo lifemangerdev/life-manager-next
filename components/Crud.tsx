@@ -2119,7 +2119,7 @@ export function Crud({
           }
           // a checkbox sits in front of its label, in a box as tall as the other fields
           if (f.t === 'checkbox')
-            return <label key={f.n} className={f.mini ? 'fcheck mini' : 'fcheck'}><Input f={f} defaults={defs} k={k} current={ed?.[f.n]} /><span>{f.ic ? f.ic + ' ' : ''}{f.l} {fieldMark(f)}</span></label>;
+            return <label key={f.n} data-f={f.n} className={f.mini ? 'fcheck mini' : 'fcheck'}><Input f={f} defaults={defs} k={k} current={ed?.[f.n]} /><span>{f.ic ? f.ic + ' ' : ''}{f.l} {fieldMark(f)}</span></label>;
           const body = (
             <>
               <span className="field-label">{f.ic ? f.ic + ' ' : ''}{f.l} {fieldMark(f)}</span>

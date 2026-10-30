@@ -226,3 +226,10 @@ describe('Docs in Work', () => {
     expect(renderToString(h(DocsSide, { side: 'life' }))).toContain('Aadhaar Card');
   });
 });
+describe('questions shown only for certain answers', () => {
+  it('tick boxes can be hidden too: every showWhen checkbox is marked in its form', async () => {
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync('components/Crud.tsx', 'utf8')).toContain("<label key={f.n} data-f={f.n} className={f.mini ? 'fcheck mini' : 'fcheck'}>");
+    expect(readFileSync('app/apple.css', 'utf8')).toContain('form [data-f][hidden]{display:none!important}');
+  });
+});

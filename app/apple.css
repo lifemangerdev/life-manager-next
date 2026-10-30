@@ -73,3 +73,6 @@ tbody tr:hover td{background:rgba(118,118,128,.05)}
 .card h3,.today h3{color:var(--tx)}
 .sortsel{background:var(--fill);border:0;border-radius:980px}
 .ovper button{border:0!important;background:var(--fill);box-shadow:none;font-weight:500}.ovper button.on{background:var(--ac);color:var(--acx,#fff)}
+
+/* a question hidden by another answer stays hidden, whatever its layout */
+form [data-f][hidden]{display:none!important}
