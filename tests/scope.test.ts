@@ -115,3 +115,7 @@ describe('educational institutes', () => {
     expect([...new Set(subs.map((x) => x.g).filter(Boolean))]).toEqual(['Belongings', 'Learning resources']);
   });
 });
+
+describe('Not Met people', () => {
+  it('are not asked which school they went to', () => expect(C.nm.f.some((x) => x.n === 'edu')).toBe(false));
+});
