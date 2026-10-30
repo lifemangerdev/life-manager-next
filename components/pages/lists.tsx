@@ -1056,10 +1056,20 @@ export function Passwords() {
   // picking an app from the Software list as the Website / App links it under Software and fills a blank Link
   const linkSoftware = (form: HTMLFormElement, name: string) => {
     const el = form.elements as any;
+    // the vendor follows: the software's own, else one with the site's name (one you picked yourself stays)
+    const fillBrand = (sw: any, site: string) => {
+      const sel = el.brand as HTMLSelectElement | undefined;
+      if (!sel || (sel.value && sel.value !== sel.dataset.auto)) return;
+      const named = (n: any) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === String(n || '').trim().toLowerCase());
+      const ven = (sw?.fromVen && list('ven').find((v: any) => String(v.id) === String(sw.fromVen))) || (sw?.vendor && named(sw.vendor)) || (site && named(site));
+      sel.value = ven ? String(ven.id) : '';
+      sel.dataset.auto = sel.value;
+    };
     // and the other way: picking software fills a blank Website / App and Link
     if (name === 'sw') {
       const sw = list('sw').find((x: any) => String(x.id) === el.sw.value);
       if (!sw) return;
+      fillBrand(sw, sw.name);
       if (!el.site.value.trim()) setFieldValue(el.site, sw.name);
       if (!el.url.value.trim() && (sw.wurl || sw.iurl || sw.aurl || sw.murl)) setFieldValue(el.url, sw.wurl || sw.iurl || sw.aurl || sw.murl);
       return;
@@ -1068,6 +1078,7 @@ export function Passwords() {
     const site = String(el.site?.value || '').trim().toLowerCase();
     const sw = list('sw').find((x: any) => String(x.name || '').trim().toLowerCase() === site);
     const sel = el.sw as HTMLSelectElement | undefined;
+    fillBrand(sw, site);
     if (!sw || !sel) return;
     sel.value = String(sw.id);
     const link = sw.wurl || sw.iurl || sw.aurl || sw.murl || sw.durl;
