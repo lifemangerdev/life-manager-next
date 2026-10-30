@@ -432,6 +432,9 @@ export const C: Record<string, Collection> = {
       f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),
       WORK_SUB('area'),
       f('kind', 'Service / Goods', '📦', 'select', { o: ['Goods', 'Service', 'Both'], filter: true }),
+      // what a product is made of and its colour; suggests what was typed before
+      f('material', 'Material type', '🧵', 'combo', { opt: true, from: [['bud', 'material']], ph: 'e.g. Cotton, Steel, Plastic, Leather', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
+      f('color', 'Colour', '🎨', 'combo', { opt: true, from: [['bud', 'color']], ph: 'e.g. Black, White, Navy blue', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
       // when it applies; "All seasons" shows under every season's filter
       f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Winter', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
       f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }),
