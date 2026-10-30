@@ -82,3 +82,25 @@ form [data-f][hidden]{display:none!important}
 
 /* a field with nothing in it yet */
 .unasg{color:var(--mu);opacity:.65;font-size:12.5px}
+
+/* totals above a list: tiles, not a run of text */
+.ftile{display:flex;flex-direction:column;gap:1px;padding:10px 14px;background:var(--sf);border-radius:12px;box-shadow:var(--lift);min-width:120px;flex:1 1 120px}.ftile small{font-size:11.5px;color:var(--mu)}.ftile b{font-size:17px;font-weight:600;letter-spacing:-.016em;font-variant-numeric:tabular-nums}
+
+/* a budget card: who, what kind, how much, then the rest */
+.cgrid[data-k="bud"]{grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
+.cgrid[data-k="bud"] .ccard{gap:10px;padding:16px;padding-top:16px}
+.bc-head{display:flex;gap:12px;align-items:center;padding-right:52px;min-height:52px}
+.bc-pic{width:48px;height:48px;flex:none;border-radius:12px;object-fit:cover;background:var(--fill);display:flex;align-items:center;justify-content:center;font-size:22px}
+.bc-title{min-width:0;display:grid;gap:1px}.bc-title h4{margin:0;font-size:15px;line-height:1.25}.bc-title small{font-size:12.5px}
+.bc-tags{display:flex;flex-wrap:wrap;gap:4px}.bc-tags .tag{margin:0;font-size:11.5px;font-weight:500}
+.bc-money{display:flex;align-items:baseline;justify-content:space-between;gap:8px;padding-top:10px;border-top:1px solid var(--bd)}.bc-money b{font-size:21px;font-weight:600;letter-spacing:-.022em}.bc-money small{font-size:12px}
+.bc-facts{display:grid;gap:4px;margin:0;font-size:13px}.bc-facts>div{display:flex;justify-content:space-between;gap:12px}.bc-facts dt{color:var(--mu)}.bc-facts dd{margin:0;font-weight:500;font-variant-numeric:tabular-nums;text-align:right}
+.bc-line{font-size:13px}.bc-notes{margin:0;font-size:13px;color:var(--mu)}
+.bc-foot{margin-top:auto;padding-top:8px;border-top:1px solid var(--bd)}
+.cgrid[data-k="bud"] .stamps{flex-direction:row;font-size:11px;opacity:.75}.cgrid[data-k="bud"] .stamps time:first-child:not(:last-child){display:none}
+
+/* active customers, above a business's budget */
+.cust-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:12px 16px;margin:0 0 12px;background:var(--sf);border-radius:12px;box-shadow:var(--lift)}.cust-bar label{display:flex;align-items:center;gap:8px;font-weight:500;font-size:13.5px;white-space:nowrap}.cust-bar input{width:100px}.cust-bar small{font-size:12.5px}
+
+/* a tick box sits beside its label */
+label.yn-tick{display:inline-flex;flex-direction:row;align-items:center;gap:8px}

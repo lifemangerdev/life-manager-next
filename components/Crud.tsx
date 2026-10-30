@@ -1439,6 +1439,8 @@ const pickFields = (fields: Field[]) => {
 const mainDate = (fields: Field[]) => fields.find((f) => f.t === 'date' && !f.blank);
 
 /** Values a row has for a field; "Diet › Grocery" also counts as "Diet" so picking a main category matches its subs. */
+/** A total's heading: the field's name without its explanation or a repeated "Total". */
+export const totalLabel = (l: string) => { const t = l.replace(/\s*\(.*\)\s*$/, '').replace(/^total\s+/i, ''); return t[0].toUpperCase() + t.slice(1); };
 export const UNASSIGNED = 'Unassigned';
 const isBlank = (v: any) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
 /** Whether a question applies to a row at all: one that only follows certain answers (a weekly item's days) isn't "unassigned" on the others. */
@@ -2194,7 +2196,7 @@ export function Crud({
       {/* gallery and list have no column headings, so their totals go in a line above */}
       {fieldTotals && view !== 'table' && rows.length ? (
         <div className="fbar">
-          {c.f.filter((f) => fieldTotals[f.n]).map((f) => <b key={f.n} className="ftotal">Total {f.l.toLowerCase()}: {fieldTotals[f.n](rows)}</b>)}
+          {c.f.filter((f) => fieldTotals[f.n]).map((f) => <div key={f.n} className="ftile"><small>{f === titleF ? 'Showing' : totalLabel(f.l)}</small><b>{fieldTotals[f.n](rows)}</b></div>)}
         </div>
       ) : null}
       {view === 'own' && ownView && rows.length ? (

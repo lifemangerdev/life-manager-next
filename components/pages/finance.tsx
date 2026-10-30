@@ -210,6 +210,14 @@ export const bothLim = (r: any) => {
   const price = +r.cur || +r.ideal;
   return r.share === 'Both' && +r.qtyWork && price ? ((+r.qty || 0) + +r.qtyWork) * price : null;
 };
+/** A variable cost grows with active customers: qty is per customer, so the total is qty × price × customers (a Both item's personal qty isn't multiplied). Null when it doesn't apply or customers aren't set. */
+export const variableLim = (r: any, customers: number) => {
+  const price = +r.cur || +r.ideal;
+  if (r.ctype !== 'Variable cost' || !customers || !price || !['Work', 'Both'].includes(r.share)) return null;
+  const perCustomer = r.share === 'Both' && +r.qtyWork ? +r.qtyWork : +r.qty || 1;
+  const own = r.share === 'Both' && +r.qtyWork ? (+r.qty || 0) * price : 0;
+  return Math.round((own + perCustomer * price * customers) * 100) / 100;
+};
 /** What follows a budget item's name, and its expenses': " (Steel) (Black)". */
 export const lookOf = (b: any) => (b ? [b.material, b.color].filter(Boolean).map((x) => ` (${x})`).join('') : '');
 export const budgetOf = (r: any, buds: any[]) =>
@@ -852,8 +860,20 @@ const budgetWhen = (b: any) => {
   return b.rec === 'Yearly' && b.ymon ? ` (on ${d} ${String(b.ymon).slice(0, 3)})` : ` (on the ${d}${th}${b.rec === 'Quarterly' ? ' of each quarter' : ''})`;
 };
 
+/** 👥 A business's active customers: what its variable costs are worked out from. */
+export function CustomerBar({ value, variable, onSave }: { value: number; variable: number; onSave: (n: number) => void }) {
+  const [v, setV] = useState(String(value || ''));
+  const save = () => { const n = Math.max(0, Math.round(+v || 0)); if (n !== value) onSave(n); };
+  return (
+    <div className="cust-bar">
+      <label>👥 Active customers<input type="number" min="0" inputMode="numeric" value={v} placeholder="0" onChange={(e) => setV(e.target.value)} onBlur={save} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></label>
+      <small className="mu">{value ? `${variable} variable cost${variable === 1 ? '' : 's'} = qty × price × ${value}` : `Enter this to total your ${variable} variable cost${variable === 1 ? '' : 's'}: qty × price × customers`}</small>
+    </div>
+  );
+}
+
 export function Budget() {
-  const { list, patch, add } = useStore();
+  const { list, patch, add, setKey } = useStore();
   const scope = useScope();
   const buds = list('bud'), exps = list('exp');
   // keep the vendor list in step with merchants used on budgets, like expenses: a new name is added to Vendors
@@ -924,8 +944,17 @@ export function Budget() {
     }
   };
   // an item for Both: its total covers the personal and the work quantity
+  // 👥 the active customers of the businesses an item is for
+  const customersOf = (r: any) => bizIds(r).reduce((n, id) => n + (+list('biz').find((b: any) => String(b.id) === id)?.customers || 0), 0);
+  // a new number re-totals that business's variable costs, all at once
+  const setCustomers = (id: string, n: number) => {
+    const bizs = list('biz').map((b: any) => (String(b.id) === id ? { ...b, customers: n } : b));
+    const count = (r: any) => bizIds(r).reduce((t, x) => t + (+bizs.find((b: any) => String(b.id) === x)?.customers || 0), 0);
+    setKey('biz', bizs);
+    setKey('bud', list('bud').map((r: any) => { if (!inBiz(r, id)) return r; const lim = variableLim(r, count(r)); return lim === null || lim === +r.lim ? r : { ...r, lim }; }));
+  };
   const bothTotal = (r: any) => {
-    const lim = bothLim(r);
+    const lim = variableLim(r, customersOf(r)) ?? bothLim(r);
     if (lim !== null && lim !== +r.lim) patch('bud', r.id, { lim });
   };
   const habGoneFor = (r: any) => { if (r.hab) patch('hab', r.hab, { isBud: false }); };
@@ -939,30 +968,54 @@ export function Budget() {
     // the budget's own photo, else the logo of the software it's linked to
     const sw = b.sw ? list('sw').find((x: any) => String(x.id) === String(b.sw)) : null;
     const pic = b.photo || sw?.photo;
+    const catList = list(b.share === 'Work' ? BIZ_CATS_KEY : FIN_CATS_KEY);
+    const when = `${b.rec || 'Monthly'}${b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}${budgetWhen(b)}`;
+    const facts: [string, ReactNode][] = [
+      ...(priceRange(b) ? [['💰 Price range', priceRange(b)] as [string, ReactNode]] : []),
+      ...(+b.cur ? [['🛒 Current price', money(b.cur)] as [string, ReactNode]] : []),
+      ...(+b.qty > 1 || (b.share === 'Both' && +b.qtyWork) ? [['🔢 Qty', b.share === 'Both' && +b.qtyWork ? `👤 ${+b.qty || 0} + 💼 ${+b.qtyWork}` : b.qty] as [string, ReactNode]] : []),
+      ...(variableLim(b, customersOf(b)) !== null ? [['👥 Per customer', money((+b.cur || +b.ideal) * (b.share === 'Both' && +b.qtyWork ? +b.qtyWork : +b.qty || 1))] as [string, ReactNode], ['👥 Active customers', customersOf(b)] as [string, ReactNode]] : []),
+      ...(costPerUse(b) ? [[`♻️ Per use (${String(b.use).toLowerCase()})`, fmAmt(costPerUse(b))] as [string, ReactNode]] : []),
+      ...(b.rec === 'Weekly' && [].concat(b.days || []).length > 1 && +b.lim ? [['🛒 Each day', money(amountPerDay(b))] as [string, ReactNode]] : []),
+    ];
     return (
       <>
-        {pic ? <AttImg att={pic} alt={b.name || b.cat} className="cph fit" /> : <div className="cph">🎯</div>}
-        <h4>{b.name || b.cat}{lookOf(b)}{b.important ? <span className="tag" title="Important">📌</span> : null}{b.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</h4>
-        {b.sw && list('sw').find((x: any) => String(x.id) === String(b.sw)) ? (
-          <div style={{ fontSize: 13 }}>💻 {list('sw').find((x: any) => String(x.id) === String(b.sw)).name} subscription</div>
-        ) : null}
-        <div className="mu" style={{ fontSize: 13 }}>
-          {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}{budgetWhen(b)}{b.ctype ? ` · ${b.ctype}` : ''}{b.kind ? ` · ${b.kind}` : ''}{b.material ? ` · ${b.material}` : ''}{b.color ? ` · ${b.color}` : ''}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}
+        <div className="bc-head">
+          {pic ? <AttImg att={pic} alt="" className="bc-pic" /> : <div className="bc-pic" aria-hidden="true">🎯</div>}
+          <div className="bc-title">
+            <h4>{b.name || b.cat}{lookOf(b)}</h4>
+            <small className="mu">{catLabel(catList, b.cat) || 'Unassigned'}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}</small>
+          </div>
         </div>
-        {twinsOf(b).length ? <div style={{ fontSize: 13 }}>🔗 Also for {twinsOf(b).map((x: any) => (x.share === 'Work' || x.share === 'Both' ? bizIds(x).map((id) => list('biz').find((z: any) => String(z.id) === id)?.name).filter(Boolean).join(', ') || 'Work' : 'Personal')).join(', ')}</div> : null}
-        {[].concat(b.docs || []).length ? <div style={{ fontSize: 13 }}>📄 {linkedItems(C.bud.f.find((x) => x.n === 'docs')!, b.docs, list).map((x) => x.name).join(', ')}</div> : null}
-        <YNToggle tick on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
-        <div className="row"><b>{money(u.s)}</b><span className="mu">{+b.lim ? `of ${money(b.lim)} ${u.label}` : `${u.label} · no amount set`}</span></div>
-        {b.share === 'Both' && +b.qtyWork ? <div className="mu" style={{ fontSize: 12 }}>🔢 👤 {+b.qty || 0} + 💼 {+b.qtyWork} × {money(+b.cur || +b.ideal)} = {money(b.lim)}</div> : +b.qty > 1 && (+b.cur || +b.ideal) ? <div className="mu" style={{ fontSize: 12 }}>🔢 {b.qty} × {money(+b.cur || +b.ideal)} = {money(b.lim)}</div> : null}
-        {b.rec === 'Weekly' && [].concat(b.days || []).length > 1 && +b.lim ? <div className="mu" style={{ fontSize: 12 }}>🛒 {money(amountPerDay(b))} on each of its {[].concat(b.days).length} days</div> : null}
-        {priceRange(b) ? <div className="row"><span>💰 Price range</span><b>{priceRange(b)}</b></div> : null}
-        {+b.cur ? <div className="row"><span>🛒 Current price</span><b>{money(b.cur)}</b></div> : null}
-        {costPerUse(b) ? <div className="row"><span>♻️ Cost per use ({String(b.use).toLowerCase()})</span><b>{fmAmt(costPerUse(b))}</b></div> : null}
+        <div className="bc-tags">
+          {b.important ? <span className="tag" title="Important">📌 Important</span> : null}
+          {b.urgent ? <span className="tag" title="Urgent">🚨 Urgent</span> : null}
+          {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}
+          <span className="tag">{when}</span>
+          {b.ctype ? <span className="tag">{b.ctype}</span> : null}
+          {b.kind ? <span className="tag">{b.kind}</span> : null}
+          {b.use ? <span className="tag">Used {String(b.use).toLowerCase()}</span> : null}
+        </div>
+        <div className="bc-money">
+          {+b.lim ? <b>{money(b.lim)}</b> : <span className="mu">No amount set</span>}
+          {u.s ? <small className="mu">{money(u.s)} spent {u.label}</small> : null}
+        </div>
+        {facts.length ? <dl className="bc-facts">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl> : null}
         <CostBreakdown b={b} />
-        {[].concat(b.merch || []).length ? <div>{[].concat(b.merch).map((m: string) => { const logo = venLogo(m); return <span key={m} className="tag withpic">{logo ? <AttImg att={logo} alt="" className="logo" /> : '🏪 '}{m}</span>; })}</div> : null}
-        {inBags(b).length ? <div>{inBags(b).map((g: any) => <span key={g.id} className="tag withpic" title="Kept in this bag">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : '👜 '}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>)}</div> : null}
-        {[].concat(b.tags || []).length ? <div>{[].concat(b.tags).map((t: string) => <span key={t} className="tag">#{t}</span>)}</div> : null}
-        {b.notes ? <p style={{ margin: 0, fontSize: 13 }}>{b.notes}</p> : null}
+        {sw ? <div className="bc-line">💻 {sw.name} subscription</div> : null}
+        {twinsOf(b).length ? <div className="bc-line">🔗 Also for {twinsOf(b).map((x: any) => (x.share === 'Work' || x.share === 'Both' ? bizIds(x).map((id) => list('biz').find((z: any) => String(z.id) === id)?.name).filter(Boolean).join(', ') || 'Work' : 'Personal')).join(', ')}</div> : null}
+        {[].concat(b.docs || []).length ? <div className="bc-line">📄 {linkedItems(C.bud.f.find((x) => x.n === 'docs')!, b.docs, list).map((x) => x.name).join(', ')}</div> : null}
+        {[].concat(b.merch || []).length || inBags(b).length || [].concat(b.tags || []).length ? (
+          <div className="bc-tags">
+            {[].concat(b.merch || []).map((m: string) => { const logo = venLogo(m); return <span key={m} className="tag withpic">{logo ? <AttImg att={logo} alt="" className="logo" /> : '🏪 '}{m}</span>; })}
+            {inBags(b).map((g: any) => <span key={g.id} className="tag withpic" title="Kept in this bag">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : '👜 '}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>)}
+            {[].concat(b.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}
+          </div>
+        ) : null}
+        {b.notes ? <p className="bc-notes">{b.notes}</p> : null}
+        <div className="bc-foot">
+          <YNToggle tick on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
+        </div>
       </>
     );
   };
@@ -1012,6 +1065,7 @@ export function Budget() {
     return (
     <>
     {archived ? null : bagBar}
+    {mode === '' && biz && biz !== '*' && !archived ? <CustomerBar key={biz} value={+list('biz').find((b: any) => String(b.id) === biz)?.customers || 0} variable={buds.filter((b: any) => !b.arch && b.ctype === 'Variable cost' && inBiz(b, biz)).length} onSave={(n) => setCustomers(biz, n)} /> : null}
     {/* ⬆️ import a report into this tab: the main list of a business, or your personal one */}
     {mode === '' && biz !== '*' && !archived ? <div style={{ margin: '0 0 8px' }}><BudgetImport biz={biz || ''} bizName={list('biz').find((b: any) => String(b.id) === biz)?.name || 'Personal'} onDone={addVendors} /></div> : null}
     <Crud

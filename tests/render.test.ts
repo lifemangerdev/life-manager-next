@@ -301,3 +301,41 @@ describe('software that is also a vendor', () => {
     expect(renderToString(h(Software))).toBeTruthy();
   });
 });
+describe('totals and budget cards', () => {
+  it('totals have tidy headings', async () => {
+    const { totalLabel } = await import('@/components/Crud');
+    expect(totalLabel('Ideal price (best product)')).toBe('Ideal price');
+    expect(totalLabel('Total amount')).toBe('Amount');
+    expect(totalLabel('Minimum price (need basis, cheapest)')).toBe('Minimum price');
+    expect(totalLabel('Duration')).toBe('Duration');
+  });
+});
+describe('variable costs follow active customers', () => {
+  it('totals qty × price × customers', async () => {
+    const { variableLim } = await import('@/components/pages/finance');
+    const r = { ctype: 'Variable cost', share: 'Work', qty: '2', ideal: 50 };
+    expect(variableLim(r, 100)).toBe(10000);
+    expect(variableLim({ ...r, cur: 40 }, 100)).toBe(8000);
+    expect(variableLim({ ...r, qty: '' }, 10)).toBe(500);
+  });
+  it('leaves everything else alone', async () => {
+    const { variableLim } = await import('@/components/pages/finance');
+    const r = { ctype: 'Variable cost', share: 'Work', qty: '2', ideal: 50 };
+    expect(variableLim({ ...r, ctype: 'Fixed cost' }, 100)).toBeNull();
+    expect(variableLim({ ...r, ctype: '' }, 100)).toBeNull();
+    expect(variableLim(r, 0)).toBeNull();
+    expect(variableLim({ ...r, share: 'Personal' }, 100)).toBeNull();
+    expect(variableLim({ ...r, ideal: 0 }, 100)).toBeNull();
+  });
+  it('a Both item multiplies only its work quantity', async () => {
+    const { variableLim } = await import('@/components/pages/finance');
+    expect(variableLim({ ctype: 'Variable cost', share: 'Both', qty: '2', qtyWork: '1', ideal: 100 }, 10)).toBe(1200);
+  });
+});
+describe('the active customers box', () => {
+  it('asks for the number, then says how totals are worked out', async () => {
+    const { CustomerBar } = await import('@/components/pages/finance');
+    expect(renderToString(h(CustomerBar, { value: 0, variable: 3, onSave() {} }))).toContain('Active customers');
+    expect(renderToString(h(CustomerBar, { value: 100, variable: 3, onSave() {} }))).toContain('qty × price × ');
+  });
+});
