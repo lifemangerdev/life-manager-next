@@ -39,7 +39,7 @@ const onDemand = (mod: string, name: string) => lazy(() => LOADERS[mod]().then((
 }));
 const many = (mod: string, names: string[]) => Object.fromEntries(names.map((n) => [n, onDemand(mod, n)]));
 const { Business, Freelance, Jobs } = many('work', ['Business', 'Freelance', 'Jobs']);
-const { Bags, Books, LifeAreas, Quotes, Clothing, Courses, Videos, Documentaries, Ideas, ListsOverview, Movies, Music, Words, Passwords, Places, Skills, Software, Vendors } = many('lists', ['Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'Courses', 'Videos', 'Documentaries', 'Ideas', 'ListsOverview', 'Movies', 'Music', 'Words', 'Passwords', 'Places', 'Skills', 'Software', 'Vendors']);
+const { Education, Bags, Books, LifeAreas, Quotes, Clothing, Courses, Videos, Documentaries, Ideas, ListsOverview, Movies, Music, Words, Passwords, Places, Skills, Software, Vendors } = many('lists', ['Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'Courses', 'Videos', 'Documentaries', 'Ideas', 'ListsOverview', 'Movies', 'Music', 'Words', 'Passwords', 'Places', 'Skills', 'Software', 'Vendors']);
 const { Goals } = many('goals', ['Goals']);
 const { Contacts, NotMet } = many('people', ['Contacts', 'NotMet']);
 const { Photos } = many('photos', ['Photos']);
@@ -57,7 +57,7 @@ const PAGES: Record<string, ComponentType> = {
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
   'rel:contacts': Contacts, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
   'goals:x': Goals, 'todo:x': Todo, 'habits:x': Habits, 'cal:x': Calendar, 'sched:week': ScheduleWeek, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
-  'lists:ov': ListsOverview, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:bk': Books, 'lists:mv': Movies, 'lists:mus': Music, 'lists:word': Words, 'lists:sk': Skills, 'lists:dcm': Documentaries, 'lists:crs': Courses, 'lists:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:bag': Bags, 'lists:qt': Quotes, 'lists:ven': Vendors,
+  'lists:ov': ListsOverview, 'lists:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:bk': Books, 'lists:mv': Movies, 'lists:mus': Music, 'lists:word': Words, 'lists:sk': Skills, 'lists:dcm': Documentaries, 'lists:crs': Courses, 'lists:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:bag': Bags, 'lists:qt': Quotes, 'lists:ven': Vendors,
   'notes:x': Notes,
   'photos:x': Photos,
   'docs:x': gated(Docs),

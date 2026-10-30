@@ -9,6 +9,7 @@ import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTr
 import { HomeCard, NavCtx } from './home';
 import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
 import { budgetOf } from './finance';
+import { syncBackLinks } from '@/lib/backlinks';
 import { regionOfPlace } from '@/lib/geo';
 import { Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
@@ -105,7 +106,7 @@ export function ListsOverview() {
   // newest items across every list
   const LISTS: [string, string, string, string][] = [
     ['bk', '📖', 'Books', 'title'], ['mv', '🎬', 'Movies', 'title'], ['mus', '🎵', 'Music', 'title'], ['word', '🔤', 'Words', 'word'], ['dcm', '📽️', 'Documentaries', 'title'], ['crs', '🎓', 'Courses', 'title'], ['video', '▶️', 'Videos', 'title'],
-    ['plc', '📍', 'Places', 'title'], ['sw', '💻', 'Software', 'name'], ['pw', '🔑', 'Passwords', 'site'],
+    ['plc', '📍', 'Places', 'title'], ['edu', '🏫', 'Institutes', 'name'], ['sw', '💻', 'Software', 'name'], ['pw', '🔑', 'Passwords', 'site'],
     ['idea', '💡', 'Ideas', 'title'], ['bag', '👜', 'Bags', 'name'], ['qt', '💬', 'Quotes', 'quote'], ['ven', '🏪', 'Vendors', 'name'], ['sk', '🛠️', 'Skills', 'title'],
   ];
   const recent = LISTS.flatMap(([k, i, l, nf]) => list(k).map((x: any) => ({ k, i, l, name: x[nf], at: x.created || '' })))
@@ -963,6 +964,12 @@ export function Bags() {
     return n + (b ? +b.qty || 1 : 0);
   }, 0), 0);
   return <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" fieldTotals={{ inside: (rows) => `${qtyIn(rows)} qty` }} />;
+}
+/** 🏫 Your schools, colleges and universities; each one's people are linked both ways with Contacts. */
+export function Education() {
+  const { list, patch } = useStore();
+  const sync = (b: any, r: any) => syncBackLinks(list, patch, 'edu', 'people', 'edu', b, r);
+  return <Crud k="edu" empty="No institutes yet — add your schools, colleges and universities." editable confirmDelete="institute" photoInTitle onAdded={(r) => sync(null, r)} onEdited={sync} onDeleted={(r) => sync(r, null)} fieldTotals={{ name: (rows) => `${rows.length} institute${rows.length === 1 ? '' : 's'}` }} />;
 }
 export const Ideas = () => <StatusList k="idea" label="Ideas" statuses={['New', 'Exploring', 'In progress', 'Done']} empty="No ideas yet — jot one down." />;
 

@@ -618,6 +618,7 @@ export const C: Record<string, Collection> = {
       f('last', 'Last contacted', '🕒', 'date', { blank: true }),
       f('died', 'Death anniversary', '🕊️', 'date', { blank: true }),
       f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),
+      f('edu', 'School / college', '🏫', 'links', { sec: 'Other info', last: 3, opt: true, noCol: true, ph: 'Search your institutes, or type a new one', links: [['edu', 'name', '🏫 Institute', 'photo']], linkNew: 'edu' }),
       f('skills', 'Skills', '🛠️', 'links', { sec: 'Other info', last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']], linkNew: 'sk' }),
       f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
       // where they work or what they're connected with, from Lists › Vendors (a new name adds a vendor)
@@ -748,6 +749,18 @@ export const C: Record<string, Collection> = {
   // quotes you like: who said it, where it's from and what it's about (the same categories as tasks and habits)
   qt: { f: [f('quote', 'Quote', '💬', 'text', { wide: true, ph: 'The quote, as said or written' }), f('author', 'Said by', '🗣️', 'combo', { ...NOT_MET_PICK, from: [['nm', 'name'], ['qt', 'author']], ph: 'Search Not Met people or type a name', filter: true }), f('src', 'Source', '📚', 'text', { opt: true, ph: 'A book, film, speech…' }), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', filter: true }), f('fav', 'Favourite?', '⭐', 'checkbox'), f('notes', 'Notes', '🗒️')] },
   // bags you store things in: what each one is, where it's kept and what's packed in it (items from your Budget list)
+  // schools, colleges and universities you went to or go to, and the people you know from each (linked both ways with Contacts)
+  edu: { f: [
+      f('name', 'Institute', '🏫'), f('photo', 'Logo / photo', '🖼️', 'file', { img: true, opt: true }),
+      f('kind', 'Type', '🧩', 'select', { o: ['School', 'College', 'University', 'Coaching', 'Other'], filter: true }),
+      f('status', 'Status', '📌', 'select', { o: ['Current', 'Past'], filter: true }),
+      f('course', 'Class / course', '🎓', 'text', { opt: true, ph: 'e.g. 12th Science, B.Com' }),
+      f('from', 'From (year)', '📅', 'number', { opt: true, ph: 'e.g. 2018' }),
+      f('to', 'To (year)', '📅', 'number', { opt: true, ph: 'Blank if you’re still there', showWhen: ['status', ['Past']] }),
+      f('addr', 'Place', '📍', 'text', { opt: true, ph: 'City or address' }), f('web', 'Website', '🔗', 'url', { opt: true }),
+      f('people', 'People from here', '👥', 'links', { opt: true, links: [['con', 'name', '👤 Contact', 'photo']], linkNew: 'con', ph: 'Search contacts, or type a new name' }),
+      f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️'),
+    ], sort: 'name', asc: true },
   bag: { f: [f('name', 'Bag', '👜'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('btype', 'Type', '🧳', 'select', { o: ['Backpack', 'Suitcase', 'Duffel', 'Handbag', 'Tote', 'Laptop bag', 'Pouch', 'Storage box', 'Other'], filter: true }), f('color', 'Colour', '🎨', 'text', { opt: true }), f('kept', 'Kept at', '📍', 'combo', { opt: true, from: [['bag', 'kept']], ph: 'e.g. Bedroom cupboard, under the bed', filter: true }), f('inside', "What's inside", '📦', 'links', { opt: true, ph: 'Search your budget items', links: [['bud', 'name', '🎯 Budget item', 'photo']] }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   idea: { f: [f('date', 'Date', '📅', 'date'), f('title', 'Idea', '💡'), f('itype', 'Category', '🏷️', 'select', { o: ['Business', 'App / Software', 'Project', 'Content', 'Personal', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['New', 'Exploring', 'In progress', 'Done', 'Dropped'] }), f('notes', 'Notes', '🗒️')], sort: 'date' },
 
@@ -811,9 +824,9 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }], hrAfter: true },
   // the things you own (Belongings) and the lists you learn from (Learning resources) are grouped at the end, under their headings
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Life Areas' }, { k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'qt', t: 'Quotes' },
-    { k: 'cloth', t: 'Clothing', g: '🧳 Belongings' }, { k: 'sw', t: 'Software', g: '🧳 Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: '🧳 Belongings' }, { k: 'ven', t: 'Vendors (Brands)', g: '🧳 Belongings' },
-    { k: 'bk', t: 'Books', g: '📚 Learning resources' }, { k: 'video', t: 'Videos', g: '📚 Learning resources' }, { k: 'crs', t: 'Courses', g: '📚 Learning resources' }, { k: 'mus', t: 'Favourite Music', g: '📚 Learning resources' }, { k: 'mv', t: 'Movies', g: '📚 Learning resources' }, { k: 'dcm', t: 'Documentaries', g: '📚 Learning resources' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Life Areas' }, { k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'edu', t: 'Educational Institutes' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'qt', t: 'Quotes' },
+    { k: 'cloth', t: 'Clothing', g: 'Belongings' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Vendors (Brands)', g: 'Belongings' },
+    { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' },
   ] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },
   { k: 'photos', t: 'Photos', i: '🖼️', subs: [{ k: 'x', t: 'Photos' }] },

@@ -98,3 +98,20 @@ describe('sharing a contact', () => {
     expect(contactText({ name: 'B' })).toBe('Name :- B\nContact number :- —');
   });
 });
+
+describe('educational institutes', () => {
+  it('link both ways with contacts', async () => {
+    const data: Record<string, any[]> = { edu: [{ id: 1, name: 'DPS' }], con: [{ id: 2, name: 'Asha' }] };
+    const list = (k: string) => data[k], patch = (k: string, id: any, ch: any) => { data[k] = data[k].map((r) => (r.id === id ? { ...r, ...ch } : r)); };
+    syncBackLinks(list, patch, 'con', 'edu', 'people', null, { id: 2, edu: ['edu:1'] });
+    expect(data.edu[0].people).toEqual(['con:2']);
+    syncBackLinks(list, patch, 'edu', 'people', 'edu', null, { id: 1, people: ['con:2'] });
+    expect(data.con[0].edu).toEqual(['edu:1']);
+  });
+  it('are in the Lists menu, and group names have no emoji', async () => {
+    const { NAV } = await import('@/lib/config');
+    const subs = NAV.find((n: any) => n.k === 'lists')!.subs as any[];
+    expect(subs.some((x) => x.k === 'edu')).toBe(true);
+    expect([...new Set(subs.map((x) => x.g).filter(Boolean))]).toEqual(['Belongings', 'Learning resources']);
+  });
+});

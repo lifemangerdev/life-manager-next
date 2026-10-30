@@ -7,6 +7,7 @@ import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, Avatar, Crud, Hint, isUrl, setFieldValue } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
+import { syncBackLinks } from '@/lib/backlinks';
 import { fmtDur, timeWith, TimeSpent, totalMins } from './timer';
 import { activeHabits } from './planner';
 
@@ -933,8 +934,9 @@ export function Contacts() {
         defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }) }}
         editable
         confirmDelete="contact"
-        onAdded={(c) => { famSync(null, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c); }}
-        onEdited={(b, c) => { famSync(b, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c, b); }}
+        onAdded={(c) => { famSync(null, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c); syncBackLinks(list, patch, 'con', 'edu', 'people', null, c); }}
+        onEdited={(b, c) => { famSync(b, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c, b); syncBackLinks(list, patch, 'con', 'edu', 'people', b, c); }}
+        onDeleted={(c) => syncBackLinks(list, patch, 'con', 'edu', 'people', c, null)}
         onChange={(form, name) => {
           suggestGender(form, name);
           // 📍 Born in: the place found fills in the country, state and city below (still editable)
