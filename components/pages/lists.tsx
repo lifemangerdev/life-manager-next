@@ -4,7 +4,7 @@ import { C, PLATS, WATCH } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { cm, fmtDateTime, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
-import { addInList, AttImg, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue } from '../Crud';
+import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
 import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
@@ -980,9 +980,42 @@ export function Software() {
     if (!v || list('ven').some((x: any) => String(x.name || '').trim().toLowerCase() === v.toLowerCase())) return;
     add('ven', { id: Date.now() + 1, name: v, logo: null, vcat: '', web: s.wurl || '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
   };
+  // 🗂️ All, then a tab per platform (software on several platforms shows in each of theirs)
+  const swList = (plat?: string) => (
+    <Crud
+      key={plat || 'all'}
+      k="sw"
+      empty={plat ? `No ${plat.toLowerCase()}s added yet.` : 'No software added yet.'}
+      filter={plat ? (s) => [].concat(s.plat || []).includes(plat as never) : undefined}
+      defaults={plat ? { plat: [plat] } : undefined}
+      editable
+      fieldTotals={{ name: (rows) => `${rows.length} software` }}
+      // software saved with a link but without its platform ticked opens with it ticked, so the link stays
+      prepEdit={(r: any) => {
+        const plat = [...new Set([...[].concat(r.plat || []), ...(r.iurl || r.aurl || r.murl ? ['Mobile application'] : []), ...(r.wurl ? ['Web application'] : []), ...(r.durl ? ['Desktop application'] : [])])];
+        return plat.length !== [].concat(r.plat || []).length ? { ...r, plat } : r;
+      }}
+      confirmDelete="software"
+      onAdded={(s) => { syncStock(s); addVendor(s); }}
+      onEdited={(_, s) => { syncStock(s); addVendor(s); }}
+      extra={[{
+        l: 'Subscription', ic: '💳',
+        cell: (s) => subs(s).length ? subs(s).map((b: any) => <div key={b.id}>{b.name || b.cat} · {money(b.lim)} / {b.rec || 'Monthly'}</div>) : null,
+      }, {
+        // usernames only; passwords stay in Lists › Passwords
+        l: 'Logins', ic: '🔑',
+        cell: (s) => logins(s).length ? logins(s).map((p: any) => <div key={p.id}>👤 {p.user || '—'}</div>) : null,
+      }, {
+        // added from Vendors (Is it a software also?)
+        l: 'From vendor', ic: '🏪',
+        cell: (s) => (s.fromVen && list('ven').some((v: any) => String(v.id) === String(s.fromVen)) ? '🏪 Also a vendor' : null),
+      }]}
+    />
+  );
+  const PLAT_TABS: [string, string][] = [['📱 Mobile app', 'Mobile application'], ['🖥️ Desktop application', 'Desktop application'], ['🌐 Web application', 'Web application']];
   return (
     <Tabbed
-      label="Software"
+      label="🗂️ All"
       analytics={
         <Stats>
           <Stat l="Total" v={r.length} />
@@ -992,29 +1025,10 @@ export function Software() {
       main={
         <>
           <Hint>Tick every platform the software is available on. To track what it costs, link it from a budget (Finance › Budget › Software) — the Downloaded switch (In stock on the budget) stays the same on the software and its budgets.</Hint>
-          <Crud
-            k="sw"
-            empty="No software added yet."
-            editable
-            // software saved with a link but without its platform ticked opens with it ticked, so the link stays
-            prepEdit={(r: any) => {
-              const plat = [...new Set([...[].concat(r.plat || []), ...(r.iurl || r.aurl || r.murl ? ['Mobile application'] : []), ...(r.wurl ? ['Web application'] : []), ...(r.durl ? ['Desktop application'] : [])])];
-              return plat.length !== [].concat(r.plat || []).length ? { ...r, plat } : r;
-            }}
-            confirmDelete="software"
-            onAdded={(s) => { syncStock(s); addVendor(s); }}
-            onEdited={(_, s) => { syncStock(s); addVendor(s); }}
-            extra={[{
-              l: 'Subscription', ic: '💳',
-              cell: (s) => subs(s).length ? subs(s).map((b: any) => <div key={b.id}>{b.name || b.cat} · {money(b.lim)} / {b.rec || 'Monthly'}</div>) : null,
-            }, {
-              // usernames only; passwords stay in Lists › Passwords
-              l: 'Logins', ic: '🔑',
-              cell: (s) => logins(s).length ? logins(s).map((p: any) => <div key={p.id}>👤 {p.user || '—'}</div>) : null,
-            }]}
-          />
+          {swList()}
         </>
       }
+      more={PLAT_TABS.map(([l, p]) => [l, swList(p)] as [string, ReactNode])}
     />
   );
 }
@@ -1068,12 +1082,19 @@ export function Passwords() {
 
 /** Vendors double as the merchant list for expenses and budgets; spend is matched by name. */
 export function Vendors() {
-  const { list, patch } = useStore();
-  // 💻 the software a vendor makes (or is) list it as their vendor
-  const swVendor = (v: any) => [].concat(v.isSw ? v.sws || [] : []).forEach((key: string) => {
-    const sw = list('sw').find((x: any) => `sw:${x.id}` === key);
-    if (sw && sw.vendor !== v.name) patch('sw', sw.id, { vendor: v.name });
-  });
+  const { list, patch, add, del } = useStore();
+  // 💻 a vendor that's also a software is listed in Software too (its own row there, kept in step); unticked, that row goes
+  const swVendor = async (v: any) => {
+    const same = (x: any) => String(x.name || '').trim().toLowerCase() === String(v.name || '').trim().toLowerCase();
+    // its own row, or (the first time) one already in Software by that name
+    const sw = list('sw').find((x: any) => String(x.fromVen || '') === String(v.id)) || (v.isSw ? list('sw').find((x: any) => !x.fromVen && same(x)) : undefined);
+    if (!v.isSw) { if (sw) { await copyAtt(null, `sw-${sw.id}-photo`, sw.photo); del('sw', sw.id); } return; }
+    const id = sw ? sw.id : Date.now() + 2;
+    const plat = [].concat(v.plat || []);
+    const row = { name: v.name, vendor: v.name, plat, ...(v.web && plat.includes('Web application' as never) && !sw?.wurl ? { wurl: v.web } : {}), ...(v.logo || !sw ? { photo: await copyAtt(v.logo, `sw-${id}-photo`, sw?.photo) } : {}), fromVen: v.id };
+    if (sw) patch('sw', sw.id, row);
+    else add('sw', { id, created: new Date().toISOString(), ...row });
+  };
   const [ledger, setLedger] = useState<any>(null);
   const open = (v: any) => setLedger({ id: v.id, name: v.name, photo: v.logo });
   const spent = (name: string) => {
