@@ -426,7 +426,11 @@ export const C: Record<string, Collection> = {
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work'], filter: true }),
       { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']] },
       f('isHab', 'Make it a habit also?', '🎯', 'checkbox', { last: true }),
-      f('name', 'Name', '🎯'), f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not a software subscription' }),
+      f('name', 'Name', '🎯'),
+      // the same item bought for personal use and for a business (e.g. Phone recharge): name, photo, prices, goods / service,
+      // material, colour and repeat stay the same in both; each keeps its own Related to, business, category, qty and stock
+      f('twin', 'Same item as', '🔗', 'ref', { ref: 'bud', rl: (r) => `${r.name || 'Untitled'} (${r.share === 'Work' ? 'Work' : 'Personal'})`, none: '— (not linked)', opt: true, noCol: true, search: true }),
+      f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not a software subscription' }),
       // also a habit (e.g. Beard trimming, ₹50 each time): the two share their repeat, days, life area and photo; Qty = times per period
       f('hab', 'Habit', '🎯', 'ref', { ref: 'hab', rl: (r) => r.name, none: '—', hide: true }),
       f('rec', 'Recurring', '🔁', 'select', { o: RECUR }),

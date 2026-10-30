@@ -852,6 +852,26 @@ export function Budget() {
     else add('hab', { id, name: r.name || 'Untitled', log: {}, created: now, ...habitFromBudget(r), photo });
     patch('bud', r.id, { hab: id, ...(habBudgetPatch(r, { name: r.name, ...habitFromBudget(r, h) }) || {}) });
   };
+  // 🔗 Same item as: a personal and a work budget for one thing (e.g. Phone recharge) share these details
+  const TWIN_KEYS = ['name', 'photo', 'sw', 'rec', 'days', 'ymon', 'mday', 'nw', 'kind', 'material', 'color', 'season', 'ideal', 'min', 'cur', 'merch'];
+  const twinRoot = (r: any) => String(r.twin && String(r.twin) !== String(r.id) ? r.twin : r.id);
+  const twinsOf = (r: any) => list('bud').filter((x: any) => x.id !== r.id && (twinRoot(x) === twinRoot(r) || String(x.id) === twinRoot(r)));
+  const twinSync = async (before: any, r: any) => {
+    // a link to an item that's itself linked points at the first one of the pair
+    const src = r.twin ? list('bud').find((x: any) => String(x.id) === String(r.twin)) : null;
+    if (r.twin && src?.twin && String(src.twin) !== String(r.id)) { patch('bud', r.id, { twin: src.twin }); r = { ...r, twin: src.twin }; }
+    if (!r.twin && !twinsOf(r).length) return;
+    const shared = (from: any) => Object.fromEntries(TWIN_KEYS.map((k) => [k, from[k] ?? '']));
+    const total = (x: any, s: any) => (+x.qty && (+s.cur || +s.ideal) ? { lim: String(+x.qty * (+s.cur || +s.ideal)) } : {});
+    // just linked (or moved to another item): it takes that item's details; otherwise its details go to the others
+    const joined = r.twin && String(r.twin) !== String(before?.twin || '');
+    const from = joined ? list('bud').find((x: any) => String(x.id) === twinRoot(r)) : r;
+    if (!from) return;
+    const s = shared(from);
+    for (const x of joined ? [r] : twinsOf(r)) {
+      patch('bud', x.id, { ...s, ...total(x, s), photo: await copyAtt(from.photo, `bud-${x.id}-photo`, x.photo) });
+    }
+  };
   const habGoneFor = (r: any) => { if (r.hab) patch('hab', r.hab, { isBud: false }); };
   // pairs linked before the question existed open with it ticked
   // (and budgets marked for a business before "Related to" existed open as Work, so editing keeps their business)
@@ -873,6 +893,7 @@ export function Budget() {
         <div className="mu" style={{ fontSize: 13 }}>
           {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}{budgetWhen(b)}{b.kind ? ` · ${b.kind}` : ''}{b.material ? ` · ${b.material}` : ''}{b.color ? ` · ${b.color}` : ''}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}
         </div>
+        {twinsOf(b).length ? <div style={{ fontSize: 13 }}>🔗 Also for {twinsOf(b).map((x: any) => (x.share === 'Work' ? list('biz').find((z: any) => String(z.id) === String(x.biz))?.name || 'Work' : 'Personal')).join(', ')}</div> : null}
         {[].concat(b.docs || []).length ? <div style={{ fontSize: 13 }}>📄 {linkedItems(C.bud.f.find((x) => x.n === 'docs')!, b.docs, list).map((x) => x.name).join(', ')}</div> : null}
         <YNToggle tick on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
         <div className="row"><b>{money(u.s)}</b><span className="mu">{+b.lim ? `of ${money(b.lim)} ${u.label}` : `${u.label} · no amount set`}</span></div>
@@ -982,6 +1003,14 @@ export function Budget() {
           if (twin && el.area && !el.area.value) { el.area.value = twin; el.area.dispatchEvent(new Event('change', { bubbles: true })); }
           return;
         }
+        // 🔗 picking the item it's the same as fills in the shared details (saving copies the rest, e.g. its photo)
+        if (name === 'twin') {
+          const src = list('bud').find((x: any) => String(x.id) === el.twin.value);
+          if (!src) return;
+          ['name', 'ideal', 'min', 'cur', 'material', 'color'].forEach((n) => { const x = el[n]; if (x instanceof HTMLInputElement && src[n] != null) setFieldValue(x, String(src[n])); });
+          ['rec', 'kind', 'nw'].forEach((n) => { const x = el[n]; if (x instanceof HTMLSelectElement && src[n]) { x.value = src[n]; x.dispatchEvent(new Event('change', { bubbles: true })); } });
+          return;
+        }
         if (name !== 'sw') return;
         const sw = list('sw').find((x: any) => String(x.id) === el.sw.value);
         if (!sw) return;
@@ -989,8 +1018,8 @@ export function Budget() {
         if (!el.name.value.trim()) el.name.value = sw.name;
       }}
       // 📄 linked documents list this budget item back
-      onAdded={(r) => { syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); }}
-      onEdited={(b, r) => { syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); }}
+      onAdded={(r) => { syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); }}
+      onEdited={(b, r) => { syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); }}
       onDeleted={(r) => { habGoneFor(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
       prepEdit={prepBud}
     />
