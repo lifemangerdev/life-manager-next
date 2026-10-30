@@ -797,6 +797,7 @@ function BudgetAnalytics({ budgets, all }: { budgets: any[]; all?: boolean }) {
       <div className="an-grid">
         {/* All: budgeted for personal life vs each business */}
         {all ? <Pie title="👥 Personal vs work" mode={chart} fmt={money} data={group((b) => (bizIds(b).length ? list('biz').find((x: any) => String(x.id) === bizIds(b)[0])?.name || 'Work' : 'Personal'))} /> : null}
+        <Pie title="📐 Fixed vs variable" mode={chart} fmt={money} data={group((b) => b.ctype || 'Not set')} />
         <Pie title="🔁 By payment recurring" mode={chart} fmt={money} data={group((b) => b.rec || 'Monthly')} />
         <Pie title="🏷️ By category" mode={chart} fmt={money} data={group((b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} />
         <Pie title="🧩 By area" mode={chart} fmt={money} data={group((b) => b.area || 'Not set')} />
@@ -928,7 +929,7 @@ export function Budget() {
           <div style={{ fontSize: 13 }}>💻 {list('sw').find((x: any) => String(x.id) === String(b.sw)).name} subscription</div>
         ) : null}
         <div className="mu" style={{ fontSize: 13 }}>
-          {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}{budgetWhen(b)}{b.kind ? ` · ${b.kind}` : ''}{b.material ? ` · ${b.material}` : ''}{b.color ? ` · ${b.color}` : ''}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}
+          {b.nw ? <span className={'tag nw-' + b.nw.toLowerCase()}>{b.nw}</span> : null}{catLabel(list(FIN_CATS_KEY), b.cat)} · {b.rec || 'Monthly'}{b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}{budgetWhen(b)}{b.ctype ? ` · ${b.ctype}` : ''}{b.kind ? ` · ${b.kind}` : ''}{b.material ? ` · ${b.material}` : ''}{b.color ? ` · ${b.color}` : ''}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}
         </div>
         {twinsOf(b).length ? <div style={{ fontSize: 13 }}>🔗 Also for {twinsOf(b).map((x: any) => (x.share === 'Work' || x.share === 'Both' ? bizIds(x).map((id) => list('biz').find((z: any) => String(z.id) === id)?.name).filter(Boolean).join(', ') || 'Work' : 'Personal')).join(', ')}</div> : null}
         {[].concat(b.docs || []).length ? <div style={{ fontSize: 13 }}>📄 {linkedItems(C.bud.f.find((x) => x.n === 'docs')!, b.docs, list).map((x) => x.name).join(', ')}</div> : null}
@@ -1021,7 +1022,7 @@ export function Budget() {
         lim: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0)),
       }}
       tableHide={['important', 'urgent']}
-      tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
+      tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
       // the minimum and ideal prices show as one range (both are still asked in the form)
       hideCols={['ideal', 'min']}
       extra={[

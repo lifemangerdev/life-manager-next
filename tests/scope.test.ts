@@ -158,3 +158,13 @@ describe('Learning resources', () => {
     expect(NAV.some((n: any) => n.k === 'learn')).toBe(false);
   });
 });
+
+describe('budget cost type', () => {
+  it('is asked first, as fixed or variable, and is optional', async () => {
+    const { ASK_FIRST } = await import('@/lib/config');
+    const x = C.bud.f.find((f) => f.n === 'ctype')!;
+    expect(x.o).toEqual(['Fixed cost', 'Variable cost']);
+    expect(x.opt).toBe(true);
+    expect(ASK_FIRST.bud).toContain('ctype');
+  });
+});
