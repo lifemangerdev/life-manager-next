@@ -939,7 +939,7 @@ export function Contacts() {
   const bizTabs = list('biz').filter((b: any) => tabBiz(list).includes(b) || (!['Closed', 'Sold'].includes(b.status) && list('con').some((c: any) => !c.arch && String(c.biz || '') === String(b.id))));
   // and a job's tab (e.g. Cofynd) once you've saved contacts for it
   const jobTabs = list('wk').filter((w: any) => list('con').some((c: any) => !c.arch && String(c.biz || '') === `wk:${w.id}`));
-  const workTabs = [...bizTabs.map((b: any) => ({ id: String(b.id), name: b.name })), ...jobTabs.map((w: any) => ({ id: `wk:${w.id}`, name: jobLabel(w) }))];
+  const workTabs = [...bizTabs.map((b: any) => ({ id: String(b.id), name: b.name })), ...jobTabs.map((w: any) => ({ id: `wk:${w.id}`, name: w.company || 'Job' }))];
   return (
     <Tabbed
       // next to a business's tab, the main one is your personal list
