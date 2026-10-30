@@ -1,6 +1,8 @@
 'use client';
 import { ReactNode, useEffect, useState } from 'react';
 import { useScope } from '@/lib/scope';
+import { useStore } from '@/lib/store';
+import { C, inScope } from '@/lib/config';
 import { withIcon } from '@/lib/chartIcons';
 
 /**
@@ -228,6 +230,13 @@ export function ArchivedFold({ n, id, children }: { n: number; id: string; child
       {open ? children : null}
     </div>
   );
+}
+
+/** The store's lists as the top switch sees them: analytics count only what's in 🗂️ All, 👤 Personal or 💼 Work. */
+export function useScopedList() {
+  const { list } = useStore();
+  const scope = useScope();
+  return (k: string): any[] => (C[k] ? list(k).filter((r: any) => inScope(C[k], r, scope)) : list(k));
 }
 
 /** Same-page tabs: any `before` tabs (e.g. 🗂️ All — the page opens on the first of them), the main view, any `more` tabs ([label, content]), then 📊 Analytics. */

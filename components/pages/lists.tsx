@@ -3,7 +3,7 @@ import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 're
 import { bizIds, C, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { cm, fmtDateTime, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
-import { ArchivedFold, Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
+import { ArchivedFold, Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
@@ -1045,8 +1045,9 @@ function useArchBtn() {
 
 export function Software() {
   const { list, patch, add } = useStore();
+  const scopedList = useScopedList();
   const archBtn = useArchBtn();
-  const r = list('sw').filter((s: any) => !s.arch);
+  const r = scopedList('sw').filter((s: any) => !s.arch);
   // budgets linked to a software item (its subscriptions)
   const subs = (s: any) => list('bud').filter((b: any) => String(b.sw) === String(s.id));
   const logins = (s: any) => list('pw').filter((p: any) => String(p.sw) === String(s.id));
@@ -1199,6 +1200,7 @@ export function Passwords() {
 /** Vendors double as the merchant list for expenses and budgets; spend is matched by name. */
 export function Vendors() {
   const { list, patch, add, del } = useStore();
+  const scopedList = useScopedList();
   const archBtn = useArchBtn();
   // 💻 a vendor that's also a software is listed in Software too (its own row there, kept in step); unticked, that row goes
   const swVendor = async (v: any) => {
@@ -1248,7 +1250,7 @@ export function Vendors() {
   );
   // businesses with a tab here: open ones you've saved vendors for
   const venBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && list('ven').some((v: any) => !v.arch && v.share !== 'Personal' && inBiz(v, b.id)));
-  const rows = list('ven').filter((v: any) => !v.arch).map((v: any) => ({ v, ...spent(v.name) })).sort((a: any, b: any) => b.total - a.total);
+  const rows = scopedList('ven').filter((v: any) => !v.arch).map((v: any) => ({ v, ...spent(v.name) })).sort((a: any, b: any) => b.total - a.total);
   return (
     <Tabbed
       label={venBiz.length ? '👤 Personal' : 'Vendors'}

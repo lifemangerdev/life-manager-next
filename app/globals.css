@@ -579,3 +579,7 @@ table.freeze thead th.selcol,table.freeze thead th.tname{z-index:4}
 
 /* categories with their sub-categories indented under them */
 .cat-tree{padding:4px 14px}.ct-row{display:flex;align-items:center;gap:4px;min-height:42px;border-top:1px solid var(--bd)}.cat-tree>div:first-child>.ct-main{border-top:0}.ct-row>span:first-child{flex:1;min-width:0}.ct-sub{padding-left:24px;font-size:14px}
+
+/* a page drawn off screen for ⬇️ Export (PDF, PNG): on white, whatever the theme */
+.xstage{--bg:#fff;--sf:#fff;--tx:#111;--mu:#5c6862;--bd:#ddd;position:fixed;left:-20000px;top:0;width:1120px;padding:24px;background:#fff;color:#111;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}.xstage h1{font-size:22px;margin:0 0 14px}.xstage .tw{overflow:visible;max-height:none}.xstage th,.xstage td{position:static!important;background:none!important;white-space:normal!important}.xstage .card{box-shadow:none}.xstage .cgrid{grid-template-columns:repeat(3,1fr)}
+.hd{gap:8px;flex-wrap:wrap}

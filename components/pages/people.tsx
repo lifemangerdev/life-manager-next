@@ -4,7 +4,7 @@ import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadTex
 import { photoToAlbum, useStore } from '@/lib/store';
 import { bizIds, C, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
-import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode } from '../ui';
+import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { AttImg, Avatar, Crud, Hint, isUrl, setFieldValue } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { syncBackLinks } from '@/lib/backlinks';
@@ -819,8 +819,9 @@ export function Contacts() {
     .sort((a: any, b: any) => a.d - b.d);
 
   // 📊 analytics for one tab's contacts: '*' all, '' personal, else a business's
+  const scoped = useScopedList();
   const conAnalytics = (biz: string, workRole?: 'Customer' | 'Team' | 'Vendor') => {
-    const cs = list('con').filter((c: any) => !c.arch &&
+    const cs = scoped('con').filter((c: any) => !c.arch &&
       ((biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole)))
     );
     const count = (get: (c: any) => string, norm?: boolean) => {

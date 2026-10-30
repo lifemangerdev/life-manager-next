@@ -3,7 +3,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { useStore } from '@/lib/store';
 import { fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
-import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
+import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { Crud, Hint, setFieldValue } from '../Crud';
 import { useUsage } from '@/lib/usage';
 import { jobLabel } from '@/lib/config';
@@ -360,7 +360,7 @@ function TimeChart({ title, rows, mode }: { title: string; rows: [string, number
 }
 
 function TimeAnalytics() {
-  const { list } = useStore();
+  const list = useScopedList();
   const [p, setP] = useState<'today' | 'yesterday' | 'week' | 'month' | 'quarter' | 'year' | 'all'>('week');
   const [chart, setChart] = useChartMode('timetracker', 'pie');
   const t = new Date(today() + 'T12:00');

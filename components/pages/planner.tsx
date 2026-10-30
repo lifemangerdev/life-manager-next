@@ -8,7 +8,7 @@ import { COVERS_KEY, coverToAlbum } from '../PageCover';
 import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins } from '@/lib/util';
-import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection } from '../ui';
+import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { AttImg, checkItems, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
@@ -1271,7 +1271,7 @@ const fmtH = (h: number) => (Math.round(h * 10) / 10).toLocaleString('en-IN') + 
  * unscheduled, as a pie or bars.
  */
 function ScheduleByCategory({ k, title }: { k: string; title: string }) {
-  const { list } = useStore();
+  const list = useScopedList();
   const [mode, setMode] = useChartMode('sched-cat-' + k);
   const by: Record<string, number> = {};
   list(k).forEach((x: any) => { const h = weeklyHours(x) / 7, c = prodLabel(list(PROD_CATS_KEY), x.cat || 'Other'); if (h) by[c] = (by[c] || 0) + h; });
@@ -1294,7 +1294,7 @@ function ScheduleByCategory({ k, title }: { k: string; title: string }) {
 
 /** Weekly hours per category in the ideal schedule vs the current one, and the gap. */
 function ScheduleCompare() {
-  const { list } = useStore();
+  const list = useScopedList();
   const sum = (k: string) => {
     const g: Record<string, number> = {};
     list(k).forEach((x: any) => { const c = x.cat || 'Other'; g[c] = (g[c] || 0) + weeklyHours(x); });

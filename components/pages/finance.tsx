@@ -3,13 +3,13 @@ import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameF
 import { ComponentType, ReactNode, useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
-import { BIZ_CATS_KEY, bizIds, C, DEFAULT_BIZ_CATS, inBiz, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
+import { BIZ_CATS_KEY, bizIds, C, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
 import { useBizAreas } from '../useBizAreas';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
-import { Bar, Card, ChartMode, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
+import { Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, InfoTip, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
@@ -299,8 +299,9 @@ function HBars({ rows, total, max = 8, title }: { rows: [string, number, number]
 
 /** Expense analytics for one scope: `biz` '*' = everything, '' = personal, else that business's. */
 const inScope = (biz: string) => (r: any) => biz === '*' || (biz ? inBiz(r, biz) : !bizIds(r).length);
-function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
-  const { list } = useStore();
+export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
+  const list = useScopedList();
+  const scope = useScope();
   const [chart, setChart] = useChartMode('expenses', 'pie');
   const [p, setP] = useState('month');
   const exps = list('exp').filter(inScope(biz)), buds = list('bud').filter(inScope(biz));
@@ -350,7 +351,7 @@ function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
 
       <div className="an-grid">
         {/* All: how much is personal and how much each business's */}
-        {biz === '*' ? <Breakdown mode={chart} title="👥 Personal vs work" rows={groupSum(rows, (r) => (bizIds(r).length ? `🏢 ${list('biz').find((b: any) => String(b.id) === bizIds(r)[0])?.name || 'Work'}` : '👤 Personal'))} total={total} /> : null}
+        {biz === '*' && scope === 'all' ? <Breakdown mode={chart} title="👥 Personal vs work" rows={groupSum(rows, (r) => (bizIds(r).length ? `🏢 ${list('biz').find((b: any) => String(b.id) === bizIds(r)[0])?.name || 'Work'}` : '👤 Personal'))} total={total} /> : null}
         <Breakdown mode={chart} title="🎯 Planned vs unplanned" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Planned (in a budget)' : '⚠️ Unplanned (no budget)'))} total={total} />
         <Breakdown mode={chart} title="🏷️ By category" rows={groupSum(rows, (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)))} total={total} />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
@@ -468,7 +469,7 @@ export function Expenses() {
 }
 /** Money In analytics: totals for a period, money in vs money out, the last 6 months, and where it came from. */
 function MoneyInAnalytics({ side }: { side: Side }) {
-  const { list } = useStore();
+  const list = useScopedList();
   const [chart, setChart] = useChartMode('moneyin', 'pie');
   const [p, setP] = useState('month');
   const all = list('inc').filter((r: any) => onSide(r, side));
@@ -771,6 +772,7 @@ const CostBreakdown = ({ b }: { b: any }) => {
 
 function BudgetAnalytics({ budgets, all }: { budgets: any[]; all?: boolean }) {
   const { list } = useStore();
+  const scope = useScope();
   const [chart, setChart] = useChartMode('budget', 'pie');
   const group = (key: (budget: any) => string) => {
     const totals: Record<string, number> = {};
@@ -796,7 +798,7 @@ function BudgetAnalytics({ budgets, all }: { budgets: any[]; all?: boolean }) {
       </div>
       <div className="an-grid">
         {/* All: budgeted for personal life vs each business */}
-        {all ? <Pie title="👥 Personal vs work" mode={chart} fmt={money} data={group((b) => (bizIds(b).length ? list('biz').find((x: any) => String(x.id) === bizIds(b)[0])?.name || 'Work' : 'Personal'))} /> : null}
+        {all && scope === 'all' ? <Pie title="👥 Personal vs work" mode={chart} fmt={money} data={group((b) => (bizIds(b).length ? list('biz').find((x: any) => String(x.id) === bizIds(b)[0])?.name || 'Work' : 'Personal'))} /> : null}
         <Pie title="📐 Fixed vs variable" mode={chart} fmt={money} data={group((b) => b.ctype || 'Not set')} />
         <Pie title="🔁 By payment recurring" mode={chart} fmt={money} data={group((b) => b.rec || 'Monthly')} />
         <Pie title="🏷️ By category" mode={chart} fmt={money} data={group((b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} />
@@ -842,6 +844,7 @@ const budgetWhen = (b: any) => {
 
 export function Budget() {
   const { list, patch, add } = useStore();
+  const scope = useScope();
   const buds = list('bud'), exps = list('exp');
   // keep the vendor list in step with merchants used on budgets, like expenses: a new name is added to Vendors
   const addVendors = (rows: any[]) => {
@@ -964,21 +967,10 @@ export function Budget() {
   ) : null;
   // 📊 budget analytics for one scope ('*' all, '' personal, else a business)
   const budAnalytics = (biz: string) => {
-    const sb = buds.filter(inScope(biz));
+    const sb = buds.filter(inScope(biz)).filter((b: any) => inTopScope(C.bud, b, scope));
     return (
         sb.length ? (
           <>
-            <Card title="Spending in each budget's current period">
-              {sb.map((b: any) => {
-                const u = usage(b);
-                return (
-                  <div key={b.id}>
-                    <div className="row"><span>{b.name || b.cat} <span className="mu">· {u.label}</span></span><span className="mu">{money(u.s)} / {money(b.lim)}</span></div>
-                    <Bar pct={u.p} cls={u.cls} />
-                  </div>
-                );
-              })}
-            </Card>
             <BudgetAnalytics budgets={sb} all={biz === '*'} />
           </>
         ) : (

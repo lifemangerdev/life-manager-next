@@ -1,5 +1,7 @@
 /* ---------- Exporting a list: Excel (.xlsx via SheetJS, loaded on first use), CSV, or copied for pasting into Google Sheets ---------- */
 
+import { printableCopy } from './print';
+
 export type Sheet = { name: string; head: string[]; rows: (string | number)[][] };
 
 const XLSX_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
@@ -48,4 +50,90 @@ export async function toGoogleSheets(s: Sheet) {
   await navigator.clipboard.writeText(text);
   const w = window.open('https://sheets.new', '_blank');
   return !!w;
+}
+
+/* ---------- Exporting a whole page: what its lists hold (spreadsheets), or how it looks (PDF, PNG) ---------- */
+
+// the lists on screen, each giving its rows as they're shown (filters, sort, ticks)
+const sheets = new Set<() => Sheet>();
+export const registerSheet = (get: () => Sheet) => { sheets.add(get); return () => { sheets.delete(get); }; };
+
+/** The page's spreadsheets: its lists, else any tables drawn on it (e.g. a custom page). Empty ones are left out. */
+export function pageSheets(root: HTMLElement, title: string): Sheet[] {
+  const fromLists = [...sheets].map((get) => get()).filter((s) => s.rows.length).map((s) => ({ ...s, name: s.name || title }));
+  if (fromLists.length) return fromLists;
+  return [...printableCopy(root).querySelectorAll('table')].map((t) => ({
+    name: title,
+    head: [...t.querySelectorAll('thead th')].map((c) => c.textContent?.trim() || ''),
+    rows: [...t.querySelectorAll('tbody tr')].map((r) => [...r.children].map((c) => c.textContent?.trim() || '')),
+  })).filter((s) => s.rows.length);
+}
+
+const ROWS_PER_PIECE = 50, ROWS_IN_IMAGE = 200;
+const LIST_ITEMS = 'tbody > tr, .cgrid > *, .line';
+/** How many rows a page copy holds in its longest run of them. */
+export const rowCount = (copy: HTMLElement) => copy.querySelectorAll(LIST_ITEMS).length;
+/** A long page copy as several, each small enough to draw: `size` rows at a time, headings repeated. */
+export function splitForPages(copy: HTMLElement, size = ROWS_PER_PIECE): HTMLElement[] {
+  const total = rowCount(copy);
+  if (total <= size) return [copy];
+  const out: HTMLElement[] = [];
+  for (let from = 0; from < total; from += size) {
+    const piece = copy.cloneNode(true) as HTMLElement;
+    piece.querySelectorAll(LIST_ITEMS).forEach((r, i) => { if (i < from || i >= from + size) r.remove(); });
+    out.push(piece);
+  }
+  return out;
+}
+
+const titledFile = (title: string, ext: string) => `${title.replace(/[^\p{L}\p{N} _-]+/gu, ' ').trim().replace(/\s+/g, '-') || 'export'}-${new Date().toISOString().slice(0, 10)}.${ext}`;
+const saveUrl = (url: string, name: string) => { const a = document.createElement('a'); a.href = url; a.download = name; a.click(); };
+
+/** Draws a copy off screen, on white, whatever the app's theme, and hands back a canvas. */
+async function drawn(piece: HTMLElement, title: string) {
+  const { toCanvas } = await import('html-to-image');
+  const stage = document.createElement('div');
+  stage.className = 'xstage';
+  const h = document.createElement('h1');
+  h.textContent = title;
+  stage.append(h, piece);
+  document.body.append(stage);
+  try {
+    const imgs = [...stage.querySelectorAll('img')];
+    imgs.forEach((i) => i.removeAttribute('loading'));
+    await Promise.all(imgs.map((i) => i.decode().catch(() => {})));
+    return await toCanvas(stage, { pixelRatio: 2, backgroundColor: '#ffffff', skipFonts: true, imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' });
+  } finally { stage.remove(); }
+}
+
+/** The page as a picture. Very long pages are refused: a filter, PDF or Excel suits them better. Returns an error message, or ''. */
+export async function toPNG(root: HTMLElement, title: string) {
+  const copy = printableCopy(root);
+  if (rowCount(copy) > ROWS_IN_IMAGE) return `That's too long for one image (${rowCount(copy)} rows). Filter it, or use PDF or Excel.`;
+  const c = await drawn(copy, title);
+  saveUrl(c.toDataURL('image/png'), titledFile(title, 'png'));
+  return '';
+}
+
+/** The page as a PDF, as many A4 pages as it takes. */
+export async function toPDF(root: HTMLElement, title: string) {
+  const { jsPDF } = await import('jspdf');
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+  const W = pdf.internal.pageSize.getWidth(), H = pdf.internal.pageSize.getHeight(), M = 24;
+  const inW = W - M * 2, inH = H - M * 2;
+  let first = true;
+  for (const piece of splitForPages(printableCopy(root))) {
+    const c = await drawn(piece, title);
+    const perPage = Math.floor((inH * c.width) / inW);
+    for (let y = 0; y < c.height; y += perPage) {
+      const h = Math.min(perPage, c.height - y), part = document.createElement('canvas');
+      part.width = c.width; part.height = h;
+      const g = part.getContext('2d')!;
+      g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, h); g.drawImage(c, 0, -y);
+      if (!first) pdf.addPage();
+      first = false;
+      pdf.addImage(part.toDataURL('image/jpeg', 0.85), 'JPEG', M, M, inW, (h * inW) / c.width);
+    }
+  }
+  pdf.save(titledFile(title, 'pdf'));
 }

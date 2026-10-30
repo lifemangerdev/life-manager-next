@@ -21,6 +21,8 @@
     "@imgly/background-removal": "1.7.0",
     "@supabase/supabase-js": "^2.118.0",
     "@zip.js/zip.js": "2.23.0",
+    "html-to-image": "1.11.13",
+    "jspdf": "4.2.1",
     "next": "^15.0.0",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.0.0",

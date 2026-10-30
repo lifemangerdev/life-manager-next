@@ -8,7 +8,7 @@ import { isMapsLink, parseMapsLink } from '@/lib/geo';
 import { nameKey, uniqByName } from '@/lib/categories';
 import { Cropper } from './Cropper';
 import { appLang, t } from '@/lib/i18n';
-import { Sheet, toCSV, toExcel, toGoogleSheets } from '@/lib/export';
+import { registerSheet, Sheet } from '@/lib/export';
 import { CopyBtn, Empty, LinkOut, MaskCell, SelAll, SelBar, useSelection, YNToggle } from './ui';
 
 const MAX_PDF = 5 * 1024 * 1024;
@@ -2006,25 +2006,20 @@ export function Crud({
   const withNow = (els: ReactNode[], mark: ReactNode) => (nowAt < 0 ? els : [...els.slice(0, nowAt), mark, ...els.slice(nowAt)]);
   // ticked rows for bulk delete (only those still shown count)
   const pick = useSelection(rows.map((r: any) => r.id));
-  // export the ticked rows, or every row shown (filters and sort apply): fields in form order, then created / edited
-  const [xmsg, setXmsg] = useState('');
-  const runExport = async (to: 'xlsx' | 'csv' | 'sheets') => {
-    const fs = c.f.filter((f) => !f.derive && !['file', 'password'].includes(f.t || ''));
+  // ⬇️ Export (the page header): the ticked rows, or every row shown (filters and sort apply): fields in form order, then
+  // created / edited. Masked fields (ID, account and card numbers) never leave the screen in a spreadsheet.
+  const sheetOf = (): Sheet => {
+    const fs = c.f.filter((f) => !f.derive && !f.mask && !f.noShow && !['file', 'password'].includes(f.t || ''));
     const out = pick.some ? rows.filter((r: any) => pick.has(r.id)) : rows;
-    const sheet: Sheet = {
-      name: exportable || k,
+    return {
+      name: exportable || '',
       head: [...fs.map((f) => f.l), 'Created', 'Edited'],
       rows: out.map((r: any) => [...fs.map((f) => exportCell(f, r, list)), createdIso(r) ? fmtStamp(createdIso(r)) : '', r.edited ? fmtStamp(r.edited) : '']),
     };
-    setXmsg('');
-    try {
-      if (to === 'xlsx') await toExcel(sheet);
-      else if (to === 'csv') toCSV(sheet);
-      else setXmsg((await toGoogleSheets(sheet)) ? '✓ Copied — click cell A1 in the new sheet and paste (Ctrl/⌘ V)' : '✓ Copied — open sheets.new and paste (Ctrl/⌘ V)');
-    } catch {
-      setXmsg(to === 'xlsx' ? 'Couldn’t load the Excel exporter — check the internet, or use CSV.' : 'Couldn’t copy — use CSV instead.');
-    }
   };
+  const sheetRef = useRef(sheetOf);
+  sheetRef.current = sheetOf;
+  useEffect(() => registerSheet(() => sheetRef.current()), []);
   const removeMany = () => { rows.filter((r: any) => pick.has(r.id)).forEach(remove); pick.clear(); };
 
   /** `edit` is the row being edited in the pop-up, or null for the add form */
@@ -2162,18 +2157,6 @@ export function Crud({
             <select className={'sortsel' + (sortBy !== 'default' ? ' set' : '')} value={sortBy} onChange={(e) => setSort(e.target.value)} aria-label="Sort by">
               {sorts.map(([v, l]) => <option key={v} value={v}>↕ {t(l)}</option>)}
             </select>
-          ) : null}
-          {exportable ? (
-            <details className="xport">
-              <summary>⬇️ Export</summary>
-              <div className="xport-m">
-                <small className="mu">{pick.some ? `${pick.ids.length} selected` : `${rows.length} shown (filters apply)`}</small>
-                <button type="button" onClick={() => runExport('xlsx')}>📗 Excel (.xlsx)</button>
-                <button type="button" onClick={() => runExport('sheets')}>📊 Google Sheets</button>
-                <button type="button" onClick={() => runExport('csv')}>📄 CSV</button>
-                {xmsg ? <small className="xport-n">{xmsg}</small> : null}
-              </div>
-            </details>
           ) : null}
           {ownView?.only ? null : <div className="vtog" role="group" aria-label="View">
             <button type="button" className={view === 'table' ? 'on' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}>☰ {t('Table')}</button>
