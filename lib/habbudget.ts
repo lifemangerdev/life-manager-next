@@ -6,6 +6,11 @@
 export function habBudgetPatch(b: any, h: any): Record<string, any> | null {
   if (!h) return null;
   const rec = h.rec || 'Daily';
+  // paid on its own schedule: the habit is how it's used, so only that follows it
+  if (b.use) {
+    const useDays = rec === 'Weekly' ? ([] as string[]).concat(h.days || []) : [];
+    return b.use === rec && JSON.stringify(b.useDays || []) === JSON.stringify(useDays) ? null : { use: rec, useDays };
+  }
   const days = rec === 'Weekly' ? ([] as string[]).concat(h.days || []) : [];
   const qty = rec === 'Weekly' && days.length ? days.length : +b.qty || 1;
   const next: Record<string, any> = { rec, days, qty: String(qty), ...(+b.cur || +b.ideal ? { lim: Math.round(qty * (+b.cur || +b.ideal) * 100) / 100 } : {}), ...(!String(b.name || '').trim() ? { name: h.name } : {}) };
@@ -15,10 +20,26 @@ export function habBudgetPatch(b: any, h: any): Record<string, any> | null {
 
 const HABIT_REPEATS = ['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
 /** What a habit takes from its budget (when the budget is the one saved): repeat, days, life area and the cost each time. */
-export const habitFromBudget = (b: any, h?: any) => ({
-  rec: HABIT_REPEATS.includes(b.rec) ? b.rec : h?.rec || 'Daily',
-  days: b.rec === 'Weekly' ? ([] as string[]).concat(b.days || []) : [],
-  cat: b.area || '',
-  cost: b.ideal || '',
-  isBud: true,
-});
+export const habitFromBudget = (b: any, h?: any) => {
+  // a habit is doing the thing, so it follows how often it's used (the payment's repeat when that's not set)
+  const rec = b.use || b.rec;
+  return {
+    rec: HABIT_REPEATS.includes(rec) ? rec : h?.rec || 'Daily',
+    days: rec === 'Weekly' ? ([] as string[]).concat((b.use ? b.useDays : b.days) || []) : [],
+    cat: b.area || '',
+    cost: b.use ? Math.round(costPerUse(b) * 100) / 100 || b.ideal || '' : b.ideal || '',
+    isBud: true,
+  };
+};
+
+const REPEAT_DAYS: Record<string, number> = { Daily: 1, Weekly: 7, Monthly: 365 / 12, Quarterly: 365 / 4, Yearly: 365, 'Every 5 years': 365 * 5 };
+/** What one use costs: the amount paid, shared over the uses it pays for (₹429 a month, used daily: about ₹14). 0 when it can't be worked out. */
+export function costPerUse(b: any) {
+  const pay = REPEAT_DAYS[b.rec || 'Monthly'], amt = +b.lim || 0;
+  if (!b.use || !pay || !amt) return 0;
+  let use = REPEAT_DAYS[b.use];
+  if (!use) return 0;
+  const n = ([] as string[]).concat(b.useDays || []).length;
+  if (b.use === 'Weekly' && n) use = 7 / n;
+  return (amt * use) / pay;
+}

@@ -97,7 +97,7 @@ const FIN_CAT_SEL: Partial<Field> = { opts: (l) => catOptions(l(FIN_CATS_KEY)), 
 export const BIZ_CATS_KEY = 'bcat';
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
-  con: ['phone', 'photo', 'close', 'biz'], bud: ['merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con'], sw: ['plat', 'vendor', 'photo'],
+  con: ['phone', 'photo', 'close', 'biz'], bud: ['use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con'], sw: ['plat', 'vendor', 'photo'],
   ven: ['web', 'phone', 'logo'], pw: ['pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo'], cdoc: ['att', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -459,7 +459,10 @@ export const C: Record<string, Collection> = {
       f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not a software subscription' }),
       // also a habit (e.g. Beard trimming, ₹50 each time): the two share their repeat, days, life area and photo; Qty = times per period
       f('hab', 'Habit', '🎯', 'ref', { ref: 'hab', rl: (r) => r.name, none: '—', hide: true }),
-      f('rec', 'Recurring', '🔁', 'select', { o: RECUR }),
+      // how often you pay (due dates, bills, totals) and how often you use it (cost per use, a linked habit): a recharge paid quarterly, used daily
+      f('rec', 'Payment recurring', '🔁', 'select', { o: RECUR }),
+      f('use', 'Usage recurring', '♻️', 'select', { o: RECUR.filter((x) => x !== 'One-time'), none: 'Same as payment', opt: true, filter: true }),
+      f('useDays', 'Used on', '📆', 'multi', { o: DAYS, opt: true, noCol: true, showWhen: ['use', ['Weekly']] }),
       // a weekly budget: which days of the week (Mon … Sun)
       f('days', 'Days', '📆', 'multi', { o: DAYS, opt: true, showWhen: ['rec', ['Weekly']] }),
       // when it falls: a yearly one in which month, and the date (of the month / quarter / that month)

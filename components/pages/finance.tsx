@@ -6,7 +6,7 @@ import { useScope } from '@/lib/scope';
 import { BIZ_CATS_KEY, bizIds, C, DEFAULT_BIZ_CATS, inBiz, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
-import { habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
+import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartMode, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
@@ -796,7 +796,7 @@ function BudgetAnalytics({ budgets, all }: { budgets: any[]; all?: boolean }) {
       <div className="an-grid">
         {/* All: budgeted for personal life vs each business */}
         {all ? <Pie title="👥 Personal vs work" mode={chart} fmt={money} data={group((b) => (bizIds(b).length ? list('biz').find((x: any) => String(x.id) === bizIds(b)[0])?.name || 'Work' : 'Personal'))} /> : null}
-        <Pie title="🔁 By recurring" mode={chart} fmt={money} data={group((b) => b.rec || 'Monthly')} />
+        <Pie title="🔁 By payment recurring" mode={chart} fmt={money} data={group((b) => b.rec || 'Monthly')} />
         <Pie title="🏷️ By category" mode={chart} fmt={money} data={group((b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} />
         <Pie title="🧩 By area" mode={chart} fmt={money} data={group((b) => b.area || 'Not set')} />
         <Pie title="📦 Service / Goods" mode={chart} fmt={money} data={group((b) => b.kind || 'Not set')} />
@@ -887,7 +887,7 @@ export function Budget() {
     patch('bud', r.id, { hab: id, ...(habBudgetPatch(r, { name: r.name, ...habitFromBudget(r, h) }) || {}) });
   };
   // 🔗 Same item as: a personal and a work budget for one thing (e.g. Phone recharge) share these details
-  const TWIN_KEYS = ['name', 'photo', 'sw', 'rec', 'days', 'ymon', 'mday', 'nw', 'kind', 'material', 'color', 'season', 'ideal', 'min', 'cur', 'merch'];
+  const TWIN_KEYS = ['name', 'photo', 'sw', 'rec', 'use', 'useDays', 'days', 'ymon', 'mday', 'nw', 'kind', 'material', 'color', 'season', 'ideal', 'min', 'cur', 'merch'];
   // the minimum (cheapest) ~ ideal (best product) price, e.g. ₹349 ~ ₹429
   const priceRange = (r: any) => [+r.min, +r.ideal].filter(Boolean).map(money).filter((v, i, a) => a.indexOf(v) === i).join(' ~ ');
   const twinRoot = (r: any) => String(r.twin && String(r.twin) !== String(r.id) ? r.twin : r.id);
@@ -937,6 +937,7 @@ export function Budget() {
         {b.rec === 'Weekly' && [].concat(b.days || []).length > 1 && +b.lim ? <div className="mu" style={{ fontSize: 12 }}>🛒 {money(amountPerDay(b))} on each of its {[].concat(b.days).length} days</div> : null}
         {priceRange(b) ? <div className="row"><span>💰 Price range</span><b>{priceRange(b)}</b></div> : null}
         {+b.cur ? <div className="row"><span>🛒 Current price</span><b>{money(b.cur)}</b></div> : null}
+        {costPerUse(b) ? <div className="row"><span>♻️ Cost per use ({String(b.use).toLowerCase()})</span><b>{fmAmt(costPerUse(b))}</b></div> : null}
         <CostBreakdown b={b} />
         {[].concat(b.merch || []).length ? <div>{[].concat(b.merch).map((m: string) => { const logo = venLogo(m); return <span key={m} className="tag withpic">{logo ? <AttImg att={logo} alt="" className="logo" /> : '🏪 '}{m}</span>; })}</div> : null}
         {inBags(b).length ? <div>{inBags(b).map((g: any) => <span key={g.id} className="tag withpic" title="Kept in this bag">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : '👜 '}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>)}</div> : null}
@@ -1019,10 +1020,11 @@ export function Budget() {
         lim: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0)),
       }}
       tableHide={['important', 'urgent']}
-      tableOrder={['name', 'merch', 'rec', 'qty', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
+      tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
       // the minimum and ideal prices show as one range (both are still asked in the form)
       hideCols={['ideal', 'min']}
       extra={[
+        { l: 'Cost per use', ic: '♻️', after: 'use', cell: (r) => (costPerUse(r) ? fmAmt(costPerUse(r)) : null) },
         { l: 'Price range', ic: '💰', after: 'qty', cell: (r) => priceRange(r) || null, total: (rows) => priceRange({ min: rows.reduce((a: number, r: any) => a + (+r.min || 0), 0), ideal: rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0) }) },
         // when a weekly / monthly / quarterly / yearly budget falls
         { l: 'When', ic: '📅', after: 'rec', cell: (r) => (r.rec === 'Weekly' && [].concat(r.days || []).length ? [].concat(r.days).map((d: string) => d.slice(0, 3)).join(', ') : budgetWhen(r).replace(/^ \(|\)$/g, '') || null) },

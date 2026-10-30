@@ -70,3 +70,24 @@ describe('weekly review', () => {
     expect(r).toMatchObject({ spent: 150, spentBefore: 70, tasksDone: 1, tasksMissed: 1, habitsKept: 1, habitsDue: 7, toContact: 1 });
   });
 });
+
+describe('payment and usage recurring', () => {
+  it('cost per use shares what is paid over the uses', async () => {
+    const { costPerUse } = await import('@/lib/habbudget');
+    expect(costPerUse({ rec: 'Monthly', use: 'Daily', lim: 365 })).toBeCloseTo(12);
+    expect(costPerUse({ rec: 'Quarterly', use: 'Weekly', lim: 1300, useDays: ['Monday', 'Friday'] })).toBeCloseTo((1300 * 3.5) / (365 / 4));
+    expect(costPerUse({ rec: 'Monthly', lim: 100 })).toBe(0);
+    expect(costPerUse({ rec: 'One-time', use: 'Daily', lim: 100 })).toBe(0);
+  });
+  it('a habit follows usage; the payment schedule stays put', async () => {
+    const { habBudgetPatch, habitFromBudget } = await import('@/lib/habbudget');
+    const b = { rec: 'Quarterly', mday: 1, use: 'Weekly', useDays: ['Monday'], lim: 1300, ideal: 1300 };
+    expect(habitFromBudget(b)).toMatchObject({ rec: 'Weekly', days: ['Monday'] });
+    expect(habBudgetPatch(b, { rec: 'Daily' })).toEqual({ use: 'Daily', useDays: [] });
+    expect(habBudgetPatch(b, { rec: 'Weekly', days: ['Monday'] })).toBeNull();
+    expect(habitFromBudget({ rec: 'Daily', ideal: 50 })).toMatchObject({ rec: 'Daily', cost: 50 });
+  });
+  it('bills still go by payment, not usage', () => {
+    expect(nextBudgetDate({ rec: 'Monthly', use: 'Daily', mday: 5 }, T)).toBe('2026-11-05');
+  });
+});
