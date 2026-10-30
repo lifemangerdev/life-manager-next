@@ -122,13 +122,13 @@ export function ListsOverview() {
         <Stat l="💡 Open ideas" v={ideas} />
       </Stats>
       <div className="hg">
-        <HomeCard go="lists:bk" icon="📖" title="Books" rows={[['Finished', of('bk', 'Finished')], ['Reading', n('bk', 'Reading')], ['To read', n('bk', 'To read')]]} />
-        <HomeCard go="lists:mv" icon="🎬" title="Movies" rows={[['Watched', of('mv', 'Watched')], ['Watching', n('mv', 'Watching')], ['To watch', n('mv', 'To watch')]]} />
-        <HomeCard go="lists:mus" icon="🎵" title="Favourite Music" rows={[['Songs', n('mus')], ['Singers', new Set(list('mus').map((x: any) => String(x.artist || '').trim()).filter(Boolean)).size]]} />
+        <HomeCard go="learn:bk" icon="📖" title="Books" rows={[['Finished', of('bk', 'Finished')], ['Reading', n('bk', 'Reading')], ['To read', n('bk', 'To read')]]} />
+        <HomeCard go="learn:mv" icon="🎬" title="Movies" rows={[['Watched', of('mv', 'Watched')], ['Watching', n('mv', 'Watching')], ['To watch', n('mv', 'To watch')]]} />
+        <HomeCard go="learn:mus" icon="🎵" title="Favourite Music" rows={[['Songs', n('mus')], ['Singers', new Set(list('mus').map((x: any) => String(x.artist || '').trim()).filter(Boolean)).size]]} />
         <HomeCard go="lists:cloth" icon="👕" title="Clothing" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} />
-        <HomeCard go="lists:crs" icon="🎓" title="Courses" rows={[['Completed', of('crs', 'Completed')], ['In progress', n('crs', 'In progress')], ['Want to take', n('crs', 'Want to take')]]} />
-        <HomeCard go="lists:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
-        <HomeCard go="lists:dcm" icon="📽️" title="Documentaries" rows={[['Watched', of('dcm', 'Watched')], ['To watch', n('dcm', 'To watch')]]} />
+        <HomeCard go="learn:crs" icon="🎓" title="Courses" rows={[['Completed', of('crs', 'Completed')], ['In progress', n('crs', 'In progress')], ['Want to take', n('crs', 'Want to take')]]} />
+        <HomeCard go="learn:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
+        <HomeCard go="learn:dcm" icon="📽️" title="Documentaries" rows={[['Watched', of('dcm', 'Watched')], ['To watch', n('dcm', 'To watch')]]} />
         <HomeCard go="lists:plc" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
         <HomeCard go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
         <HomeCard go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />

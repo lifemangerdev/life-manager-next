@@ -822,6 +822,7 @@ export const NAV: NavItem[] = [
   { k: 'health', t: 'Physical', i: '🏃', scope: 'life', subs: [{ k: 'workout', t: 'Workout Plan' }, { k: 'log', t: 'Physical Logger' }] },
   { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
   { k: 'study', t: 'Study', i: '📚', subs: [{ k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'edu', t: 'Educational Institutes' }] },
+  { k: 'learn', t: 'Learning Resources', i: '🎓', subs: [{ k: 'bk', t: 'Books' }, { k: 'video', t: 'Videos' }, { k: 'crs', t: 'Courses' }, { k: 'mus', t: 'Favourite Music' }, { k: 'mv', t: 'Movies' }, { k: 'dcm', t: 'Documentaries' }] },
   { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'contacts', t: 'Contacts' }, { k: 'notmet', t: 'Not Met' }, { k: 'settings', t: 'Settings' }], hrAfter: true },
   // goals: the long view (what you're aiming for over years), above Todo's day-to-day
   { k: 'goals', t: 'Goals & Projects', i: '🏔️', group: 'Productivity', subs: [{ k: 'x', t: 'Goals & Projects' }] },
@@ -832,11 +833,10 @@ export const NAV: NavItem[] = [
   { k: 'cal', t: 'Calendar', i: '📅', sub: 'Time', subs: [{ k: 'x', t: 'Calendar' }] },
   { k: 'sched', t: 'Schedule', i: '🗓️', sub: 'Time', subs: [{ k: 'week', t: 'Current Schedule' }, { k: 'ideal', t: 'Ideal Schedule' }] },
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }], hrAfter: true },
-  // the things you own (Belongings) and the lists you learn from (Learning resources) are grouped at the end, under their headings
+  // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
     { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'qt', t: 'Quotes' },
     { k: 'cloth', t: 'Clothing', g: 'Belongings' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Vendors (Brands)', g: 'Belongings' },
-    { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' },
   ] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },
   { k: 'photos', t: 'Photos', i: '🖼️', subs: [{ k: 'x', t: 'Photos' }] },

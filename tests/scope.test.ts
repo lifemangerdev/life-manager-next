@@ -111,7 +111,7 @@ describe('educational institutes', () => {
   it('group names in the Lists menu have no emoji', async () => {
     const { NAV } = await import('@/lib/config');
     const subs = NAV.find((n: any) => n.k === 'lists')!.subs as any[];
-    expect([...new Set(subs.map((x) => x.g).filter(Boolean))]).toEqual(['Belongings', 'Learning resources']);
+    expect([...new Set(subs.map((x) => x.g).filter(Boolean))]).toEqual(['Belongings']);
   });
 });
 
@@ -147,5 +147,14 @@ describe('Areas', () => {
     expect((NAV.find((n: any) => n.k === 'lists')!.subs as any[]).find((x) => x.k === 'area').t).toBe('Areas');
     expect(C.todo.f.find((x) => x.n === 'wcat')?.l).toBe('Business area');
     expect(C.wcat.f[0].l).toBe('Business area');
+  });
+});
+
+describe('Learning Resources', () => {
+  it('is its own tab, out of Lists', async () => {
+    const { NAV } = await import('@/lib/config');
+    const keys = (k: string) => (NAV.find((n: any) => n.k === k)!.subs as any[]).map((x) => x.k);
+    expect(keys('learn')).toEqual(['bk', 'video', 'crs', 'mus', 'mv', 'dcm']);
+    expect(keys('lists').filter((k) => keys('learn').includes(k))).toEqual([]);
   });
 });
