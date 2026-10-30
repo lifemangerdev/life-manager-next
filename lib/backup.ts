@@ -3,7 +3,7 @@
  * schedule (Settings › Backups) and kept for as many as you choose. Taken while the app is open: on start and every
  * hour it checks whether one is due — your data only changes while the app is open, so none are missed.
  */
-import { attDB, backupDB, photoDB } from './store';
+import { attDB, backupDB, photoDB, sealForStorage } from './store';
 import { readUsage, writeUsage } from './usage';
 import { today } from './util';
 
@@ -30,7 +30,8 @@ export const backupDue = (b: BakSettings) => b.freq !== 'off' && (!b.last || Dat
 
 /** The export / backup file: all sections (not the backup settings), app usage, and photos + files if asked. */
 export async function buildBackup(S: any, photos: boolean) {
-  const o: any = { ...S, __usage: readUsage() };
+  // encrypted fields stay encrypted in the file
+  const o: any = { ...(await sealForStorage(S)), __usage: readUsage() };
   delete o[BAK_KEY];
   if (photos) {
     o.__photos = await photoDB.all();

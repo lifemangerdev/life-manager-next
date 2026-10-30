@@ -1,4 +1,5 @@
 import { DAYS, fmtMins, maskLast4 } from './util';
+import { isSealed } from './vault';
 import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon, SUB_SEP, uniqByName } from './categories';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from './countries';
 
@@ -222,7 +223,7 @@ const READY_F = [
   f('orig', 'Original card ready?', '🪪', 'checkbox', { yn: ['Ready', 'Not ready'], mini: true }),
 ];
 // 📄 Docs ↔ 🎯 Budget: a document that costs money (an Aadhaar update fee, a passport fee…) linked to its budget item, both ways
-const docName = (t: string) => (r: any) => [t, r.no ? maskLast4(r.no) : ''].filter(Boolean).join(' ');
+const docName = (t: string) => (r: any) => [t, r.no && !isSealed(r.no) ? maskLast4(r.no) : ''].filter(Boolean).join(' ');
 export const DOC_LINKS: [string, string | ((r: any) => string), string][] = [
   ['adh', docName('Aadhaar Card'), '🪪 Aadhaar'], ['pan', docName('PAN Card'), '💳 PAN'], ['vid', docName('Voter ID'), '🗳️ Voter ID'],
   ['bcert', docName('Birth Certificate'), '📜 Birth certificate'], ['dlc', (r) => docName(r.kind || 'Driving Licence')(r), '🚗 Licence'],

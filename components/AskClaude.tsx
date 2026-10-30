@@ -7,7 +7,7 @@ import { today } from '@/lib/util';
 /* ---------- ✨ Ask Claude: questions answered from your own Life Manager data ---------- */
 
 // never sent: secrets and ID numbers, and big binary fields (photos, files)
-const SECRET = new Set(['pw', 'cvv', 'card', 'acc', 'no', 'pin', 'gmapsKey', 'password', 'otp']);
+const SECRET = new Set(['pw', 'cvv', 'card', 'acc', 'no', 'pin', 'gmapsKey', 'password', 'otp', 'vault']);
 const BINARY = new Set(['photo', 'logo', 'att', 'cert', 'data', 'th', 'cover', 'img']);
 const plain = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 const clean = (v: any): any => {

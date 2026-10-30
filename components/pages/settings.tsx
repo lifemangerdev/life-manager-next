@@ -12,6 +12,7 @@ import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
 import { applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, KEEP_DAYS, takeBackup } from '@/lib/backup';
 import { WeatherLocation } from '../Weather';
 import { NavCtx } from './home';
+import { VaultSettings } from '../Vault';
 import { previewSound, SOUNDS } from '../Reminders';
 import { APP_LANGS } from '@/lib/i18n';
 
@@ -730,6 +731,7 @@ export function Settings() {
         }}>Log out</button>
         <ChangePassword />
       </Card>
+      <VaultSettings />
       <Card title="📱 Devices">
         <form onSubmit={saveLook}>
           <label>

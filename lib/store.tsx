@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, Re
 import { setCurrency, setDateFormat, setWeekStart, today } from './util';
 import { setLang } from './i18n';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
+import { createVault, hasPlain, isSealed, mapSections, openRows, rewrapVault, SEALED, sealRows, unlockVault, VaultMeta } from './vault';
 import { REPEAT_KEYS, upgrade, withRepeat, withTodoStatus } from './upgrade';
 import { emailPhone, phoneEmail, supabase, supabaseConfigured } from './supabase';
 import { Preloader } from '@/components/Preloader';
@@ -38,8 +39,26 @@ type Ctx = {
   patch: (k: string, id: number, changes: any) => void;
   setKey: (k: string, v: any) => void;
   replaceAll: (data: any) => void;
+  /** 🔐 'off' until a passphrase is set; 'locked': passwords and ID numbers are still encrypted here; 'open': readable */
+  vault: 'off' | 'locked' | 'open';
+  /** turns encryption on and saves it; gives back the recovery code */
+  vaultSetup: (passphrase: string) => Promise<string>;
+  /** true when the passphrase or recovery code was right */
+  vaultUnlock: (secret: string) => Promise<boolean>;
+  vaultLock: () => Promise<void>;
+  vaultChange: (passphrase: string) => Promise<void>;
   list: (k: string) => any[];
 };
+
+// the key to passwords and ID numbers: only ever in memory, gone on reload or log out
+let vaultKey: CryptoKey | null = null;
+/** A copy of the data safe to store (backups, exports): encrypted fields sealed. Refuses while locked with unsealed values. */
+export async function sealForStorage(s: any) {
+  if (!s?.vault) return s;
+  if (vaultKey) { const key = vaultKey; return mapSections(s, (k, rows) => sealRows(key, k, rows)); }
+  if (Object.keys(SEALED).some((k) => hasPlain(k, s[k]))) throw new Error('Unlock your encrypted data first.');
+  return s;
+}
 
 const StoreCtx = createContext<Ctx>(null as any);
 export const useStore = () => useContext(StoreCtx);
@@ -56,6 +75,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
+  const [vaultOpen, setVaultOpen] = useState(false);
   const dirty = useRef(new Set<string>()); // sections changed since the last save
   const latest = useRef<any>(null);
   const timer = useRef<any>(null);
@@ -70,16 +90,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     dirty.current.clear();
     const s = latest.current || {};
     const now = new Date().toISOString();
-    const up = keys.filter((k) => s[k] !== undefined).map((k) => ({ user_id: uid, key: k, value: s[k], updated_at: now }));
-    const gone = keys.filter((k) => s[k] === undefined);
+    // with encryption on, nothing readable leaves this device: values that can't be sealed yet (locked) wait for the unlock
+    const key = vaultKey, held = s.vault && !key ? keys.filter((k) => hasPlain(k, s[k])) : [];
+    held.forEach((k) => dirty.current.add(k));
+    const sending = keys.filter((k) => !held.includes(k));
+    const gone = sending.filter((k) => s[k] === undefined);
     try {
+      const up = await Promise.all(sending.filter((k) => s[k] !== undefined).map(async (k) => ({ user_id: uid, key: k, value: s.vault && key ? await sealRows(key, k, s[k]) : s[k], updated_at: now })));
       if (up.length) { const { error } = await supabase.from('user_data').upsert(up); if (error) throw error; }
       if (gone.length) { const { error } = await supabase.from('user_data').delete().eq('user_id', uid).in('key', gone); if (error) throw error; }
       if (!dirty.current.size) setSaveError('');
       return true;
     } catch (err) {
       console.error('Could not save to Supabase.', err);
-      keys.forEach((k) => dirty.current.add(k));
+      sending.forEach((k) => dirty.current.add(k));
       setSaveError('Changes not saved yet: retrying…');
       timer.current = setTimeout(flush, 5000);
       return false;
@@ -130,6 +154,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       uid = id || '';
       loginPhone = emailPhone(session?.user.email);
       dirty.current.clear();
+      vaultKey = null;
+      setVaultOpen(false);
       setSaveError('');
       if (id) {
         // Supabase asks not to await its own calls inside this callback
@@ -189,13 +215,64 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     [commit]
   );
   const setKey = useCallback((k: string, v: any) => commit((s) => ({ ...s, [k]: v })), [commit]);
-  const replaceAll = useCallback((data: any) => commit(() => ({
+  // decrypted values shown in the app aren't a change: they don't count as edits to save
+  const showOpened = useCallback(async () => {
+    const key = vaultKey;
+    if (!key) return;
+    const before = latest.current;
+    const opened = await mapSections(before, (k, rows) => (Array.isArray(rows) && rows.some((r: any) => SEALED[k].some((n) => isSealed(r[n]))) ? openRows(key, k, rows) : Promise.resolve(rows)));
+    setS((prev: any) => {
+      const next = { ...prev };
+      Object.keys(SEALED).forEach((k) => { if (prev[k] === before[k]) next[k] = opened[k]; });
+      latest.current = next;
+      return next;
+    });
+  }, []);
+  const vaultSetup = useCallback(async (passphrase: string) => {
+    if (latest.current?.vault) throw new Error('Encryption is already on.');
+    const { meta, key, recovery } = await createVault(passphrase);
+    vaultKey = key;
+    Object.keys(SEALED).forEach((k) => { if (latest.current?.[k] !== undefined) dirty.current.add(k); });
+    commit((s) => ({ ...s, vault: meta }));
+    setVaultOpen(true);
+    return recovery;
+  }, [commit]);
+  const vaultUnlock = useCallback(async (secret: string) => {
+    const key = await unlockVault(latest.current?.vault as VaultMeta, secret);
+    if (!key) return false;
+    vaultKey = key;
+    await showOpened();
+    setVaultOpen(true);
+    // anything saved unencrypted meanwhile (an old tab, a restored backup) gets sealed now
+    Object.keys(SEALED).forEach((k) => dirty.current.add(k));
+    flush();
+    return true;
+  }, [flush, showOpened]);
+  const vaultLock = useCallback(async () => {
+    const key = vaultKey;
+    if (!key) return;
+    if (!(await flush())) return;
+    const sealed = await mapSections(latest.current, (k, rows) => sealRows(key, k, rows));
+    vaultKey = null;
+    latest.current = sealed;
+    setS(sealed);
+    setVaultOpen(false);
+  }, [flush]);
+  const vaultChange = useCallback(async (passphrase: string) => {
+    if (!vaultKey) throw new Error('Unlock first.');
+    const meta = await rewrapVault(latest.current.vault, vaultKey, passphrase);
+    commit((s) => ({ ...s, vault: meta }));
+    await flush();
+  }, [commit, flush]);
+  const replaceAll = useCallback((data: any) => { commit((prev) => ({
         ...data,
+        // restoring never removes encryption: older plain values are sealed on saving
+        ...(prev.vault || data.vault ? { vault: prev.vault || data.vault } : {}),
         ...(Array.isArray(data.todo) ? { todo: withTodoStatus(data.todo) } : {}),
         ...Object.fromEntries(REPEAT_KEYS.filter((k) => Array.isArray(data[k])).map((k) => [k, withRepeat(data[k])])),
         [FIN_CATS_KEY]: Array.isArray(data[FIN_CATS_KEY]) ? withCatIcons(data[FIN_CATS_KEY]) : seedFinCats(),
         [PROD_CATS_KEY]: Array.isArray(data[PROD_CATS_KEY]) ? withProdIcons(data[PROD_CATS_KEY]) : seedProdCats(),
-      })), [commit]);
+      })); setTimeout(showOpened, 0); }, [commit, showOpened]);
 
   if (loadError) {
     return (
@@ -215,7 +292,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   setWeekStart(S.prof && S.prof.wstart);
   const list = (k: string) => S[k] || [];
   return (
-    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, logout, saveError, loginPhone, add, del, patch, setKey, replaceAll, list }}>
+    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, logout, saveError, loginPhone, add, del, patch, setKey, replaceAll, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
       {children}
     </StoreCtx.Provider>
   );

@@ -15,6 +15,7 @@ import { PageCover } from './PageCover';
 import { Logo } from './Logo';
 import { InstallButton } from './InstallApp';
 import { AutoBackup } from './AutoBackup';
+import { VaultGate } from './Vault';
 import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest } from './pages/finance';
 import { Diet, PhysicalLogger, Workout } from './pages/health';
 import { Calendar, Habits, Journal, JournalDailyScheduler, NowNext, ProductivityAlbumBackfill, ScheduleIdeal, ScheduleWeek, Todo } from './pages/planner';
@@ -46,6 +47,9 @@ const { Notes } = many('notes', ['Notes']);
 const { Docs } = many('docs', ['Docs']);
 const { BugReports, FeatureRequests, Profile, RelationshipSettings, Settings } = many('settings', ['BugReports', 'FeatureRequests', 'Profile', 'RelationshipSettings', 'Settings']);
 
+// 🔐 pages showing passwords or ID numbers ask for the passphrase first (only once encryption is on)
+const gated = (P: ComponentType): ComponentType => function Gated() { return <VaultGate><P /></VaultGate>; };
+
 const PAGES: Record<string, ComponentType> = {
   'home:x': Home,
   'fin:overview': FinOverview, 'fin:exp': Expenses, 'fin:inc': Income, 'fin:banks': Banks, 'fin:sav': Savings, 'fin:budget': Budget, 'fin:cats': Categories, 'fin:debt': Debt, 'fin:invest': Invest, 'fin:goal': EarningGoal,
@@ -53,10 +57,10 @@ const PAGES: Record<string, ComponentType> = {
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
   'rel:contacts': Contacts, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
   'goals:x': Goals, 'todo:x': Todo, 'habits:x': Habits, 'cal:x': Calendar, 'sched:week': ScheduleWeek, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
-  'lists:ov': ListsOverview, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:bk': Books, 'lists:mv': Movies, 'lists:mus': Music, 'lists:word': Words, 'lists:sk': Skills, 'lists:dcm': Documentaries, 'lists:crs': Courses, 'lists:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': Passwords, 'lists:idea': Ideas, 'lists:bag': Bags, 'lists:qt': Quotes, 'lists:ven': Vendors,
+  'lists:ov': ListsOverview, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:bk': Books, 'lists:mv': Movies, 'lists:mus': Music, 'lists:word': Words, 'lists:sk': Skills, 'lists:dcm': Documentaries, 'lists:crs': Courses, 'lists:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:bag': Bags, 'lists:qt': Quotes, 'lists:ven': Vendors,
   'notes:x': Notes,
   'photos:x': Photos,
-  'docs:x': Docs,
+  'docs:x': gated(Docs),
   'feedback:fb': FeatureRequests, 'feedback:bug': BugReports,
   'profile:x': Profile, 'set:x': Settings,
 };
