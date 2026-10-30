@@ -576,3 +576,6 @@ table.freeze thead th.selcol,table.freeze thead th.tname{z-index:4}
   .modal form .modal-act{position:sticky;bottom:0;background:var(--sf);padding:10px 0;margin-bottom:-10px;z-index:2}
   .pills button{min-height:40px}.line,.today-go{min-height:52px}
 }
+
+/* categories with their sub-categories indented under them */
+.cat-tree{padding:4px 14px}.ct-row{display:flex;align-items:center;gap:4px;min-height:42px;border-top:1px solid var(--bd)}.cat-tree>div:first-child>.ct-main{border-top:0}.ct-row>span:first-child{flex:1;min-width:0}.ct-sub{padding-left:24px;font-size:14px}

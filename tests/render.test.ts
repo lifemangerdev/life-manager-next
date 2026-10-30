@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 // a signed-in store with one row in every list, so each list really draws (in the table too)
 const rows = (k: string) => [{ id: 1, name: 'Row', title: 'Row', text: 'Row', site: 'Row', bank: 'Row', share: 'Personal', plat: [], tags: [], created: '2026-10-30T00:00:00.000Z', date: '2026-10-30', k }];
-const store = { S: { prof: {}, me: {} }, list: rows, add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off', loginPhone: '', saveError: '' };
+const store: any = { S: { prof: {}, me: {} }, list: rows, add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off', loginPhone: '', saveError: '' };
 vi.mock('@/lib/store', async (orig) => ({ ...(await orig<any>()), useStore: () => store }));
 
 describe('every list draws', () => {
@@ -65,5 +65,26 @@ describe('Finance categories', () => {
     expect(html).toContain('Business');
     const { Settings } = await import('@/components/pages/settings');
     expect(renderToString(h(Settings))).not.toContain('No business categories');
+  });
+});
+describe('Finance categories, indented', () => {
+  it('works out sub-category changes, refusing blanks and duplicates', async () => {
+    const { nextSubs } = await import('@/components/pages/finance');
+    expect(nextSubs(['Milk'], null, ' Eggs ')).toEqual(['Milk', 'Eggs']);
+    expect(nextSubs(['Milk', 'Eggs'], 'Milk', 'Dairy')).toEqual(['Dairy', 'Eggs']);
+    expect(nextSubs(['Milk', 'Eggs'], 'Milk', null)).toEqual(['Eggs']);
+    expect(nextSubs(['Milk'], null, '  ')).toBeNull();
+    expect(nextSubs(['Milk', 'Eggs'], null, 'milk')).toBeNull();
+    expect(nextSubs(['Milk', 'Eggs'], 'Milk', 'eggs')).toBeNull();
+    expect(nextSubs(['Milk'], 'Milk', 'MILK')).toEqual(['MILK']);
+  });
+  it('draws sub-categories under their category', async () => {
+    const { Categories } = await import('@/components/pages/finance');
+    const list = store.list;
+    store.list = (k: string) => (k === 'fcat' ? [{ id: 1, name: 'Diet', subs: ['Grocery'] }] : list(k));
+    const html = renderToString(h(Categories));
+    store.list = list;
+    expect(html).toContain('ct-sub');
+    expect(html).toContain('Grocery');
   });
 });

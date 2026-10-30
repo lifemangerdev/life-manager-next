@@ -1,5 +1,5 @@
 'use client';
-import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, syncTwin, topCat } from '@/lib/categories';
+import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, ReactNode, useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
@@ -1080,11 +1080,56 @@ export function Budget() {
 }
 
 /** The shared category list used by Expenses, Budgets and Vendors. */
+/** A category's sub-categories after adding, renaming or removing one; null when nothing should change (blank, or the name's taken). */
+export function nextSubs(subs: string[], from: string | null, to: string | null) {
+  const name = (to || '').trim();
+  if (to !== null && (!name || subs.some((x) => x !== from && x.toLowerCase() === name.toLowerCase()))) return null;
+  if (to === null) return subs.filter((x) => x !== from);
+  return from === null ? [...subs, name] : subs.map((x) => (x === from ? name : x));
+}
+
+/** Categories with their sub-categories indented under them, each with its own actions. */
+function CatTree({ rows, act, onSubs, uses }: {
+  rows: any[]; act: { edit: (r: any) => void; remove: (r: any) => void; add: (d?: Record<string, string>) => void };
+  onSubs: (c: any, subs: string[], renamed?: [string, string]) => void; uses: (value: string) => number;
+}) {
+  const change = (c: any, from: string | null, to: string | null) => {
+    const subs = nextSubs([].concat(c.subs || []), from, to);
+    if (subs) onSubs(c, subs, from !== null && to !== null ? [from, subs[subs.indexOf(to.trim())]] : undefined);
+  };
+  return (
+    <div className="card cat-tree">
+      {rows.map((c: any) => (
+        <div key={c.id}>
+          <div className="ct-row ct-main">
+            <span><b>{c.icon ? `${c.icon} ` : ''}{c.name}</b> <small className="mu">{uses(c.name)} expense{uses(c.name) === 1 ? '' : 's'}</small></span>
+            <button type="button" className="x" title="Add a sub-category" aria-label={`Add a sub-category to ${c.name}`} onClick={() => { const v = window.prompt(`New sub-category of ${c.name}`); if (v !== null) change(c, null, v); }}>↳＋</button>
+            <button type="button" className="x" title="Edit" aria-label={`Edit ${c.name}`} onClick={() => act.edit(c)}>✏️</button>
+            <button type="button" className="x" title="Delete" aria-label={`Delete ${c.name}`} onClick={() => act.remove(c)}>✕</button>
+          </div>
+          {[].concat(c.subs || []).map((x: string) => {
+            const n = uses(`${c.name}${SUB_SEP}${x}`);
+            return (
+              <div key={x} className="ct-row ct-sub">
+                <span><span className="subarrow" aria-hidden="true">↳</span> {x} {n ? <small className="mu">{n} expense{n === 1 ? '' : 's'}</small> : null}</span>
+                <button type="button" className="x" title="Rename" aria-label={`Rename ${x}`} onClick={() => { const v = window.prompt('Rename sub-category', x); if (v !== null) change(c, x, v); }}>✏️</button>
+                <button type="button" className="x" title="Delete" aria-label={`Delete ${x}`} onClick={() => { if (window.confirm(`Delete “${x}”? Expenses already filed under it keep it.`)) change(c, x, null); }}>✕</button>
+              </div>
+            );
+          })}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Categories() {
-  const { S, list, setKey, add } = useStore();
+  const { S, list, setKey, add, patch } = useStore();
   const biz = useBizAreas();
   const isWork = (r: any) => r.share === 'Work' || bizIds(r).length > 0;
   const used = (name: string, work = false) => list('exp').filter((r: any) => topCat(r.cat) === name && isWork(r) === work).length;
+  // a category, or one sub-category ("Diet › Grocery")
+  const usedIn = (value: string, work: boolean) => list('exp').filter((r: any) => isWork(r) === work && (r.cat === value || (!value.includes(SUB_SEP) && topCat(r.cat) === value))).length;
   // a starting set of business categories the first time (edit them freely)
   useEffect(() => {
     if (!list(BIZ_CATS_KEY).length) DEFAULT_BIZ_CATS.forEach(([name, icon], i) => add(BIZ_CATS_KEY, { id: Date.now() + i, name, icon, subs: [], created: new Date().toISOString() }));
@@ -1108,6 +1153,12 @@ export function Categories() {
         k={FIN_CATS_KEY}
         empty="No categories — add one above."
         editable
+        ownView={{ label: 'Indented', ic: '↳', first: true, render: (rows, act) => (
+          <CatTree rows={rows} act={act} uses={(v) => usedIn(v, false)} onSubs={(c, subs, moved) => {
+            patch(FIN_CATS_KEY, c.id, { subs, edited: new Date().toISOString() });
+            if (moved) { const t = catTxn(list, setKey); renameFinUses(t.list, t.setKey, `${c.name}${SUB_SEP}${moved[0]}`, `${c.name}${SUB_SEP}${moved[1]}`); }
+          }} />
+        ) }}
         extra={[{ l: 'Linked', ic: '🔗', cell: (c) => (hasTwin(list, 'fin', c.name) ? <span className="tag" title="Editing it here also edits it in Lists › Areas">🔗 Linked with Lists › Areas</span> : null) }]}
         confirmDelete="category"
         card={(c) => card(c, false, personalTag(c))}
@@ -1124,6 +1175,13 @@ export function Categories() {
     <>
       <Hint>Used by anything Related to Work: expenses, budgets and vendors, for all your businesses. Renaming one also updates the work rows filed under it. One with the same name as a main Business area stays the same in both.</Hint>
       <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category"
+        ownView={{ label: 'Indented', ic: '↳', first: true, render: (rows, act) => (
+          <CatTree rows={rows} act={act} uses={(v) => usedIn(v, true)} onSubs={(c, subs) => {
+            const after = { ...c, subs, edited: new Date().toISOString() };
+            patch(BIZ_CATS_KEY, c.id, after);
+            biz.onFinEdited(c, after);
+          }} />
+        ) }}
         onAdded={biz.onFinAdded} onEdited={biz.onFinEdited} onDeleted={biz.onFinDeleted}
         extra={[{ l: 'Linked', ic: '🔗', cell: (c) => biz.linked(!!biz.workTwin(c.name), 'Business areas') }]}
         card={(c) => card(c, true, biz.linked(!!biz.workTwin(c.name), 'Business areas'))} />
