@@ -349,3 +349,12 @@ describe('Add in budget? on a document', () => {
     expect(budgetFromDoc('cdoc', { id: 6, title: 'X' }, 9)).not.toHaveProperty('lim');
   });
 });
+describe('cost breakdown', () => {
+  it('a weekly cost shows its month as 4 weeks', async () => {
+    const { costBreakdown } = await import('@/components/pages/finance');
+    const rows = costBreakdown({ rec: 'Weekly', lim: 4200 });
+    expect(rows[0]).toEqual(['Per month', 16800]);
+    expect(rows.find(([l]) => l === 'Per day')![1]).toBe(600);
+    expect(costBreakdown({ rec: 'Monthly', lim: 3000 }).filter(([l]) => l === 'Per month')).toEqual([]);
+  });
+});

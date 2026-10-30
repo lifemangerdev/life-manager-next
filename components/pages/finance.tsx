@@ -775,7 +775,9 @@ const COST_PERIODS: [string, string, number][] = [['quarter', 'Per quarter', 365
 export function costBreakdown(b: any): [string, number][] {
   const days = PERIOD_DAYS[b.rec || 'Monthly'], amt = +b.lim || 0;
   if (!days || !amt) return [];
-  return COST_PERIODS.filter(([, , d]) => d < days - 0.01).map(([, l, d]) => [l, (amt / days) * d]);
+  const shorter = COST_PERIODS.filter(([, , d]) => d < days - 0.01).map(([, l, d]) => [l, (amt / days) * d] as [string, number]);
+  // a weekly cost also shows its month, counted as 4 weeks
+  return b.rec === 'Weekly' ? [['Per month', amt * 4], ...shorter] : shorter;
 }
 // whole rupees for big amounts, paise below ₹100, and below ₹1 enough decimals to show 2–3 real digits (per-second costs)
 const fmAmt = (v: number) => (v <= 0 ? money(0) : v < 1 ? moneyFine(v, Math.max(3, 2 - Math.floor(Math.log10(v)))) : v < 100 ? moneyFine(v) : money(Math.round(v)));
