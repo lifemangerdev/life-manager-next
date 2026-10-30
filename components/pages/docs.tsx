@@ -1,6 +1,6 @@
 'use client';
 import { ComponentType } from 'react';
-import { onSide, Side, sideDefaults } from '@/lib/config';
+import { DOC_LINKS, onSide, Side, sideDefaults } from '@/lib/config';
 import { Tabbed } from '../ui';
 import { useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
@@ -37,6 +37,14 @@ const DOC_GROUPS: { g: string; items: DocSection[] }[] = [
 ];
 
 /** Docs in tabs: 🗂️ All, 👤 Personal, 💼 Work. */
+/** A document's name, as budget items show it. */
+const docTitle = (k: string, r: any) => { const n = DOC_LINKS.find(([c]) => c === k)?.[1]; return String((typeof n === 'function' ? n(r) : n ? r[n] : '') || 'Document'); };
+/** The budget item a document's "Add in budget?" creates. */
+export const budgetFromDoc = (k: string, r: any, id: number) => {
+  const cost = +r.budCost || 0;
+  return { id, name: docTitle(k, r), share: r.share || 'Personal', biz: [].concat(r.biz ?? []), rec: 'One-time', qty: '1', kind: 'Service', nw: 'Need', docs: [`${k}:${r.id}`], madeByDoc: true, created: new Date().toISOString(), ...(cost ? { ideal: cost, lim: cost } : {}) };
+};
+
 export function Docs() {
   return <Tabbed label="👤 Personal" before={[['🗂️ All', <DocsSide key="all" side="*" />]]} main={<DocsSide key="life" side="life" />} more={[['💼 Work', <DocsSide key="work" side="work" />]]} />;
 }
@@ -50,9 +58,28 @@ export function DocsSide({ side }: { side: Side }) {
   const workOnly = side === 'work' || scope === 'work';
   const groups = DOC_GROUPS.map((g) => ({ ...g, items: g.items.filter((d) => !workOnly || WORK_DOCS.includes(d.k)) })).filter((g) => g.items.length);
   const sided = (k: string) => WORK_DOCS.includes(k);
-  const { list, patch } = useStore();
-  // 🎯 linked budget items (e.g. the fee for an Aadhaar update) list this document back
-  const sync = (k: string, b: any, r: any) => syncBackLinks(list, patch, k, 'buds', 'docs', b, r);
+  const { list, patch, add, del } = useStore();
+  const linkedBud = (k: string, r: any) => list('bud').filter((b: any) => ([] as string[]).concat(b.docs || []).includes(`${k}:${r.id}`));
+  // 🎯 "Add in budget?": ticked, a budget item is made (or kept up to date) and linked both ways; unticked, one it made goes, unless expenses use it
+  const toBudget = (k: string, r: any) => {
+    const key = `${k}:${r.id}`, have = linkedBud(k, r), cost = +r.budCost || 0;
+    if (r.inBud) {
+      if (have.length) { if (cost) patch('bud', have[0].id, { ideal: cost, lim: cost * (+have[0].qty || 1), edited: new Date().toISOString() }); return; }
+      const id = Date.now() + 8;
+      add('bud', budgetFromDoc(k, r, id));
+      patch(k, r.id, { buds: [`bud:${id}`] });
+      return;
+    }
+    have.forEach((b: any) => {
+      if (b.madeByDoc && !list('exp').some((e: any) => String(e.bud) === String(b.id))) del('bud', b.id);
+      else patch('bud', b.id, { docs: ([] as string[]).concat(b.docs || []).filter((x) => x !== key) });
+    });
+    if (have.length) patch(k, r.id, { buds: [] });
+  };
+  // deleted: its budget item stays, without the link
+  const unlink = (k: string, r: any) => linkedBud(k, r).forEach((b: any) => patch('bud', b.id, { docs: ([] as string[]).concat(b.docs || []).filter((x) => x !== `${k}:${r.id}`) }));
+  // opens ticked when it's in the budget, with what it costs there
+  const prep = (k: string) => (r: any) => { const b = linkedBud(k, r)[0]; return { ...r, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '' }; };
   const jump = (k: string) => document.getElementById(`doc-${side}-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return (
     <>
@@ -69,7 +96,7 @@ export function DocsSide({ side }: { side: Side }) {
           {grp.items.map((d) => (
             <section key={d.k} id={`doc-${side}-${d.k}`} className="dsec">
               <h3>{d.i} {d.t}</h3>
-              {d.page ? <d.page /> : <Crud key={`${side}-${d.k}`} k={d.k} filter={sided(d.k) ? (r) => onSide(r, side) : undefined} defaults={sided(d.k) ? sideDefaults(side) : undefined} empty={d.empty} editable confirmDelete={d.t} onAdded={(r) => sync(d.k, null, r)} onEdited={(b, r) => sync(d.k, b, r)} onDeleted={(r) => sync(d.k, r, null)} />}
+              {d.page ? <d.page /> : <Crud key={`${side}-${d.k}`} k={d.k} filter={sided(d.k) ? (r) => onSide(r, side) : undefined} defaults={sided(d.k) ? sideDefaults(side) : undefined} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />}
             </section>
           ))}
         </div>

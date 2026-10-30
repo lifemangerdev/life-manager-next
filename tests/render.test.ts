@@ -166,6 +166,8 @@ describe('Docs: All / Personal / Work', () => {
     expect(html).toContain('Aadhaar Card');
     const { C } = await import('@/lib/config');
     expect(C.cdoc.f.some((f) => f.n === 'share')).toBe(true);
+    expect(C.cdoc.f.find((f) => f.n === 'dtype')!.hide).toBe(true);
+    for (const k of ['cdoc', 'adh', 'psp']) { expect(C[k].f.some((f) => f.n === 'inBud'), k).toBe(true); expect(C[k].f.some((f) => f.n === 'buds'), k).toBe(false); }
     // the rest are personal documents: never asked, never work
     for (const k of ['adh', 'pan', 'vid', 'bcert', 'dlc', 'psp', 'msh']) expect(C[k].f.some((f) => f.n === 'share'), k).toBe(false);
   });
@@ -337,5 +339,13 @@ describe('the active customers box', () => {
     const { CustomerBar } = await import('@/components/pages/finance');
     expect(renderToString(h(CustomerBar, { value: 0, variable: 3, onSave() {} }))).toContain('Active customers');
     expect(renderToString(h(CustomerBar, { value: 100, variable: 3, onSave() {} }))).toContain('qty × price × ');
+  });
+});
+describe('Add in budget? on a document', () => {
+  it('makes a linked budget item named after it, with its cost', async () => {
+    const { budgetFromDoc } = await import('@/components/pages/docs');
+    expect(budgetFromDoc('adh', { id: 5, no: '123412341234', budCost: 50 }, 9)).toMatchObject({ id: 9, name: 'Aadhaar Card ••••••••1234', share: 'Personal', rec: 'One-time', ideal: 50, lim: 50, docs: ['adh:5'], madeByDoc: true });
+    expect(budgetFromDoc('cdoc', { id: 6, title: 'Car insurance', share: 'Work', biz: ['7'] }, 9)).toMatchObject({ name: 'Car insurance', share: 'Work', biz: ['7'] });
+    expect(budgetFromDoc('cdoc', { id: 6, title: 'X' }, 9)).not.toHaveProperty('lim');
   });
 });
