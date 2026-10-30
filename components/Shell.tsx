@@ -11,6 +11,7 @@ import { Crud, findInList, PasswordInput } from './Crud';
 import { usePastePhotos } from './ui';
 import { Reminders } from './Reminders';
 import { AskClaude } from './AskClaude';
+import { QuickCapture } from './QuickCapture';
 import { PageCover } from './PageCover';
 import { Logo } from './Logo';
 import { InstallButton } from './InstallApp';
@@ -362,6 +363,7 @@ function AppShell() {
       <AutoBackup />
       <Reminders />
       <AskClaude />
+      <QuickCapture go={go} />
       <header className="mbar">
         <button type="button" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>☰</button>
         <b>{item.i} {t(item.subs.length > 1 ? sub.t : item.t)}</b>

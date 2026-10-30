@@ -1,0 +1,74 @@
+/*
+ * ⚡ Quick capture: one line of plain text worked out into an expense, money in, task, note, idea or contact.
+ * Simple rules, on this device: "paid airtel 499", "got salary 50000", "call Rahul tomorrow at 5pm", "idea: …", "Asha 9876543210".
+ * It's only a suggestion: the box shows what it understood, and the type can be changed before saving.
+ */
+export type CaptureKind = 'exp' | 'inc' | 'todo' | 'note' | 'idea' | 'con';
+export type Capture = { kind: CaptureKind; text: string; date: string; dated: boolean; time: string; amt: number; merch: string; pay: string; phone: string };
+
+const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
+const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/^[\s,:;.\-–]+|[\s,:;\-–]+$/g, '').trim();
+const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
+
+const PREFIX: [RegExp, CaptureKind][] = [[/^(note|notes)\s*[:\-]\s*/i, 'note'], [/^idea\s*[:\-]\s*/i, 'idea'], [/^(todo|task)\s*[:\-]\s*/i, 'todo'], [/^(contact)\s*[:\-]\s*/i, 'con'], [/^(expense)\s*[:\-]\s*/i, 'exp'], [/^(income)\s*[:\-]\s*/i, 'inc']];
+const PAY: [RegExp, string][] = [[/\b(?:by|in|via|with|through)?\s*cash\b/i, 'Cash'], [/\b(?:by|in|via|with|through)?\s*(?:upi|gpay|phonepe|paytm)\b/i, 'UPI'], [/\b(?:by|in|via|with|through)?\s*credit card\b/i, 'Credit card'], [/\b(?:by|in|via|with|through)?\s*(?:debit )?card\b/i, 'Debit card']];
+
+export function parseCapture(raw: string, today: string): Capture {
+  let s = raw.trim();
+  let forced: CaptureKind | null = null;
+  for (const [re, k] of PREFIX) if (re.test(s)) { forced = k; s = s.replace(re, ''); break; }
+
+  // a phone number: a contact (unless it's clearly something else)
+  let phone = '';
+  const ph = s.match(/(?<!\d)(?:\+?91[\s-]?)?([6-9]\d{4}[\s-]?\d{5})(?!\d)/);
+  if (ph) { phone = ph[1].replace(/\D/g, ''); s = s.replace(ph[0], ' '); }
+
+  // when: today, tomorrow, yesterday, a weekday; and a time
+  let date = today, dated = false;
+  const rel = s.match(/\b(today|tomorrow|tmrw|yesterday)\b/i);
+  if (rel) { const w = rel[1].toLowerCase(); date = addDays(today, w === 'yesterday' ? -1 : w === 'today' ? 0 : 1); dated = true; s = s.replace(rel[0], ' '); }
+  else {
+    const wd = s.match(/\b(?:on |next )?(sunday|monday|tuesday|wednesday|thursday|friday|saturday)\b/i);
+    if (wd) {
+      const now = new Date(`${today}T12:00:00Z`).getUTCDay();
+      date = addDays(today, (DAYS.indexOf(wd[1].toLowerCase()) - now + 7) % 7 || 7);
+      dated = true; s = s.replace(wd[0], ' ');
+    }
+  }
+  let time = '';
+  const tm = s.match(/\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i) || s.match(/\bat\s+(\d{1,2}):(\d{2})\b()/i);
+  if (tm) {
+    let h = +tm[1];
+    const ap = (tm[3] || '').toLowerCase();
+    if (ap === 'pm' && h < 12) h += 12;
+    if (ap === 'am' && h === 12) h = 0;
+    if (h < 24) { time = `${String(h).padStart(2, '0')}:${tm[2] || '00'}`; s = s.replace(tm[0], ' '); }
+  }
+
+  // how much: ₹499, rs 499, 2k, or a plain number
+  let amt = 0, marked = false;
+  const money = s.match(/(?:₹|\brs\.?|\binr)\s*(\d[\d,]*(?:\.\d+)?)\s*(k)?\b/i) || s.match(/\b(\d[\d,]*(?:\.\d+)?)\s*(k)?\s*(?:rs\b\.?|rupees?\b|₹)/i);
+  const plain = money || s.match(/(?<![\w.])(\d[\d,]*(?:\.\d+)?)(k)?(?![\w.])/i);
+  if (plain) { amt = parseFloat(plain[1].replace(/,/g, '')) * (plain[2] ? 1000 : 1); marked = !!money; }
+
+  const inc = /^\s*(received|got|earned|credited|salary)\b|\b(salary|credited)\b/i.test(s);
+  const exp = /^\s*(paid|spent|bought|purchased)\b/i.test(s);
+  const moneyish = amt > 0 && (inc || exp || marked);
+  const kind: CaptureKind = forced || (phone && !exp && !inc ? 'con' : moneyish ? (inc ? 'inc' : 'exp') : 'todo');
+
+  let pay = '', merch = '', text = s;
+  if (kind === 'exp' || kind === 'inc') {
+    if (plain) text = text.replace(plain[0], ' ');
+    for (const [re, m] of PAY) if (re.test(text)) { pay = m; text = text.replace(re, ' '); break; }
+    text = text.replace(/^\s*(paid|spent|bought|purchased|received|got|earned)\b/i, ' ');
+    // "paid 200 to Rahul for lunch": lunch, to Rahul
+    const to = text.match(/\b(?:to|from)\s+(.+?)(?=\s+for\b|$)/i);
+    if (to) { merch = tidy(to[1]); text = text.replace(to[0], ' '); }
+    text = tidy(text.replace(/^\s*(?:on|for)\b/i, ' '));
+    if (!merch && kind === 'exp' && !/\s/.test(text)) merch = text;
+    text = cap(text || merch);
+    merch = cap(merch);
+  } else text = cap(tidy(text));
+  return { kind, text, date, dated, time, amt: kind === 'exp' || kind === 'inc' ? amt : 0, merch, pay, phone };
+}

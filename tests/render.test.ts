@@ -30,3 +30,9 @@ describe('Finance Overview', () => {
     expect(renderToString(h(FinOverview))).toContain('Net worth');
   });
 });
+describe('Quick capture', () => {
+  it('draws', async () => {
+    const { QuickCapture } = await import('@/components/QuickCapture');
+    expect(renderToString(h(QuickCapture, { go() {} }))).toContain('Quick capture');
+  });
+});
