@@ -1107,6 +1107,8 @@ export function Vendors() {
             empty="No vendors yet."
             editable
             confirmDelete="vendor"
+            // how many vendors are listed (filters included): under the Name heading, and above the list
+            fieldTotals={{ name: (rows) => `${rows.length} vendor${rows.length === 1 ? '' : 's'}` }}
             onAdded={swVendor}
             onEdited={(_, v) => swVendor(v)}
             onOpen={open}
