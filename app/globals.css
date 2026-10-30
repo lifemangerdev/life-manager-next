@@ -520,3 +520,31 @@ table.freeze thead th.selcol,table.freeze thead th.tname{z-index:4}
 .ovper{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:0 0 12px}
 .ovper button{border:1px solid var(--bd);background:var(--sf);color:var(--tx);font:inherit;font-size:12.5px;padding:5px 11px;border-radius:99px;cursor:pointer}
 .ovper button.on{background:var(--acs);border-color:var(--ac);color:var(--tx);font-weight:600}.ovper small{font-size:12px}
+/* 🌳 contacts' family tree as a chart (FamilyTree in people.tsx): generations top to bottom, couples side by side,
+   children hanging from lines; each family its own tree, scrolling sideways when wide */
+:root{--ftm:#e3eefa;--ftf:#fbe6ec;--ftl:var(--mu)}
+:root[data-theme="dark"]{--ftm:#1c2a3b;--ftf:#3a2229}
+@media(prefers-color-scheme:dark){:root[data-theme="auto"]{--ftm:#1c2a3b;--ftf:#3a2229}}
+.ftree{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;overflow-x:auto;padding:8px 4px 12px}
+.ftree ul{display:flex;justify-content:center;margin:0;padding:22px 0 0;position:relative;list-style:none}
+.ftree>ul{padding-top:0}
+.ftree li{display:flex;flex-direction:column;align-items:center;position:relative;padding:22px 8px 0;list-style:none}
+.ftree>ul>li{padding-top:0}
+/* the line along the top of a row of brothers and sisters, and each one's drop to it */
+.ftree li::before,.ftree li::after{content:'';position:absolute;top:0;right:50%;width:50%;height:22px;border-top:2px solid var(--ftl)}
+.ftree li::after{right:auto;left:50%;border-left:2px solid var(--ftl)}
+.ftree li:only-child::before{display:none}.ftree li:only-child::after{border-top:0}
+.ftree li:first-child::before,.ftree li:last-child::after{border:0}
+.ftree li:last-child::before{border-right:2px solid var(--ftl);border-radius:0 6px 0 0}
+.ftree li:first-child::after{border-radius:6px 0 0 0}
+.ftree>ul>li::before,.ftree>ul>li::after{display:none}
+/* the drop from the parents to their children's row */
+.ftree ul ul::before{content:'';position:absolute;top:0;left:50%;height:22px;border-left:2px solid var(--ftl)}
+.ft-couple{display:flex;gap:16px;align-items:center}
+.ft-couple>.ftc+.ftc::before{content:'';position:absolute;left:-17px;top:50%;width:16px;border-top:2px solid var(--ftl)}
+.ftc{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;width:118px;padding:8px 6px 9px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--tx);font:inherit;cursor:pointer;text-align:center;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.ftc.m{background:var(--ftm)}.ftc.f{background:var(--ftf)}.ftc:hover{border-color:var(--ac)}
+.ftc-pic{width:64px;height:64px;border-radius:8px;object-fit:cover;display:flex;align-items:center;justify-content:center;font-size:22px}
+.ftc b{font-size:12.5px;line-height:1.25;overflow-wrap:anywhere}.ftc small{font-size:11px;color:var(--mu)}
+.ft-sib{display:inline-block;padding:5px 12px;border:1px dashed var(--ftl);border-radius:99px;font-size:12.5px;background:var(--sf)}
+.ftree{justify-content:safe center}.ftree>ul{flex:none}

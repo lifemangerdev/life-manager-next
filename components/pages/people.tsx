@@ -536,41 +536,45 @@ function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void 
   // a mother shown beside the father of all her children isn't a tree of her own
   const tops = [...inTree].filter((id) => parentless(id) && !inSibBranch.has(id) && (kidsOf(id).length || (spouses.has(id) && leads(id)))).sort(byName);
   const out = rows.filter((r) => !inTree.has(String(r.id))).length;
+  // a card per person: photo (or initials), name and title, birth – death years; blue for a man, pink for a woman
+  const yr = (d: any) => (/^\d{4}/.test(String(d || '')) ? String(d).slice(0, 4) : '');
   const who = (id: string) => {
-    const r = byId.get(id);
+    const r = byId.get(id), t = titleOf(r, S.me?.dob), b = yr(r.bday), dd = yr(r.died);
     return (
-      <button type="button" className="ft-who" title={`Edit ${r.name}`} onClick={() => act.edit(r)}>
-        {r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <Avatar r={r} className="logo" />}<b>{r.name}{titleOf(r, S.me?.dob) ? ` ${titleOf(r, S.me?.dob)}` : ''}</b>
+      <button key={id} type="button" className={'ftc' + (r.gender === 'Male' ? ' m' : r.gender === 'Female' ? ' f' : '')} title={`Open ${r.name}`} onClick={() => act.edit(r)}>
+        {r.photo ? <AttImg att={r.photo} alt="" className="ftc-pic" /> : <Avatar r={r} className="ftc-pic" />}
+        <b>{r.name}{t ? ` ${t}` : ''}</b>
+        {b || dd ? <small>{b}{dd ? ` – ${dd}` : b ? ' –' : ''}</small> : null}
       </button>
     );
   };
+  // a person with their husband / wife beside them (joined by a line), and their children hanging below
   const node = (id: string, seen: Set<string>): ReactNode => {
     if (seen.has(id)) return null; // a loop (A a parent of B, B of A) stops here
     const next = new Set(seen).add(id);
     const sub = kidsOf(id);
     return (
       <li key={id}>
-        <div className="wt-row">
-          {who(id)}
-          {partners(id).map((p) => <Fragment key={p}><span aria-label="and">💍</span>{who(p)}</Fragment>)}
-          {sub.length ? <span className="mu wt-n">{sub.length} child{sub.length === 1 ? '' : 'ren'}</span> : null}
-        </div>
+        <div className="ft-couple">{who(id)}{partners(id).map((p) => who(p))}</div>
         {sub.length ? <ul>{sub.map((k) => node(k, next))}</ul> : null}
       </li>
     );
   };
   return (
-    <div className="card wtree">
+    <div className="card">
       {tops.length || orphanSibs.length ? (
-        <ul>
-          {tops.map((id) => node(id, new Set()))}
+        // each family is a tree of its own, side by side, scrolling sideways when wide
+        <div className="ftree">
+          {tops.map((id) => <ul key={id}>{node(id, new Set())}</ul>)}
           {orphanSibs.map((g) => (
-            <li key={'sib-' + g.join('-')}>
-              <div className="wt-row"><b>👫 Siblings</b><span className="mu wt-n">{g.length}</span></div>
-              <ul>{[...g].sort(byName).map((id) => node(id, new Set()))}</ul>
-            </li>
+            <ul key={'sib-' + g.join('-')}>
+              <li>
+                <div className="ft-couple"><span className="ft-sib">👫 Siblings</span></div>
+                <ul>{[...g].sort(byName).map((id) => node(id, new Set()))}</ul>
+              </li>
+            </ul>
           ))}
-        </ul>
+        </div>
       ) : <p className="mu" style={{ margin: 0 }}>No families yet — set <b>Father of</b>, <b>Mother of</b>, <b>Son / daughter of</b>, <b>Brother / sister of</b> or <b>Married to</b> on a contact to draw the tree.</p>}
       {(tops.length || orphanSibs.length) && out ? <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>{out} contact{out === 1 ? ' isn’t' : 's aren’t'} in a family yet.</p> : null}
     </div>
