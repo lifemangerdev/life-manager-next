@@ -139,3 +139,22 @@ describe('names with material and colour', () => {
     expect(html).toContain('Lunch');
   });
 });
+describe('budget: archive and quantity on each side', () => {
+  it('a Both item totals both quantities; others are left alone', async () => {
+    const { bothLim } = await import('@/components/pages/finance');
+    expect(bothLim({ share: 'Both', qty: '2', qtyWork: '3', ideal: 100 })).toBe(500);
+    expect(bothLim({ share: 'Both', qty: '2', qtyWork: '3', ideal: 100, cur: 50 })).toBe(250);
+    expect(bothLim({ share: 'Both', qty: '2', ideal: 100 })).toBeNull();
+    expect(bothLim({ share: 'Work', qty: '2', qtyWork: '3', ideal: 100 })).toBeNull();
+  });
+  it('archived items are left out of the today list', async () => {
+    const { needsToday } = await import('@/lib/today');
+    const d = (k: string): any[] => (k === 'bud' ? [{ id: 1, name: 'Rent', rec: 'Monthly', mday: 30, arch: true }, { id: 2, name: 'Wifi', rec: 'Monthly', mday: 30 }] : []);
+    expect(needsToday(d, '2026-10-30').map((x) => x.title)).toEqual(['Wifi']);
+  });
+  it('Budget and the category ticks draw', async () => {
+    const { Budget, Categories } = await import('@/components/pages/finance');
+    expect(renderToString(h(Budget))).toBeTruthy();
+    expect(renderToString(h(Categories))).toContain('selck');
+  });
+});

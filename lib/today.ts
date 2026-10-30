@@ -56,7 +56,7 @@ export function renewals(list: List, today: string, keep: (k: string, r: any) =>
     if (days <= RENEW_DAYS) out.push({ key: `${k}-${r.id}`, kind: 'renewal', k, id: r.id, ic: '📄', title: name(r), detail: days < 0 ? `Expired ${inDays(days)}` : `Expires ${inDays(days)}`, date, days, go: ['docs', 'x'] });
   }));
   list('bud').forEach((b) => {
-    if (!b.sw || !keep('bud', b)) return;
+    if (!b.sw || b.arch || !keep('bud', b)) return;
     const date = nextBudgetDate(b, today);
     if (!date) return;
     const days = daysBetween(today, date);
@@ -74,7 +74,7 @@ export function needsToday(list: List, today: string, keep: (k: string, r: any) 
     out.push({ key: `todo-${t.id}`, kind: 'task', k: 'todo', id: t.id, ic: '✅', title: t.text || 'Task', detail: days < 0 ? `Overdue, due ${inDays(days)}` : t.dueT ? `Due today at ${t.dueT}` : 'Due today', date: t.due, days, go: ['todo', 'x'] });
   });
   list('bud').forEach((b) => {
-    if (b.sw || !keep('bud', b)) return;
+    if (b.sw || b.arch || !keep('bud', b)) return;
     const date = nextBudgetDate(b, today);
     if (!date) return;
     const days = daysBetween(today, date);

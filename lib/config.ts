@@ -482,6 +482,9 @@ export const C: Record<string, Collection> = {
       // when it applies; "All seasons" shows under every season's filter
       f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Winter', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
       f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }),
+      // an item for Both can need a different number on each side: Qty is the personal one, and the total covers both
+      f('qtyWork', 'Qty for work', '💼', 'number', { opt: true, noCol: true, showWhen: ['share', ['Both']] }),
+      f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),
       // prices are per piece; the total is worked out from the ideal one
       f('ideal', 'Ideal price (best product)', '🎯', 'number', { m: true, opt: true }), f('min', 'Minimum price (need basis, cheapest)', '🔻', 'number', { m: true, opt: true }),
       // what you're buying it at now / ready to pay; the total is worked out from it (from the ideal price when it's blank)

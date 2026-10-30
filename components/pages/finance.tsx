@@ -10,7 +10,7 @@ import { useBizAreas } from '../useBizAreas';
 import { BudgetImport } from '../BudgetImport';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
-import { Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, InfoTip, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
+import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, InfoTip, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
@@ -204,6 +204,11 @@ export function FinOverview() {
 }
 
 /** The budget an expense counts against: the one picked on the expense, or (for older expenses) the one for its category. */
+/** The total of an item for Both with a work quantity: personal + work × its price; null when that doesn't apply. */
+export const bothLim = (r: any) => {
+  const price = +r.cur || +r.ideal;
+  return r.share === 'Both' && +r.qtyWork && price ? ((+r.qty || 0) + +r.qtyWork) * price : null;
+};
 /** What follows a budget item's name, and its expenses': " (Steel) (Black)". */
 export const lookOf = (b: any) => (b ? [b.material, b.color].filter(Boolean).map((x) => ` (${x})`).join('') : '');
 export const budgetOf = (r: any, buds: any[]) =>
@@ -917,6 +922,11 @@ export function Budget() {
       patch('bud', x.id, { ...s, ...total(x, s), photo: await copyAtt(from.photo, `bud-${x.id}-photo`, x.photo) });
     }
   };
+  // an item for Both: its total covers the personal and the work quantity
+  const bothTotal = (r: any) => {
+    const lim = bothLim(r);
+    if (lim !== null && lim !== +r.lim) patch('bud', r.id, { lim });
+  };
   const habGoneFor = (r: any) => { if (r.hab) patch('hab', r.hab, { isBud: false }); };
   // pairs linked before the question existed open with it ticked
   // (and budgets marked for a business before "Related to" existed open as Work, so editing keeps their business)
@@ -942,7 +952,7 @@ export function Budget() {
         {[].concat(b.docs || []).length ? <div style={{ fontSize: 13 }}>📄 {linkedItems(C.bud.f.find((x) => x.n === 'docs')!, b.docs, list).map((x) => x.name).join(', ')}</div> : null}
         <YNToggle tick on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
         <div className="row"><b>{money(u.s)}</b><span className="mu">{+b.lim ? `of ${money(b.lim)} ${u.label}` : `${u.label} · no amount set`}</span></div>
-        {+b.qty > 1 && (+b.cur || +b.ideal) ? <div className="mu" style={{ fontSize: 12 }}>🔢 {b.qty} × {money(+b.cur || +b.ideal)} = {money(b.lim)}</div> : null}
+        {b.share === 'Both' && +b.qtyWork ? <div className="mu" style={{ fontSize: 12 }}>🔢 👤 {+b.qty || 0} + 💼 {+b.qtyWork} × {money(+b.cur || +b.ideal)} = {money(b.lim)}</div> : +b.qty > 1 && (+b.cur || +b.ideal) ? <div className="mu" style={{ fontSize: 12 }}>🔢 {b.qty} × {money(+b.cur || +b.ideal)} = {money(b.lim)}</div> : null}
         {b.rec === 'Weekly' && [].concat(b.days || []).length > 1 && +b.lim ? <div className="mu" style={{ fontSize: 12 }}>🛒 {money(amountPerDay(b))} on each of its {[].concat(b.days).length} days</div> : null}
         {priceRange(b) ? <div className="row"><span>💰 Price range</span><b>{priceRange(b)}</b></div> : null}
         {+b.cur ? <div className="row"><span>🛒 Current price</span><b>{money(b.cur)}</b></div> : null}
@@ -971,7 +981,7 @@ export function Budget() {
   ) : null;
   // 📊 budget analytics for one scope ('*' all, '' personal, else a business)
   const budAnalytics = (biz: string) => {
-    const sb = buds.filter(inScope(biz)).filter((b: any) => inTopScope(C.bud, b, scope));
+    const sb = buds.filter((b: any) => !b.arch).filter(inScope(biz)).filter((b: any) => inTopScope(C.bud, b, scope));
     return (
         sb.length ? (
           <>
@@ -985,7 +995,7 @@ export function Budget() {
   // 🛒 Buy today: today's budgets against the money in the bank (fixed and recurring deposits left out, as they can't be spent today)
   const spendable = list('bank').filter((x: any) => !/deposit/i.test(String(x.atype || ''))).reduce((a: number, x: any) => a + (+x.bal || 0), 0);
   const activeBiz = tabBiz(list);
-  const dueToday = buds.filter((b: any) => !bizIds(b).length && buyToday(b)).reduce((a: number, b: any) => a + amountPerDay(b), 0);
+  const dueToday = buds.filter((b: any) => !b.arch && !bizIds(b).length && buyToday(b)).reduce((a: number, b: any) => a + amountPerDay(b), 0);
   const gap = spendable - dueToday;
   const todayMoney = (
     <div className={'card buyt ' + (gap < 0 ? 'short' : 'ok')} role="status">
@@ -995,20 +1005,22 @@ export function Budget() {
   );
   // asap: Buy ASAP (important, urgent, out of stock); today: Buy today (falls on today)
   // biz: one business's budgets (its own tab), or '*' for everything (All); without it, personal ones only (the main, Buy ASAP and Buy today tabs)
-  const budList = (mode: '' | 'asap' | 'today' = '', biz?: string) => {
+  const inBudTab = (r: any, biz?: string) => biz === '*' || (biz ? inBiz(r, biz) : !bizIds(r).length) || (!biz && r.share === 'Both');
+  const budList = (mode: '' | 'asap' | 'today' = '', biz?: string, archived = false): ReactNode => {
     const asap = mode === 'asap';
     return (
     <>
-    {bagBar}
+    {archived ? null : bagBar}
     {/* ⬆️ import a report into this tab: the main list of a business, or your personal one */}
-    {mode === '' && biz !== '*' ? <div style={{ margin: '0 0 8px' }}><BudgetImport biz={biz || ''} bizName={list('biz').find((b: any) => String(b.id) === biz)?.name || 'Personal'} onDone={addVendors} /></div> : null}
+    {mode === '' && biz !== '*' && !archived ? <div style={{ margin: '0 0 8px' }}><BudgetImport biz={biz || ''} bizName={list('biz').find((b: any) => String(b.id) === biz)?.name || 'Personal'} onDone={addVendors} /></div> : null}
     <Crud
-      key={`${mode}-${biz || 'personal'}`}
+      key={`${mode}-${biz || 'personal'}-${archived}`}
       k="bud"
       titleSuffix={(r) => lookOf(r) || null}
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
-      filter={(r) => (biz === '*' || (biz ? inBiz(r, biz) : !bizIds(r).length) || (!biz && r.share === 'Both')) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
+      noAdd={archived}
+      filter={(r) => !!r.arch === archived && inBudTab(r, biz) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
       editable
       photoInTitle
       confirmDelete="budget"
@@ -1023,11 +1035,12 @@ export function Budget() {
         lim: (rows) => money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0)),
       }}
       tableHide={['important', 'urgent']}
-      tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
+      tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
       // the minimum and ideal prices show as one range (both are still asked in the form)
       hideCols={['ideal', 'min']}
       extra={[
         { l: 'Cost per use', ic: '♻️', after: 'use', cell: (r) => (costPerUse(r) ? fmAmt(costPerUse(r)) : null) },
+        { l: 'Qty for work', ic: '💼', after: 'qty', cell: (r) => (r.share === 'Both' && +r.qtyWork ? r.qtyWork : null) },
         { l: 'Price range', ic: '💰', after: 'qty', cell: (r) => priceRange(r) || null, total: (rows) => priceRange({ min: rows.reduce((a: number, r: any) => a + (+r.min || 0), 0), ideal: rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0) }) },
         // when a weekly / monthly / quarterly / yearly budget falls
         { l: 'When', ic: '📅', after: 'rec', cell: (r) => (r.rec === 'Weekly' && [].concat(r.days || []).length ? [].concat(r.days).map((d: string) => d.slice(0, 3)).join(', ') : budgetWhen(r).replace(/^ \(|\)$/g, '') || null) },
@@ -1073,11 +1086,18 @@ export function Budget() {
         if (!el.name.value.trim()) el.name.value = sw.name;
       }}
       // 📄 linked documents list this budget item back
-      onAdded={(r) => { syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); }}
-      onEdited={(b, r) => { syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); }}
+      // 🗄️ archive, or bring back, the ticked items
+      bulk={(rows, clear) => (
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { rows.forEach((r) => patch('bud', r.id, { arch: !archived, edited: new Date().toISOString() })); clear(); }}>
+          {archived ? `📤 Unarchive ${rows.length}` : `🗄️ Archive ${rows.length}`}
+        </button>
+      )}
+      onAdded={(r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); }}
+      onEdited={(b, r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); }}
       onDeleted={(r) => { habGoneFor(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
       prepEdit={prepBud}
     />
+    {archived || mode !== '' ? null : <ArchivedFold n={buds.filter((b: any) => b.arch && inBudTab(b, biz)).length} id="bud">{budList(mode, biz, true)}</ArchivedFold>}
     </>
     );
   };
@@ -1113,7 +1133,7 @@ export function nextSubs(subs: string[], from: string | null, to: string | null)
 
 /** Categories with their sub-categories indented under them, each with its own actions. */
 function CatTree({ rows, act, onSubs, uses }: {
-  rows: any[]; act: { edit: (r: any) => void; remove: (r: any) => void; add: (d?: Record<string, string>) => void };
+  rows: any[]; act: { edit: (r: any) => void; remove: (r: any) => void; add: (d?: Record<string, string>) => void; picked: (r: any) => boolean; toggle: (r: any) => void };
   onSubs: (c: any, subs: string[], renamed?: [string, string]) => void; uses: (value: string) => number;
 }) {
   const change = (c: any, from: string | null, to: string | null) => {
@@ -1125,6 +1145,7 @@ function CatTree({ rows, act, onSubs, uses }: {
       {rows.map((c: any) => (
         <div key={c.id}>
           <div className="ct-row ct-main">
+            <input type="checkbox" className="selck" aria-label={`Select ${c.name}`} checked={act.picked(c)} onChange={() => act.toggle(c)} />
             <span><b>{c.icon ? `${c.icon} ` : ''}{c.name}</b> <small className="mu">{uses(c.name)} expense{uses(c.name) === 1 ? '' : 's'}</small></span>
             <button type="button" className="x" title="Add a sub-category" aria-label={`Add a sub-category to ${c.name}`} onClick={() => { const v = window.prompt(`New sub-category of ${c.name}`); if (v !== null) change(c, null, v); }}>↳＋</button>
             <button type="button" className="x" title="Edit" aria-label={`Edit ${c.name}`} onClick={() => act.edit(c)}>✏️</button>
@@ -1166,6 +1187,10 @@ export function Categories() {
     </>
   );
   const personalTag = (c: any) => (hasTwin(list, 'fin', c.name) ? <span className="tag" title="Editing it here also edits it in Lists › Areas">🔗 Linked with Lists › Areas</span> : null);
+  // the selection bar (it also deletes): one emoji for all the ticked categories
+  const bulkEmoji = (save: (c: any, icon: string) => void) => (rows: any[], clear: () => void) => (
+    <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { const v = window.prompt(`Emoji for ${rows.length} categor${rows.length === 1 ? 'y' : 'ies'} (leave empty to remove it)`); if (v === null) return; rows.forEach((c) => save(c, v.trim())); clear(); }}>😀 Set emoji</button>
+  );
   const personal = (
     <>
       <Hint>
@@ -1176,6 +1201,12 @@ export function Categories() {
         k={FIN_CATS_KEY}
         empty="No categories — add one above."
         editable
+        bulk={bulkEmoji((c, icon) => {
+          const after = { ...c, icon, edited: new Date().toISOString() };
+          patch(FIN_CATS_KEY, c.id, after);
+          const t = catTxn(list, setKey);
+          syncTwin(t.list, t.setKey, 'fin', c, after, S.ttRun);
+        })}
         ownView={{ label: 'Indented', ic: '↳', only: true, render: (rows, act) => (
           <CatTree rows={rows} act={act} uses={(v) => usedIn(v, false)} onSubs={(c, subs, moved) => {
             patch(FIN_CATS_KEY, c.id, { subs, edited: new Date().toISOString() });
@@ -1198,6 +1229,7 @@ export function Categories() {
     <>
       <Hint>Used by anything Related to Work: expenses, budgets and vendors, for all your businesses. Renaming one also updates the work rows filed under it. One with the same name as a main Business area stays the same in both.</Hint>
       <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category"
+        bulk={bulkEmoji((c, icon) => { const after = { ...c, icon, edited: new Date().toISOString() }; patch(BIZ_CATS_KEY, c.id, after); biz.onFinEdited(c, after); })}
         ownView={{ label: 'Indented', ic: '↳', only: true, render: (rows, act) => (
           <CatTree rows={rows} act={act} uses={(v) => usedIn(v, true)} onSubs={(c, subs) => {
             const after = { ...c, subs, edited: new Date().toISOString() };
