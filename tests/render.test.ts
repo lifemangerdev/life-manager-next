@@ -158,3 +158,32 @@ describe('budget: archive and quantity on each side', () => {
     expect(renderToString(h(Categories))).toContain('selck');
   });
 });
+describe('Docs: All / Personal / Work', () => {
+  it('has the tabs, and asks Related to on every document type', async () => {
+    const { Docs } = await import('@/components/pages/docs');
+    const html = renderToString(h(Docs));
+    expect(html).toContain('Personal');
+    expect(html).toContain('Aadhaar Card');
+    const { C } = await import('@/lib/config');
+    for (const k of ['cdoc', 'adh', 'pan', 'vid', 'bcert', 'dlc', 'psp', 'msh']) expect(C[k].f.some((f) => f.n === 'share'), k).toBe(true);
+  });
+  it('a document is still titled by its own details, not Related to', async () => {
+    const { C } = await import('@/lib/config');
+    expect(C.adh.name).toBe('no');
+    expect(C.pan.name).toBe('no');
+    expect(C.psp.name).toBe('no');
+    expect(C.adh.f[0].n).toBe('no');
+  });
+});
+describe('Usage recurring on demand', () => {
+  it('is an option, with no cost per use and nothing changed by a habit', async () => {
+    const { C } = await import('@/lib/config');
+    expect(C.bud.f.find((f) => f.n === 'use')!.o).toContain('On demand');
+    const { costPerUse, habBudgetPatch, habitFromBudget } = await import('@/lib/habbudget');
+    const b = { rec: 'Monthly', use: 'On demand', lim: 500 };
+    expect(costPerUse(b)).toBe(0);
+    expect(habBudgetPatch(b, { rec: 'Daily' })).toBeNull();
+    expect(habitFromBudget(b).rec).toBe('Daily');
+    expect(habitFromBudget(b, { rec: 'Weekly' }).rec).toBe('Weekly');
+  });
+});

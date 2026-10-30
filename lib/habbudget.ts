@@ -8,6 +8,8 @@ export function habBudgetPatch(b: any, h: any): Record<string, any> | null {
   const rec = h.rec || 'Daily';
   // paid on its own schedule: the habit is how it's used, so only that follows it
   if (b.use) {
+    // used on demand has no schedule for a habit to set
+    if (b.use === 'On demand') return null;
     const useDays = rec === 'Weekly' ? ([] as string[]).concat(h.days || []) : [];
     return b.use === rec && JSON.stringify(b.useDays || []) === JSON.stringify(useDays) ? null : { use: rec, useDays };
   }

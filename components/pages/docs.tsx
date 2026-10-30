@@ -1,5 +1,7 @@
 'use client';
 import { ComponentType } from 'react';
+import { onSide, Side, sideDefaults } from '@/lib/config';
+import { Tabbed } from '../ui';
 import { useStore } from '@/lib/store';
 import { syncBackLinks } from '@/lib/backlinks';
 import { Crud } from '../Crud';
@@ -33,17 +35,22 @@ const DOC_GROUPS: { g: string; items: DocSection[] }[] = [
   },
 ];
 
+/** Docs in tabs: 🗂️ All, 👤 Personal, 💼 Work. */
 export function Docs() {
+  return <Tabbed label="👤 Personal" before={[['🗂️ All', <DocsSide key="all" side="*" />]]} main={<DocsSide key="life" side="life" />} more={[['💼 Work', <DocsSide key="work" side="work" />]]} />;
+}
+
+function DocsSide({ side }: { side: Side }) {
   const { list, patch } = useStore();
   // 🎯 linked budget items (e.g. the fee for an Aadhaar update) list this document back
   const sync = (k: string, b: any, r: any) => syncBackLinks(list, patch, k, 'buds', 'docs', b, r);
-  const jump = (k: string) => document.getElementById(`doc-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const jump = (k: string) => document.getElementById(`doc-${side}-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return (
     <>
       <div className="sub">
         {DOC_GROUPS.flatMap((grp) => grp.items).map((d) => (
           <button key={d.k} onClick={() => jump(d.k)}>
-            {d.i} {d.t}{d.page ? '' : ` (${list(d.k).length})`}
+            {d.i} {d.t}{d.page ? '' : ` (${list(d.k).filter((r: any) => onSide(r, side)).length})`}
           </button>
         ))}
       </div>
@@ -51,9 +58,9 @@ export function Docs() {
         <div key={grp.g}>
           <h2 className="dgrp">{grp.g}</h2>
           {grp.items.map((d) => (
-            <section key={d.k} id={`doc-${d.k}`} className="dsec">
+            <section key={d.k} id={`doc-${side}-${d.k}`} className="dsec">
               <h3>{d.i} {d.t}</h3>
-              {d.page ? <d.page /> : <Crud k={d.k} empty={d.empty} editable confirmDelete={d.t} onAdded={(r) => sync(d.k, null, r)} onEdited={(b, r) => sync(d.k, b, r)} onDeleted={(r) => sync(d.k, r, null)} />}
+              {d.page ? <d.page /> : <Crud key={`${side}-${d.k}`} k={d.k} filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} empty={d.empty} editable confirmDelete={d.t} onAdded={(r) => sync(d.k, null, r)} onEdited={(b, r) => sync(d.k, b, r)} onDeleted={(r) => sync(d.k, r, null)} />}
             </section>
           ))}
         </div>
