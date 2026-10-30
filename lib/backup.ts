@@ -66,7 +66,7 @@ export async function applyBackup(o: any, replaceAll: (data: any) => void, keep:
   if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('not a backup');
   o = { ...o };
   const photos = Array.isArray(o.__photos) ? o.__photos.filter((x: any) => x && x.id && (String(x.data).startsWith('data:image/') || /^https?:\/\//.test(String(x.url)))) : null;
-  const atts = Array.isArray(o.__att) ? o.__att.filter((x: any) => x && x.id && /^data:(image\/|application\/pdf)/.test(String(x.data))) : null;
+  const atts = Array.isArray(o.__att) ? o.__att.filter((x: any) => x && x.id && /^data:(image\/|application\/pdf|audio\/)/.test(String(x.data))) : null;
   const usage = o.__usage && typeof o.__usage === 'object' && !Array.isArray(o.__usage) ? o.__usage : null;
   delete o.__photos; delete o.__att; delete o.__usage;
   if (usage) writeUsage(usage);

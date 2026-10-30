@@ -76,3 +76,6 @@ tbody tr:hover td{background:rgba(118,118,128,.05)}
 
 /* a question hidden by another answer stays hidden, whatever its layout */
 form [data-f][hidden]{display:none!important}
+
+/* voice notes */
+.voice-list{display:flex;flex-wrap:wrap;align-items:center;gap:8px}.voice-clip{display:inline-flex;align-items:center;gap:4px;max-width:100%}.voice-clip audio{height:36px;max-width:260px}.voice-rec{display:inline-flex;align-items:center;gap:8px}.fclear.voice-on{background:var(--rd);color:#fff}

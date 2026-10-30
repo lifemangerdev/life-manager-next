@@ -233,3 +233,22 @@ describe('questions shown only for certain answers', () => {
     expect(readFileSync('app/apple.css', 'utf8')).toContain('form [data-f][hidden]{display:none!important}');
   });
 });
+describe('voice notes', () => {
+  it('format lengths, and draw the recorder and player', async () => {
+    const { fmtSecs, VoicePlayer, VoiceRecorder } = await import('@/components/VoiceNotes');
+    expect(fmtSecs(5)).toBe('0:05');
+    expect(fmtSecs(605)).toBe('10:05');
+    const { Notes } = await import('@/components/pages/notes');
+    const list = store.list;
+    store.list = (k: string) => (k === 'note' ? [] : list(k));
+    expect(renderToString(h(Notes))).toBeTruthy();
+    store.list = list;
+    expect(renderToString(h(VoiceRecorder, { onDone() {} }))).toContain('Record voice note');
+    expect(renderToString(h(VoicePlayer, { clip: { id: 'v', name: 'x', type: 'audio/webm', secs: 65 } }))).toContain('1:05');
+  });
+  it('are kept when a backup is restored, and left out of print', async () => {
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync('lib/backup.ts', 'utf8')).toContain('audio');
+    expect(readFileSync('lib/print.ts', 'utf8')).toContain('.voice-clip');
+  });
+});

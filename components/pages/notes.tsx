@@ -13,6 +13,8 @@ const plain = (html: string) => {
   t.innerHTML = html || '';
   return (t.content.textContent || '').replace(/\s+/g, ' ').trim();
 };
+// a deleted note's recordings go with it
+const dropVoice = (n: any) => ((n?.voice || []) as VoiceClip[]).forEach((c) => attDB.remove(c.id).catch(() => {}));
 const tagsOf = (v: string) => [...new Set(v.split(',').map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
 
 type Which = '*' | 'life' | 'work';
@@ -186,7 +188,7 @@ function NoteList({ which }: { which: Which }) {
           </> : null}
         </div>
       ) : null}
-      <SelBar n={pick.ids.length} total={rows.length} noun="note" onAll={pick.all} onClear={pick.clear} onDelete={() => { pick.ids.forEach((id) => del('note', id as number)); pick.clear(); }} />
+      <SelBar n={pick.ids.length} total={rows.length} noun="note" onAll={pick.all} onClear={pick.clear} onDelete={() => { pick.ids.forEach((id) => { dropVoice(all.find((x: any) => x.id === id)); del('note', id as number); }); pick.clear(); }} />
       {rows.length && mode === 'table' ? (
         <div className="card tw">
           <table>
@@ -281,7 +283,7 @@ function NoteList({ which }: { which: Which }) {
             <p>Are you sure you want to delete “{pendingDel.title || 'Untitled'}”? This can’t be undone.</p>
             <div className="modal-act">
               <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setPendingDel(null)}>Cancel</button>
-              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => { del('note', pendingDel.id); setPendingDel(null); }}>Delete</button>
+              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => { dropVoice(pendingDel); del('note', pendingDel.id); setPendingDel(null); }}>Delete</button>
             </div>
           </div>
         </div>
