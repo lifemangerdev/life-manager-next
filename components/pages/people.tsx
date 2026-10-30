@@ -863,6 +863,8 @@ export function Contacts() {
     if (wanted === 'customer' && (c.isCust || String(c.custOf || '') === String(c.biz || ''))) return true;
     return values.some((v: any) => String(v || '').replace(/[🛒🏪👥💼]/gu, '').replace(/^.*Professional\s*›\s*/i, '').split('›')[0].trim().toLowerCase() === wanted);
   };
+  // a business's or a job's (wk:id) name, for its tab
+  const tabName = (id: string) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : list('biz').find((b: any) => String(b.id) === id)?.name || '');
   const conList = (biz?: string, workRole?: 'Customer' | 'Team' | 'Vendor', archived?: boolean) => (
     <>
       {soon.length && !archived ? (
@@ -880,7 +882,7 @@ export function Contacts() {
         tableHide={['photo', 'gender', 'skills', 'langs', 'biz', 'ig', 'x', 'bplace', 'bcountry', 'bstate', 'bcity', 'bday', 'anniv', 'died', 'notes']}
         // how many contacts are listed (filters included), under the Name heading
         fieldTotals={{ name: (rows) => `${rows.length} contact${rows.length === 1 ? '' : 's'}` }}
-        empty={biz === '*' ? 'Add the people who matter.' : biz ? `No contacts for ${list('biz').find((b: any) => String(b.id) === biz)?.name || 'this business'} yet — add suppliers, staff and customers.` : 'Add the people who matter.'}
+        empty={biz === '*' ? 'Add the people who matter.' : biz ? `No contacts for ${tabName(biz) || 'this business'} yet — add suppliers, staff and customers.` : 'Add the people who matter.'}
         // personal contacts, or (biz) one business's — each in its own tab
         filter={archived ? (c) => !!c.arch
           : biz === '*' ? (c) => !c.arch && (!workRole || hasWorkRole(c, workRole))
@@ -888,7 +890,7 @@ export function Contacts() {
           : (c) => !c.arch && personal(c)}
         noAdd={archived}
         // 📤 Export: this tab's contacts (filters apply), or the ticked ones, to Excel, CSV or Google Sheets
-        exportable={['Contacts', archived ? 'Archived' : biz === '*' ? 'All' : biz ? list('biz').find((b: any) => String(b.id) === biz)?.name || 'Business' : 'Personal', workRole ? `${workRole}s` : ''].filter(Boolean).join(' – ')}
+        exportable={['Contacts', archived ? 'Archived' : biz === '*' ? 'All' : biz ? tabName(biz) || 'Business' : 'Personal', workRole ? `${workRole}s` : ''].filter(Boolean).join(' – ')}
         // "Sunita Sharma Ma’am", "Rohit Verma Bhaiya": the title after the name, in every view
         titleSuffix={(c) => (titleOf(c, S.me?.dob) ? ` ${titleOf(c, S.me?.dob)}` : null)}
         ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
@@ -935,22 +937,25 @@ export function Contacts() {
   );
   // a business's tab: the ones set to have one, and any other open business you've saved contacts for
   const bizTabs = list('biz').filter((b: any) => tabBiz(list).includes(b) || (!['Closed', 'Sold'].includes(b.status) && list('con').some((c: any) => !c.arch && String(c.biz || '') === String(b.id))));
+  // and a job's tab (e.g. Cofynd) once you've saved contacts for it
+  const jobTabs = list('wk').filter((w: any) => list('con').some((c: any) => !c.arch && String(c.biz || '') === `wk:${w.id}`));
+  const workTabs = [...bizTabs.map((b: any) => ({ id: String(b.id), name: b.name })), ...jobTabs.map((w: any) => ({ id: `wk:${w.id}`, name: jobLabel(w) }))];
   return (
     <Tabbed
       // next to a business's tab, the main one is your personal list
-      label={bizTabs.length > 0 ? '👤 Personal' : 'Contacts'}
+      label={workTabs.length > 0 ? '👤 Personal' : 'Contacts'}
       main={<ListOrAnalytics list={conList()} analytics={conAnalytics('')} />}
       // always: 🗂️ All, then 👤 Personal, then each business
-      before={bizTabs.length ? [['🗂️ All', <ListOrAnalytics key="all" list={conList('*')} analytics={conAnalytics('*')} />]] : undefined}
-      more={bizTabs.map((b: any) => [`🏢 ${b.name}`, (
+      before={workTabs.length ? [['🗂️ All', <ListOrAnalytics key="all" list={conList('*')} analytics={conAnalytics('*')} />]] : undefined}
+      more={workTabs.map((b) => [`🏢 ${b.name}`, (
         <Tabbed key={b.id}
           label="🗂️ All"
-          main={<ListOrAnalytics list={conList(String(b.id))} analytics={conAnalytics(String(b.id))} />}
-          analytics={conAnalytics(String(b.id))}
+          main={<ListOrAnalytics list={conList(b.id)} analytics={conAnalytics(b.id)} />}
+          analytics={conAnalytics(b.id)}
           more={([
-            ['🛒 Customers', <ListOrAnalytics key="customers" list={conList(String(b.id), 'Customer')} analytics={conAnalytics(String(b.id), 'Customer')} />],
-            ['👥 Team', <ListOrAnalytics key="team" list={conList(String(b.id), 'Team')} analytics={conAnalytics(String(b.id), 'Team')} />],
-            ['🏪 Vendors', <ListOrAnalytics key="vendors" list={conList(String(b.id), 'Vendor')} analytics={conAnalytics(String(b.id), 'Vendor')} />],
+            ['🛒 Customers', <ListOrAnalytics key="customers" list={conList(b.id, 'Customer')} analytics={conAnalytics(b.id, 'Customer')} />],
+            ['👥 Team', <ListOrAnalytics key="team" list={conList(b.id, 'Team')} analytics={conAnalytics(b.id, 'Team')} />],
+            ['🏪 Vendors', <ListOrAnalytics key="vendors" list={conList(b.id, 'Vendor')} analytics={conAnalytics(b.id, 'Vendor')} />],
           ] as [string, ReactNode][])}
         />
       )] as [string, ReactNode]).concat(list('con').some((c: any) => c.arch) ? [['🗄️ Archived', <Fragment key="archived">{conList('*', undefined, true)}</Fragment>]] : [])}
