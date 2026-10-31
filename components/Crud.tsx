@@ -1264,8 +1264,10 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
   );
 }
 
+/** The same items with nothing ticked. */
+export const untick = (v: any): CheckItem[] => checkItems(v).map(({ d, ...x }) => x);
 /** A checklist shown in a list; with `onSet` its boxes can be ticked right there. */
-export function ChecklistView({ v, onSet }: { v: any; onSet?: (items: CheckItem[]) => void }) {
+export function ChecklistView({ v, onSet, reset }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean }) {
   const { list } = useStore();
   const items = checkItems(v);
   if (!items.length) return null;
@@ -1286,6 +1288,7 @@ export function ChecklistView({ v, onSet }: { v: any; onSet?: (items: CheckItem[
         </li>
       ))}
       {mins ? <li className="chk-total mu">⏱️ {fmtMinsShort(mins)} in all</li> : null}
+      {reset && onSet && done ? <li><button type="button" className="fclear chk-reset" title="Untick all of these" onClick={() => onSet(untick(items))}>↺ Reset</button></li> : null}
     </ul>
   );
 }
@@ -1306,7 +1309,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   const { list } = useStore();
   const v = fieldVal(f, r);
   if (f.onlyIf && !f.onlyIf(r)) return <>—</>;
-  if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} />;
+  if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} reset={f.reset} />;
   // several picked (Which business: Owala's Kitchen, Wayane)
   if (f.t === 'ref' && Array.isArray(v)) return v.length ? <>{v.map((x) => refLabel(f, list, x)).filter(Boolean).join(', ') || '—'}</> : <>—</>;
   if (f.t === 'ref') {

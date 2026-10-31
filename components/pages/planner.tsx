@@ -10,7 +10,7 @@ import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins, sumOf } from '@/lib/util';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
-import { AttImg, checkItems, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
+import { AttImg, checkItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -1434,6 +1434,22 @@ function useSameSteps(k: 'sch' | 'schi') {
   };
 }
 
+/** ↺ Unticks every sub-activity in a schedule; asks once, as there's no undo. */
+function ResetSubs({ k }: { k: 'sch' | 'schi' }) {
+  const { list, patch } = useStore();
+  const [asking, setAsking] = useState(false);
+  const ticked = list(k).filter((r: any) => checkItems(r.sub).some((x) => x.d));
+  if (!ticked.length) return null;
+  if (!asking) return <button type="button" className="fclear" onClick={() => setAsking(true)}>↺ Reset sub-activities ({ticked.length})</button>;
+  return (
+    <span role="group" aria-label="Reset sub-activities">
+      <span className="mu" style={{ fontSize: 13 }}>Untick sub-activities in {ticked.length} activit{ticked.length === 1 ? 'y' : 'ies'}? </span>
+      <button type="button" className="fclear" onClick={() => { ticked.forEach((r: any) => patch(k, r.id, { sub: untick(r.sub) })); setAsking(false); }}>Yes, reset</button>{' '}
+      <button type="button" className="fclear" onClick={() => setAsking(false)}>Cancel</button>
+    </span>
+  );
+}
+
 export function ScheduleWeek() {
   const { S, list } = useStore();
   const sameSteps = useSameSteps('sch');
@@ -1449,6 +1465,7 @@ export function ScheduleWeek() {
           {S.prof?.useIdeal ? <p className="card" role="status" style={{ padding: '10px 14px', borderLeft: '4px solid var(--rd)', margin: '0 0 10px' }}>⏸️ <b>Current schedule is off</b> — the Ideal schedule is on, so reminders and Now / Next follow it. Turn it off on the Ideal Schedule page to use this one again.</p> : null}
           <Hint>How your week actually runs. Pick how often an activity repeats (for weekly, tick its days). The Overview page shows what’s on today. Tick “Also a habit?” to track it in Habits too — photo, repeat, days, start date, start / end time and category stay the same in both.</Hint>
           <PrintBtn label="Print schedule" onClick={() => printSchedule(list, 'sch', 'Current schedule')} />
+          <div style={{ margin: '0 0 10px' }}><ResetSubs k="sch" /></div>
           {dv.tabs}
           {/* keyed by view so the add form starts on that view's repeat */}
           <Crud key={dv.view} k="sch" line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
@@ -1595,6 +1612,7 @@ export function ScheduleIdeal() {
         </div>
         {mode === 'day' ? <DayTimeline k="schi" only={biz === '*' ? undefined : mine} /> : <>
         {dv.tabs}
+        <div style={{ margin: '0 0 10px' }}><ResetSubs k="schi" /></div>
         <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{dv.view ? ` · ${dv.label.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
         {/* keyed by view (and tab) so the add form starts on that view's repeat and that tab's business */}
         <Crud

@@ -120,6 +120,18 @@ describe('words', () => {
     expect(ASK_FIRST.word).toContain('area');
   });
 });
+describe('schedule sub-activities', () => {
+  it('reset by unticking, keeping everything else', async () => {
+    const { untick } = await import('@/components/Crud');
+    expect(untick([{ t: 'A', d: true, m: 5 }, { t: 'B', s: 1, d: true }, { t: 'C' }])).toEqual([{ t: 'A', m: 5 }, { t: 'B', s: 1 }, { t: 'C' }]);
+  });
+  it('offer Reset only when something is ticked', async () => {
+    const { ChecklistView } = await import('@/components/Crud');
+    const draw = (v: any) => renderToString(h(ChecklistView, { v, reset: true, onSet() {} }));
+    expect(draw([{ t: 'A', d: true }])).toContain('Reset');
+    expect(draw([{ t: 'A' }])).not.toContain('Reset');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

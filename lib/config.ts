@@ -15,6 +15,7 @@ export type Field = {
   vic?: (list: (k: string) => any[], v: string) => string; // icon shown before a 'select' value (in the dropdown, table and filters)
   m?: boolean; // show as money
   opt?: boolean; // not required
+  reset?: boolean; // 'checklist': offers ↺ Reset, which unticks every item
   blank?: boolean; // date field that starts empty
   mask?: 1 | 2; // 1 = show last 4, 2 = hide completely
   up?: boolean; // store upper-case
@@ -390,7 +391,7 @@ const SOUND_F = f('sound', 'Reminder sound', '🔊', 'select', { o: ALARM_SOUND_
 /** 🔁 Same steps as: another activity of the same schedule whose Sub steps this one follows (its own Sub is then hidden). */
 const STEPS_F = (k: string) => f('stepsOf', 'Same steps as', '🔁', 'ref', { ref: k, rl: (r) => `${r.title || 'Untitled'}${r.from ? ` (${r.from})` : ''}`, none: '— (its own steps)', opt: true, noCol: true, search: true });
 const withSteps = (k: string) => (x: Field): Field[] => (x.n === 'sub' ? [STEPS_F(k), { ...x, hideWhen: ['stepsOf', ['*']] }] : [x]);
-const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), SOUND_F, f('sub', 'Sub', '☑️', 'checklist', { opt: true }), f('notes', 'Notes', '🗒️')];
+const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), SOUND_F, f('sub', 'Sub', '☑️', 'checklist', { opt: true, reset: true }), f('notes', 'Notes', '🗒️')];
 
 export const C: Record<string, Collection> = {
   /* ---------- Finance ---------- */
