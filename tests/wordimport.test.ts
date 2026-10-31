@@ -18,3 +18,12 @@ describe('importing words', () => {
     expect(untouchedImports({ tags: ['exam'] })).toBe(false);
   });
 });
+
+describe('archiving words', () => {
+  it('the sidebar search leaves them out', async () => {
+    const { searchData } = await import('@/lib/search');
+    const rows = [{ id: 1, word: 'Capitalism' }, { id: 2, word: 'Capitalist', arch: true }];
+    const hits = searchData((k) => (k === 'word' ? rows : []), ['capital']);
+    expect(hits.map((h) => h.id)).toEqual([1]);
+  });
+});

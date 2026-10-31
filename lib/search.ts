@@ -56,6 +56,7 @@ export function searchData(list: (k: string) => any[], words: string[], max = 8)
     const n = NAV.find((x) => x.k === tab), s = n?.subs.find((x) => x.k === sub);
     const where = n ? (n.subs.length > 1 && s ? `${n.t} › ${s.t}` : n.t) : tab;
     for (const r of list(k)) {
+      if (k === 'word' && r.arch) continue; // an archived word is out of the way, in Words' Archived section
       const name = nameOf(k, r), hay = (name + ' ' + textOf(k, r)).toLowerCase(), low = name.toLowerCase();
       if (!words.every((w) => hay.includes(w))) continue;
       const inName = words.every((w) => low.includes(w));

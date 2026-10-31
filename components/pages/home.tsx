@@ -325,7 +325,7 @@ export function Home() {
       })} />}
       {/* words learned today, and on this day a week, a month, a year and five years ago */}
       <HomeCard go="study:word" icon="🔤" title="Words" rows={(() => {
-        const all = list('word'), st = (v: string) => all.filter((w: any) => (w.status || 'Learning') === v).length;
+        const all = list('word').filter((w: any) => !w.arch), st = (v: string) => all.filter((w: any) => (w.status || 'Learning') === v).length;
         const counts: ([string, ReactNode] | [string])[] = [['Total words', all.length], [`Added ${pLabel}`, all.filter((w: any) => inP(w.date)).length], ['⏸️ Not started', st('Not started')], ['🧠 Learning', st('Learning')], ['✅ Learned', st('Mastered')], ['Learned on']];
         return [...counts, ...WORD_BACK.map(([l, at]) => {
           const ws = all.filter((w: any) => w.date === at()).map((w: any) => w.word).filter(Boolean);

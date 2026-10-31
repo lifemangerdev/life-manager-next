@@ -39,12 +39,21 @@ export function useNotMet() {
   };
 }
 
-function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView }: { k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
+function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable }: { archivable?: boolean; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
-  const { list } = useStore();
-  const rows = list(k);
+  const { list, setKey } = useStore();
+  const everything = list(k);
+  const shelved = archivable ? everything.filter((r: any) => r.arch).length : 0;
+  const rows = archivable ? everything.filter((r: any) => !r.arch) : everything;
+  // ticked rows change together, however many there are
+  const archBulk = (archived: boolean) => (ticked: any[], clear: () => void) => (
+    <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
+      onClick={() => { const ids = new Set(ticked.map((r) => r.id)), edited = new Date().toISOString(); setKey(k, list(k).map((r: any) => (ids.has(r.id) ? { ...r, arch: !archived, edited } : r))); clear(); }}>
+      {archived ? `📤 Unarchive ${ticked.length.toLocaleString('en-IN')}` : `🗄️ Archive ${ticked.length.toLocaleString('en-IN')}`}
+    </button>
+  );
   // allFirst: the All tab comes first and is the one that opens
   // opened from the sidebar search: All, so the item shows whatever its status
   const [tab, setTab] = useState(tabs && !allFirst && !findingIn(k) ? tabs[0][0] : '');
@@ -64,7 +73,8 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
         key={tab}
         k={k}
         empty={tab ? `Nothing in “${tabs.find((t) => t[0] === tab)![1]}” yet.` : empty}
-        filter={tab ? (r) => r.status === tab : undefined}
+        filter={archivable ? (r) => !r.arch && (!tab || r.status === tab) : tab ? (r) => r.status === tab : undefined}
+        bulk={archivable ? archBulk(false) : undefined}
         defaults={tab ? { status: tab } : undefined}
         editable
         confirmDelete={label.toLowerCase().replace(/s$/, '')}
@@ -81,6 +91,7 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
         photoInTitle={photoInTitle}
         ownView={ownView}
       />
+      {archivable ? <ArchivedFold n={shelved} id={k}><Crud k={k} empty="" editable confirmDelete={label.toLowerCase().replace(/s$/, '')} filter={(r) => !!r.arch} bulk={archBulk(true)} extra={extra} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} photoInTitle={photoInTitle} /></ArchivedFold> : null}
     </>
   ) : (
     <Crud k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} parentField={parentField} childLabel={childLabel} photoInTitle={photoInTitle} ownView={ownView} />
@@ -324,6 +335,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
           onKeyDown={(e) => { if (ed.current) stampOnAt(e, ed.current); }} />
       </div>
       <div className="modal-act">
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { patch('word', w.id, { arch: !w.arch, edited: new Date().toISOString() }); onClose(); }}>{w.arch ? '📤 Unarchive' : '🗄️ Archive'}</button>
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = wordSheet(w, wordTplFor(list, S.wordTemplate, w, pickTpl)); readHeads(); changed(); } }}>↺ Start from template</button>
         {list('wtpl').length > 1 ? (
           <select value={pickTpl} onChange={(e) => setPickTpl(e.target.value)} title="The template ↺ Start from template uses" style={{ width: 'auto' }}>
@@ -444,7 +456,7 @@ export function Words() {
     let stop = false;
     (async () => {
       const { findImage } = await import('@/lib/autoimage');
-      const todo = list('word').filter((w: any) => !w.photo && !w.picTried && String(w.word || '').trim()).slice(0, 25);
+      const todo = list('word').filter((w: any) => !w.arch && !w.photo && !w.picTried && String(w.word || '').trim()).slice(0, 25);
       for (const w of todo) {
         if (stop) return;
         const hint = String(w.meaning || '').split('\n')[0].replace(/[^\p{L}\p{N} ]+/gu, ' ').split(/\s+/).filter((x: string) => x.length > 2).slice(0, 4).join(' ');
@@ -474,6 +486,7 @@ export function Words() {
           freeze
           allFirst
           photoInTitle
+          archivable
           // 🌳 Hierarchy: each word with the narrower ones under it (Capitalism under Economics); the other views stay a flat list
           ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <WordTree rows={rows} act={act} onOpen={setOpen} /> }}
           titleSuffix={(r) => (trOf(r).length ? <span className="mu" style={{ fontWeight: 400 }}> ({trOf(r).join(', ')})</span> : null)}
