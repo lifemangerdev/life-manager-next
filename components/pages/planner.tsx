@@ -1248,6 +1248,8 @@ function SchPlay({ r }: { r: any }) {
 export function SchLine({ r }: { r: any }) {
   const { list } = useStore();
   const using = linkedItems(C.sch.f.find((f) => f.n === 'uses')!, r.uses, list).map((x) => x.name);
+  // reads on from the line, typed with its "to" or without
+  const why = String(r.why || '').trim().replace(/^to\s+/i, '');
   const place = r.plc ? list('plc').find((p: any) => String(p.id) === String(r.plc))?.title : '';
   const span = fmtSpan(spanMins(r.from, r.to));
   return (
@@ -1258,6 +1260,7 @@ export function SchLine({ r }: { r: any }) {
       {place ? <> in <b>{place}</b></> : null}
       {span ? <> for <b>{span}</b></> : null}
       {using.length ? <> using <b>{using.join(', ')}</b></> : null}
+      {why ? <> to <b>{why}</b></> : null}
       {' '}<SchPlay r={r} />
     </>
   );

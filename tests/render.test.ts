@@ -201,6 +201,8 @@ describe('a schedule line', () => {
     store.list = (k: string) => (k === 'sw' ? [{ id: 5, name: 'Notion' }] : k === 'bud' ? [{ id: 6, name: 'Pen' }] : []);
     const html = renderToString(h(SchLine, { r: { id: 1, title: 'Journaling', from: '04:30', to: '05:00', uses: ['sw:5', 'bud:6'] } }));
     const none = renderToString(h(SchLine, { r: { id: 1, title: 'Journaling' } }));
+    for (const why of ['clear my head', 'To clear my head']) expect(renderToString(h(SchLine, { r: { id: 1, title: 'Journaling', why } })).replace(/<!-- -->/g, '')).toContain(' to <b>clear my head</b>');
+    expect(C.schi.f.find((f: any) => f.n === 'why')?.opt).toBe(true);
     store.list = before;
     expect(html.replace(/<!-- -->/g, '')).toContain('using <b>Notion, Pen</b>');
     expect(none).not.toContain('using');
