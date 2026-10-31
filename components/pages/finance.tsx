@@ -229,7 +229,13 @@ export const variableLim = (r: any, customers: number) => {
   return Math.round((own + perCustomer * price * customers) * 100) / 100;
 };
 /** What follows a budget item's name, and its expenses': " (Steel) (Black)". */
-export const lookOf = (b: any) => (b ? [b.material, b.color, b.buyUnit ? unitText(b.buyQty, b.buyUnit) : ''].filter(Boolean).map((x) => ` (${x})`).join('') : '');
+/** What it's bought in: "1 kg", or for one related to both, "👤 1 kg · 💼 5 kg" when work's differs. */
+export const buyUnitText = (b: any) => {
+  if (!b?.buyUnit) return '';
+  const own = unitText(b.buyQty, b.buyUnit);
+  return b.share === 'Both' && +b.buyQtyWork && +b.buyQtyWork !== +b.buyQty ? `👤 ${own} · 💼 ${unitText(b.buyQtyWork, b.buyUnit)}` : own;
+};
+export const lookOf = (b: any) => (b ? [b.material, b.color, buyUnitText(b)].filter(Boolean).map((x) => ` (${x})`).join('') : '');
 export const budgetOf = (r: any, buds: any[]) =>
   r.bud !== undefined ? buds.find((b) => String(b.id) === String(r.bud)) : catBudget(r.cat, buds);
 
@@ -992,7 +998,7 @@ export function Budget() {
       ...(b.conId ? [['👤 Contact', list('con').find((c: any) => String(c.id) === String(b.conId))?.name || '—'] as [string, ReactNode]] : []),
       ...(b.plc ? [['📍 Place', list('plc').find((p: any) => String(p.id) === String(b.plc))?.title || '—'] as [string, ReactNode]] : []),
       ...(b.baseUnit ? [['📏 Base unit', unitText(b.baseQty, b.baseUnit)] as [string, ReactNode]] : []),
-      ...(b.buyUnit ? [['🛒 Purchase unit', unitText(b.buyQty, b.buyUnit)] as [string, ReactNode]] : []),
+      ...(b.buyUnit ? [['🛒 Purchase unit', buyUnitText(b)] as [string, ReactNode]] : []),
       ...(+b.qty > 1 || (b.share === 'Both' && +b.qtyWork) ? [['🔢 Qty', b.share === 'Both' && +b.qtyWork ? `👤 ${+b.qty || 0} + 💼 ${+b.qtyWork}` : b.qty] as [string, ReactNode]] : []),
       ...(variableLim(b, customersOf(b)) !== null ? [['👥 Per customer', money((+b.cur || +b.ideal) * (b.share === 'Both' && +b.qtyWork ? +b.qtyWork : +b.qty || 1))] as [string, ReactNode], ['👥 Active customers', customersOf(b)] as [string, ReactNode]] : []),
       ...(costPerUse(b) ? [[`♻️ Per use (${String(b.use).toLowerCase()})`, fmAmt(costPerUse(b))] as [string, ReactNode]] : []),
@@ -1117,7 +1123,7 @@ export function Budget() {
         ['Total amount', <>{money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0))}<small className="ftile-sub">{money(Math.round(rows.reduce((a: number, r: any) => a + monthlyCost(r), 0)))} per month</small></>],
       ]}
       tableHide={['important', 'urgent']}
-      tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'buyQty', 'buyUnit', 'baseQty', 'baseUnit', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
+      tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'buyQty', 'buyQtyWork', 'buyUnit', 'baseQty', 'baseUnit', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
       // the minimum and ideal prices show as one range (both are still asked in the form)
       hideCols={['ideal', 'min']}
       extra={[

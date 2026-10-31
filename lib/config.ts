@@ -499,6 +499,8 @@ export const C: Record<string, Collection> = {
       f('baseQty', 'Base unit value', '🔢', 'number', { opt: true, ph: 'e.g. 1000', hideWhen: ['kind', ['Service']] }),
       f('buyUnit', 'Purchase unit', '🛒', 'combo', { opt: true, create: 'unit', o: UNITS, from: [['bud', 'baseUnit'], ['bud', 'buyUnit']], hideWhen: ['kind', ['Service']] }),
       f('buyQty', 'Purchase unit value', '🔢', 'number', { opt: true, ph: 'e.g. 1', hideWhen: ['kind', ['Service']] }),
+      // related to both: what's bought for work can come in a different size
+      f('buyQtyWork', 'Purchase unit value for work', '💼', 'number', { opt: true, ph: 'Leave empty if the same', showWhen: ['share', ['Both']], hideWhen: ['kind', ['Service']] }),
       // an item for Both can need a different number on each side: Qty is the personal one, and the total covers both
       f('qtyWork', 'Qty for work', '💼', 'number', { opt: true, noCol: true, showWhen: ['share', ['Both']] }),
       f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),

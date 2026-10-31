@@ -240,6 +240,9 @@ describe('a budget name', () => {
     expect(lookOf({ material: 'Steel', buyQty: 1, buyUnit: 'kg' })).toBe(' (Steel) (1 kg)');
     expect(lookOf({ buyUnit: 'box' })).toBe(' (box)');
     expect(lookOf({ buyQty: 5 })).toBe('');
+    expect(lookOf({ share: 'Both', buyQty: 1, buyQtyWork: 5, buyUnit: 'kg' })).toBe(' (👤 1 kg · 💼 5 kg)');
+    expect(lookOf({ share: 'Both', buyQty: 1, buyQtyWork: 1, buyUnit: 'kg' })).toBe(' (1 kg)');
+    expect(lookOf({ share: 'Work', buyQty: 1, buyQtyWork: 5, buyUnit: 'kg' })).toBe(' (1 kg)');
   });
 });
 describe('songs in no playlist', () => {
