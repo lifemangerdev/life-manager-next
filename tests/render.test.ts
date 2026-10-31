@@ -113,6 +113,13 @@ describe('direct or indirect cost', () => {
     expect(fieldApplies(f, { share: 'Both' })).toBe(true);
   });
 });
+describe('words', () => {
+  it('ask the life area up front', async () => {
+    const { ASK_FIRST, C } = await import('@/lib/config');
+    expect(C.word.f.find((x: any) => x.n === 'area')?.l).toBe('Life area');
+    expect(ASK_FIRST.word).toContain('area');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');
