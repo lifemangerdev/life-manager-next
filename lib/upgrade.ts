@@ -13,6 +13,10 @@ export function upgrade(raw: any) {
     raw.me = { name: raw.prof.name, email: raw.prof.email, phone: raw.prof.phone, cc: raw.prof.cc };
   }
   let nid = Date.now();
+  // Snack became the Meal planner's own heading
+  const MID = 'Afternoon ~ Evening mid';
+  if (Array.isArray(raw.meal) && raw.meal.some((m: any) => m.meal === 'Snack')) raw.meal = raw.meal.map((m: any) => (m.meal === 'Snack' ? { ...m, meal: MID } : m));
+  if (Array.isArray(raw.dish) && raw.dish.some((d: any) => [].concat(d.mtype || []).includes('Snack' as never))) raw.dish = raw.dish.map((d: any) => ({ ...d, mtype: [].concat(d.mtype || []).map((x: string) => (x === 'Snack' ? MID : x)) }));
   // Dishes started from what's been logged and planned
   if (raw.dish === undefined && (Array.isArray(raw.meal) || raw.mealPlan)) raw.dish = seedDishes(raw, nid + 1000);
   // "Fasting" typed in the Meal planner isn't a dish; one that picked up its own details is left alone

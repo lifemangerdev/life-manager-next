@@ -40,3 +40,11 @@ describe('a logged meal', () => {
     expect(seedDishes({ meal: [{ food: ['Dal', 'Rice'], cal: 500 }] }, 1).map((d: any) => [d.name, d.cal])).toEqual([['Dal', undefined], ['Rice', undefined]]);
   });
 });
+
+describe('Snack', () => {
+  it('becomes the planner heading', () => {
+    const out = upgrade({ meal: [{ id: 1, meal: 'Snack' }, { id: 2, meal: 'Lunch' }], dish: [{ id: 3, name: 'Chai', mtype: ['Snack', 'Breakfast'] }] });
+    expect(out.meal.map((m: any) => m.meal)).toEqual(['Afternoon ~ Evening mid', 'Lunch']);
+    expect(out.dish[0].mtype).toEqual(['Afternoon ~ Evening mid', 'Breakfast']);
+  });
+});

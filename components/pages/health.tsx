@@ -23,9 +23,23 @@ export const splitList = (v: any) => [...new Set(String(v ?? '').split(',').map(
 /** Diet › Diet type: diet type, what to avoid, and daily goals, which today's meals are compared with. */
 export function DietGoals() {
   const { S, setKey } = useStore();
-  const [saved, setSaved] = useState(false);
+  const [editing, setEditing] = useState(false);
   const goal = +S.calGoal || 2000;
   const macros = S.macros || {};
+  const allergens = [].concat(S.allergens || []), avoid = [].concat(S.avoidFoods || []);
+  if (!editing) return (
+    <>
+      <dl className="kv">
+        <div><dt>🥗 Diet type</dt><dd>{S.dtype || '—'}</dd></div>
+        <div><dt>⚠️ Allergic to</dt><dd>{allergens.join(', ') || '—'}</dd></div>
+        <div><dt>🚫 Foods to avoid</dt><dd>{avoid.join(', ') || '—'}</dd></div>
+        <div><dt>🔥 Daily calorie goal</dt><dd>{goal} kcal</dd></div>
+        <div><dt>👟 Daily step goal</dt><dd>{S.stepGoal || 10000} steps</dd></div>
+        {MACROS.map(([, l, i, g]) => <div key={g}><dt>{i} {l}</dt><dd>{macros[g] ? `${macros[g]} g` : '—'}</dd></div>)}
+      </dl>
+      <button type="button" className="btn" onClick={() => setEditing(true)}>✏️ Edit</button>
+    </>
+  );
   return (
         <form
           onSubmit={(e: FormEvent<HTMLFormElement>) => {
@@ -37,8 +51,7 @@ export function DietGoals() {
             setKey('stepGoal', +(fd.get('stepGoal') as string) || 10000);
             setKey('allergens', splitList(fd.get('allergens')));
             setKey('avoidFoods', splitList(fd.get('avoid')));
-            setSaved(true);
-            setTimeout(() => setSaved(false), 2500);
+            setEditing(false);
           }}
         >
           <label>
@@ -58,7 +71,10 @@ export function DietGoals() {
               <label key={g}>{i} {l}<input type="number" name={g} min={0} step="any" defaultValue={macros[g] || ''} placeholder="g / day" /></label>
             ))}
           </fieldset>
-          <button className="btn">{saved ? 'Saved ✓' : 'Save'}</button>
+          <div className="modal-act">
+            <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setEditing(false)}>Cancel</button>
+            <button className="btn">Save</button>
+          </div>
         </form>
   );
 }

@@ -339,7 +339,9 @@ describe('the Diet page', () => {
     expect(ASK_FIRST.dish).toEqual(['photo', 'cuisine', 'mtype', 'ingr']);
     const by = (n: string): any => C.meal.f.find((x: any) => x.n === n);
     expect(by('time').unsure).toBe('Not sure');
-    expect([by('food').l, by('food').t, by('meal').l]).toEqual(['Meal', 'chips', 'Meal type']);
+    expect([by('food').l, by('food').t, by('meal').l]).toEqual(['Meal', 'chips', 'Meal time type']);
+    const { MEAL_SLOTS } = await import('@/lib/meals');
+    expect(by('meal').o).toEqual(MEAL_SLOTS.map(([, l]) => l));
     expect(by('photo').img).toBe(true);
     expect((C.meal.f.find((x: any) => x.n === 'food') as any).from[0][0]).toBe('dish');
   });
@@ -350,7 +352,8 @@ describe('Diet type tab', () => {
     expect(renderToString(h(Diet))).toContain('Diet type');
     expect(renderToString(h(Diet))).not.toContain('Diet goals');
     const form = renderToString(h(DietGoals));
-    for (const x of ['Allergic to', 'Foods to avoid', 'Daily calorie goal', 'Daily macros']) expect(form).toContain(x);
+    for (const x of ['Allergic to', 'Foods to avoid', 'Daily calorie goal', 'Edit']) expect(form).toContain(x);
+    expect(form).not.toContain('Save');
     expect(splitList(' Peanuts, ,peanuts,Peanuts ,Soy')).toEqual(['Peanuts', 'peanuts', 'Soy']);
   });
 });

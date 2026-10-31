@@ -1,5 +1,6 @@
 import { DAYS, fmtMins, maskLast4 } from './util';
 import { isFoodBudget } from './dishes';
+import { MEAL_SLOTS } from './meals';
 import { isSealed } from './vault';
 import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon, SUB_SEP, uniqByName } from './categories';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from './countries';
@@ -242,7 +243,8 @@ export const LEARNING_RESOURCES: [string, string, string, string][] = [
 const REL_IC: Record<string, string> = { Family: '👨‍👩‍👧', Parents: '👪', Brother: '👦', Sister: '👧', Mama: '🧔', Mami: '👩', Grandparent: '👴', Friend: '🧑‍🤝‍🧑', 'Co-worker': '💼', Girlfriend: '💖', Boyfriend: '💙', Acquaintance: '👋' };
 // a business or job of yours can also be a vendor or a software you use personally
 const OWN_WORK: [string, string, string][] = [['biz', 'name', '🏢 Business'], ['wk', 'company', '💼 Job']];
-const MEAL_TYPES = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+// the same as the Meal planner's headings
+const MEAL_TYPES = MEAL_SLOTS.map(([, l]) => l);
 const NOT_MET_PICK: Partial<Field> = { opt: true, from: [['nm', 'name']], sl: (r) => [].concat(r.roles || []).join(', '), logoFrom: ['nm', 'name', 'photo'] };
 // Doc checklist: is a photocopy / the original ready to hand over?
 const READY_F = [
@@ -543,8 +545,8 @@ export const C: Record<string, Collection> = {
 
   /* ---------- Health ---------- */
   // Diet › Dishes: what the Food logger and Meal planner pick from; what one's typed there joins it
-  dish: { f: [f('name', 'Dish', '🍲'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('cuisine', 'Cuisine type', '🌍', 'combo', { opt: true, o: ['Indian', 'North Indian', 'South Indian', 'Gujarati', 'Punjabi', 'Bengali', 'Chinese', 'Italian', 'Mexican', 'Thai', 'Japanese', 'Continental', 'Middle Eastern', 'American'], from: [['dish', 'cuisine']], filter: true, ph: 'Search or type a cuisine' }), f('mtype', 'Meal type', '🍽️', 'multi', { o: MEAL_TYPES, opt: true, filter: true }), f('ingr', 'Ingredients', '🧺', 'links', { opt: true, links: [['bud', 'name', '🧺 Budget', 'photo']], linkIf: isFoodBudget, ph: 'Search food items in your budget' }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', noScope: true },
-  meal: { f: [f('date', 'Date', '📅', 'date'), f('meal', 'Meal type', '🍽️', 'select', { o: MEAL_TYPES }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure' }), f('food', 'Meal', '🥗', 'chips', { opt: true, from: [['dish', 'name', '🍲 Dish'], ['meal', 'food']], logoFrom: ['dish', 'name', 'photo'], ph: 'Search your dishes, or type a new one' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true })], sort: 'date', name: 'food' },
+  dish: { f: [f('name', 'Dish', '🍲'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('cuisine', 'Cuisine type', '🌍', 'combo', { opt: true, o: ['Indian', 'North Indian', 'South Indian', 'Gujarati', 'Punjabi', 'Bengali', 'Chinese', 'Italian', 'Mexican', 'Thai', 'Japanese', 'Continental', 'Middle Eastern', 'American'], from: [['dish', 'cuisine']], filter: true, ph: 'Search or type a cuisine' }), f('mtype', 'Meal time type', '🍽️', 'multi', { o: MEAL_TYPES, opt: true, filter: true }), f('ingr', 'Ingredients', '🧺', 'links', { opt: true, links: [['bud', 'name', '🧺 Budget', 'photo']], linkIf: isFoodBudget, ph: 'Search food items in your budget' }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', noScope: true },
+  meal: { f: [f('date', 'Date', '📅', 'date'), f('meal', 'Meal time type', '🍽️', 'select', { o: MEAL_TYPES }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure' }), f('food', 'Meal', '🥗', 'chips', { opt: true, from: [['dish', 'name', '🍲 Dish'], ['meal', 'food']], logoFrom: ['dish', 'name', 'photo'], ph: 'Search your dishes, or type a new one' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true })], sort: 'date', name: 'food' },
   // sets, reps and duration are separate boxes (they used to share one "Sets × reps / duration" text box, `det`)
   // the muscles you train: a name, a photo and notes (the Workout Plan's Muscles tab lists each one's exercises)
   muscle: { f: [f('name', 'Muscle', '💪'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },

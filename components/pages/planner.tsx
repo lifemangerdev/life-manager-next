@@ -2,7 +2,7 @@
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { bizIds, C, delegName, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
 import { useScope } from '@/lib/scope';
-import { mealsOn } from '@/lib/meals';
+import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
 import { foodsOf } from '@/lib/dishes';
 import { dayMoney } from '@/lib/daymoney';
 import { needOrWant } from './finance';
@@ -1952,7 +1952,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
   );
 }
 
-const MEAL_ORDER = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+const MEAL_ORDER = MEAL_SLOTS.map(([, l]) => l);
 /** 🍽️ What the food logger has for a journal entry's date; it follows the log, so a meal added later shows too. */
 export function WhatIAte({ date }: { date: string }) {
   const { list } = useStore();
