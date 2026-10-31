@@ -1763,6 +1763,7 @@ export function Crud({
   tableOrder,
   totalTiles,
   bulk,
+  rowAct,
 }: {
   k: string;
   empty?: string;
@@ -1817,6 +1818,8 @@ export function Crud({
   childLabel?: string;
   /** more actions for the ticked rows, shown in the selection bar (e.g. contacts' bulk edit); `clear` unticks them */
   bulk?: (rows: any[], clear: () => void) => ReactNode;
+  /** one more button beside a row's ✏️ and ✕ */
+  rowAct?: (r: any) => ReactNode;
   /** columns left out of the table view only (still in the form, filters, list and gallery) */
   tableHide?: string[];
   totalTiles?: (rows: any[]) => [string, ReactNode][]; // the totals above cards and lists, instead of one per field
@@ -2382,7 +2385,7 @@ export function Crud({
                 </div>
                 <span className="ract">
                   {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                  <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
+                  {rowAct?.(r)}<button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
                 </span>
               </div>{subRows?.(r) ? <div className="subrows" style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</div> : null}</Fragment>
             );
@@ -2404,7 +2407,7 @@ export function Crud({
               <Stamps r={r} />
               <div className="cact">
                 {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
+                {rowAct?.(r)}<button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
               </div>
             </div>
           ))}
@@ -2465,7 +2468,7 @@ export function Crud({
                   <td className="mu tstamp">{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}{r.edited ? <><br /><span title="Last edited">✏️ {fmtStamp(r.edited)}</span></> : null}</td>
                   <td className="ract" style={{ whiteSpace: 'nowrap' }}>
                     {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable && !editInName ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                    <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
+                    {rowAct?.(r)}<button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
                   </td>
                 </tr>{subRows?.(r) ? <tr className="subrows"><td colSpan={99} style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</td></tr> : null}</Fragment>
               )), <tr key="now" className="nowrow"><td colSpan={99}><span>{nowLabel}</span></td></tr>)}

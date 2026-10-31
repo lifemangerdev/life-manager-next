@@ -43,7 +43,7 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
-  const { list, setKey } = useStore();
+  const { list, setKey, patch } = useStore();
   const everything = list(k);
   const shelved = archivable ? everything.filter((r: any) => r.arch).length : 0;
   const rows = archivable ? everything.filter((r: any) => !r.arch) : everything;
@@ -54,6 +54,7 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
       {archived ? `📤 Unarchive ${ticked.length.toLocaleString('en-IN')}` : `🗄️ Archive ${ticked.length.toLocaleString('en-IN')}`}
     </button>
   );
+  const archOne = (archived: boolean) => (r: any) => <button type="button" className="x" title={archived ? 'Unarchive' : 'Archive'} aria-label={archived ? 'Unarchive' : 'Archive'} onClick={() => patch(k, r.id, { arch: !archived, edited: new Date().toISOString() })}>{archived ? '📤' : '🗄️'}</button>;
   // allFirst: the All tab comes first and is the one that opens
   // opened from the sidebar search: All, so the item shows whatever its status
   const [tab, setTab] = useState(tabs && !allFirst && !findingIn(k) ? tabs[0][0] : '');
@@ -75,6 +76,7 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
         empty={tab ? `Nothing in “${tabs.find((t) => t[0] === tab)![1]}” yet.` : empty}
         filter={archivable ? (r) => !r.arch && (!tab || r.status === tab) : tab ? (r) => r.status === tab : undefined}
         bulk={archivable ? archBulk(false) : undefined}
+        rowAct={archivable ? archOne(false) : undefined}
         defaults={tab ? { status: tab } : undefined}
         editable
         confirmDelete={label.toLowerCase().replace(/s$/, '')}
@@ -91,7 +93,7 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
         photoInTitle={photoInTitle}
         ownView={ownView}
       />
-      {archivable ? <ArchivedFold n={shelved} id={k}><Crud k={k} empty="" editable confirmDelete={label.toLowerCase().replace(/s$/, '')} filter={(r) => !!r.arch} bulk={archBulk(true)} extra={extra} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} photoInTitle={photoInTitle} /></ArchivedFold> : null}
+      {archivable ? <ArchivedFold n={shelved} id={k}><Crud k={k} empty="" editable confirmDelete={label.toLowerCase().replace(/s$/, '')} filter={(r) => !!r.arch} bulk={archBulk(true)} rowAct={archOne(true)} extra={extra} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} photoInTitle={photoInTitle} /></ArchivedFold> : null}
     </>
   ) : (
     <Crud k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} parentField={parentField} childLabel={childLabel} photoInTitle={photoInTitle} ownView={ownView} />
@@ -356,6 +358,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
 
 /** 🌳 Words as a tree: main words, each with its sub-words (and theirs) indented under it; a word whose parent isn't listed sits at the top. */
 function WordTree({ rows, act, onOpen }: { rows: any[]; act: { edit: (r: any) => void; add: (d?: Record<string, string>) => void }; onOpen: (r: any) => void }) {
+  const { patch } = useStore();
   const [drawn, setDrawn] = useState(PAGE_ROWS);
   const ids = new Set(rows.map((r) => String(r.id)));
   const byName = (a: any, b: any) => textOrder.compare(String(a.word), String(b.word));
@@ -381,6 +384,7 @@ function WordTree({ rows, act, onOpen }: { rows: any[]; act: { edit: (r: any) =>
             <button type="button" className="x" title="Add a sub-word under this" onClick={() => act.add({ parent: String(r.id) })}>↳＋</button>
             <button type="button" className="x" title="Details sheet" onClick={() => onOpen(r)}>📄</button>
             <button type="button" className="x" title="Edit" onClick={() => act.edit(r)}>✏️</button>
+            <button type="button" className="x" title="Archive" aria-label="Archive" onClick={() => patch('word', r.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
           </span>
         </div>
         {r.meaning ? <div className="mu wt-m">{String(r.meaning).split('\n')[0]}</div> : null}
