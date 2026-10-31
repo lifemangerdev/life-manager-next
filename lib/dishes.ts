@@ -2,6 +2,8 @@
 const key = (s: any) => String(s ?? '').trim().toLowerCase();
 /** Words for not eating, which belong in a plan but aren't dishes. */
 export const notADish = (name: any) => /^(fast|fasting|vrat|upvas|upwas|skip|skipped|no meal|nothing|none|-+)$/i.test(String(name ?? '').trim());
+/** A budget item that can be an ingredient: one in a diet or food category, still in use. */
+export const isFoodBudget = (b: any) => !b.arch && /diet|food|grocer|ingredient|kitchen|cogs/i.test(String(b.cat || ''));
 /** The dishes of a logged meal (one saved before it could hold several is a single name). */
 export const foodsOf = (m: any): string[] => ([] as any[]).concat(m?.food ?? []).map((x) => String(x).trim()).filter(Boolean);
 /** A meal plan box holds one dish a line. */

@@ -19,7 +19,8 @@ const DIET_TYPES = [
 // daily macro goals in the diet plan, and the meal fields that count towards them
 const MACROS: [string, string, string, string][] = [['carb', 'Carbs', '🍞', 'mCarb'], ['pro', 'Protein', '💪', 'mPro'], ['fib', 'Fiber', '🌾', 'mFib'], ['fat', 'Fats', '🥑', 'mFat']];
 
-/** Settings › Diet goals: diet type, daily calories and macros, shown against today's meals on the Diet page. */
+export const splitList = (v: any) => [...new Set(String(v ?? '').split(',').map((x) => x.trim()).filter(Boolean))];
+/** Diet › Diet type: diet type, what to avoid, and daily goals, which today's meals are compared with. */
 export function DietGoals() {
   const { S, setKey } = useStore();
   const [saved, setSaved] = useState(false);
@@ -34,6 +35,8 @@ export function DietGoals() {
             setKey('dtype', String(fd.get('dtype') || ''));
             setKey('macros', Object.fromEntries(MACROS.map(([, , , g]) => [g, +(fd.get(g) as string) || 0])));
             setKey('stepGoal', +(fd.get('stepGoal') as string) || 10000);
+            setKey('allergens', splitList(fd.get('allergens')));
+            setKey('avoidFoods', splitList(fd.get('avoid')));
             setSaved(true);
             setTimeout(() => setSaved(false), 2500);
           }}
@@ -45,6 +48,8 @@ export function DietGoals() {
               {DIET_TYPES.map((d) => <option key={d}>{d}</option>)}
             </select>
           </label>
+          <label>⚠️ Allergic to<input name="allergens" defaultValue={[].concat(S.allergens || []).join(', ')} placeholder="e.g. Peanuts, Shellfish (separate with commas)" /></label>
+          <label>🚫 Foods to avoid<input name="avoid" defaultValue={[].concat(S.avoidFoods || []).join(', ')} placeholder="e.g. Sugar, Deep-fried food" /></label>
           <label>🔥 Daily calorie goal<input type="number" name="g" defaultValue={goal} /></label>
           <label>👟 Daily step goal<input type="number" name="stepGoal" min={0} step={500} defaultValue={S.stepGoal || 10000} /></label>
           <fieldset className="macro-goals">
@@ -59,7 +64,7 @@ export function DietGoals() {
 }
 
 export function Diet() {
-  return <Tabbed label="🍽️ Today" main={<DietToday />} more={[['🍴 Food logger', <FoodLogger key="log" />], ['🗓️ Meal planner', <MealPlanner key="plan" />], ['🍲 Dishes', <Dishes key="dishes" />]]} />;
+  return <Tabbed label="🍽️ Today" main={<DietToday />} more={[['🍴 Food logger', <FoodLogger key="log" />], ['🗓️ Meal planner', <MealPlanner key="plan" />], ['🍲 Dishes', <Dishes key="dishes" />], ['🥗 Diet type', <Card key="type" title="🥗 Diet type and goals"><DietGoals /></Card>]]} />;
 }
 
 const DISH_FIGS = ['cal', 'carb', 'pro', 'fib', 'fat'];
@@ -146,7 +151,7 @@ function DietToday() {
   const macros = S.macros || {};
   return (
     <>
-      <Card title={<>🍽️ Today · {kcal} / {goal} kcal{S.dtype ? <span className="tag" style={{ marginLeft: 8 }}>🥗 {S.dtype}</span> : null}</>}>
+      <Card title={<>🍽️ Today · {kcal} / {goal} kcal{S.dtype ? <span className="tag" style={{ marginLeft: 8 }}>🥗 {S.dtype}</span> : null}{[].concat(S.allergens || []).length ? <span className="tag" style={{ marginLeft: 8 }}>⚠️ Allergic to {[].concat(S.allergens).join(', ')}</span> : null}</>}>
         <Bar pct={(kcal / goal) * 100} cls={kcal > goal ? 'o' : ''} />
         <div className="macros">
           {MACROS.map(([n, l, i, g]) => {
@@ -159,10 +164,6 @@ function DietToday() {
             );
           })}
         </div>
-      </Card>
-      <Card title="🥗 Diet goals">
-        <DietGoals />
-        <p className="mu" style={{ marginBottom: 0 }}>Today’s meals above are compared with these goals.</p>
       </Card>
     </>
   );

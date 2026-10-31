@@ -1,4 +1,5 @@
 import { DAYS, fmtMins, maskLast4 } from './util';
+import { isFoodBudget } from './dishes';
 import { isSealed } from './vault';
 import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon, SUB_SEP, uniqByName } from './categories';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from './countries';
@@ -42,6 +43,7 @@ export type Field = {
   oHint?: string; // 'combo' / 'chips': the label shown beside its fixed choices (`o`) in the suggestions
   any?: string; // a choice that counts as every other one when filtering (e.g. a budget's "All seasons")
   showWhen?: [string, string[]] | [string, string[]][]; // the other way round: only shown while another field has one of these values (several: while any of them does)
+  linkIf?: (r: any) => boolean; // 'links': only these rows are offered
   links?: [string, string | ((r: any) => string), string, string?][]; // 'links': [collection, name field (or how to name a row), label, photo field] it picks from (stored as "collection:id")
   linkNew?: string; // 'links': a name not in the lists can be added to this one of them (e.g. 'sk' adds a new skill) and linked
   scan?: import('./docscan').ScanKind; // 'file': read this kind of document's number from the upload into the row's `no`
@@ -103,7 +105,7 @@ export const BIZ_CATS_KEY = 'bcat';
 const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bottle', 'bag', 'carton', 'can', 'roll', 'pair', 'set', 'metre', 'feet'];
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
-  meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype'], word: ['area'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['photo', 'plc', 'ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
+  meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'ingr'], word: ['area'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['photo', 'plc', 'ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
   ven: ['web', 'phone', 'logo'], pw: ['pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['att', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -541,7 +543,7 @@ export const C: Record<string, Collection> = {
 
   /* ---------- Health ---------- */
   // Diet › Dishes: what the Food logger and Meal planner pick from; what one's typed there joins it
-  dish: { f: [f('name', 'Dish', '🍲'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('cuisine', 'Cuisine type', '🌍', 'combo', { opt: true, o: ['Indian', 'North Indian', 'South Indian', 'Gujarati', 'Punjabi', 'Bengali', 'Chinese', 'Italian', 'Mexican', 'Thai', 'Japanese', 'Continental', 'Middle Eastern', 'American'], from: [['dish', 'cuisine']], filter: true, ph: 'Search or type a cuisine' }), f('mtype', 'Meal type', '🍽️', 'multi', { o: MEAL_TYPES, opt: true, filter: true }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', noScope: true },
+  dish: { f: [f('name', 'Dish', '🍲'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('cuisine', 'Cuisine type', '🌍', 'combo', { opt: true, o: ['Indian', 'North Indian', 'South Indian', 'Gujarati', 'Punjabi', 'Bengali', 'Chinese', 'Italian', 'Mexican', 'Thai', 'Japanese', 'Continental', 'Middle Eastern', 'American'], from: [['dish', 'cuisine']], filter: true, ph: 'Search or type a cuisine' }), f('mtype', 'Meal type', '🍽️', 'multi', { o: MEAL_TYPES, opt: true, filter: true }), f('ingr', 'Ingredients', '🧺', 'links', { opt: true, links: [['bud', 'name', '🧺 Budget', 'photo']], linkIf: isFoodBudget, ph: 'Search food items in your budget' }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', noScope: true },
   meal: { f: [f('date', 'Date', '📅', 'date'), f('meal', 'Meal type', '🍽️', 'select', { o: MEAL_TYPES }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure' }), f('food', 'Meal', '🥗', 'chips', { opt: true, from: [['dish', 'name', '🍲 Dish'], ['meal', 'food']], logoFrom: ['dish', 'name', 'photo'], ph: 'Search your dishes, or type a new one' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true })], sort: 'date', name: 'food' },
   // sets, reps and duration are separate boxes (they used to share one "Sets × reps / duration" text box, `det`)
   // the muscles you train: a name, a photo and notes (the Workout Plan's Muscles tab lists each one's exercises)

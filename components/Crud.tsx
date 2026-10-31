@@ -977,7 +977,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const needle = q.trim().toLowerCase();
-  const all = (f.links || []).flatMap(([k, n, label, pf]) => list(k).map((r: any) => ({ key: `${k}:${r.id}`, name: linkedName(n, r), label, img: pf ? r[pf] : null })))
+  const all = (f.links || []).flatMap(([k, n, label, pf]) => list(k).filter((r: any) => !f.linkIf || f.linkIf(r)).map((r: any) => ({ key: `${k}:${r.id}`, name: linkedName(n, r), label, img: pf ? r[pf] : null })))
     .filter((x) => x.name && !vals.includes(x.key));
   const shown = all.filter((x) => !needle || x.name.toLowerCase().includes(needle) || x.label.toLowerCase().includes(needle)).slice(0, 50);
   const pick = (key: string) => { setVals([...vals, key]); setQ(''); setHi(0); };

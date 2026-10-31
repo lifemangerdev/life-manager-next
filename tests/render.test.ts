@@ -336,12 +336,31 @@ describe('the Diet page', () => {
     expect(renderToString(h(MealPlanner))).toContain('＋ Dish');
     const { ASK_FIRST, C } = await import('@/lib/config');
     expect(ASK_FIRST.meal).toEqual(expect.arrayContaining(['food', 'photo']));
-    expect(ASK_FIRST.dish).toEqual(['photo', 'cuisine', 'mtype']);
+    expect(ASK_FIRST.dish).toEqual(['photo', 'cuisine', 'mtype', 'ingr']);
     const by = (n: string): any => C.meal.f.find((x: any) => x.n === n);
     expect(by('time').unsure).toBe('Not sure');
     expect([by('food').l, by('food').t, by('meal').l]).toEqual(['Meal', 'chips', 'Meal type']);
     expect(by('photo').img).toBe(true);
     expect((C.meal.f.find((x: any) => x.n === 'food') as any).from[0][0]).toBe('dish');
+  });
+});
+describe('Diet type tab', () => {
+  it('holds the goals, not Today', async () => {
+    const { Diet, DietGoals, splitList } = await import('@/components/pages/health');
+    expect(renderToString(h(Diet))).toContain('Diet type');
+    expect(renderToString(h(Diet))).not.toContain('Diet goals');
+    const form = renderToString(h(DietGoals));
+    for (const x of ['Allergic to', 'Foods to avoid', 'Daily calorie goal', 'Daily macros']) expect(form).toContain(x);
+    expect(splitList(' Peanuts, ,peanuts,Peanuts ,Soy')).toEqual(['Peanuts', 'peanuts', 'Soy']);
+  });
+});
+describe('dish ingredients', () => {
+  it('come from food budget items only', async () => {
+    const { C } = await import('@/lib/config');
+    const f: any = C.dish.f.find((x: any) => x.n === 'ingr');
+    expect(f.links[0][0]).toBe('bud');
+    expect([{ cat: 'Diet › Grocery' }, { cat: 'Food & Ingredients (COGS)' }].every(f.linkIf)).toBe(true);
+    expect([{ cat: 'Rent' }, {}, { cat: 'Diet', arch: true }].some(f.linkIf)).toBe(false);
   });
 });
 describe('filters', () => {
