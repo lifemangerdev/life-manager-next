@@ -427,7 +427,6 @@ describe('Grateful view', () => {
     store.list = before;
     expect(html).toContain('Grateful (1)');
     expect(html).toContain('Her help');
-    expect(html).toContain('<option value="2">Ravi</option>');
     expect(html).not.toContain('Old');
   });
 });
@@ -526,6 +525,18 @@ describe('login emails', () => {
     expect((C.pw.f.find((x: any) => x.n === 'email') as any).copy).toBe(true);
     const { readFileSync } = await import('node:fs');
     expect(readFileSync('components/pages/lists.tsx', 'utf8')).toContain('<CopyBtn text={p.email}');
+  });
+});
+describe('long lists', () => {
+  it('flatten for searching, naming sub-categories with their main one', async () => {
+    const { flatOptions } = await import('@/components/Crud');
+    expect(flatOptions(['A', { g: 'Diet', self: true, o: ['Grocery'] }, { g: 'Rent', o: ['Office'] }]).map((x) => x.v)).toEqual(['A', 'Diet', 'Diet › Grocery', 'Rent › Office']);
+  });
+  it('get a search box in forms; interest on a debt is optional', async () => {
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync('components/Crud.tsx', 'utf8')).toContain('refOpts(f, list).length > LONG_LIST');
+    const { C } = await import('@/lib/config');
+    expect((C.debt.f.find((x: any) => x.n === 'rate') as any).opt).toBe(true);
   });
 });
 describe('filters', () => {

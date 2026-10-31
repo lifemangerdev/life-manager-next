@@ -5,7 +5,7 @@ import { photoToAlbum, useStore } from '@/lib/store';
 import { BIZ_CATS_KEY, bizIds, C, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { AttImg, Avatar, Crud, Hint, isUrl, setFieldValue } from '../Crud';
+import { AttImg, Avatar, Crud, Hint, isUrl, setFieldValue, SearchPick } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { syncBackLinks } from '@/lib/backlinks';
 import { FOLLOW_EVERY, followDue } from '@/lib/today';
@@ -295,10 +295,7 @@ export function GratefulContacts() {
   );
   return (
     <Card title={`🙏 Grateful (${rows.length})`}>
-      <select value="" aria-label="Add someone you’re grateful to" style={{ marginBottom: 12 }} onChange={(e) => setAdding(list('con').find((c: any) => String(c.id) === e.target.value) || null)}>
-        <option value="">＋ Add someone you’re grateful to…</option>
-        {others.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      </select>
+      <div style={{ marginBottom: 12 }}><SearchPick value="" none="＋ Add someone you’re grateful to…" label="Add someone you’re grateful to" opts={others.map((c: any) => ({ v: String(c.id), l: String(c.name), img: c.photo }))} onPick={(id) => setAdding(list('con').find((c: any) => String(c.id) === id) || null)} /></div>
       {adding ? row(adding) : null}
       {rows.map(row)}
       {!rows.length && !adding ? <Empty>Nobody yet: pick someone above and say why.</Empty> : null}

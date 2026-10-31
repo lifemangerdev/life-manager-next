@@ -4,7 +4,7 @@ import { NavCtx } from './home';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
-import { AttImg, chipValues, Crud, LinkText, setFieldValue } from '../Crud';
+import { AttImg, chipValues, Crud, LinkText, SearchPick, setFieldValue } from '../Crud';
 import { MUSCLES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
@@ -308,13 +308,10 @@ function PickExercise({ day, mus }: { day: string; mus?: string }) {
   const can = list('exer').filter((x: any) => (!family || !String(x.mus || '').trim() || family.has(String(x.mus).trim().toLowerCase())) && !onIt.some((r: any) => same(r.ex, x.name))).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
   if (!can.length) return null;
   return (
-    <select className="wplan-pick" value="" aria-label={`Pick an exercise for ${day}${mus ? `, ${mus}` : ''}`} onChange={(e) => {
-      const x = can.find((y: any) => String(y.id) === e.target.value);
+    <SearchPick className="wplan-pick" value="" none="Pick existing…" label={`Pick an exercise for ${day}${mus ? `, ${mus}` : ''}`} opts={can.map((x: any) => ({ v: String(x.id), l: String(x.name), img: x.photo }))} onPick={(id) => {
+      const x = can.find((y: any) => String(y.id) === id);
       if (x) add('wp', { id: Date.now(), day, ex: x.name, mus: x.mus || mus || '', created: new Date().toISOString() });
-    }}>
-      <option value="">Pick existing…</option>
-      {can.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}
-    </select>
+    }} />
   );
 }
 

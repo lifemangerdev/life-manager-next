@@ -18,7 +18,7 @@ import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, 
 import { linkHtml } from '@/lib/links';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { AttImg, checkItems, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
+import { AttImg, checkItems, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps, SearchPick } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -1975,17 +1975,11 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
       </label>
       <label>
         📖 Word of the day
-        <select value="" onChange={(e) => pickWord(e.target.value)}>
-          <option value="">{freeWords.length ? 'Pick a word…' : 'No unused words: add some in Words'}</option>
-          {freeWords.map((w: any) => <option key={w.id} value={w.id}>{w.word}</option>)}
-        </select>
+        <SearchPick value="" onPick={pickWord} none={freeWords.length ? 'Search or pick a word…' : 'No unused words: add some in Words'} label="Word of the day" opts={freeWords.map((w: any) => ({ v: String(w.id), l: String(w.word) }))} />
       </label>
       <label>
         💬 Quote of the day
-        <select value="" onChange={(e) => pickQuote(e.target.value)}>
-          <option value="">{freeQuotes.length ? 'Pick a quote…' : 'No unused quotes: add some in Quotes'}</option>
-          {freeQuotes.map((q: any) => { const t = QUOTE_TEXT(q); return <option key={q.id} value={q.id}>{t.length > 70 ? `${t.slice(0, 69)}…` : t}</option>; })}
-        </select>
+        <SearchPick value="" onPick={pickQuote} none={freeQuotes.length ? 'Search or pick a quote…' : 'No unused quotes: add some in Quotes'} label="Quote of the day" opts={freeQuotes.map((q: any) => ({ v: String(q.id), l: QUOTE_TEXT(q) }))} />
       </label>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /><DayMoney date={entry?.date || journalDate} /><DayLearning date={entry?.date || journalDate} /></div>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1', fontSize: 12, color: 'var(--mu)' }}>

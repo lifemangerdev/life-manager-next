@@ -808,6 +808,12 @@ function SelectBox({ f, cur }: { f: Field; cur?: any }) {
   const ic = (v: string) => { const i = vic?.(list, v); return i ? i + ' ' : ''; };
   const known = !cur || opts.some((o: any) => (typeof o === 'string' ? o === cur : o.g === cur || o.o.some((x: string) => `${o.g} › ${x}` === cur)));
   if (f.split) return <SplitSelect f={f} cur={cur} opts={opts} ic={ic} selRef={ref} key={alt ? `alt-${dep}` : 'main'} />;
+  const flat = flatOptions(opts);
+  if (flat.length > LONG_LIST) {
+    const first = f.none ? '' : flat[0]?.v ?? '';
+    const pickOpts = [...(known || !cur ? [] : [{ v: String(cur), l: String(cur) }]), ...flat.map((o) => ({ v: o.v, l: `${ic(o.v)}${o.l}` }))];
+    return <PickField key={alt ? `alt-${dep}` : 'main'} boxRef={ref} name={f.n} label={f.l} none={f.none || 'Select…'} opts={pickOpts} initial={String(cur ?? f.default ?? first)} />;
+  }
   return (
     <select ref={ref} name={f.n} defaultValue={cur ?? f.default ?? (f.none ? '' : undefined)} key={alt ? `alt-${dep}` : 'main'}>
       {f.none ? <option value="">{f.none}</option> : null}
@@ -883,7 +889,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   const { list } = useStore();
   if (t === 'ref' && f.many) return <RefMany f={f} initial={([] as any[]).concat(defaults?.[f.n] ?? []).map(String).filter(Boolean)} />;
   if (t === 'ref' && f.addNew) return <RefAdd f={f} initial={String(defaults?.[f.n] ?? '')} />;
-  if (t === 'ref' && f.search) return <RefSearch f={f} initial={String(defaults?.[f.n] ?? '')} />;
+  if (t === 'ref' && (f.search || refOpts(f, list).length > LONG_LIST)) return <RefSearch f={f} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'ref') {
     return (
       <select name={f.n} defaultValue={defaults?.[f.n] ?? ''}>
@@ -1174,16 +1180,33 @@ const refOpts = (f: Field, list: (k: string) => any[]): PickOpt[] => [
 ];
 
 /** A 'ref' field with `search`: the SearchPick, plus the hidden value the form saves. */
-function RefSearch({ f, initial }: { f: Field; initial: string }) {
-  const { list } = useStore();
+/** A long list's search box, behaving as a dropdown would in its form: it submits, tells the form when picked, and takes values set from elsewhere. */
+function PickField({ name, label, none, opts, initial, boxRef }: { name: string; label: string; none: string; opts: PickOpt[]; initial: string; boxRef?: React.RefObject<any> }) {
   const [v, setV] = useState(initial);
+  const own = useRef<HTMLInputElement>(null);
+  const box = boxRef || own;
+  useEffect(() => {
+    const el = box.current as HTMLInputElement | null;
+    if (!el) return;
+    const on = () => setV(el.value);
+    el.addEventListener('input', on);
+    return () => el.removeEventListener('input', on);
+  }, [box]);
+  const pick = (x: string) => { setV(x); requestAnimationFrame(() => (box.current as HTMLElement | null)?.dispatchEvent(new CustomEvent('chips:changed', { bubbles: true, detail: name }))); };
   return (
     <>
-      <SearchPick opts={refOpts(f, list)} value={v} onPick={setV} none={f.none || '—'} label={f.l} />
-      <input type="hidden" name={f.n} value={v} />
+      <SearchPick opts={opts} value={v} onPick={pick} none={none} label={label} />
+      <input ref={box as any} type="hidden" name={name} value={v} />
     </>
   );
 }
+function RefSearch({ f, initial }: { f: Field; initial: string }) {
+  const { list } = useStore();
+  return <PickField name={f.n} label={f.l} none={f.none || '—'} opts={refOpts(f, list)} initial={initial} />;
+}
+const LONG_LIST = 10;
+/** A dropdown's choices as one flat list, sub-categories named with their main one. */
+export const flatOptions = (opts: any[]): { v: string; l: string }[] => opts.flatMap((o: any) => (typeof o === 'string' ? [{ v: o, l: o }] : [...(o.self ? [{ v: o.g, l: o.g }] : []), ...o.o.map((x: string) => ({ v: `${o.g} › ${x}`, l: `${o.g} › ${x}` }))]));
 
 /** 🤝 who a checklist item is delegated to: me, a contact or a vendor ("ven:<id>"), searchable. */
 function DelegPick({ v, label, onSet }: { v?: string; label: string; onSet: (g: string | undefined) => void }) {
@@ -1978,7 +2001,7 @@ export function Crud({
       const hide = isHiddenBy(f, matches);
       if (!wrap) return;
       wrap.hidden = hide;
-      if (hide) wrap.querySelectorAll('input, select, textarea').forEach((x: any) => { if (x.type !== 'checkbox' && x.value) x.value = ''; });
+      if (hide) wrap.querySelectorAll('input, select, textarea').forEach((x: any) => { if (x.type !== 'checkbox' && x.value) { x.value = ''; if (x.type === 'hidden') x.dispatchEvent(new Event('input')); } });
     });
   };
   const sorts = [
@@ -2250,7 +2273,7 @@ export function Crud({
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
     const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2 } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
     return (
-      <form key={ed ? 'edit' + ed.id : 'new' + formN} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => changeRef.current?.(el, (e as CustomEvent<string>).detail)); autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
+      <form key={ed ? 'edit' + ed.id : 'new' + formN} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => { const n = (e as CustomEvent<string>).detail; autoCalc(el, n); applyHideWhen(el); applyPull(el, n); changeRef.current?.(el, n); }); autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
         {[...c.f.filter((f) => f.askFirst), ...c.f.filter((f) => !f.askFirst)].map((f) => withSec(f, (() => {
           // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange
           // worked out from other fields, never typed in
