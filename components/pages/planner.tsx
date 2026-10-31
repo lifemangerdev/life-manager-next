@@ -1929,7 +1929,7 @@ export function WhatIAte({ date }: { date: string }) {
   const kcal = sumOf(eaten, 'cal');
   return (
     <div className="jr-ate">
-      <h4>🍽️ What I ate today?</h4>
+      <h4>🍽️ What I ate today? <small className="mu" style={{ fontWeight: 400 }}>from your Food logger</small></h4>
       {eaten.length ? (
         <ul>
           {eaten.map((m: any) => <li key={m.id}><b>{m.meal}</b> {m.food}{+m.cal ? <span className="mu"> · {+m.cal} kcal</span> : null}</li>)}

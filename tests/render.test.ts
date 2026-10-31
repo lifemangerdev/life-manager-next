@@ -96,6 +96,11 @@ describe('journal', () => {
     store.list = (k: string) => (k === 'meal' ? [{ id: 2, date: '2026-01-05', meal: 'Dinner', food: 'Roti', cal: 300 }, { id: 1, date: '2026-01-05', meal: 'Breakfast', food: 'Poha' }, { id: 3, date: '2026-01-06', meal: 'Lunch', food: 'Rice' }] : before(k));
     const html = renderToString(h(WhatIAte, { date: '2026-01-05' }));
     const none = renderToString(h(WhatIAte, { date: '2026-01-07' }));
+    // what's only planned never shows here, even on the same weekday
+    const S = store.S;
+    store.S = { ...S, mealPlan: { Mon: { lunch: 'Planned dal' } } };
+    expect(renderToString(h(WhatIAte, { date: '2026-01-05' }))).not.toContain('Planned dal');
+    store.S = S;
     store.list = before;
     expect(html).toContain('What I ate today?');
     expect(html.indexOf('Poha')).toBeLessThan(html.indexOf('Roti'));
