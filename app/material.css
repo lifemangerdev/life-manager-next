@@ -149,3 +149,6 @@ img[data-zoom]{cursor:zoom-in}.chk-pic img[data-zoom]{cursor:pointer}
 
 /* a checklist item keeps its line breaks */
 .chk-t{white-space:pre-line}
+
+/* the meal planner: add a dish from your list */
+.mealplan select.mp-add{display:block;width:100%;border:0;border-radius:0;background:none;padding:2px 10px 6px;font-size:12px;color:var(--mu)}

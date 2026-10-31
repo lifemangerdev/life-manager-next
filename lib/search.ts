@@ -13,7 +13,7 @@ const SOURCES: [string, string, string][] = [
   ['con', 'rel', 'contacts'], ['nm', 'rel', 'notmet'],
   ['exp', 'fin', 'exp'], ['inc', 'fin', 'inc'], ['bank', 'fin', 'banks'], ['bud', 'fin', 'budget'], ['sav', 'fin', 'sav'], ['debt', 'fin', 'debt'], ['inv', 'fin', 'invest'],
   ['wk', 'work', 'wk'], ['frl', 'work', 'frl'], ['biz', 'work', 'biz'],
-  ['wp', 'health', 'workout'], ['muscle', 'health', 'workout'], ['meal', 'diet', 'x'], ['cdoc', 'docs', 'x'],
+  ['wp', 'health', 'workout'], ['muscle', 'health', 'workout'], ['meal', 'diet', 'x'], ['dish', 'diet', 'x'], ['cdoc', 'docs', 'x'],
   ['adh', 'docs', 'x'], ['pan', 'docs', 'x'], ['vid', 'docs', 'x'], ['bcert', 'docs', 'x'], ['dlc', 'docs', 'x'], ['psp', 'docs', 'x'], ['msh', 'docs', 'x'],
   ['ven', 'lists', 'ven'], ['qt', 'lists', 'qt'], ['fb', 'feedback', 'fb'], ['bug', 'feedback', 'bug'],
 ];

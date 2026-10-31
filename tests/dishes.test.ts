@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { newDishes, planDishes, planLines, renameInPlan, seedDishes } from '@/lib/dishes';
+import { upgrade } from '@/lib/upgrade';
+
+describe('dishes', () => {
+  it('reads a plan box line by line', () => {
+    expect(planLines(' Poha \n\nTea')).toEqual(['Poha', 'Tea']);
+    expect(planDishes({ Mon: { lunch: 'Dal\nRice' }, Tue: { dinner: 'Roti' } })).toEqual(['Dal', 'Rice', 'Roti']);
+  });
+  it('only adds what is new, ignoring case', () => {
+    expect(newDishes(['poha', 'Dal', 'dal ', ''], [{ name: 'Poha' }])).toEqual(['Dal']);
+  });
+  it('renames across the plan, whole lines only', () => {
+    expect(renameInPlan({ Mon: { lunch: 'Dal\nDal fry' } }, 'dal', 'Dal tadka')).toEqual({ Mon: { lunch: 'Dal tadka\nDal fry' } });
+  });
+  it('starts from what was logged and planned, once', () => {
+    const raw = { meal: [{ food: 'Poha', cal: 300 }], mealPlan: { Mon: { lunch: 'Dal' } } };
+    expect(seedDishes(raw, 1).map((d) => [d.name, (d as any).cal])).toEqual([['Poha', 300], ['Dal', undefined]]);
+    const one = upgrade({ ...raw });
+    expect(one.dish.map((d: any) => d.name)).toEqual(['Poha', 'Dal']);
+    expect(upgrade({ ...one, dish: [] }).dish).toEqual([]);
+  });
+});

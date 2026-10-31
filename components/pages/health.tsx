@@ -4,9 +4,10 @@ import { NavCtx } from './home';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
-import { AttImg, Crud, LinkText } from '../Crud';
+import { AttImg, Crud, LinkText, setFieldValue } from '../Crud';
 import { MUSCLES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
+import { newDishes, planLines, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf } from './timer';
 
 // Common diet types; Eggetarian and Jain are widely used in India
@@ -58,16 +59,53 @@ export function DietGoals() {
 }
 
 export function Diet() {
-  return <Tabbed label="🍽️ Today" main={<DietToday />} more={[['🍴 Food logger', <Crud key="log" k="meal" empty="Log your first meal." />], ['🗓️ Meal planner', <MealPlanner key="plan" />]]} />;
+  return <Tabbed label="🍽️ Today" main={<DietToday />} more={[['🍴 Food logger', <FoodLogger key="log" />], ['🗓️ Meal planner', <MealPlanner key="plan" />], ['🍲 Dishes', <Dishes key="dishes" />]]} />;
+}
+
+const DISH_FIGS = ['cal', 'carb', 'pro', 'fib', 'fat'];
+/** Adds any names not in the Dishes list yet. */
+function useAddDishes() {
+  const { list, add } = useStore();
+  return (names: any[], from: any = {}) => newDishes(names, list('dish')).forEach((name, i) => add('dish', { id: Date.now() + 20 + i, name, created: new Date().toISOString(), ...Object.fromEntries(DISH_FIGS.filter((n) => from[n]).map((n) => [n, from[n]])) }));
+}
+
+/** 🍴 Meals eaten: picking a dish fills in its calories and macros, and a new name joins Dishes. */
+function FoodLogger() {
+  const { list } = useStore();
+  const addDishes = useAddDishes();
+  const fill = (form: HTMLFormElement, name: string) => {
+    if (name !== 'food') return;
+    const el = form.elements as any, typed = String(el.namedItem('food')?.value || '').trim().toLowerCase();
+    const d = list('dish').find((x: any) => String(x.name || '').trim().toLowerCase() === typed);
+    if (d) DISH_FIGS.forEach((n) => { const box = el.namedItem(n); if (box && !box.value && d[n]) setFieldValue(box, String(d[n])); });
+  };
+  return <Crud k="meal" empty="Log your first meal." editable confirmDelete="meal" onChange={fill} onAdded={(r) => addDishes([r.food], r)} onEdited={(_, r) => addDishes([r.food], r)} />;
+}
+
+/** 🍲 The dishes you eat. Renaming one follows through to the Food logger and Meal planner. */
+function Dishes() {
+  const { S, list, patch, setKey } = useStore();
+  const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  return (
+    <Crud k="dish" empty="No dishes yet: add one, or log or plan a meal." editable confirmDelete="dish" onEdited={(before, r) => {
+      if (same(before.name, r.name)) return;
+      list('meal').filter((m: any) => same(m.food, before.name)).forEach((m: any) => patch('meal', m.id, { food: r.name }));
+      if (S.mealPlan) setKey('mealPlan', renameInPlan(S.mealPlan, before.name, r.name));
+    }} />
+  );
 }
 
 /** 🗓️ What to eat through the week: one box per day and meal, saved as you leave it. */
 export function MealPlanner() {
   const { S, setKey } = useStore();
+  const { list } = useStore();
+  const addDishes = useAddDishes();
   const plan = S.mealPlan || {};
   const set = (day: string, slot: string, v: string) => {
     if ((plan[day]?.[slot] || '') !== v) setKey('mealPlan', { ...plan, [day]: { ...plan[day], [slot]: v } });
+    addDishes(planLines(v));
   };
+  const names = list('dish').map((d: any) => String(d.name)).sort((a: string, b: string) => a.localeCompare(b));
   return (
     <div className="tw mealplan">
       <table>
@@ -77,7 +115,8 @@ export function MealPlanner() {
             <tr key={d} className={d === todayName() ? 'on' : ''}>
               <th scope="row">{d}</th>
               {MEAL_SLOTS.map(([k, l]) => (
-                <td key={k}><textarea key={plan[d]?.[k] || ''} rows={2} aria-label={`${DAY_NAMES[d]} ${l}`} defaultValue={plan[d]?.[k] || ''} onBlur={(e) => set(d, k, e.target.value.trim())} /></td>
+                <td key={k}><textarea key={plan[d]?.[k] || ''} rows={2} aria-label={`${DAY_NAMES[d]} ${l}`} defaultValue={plan[d]?.[k] || ''} onBlur={(e) => set(d, k, e.target.value.trim())} />
+                  {names.length ? <select className="mp-add" value="" aria-label={`Add a dish to ${DAY_NAMES[d]} ${l}`} onChange={(e) => { if (e.target.value) set(d, k, [...planLines(plan[d]?.[k]), e.target.value].join('\n')); }}><option value="">＋ Dish</option>{names.map((n: string) => <option key={n} value={n}>{n}</option>)}</select> : null}</td>
               ))}
             </tr>
           ))}

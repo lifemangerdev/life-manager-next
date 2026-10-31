@@ -1955,7 +1955,7 @@ const MEAL_ORDER = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
 /** 🍽️ What the food logger has for a journal entry's date; it follows the log, so a meal added later shows too. */
 export function WhatIAte({ date }: { date: string }) {
   const { list } = useStore();
-  const eaten = list('meal').filter((m: any) => m.date === date).sort((a: any, b: any) => MEAL_ORDER.indexOf(a.meal) - MEAL_ORDER.indexOf(b.meal));
+  const eaten = list('meal').filter((m: any) => m.date === date).sort((a: any, b: any) => String(a.time || '99').localeCompare(String(b.time || '99')) || MEAL_ORDER.indexOf(a.meal) - MEAL_ORDER.indexOf(b.meal));
   if (!eaten.length && date !== today()) return null;
   const kcal = sumOf(eaten, 'cal');
   return (
@@ -1963,7 +1963,7 @@ export function WhatIAte({ date }: { date: string }) {
       <h4>🍽️ What I ate today? <small className="mu" style={{ fontWeight: 400 }}>from your Food logger</small></h4>
       {eaten.length ? (
         <ul>
-          {eaten.map((m: any) => <li key={m.id}><b>{m.meal}</b> {m.food}{+m.cal ? <span className="mu"> · {+m.cal} kcal</span> : null}</li>)}
+          {eaten.map((m: any) => <li key={m.id}>{m.time ? <span className="mu">{fmtTime(m.time)} </span> : null}<b>{m.meal}</b> {m.food}{+m.cal ? <span className="mu"> · {+m.cal} kcal</span> : null}</li>)}
           {kcal ? <li className="mu">🔥 {kcal} kcal in all</li> : null}
         </ul>
       ) : <p className="mu">Nothing in your food logger yet (Diet › Food logger).</p>}

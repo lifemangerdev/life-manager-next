@@ -329,6 +329,16 @@ describe('a question with show and hide rules', () => {
     expect(isHiddenBy({}, () => true)).toBe(false);
   });
 });
+describe('the Diet page', () => {
+  it('has a Dishes tab, and meals ask the time', async () => {
+    const { Diet, MealPlanner } = await import('@/components/pages/health');
+    expect(renderToString(h(Diet))).toContain('Dishes');
+    expect(renderToString(h(MealPlanner))).toContain('＋ Dish');
+    const { ASK_FIRST, C } = await import('@/lib/config');
+    expect(ASK_FIRST.meal).toContain('time');
+    expect((C.meal.f.find((x: any) => x.n === 'food') as any).from[0][0]).toBe('dish');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

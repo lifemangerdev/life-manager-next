@@ -1,3 +1,4 @@
+import { seedDishes } from './dishes';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
 
 export const withTodoStatus = (rows: any[]) => rows.map((r) => (r.status ? r : { ...r, status: r.done ? 'Completed' : 'Not started' }));
@@ -12,6 +13,8 @@ export function upgrade(raw: any) {
     raw.me = { name: raw.prof.name, email: raw.prof.email, phone: raw.prof.phone, cc: raw.prof.cc };
   }
   let nid = Date.now();
+  // Dishes started from what's been logged and planned
+  if (raw.dish === undefined && (Array.isArray(raw.meal) || raw.mealPlan)) raw.dish = seedDishes(raw, nid + 1000);
   // goals had more statuses and a progress figure before: what's left is not started, in progress, completed
   const GOAL_STATUS: Record<string, string> = { Achieved: 'Completed', 'On hold': 'Not started', Dropped: 'Not started' };
   if (Array.isArray(raw.goal) && raw.goal.some((g: any) => GOAL_STATUS[g.status])) raw.goal = raw.goal.map((g: any) => (GOAL_STATUS[g.status] ? { ...g, status: GOAL_STATUS[g.status] } : g));
