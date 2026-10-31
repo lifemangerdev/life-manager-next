@@ -242,6 +242,13 @@ describe('songs in no playlist', () => {
     expect(notInPlaylist({ pls: ['Gym'] })).toBe(false);
   });
 });
+describe('adding a budget', () => {
+  it('asks its photo and place up front, and links the place', async () => {
+    const { ASK_FIRST, C } = await import('@/lib/config');
+    expect(ASK_FIRST.bud).toEqual(expect.arrayContaining(['photo', 'plc']));
+    expect(C.bud.f.find((x: any) => x.n === 'plc')).toMatchObject({ ref: 'plc', l: 'Related to place' });
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

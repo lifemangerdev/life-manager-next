@@ -1014,7 +1014,7 @@ export function Bags() {
 /** What a place takes from its institute: being your school or college, you've been there. */
 export const eduPlace = (e: any) => ({ title: e.name, ptype: 'Educational institute', fromEdu: e.id, ...(e.addr ? { loc: e.addr } : {}) });
 // places other things point to (a time entry, a task, a schedule, where you met someone) are kept when their institute goes
-const PLACE_USES: [string, string][] = [['tt', 'plc'], ['todo', 'plc'], ['sch', 'plc'], ['schi', 'plc'], ['con', 'metAt']];
+const PLACE_USES: [string, string][] = [['tt', 'plc'], ['todo', 'plc'], ['sch', 'plc'], ['schi', 'plc'], ['bud', 'plc'], ['con', 'metAt']];
 
 export function Education() {
   const { list, patch, add, del } = useStore();
