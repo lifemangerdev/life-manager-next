@@ -1507,13 +1507,20 @@ export const Stamps = ({ r }: { r: any }) => {
   ) : null;
 };
 
+// far quicker than localeCompare, which a long list feels on every draw
+export const textOrder = new Intl.Collator();
+const nameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+const baseOrder = new Intl.Collator(undefined, { sensitivity: 'base' });
+/** A list longer than PAGE_FROM draws PAGE_ROWS at a time. */
+export const PAGE_FROM = 500, PAGE_ROWS = 200;
+
 function sortRows(by: string, a: any, b: any, nameOf: (r: any) => any, amt: (r: any) => number) {
   const name = (r: any) => String(nameOf(r) ?? '');
   switch (by) {
     case 'amt-high': return amt(b) - amt(a);
     case 'amt-low': return amt(a) - amt(b);
-    case 'az': return name(a).localeCompare(name(b), undefined, { sensitivity: 'base', numeric: true });
-    case 'za': return name(b).localeCompare(name(a), undefined, { sensitivity: 'base', numeric: true });
+    case 'az': return nameOrder.compare(name(a), name(b));
+    case 'za': return nameOrder.compare(name(b), name(a));
     case 'created-new': return createdAt(b) - createdAt(a);
     case 'created-old': return createdAt(a) - createdAt(b);
     case 'edited-new': return editedAt(b) - editedAt(a);
@@ -2091,7 +2098,7 @@ export function Crud({
         return x ? (f.rl ? f.rl(x) : String(x.id)) : '';
       };
       const x = val(a), y = val(b);
-      return (!x ? 1 : 0) - (!y ? 1 : 0) || x.localeCompare(y, undefined, { sensitivity: 'base' }) || b.id - a.id;
+      return (!x ? 1 : 0) - (!y ? 1 : 0) || baseOrder.compare(x, y) || b.id - a.id;
     }
     if (sortBy !== 'default') return sortRows(sortBy, a, b, nameOf, (r) => (moneyF ? +r[moneyF.n] || 0 : 0)) || b.id - a.id;
     // your dragged order first (rows never dragged go after, in the usual order)
@@ -2099,7 +2106,7 @@ export function Crud({
     let x: any = a[c.sort || ''] ?? '', y: any = b[c.sort || ''] ?? '';
     if (c.sort === 'day') { x = weekDays().indexOf(x); y = weekDays().indexOf(y); }
     if (!c.sort) return b.id - a.id;
-    const cmp = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y));
+    const cmp = typeof x === 'number' && typeof y === 'number' ? x - y : textOrder.compare(String(x), String(y));
     return (c.asc ? cmp : -cmp) || b.id - a.id;
   };
   const sortedRows = applyFilters(c.f, base, flt, list, !!c.done).sort(cmpRows);
@@ -2124,6 +2131,9 @@ export function Crud({
     sortedRows.forEach((r: any) => { if (!seen.has(String(r.id))) walk(r, 0); });
     return out;
   })();
+  // filters, ticks and export still work on every row; only the drawing is in pages
+  const [drawn, setDrawn] = useState(PAGE_ROWS);
+  const paged = rows.length > PAGE_FROM ? rows.slice(0, drawn) : rows;
   const ind = (r: any) => depth.get(r.id) || 0;
   const subBtn = (r: any) => (parentField ? <button className="x" title={`Add a ${childLabel || 'sub-item'} under this`} onClick={() => { setErr(''); setAddDefs({ [parentField]: String(r.id) }); setAdding(true); }}>↳＋</button> : null);
   const hasFilters = base.length > 1 || (base.length > 0 && c.f.some((f) => f.filter));
@@ -2346,7 +2356,7 @@ export function Crud({
       ) : view === 'list' && rows.length ? (
         // one line per row: the name (struck through when done), then the other filled-in fields in small type
         <div className="card lines">
-          {withNow(rows.map((r: any) => {
+          {withNow(paged.map((r: any) => {
             const done = lineDone ? lineDone.get(r) : !!(c.done && r.done);
             return (
               <Fragment key={r.id}><div className={'line' + (done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')} style={ind(r) ? { paddingLeft: 16 + ind(r) * 30 } : undefined} {...dragProps(r)}
@@ -2375,7 +2385,7 @@ export function Crud({
         </div>
       ) : view === 'gallery' && rows.length ? (
         <div className={'cgrid' + (pick.some ? ' selmode' : '')} data-k={k}>
-          {rows.map((r: any) => (
+          {paged.map((r: any) => (
             <div
               key={r.id}
               className={'card ccard' + (r.done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')}
@@ -2414,7 +2424,7 @@ export function Crud({
               </tr>
             </thead>
             <tbody>
-              {withNow(rows.map((r: any) => (
+              {withNow(paged.map((r: any) => (
                 <Fragment key={r.id}><tr className={(r.done ? 'done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r)} style={edit?.id === r.id ? { background: 'var(--acs)' } : undefined} {...dragProps(r)}>
                   <td className="selcol">{handle}<input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
                   {doneTick?.missed ? <td><ThreeTick t={doneTick} r={r} name={nameOf(r)} /></td> : doneTick ? <td><input type="checkbox" className="done-ck" style={{ width: 'auto' }} aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} /></td> : null}
@@ -2461,6 +2471,9 @@ export function Crud({
         )}
       </div>
       )}
+      {view !== 'own' && paged.length < rows.length ? (
+        <p className="mu" style={{ textAlign: 'center' }}>Showing {paged.length.toLocaleString('en-IN')} of {rows.length.toLocaleString('en-IN')}. <button type="button" className="fclear" onClick={() => setDrawn((n) => n + PAGE_ROWS)}>Show more</button></p>
+      ) : null}
       {edit ? (
         <div className="modal-bg" onClick={requestClose}>
           <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="edit-title" onClick={(e) => e.stopPropagation()}>

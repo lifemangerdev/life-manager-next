@@ -5,7 +5,8 @@ import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, CopyBtn, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue, LinkText, linkName } from '../Crud';
+import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, PAGE_ROWS, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
 import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
@@ -340,9 +341,15 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
 
 /** 🌳 Words as a tree: main words, each with its sub-words (and theirs) indented under it; a word whose parent isn't listed sits at the top. */
 function WordTree({ rows, act, onOpen }: { rows: any[]; act: { edit: (r: any) => void; add: (d?: Record<string, string>) => void }; onOpen: (r: any) => void }) {
+  const [drawn, setDrawn] = useState(PAGE_ROWS);
   const ids = new Set(rows.map((r) => String(r.id)));
-  const kids = (id: any) => rows.filter((r) => String(r.parent ?? '') === String(id)).sort((a, b) => String(a.word).localeCompare(String(b.word)));
-  const tops = rows.filter((r) => !r.parent || !ids.has(String(r.parent))).sort((a, b) => String(a.word).localeCompare(String(b.word)));
+  const byName = (a: any, b: any) => textOrder.compare(String(a.word), String(b.word));
+  // grouped once, so a long list isn't searched again for every word
+  const under = new Map<string, any[]>();
+  rows.forEach((r) => { if (r.parent) { const p = String(r.parent), l = under.get(p); if (l) l.push(r); else under.set(p, [r]); } });
+  under.forEach((l) => l.sort(byName));
+  const kids = (id: any) => under.get(String(id)) || [];
+  const tops = rows.filter((r) => !r.parent || !ids.has(String(r.parent))).sort(byName);
   const node = (r: any, seen: Set<string>): ReactNode => {
     if (seen.has(String(r.id))) return null; // a loop (A under B under A) stops here
     const next = new Set(seen).add(String(r.id));
@@ -366,13 +373,53 @@ function WordTree({ rows, act, onOpen }: { rows: any[]; act: { edit: (r: any) =>
       </li>
     );
   };
-  return <div className="card wtree"><ul>{tops.map((r) => node(r, new Set()))}</ul></div>;
+  return (
+    <div className="card wtree">
+      <ul>{tops.slice(0, drawn).map((r) => node(r, new Set()))}</ul>
+      {drawn < tops.length ? <p className="mu" style={{ textAlign: 'center' }}>Showing {drawn.toLocaleString('en-IN')} of {tops.length.toLocaleString('en-IN')} main words. <button type="button" className="fclear" onClick={() => setDrawn((n) => n + PAGE_ROWS)}>Show more</button></p> : null}
+    </div>
+  );
+}
+
+/** 📥 Add many words at once from a text file or pasted lines, one word a line; the ones already in Words are skipped. */
+function WordImport({ onClose }: { onClose: () => void }) {
+  const { list, setKey } = useStore();
+  const [text, setText] = useState('');
+  const [done, setDone] = useState('');
+  const rows = list('word');
+  const found = parseWords(text, rows.map((r: any) => r.word));
+  const removable = rows.filter(untouchedImports).length;
+  const n = (x: number) => x.toLocaleString('en-IN');
+  const save = () => {
+    setKey('word', [...rows, ...wordRows(found.words, rows.map((r: any) => r.id))]);
+    setDone(`✓ Added ${n(found.words.length)} words, tagged “${IMPORT_TAG}”.`);
+    setText('');
+  };
+  const remove = () => {
+    if (!window.confirm(`Remove ${n(removable)} imported words? Any you've written a meaning or details for stay.`)) return;
+    setKey('word', rows.filter((r: any) => !untouchedImports(r)));
+    setDone(`✓ Removed ${n(removable)} imported words.`);
+  };
+  return (
+    <Popup title="📥 Import words" onClose={onClose}>
+      <p className="mu" style={{ marginTop: 0 }}>One word a line. Headings starting with #, single letters and words you already have are skipped.</p>
+      <label style={{ display: 'block', marginBottom: 10 }}>📄 Text file<input type="file" accept=".txt,.csv,text/plain" onChange={async (e) => { const f = e.target.files?.[0]; if (f) { setDone(''); setText(await f.text()); } }} /></label>
+      <label style={{ display: 'block' }}>Or paste them<textarea rows={6} value={text.length > 20000 ? '' : text} placeholder={text.length > 20000 ? 'File loaded' : undefined} onChange={(e) => { setDone(''); setText(e.target.value); }} /></label>
+      {text.trim() ? <p role="status"><b>{n(found.words.length)}</b> new word{found.words.length === 1 ? '' : 's'}{found.repeats ? `, ${n(found.repeats)} repeats skipped` : ''}.</p> : null}
+      {done ? <p role="status">{done}</p> : null}
+      <div className="modal-act">
+        {removable ? <button type="button" className="fclear" onClick={remove}>↩ Remove {n(removable)} imported</button> : null}
+        <button type="button" className="btn" disabled={!found.words.length} onClick={save}>Add {found.words.length ? n(found.words.length) : ''} words</button>
+      </div>
+    </Popup>
+  );
 }
 
 /** Words: the list (each word has a 📄 Details sheet), and a Template tab for the sheet new words start from. */
 export function Words() {
   const [tab, setTab] = useState<'w' | 'tpl'>('w');
   const [open, setOpen] = useState<any>(null);
+  const [importing, setImporting] = useState(false);
   const { list, patch } = useStore();
   // after saving: an empty Sanskrit / Hindi is filled in (and redone when the word changes, unless you typed it yourself)
   const fillTr = async (r: any, before?: any) => {
@@ -413,6 +460,7 @@ export function Words() {
       <div className="sub">
         <button className={tab === 'w' ? 'on' : ''} onClick={() => setTab('w')}>🔤 Words</button>
         <button className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button>
+        <button onClick={() => setImporting(true)}>📥 Import</button>
       </div>
       {tab === 'tpl' ? (
         <WordTemplates />
@@ -431,6 +479,7 @@ export function Words() {
           titleSuffix={(r) => (trOf(r).length ? <span className="mu" style={{ fontWeight: 400 }}> ({trOf(r).join(', ')})</span> : null)}
         />
       )}
+      {importing ? <WordImport onClose={() => setImporting(false)} /> : null}
       {open ? <WordSheet w={list('word').find((x: any) => x.id === open.id) || open} onClose={() => setOpen(null)} /> : null}
     </>
   );

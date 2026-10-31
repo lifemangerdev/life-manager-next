@@ -18,7 +18,7 @@ import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, 
 import { linkHtml } from '@/lib/links';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { AttImg, checkItems, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps, SearchPick } from '../Crud';
+import { AttImg, checkItems, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -1908,7 +1908,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
   };
   // 📖 each entry has its own word of the day: words other entries used aren't offered
   const usedWords = new Set(list('jr').filter((j: any) => j.id !== entry?.id && j.html).map((j: any) => typedWord(j.html)?.word.toLowerCase()).filter(Boolean));
-  const freeWords = list('word').filter((w: any) => w.word && !usedWords.has(String(w.word).trim().toLowerCase())).sort((a: any, b: any) => String(a.word).localeCompare(String(b.word)));
+  const freeWords = list('word').filter((w: any) => w.word && !usedWords.has(String(w.word).trim().toLowerCase())).sort((a: any, b: any) => textOrder.compare(String(a.word), String(b.word)));
   const pickWord = (id: string) => {
     const w = list('word').find((x: any) => String(x.id) === id);
     if (w && ed.current) ed.current.innerHTML = withSection(ed.current.innerHTML, WORD_H, '📖 Word of the day', wotdHtml(w));
