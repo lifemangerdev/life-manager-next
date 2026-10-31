@@ -8,7 +8,7 @@ import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
 import { COVERS_KEY, coverToAlbum } from '../PageCover';
 import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
-import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins } from '@/lib/util';
+import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins, sumOf } from '@/lib/util';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { AttImg, checkItems, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
@@ -1863,6 +1863,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
         <input name="photo__url" type="url" inputMode="url" defaultValue={entry?.photo?.url || ''} placeholder="…or paste a photo link · Ctrl+V a copied photo" style={{ fontSize: 12, padding: '5px 8px' }} />
         {entry?.photo ? <span className="ms" style={{ padding: 0, fontSize: 12 }}><label><input type="checkbox" name="photo__rm" /> Remove current photo</label></span> : null}
       </label>
+      <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /></div>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1', fontSize: 12, color: 'var(--mu)' }}>
         📓 Entry
         <div className="tb">
@@ -1880,6 +1881,26 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
         <button className="btn">{entry ? 'Save changes' : 'Save entry'}</button>
       </div>
     </form>
+  );
+}
+
+const MEAL_ORDER = ['Breakfast', 'Lunch', 'Dinner', 'Snack'];
+/** 🍽️ What the food logger has for a journal entry's date; it follows the log, so a meal added later shows too. */
+export function WhatIAte({ date }: { date: string }) {
+  const { list } = useStore();
+  const eaten = list('meal').filter((m: any) => m.date === date).sort((a: any, b: any) => MEAL_ORDER.indexOf(a.meal) - MEAL_ORDER.indexOf(b.meal));
+  if (!eaten.length && date !== today()) return null;
+  const kcal = sumOf(eaten, 'cal');
+  return (
+    <div className="jr-ate">
+      <h4>🍽️ What I ate today?</h4>
+      {eaten.length ? (
+        <ul>
+          {eaten.map((m: any) => <li key={m.id}><b>{m.meal}</b> {m.food}{+m.cal ? <span className="mu"> · {+m.cal} kcal</span> : null}</li>)}
+          {kcal ? <li className="mu">🔥 {kcal} kcal in all</li> : null}
+        </ul>
+      ) : <p className="mu">Nothing in your food logger yet (Diet › Food logger).</p>}
+    </div>
   );
 }
 
@@ -2011,6 +2032,7 @@ function JournalEntries() {
               </div>
               {r.photo ? <AttImg att={r.photo} alt={`Photo for ${fmtDate(r.date)}`} className="jph" /> : null}
               <div className="rt" dangerouslySetInnerHTML={{ __html: r.html ? cleanHtml(r.html) : plainToHtml(r.text) }} />
+              <WhatIAte date={r.date} />
               <Stamps r={r} />
             </div>
           ))
@@ -2030,6 +2052,7 @@ function JournalEntries() {
         >
           {view.photo ? <AttImg att={view.photo} alt={`Photo for ${fmtDate(view.date)}`} className="jph" /> : null}
           <div className="rt" dangerouslySetInnerHTML={{ __html: view.html ? cleanHtml(view.html) : plainToHtml(view.text) }} />
+          <WhatIAte date={view.date} />
         </FullView>
       ) : null}
       {editing ? (

@@ -85,6 +85,20 @@ describe('meal plan on the calendar', () => {
     expect(mealsOn('2026-11-02', undefined, '2026-10-31')).toEqual([]);
   });
 });
+describe('journal', () => {
+  it('shows what was eaten on that date, in meal order', async () => {
+    const { WhatIAte } = await import('@/components/pages/planner');
+    const before = store.list;
+    store.list = (k: string) => (k === 'meal' ? [{ id: 2, date: '2026-01-05', meal: 'Dinner', food: 'Roti', cal: 300 }, { id: 1, date: '2026-01-05', meal: 'Breakfast', food: 'Poha' }, { id: 3, date: '2026-01-06', meal: 'Lunch', food: 'Rice' }] : before(k));
+    const html = renderToString(h(WhatIAte, { date: '2026-01-05' }));
+    const none = renderToString(h(WhatIAte, { date: '2026-01-07' }));
+    store.list = before;
+    expect(html).toContain('What I ate today?');
+    expect(html.indexOf('Poha')).toBeLessThan(html.indexOf('Roti'));
+    expect(html).not.toContain('Rice');
+    expect(none).toBe('');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');
