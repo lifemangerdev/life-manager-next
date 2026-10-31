@@ -1,6 +1,7 @@
 'use client';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import { Base, saveSection, SectionDb } from './sync';
+import { withFinishDate } from './resources';
 import { setCurrency, setDateFormat, setWeekStart, today } from './util';
 import { setLang } from './i18n';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
@@ -283,14 +284,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, [flush]);
 
-  const add = useCallback((k: string, row: any) => commit((s) => ({ ...s, [k]: [...(s[k] || []), row] })), [commit]);
+  const add = useCallback((k: string, row: any) => commit((s) => ({ ...s, [k]: [...(s[k] || []), withFinishDate(k, undefined, row, today())] })), [commit]);
   const del = useCallback(
     (k: string, id: number) => commit((s) => ({ ...s, [k]: (s[k] || []).filter((r: any) => r.id !== id) })),
     [commit]
   );
   const patch = useCallback(
     (k: string, id: number, changes: any) =>
-      commit((s) => ({ ...s, [k]: (s[k] || []).map((r: any) => (r.id === id ? { ...r, ...changes } : r)) })),
+      commit((s) => ({ ...s, [k]: (s[k] || []).map((r: any) => (r.id === id ? withFinishDate(k, r, { ...r, ...changes }, today()) : r)) })),
     [commit]
   );
   const setKey = useCallback((k: string, v: any) => commit((s) => ({ ...s, [k]: v })), [commit]);

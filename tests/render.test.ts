@@ -435,6 +435,13 @@ describe('journal quotes', () => {
     expect(quoteKey('“ ” ~ ')).toBe('');
   });
 });
+describe('journal printing', () => {
+  it('is offered in every view', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('components/pages/planner.tsx', 'utf8');
+    expect(src.match(/printEntry\((r|view)\)/g)).toHaveLength(4);
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

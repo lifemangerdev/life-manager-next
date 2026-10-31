@@ -5,6 +5,7 @@ import { useScope } from '@/lib/scope';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
 import { foodsOf } from '@/lib/dishes';
 import { dayMoney } from '@/lib/daymoney';
+import { finishedOn } from '@/lib/resources';
 import { needOrWant } from './finance';
 import { pct, Rate, schCompletion } from '@/lib/schstats';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
@@ -1978,7 +1979,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
           {freeQuotes.map((q: any) => { const t = QUOTE_TEXT(q); return <option key={q.id} value={q.id}>{t.length > 70 ? `${t.slice(0, 69)}…` : t}</option>; })}
         </select>
       </label>
-      <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /><DayMoney date={entry?.date || journalDate} /></div>
+      <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /><DayMoney date={entry?.date || journalDate} /><DayLearning date={entry?.date || journalDate} /></div>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1', fontSize: 12, color: 'var(--mu)' }}>
         📓 Entry
         <div className="tb">
@@ -2015,6 +2016,19 @@ export function WhatIAte({ date }: { date: string }) {
           {kcal ? <li className="mu">🔥 {kcal} kcal in all</li> : null}
         </ul>
       ) : <p className="mu">Nothing in your food logger yet (Diet › Food logger).</p>}
+    </div>
+  );
+}
+
+/** 📚 What you finished that day: books, videos, courses, documentaries and movies, and music added. */
+export function DayLearning({ date }: { date: string }) {
+  const { list } = useStore();
+  const done = finishedOn(date, list);
+  if (!done.length) return null;
+  return (
+    <div className="jr-ate">
+      <h4>📚 Learning completed</h4>
+      <ul>{done.map((x) => <li key={x.k}><b>{x.label}</b> {x.names.join(', ')}</li>)}</ul>
     </div>
   );
 }
@@ -2082,6 +2096,20 @@ export function Journal() {
 
 function JournalEntries() {
   const { list, del } = useStore();
+  // 🖨️ one entry, with that day's food, money and learning as shown on it
+  const printEntry = async (r: any) => {
+    const { printRich } = await import('@/lib/print');
+    const esc2 = (v: any) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+    const eaten = list('meal').filter((m: any) => m.date === r.date);
+    const buds = list('bud');
+    const m = dayMoney(r.date, { inc: list('inc'), exp: list('exp'), debt: list('debt'), inv: list('inv'), bank: list('bank') }, (x) => needOrWant(x, buds));
+    const rows: [string, number][] = [['Money in', m.in], ['Earning', m.earning], ['Got', m.got], ['Debt taken', m.taken], ['Money out', m.out], ['Spent', m.spent], ['Needs', m.needs], ['Wants', m.wants], ['Donated', m.donated], ['Debt cleared', m.cleared], ['Debt gave', m.lent], ['Invested', m.invested]];
+    const learned = finishedOn(r.date, list);
+    const extra = (eaten.length ? `<h2>🍽️ What I ate</h2><ul>${eaten.map((x: any) => `<li>${x.time ? `${esc2(fmtTime(x.time))} ` : ''}<b>${esc2(x.meal)}</b> ${esc2(foodsOf(x).join(', '))}</li>`).join('')}</ul>` : '')
+      + (m.in || m.out ? `<h2>💰 Money</h2><table>${rows.filter(([, v]) => v).map(([l, v]) => `<tr><th style="width:170px">${l}</th><td>${esc2(money(v))}</td></tr>`).join('')}</table>` : '')
+      + (learned.length ? `<h2>📚 Learning completed</h2><ul>${learned.map((x) => `<li><b>${esc2(x.label)}</b> ${esc2(x.names.join(', '))}</li>`).join('')}</ul>` : '');
+    printRich(`📓 ${fmtDate(r.date)}`, new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' }), `${r.html ? cleanHtml(r.html) : plainToHtml(r.text)}${extra}`);
+  };
   const [editing, setEditing] = useState<any>(null);
   const [pendingDel, setPendingDel] = useState<any>(null);
   const [viewId, setViewId] = useState<number | null>(() => { const id = pendingJournalId; pendingJournalId = null; return id; });
@@ -2127,6 +2155,7 @@ function JournalEntries() {
                   <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}</td>
                   <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{r.edited ? fmtStamp(r.edited) : '—'}</td>
                   <td className="ract" style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
+                    <button className="x" title="Print" onClick={() => printEntry(r)}>🖨️</button>
                     <button className="x" title="Edit" onClick={() => setEditing(r)}>✏️</button>
                     <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
                   </td>
@@ -2146,6 +2175,7 @@ function JournalEntries() {
               <p className="mu" style={{ margin: 0, fontSize: 13 }}>{snippet(r, 180) || '—'}</p>
               <Stamps r={r} />
               <div className="cact">
+                <button className="x" title="Print" onClick={() => printEntry(r)}>🖨️</button>
                 <button className="x" title="Edit" onClick={() => setEditing(r)}>✏️</button>
                 <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
               </div>
@@ -2161,6 +2191,7 @@ function JournalEntries() {
                 <input type="checkbox" className="selck" aria-label={`Select ${fmtDate(r.date)}`} checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} style={{ marginRight: 8 }} />
                 <button type="button" className="lk" style={{ fontWeight: 700, marginRight: 'auto' }} title="Open full page" onClick={() => setViewId(r.id)}>{fmtDate(r.date)} <span className="mu" style={{ fontWeight: 400 }}>· {new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })}</span></button>
                 <span className="ract">
+                  <button className="x" title="Print" aria-label={`Print ${fmtDate(r.date)}`} onClick={() => printEntry(r)}>🖨️</button>
                   <button className="x" title="Full page view" onClick={() => setViewId(r.id)}>⛶</button>
                   <button className="x" title="Edit" onClick={() => setEditing(r)}>✏️</button>
                   <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
@@ -2170,6 +2201,7 @@ function JournalEntries() {
               <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(r.html ? cleanHtml(r.html) : plainToHtml(r.text)) }} />
               <WhatIAte date={r.date} />
               <DayMoney date={r.date} />
+              <DayLearning date={r.date} />
               <Stamps r={r} />
             </div>
           ))
@@ -2187,10 +2219,12 @@ function JournalEntries() {
           onPrev={vi < rows.length - 1 ? () => setViewId(rows[vi + 1].id) : undefined}
           onNext={vi > 0 ? () => setViewId(rows[vi - 1].id) : undefined}
         >
+          <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
           {view.photo ? <AttImg att={view.photo} alt={`Photo for ${fmtDate(view.date)}`} className="jph" /> : null}
           <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(view.html ? cleanHtml(view.html) : plainToHtml(view.text)) }} />
           <WhatIAte date={view.date} />
           <DayMoney date={view.date} />
+          <DayLearning date={view.date} />
         </FullView>
       ) : null}
       {editing ? (
