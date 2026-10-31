@@ -415,6 +415,26 @@ describe('Goals by tenure', () => {
     for (const x of ['By week', 'By month', 'By quarter', 'By year', 'By 5 years']) expect(html).toContain(x);
   });
 });
+describe('Grateful view', () => {
+  it('lists who you are grateful to, and offers the rest', async () => {
+    const { GratefulContacts } = await import('@/components/pages/people');
+    const before = store.list;
+    store.list = (k: string) => (k === 'con' ? [{ id: 1, name: 'Asha', grateful: 'Her help' }, { id: 2, name: 'Ravi' }, { id: 3, name: 'Old', grateful: 'x', arch: true }] : []);
+    const html = renderToString(h(GratefulContacts));
+    store.list = before;
+    expect(html).toContain('Grateful (1)');
+    expect(html).toContain('Her help');
+    expect(html).toContain('<option value="2">Ravi</option>');
+    expect(html).not.toContain('Old');
+  });
+});
+describe('journal quotes', () => {
+  it('are told apart by their words alone', async () => {
+    const { quoteKey } = await import('@/components/pages/planner');
+    expect(quoteKey('“Be  kind.” ~ Someone')).toBe(quoteKey('Be kind.'));
+    expect(quoteKey('“ ” ~ ')).toBe('');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

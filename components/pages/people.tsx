@@ -277,6 +277,35 @@ const photoToGallery = (c: any) => photoToAlbum(c.photo, 'Contacts', c.name, [c.
 const ACTION_LABEL: Record<ImportAction, string> = { merge: '🔀 Merge (fill in what’s missing)', replace: '♻️ Replace with imported', both: '➕ Keep both', skip: '⏭️ Skip' };
 const FIELD_LABEL: Record<string, string> = { name: 'name', nick: 'nickname', phone: 'phone', cc: 'country code', email: 'email', bday: 'birthday', anniv: 'anniversary', gender: 'gender', desig: 'job title', li: 'LinkedIn', ig: 'Instagram', x: 'X', notes: 'notes' };
 
+/** 🙏 The people you're grateful to, and what for. */
+export function GratefulContacts() {
+  const { list, patch } = useStore();
+  const said = (c: any) => !!String(c.grateful || '').trim();
+  const rows = list('con').filter((c: any) => !c.arch && said(c)).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+  const [adding, setAdding] = useState<any>(null);
+  const others = list('con').filter((c: any) => !c.arch && !said(c) && c.id !== adding?.id).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+  const save = (c: any, v: string) => { if (String(c.grateful || '') !== v.trim()) patch('con', c.id, { grateful: v.trim(), edited: new Date().toISOString() }); };
+  const row = (c: any) => (
+    <div key={c.id} className="grate">
+      {c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <Avatar r={c} className="logo-ic" />}
+      <label><b>{c.name}</b>
+        <textarea rows={2} autoFocus={adding?.id === c.id} defaultValue={c.grateful || ''} placeholder="What you’re grateful to them for" onBlur={(e) => { save(c, e.target.value); if (adding?.id === c.id) setAdding(null); }} />
+      </label>
+    </div>
+  );
+  return (
+    <Card title={`🙏 Grateful (${rows.length})`}>
+      <select value="" aria-label="Add someone you’re grateful to" style={{ marginBottom: 12 }} onChange={(e) => setAdding(list('con').find((c: any) => String(c.id) === e.target.value) || null)}>
+        <option value="">＋ Add someone you’re grateful to…</option>
+        {others.map((c: any) => <option key={c.id} value={c.id}>{c.name}</option>)}
+      </select>
+      {adding ? row(adding) : null}
+      {rows.map(row)}
+      {!rows.length && !adding ? <Empty>Nobody yet: pick someone above and say why.</Empty> : null}
+    </Card>
+  );
+}
+
 function ContactsIO() {
   const { list, setKey } = useStore();
   const file = useRef<HTMLInputElement>(null);
@@ -1034,7 +1063,7 @@ export function Contacts() {
       main={<ListOrAnalytics list={conList()} analytics={conAnalytics('')} />}
       // always: 🗂️ All, then 👤 Personal, then each business
       before={workTabs.length ? [['🗂️ All', <ListOrAnalytics key="all" list={conList('*')} analytics={conAnalytics('*')} />]] : undefined}
-      more={workTabs.map((b) => [`🏢 ${b.name}`, (
+      more={[...workTabs.map((b) => [`🏢 ${b.name}`, (
         <Tabbed key={b.id}
           label="🗂️ All"
           main={<ListOrAnalytics list={conList(b.id)} analytics={conAnalytics(b.id)} />}
@@ -1045,7 +1074,7 @@ export function Contacts() {
             ['🏪 Vendors', <ListOrAnalytics key="vendors" list={conList(b.id, 'Vendor')} analytics={conAnalytics(b.id, 'Vendor')} />],
           ] as [string, ReactNode][])}
         />
-      )] as [string, ReactNode])}
+      )] as [string, ReactNode]), ['🙏 Grateful', <GratefulContacts key="grateful" />]]}
     />
   );
 }

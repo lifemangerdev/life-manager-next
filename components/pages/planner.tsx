@@ -1856,16 +1856,28 @@ function typedWord(html: string) {
   return { word, meaning: meaning === 'meaning' ? '' : meaning, ex };
 }
 
-/** The entry with its Word of the day section's text replaced, adding the section if it has none. */
-function withWord(html: string, word: string) {
+/** The entry with one section's text replaced, adding the section if it has none. */
+function withSection(html: string, heading: RegExp, title: string, body: string) {
   const box = document.createElement('div');
   box.innerHTML = html;
-  const h = [...box.querySelectorAll('h3, h2')].find((x) => /word of the day/i.test(x.textContent || ''));
-  if (!h) { box.insertAdjacentHTML('afterbegin', `<h3>📖 Word of the day</h3>${word}`); return box.innerHTML; }
+  const h = [...box.querySelectorAll('h3, h2')].find((x) => heading.test(x.textContent || ''));
+  if (!h) { box.insertAdjacentHTML('afterbegin', `<h3>${title}</h3>${body}`); return box.innerHTML; }
   while (h.nextElementSibling && !/^H[1-6]$/.test(h.nextElementSibling.tagName)) h.nextElementSibling.remove();
-  h.insertAdjacentHTML('afterend', word);
+  h.insertAdjacentHTML('afterend', body);
   return box.innerHTML;
 }
+const WORD_H = /word of the day/i, QUOTE_H = /quote of the day/i;
+/** A quote's words, for telling them apart: without quotation marks, the author or spacing. */
+export const quoteKey = (text: any) => String(text ?? '').split(/\s+~\s*/)[0].replace(/[“”"']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
+/** The quote written in an entry, as its key; '' when the template's blank is untouched. */
+function typedQuote(html: string) {
+  const box = document.createElement('div');
+  box.innerHTML = html;
+  const h = [...box.querySelectorAll('h3, h2')].find((x) => QUOTE_H.test(x.textContent || ''));
+  return h?.nextElementSibling?.tagName === 'BLOCKQUOTE' ? quoteKey(h.nextElementSibling.textContent) : '';
+}
+const QUOTE_TEXT = (q: any) => String(q.quote ?? '');
+const quoteHtml = (q: any) => { const by = q.author; return `<blockquote>“${esc(QUOTE_TEXT(q))}”${by ? ` ~ ${esc(by)}` : ''}</blockquote>`; };
 
 function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
   const { add, patch, list } = useStore();
@@ -1890,13 +1902,22 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
   const freeWords = list('word').filter((w: any) => w.word && !usedWords.has(String(w.word).trim().toLowerCase())).sort((a: any, b: any) => String(a.word).localeCompare(String(b.word)));
   const pickWord = (id: string) => {
     const w = list('word').find((x: any) => String(x.id) === id);
-    if (w && ed.current) ed.current.innerHTML = withWord(ed.current.innerHTML, wotdHtml(w));
+    if (w && ed.current) ed.current.innerHTML = withSection(ed.current.innerHTML, WORD_H, '📖 Word of the day', wotdHtml(w));
+  };
+  // 💬 quotes likewise
+  const usedQuotes = new Set(list('jr').filter((j: any) => j.id !== entry?.id && j.html).map((j: any) => typedQuote(j.html)).filter(Boolean));
+  const freeQuotes = list('qt').filter((q: any) => QUOTE_TEXT(q).trim() && !usedQuotes.has(quoteKey(QUOTE_TEXT(q))));
+  const pickQuote = (id: string) => {
+    const q = list('qt').find((x: any) => String(x.id) === id);
+    if (q && ed.current) ed.current.innerHTML = withSection(ed.current.innerHTML, QUOTE_H, '💬 Quote of the day', quoteHtml(q));
   };
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!ed.current) return;
     const fd = new FormData(e.currentTarget);
     const html = cleanHtml(ed.current.innerHTML);
+    const quoted = typedQuote(html);
+    if (quoted && usedQuotes.has(quoted) && quoted !== (entry?.html ? typedQuote(entry.html) : '')) return setErr('That quote is already the quote of the day in another entry. Pick a different one.');
     const chosen = typedWord(html)?.word;
     if (chosen && usedWords.has(chosen.toLowerCase()) && chosen !== (entry?.html ? typedWord(entry.html)?.word : undefined)) return setErr(`“${chosen}” is already the word of the day in another entry. Pick a different one.`);
     const id = entry ? entry.id : Date.now();
@@ -1948,6 +1969,13 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
         <select value="" onChange={(e) => pickWord(e.target.value)}>
           <option value="">{freeWords.length ? 'Pick a word…' : 'No unused words: add some in Words'}</option>
           {freeWords.map((w: any) => <option key={w.id} value={w.id}>{w.word}</option>)}
+        </select>
+      </label>
+      <label>
+        💬 Quote of the day
+        <select value="" onChange={(e) => pickQuote(e.target.value)}>
+          <option value="">{freeQuotes.length ? 'Pick a quote…' : 'No unused quotes: add some in Quotes'}</option>
+          {freeQuotes.map((q: any) => { const t = QUOTE_TEXT(q); return <option key={q.id} value={q.id}>{t.length > 70 ? `${t.slice(0, 69)}…` : t}</option>; })}
         </select>
       </label>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /><DayMoney date={entry?.date || journalDate} /></div>
