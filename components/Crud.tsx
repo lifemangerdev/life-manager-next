@@ -1,6 +1,7 @@
 'use client';
 import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
 import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, workDefaults } from '@/lib/config';
+import { splitLinks } from '@/lib/links';
 import { useScope } from '@/lib/scope';
 import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays } from '@/lib/util';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -1264,6 +1265,10 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
   );
 }
 
+/** Text with any web addresses in it clickable. */
+export function LinkText({ text }: { text: any }) {
+  return <>{splitLinks(String(text ?? '')).map((p, i) => (p.href ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="lk" onClick={(e) => e.stopPropagation()}>{p.text}</a> : <Fragment key={i}>{p.text}</Fragment>))}</>;
+}
 /** The same items with nothing ticked. */
 export const untick = (v: any): CheckItem[] => checkItems(v).map(({ d, ...x }) => x);
 /** A checklist shown in a list; with `onSet` its boxes can be ticked right there. */
@@ -1277,7 +1282,7 @@ export function ChecklistView({ v, onSet, reset }: { v: any; onSet?: (items: Che
     <ul className="chk-view" title={`${done} of ${items.length} done${mins ? ` · ${fmtMinsShort(mins)} in all` : ''}`}>
       {items.map((x, i) => (
         <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '')}>
-          <label><input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />{x.p ? <AttImg att={x.p} alt="" className="logo" /> : null}<span>{x.t}</span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
+          <label><input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />{x.p ? <AttImg att={x.p} alt="" className="logo" /> : null}<span><LinkText text={x.t} /></span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
           {/* right on the list: add / remove an item's photo and pick who it's delegated to, without opening the form */}
           {onSet ? (
             <span className="chk-tools">
@@ -1327,7 +1332,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   }
   if (f.maps && v) return <span>{v} <a href={gmapsLink(String(v))} target="_blank" rel="noopener noreferrer" title="Open in Google Maps" style={{ whiteSpace: 'nowrap' }}>🗺️ Map</a></span>;
   if (f.link && v) return <LinkOut url={f.link.tpl.replace('{v}', encodeURIComponent(v))}>@{v}</LinkOut>;
-  if (f.para && v) return <span style={{ whiteSpace: 'pre-line' }}>{String(v)}</span>;
+  if (f.para && v) return <span style={{ whiteSpace: 'pre-line' }}><LinkText text={v} /></span>;
   if (f.t === 'tags') return <>{[].concat(v || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}</>;
   if (f.t === 'chips' && f.logoFrom) {
     // each name with its logo (e.g. a budget's merchants from Vendors), when there is one
@@ -1373,7 +1378,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.mask) return v ? <span className="mask-cp"><MaskCell value={String(v ?? '')} hidden={f.mask === 2 ? '••••••••' : maskLast4(v)} />{f.t === 'password' ? <CopyBtn text={String(v)} label={`Copy ${f.l.toLowerCase()}`} /> : null}</span> : <MaskCell value="" hidden="" />;
   // any link (website fields, links typed into text fields) opens in a new tab and can be copied
   if ((f.t === 'url' || typeof v === 'string') && v && isUrl(String(v))) return <LinkOut url={String(v).trim()} />;
-  return <>{safeText(v)}</>;
+  return <LinkText text={safeText(v)} />;
 }
 
 // lists whose rows get a picture found by name when saved without one (not people or documents)
@@ -1967,7 +1972,7 @@ export function Crud({
         {extrasAfter(undefined).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
       </dl>
       {c.f.some((f) => f.mini) ? <div className="minis">{c.f.filter((f) => f.mini).map((f) => <Cell key={f.n} f={f} r={r} onSet={(v) => flip(r, f, v)} />)}</div> : null}
-      {r.notes ? <p style={{ margin: 0, fontSize: 13, whiteSpace: 'pre-line' }}>{r.notes}</p> : null}
+      {r.notes ? <p style={{ margin: 0, fontSize: 13, whiteSpace: 'pre-line' }}><LinkText text={r.notes} /></p> : null}
     </>
   );
   const [flt, setFlt] = useState<Record<string, string>>({});
@@ -2267,7 +2272,7 @@ export function Crud({
                     .map((f) => (
                       <span key={f.n} className={'line-m' + (f.para ? ' line-para' : '')} title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></>}</span>
                     ))}</>}
-                  {r.notes ? <span className="line-n" style={{ whiteSpace: 'pre-line' }}>{r.notes}</span> : null}
+                  {r.notes ? <span className="line-n" style={{ whiteSpace: 'pre-line' }}><LinkText text={r.notes} /></span> : null}
                 </div>
                 <span className="ract">
                   {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}

@@ -46,7 +46,14 @@ describe('the daily calorie goal', () => {
     const old = upgrade({ goal: 1800 });
     expect(old.calGoal).toBe(1800);
     expect(old.goal).toBeUndefined();
-    const rows = [{ id: 1, title: 'Run a marathon' }];
+    const rows = [{ id: 1, title: 'Run a marathon', share: 'Personal' }];
     expect(upgrade({ goal: rows }).goal).toEqual(rows);
+  });
+});
+
+describe('goals saved before they asked', () => {
+  it('count as work when for a business or job, else personal', () => {
+    const out = upgrade({ goal: [{ id: 1 }, { id: 2, biz: ['wk:3'] }, { id: 3, share: 'Both' }] });
+    expect(out.goal.map((g: any) => g.share)).toEqual(['Personal', 'Work', 'Both']);
   });
 });

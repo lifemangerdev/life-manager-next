@@ -154,10 +154,11 @@ describe('goals', () => {
   it('are one list: no type to choose, nothing kept back for one kind', async () => {
     const { C, NAV } = await import('@/lib/config');
     expect(C.goal.f.some((x: any) => x.n === 'kind')).toBe(false);
-    expect(C.goal.f.filter((x: any) => x.showWhen)).toEqual([]);
+    expect(C.goal.f.filter((x: any) => x.showWhen).map((x: any) => x.n)).toEqual(['biz']);
     const by = (n: string): any => C.goal.f.find((x: any) => x.n === n);
     expect(by('prog').addHide && by('measure').addHide).toBe(true);
     expect(by('biz').many).toBe(true);
+    expect(by('share').o).toEqual(['Personal', 'Work', 'Both']);
     expect(by('biz').refExtra((k: string) => (k === 'wk' ? [{ id: 3, company: 'Acme' }] : []))[0][0]).toBe('wk:3');
     const { rowScope } = await import('@/lib/config');
     expect(rowScope(C.goal, { biz: ['wk:3'] })).toBe('work');

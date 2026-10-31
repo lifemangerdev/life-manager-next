@@ -4,7 +4,7 @@ import { NavCtx } from './home';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
-import { AttImg, Crud } from '../Crud';
+import { AttImg, Crud, LinkText } from '../Crud';
 import { MUSCLES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
 import { fmtDur, minsOf } from './timer';
@@ -228,7 +228,7 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
             <span className="wplan-ext">
               <b>{r.ex}</b>
               {exDetail(r) ? <span className="mu"> — {exDetail(r)}</span> : null}
-              {r.notes ? <div className="mu" style={{ fontSize: 12, whiteSpace: 'pre-line' }}>{r.notes}</div> : null}
+              {r.notes ? <div className="mu" style={{ fontSize: 12, whiteSpace: 'pre-line' }}><LinkText text={r.notes} /></div> : null}
             </span>
             <span className="wplan-acts">
               <button type="button" className="x" disabled={i === 0} title="Move up" aria-label={`Move ${r.ex} up`} onClick={() => move(ex, i, -1)}>↑</button>

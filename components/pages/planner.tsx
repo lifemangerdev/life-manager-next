@@ -9,6 +9,7 @@ import { COVERS_KEY, coverToAlbum } from '../PageCover';
 import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins, sumOf } from '@/lib/util';
+import { linkHtml } from '@/lib/links';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { AttImg, checkItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
@@ -2049,7 +2050,7 @@ function JournalEntries() {
                 </span>
               </div>
               {r.photo ? <AttImg att={r.photo} alt={`Photo for ${fmtDate(r.date)}`} className="jph" /> : null}
-              <div className="rt" dangerouslySetInnerHTML={{ __html: r.html ? cleanHtml(r.html) : plainToHtml(r.text) }} />
+              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(r.html ? cleanHtml(r.html) : plainToHtml(r.text)) }} />
               <WhatIAte date={r.date} />
               <Stamps r={r} />
             </div>
@@ -2069,7 +2070,7 @@ function JournalEntries() {
           onNext={vi > 0 ? () => setViewId(rows[vi - 1].id) : undefined}
         >
           {view.photo ? <AttImg att={view.photo} alt={`Photo for ${fmtDate(view.date)}`} className="jph" /> : null}
-          <div className="rt" dangerouslySetInnerHTML={{ __html: view.html ? cleanHtml(view.html) : plainToHtml(view.text) }} />
+          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(view.html ? cleanHtml(view.html) : plainToHtml(view.text)) }} />
           <WhatIAte date={view.date} />
         </FullView>
       ) : null}

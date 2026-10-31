@@ -5,7 +5,7 @@ import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, fmtDateTime, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue } from '../Crud';
+import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue, LinkText } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
 import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
@@ -314,7 +314,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
           <div key={f.n} className={f.para || f.n === 'notes' ? 'wide' : undefined}>
             <dt>{f.ic} {f.l}</dt>
             <dd style={f.para || f.n === 'notes' ? { whiteSpace: 'pre-line' } : undefined}>
-              {f.t === 'links' ? linkedItems(f, w[f.n], list).map((x) => `${x.label.split(' ')[0]} ${x.name}`).join(', ') : [].concat(w[f.n]).join(', ')}
+              {f.t === 'links' ? linkedItems(f, w[f.n], list).map((x) => `${x.label.split(' ')[0]} ${x.name}`).join(', ') : <LinkText text={[].concat(w[f.n]).join(', ')} />}
               {f.n === 'word' && (w.sa || w.hi) ? <span className="mu"> ({[w.sa, w.hi].filter(Boolean).join(', ')})</span> : null}
             </dd>
           </div>

@@ -1,5 +1,6 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
+import { Base, saveSection, SectionDb } from './sync';
 import { setCurrency, setDateFormat, setWeekStart, today } from './util';
 import { setLang } from './i18n';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
@@ -13,6 +14,7 @@ import { Preloader } from '@/components/Preloader';
 const LOCAL_KEY = 'lifemgr';
 const MOVED_KEY = 'lifemgr-moved-to-supabase';
 const SAVE_DELAY = 800;
+const PULL_EVERY = 10000; // how often an open app checks for changes from other devices
 
 const blank = () => ({ [FIN_CATS_KEY]: seedFinCats(), [PROD_CATS_KEY]: seedProdCats() });
 
@@ -82,43 +84,112 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // undefined until Supabase has said who is signed in (null = nobody), so the first answer is never skipped
   const userRef = useRef<string | null | undefined>(undefined);
 
-  /** Sends every changed section to Supabase; on failure they stay queued and are retried. True when all saved. */
-  const flush = useCallback(async () => {
-    clearTimeout(timer.current);
-    const keys = [...dirty.current];
-    if (!keys.length || !uid) return true;
-    dirty.current.clear();
-    const s = latest.current || {};
-    const now = new Date().toISOString();
-    // with encryption on, nothing readable leaves this device: values that can't be sealed yet (locked) wait for the unlock
-    const key = vaultKey, held = s.vault && !key ? keys.filter((k) => hasPlain(k, s[k])) : [];
-    held.forEach((k) => dirty.current.add(k));
-    const sending = keys.filter((k) => !held.includes(k));
-    const gone = sending.filter((k) => s[k] === undefined);
-    try {
-      const up = await Promise.all(sending.filter((k) => s[k] !== undefined).map(async (k) => ({ user_id: uid, key: k, value: s.vault && key ? await sealRows(key, k, s[k]) : s[k], updated_at: now })));
-      if (up.length) { const { error } = await supabase.from('user_data').upsert(up); if (error) throw error; }
-      if (gone.length) { const { error } = await supabase.from('user_data').delete().eq('user_id', uid).in('key', gone); if (error) throw error; }
-      if (!dirty.current.size) setSaveError('');
-      return true;
-    } catch (err) {
-      console.error('Could not save to Supabase.', err);
-      sending.forEach((k) => dirty.current.add(k));
-      setSaveError('Changes not saved yet: retrying…');
-      timer.current = setTimeout(flush, 5000);
-      return false;
-    }
+  // what each section was when last read or saved here, so a save can tell if it's changed elsewhere
+  const bases = useRef(new Map<string, Base>());
+  const flushing = useRef<Promise<boolean> | null>(null);
+  const sectionDb: SectionDb = useMemo(() => ({
+    update: async (key, value, at) => {
+      const now = new Date().toISOString();
+      const { data, error } = await supabase.from('user_data').update({ value, updated_at: now }).eq('user_id', uid).eq('key', key).eq('updated_at', at).select('updated_at');
+      if (error) throw error;
+      return data?.[0]?.updated_at ?? null;
+    },
+    insert: async (key, value) => {
+      const now = new Date().toISOString();
+      const { data, error } = await supabase.from('user_data').upsert({ user_id: uid, key, value, updated_at: now }, { onConflict: 'user_id,key', ignoreDuplicates: true }).select('updated_at');
+      if (error) throw error;
+      return data?.[0]?.updated_at ?? null;
+    },
+    fetch: async (key) => {
+      const { data, error } = await supabase.from('user_data').select('value, updated_at').eq('user_id', uid).eq('key', key).maybeSingle();
+      if (error) throw error;
+      return data ? { value: data.value, at: data.updated_at } : null;
+    },
+  }), []);
+  const showSection = useCallback((k: string, value: any) => {
+    latest.current = { ...latest.current, [k]: value };
+    setS((prev: any) => (prev ? { ...prev, [k]: value } : prev));
   }, []);
+
+  /** Sends every changed section to Supabase; on failure they stay queued and are retried. True when all saved. */
+  const flush = useCallback(async (): Promise<boolean> => {
+    clearTimeout(timer.current);
+    // one save at a time: anything changed meanwhile goes straight after
+    if (flushing.current) { await flushing.current; return dirty.current.size ? flush() : true; }
+    const run = (async () => {
+      const keys = [...dirty.current];
+      if (!keys.length || !uid) return true;
+      dirty.current.clear();
+      const s = latest.current || {};
+      // with encryption on, nothing readable leaves this device: values that can't be sealed yet (locked) wait for the unlock
+      const key = vaultKey, held = s.vault && !key ? keys.filter((k) => hasPlain(k, s[k])) : [];
+      held.forEach((k) => dirty.current.add(k));
+      const sending = keys.filter((k) => !held.includes(k));
+      const gone = sending.filter((k) => s[k] === undefined);
+      const failed = new Set<string>();
+      const saveOne = async (k: string) => {
+        try {
+          const next = await saveSection(sectionDb, k, bases.current.get(k), {
+            current: () => latest.current?.[k],
+            apply: (merged) => showSection(k, merged),
+            seal: async (v) => (latest.current?.vault && vaultKey ? sealRows(vaultKey, k, v) : v),
+            open: async (v) => (vaultKey ? openRows(vaultKey, k, v) : v),
+          });
+          bases.current.set(k, next);
+        } catch (err) {
+          console.error('Could not save to Supabase.', k, err);
+          failed.add(k);
+        }
+      };
+      // the encryption details go first: sealed values must never reach the server without them
+      if (sending.includes('vault') && s.vault !== undefined) await saveOne('vault');
+      await Promise.all(sending.filter((k) => k !== 'vault' && s[k] !== undefined).map(saveOne));
+      if (gone.length) {
+        const { error } = await supabase.from('user_data').delete().eq('user_id', uid).in('key', gone);
+        if (error) gone.forEach((k) => failed.add(k)); else gone.forEach((k) => bases.current.delete(k));
+      }
+      if (failed.size) {
+        failed.forEach((k) => dirty.current.add(k));
+        setSaveError('Changes not saved yet: retrying…');
+        timer.current = setTimeout(flush, 5000);
+        return false;
+      }
+      if (!dirty.current.size || held.length === dirty.current.size) setSaveError('');
+      return true;
+    })();
+    flushing.current = run;
+    try { return await run; } finally { flushing.current = null; }
+  }, [sectionDb, showSection]);
+
+  /** Picks up what's been saved elsewhere, so this tab doesn't keep working from an old copy. */
+  const pull = useCallback(async () => {
+    if (!uid || !latest.current || flushing.current) return;
+    try {
+      const { data, error } = await supabase.from('user_data').select('key, updated_at');
+      if (error || !data) return;
+      const changed = data.filter((r) => bases.current.get(r.key)?.at !== r.updated_at && !dirty.current.has(r.key)).map((r) => r.key);
+      if (!changed.length) return;
+      const { data: rows } = await supabase.from('user_data').select('key, value, updated_at').in('key', changed);
+      for (const r of rows || []) {
+        if (dirty.current.has(r.key)) continue;
+        const value = vaultKey ? await openRows(vaultKey, r.key, r.value) : r.value;
+        if (dirty.current.has(r.key) || flushing.current) continue; // changed here while reading: the save merges them
+        bases.current.set(r.key, { value, at: r.updated_at });
+        showSection(r.key, value);
+      }
+    } catch { /* offline: next time */ }
+  }, [showSection]);
 
   const load = useCallback(async (id: string) => {
     try {
       setLoadError('');
       setS(null);
-      const { data, error } = await supabase.from('user_data').select('key, value');
+      const { data, error } = await supabase.from('user_data').select('key, value, updated_at');
       if (error) { console.error('Could not load from Supabase.', error); setLoadError('Could not load your data. Check your internet connection.'); return; }
       if (userRef.current !== id) return; // signed out (or in as someone else) meanwhile
       let raw: any = Object.fromEntries(data.map((r) => [r.key, r.value]));
       const saved = Object.fromEntries(data.map((r) => [r.key, JSON.stringify(r.value)]));
+      bases.current = new Map(data.map((r) => [r.key, { value: r.value, at: r.updated_at }]));
       const moving = !data.length && (await localData());
       if (moving) {
         try { await moveLocalFiles(); } catch (err) { console.error('Could not copy photos to Supabase.', err); setLoadError('Could not copy this browser’s photos to your account. Try again.'); return; }
@@ -154,6 +225,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       uid = id || '';
       loginPhone = emailPhone(session?.user.email);
       dirty.current.clear();
+      bases.current = new Map();
       vaultKey = null;
       setVaultOpen(false);
       setSaveError('');
@@ -171,11 +243,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // save straight away when the tab is hidden or closed
   useEffect(() => {
-    const now = () => { if (document.visibilityState === 'hidden') flush(); };
+    const now = () => { if (document.visibilityState === 'hidden') flush(); else pull(); };
+    const save = () => { flush(); };
     document.addEventListener('visibilitychange', now);
-    window.addEventListener('pagehide', flush);
-    return () => { document.removeEventListener('visibilitychange', now); window.removeEventListener('pagehide', flush); };
-  }, [flush]);
+    window.addEventListener('focus', pull);
+    window.addEventListener('pagehide', save);
+    // and pick up changes from elsewhere while it's open
+    const i = setInterval(() => { if (document.visibilityState === 'visible') pull(); }, PULL_EVERY);
+    // straight away when another device saves; the check above is there if this connection drops
+    let soon: any;
+    const live = supabase.channel('user_data').on('postgres_changes', { event: '*', schema: 'public', table: 'user_data' }, () => { clearTimeout(soon); soon = setTimeout(pull, 300); }).subscribe();
+    return () => { document.removeEventListener('visibilitychange', now); window.removeEventListener('focus', pull); window.removeEventListener('pagehide', save); clearInterval(i); clearTimeout(soon); supabase.removeChannel(live); };
+  }, [flush, pull]);
 
   const login = useCallback(async (phone: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email: phoneEmail(phone), password });
@@ -224,6 +303,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setS((prev: any) => {
       const next = { ...prev };
       Object.keys(SEALED).forEach((k) => { if (prev[k] === before[k]) next[k] = opened[k]; });
+      Object.keys(SEALED).forEach((k) => { const b = bases.current.get(k); if (b && prev[k] === before[k]) bases.current.set(k, { ...b, value: opened[k] }); });
       latest.current = next;
       return next;
     });

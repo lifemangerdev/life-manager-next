@@ -1,5 +1,6 @@
 'use client';
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import { linkHtml } from '@/lib/links';
 import { attDB, useStore } from '@/lib/store';
 import { VoiceClip, VoicePlayer, VoiceRecorder } from '../VoiceNotes';
 import { AddPopup, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
@@ -231,7 +232,7 @@ function NoteList({ which }: { which: Which }) {
                 <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setPendingDel(n); }}>✕</button>
               </div>
               <h4 style={{ paddingRight: 110 }}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</h4>
-              <div className="rt note-body" dangerouslySetInnerHTML={{ __html: cleanHtml(n.html || '') }} />
+              <div className="rt note-body" dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(n.html || '')) }} />
               {(n.voice || []).length ? <div className="voice-list">{n.voice.map((c: VoiceClip) => <VoicePlayer key={c.id} clip={c} />)}</div> : null}
               <div>
                 {bizName(n) ? <span className="tag">🏢 {bizName(n)}</span> : n.share === 'Work' ? <span className="tag">💼 Work</span> : null}
@@ -261,7 +262,7 @@ function NoteList({ which }: { which: Which }) {
           onNext={vi < rows.length - 1 ? () => setViewId(rows[vi + 1].id) : undefined}
         >
           {(view.voice || []).length ? <div className="voice-list" style={{ marginBottom: 12 }}>{view.voice.map((c: VoiceClip) => <VoicePlayer key={c.id} clip={c} />)}</div> : null}
-          <div className="rt" dangerouslySetInnerHTML={{ __html: cleanHtml(view.html || '') || ((view.voice || []).length ? '' : '<p class="mu">This note is empty.</p>') }} />
+          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(view.html || '') || ((view.voice || []).length ? '' : '<p class="mu">This note is empty.</p>')) }} />
         </FullView>
       ) : null}
       {editing ? (
