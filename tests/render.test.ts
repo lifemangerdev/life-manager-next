@@ -336,7 +336,7 @@ describe('the Diet page', () => {
     expect(renderToString(h(MealPlanner))).toContain('＋ Dish');
     const { ASK_FIRST, C } = await import('@/lib/config');
     expect(ASK_FIRST.meal).toEqual(expect.arrayContaining(['food', 'photo']));
-    expect(ASK_FIRST.dish).toEqual(['photo', 'cuisine', 'mtype', 'ingr']);
+    expect(ASK_FIRST.dish).toEqual(['photo', 'cuisine', 'mtype', 'dkind', 'ingr']);
     const by = (n: string): any => C.meal.f.find((x: any) => x.n === n);
     expect(by('time').unsure).toBe('Not sure');
     expect([by('food').l, by('food').t, by('meal').l]).toEqual(['Meal', 'chips', 'Meal time type']);
@@ -376,6 +376,22 @@ describe('the Physical page', () => {
     const html = renderToString(h(Physical));
     expect(html).toContain('Workout plan');
     expect(html).toContain('Physical logger');
+  });
+});
+describe('a schedule activity', () => {
+  it('is done by its own tick, or by all its sub-activities', async () => {
+    const { schDone } = await import('@/components/pages/planner');
+    expect(schDone({ done: true })).toBe(true);
+    expect(schDone({})).toBe(false);
+    expect(schDone({ sub: [{ t: 'a', d: true }, { t: 'b' }], done: true })).toBe(false);
+    expect(schDone({ sub: [{ t: 'a', d: true }] })).toBe(true);
+  });
+});
+describe('dish meal type', () => {
+  it('has your labels', async () => {
+    const { C, ASK_FIRST } = await import('@/lib/config');
+    expect((C.dish.f.find((x: any) => x.n === 'dkind') as any).o).toEqual(['Sabzi', 'Curry', 'Snack', 'Beverage', 'Bread', 'Other', 'Sweet', 'Rice']);
+    expect(ASK_FIRST.dish).toContain('dkind');
   });
 });
 describe('filters', () => {

@@ -1325,7 +1325,7 @@ function ScheduleCompletion({ k }: { k: 'sch' | 'schi' }) {
           <thead><tr><th>Category</th><th>Main activities</th><th>Sub-activities</th></tr></thead>
           <tbody>{c.cats.map((x) => <tr key={x.cat}><td>{x.cat}</td><td>{cell(x.main)}</td><td>{cell(x.sub)}</td></tr>)}</tbody>
         </table></div>
-        <p className="mu" style={{ margin: '8px 0 0', fontSize: 12 }}>A main activity counts as done when all its sub-activities are ticked or, with none, when its timer ran today. Ticks stay until you reset them.</p>
+        <p className="mu" style={{ margin: '8px 0 0', fontSize: 12 }}>A main activity counts as done when all its sub-activities are ticked or, with none, when it's ticked or its timer ran today. Ticks stay until you reset them.</p>
       </Card>
     </>
   );
@@ -1469,17 +1469,27 @@ function useSameSteps(k: 'sch' | 'schi') {
   };
 }
 
-/** ↺ Unticks every sub-activity in a schedule; asks once, as there's no undo. */
+/** ✓ A schedule activity's own tick: it goes with its sub-activities, and with any it's done once they all are. */
+export const schDone = (r: any) => { const items = checkItems(r.sub); return items.length ? items.every((x) => x.d) : !!r.done; };
+function useSchTick(k: 'sch' | 'schi') {
+  const { patch } = useStore();
+  return {
+    get: schDone,
+    set: (r: any, v: boolean) => patch(k, r.id, { done: v, sub: v ? checkItems(r.sub).map((x) => ({ ...x, d: true })) : untick(r.sub), edited: new Date().toISOString() }),
+  };
+}
+
+/** ↺ Unticks every activity and sub-activity in a schedule; asks once, as there's no undo. */
 function ResetSubs({ k }: { k: 'sch' | 'schi' }) {
   const { list, patch } = useStore();
   const [asking, setAsking] = useState(false);
-  const ticked = list(k).filter((r: any) => checkItems(r.sub).some((x) => x.d));
+  const ticked = list(k).filter((r: any) => r.done || checkItems(r.sub).some((x) => x.d));
   if (!ticked.length) return null;
-  if (!asking) return <button type="button" className="fclear" onClick={() => setAsking(true)}>↺ Reset sub-activities ({ticked.length})</button>;
+  if (!asking) return <button type="button" className="fclear" onClick={() => setAsking(true)}>↺ Reset ticks ({ticked.length})</button>;
   return (
-    <span role="group" aria-label="Reset sub-activities">
-      <span className="mu" style={{ fontSize: 13 }}>Untick sub-activities in {ticked.length} activit{ticked.length === 1 ? 'y' : 'ies'}? </span>
-      <button type="button" className="fclear" onClick={() => { ticked.forEach((r: any) => patch(k, r.id, { sub: untick(r.sub) })); setAsking(false); }}>Yes, reset</button>{' '}
+    <span role="group" aria-label="Reset ticks">
+      <span className="mu" style={{ fontSize: 13 }}>Untick {ticked.length} activit{ticked.length === 1 ? 'y' : 'ies'} and their sub-activities? </span>
+      <button type="button" className="fclear" onClick={() => { ticked.forEach((r: any) => patch(k, r.id, { sub: untick(r.sub), done: false })); setAsking(false); }}>Yes, reset</button>{' '}
       <button type="button" className="fclear" onClick={() => setAsking(false)}>Cancel</button>
     </span>
   );
@@ -1488,6 +1498,7 @@ function ResetSubs({ k }: { k: 'sch' | 'schi' }) {
 export function ScheduleWeek() {
   const { S, list } = useStore();
   const sameSteps = useSameSteps('sch');
+  const schTick = useSchTick('sch');
   const link = useSchHabLink();
   const tlink = useTodoSchLink();
   const dv = useScheduleDays('sch');
@@ -1503,7 +1514,7 @@ export function ScheduleWeek() {
           <div style={{ margin: '0 0 10px' }}><ResetSubs k="sch" /></div>
           {dv.tabs}
           {/* keyed by view so the add form starts on that view's repeat */}
-          <Crud key={dv.view} k="sch" line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
+          <Crud key={dv.view} k="sch" doneTick={schTick} line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
         </>
       }
     />
@@ -1617,6 +1628,7 @@ function IdealToggle() {
 export function ScheduleIdeal() {
   const { list, patch } = useStore();
   const sameSteps = useSameSteps('schi');
+  const schTick = useSchTick('schi');
   // a business's activity is Work (charts and the Personal / Work switch use it)
   const workIfBiz = (r: any) => { if (bizIds(r).length && r.cat !== 'Work') patch('schi', r.id, { cat: 'Work' }); };
   const ideal = useIdealLink();
@@ -1653,6 +1665,7 @@ export function ScheduleIdeal() {
         <Crud
           key={`${biz}-${dv.view}`}
           k="schi"
+          doneTick={schTick}
           line={schLine}
           freeze
           // ✏️ next to the name, in the column that stays put, so it's there however wide the table gets
@@ -1737,19 +1750,6 @@ export const TOOLBAR: [string, string, string, string?][] = [
 ];
 
 const esc = (v: any) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
-/**
- * Word of the day from the Words list: one learned on that date, else a "Learning" word that changes each day
- * (else any word). Null when the list is empty.
- */
-function wordOfDay(words: any[], date: string) {
-  const learned = words.find((w) => w.date === date);
-  if (learned) return learned;
-  const pool = words.filter((w) => w.status !== 'Mastered').length ? words.filter((w) => w.status !== 'Mastered') : words;
-  if (!pool.length) return null;
-  const sorted = pool.slice().sort((a, b) => a.id - b.id);
-  const n = Math.floor(new Date(date + 'T12:00').getTime() / 864e5);
-  return sorted[n % sorted.length];
-}
 const WOTD_BLANK = '<p><b>Word</b> :- meaning</p><p><i>E.g.</i> </p>';
 const wotdHtml = (w: any) => (w ? `<p><b>${esc(w.word)}</b>${w.pos ? ` <i>(${esc(w.pos)})</i>` : ''} :- ${esc(w.meaning || '')}</p><p><i>E.g.</i> ${esc(w.ex || '')}</p>` : WOTD_BLANK);
 // the built-in daily template; Settings › Journal template can replace it
@@ -1761,22 +1761,8 @@ export const DEFAULT_JOURNAL_TEMPLATE =
   '<h2>🌙 Evening Reflection</h2>' +
   '<h3>✅ What I did today?</h3><ul><li><br></li></ul>' +
   '<h3>📰 What happened today?</h3><ul><li><br></li></ul>';
-/**
- * A new entry's starting text: your template (or the built-in one), with the lines under a "Word of the day" heading
- * filled from the Words list. "Daily template" in the editor puts it back.
- */
-function journalTemplate(words: any[], date: string, custom?: string) {
-  const box = document.createElement('div');
-  box.innerHTML = custom || DEFAULT_JOURNAL_TEMPLATE;
-  const h = [...box.querySelectorAll('h3, h2')].find((x) => /word of the day/i.test(x.textContent || ''));
-  const w = wordOfDay(words, date);
-  if (h && w) {
-    // replace the placeholder lines (up to the next heading) with the word
-    while (h.nextElementSibling && !/^H[1-6]$/.test(h.nextElementSibling.tagName)) h.nextElementSibling.remove();
-    h.insertAdjacentHTML('afterend', wotdHtml(w));
-  }
-  return box.innerHTML;
-}
+/** A new entry's starting text: your template, or the built-in one. Word of the day is picked by hand, from the entry's form. */
+const journalTemplate = (custom?: string) => custom || DEFAULT_JOURNAL_TEMPLATE;
 
 /** Creates today's template entry at 4:01 AM local time while the app is open. */
 export function JournalDailyScheduler() {
@@ -1800,7 +1786,7 @@ export function JournalDailyScheduler() {
       add('jr', {
         id: Date.now(),
         date,
-        html: journalTemplate(S.word || [], date, S.jrTemplate),
+        html: journalTemplate(S.jrTemplate),
         created: now.toISOString(),
       });
     };
@@ -1857,6 +1843,7 @@ function typedWord(html: string) {
   if (!p || p.tagName !== 'P') return null;
   const line = (p.textContent || '').trim();
   const word = (p.querySelector('b')?.textContent || line.split(/:-|—|:/)[0]).replace(/\(.*?\)/g, '').trim();
+  if (!word || /^word$/i.test(word)) return null; // the template's blank line
   const meaning = line.includes(':-') ? line.split(':-').slice(1).join(':-').trim() : '';
   const exP = p.nextElementSibling;
   const ex = exP && /^\s*e\.g\./i.test(exP.textContent || '') ? (exP.textContent || '').replace(/^\s*e\.g\.\s*/i, '').trim() : '';
@@ -1864,12 +1851,23 @@ function typedWord(html: string) {
   return { word, meaning: meaning === 'meaning' ? '' : meaning, ex };
 }
 
+/** The entry with its Word of the day section's text replaced, adding the section if it has none. */
+function withWord(html: string, word: string) {
+  const box = document.createElement('div');
+  box.innerHTML = html;
+  const h = [...box.querySelectorAll('h3, h2')].find((x) => /word of the day/i.test(x.textContent || ''));
+  if (!h) { box.insertAdjacentHTML('afterbegin', `<h3>📖 Word of the day</h3>${word}`); return box.innerHTML; }
+  while (h.nextElementSibling && !/^H[1-6]$/.test(h.nextElementSibling.tagName)) h.nextElementSibling.remove();
+  h.insertAdjacentHTML('afterend', word);
+  return box.innerHTML;
+}
+
 function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
   const { add, patch, list } = useStore();
   const { S } = useStore();
   const journalTimeZone = S.prof?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const journalDate = dateTimeInZone(new Date(), journalTimeZone).date;
-  const template = useRef(journalTemplate(list('word'), entry?.date || journalDate, S.jrTemplate));
+  const template = useRef(journalTemplate(S.jrTemplate));
   const ed = useRef<HTMLDivElement>(null);
   const [err, setErr] = useState('');
   // fill the editor once: the saved entry when editing, the template for a new one
@@ -1882,11 +1880,20 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
     if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
     document.execCommand(cmd, false, a);
   };
+  // 📖 each entry has its own word of the day: words other entries used aren't offered
+  const usedWords = new Set(list('jr').filter((j: any) => j.id !== entry?.id && j.html).map((j: any) => typedWord(j.html)?.word.toLowerCase()).filter(Boolean));
+  const freeWords = list('word').filter((w: any) => w.word && !usedWords.has(String(w.word).trim().toLowerCase())).sort((a: any, b: any) => String(a.word).localeCompare(String(b.word)));
+  const pickWord = (id: string) => {
+    const w = list('word').find((x: any) => String(x.id) === id);
+    if (w && ed.current) ed.current.innerHTML = withWord(ed.current.innerHTML, wotdHtml(w));
+  };
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!ed.current) return;
     const fd = new FormData(e.currentTarget);
     const html = cleanHtml(ed.current.innerHTML);
+    const chosen = typedWord(html)?.word;
+    if (chosen && usedWords.has(chosen.toLowerCase()) && chosen !== (entry?.html ? typedWord(entry.html)?.word : undefined)) return setErr(`“${chosen}” is already the word of the day in another entry. Pick a different one.`);
     const id = entry ? entry.id : Date.now();
     const date = String(fd.get('date') || '');
     if (!entry && date !== journalDate) {
@@ -1930,6 +1937,13 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
         <input type="file" name="photo" accept="image/*" />
         <input name="photo__url" type="url" inputMode="url" defaultValue={entry?.photo?.url || ''} placeholder="…or paste a photo link · Ctrl+V a copied photo" style={{ fontSize: 12, padding: '5px 8px' }} />
         {entry?.photo ? <span className="ms" style={{ padding: 0, fontSize: 12 }}><label><input type="checkbox" name="photo__rm" /> Remove current photo</label></span> : null}
+      </label>
+      <label>
+        📖 Word of the day
+        <select value="" onChange={(e) => pickWord(e.target.value)}>
+          <option value="">{freeWords.length ? 'Pick a word…' : 'No unused words: add some in Words'}</option>
+          {freeWords.map((w: any) => <option key={w.id} value={w.id}>{w.word}</option>)}
+        </select>
       </label>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /><DayMoney date={entry?.date || journalDate} /></div>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1', fontSize: 12, color: 'var(--mu)' }}>
@@ -2020,7 +2034,7 @@ export function Journal() {
       </div>
       {tab === 'tpl' ? (
         <Card title="📄 Daily template">
-          <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>New journal entries start from this. Add, remove or rename sections freely. If it has a “Word of the day” heading, the lines under it are filled from your Words list each day.</p>
+          <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>New journal entries start from this. Add, remove or rename sections freely. Word of the day is picked by hand on each entry, from your Words.</p>
           <JournalTemplateEditor />
         </Card>
       ) : (
@@ -2112,7 +2126,7 @@ function JournalEntries() {
             <div className={'j' + (pick.has(r.id) ? ' picked' : '')} key={r.id}>
               <div className="jh">
                 <input type="checkbox" className="selck" aria-label={`Select ${fmtDate(r.date)}`} checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} style={{ marginRight: 8 }} />
-                <button type="button" className="lk" style={{ fontWeight: 700, marginRight: 'auto' }} title="Open full page" onClick={() => setViewId(r.id)}>{fmtDate(r.date)}</button>
+                <button type="button" className="lk" style={{ fontWeight: 700, marginRight: 'auto' }} title="Open full page" onClick={() => setViewId(r.id)}>{fmtDate(r.date)} <span className="mu" style={{ fontWeight: 400 }}>· {new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })}</span></button>
                 <span className="ract">
                   <button className="x" title="Full page view" onClick={() => setViewId(r.id)}>⛶</button>
                   <button className="x" title="Edit" onClick={() => setEditing(r)}>✏️</button>
@@ -2150,7 +2164,7 @@ function JournalEntries() {
         <div className={'modal-bg' + (full ? ' full' : '')}>
           <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="jr-edit-title">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-              <h3 id="jr-edit-title" style={{ marginRight: 'auto' }}>✏️ Edit entry · {fmtDate(editing.date)}</h3>
+              <h3 id="jr-edit-title" style={{ marginRight: 'auto' }}>✏️ Edit entry · {fmtDate(editing.date)}, {new Date(editing.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })}</h3>
               {fullBtn}
               <button type="button" className="x" aria-label="Close" onClick={() => setEditing(null)}>✕</button>
             </div>

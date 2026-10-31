@@ -1,6 +1,6 @@
 /*
  * How much of a schedule is done. Sub-activities count by their ticks (kept until reset).
- * A main activity is done when all its sub-activities are ticked, or, having none, when the timer has run on it today.
+ * A main activity is done when all its sub-activities are ticked, or, having none, when it's ticked itself or the timer has run on it today.
  */
 export type Rate = { done: number; total: number };
 export type Completion = { main: Rate; sub: Rate; cats: ({ cat: string } & { main: Rate; sub: Rate })[] };
@@ -12,7 +12,7 @@ export function schCompletion(rows: any[], trackedToday: Set<string>, catOf: (r:
   rows.forEach((r) => {
     const items = Array.isArray(r.sub) ? r.sub.filter((x: any) => x && typeof x.t === 'string') : [];
     const ticked = items.filter((x: any) => x.d).length;
-    const done = items.length ? ticked === items.length : trackedToday.has(String(r.id));
+    const done = items.length ? ticked === items.length : !!r.done || trackedToday.has(String(r.id));
     const cat = catOf(r);
     if (!by.has(cat)) by.set(cat, blank());
     [all, by.get(cat)!].forEach((g) => { g.main.total++; if (done) g.main.done++; g.sub.total += items.length; g.sub.done += ticked; });

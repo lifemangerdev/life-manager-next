@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import { bizIds, jobLabel, onSide, Side, sideDefaults } from '@/lib/config';
 import { useStore } from '@/lib/store';
+import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
 import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodLabel } from '@/lib/categories';
 import { ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
@@ -10,21 +11,32 @@ import { AttImg, checkItems, ChecklistView, Crud, Hint, LinkText, safeText } fro
 /** Sub tasks ticked off, as "3 / 5". */
 const stepsDone = (g: any) => { const s = checkItems(g.steps); return s.length ? `${s.filter((x) => x.d).length} / ${s.length}` : ''; };
 
-/** 🌟 Your personal vision and mission statement, at the top of Goals (one for you, not per goal). */
-function Statement() {
-  const { S, setKey } = useStore();
-  const st = S.mission || {};
+/** 🌟 Vision and mission at the top of Goals: your own, and a separate one for each business and job. */
+function StatementCard({ side }: { side: Side }) {
+  const { S, list, setKey } = useStore();
+  const work: [string, string][] = [...list('biz').map((b: any) => [String(b.id), `🏢 ${b.name}`] as [string, string]), ...list('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string])];
+  const owners: [string, string][] = side === 'life' ? [[PERSONAL, '👤 Personal']] : side === 'work' ? work : [[PERSONAL, '👤 Personal'], ...work];
+  const [picked, setPicked] = useState('');
   const [edit, setEdit] = useState(false);
-  const empty = !String(st.vision || '').trim() && !String(st.mission || '').trim();
+  if (!owners.length) return null;
+  const owner = owners.some(([o]) => o === picked) ? picked : owners[0][0];
+  const name = owners.find(([o]) => o === owner)![1], mine = owner === PERSONAL;
+  const st = statementOf(S, owner), empty = !hasStatement(st);
+  const pick = owners.length > 1 ? (
+    <select value={owner} aria-label="Whose statement" style={{ width: 'auto', marginBottom: 8 }} onChange={(e) => { setPicked(e.target.value); setEdit(false); }}>
+      {owners.map(([o, l]) => <option key={o} value={o}>{l}</option>)}
+    </select>
+  ) : null;
   if (edit || empty) {
     return (
-      <form className="card stmt" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); setKey('mission', { vision: String(fd.get('vision') || '').trim(), mission: String(fd.get('mission') || '').trim(), edited: new Date().toISOString() }); setEdit(false); }}>
-        <b>🌟 My personal statement</b>
-        <label>🌟 Vision — where I’m headed, the life I want
-          <textarea name="vision" rows={3} defaultValue={st.vision || ''} placeholder="e.g. A healthy, curious life of building things that help people, with time for family and the outdoors." />
+      <form key={owner} className="card stmt" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const [k, v] = savedStatement(S, owner, { vision: String(fd.get('vision') || '').trim(), mission: String(fd.get('mission') || '').trim() }); setKey(k, v); setEdit(false); }}>
+        {pick}
+        <b>🌟 {mine ? 'My personal statement' : `Statement for ${name}`}</b>
+        <label>🌟 Vision — {mine ? 'where I’m headed, the life I want' : 'where it’s headed, what it will become'}
+          <textarea name="vision" rows={3} defaultValue={st.vision || ''} placeholder={mine ? 'e.g. A healthy, curious life of building things that help people, with time for family and the outdoors.' : 'e.g. The most trusted name in what we do.'} />
         </label>
-        <label>🧭 Mission — how I’ll live and work to get there
-          <textarea name="mission" rows={3} defaultValue={st.mission || ''} placeholder="e.g. Learn something every day, keep my word, move my body, and make decisions that I’ll be proud of in ten years." />
+        <label>🧭 Mission — {mine ? 'how I’ll live and work to get there' : 'what it does each day to get there'}
+          <textarea name="mission" rows={3} defaultValue={st.mission || ''} placeholder={mine ? 'e.g. Learn something every day, keep my word, move my body, and make decisions that I’ll be proud of in ten years.' : 'e.g. Serve every customer well, keep our word, and improve a little each week.'} />
         </label>
         <div style={{ display: 'flex', gap: 8 }}>
           <button className="btn">Save</button>
@@ -35,7 +47,9 @@ function Statement() {
   }
   return (
     <div className="card stmt show">
-      <button type="button" className="x" title="Edit your statement" onClick={() => setEdit(true)} style={{ float: 'right' }}>✏️</button>
+      <button type="button" className="x" title="Edit this statement" onClick={() => setEdit(true)} style={{ float: 'right' }}>✏️</button>
+      {pick}
+      {!pick && !mine ? <b>{name}</b> : null}
       {st.vision ? <div><small>🌟 Vision</small><p>{st.vision}</p></div> : null}
       {st.mission ? <div><small>🧭 Mission</small><p>{st.mission}</p></div> : null}
     </div>
@@ -86,7 +100,7 @@ export function Goals() {
   const count = (rows: any[], key: (g: any) => string) => rows.reduce((a: Record<string, number>, g: any) => { const k = key(g); a[k] = (a[k] || 0) + 1; return a; }, {});
   const body = (side: Side) => (
     <>
-      <Statement />
+      <StatementCard side={side} />
       <Hint>Anything you’re aiming for or working to finish, from a lifetime dream to a piece of work with a deadline. Put one under another with Part of, break it into sub tasks, and link everyday tasks to it from Todo.</Hint>
       <Crud
         key={side}
