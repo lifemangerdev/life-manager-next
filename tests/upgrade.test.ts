@@ -57,3 +57,17 @@ describe('goals saved before they asked', () => {
     expect(out.goal.map((g: any) => g.share)).toEqual(['Personal', 'Work', 'Both']);
   });
 });
+
+describe('goals and Staff', () => {
+  it('simplify old goal statuses', () => {
+    const out = upgrade({ goal: [{ id: 1, status: 'Achieved', share: 'Work' }, { id: 2, status: 'On hold', share: 'Work' }, { id: 3, status: 'In progress', share: 'Work' }] });
+    expect(out.goal.map((g: any) => g.status)).toEqual(['Completed', 'Not started', 'In progress']);
+  });
+  it('makes Staff a business area once, with the finance category\'s name', () => {
+    const one = upgrade({ bcat: [{ name: 'Staff', icon: '👷' }], wcat: [{ id: 1, name: 'Kitchen' }] });
+    expect(one.wcat.map((c: any) => [c.name, c.icon])).toEqual([['Kitchen', undefined], ['Staff', '👷']]);
+    // removed later: not put back
+    expect(upgrade({ ...one, wcat: [{ id: 1, name: 'Kitchen' }] }).wcat).toHaveLength(1);
+    expect(upgrade({ bcat: [{ name: 'Rent' }] }).wcat).toBeUndefined();
+  });
+});

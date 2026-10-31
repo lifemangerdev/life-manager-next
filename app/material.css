@@ -127,3 +127,13 @@ label.yn-tick{display:inline-flex;flex-direction:row;align-items:center;gap:8px}
 
 /* formatting buttons: what each does, straight away, on hover, keyboard focus or touch */
 .tbb{position:relative}.tbb[data-tip]::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);z-index:20;padding:4px 8px;border-radius:6px;background:var(--tx);color:var(--bg);font-size:12px;font-weight:400;line-height:1.3;white-space:nowrap;pointer-events:none;opacity:0;transition:opacity .1s}.tbb[data-tip]:hover::after,.tbb[data-tip]:focus-visible::after,.tbb[data-tip]:active::after{opacity:1}.tbb:first-child[data-tip]::after{left:0;transform:none}.tbb:nth-last-child(-n+2)[data-tip]::after{left:auto;right:0;transform:none}
+
+/* lists: edit and delete always in view */
+.line .ract,.line .ract>*{opacity:1}
+
+/* the tasks towards a goal, indented under it */
+.goal-tasks{list-style:none;margin:2px 0;padding:0 0 0 12px;border-left:2px solid var(--bd);font-size:13px;white-space:normal;display:grid;gap:3px}.goal-tasks label{display:inline-flex;flex-direction:row;align-items:center;gap:6px;font-size:13px;color:var(--tx);cursor:pointer}.goal-tasks input{width:auto;margin:0}.goal-tasks li.done span{text-decoration:line-through;color:var(--mu)}.subrows{padding:0 16px 10px}tr.subrows td{padding-top:0}tr.subrows:hover td,tbody tr.subrows:hover td{background:none}
+
+/* a photo, large */
+img[data-zoom]{cursor:zoom-in}.chk-pic img[data-zoom]{cursor:pointer}
+.photo-zoom{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(0,0,0,.85);cursor:zoom-out}.photo-zoom img{max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}.photo-zoom-x{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));right:14px;width:44px;height:44px;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;font-size:18px;cursor:pointer}

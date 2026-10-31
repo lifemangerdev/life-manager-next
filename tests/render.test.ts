@@ -154,9 +154,11 @@ describe('goals', () => {
   it('are one list: no type to choose, nothing kept back for one kind', async () => {
     const { C, NAV } = await import('@/lib/config');
     expect(C.goal.f.some((x: any) => x.n === 'kind')).toBe(false);
-    expect(C.goal.f.filter((x: any) => x.showWhen).map((x: any) => x.n)).toEqual(['biz']);
+    expect(C.goal.f.filter((x: any) => x.showWhen).map((x: any) => x.n)).toEqual(['biz', 'wcat']);
     const by = (n: string): any => C.goal.f.find((x: any) => x.n === n);
-    expect(by('prog').addHide && by('measure').addHide).toBe(true);
+    expect(by('measure').addHide).toBe(true);
+    expect(by('prog')).toBeUndefined();
+    expect(by('status').o).toEqual(['Not started', 'In progress', 'Completed']);
     expect(by('biz').many).toBe(true);
     expect(by('share').o).toEqual(['Personal', 'Work', 'Both']);
     expect(by('biz').refExtra((k: string) => (k === 'wk' ? [{ id: 3, company: 'Acme' }] : []))[0][0]).toBe('wk:3');
@@ -174,7 +176,7 @@ describe('the goals table', () => {
   it('lists its columns in the chosen order, then the dates', async () => {
     const { Goals } = await import('@/components/pages/goals');
     const { readFileSync } = await import('node:fs');
-    expect(readFileSync('components/pages/goals.tsx', 'utf8')).toContain("tableOrder={['title', 'why', 'status', 'area', 'steps', 'horizon', 'start', 'by']}");
+    expect(readFileSync('components/pages/goals.tsx', 'utf8')).toContain("tableOrder={['title', 'why', 'status', 'area', 'wcat', 'steps', 'horizon', 'start', 'by']}");
     expect(typeof Goals).toBe('function');
   });
 });

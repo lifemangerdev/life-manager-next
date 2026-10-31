@@ -2,6 +2,7 @@
 import { ComponentType, FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FONTS, NAV, Scope, THEMES } from '@/lib/config';
 import { parseRoute, routePath } from '@/lib/slug';
+import { PhotoZoom } from './PhotoZoom';
 import { setScope, useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
 import { searchData } from '@/lib/search';
@@ -381,6 +382,7 @@ function AppShell() {
       <Reminders />
       <AskClaude />
       <QuickCapture go={go} />
+      <PhotoZoom />
       <header className="mbar">
         <button type="button" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>☰</button>
         <b>{item.i} {t(item.subs.length > 1 ? sub.t : item.t)}</b>

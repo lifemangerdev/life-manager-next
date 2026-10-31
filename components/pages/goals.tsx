@@ -4,7 +4,7 @@ import { bizIds, jobLabel, onSide, Side, sideDefaults } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodLabel } from '@/lib/categories';
-import { Bar, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
+import { ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, checkItems, ChecklistView, Crud, Hint, LinkText, safeText } from '../Crud';
 
 /** Sub tasks ticked off, as "3 / 5". */
@@ -42,9 +42,23 @@ function Statement() {
   );
 }
 
+/** ✅ The tasks towards a goal, indented under it; each can be ticked right here. */
+function GoalTasks({ rows }: { rows: any[] }) {
+  const { patch } = useStore();
+  if (!rows.length) return null;
+  return (
+    <ul className="goal-tasks" aria-label="Tasks towards this goal">
+      {rows.map((t: any) => {
+        const done = t.status === 'Completed';
+        return <li key={t.id} className={done ? 'done' : ''}><label><input type="checkbox" checked={done} onChange={(e) => patch('todo', t.id, { status: e.target.checked ? 'Completed' : 'Not started', edited: new Date().toISOString() })} /> <span>{t.text}</span></label>{t.due ? <small className="mu"> · {fmtDate(t.due)}</small> : null}</li>;
+      })}
+    </ul>
+  );
+}
+
 /**
  * Goals: anything you're aiming for or working to finish, from a lifetime dream to a piece of work with a deadline. Each can have
- * a time horizon, dates, sub tasks, progress and a status; one can sit under another, and tasks link to it under Todo.
+ * a time horizon, dates, sub tasks and a status; one can sit under another, and tasks link to it under Todo.
  */
 export function Goals() {
   const { list, patch } = useStore();
@@ -52,8 +66,7 @@ export function Goals() {
   const tasksFor = (g: any) => list('todo').filter((t: any) => String(t.goal) === String(g.id));
   const t0 = today();
   const card = (g: any) => {
-    const open = tasksFor(g).filter((t: any) => t.status !== 'Completed');
-    const done = g.status === 'Achieved';
+    const done = g.status === 'Completed';
     const forWork = bizIds(g).map((id) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : list('biz').find((b: any) => String(b.id) === id)?.name)).filter(Boolean);
     return (
       <>
@@ -62,11 +75,10 @@ export function Goals() {
         <div className="mu" style={{ fontSize: 13 }}>
           {[forWork.length ? `🏢 ${forWork.join(', ')}` : '', g.horizon, g.start ? `▶️ ${fmtDate(g.start)}` : '', g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.by ? `🎯 ${fmtDate(g.by)}${!done && g.by < t0 ? ' (passed)' : ''}` : '', g.status || 'Not started'].filter(Boolean).join(' · ')}
         </div>
-        {g.prog !== undefined && g.prog !== '' ? <><Bar pct={+g.prog || 0} /><small className="mu">📈 {+g.prog || 0}%</small></> : null}
         {g.why ? <p style={{ margin: '4px 0', fontSize: 13, whiteSpace: 'pre-line' }}>💭 <LinkText text={g.why} /></p> : null}
         {g.measure ? <div style={{ fontSize: 13 }}>📏 Done when: <LinkText text={g.measure} /></div> : null}
         {checkItems(g.steps).length ? <div style={{ fontSize: 13 }}><span className="mu">🪜 Sub tasks {stepsDone(g)}</span><ChecklistView v={g.steps} onSet={(v) => patch('goal', g.id, { steps: v, edited: new Date().toISOString() })} /></div> : null}
-        {tasksFor(g).length ? <div className="mu" style={{ fontSize: 12 }}>✅ {open.length} open task{open.length === 1 ? '' : 's'} of {tasksFor(g).length} towards it</div> : null}
+        <GoalTasks rows={tasksFor(g)} />
       </>
     );
   };
@@ -79,7 +91,7 @@ export function Goals() {
       <Crud
         key={side}
         k="goal"
-      reorderable
+        reorderable
         filter={(g) => onSide(g, side)}
         empty="No goals yet — add what you want to achieve."
         editable
@@ -90,8 +102,9 @@ export function Goals() {
         defaults={{ ...sideDefaults(side), status: 'Not started' }}
         card={card}
         // the table shows just these, in this order, then created / edited
-        tableOrder={['title', 'why', 'status', 'area', 'steps', 'horizon', 'start', 'by']}
-        tableHide={['share', 'biz', 'photo', 'measure', 'prog', 'notes']}
+        tableOrder={['title', 'why', 'status', 'area', 'wcat', 'steps', 'horizon', 'start', 'by']}
+        tableHide={['share', 'biz', 'photo', 'measure', 'notes']}
+      subRows={(g) => (tasksFor(g).length ? <GoalTasks rows={tasksFor(g)} /> : null)}
       />
     </>
   );
@@ -104,8 +117,8 @@ export function Goals() {
             <Stats>
               <Stat l="🏔️ Goals" v={all.length} />
               <Stat l="▶️ In progress" v={all.filter((g: any) => g.status === 'In progress').length} />
-              <Stat l="🏆 Achieved" v={all.filter((g: any) => g.status === 'Achieved').length} />
-              <Stat l="⏰ Date passed" v={all.filter((g: any) => g.by && g.by < t0 && !['Achieved', 'Dropped'].includes(g.status)).length} s="not achieved yet" />
+              <Stat l="🏆 Completed" v={all.filter((g: any) => g.status === 'Completed').length} />
+              <Stat l="⏰ Date passed" v={all.filter((g: any) => g.by && g.by < t0 && g.status !== 'Completed').length} s="not completed yet" />
             </Stats>
             <ChartModeToggle mode={mode} setMode={setMode} />
             <div className="ph">

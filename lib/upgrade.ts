@@ -11,6 +11,23 @@ export function upgrade(raw: any) {
   if (!raw.me && raw.prof && (raw.prof.name || raw.prof.email || raw.prof.phone)) {
     raw.me = { name: raw.prof.name, email: raw.prof.email, phone: raw.prof.phone, cc: raw.prof.cc };
   }
+  let nid = Date.now();
+  // goals had more statuses and a progress figure before: what's left is not started, in progress, completed
+  const GOAL_STATUS: Record<string, string> = { Achieved: 'Completed', 'On hold': 'Not started', Dropped: 'Not started' };
+  if (Array.isArray(raw.goal) && raw.goal.some((g: any) => GOAL_STATUS[g.status])) raw.goal = raw.goal.map((g: any) => (GOAL_STATUS[g.status] ? { ...g, status: GOAL_STATUS[g.status] } : g));
+  // Staff: a finance category for business that's a business area too (the same name keeps the two linked); once, so it can be removed
+  if (!raw.staffArea) {
+    const isStaff = (c: any) => /^staff\b/i.test(String(c.name || ''));
+    const inBiz = (Array.isArray(raw.bcat) ? raw.bcat : []).find(isStaff);
+    const staff = inBiz || (Array.isArray(raw.fcat) ? raw.fcat : []).find(isStaff);
+    // the link is with the finance categories for business, so one that's only a personal category joins those too
+    if (staff && !inBiz && Array.isArray(raw.bcat) && raw.bcat.length) raw.bcat = [...raw.bcat, { id: nid++, name: staff.name, icon: staff.icon || '👥', subs: [] }];
+    const areas = Array.isArray(raw.wcat) ? raw.wcat : [];
+    if (staff) {
+      if (!areas.some((c: any) => String(c.name || '').trim().toLowerCase() === String(staff.name).trim().toLowerCase())) raw.wcat = [...areas, { id: nid++, name: staff.name, icon: staff.icon || '👥', created: new Date().toISOString() }];
+      raw.staffArea = true;
+    }
+  }
   // goals saved before they asked: one for a business or job is work
   if (Array.isArray(raw.goal) && raw.goal.some((g: any) => !g.share))
     raw.goal = raw.goal.map((g: any) => (g.share ? g : { ...g, share: [].concat(g.biz ?? []).filter(Boolean).length ? 'Work' : 'Personal' }));
@@ -20,7 +37,6 @@ export function upgrade(raw: any) {
   // Todo used a done checkbox before it had a status
   if (Array.isArray(raw.todo)) raw.todo = withTodoStatus(raw.todo);
   // sub-tasks and sub-habits used to be plain text inside their parent: they become full tasks / habits with a parent
-  let nid = Date.now();
   if (Array.isArray(raw.todo) && raw.todo.some((t: any) => Array.isArray(t.subtasks) && t.subtasks.length)) {
     raw.todo = raw.todo.flatMap((t: any) => {
       const kids = (Array.isArray(t.subtasks) ? t.subtasks : []).map((x: any) => ({

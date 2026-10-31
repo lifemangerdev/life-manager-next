@@ -512,7 +512,7 @@ export function AttImg({ att, alt, className, style }: { att: any; alt: string; 
     return () => { on = false; };
   }, [att.id, att.url]);
   if (bad) return <div className={className} title="Couldn’t load this photo link">🖼️</div>;
-  return src ? <img src={src} alt={alt} className={className} style={style} referrerPolicy="no-referrer" draggable={false} onError={() => setBad(true)} /> : <div className={className} />;
+  return src ? <img src={src} alt={alt} className={className} style={style} referrerPolicy="no-referrer" draggable={false} data-zoom onError={() => setBad(true)} /> : <div className={className} />;
 }
 
 /** File + link inputs for a 'file' field; photo fields preview the chosen file or link as you add it. */
@@ -1660,6 +1660,7 @@ export function Crud({
   exportable,
   nowLine,
   reorderable,
+  subRows,
   parentField,
   childLabel,
   tableHide,
@@ -1713,6 +1714,7 @@ export function Crud({
   nowLine?: string;
   /** rows can be dragged into your own order (saved as `ord`), used while sorted by Default order */
   reorderable?: boolean;
+  subRows?: (row: any) => ReactNode; // shown indented under a row in the list and table views (a gallery's own card shows its own)
   /** a field holding the id of another row of this list: rows show indented under that parent (sub-tasks, sub-habits) */
   parentField?: string;
   /** what a child is called on the add button, e.g. "sub-task" */
@@ -2258,7 +2260,7 @@ export function Crud({
           {withNow(rows.map((r: any) => {
             const done = lineDone ? lineDone.get(r) : !!(c.done && r.done);
             return (
-              <div key={r.id} className={'line' + (done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')} style={ind(r) ? { paddingLeft: 16 + ind(r) * 30 } : undefined} {...dragProps(r)}
+              <Fragment key={r.id}><div className={'line' + (done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')} style={ind(r) ? { paddingLeft: 16 + ind(r) * 30 } : undefined} {...dragProps(r)}
                 onClick={onOpen ? (e) => { if (!(e.target as HTMLElement).closest('button, a, input, select, label, textarea')) onOpen(r); } : undefined}>
                 {handle}
                 {doneTick
@@ -2278,7 +2280,7 @@ export function Crud({
                   {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
                   <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
                 </span>
-              </div>
+              </div>{subRows?.(r) ? <div className="subrows" style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</div> : null}</Fragment>
             );
           }), <div key="now" className="nowline" role="separator"><span>{nowLabel}</span></div>)}
         </div>
@@ -2324,7 +2326,7 @@ export function Crud({
             </thead>
             <tbody>
               {withNow(rows.map((r: any) => (
-                <tr key={r.id} className={(r.done ? 'done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r)} style={edit?.id === r.id ? { background: 'var(--acs)' } : undefined} {...dragProps(r)}>
+                <Fragment key={r.id}><tr className={(r.done ? 'done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r)} style={edit?.id === r.id ? { background: 'var(--acs)' } : undefined} {...dragProps(r)}>
                   <td className="selcol">{handle}<input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
                   {doneTick ? <td><input type="checkbox" className="done-ck" style={{ width: 'auto' }} aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} /></td> : null}
                   {!doneTick && c.done ? (
@@ -2361,7 +2363,7 @@ export function Crud({
                     {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable && !editInName ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
                     <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
                   </td>
-                </tr>
+                </tr>{subRows?.(r) ? <tr className="subrows"><td colSpan={99} style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</td></tr> : null}</Fragment>
               )), <tr key="now" className="nowrow"><td colSpan={99}><span>{nowLabel}</span></td></tr>)}
             </tbody>
           </table>
