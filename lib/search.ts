@@ -23,7 +23,7 @@ export type DataHit = { k: string; id: any; tab: string; sub: string; icon: stri
 const DOC_NAMES: Record<string, string> = { adh: 'Aadhaar Card', pan: 'PAN Card', vid: 'Voter ID', bcert: 'Birth Certificate', dlc: 'Driving Licence', psp: 'Passport', msh: 'Marksheet' };
 const plain = (html: string) => String(html || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 /** A row's name: the collection's naming field (Journal: its date, Notes: its title). */
-const nameOf = (k: string, r: any) => {
+export const nameOf = (k: string, r: any) => {
   if (k === 'jr') return `Journal · ${r.date || ''}`;
   // documents named by their type (their numbers stay out of search)
   if (DOC_NAMES[k]) return DOC_NAMES[k];

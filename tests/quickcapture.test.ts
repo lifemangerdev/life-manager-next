@@ -37,3 +37,17 @@ it('closes once saved, says where it went, and goes back to what you were writin
   expect(el.querySelector('.paste-toast')?.textContent).toContain('Saved to Ideas');
   expect(document.activeElement).toBe(ed);
 });
+
+it('shows what is already saved and looks alike', async () => {
+  const { QuickCapture } = await import('@/components/QuickCapture');
+  store.list = (k: string) => (k === 'idea' ? [{ id: 1, title: 'Build a habit app' }, { id: 2, title: 'Learn guitar' }] : []);
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(QuickCapture, { go() {} })); });
+  await act(async () => { (el.querySelector('.qc-fab') as HTMLElement).click(); });
+  const box = el.querySelector('.qc input') as HTMLInputElement;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, 'idea: habit app'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
+  expect(el.querySelector('.qc-alike')?.textContent).toContain('Build a habit app');
+  expect(el.querySelector('.qc-alike')?.textContent).not.toContain('guitar');
+  store.list = () => [];
+});

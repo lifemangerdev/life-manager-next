@@ -1,12 +1,14 @@
 'use client';
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { BIZ_CATS_KEY, C, WORD_SUBJECTS } from '@/lib/config';
-import { linkName } from './Crud';
+import { findInList, linkName } from './Crud';
 import { linkDetails } from './pages/lists';
 import { FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
+import { nameOf } from '@/lib/search';
+import { similarTo } from '@/lib/similar';
 import { guessCategory } from '@/lib/guesscat';
 import { Capture, CaptureKind, parseCapture, timeEntry } from '@/lib/capture';
 import { fmtDate, fmtMins, money, today } from '@/lib/util';
@@ -17,6 +19,7 @@ const OPEN: Record<CaptureKind, [string, string, string]> = { todo: ['Todo', 'to
 const RESOURCE = (k: CaptureKind) => ['bk', 'mv', 'mus', 'dcm', 'crs', 'video'].includes(k);
 /** A title and a link from what was typed; "https://…" alone has no title yet. */
 const titleAndLink = (raw: string) => { const url = raw.match(/https?:\/\/\S+/i)?.[0] || ''; return { title: raw.replace(url, ' ').replace(/\s+/g, ' ').trim(), url }; };
+const NONE: any[] = [];
 const esc = (s: string) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c] as string));
 
 /** ⚡ One box to jot anything down: it works out where it belongs and shows that before saving. Opens with Q, or the button. */
@@ -68,6 +71,13 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
   const wordIs = p.raw.trim();
   const wordDupe = k === 'word' && wordIs ? list('word').some((w: any) => String(w.word || '').trim().toLowerCase() === wordIs.toLowerCase()) : false;
   const problem = !text.trim() ? '' : k === 'word' ? (!wordIs ? 'Add a word.' : wordDupe ? `“${wordIs}” is already in Words.` : '') : (k === 'exp' || k === 'inc') && !p.amt ? 'Add an amount, e.g. 499.' : k === 'con' && !p.text ? 'Add a name.' : dupe ? `${dupe.name} already has this number.` : RESOURCE(k) ? (p.raw ? '' : 'Add a title or a link.') : !p.text && k !== 'inc' ? 'Add a few words.' : k === 'tt' && !p.mins && p.date !== today() ? 'Add how long, e.g. 45 min.' : '';
+
+  // 🔎 already saved and looking alike, so it isn't added twice. Money and time entries repeat by nature, so they aren't checked.
+  const listKey = ({ exp: '', inc: '', tt: '' } as Record<string, string>)[k] ?? k;
+  const typed = useDeferredValue(RESOURCE(k) || k === 'word' ? titleAndLink(p.raw).title : p.text);
+  const rowsHere = listKey ? list(listKey) : NONE;
+  const alike = useMemo(() => similarTo(typed, rowsHere, (r: any) => nameOf(listKey, r)), [typed, rowsHere, listKey]);
+  const showAlike = (r: any) => { go(OPEN[k][1], OPEN[k][2]); findInList(listKey, nameOf(listKey, r)); setOpen(false); };
 
   const save = (e: FormEvent) => {
     e.preventDefault();
@@ -128,6 +138,12 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
                   </div>
                   <p className="qc-sum">{bits.filter(Boolean).join(' · ')}</p>
                   {problem ? <p role="alert" className="qc-err">{problem}</p> : null}
+                  {alike.length ? (
+                    <div className="qc-alike">
+                      <small className="mu">Already in {OPEN[k][0]}:</small>
+                      {alike.map((r: any) => <button key={r.id} type="button" title="Show it" onClick={() => showAlike(r)}>{nameOf(listKey, r)}{r.arch ? ' (archived)' : ''}</button>)}
+                    </div>
+                  ) : null}
                 </>
               ) : <p className="mu qc-sum">Type anything, then press Enter. Start with note:, idea:, book:, movie:, music:, documentary:, course:, video:, word: or track: to choose where it goes. track: gym starts the timer.</p>}
               <div className="modal-act">
