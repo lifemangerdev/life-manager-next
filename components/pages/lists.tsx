@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { bizIds, C, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
@@ -7,6 +7,7 @@ import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/ut
 import { ArchivedFold, Card, ChartModeToggle, CopyBtn, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, PAGE_ROWS, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea } from '@/lib/guessarea';
+import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
@@ -270,7 +271,25 @@ function WordTemplates() {
 }
 
 /** A word's details sheet: rich text, starting from the template; saved on the word. */
-function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
+/** 🔗 The other words with this word in them; clicking one opens it. */
+function WordsContaining({ word, onOpen }: { word: string; onOpen: (r: any) => void }) {
+  const { list } = useStore();
+  const [drawn, setDrawn] = useState(30);
+  const all = list('word');
+  const found = useMemo(() => wordsContaining(word, all), [word, all]);
+  if (!found.length) return null;
+  return (
+    <div className="wsheet-rel">
+      <b>🔗 Words containing “{word.replace(/\s*\(.*$/, '')}” ({found.length.toLocaleString('en-IN')})</b>
+      <div>
+        {found.slice(0, drawn).map((r: any) => <button key={r.id} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => onOpen(r)}>{r.word}</button>)}
+        {drawn < found.length ? <button type="button" className="fclear" onClick={() => setDrawn((n) => n + 100)}>Show more</button> : null}
+      </div>
+    </div>
+  );
+}
+
+function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void; onOpen: (r: any) => void }) {
   const { S, patch, list } = useStore();
   const parentName = w.parent ? list('word').find((x: any) => String(x.id) === String(w.parent))?.word || '' : '';
   // the template ↺ Start from template uses: the word's own, else the default
@@ -324,6 +343,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
           </div>
         ))}
       </dl>
+      <WordsContaining word={String(w.word || '')} onOpen={onOpen} />
       <div className="tb">
         {TOOLBAR.map(([cmd, label, title, arg]) => (
           <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
@@ -583,7 +603,7 @@ export function Words() {
         />
       )}
       {importing ? <WordImport onClose={() => setImporting(false)} /> : null}
-      {open ? <WordSheet w={list('word').find((x: any) => x.id === open.id) || open} onClose={() => setOpen(null)} /> : null}
+      {open ? <WordSheet key={open.id} w={list('word').find((x: any) => x.id === open.id) || open} onClose={() => setOpen(null)} onOpen={setOpen} /> : null}
     </>
   );
 }
