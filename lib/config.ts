@@ -487,7 +487,7 @@ export const C: Record<string, Collection> = {
       f('material', 'Material type', '🧵', 'combo', { opt: true, create: 'material', o: ['Cotton', 'Polyester', 'Wool', 'Silk', 'Linen', 'Denim', 'Leather', 'Rubber', 'Plastic', 'Steel', 'Stainless steel', 'Aluminium', 'Iron', 'Copper', 'Brass', 'Glass', 'Wood', 'Bamboo', 'Paper', 'Cardboard', 'Ceramic', 'Silicone', 'Gold', 'Silver'], from: [['bud', 'material']], ph: 'e.g. Cotton, Steel, Plastic, Leather', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
       f('color', 'Colour', '🎨', 'combo', { opt: true, create: 'colour', o: ['Black', 'White', 'Grey', 'Silver', 'Gold', 'Red', 'Maroon', 'Pink', 'Orange', 'Yellow', 'Beige', 'Brown', 'Green', 'Olive', 'Blue', 'Navy blue', 'Sky blue', 'Purple', 'Multicolour', 'Transparent'], from: [['bud', 'color']], ph: 'e.g. Black, White, Navy blue', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
       // when it applies; "All seasons" shows under every season's filter
-      f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Winter', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
+      f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Autumn', 'Winter', 'Spring', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
       f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }),
       // base: the unit it's measured in when used (g, ml); purchase: the unit it's bought in (kg, litre, box), each with how many: 1 kg bought = 1000 g. Not asked for a service
       f('baseUnit', 'Base unit', '📏', 'combo', { opt: true, create: 'unit', o: UNITS, from: [['bud', 'baseUnit'], ['bud', 'buyUnit']], hideWhen: ['kind', ['Service']] }),

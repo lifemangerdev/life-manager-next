@@ -25,7 +25,7 @@ const EXACT: Record<string, string> = {
   'want to take': '🎯', learning: '🧠', mastered: '🏆',
   'want to learn': '🎯', 'have it': '✅',
   // seasons
-  summer: '☀️', monsoon: '🌧️', winter: '❄️', 'all seasons': '🌦️',
+  summer: '☀️', monsoon: '🌧️', autumn: '🍂', winter: '❄️', spring: '🌸', 'all seasons': '🌦️',
   // skills: types and levels
   technical: '💻', 'soft skill': '🤝', language: '🗣️', tool: '🧰', creative: '🎨', sport: '⚽', certification: '📜',
   beginner: '🌱', intermediate: '🌿', advanced: '🌳', expert: '🏆', open: '📂', overdue: '⏰', pending: '⏳', paid: '✅', unpaid: '🧾',

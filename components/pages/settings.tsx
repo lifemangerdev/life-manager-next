@@ -1,8 +1,9 @@
 'use client';
 import { ChangeEvent, FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import { catTxn, renameCat, SUB_SEP } from '@/lib/categories';
-import { BIZ_CATS_KEY, bizIds, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, REL_CATS_KEY, relPath, relSideOf, THEMES, WORK_CATS_KEY } from '@/lib/config';
+import { BIZ_CATS_KEY, bizIds, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, MONTH_NAMES, REL_CATS_KEY, relPath, relSideOf, THEMES, WORK_CATS_KEY } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
+import { seasonGaps, seasonList, seasonOf } from '@/lib/seasons';
 import { phoneEmail, supabase } from '@/lib/supabase';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
 import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
@@ -541,6 +542,36 @@ export function RelationshipSettings() {
   );
 }
 
+/** 🌦️ When each season falls, in months: India's usual calendar to start with, yours to change. */
+function SeasonSettings() {
+  const { S, setKey } = useStore();
+  const saved = S.seasons || {};
+  const set = (name: string, part: 'from' | 'to', v: string) => setKey('seasons', { ...saved, [name]: { ...seasonList(saved).filter((s) => s.name === name).map(({ from, to }) => ({ from, to }))[0], [part]: +v } });
+  const { missing, twice } = seasonGaps(saved);
+  const months = (ms: number[]) => ms.map((m) => MONTH_NAMES[m - 1]).join(', ');
+  const pick = (name: string, part: 'from' | 'to', v: number) => (
+    <select value={v} aria-label={`${name} ${part}`} onChange={(e) => set(name, part, e.target.value)}>
+      {MONTH_NAMES.map((m, i) => <option key={m} value={i + 1}>{m}</option>)}
+    </select>
+  );
+  return (
+    <Card title="🌦️ Seasons">
+      <p className="mu" style={{ marginTop: 0 }}>Months for each season in India. Right now it’s <b style={{ color: 'var(--tx)' }}>{seasonOf(+today().slice(5, 7), saved) || 'no season set'}</b>.</p>
+      <div className="tw">
+        <table>
+          <thead><tr><th>Season</th><th>From</th><th>To</th></tr></thead>
+          <tbody>
+            {seasonList(saved).map((s) => <tr key={s.name}><td>{s.ic} {s.name}</td><td>{pick(s.name, 'from', s.from)}</td><td>{pick(s.name, 'to', s.to)}</td></tr>)}
+          </tbody>
+        </table>
+      </div>
+      {missing.length ? <p role="status" style={{ color: 'var(--am)', margin: '8px 0 0', fontSize: 13 }}>No season covers {months(missing)}.</p> : null}
+      {twice.length ? <p role="status" style={{ color: 'var(--am)', margin: '8px 0 0', fontSize: 13 }}>{months(twice)} {twice.length === 1 ? 'is' : 'are'} in more than one season.</p> : null}
+      {Object.keys(saved).length ? <button type="button" className="fclear" style={{ marginTop: 10 }} onClick={() => setKey('seasons', {})}>↺ Back to India’s usual months</button> : null}
+    </Card>
+  );
+}
+
 export function Settings() {
   const { S, setKey, replaceAll, logout } = useStore();
   const canInstall = useInstall().show;
@@ -764,6 +795,7 @@ export function Settings() {
         <WeatherLocation />
         <p className="mu" style={{ marginBottom: 0 }}>Used by the weather card on the Overview page. Forecasts come from Open-Meteo (free, no account); only this place is sent to it.</p>
       </Card>
+      <SeasonSettings />
       <Card title="⏳ Life expectancy">
         <form onSubmit={saveLook}>
           <label>
