@@ -56,6 +56,8 @@ function StatementCard({ side }: { side: Side }) {
   );
 }
 
+const TENURES: [string, string][] = [['1 week', 'By week'], ['1 month', 'By month'], ['1 quarter', 'By quarter'], ['1 year', 'By year'], ['5 years', 'By 5 years']];
+
 /** ✅ The tasks towards a goal, indented under it; each can be ticked right here. */
 function GoalTasks({ rows }: { rows: any[] }) {
   const { patch } = useStore();
@@ -97,23 +99,29 @@ export function Goals() {
     );
   };
   const [mode, setMode] = useChartMode('goals');
+  // 🔭 by how long a goal's horizon is
+  const [tenure, setTenure] = useState('');
   const count = (rows: any[], key: (g: any) => string) => rows.reduce((a: Record<string, number>, g: any) => { const k = key(g); a[k] = (a[k] || 0) + 1; return a; }, {});
   const body = (side: Side) => (
     <>
       <StatementCard side={side} />
       <Hint>Anything you’re aiming for or working to finish, from a lifetime dream to a piece of work with a deadline. Put one under another with Part of, break it into sub tasks, and link everyday tasks to it from Todo.</Hint>
+      <div className="pills" role="group" aria-label="Goals by tenure" style={{ marginBottom: 12 }}>
+        <button type="button" className={!tenure ? 'on' : ''} onClick={() => setTenure('')}>All</button>
+        {TENURES.map(([h, l]) => <button key={h} type="button" className={tenure === h ? 'on' : ''} onClick={() => setTenure(h)}>{l} ({all.filter((g: any) => onSide(g, side) && g.horizon === h).length})</button>)}
+      </div>
       <Crud
-        key={side}
+        key={`${side}-${tenure}`}
         k="goal"
         reorderable
-        filter={(g) => onSide(g, side)}
+        filter={(g) => onSide(g, side) && (!tenure || g.horizon === tenure)}
         empty="No goals yet — add what you want to achieve."
         editable
         photoInTitle
         confirmDelete="goal"
         parentField="parent"
         childLabel="sub-goal"
-        defaults={{ ...sideDefaults(side), status: 'Not started' }}
+        defaults={{ ...sideDefaults(side), status: 'Not started', ...(tenure ? { horizon: tenure } : {}) }}
         card={card}
         // the table shows just these, in this order, then created / edited
         tableOrder={['title', 'why', 'status', 'area', 'wcat', 'steps', 'horizon', 'start', 'by']}

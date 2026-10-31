@@ -394,6 +394,27 @@ describe('dish meal type', () => {
     expect(ASK_FIRST.dish).toContain('dkind');
   });
 });
+describe('Todo', () => {
+  it('opens on Today', async () => {
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync('components/pages/planner.tsx', 'utf8')).toContain("before={[['📅 Today', todayTab]]}");
+  });
+  it('bulk edits only what was picked', async () => {
+    const { todoBulkChanges } = await import('@/components/BulkTodo');
+    expect(todoBulkChanges({})).toEqual({});
+    expect(todoBulkChanges({ plc: '5', important: 'Yes', urgent: 'No' })).toEqual({ plc: '5', important: true, urgent: false });
+    expect(todoBulkChanges({ due: '-' })).toEqual({ due: '', dueT: '' });
+    expect(todoBulkChanges({ cat: 'Health' })).toEqual({ cat: 'Health', work: '', wcat: '' });
+    expect(todoBulkChanges({ cat: 'Work', deleg: 'ven:2' })).toEqual({ cat: 'Work', deleg: 'ven:2' });
+  });
+});
+describe('Goals by tenure', () => {
+  it('offers each view', async () => {
+    const { Goals } = await import('@/components/pages/goals');
+    const html = renderToString(h(Goals));
+    for (const x of ['By week', 'By month', 'By quarter', 'By year', 'By 5 years']) expect(html).toContain(x);
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

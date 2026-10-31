@@ -15,6 +15,7 @@ import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins, sumOf } from '@/lib/util';
 import { linkHtml } from '@/lib/links';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
+import { BulkTodo } from '../BulkTodo';
 import { AttImg, checkItems, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
@@ -117,10 +118,12 @@ function TodoTab({ which }: { which: '*' | 'life' | 'work' }) {
   };
   // 📅 Today: open tasks due today or overdue (oldest first); one added here is due today
   const t0 = today();
+  const todoBulk = (rows: any[], clear: () => void) => <BulkTodo rows={rows} onDone={(after) => { after.forEach(tlink.fromTodo); clear(); }} />;
   const todayTab = (
     <div className="todo-tbl">
       <Crud
         k="todo"
+        bulk={todoBulk}
         photoInTitle
         line={todoLine}
         doneTick={tick}
@@ -145,7 +148,7 @@ function TodoTab({ which }: { which: '*' | 'life' | 'work' }) {
     <Tabbed
       label="📋 Tasks"
       analytics={<TodoAnalytics only={inTab} />}
-      more={[['📅 Today', todayTab]]}
+      before={[['📅 Today', todayTab]]}
       main={
         <>
           <PrintBtn label="Print today’s todo" onClick={() => printTodo(list)} />
@@ -160,6 +163,7 @@ function TodoTab({ which }: { which: '*' | 'life' | 'work' }) {
           <div className={'todo-tbl' + (tview !== 'list' ? ' only-modals' : '')}>
           <Crud
             k="todo"
+        bulk={todoBulk}
             reorderable
             photoInTitle
             line={todoLine}
@@ -201,6 +205,7 @@ function TodoTab({ which }: { which: '*' | 'life' | 'work' }) {
             {showDone ? (
               <Crud
             k="todo"
+        bulk={todoBulk}
             reorderable
             photoInTitle
             line={todoLine}
