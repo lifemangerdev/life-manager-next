@@ -275,7 +275,7 @@ export const BOOK_GENRES = [
   'Biography & Memoir', 'Self-help', 'Business & Finance', 'History', 'Science & Technology', 'Philosophy', 'Psychology',
   'Religion & Spirituality', 'Health & Fitness', 'Politics & Society', 'Travel', 'Cookbooks', 'Art & Design', 'Education & Reference',
 ];
-export const PLATS = ['Mobile application', 'Web application', 'Desktop application'];
+export const PLATS = ['Mobile application', 'Web application', 'Desktop application', 'Browser extension'];
 export const AREAS = ['Overview', 'Finance', 'Physical', 'Diet', 'Relationships', 'Work', 'Todo', 'Habits', 'Calendar', 'Journal', 'Lists', 'Photos', 'Docs', 'Settings', 'Other'];
 export const COUNTRY_CODES: [string, string][] = [
   ['+91', '🇮🇳'], ['+1', '🇺🇸'], ['+44', '🇬🇧'], ['+61', '🇦🇺'], ['+971', '🇦🇪'], ['+65', '🇸🇬'], ['+977', '🇳🇵'],
@@ -789,6 +789,7 @@ export const C: Record<string, Collection> = {
       f('iurl', 'iOS app link', '🍎', 'text', { opt: true, web: true, ph: 'Apple App Store link', showWhen: ['plat', ['Mobile application']], profileWhen: (p) => !p?.mobileOS || p.mobileOS === 'ios' || p.mobileOS === 'both' }),
       f('aurl', 'Android app link', '🤖', 'text', { opt: true, web: true, ph: 'Google Play Store link', showWhen: ['plat', ['Mobile application']], profileWhen: (p) => !p?.mobileOS || p.mobileOS === 'android' || p.mobileOS === 'both' }),
       f('wurl', 'Web app link', '🌐', 'text', { opt: true, web: true, ph: 'e.g. figma.com', showWhen: ['plat', ['Web application']] }),
+      f('xurl', 'Extension link', '🧩', 'text', { opt: true, web: true, ph: 'Chrome Web Store link', showWhen: ['plat', ['Browser extension']] }),
       // one tick per platform you download it on (a row's `stock` stays "downloaded on any", shared with its budgets)
       f('dlm', 'Downloaded on mobile?', '📱', 'checkbox', { yn: ['Downloaded on mobile', 'Not on mobile'], tick: true, showWhen: ['plat', ['Mobile application']], onlyIf: (r) => [].concat(r.plat || []).includes('Mobile application' as never) }),
       f('dld', 'Downloaded on desktop?', '🖥️', 'checkbox', { yn: ['Downloaded on desktop', 'Not on desktop'], tick: true, showWhen: ['plat', ['Desktop application']], onlyIf: (r) => [].concat(r.plat || []).includes('Desktop application' as never) }),
@@ -799,7 +800,7 @@ export const C: Record<string, Collection> = {
       { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
       f('site', 'Website / App', '🌐', 'combo', { ph: 'Search your software list or type a site', from: [['sw', 'name'], ['pw', 'site']], logoFrom: ['sw', 'name', 'photo'] }), f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not in the software list', filter: true }), f('brand', 'Vendor (brand)', '🏪', 'ref', { ref: 'ven', rl: (r) => r.name, rimg: 'logo', none: '—', opt: true, filter: true,
     // also a business (Work › Business) as "biz:<id>" or a job as "wk:<id>"
-    refExtra: (l) => [...l('biz').map((b: any) => [`biz:${b.id}`, `🏢 ${b.name}`] as [string, string]), ...l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string])] }), f('user', 'Username', '👤', 'combo', { opt: true, from: [['pw', 'user']], filter: true, ph: 'If it has one' }), f('email', 'Email', '📧', 'combo', { opt: true, from: [['pw', 'email']], filter: true, ph: 'name@example.com' }), f('pw', 'Password', '🔑', 'password', { mask: 2, opt: true }), f('url', 'Link', '🔗', 'url', { opt: true }), f('pcat', 'Category', '🏷️', 'select', { o: ['Social', 'Email', 'Banking', 'Shopping', 'Work', 'Entertainment', 'Other'], filter: true }), f('notes', 'Notes', '🗒️')], sort: 'site', asc: true },
+    refExtra: (l) => [...l('biz').map((b: any) => [`biz:${b.id}`, `🏢 ${b.name}`] as [string, string]), ...l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string])] }), f('user', 'Username', '👤', 'combo', { opt: true, from: [['pw', 'user']], filter: true, ph: 'If it has one' }), f('email', 'Email', '📧', 'combo', { opt: true, from: [['pw', 'email']], filter: true, ph: 'name@example.com' }), f('pw', 'Password', '🔑', 'password', { mask: 2, opt: true }), f('url', 'Link', '🔗', 'url', { opt: true }), f('pcat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'site', asc: true },
   // quotes you like: who said it, where it's from and what it's about (the same categories as tasks and habits)
   qt: { f: [f('quote', 'Quote', '💬', 'text', { wide: true, ph: 'The quote, as said or written' }), f('author', 'Said by', '🗣️', 'combo', { ...NOT_MET_PICK, from: [['nm', 'name'], ['qt', 'author']], ph: 'Search Not Met people or type a name', filter: true }), f('src', 'Source', '📚', 'text', { opt: true, ph: 'A book, film, speech…' }), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', filter: true }), f('fav', 'Favourite?', '⭐', 'checkbox'), f('notes', 'Notes', '🗒️')] },
   // bags you store things in: what each one is, where it's kept and what's packed in it (items from your Budget list)

@@ -507,6 +507,19 @@ describe('the wardrobe', () => {
     expect(clothCell('sleep', 'Monday:w1')).toBe('sleep/Monday:w1');
   });
 });
+describe('browser extensions', () => {
+  it('are a type of their own that also counts as web', async () => {
+    const { PLATS, C } = await import('@/lib/config');
+    const { onPlatform } = await import('@/components/pages/lists');
+    expect(PLATS).toContain('Browser extension');
+    const ext = { plat: ['Browser extension'] };
+    expect(onPlatform(ext, 'Browser extension') && onPlatform(ext, 'Web application')).toBe(true);
+    expect(onPlatform(ext, 'Mobile application')).toBe(false);
+    expect(onPlatform({ plat: ['Web application'] }, 'Browser extension')).toBe(false);
+    const pcat: any = C.pw.f.find((x: any) => x.n === 'pcat');
+    expect(pcat.opts((k: string) => (k === 'pcat' ? [{ name: 'Health' }] : []))).toContain('Health');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

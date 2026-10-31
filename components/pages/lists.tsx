@@ -1053,17 +1053,20 @@ export function Education() {
 }
 export const Ideas = () => <StatusList k="idea" label="Ideas" statuses={['New', 'Exploring', 'In progress', 'Done']} empty="No ideas yet — jot one down." />;
 
-const PLAT_PILLS: [string, string][] = [['', 'All'], ['Mobile application', '📱 Mobile'], ['Desktop application', '🖥️ Desktop'], ['Web application', '🌐 Web']];
+const PLAT_PILLS: [string, string][] = [['', 'All'], ['Mobile application', '📱 Mobile'], ['Desktop application', '🖥️ Desktop'], ['Web application', '🌐 Web'], ['Browser extension', '🧩 Extensions']];
+/** A browser extension also counts as web software, so it shows under Web too. */
+export const onPlatform = (s: any, plat: string) => { const on: string[] = [].concat(s.plat || []); return on.includes(plat) || (plat === 'Web application' && on.includes('Browser extension')); };
 const KIND_PILLS: ['' | 'apps' | 'local', string][] = [['', 'All'], ['apps', '📲 Apps'], ['local', '🏠 Local']];
 function SoftwareFilters({ render }: { render: (plat?: string, kind?: 'apps' | 'local') => ReactNode }) {
   const [plat, setPlat] = useState('');
   const [kind, setKind] = useState<'' | 'apps' | 'local'>('');
-  const k = plat === 'Web application' ? '' : kind;
+  const noKind = plat === 'Web application' || plat === 'Browser extension';
+  const k = noKind ? '' : kind;
   return (
     <>
       <div className="pills" role="group" aria-label="Filter software">
         {PLAT_PILLS.map(([v, l]) => <button key={l} type="button" aria-pressed={plat === v} className={plat === v ? 'on' : ''} onClick={() => setPlat(v)}>{l}</button>)}
-        {plat === 'Web application' ? null : <><span className="pills-sep" aria-hidden="true" />{KIND_PILLS.slice(1).map(([v, l]) => <button key={l} type="button" aria-pressed={k === v} className={k === v ? 'on' : ''} onClick={() => setKind(k === v ? '' : v)}>{l}</button>)}</>}
+        {noKind ? null : <><span className="pills-sep" aria-hidden="true" />{KIND_PILLS.slice(1).map(([v, l]) => <button key={l} type="button" aria-pressed={k === v} className={k === v ? 'on' : ''} onClick={() => setKind(k === v ? '' : v)}>{l}</button>)}</>}
       </div>
       {render(plat || undefined, k || undefined)}
     </>
@@ -1132,7 +1135,7 @@ export function Software() {
   // 🏠 Local: built into the device (clock, calculator…), tagged "local"; 📲 Apps: the rest
   const isLocal = (s: any) => [].concat(s.tags || []).some((t: string) => String(t).toLowerCase() === 'local');
   // biz: '*' all, a business's id, or '' the personal ones (Personal and Both)
-  const swIn = (s: any, plat?: string, kind?: 'apps' | 'local', biz = '*') => (biz === '*' || (biz ? inBiz(s, biz) : s.share !== 'Work')) && (!plat || [].concat(s.plat || []).includes(plat as never)) && (!kind || (kind === 'local') === isLocal(s));
+  const swIn = (s: any, plat?: string, kind?: 'apps' | 'local', biz = '*') => (biz === '*' || (biz ? inBiz(s, biz) : s.share !== 'Work')) && (!plat || onPlatform(s, plat)) && (!kind || (kind === 'local') === isLocal(s));
   const swList = (plat?: string, kind?: 'apps' | 'local', biz = '*', archived = false): ReactNode => (
     <>
     <Crud
