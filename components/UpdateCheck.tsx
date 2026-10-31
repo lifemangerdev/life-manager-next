@@ -1,9 +1,12 @@
 'use client';
 import { useEffect, useState } from 'react';
 
+/** The build a page came from, as Next.js writes it into the page's data; every deploy has a new one. */
+export const buildIdOf = (text: string) => text.match(/\\?"b\\?":\\?"([\w-]{10,})/)?.[1] || '';
+
 /**
  * The app is one page, so a tab left open keeps running the version it loaded. Every few minutes (and when you come
- * back to the tab) this asks the site for its current page; when that names a different build, a banner offers to reload.
+ * back to the tab) this asks the site for its current page; when that's from a different build, a banner offers to reload.
  * Skipped in development and inside the Android app, whose files are on the phone.
  */
 export function UpdateCheck() {
@@ -12,13 +15,12 @@ export function UpdateCheck() {
   useEffect(() => { const t = setTimeout(() => { try { sessionStorage.removeItem('lifemgr-chunk-reload'); } catch {} }, 15000); return () => clearTimeout(t); }, []);
   useEffect(() => {
     if (process.env.NODE_ENV !== 'production' || (window as any).Capacitor?.isNativePlatform?.()) return;
-    // this build's page script, e.g. /_next/static/chunks/app/page-5c6564321bc24f30.js
-    const mine = Array.from(document.scripts).map((s) => s.src.match(/\/_next\/static\/chunks\/app\/page-[^/]+\.js/)?.[0]).find(Boolean);
+    const mine = buildIdOf(Array.from(document.scripts).map((s) => s.textContent || '').join(' '));
     if (!mine) return;
     const check = async () => {
       try {
-        const html = await (await fetch('/', { cache: 'no-store' })).text();
-        if (html.includes('/_next/static/chunks/app/page-') && !html.includes(mine)) setReady(true);
+        const live = buildIdOf(await (await fetch('/', { cache: 'no-store' })).text());
+        if (live && live !== mine) setReady(true);
       } catch {} // offline: try again later
     };
     const onShow = () => { if (document.visibilityState === 'visible') check(); };
