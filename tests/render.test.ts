@@ -335,7 +335,12 @@ describe('the Diet page', () => {
     expect(renderToString(h(Diet))).toContain('Dishes');
     expect(renderToString(h(MealPlanner))).toContain('＋ Dish');
     const { ASK_FIRST, C } = await import('@/lib/config');
-    expect(ASK_FIRST.meal).toContain('time');
+    expect(ASK_FIRST.meal).toEqual(expect.arrayContaining(['food', 'photo']));
+    expect(ASK_FIRST.dish).toEqual(['photo', 'cuisine', 'mtype']);
+    const by = (n: string): any => C.meal.f.find((x: any) => x.n === n);
+    expect(by('time').unsure).toBe('Not sure');
+    expect([by('food').l, by('food').t, by('meal').l]).toEqual(['Meal', 'chips', 'Meal type']);
+    expect(by('photo').img).toBe(true);
     expect((C.meal.f.find((x: any) => x.n === 'food') as any).from[0][0]).toBe('dish');
   });
 });

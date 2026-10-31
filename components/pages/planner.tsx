@@ -3,6 +3,7 @@ import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState
 import { bizIds, C, delegName, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { mealsOn } from '@/lib/meals';
+import { foodsOf } from '@/lib/dishes';
 import { dayMoney } from '@/lib/daymoney';
 import { needOrWant } from './finance';
 import { pct, Rate, schCompletion } from '@/lib/schstats';
@@ -1963,7 +1964,7 @@ export function WhatIAte({ date }: { date: string }) {
       <h4>🍽️ What I ate today? <small className="mu" style={{ fontWeight: 400 }}>from your Food logger</small></h4>
       {eaten.length ? (
         <ul>
-          {eaten.map((m: any) => <li key={m.id}>{m.time ? <span className="mu">{fmtTime(m.time)} </span> : null}<b>{m.meal}</b> {m.food}{+m.cal ? <span className="mu"> · {+m.cal} kcal</span> : null}</li>)}
+          {eaten.map((m: any) => <li key={m.id}>{m.time ? <span className="mu">{fmtTime(m.time)} </span> : null}<b>{m.meal}</b> {foodsOf(m).join(', ')}{+m.cal ? <span className="mu"> · {+m.cal} kcal</span> : null}</li>)}
           {kcal ? <li className="mu">🔥 {kcal} kcal in all</li> : null}
         </ul>
       ) : <p className="mu">Nothing in your food logger yet (Diet › Food logger).</p>}

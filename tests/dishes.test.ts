@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { newDishes, planDishes, planLines, renameInPlan, seedDishes } from '@/lib/dishes';
+import { foodsOf, newDishes, planDishes, planLines, renameInPlan, seedDishes } from '@/lib/dishes';
 import { upgrade } from '@/lib/upgrade';
 
 describe('dishes', () => {
@@ -29,5 +29,14 @@ describe('fasting', () => {
   });
   it('leaves the Dishes list if it got in', () => {
     expect(upgrade({ dish: [{ id: 1, name: 'Fasting' }, { id: 2, name: 'Poha' }] }).dish.map((d: any) => d.name)).toEqual(['Poha']);
+  });
+});
+
+describe('a logged meal', () => {
+  it('reads old single names and new lists alike', () => {
+    expect(foodsOf({ food: 'Poha' })).toEqual(['Poha']);
+    expect(foodsOf({ food: ['Dal', ' Rice '] })).toEqual(['Dal', 'Rice']);
+    expect(foodsOf({})).toEqual([]);
+    expect(seedDishes({ meal: [{ food: ['Dal', 'Rice'], cal: 500 }] }, 1).map((d: any) => [d.name, d.cal])).toEqual([['Dal', undefined], ['Rice', undefined]]);
   });
 });

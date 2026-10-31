@@ -455,6 +455,9 @@ function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: string[]
     return () => el?.removeEventListener('chips:set', on);
   }, []);
   const items = useSuggestions(f, k).filter((s) => !vals.some((x) => x.toLowerCase() === s.v.toLowerCase()));
+  // tells the form, which can't see these as it does a box being typed in
+  const first = useRef(true);
+  useEffect(() => { if (first.current) { first.current = false; return; } box.current?.dispatchEvent(new CustomEvent('chips:changed', { bubbles: true, detail: f.n })); }, [vals, f.n]);
   const addVal = (v: string) => {
     v = v.trim();
     if (hash) v = v.replace(/^#+/, '').trim();
@@ -1336,6 +1339,7 @@ export const refExtras = (f: Field, list: (k: string) => any[]): [string, string
 export const fieldVal = (f: Field, r: any) => (f.derive ? f.derive(r) : r[f.n]);
 export const safeText = (v: any): string => {
   if (typeof v === 'string' || typeof v === 'number') return String(v);
+  if (Array.isArray(v)) return v.map(safeText).filter(Boolean).join(', ');
   if (v && typeof v === 'object') return String(v.title ?? v.name ?? v.text ?? '');
   return '';
 };
@@ -2214,11 +2218,13 @@ export function Crud({
     const body = f.sec && el ? <Fragment key={'sec-' + f.n}><div className="fsec">{f.sec}</div>{el}</Fragment> : el;
     return el && isMore(f) ? <div key={'more-' + f.n} className="fm">{body}</div> : body;
   };
+  const changeRef = useRef(onChange);
+  changeRef.current = onChange;
   const form = (ed: any) => {
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
     const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2 } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
     return (
-      <form key={ed ? 'edit' + ed.id : 'new' + formN} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
+      <form key={ed ? 'edit' + ed.id : 'new' + formN} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => changeRef.current?.(el, (e as CustomEvent<string>).detail)); autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
         {[...c.f.filter((f) => f.askFirst), ...c.f.filter((f) => !f.askFirst)].map((f) => withSec(f, (() => {
           // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange
           // worked out from other fields, never typed in

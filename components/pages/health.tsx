@@ -4,10 +4,10 @@ import { NavCtx } from './home';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
-import { AttImg, Crud, LinkText, setFieldValue } from '../Crud';
+import { AttImg, chipValues, Crud, LinkText, setFieldValue } from '../Crud';
 import { MUSCLES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
-import { newDishes, planLines, renameInPlan } from '@/lib/dishes';
+import { foodsOf, newDishes, planLines, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf } from './timer';
 
 // Common diet types; Eggetarian and Jain are widely used in India
@@ -73,13 +73,24 @@ function useAddDishes() {
 function FoodLogger() {
   const { list } = useStore();
   const addDishes = useAddDishes();
+  // the picked dishes' figures added up; a figure you've changed by hand stays
   const fill = (form: HTMLFormElement, name: string) => {
     if (name !== 'food') return;
-    const el = form.elements as any, typed = String(el.namedItem('food')?.value || '').trim().toLowerCase();
-    const d = list('dish').find((x: any) => String(x.name || '').trim().toLowerCase() === typed);
-    if (d) DISH_FIGS.forEach((n) => { const box = el.namedItem(n); if (box && !box.value && d[n]) setFieldValue(box, String(d[n])); });
+    const el = form.elements as any, picked = chipValues(form, 'food').map((n) => n.trim().toLowerCase());
+    const auto = JSON.parse(form.dataset.dishFigs || '{}');
+    const dishes = list('dish').filter((x: any) => picked.includes(String(x.name || '').trim().toLowerCase()));
+    DISH_FIGS.forEach((n) => {
+      const box = el.namedItem(n);
+      if (!box || (box.value && box.value !== auto[n])) return;
+      const total = dishes.reduce((a: number, d: any) => a + (+d[n] || 0), 0);
+      auto[n] = total ? String(total) : '';
+      setFieldValue(box, auto[n]);
+    });
+    form.dataset.dishFigs = JSON.stringify(auto);
   };
-  return <Crud k="meal" empty="Log your first meal." editable confirmDelete="meal" onChange={fill} onAdded={(r) => addDishes([r.food], r)} onEdited={(_, r) => addDishes([r.food], r)} />;
+  // a dish only takes the meal's figures when it's the only one in it
+  const toDishes = (r: any) => { const foods = foodsOf(r); addDishes(foods, foods.length === 1 ? r : {}); };
+  return <Crud k="meal" empty="Log your first meal." editable confirmDelete="meal" onChange={fill} onAdded={toDishes} onEdited={(_, r) => toDishes(r)} />;
 }
 
 /** 🍲 The dishes you eat. Renaming one follows through to the Food logger and Meal planner. */
@@ -89,7 +100,7 @@ function Dishes() {
   return (
     <Crud k="dish" empty="No dishes yet: add one, or log or plan a meal." editable confirmDelete="dish" onEdited={(before, r) => {
       if (same(before.name, r.name)) return;
-      list('meal').filter((m: any) => same(m.food, before.name)).forEach((m: any) => patch('meal', m.id, { food: r.name }));
+      list('meal').filter((m: any) => foodsOf(m).some((x) => same(x, before.name))).forEach((m: any) => patch('meal', m.id, { food: foodsOf(m).map((x) => (same(x, before.name) ? r.name : x)) }));
       if (S.mealPlan) setKey('mealPlan', renameInPlan(S.mealPlan, before.name, r.name));
     }} />
   );
