@@ -1,12 +1,14 @@
 /* Dishes (Diet › Dishes): the one list behind the Food logger and the Meal planner. A name typed in either joins it. */
 const key = (s: any) => String(s ?? '').trim().toLowerCase();
+/** Words for not eating, which belong in a plan but aren't dishes. */
+export const notADish = (name: any) => /^(fast|fasting|vrat|upvas|upwas|skip|skipped|no meal|nothing|none|-+)$/i.test(String(name ?? '').trim());
 /** A meal plan box holds one dish a line. */
 export const planLines = (text: any) => String(text ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
 export const planDishes = (plan: any): string[] => Object.values(plan || {}).flatMap((day: any) => Object.values(day || {}).flatMap(planLines));
 /** The names not yet in the list, each once, as first typed. */
 export function newDishes(names: any[], dishes: any[]): string[] {
   const seen = new Set(dishes.map((d) => key(d.name))), out: string[] = [];
-  names.forEach((n) => { const k = key(n); if (k && !seen.has(k)) { seen.add(k); out.push(String(n).trim()); } });
+  names.forEach((n) => { const k = key(n); if (k && !notADish(n) && !seen.has(k)) { seen.add(k); out.push(String(n).trim()); } });
   return out;
 }
 /** The plan with a renamed dish changed in every box. */

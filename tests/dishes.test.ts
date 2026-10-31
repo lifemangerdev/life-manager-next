@@ -21,3 +21,13 @@ describe('dishes', () => {
     expect(upgrade({ ...one, dish: [] }).dish).toEqual([]);
   });
 });
+
+describe('fasting', () => {
+  it('stays in the plan but is not a dish', () => {
+    expect(newDishes(['Fasting', 'fast', 'Skip', 'Fasting chaat', 'Poha'], [])).toEqual(['Fasting chaat', 'Poha']);
+    expect(seedDishes({ mealPlan: { Mon: { lunch: 'Fasting\nFruit' } } }, 1).map((d) => d.name)).toEqual(['Fruit']);
+  });
+  it('leaves the Dishes list if it got in', () => {
+    expect(upgrade({ dish: [{ id: 1, name: 'Fasting' }, { id: 2, name: 'Poha' }] }).dish.map((d: any) => d.name)).toEqual(['Poha']);
+  });
+});
