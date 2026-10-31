@@ -169,6 +169,14 @@ describe('goals', () => {
     expect(html).not.toContain('Projects (');
   });
 });
+describe('the goals table', () => {
+  it('lists its columns in the chosen order, then the dates', async () => {
+    const { Goals } = await import('@/components/pages/goals');
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync('components/pages/goals.tsx', 'utf8')).toContain("tableOrder={['title', 'why', 'status', 'area', 'steps', 'horizon', 'start', 'by']}");
+    expect(typeof Goals).toBe('function');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

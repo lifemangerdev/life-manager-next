@@ -7,7 +7,7 @@ import { PROD_CATS_KEY, prodLabel } from '@/lib/categories';
 import { Bar, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, checkItems, ChecklistView, Crud, Hint, safeText } from '../Crud';
 
-/** Milestones ticked off, as "3 / 5". */
+/** Sub tasks ticked off, as "3 / 5". */
 const stepsDone = (g: any) => { const s = checkItems(g.steps); return s.length ? `${s.filter((x) => x.d).length} / ${s.length}` : ''; };
 
 /** 🌟 Your personal vision and mission statement, at the top of Goals (one for you, not per goal). */
@@ -44,7 +44,7 @@ function Statement() {
 
 /**
  * Goals: anything you're aiming for or working to finish, from a lifetime dream to a piece of work with a deadline. Each can have
- * a time horizon, dates, milestones, progress and a status; one can sit under another, and tasks link to it under Todo.
+ * a time horizon, dates, sub tasks, progress and a status; one can sit under another, and tasks link to it under Todo.
  */
 export function Goals() {
   const { list, patch } = useStore();
@@ -65,7 +65,7 @@ export function Goals() {
         {g.prog !== undefined && g.prog !== '' ? <><Bar pct={+g.prog || 0} /><small className="mu">📈 {+g.prog || 0}%</small></> : null}
         {g.why ? <p style={{ margin: '4px 0', fontSize: 13, whiteSpace: 'pre-line' }}>💭 {g.why}</p> : null}
         {g.measure ? <div style={{ fontSize: 13 }}>📏 Done when: {g.measure}</div> : null}
-        {checkItems(g.steps).length ? <div style={{ fontSize: 13 }}><span className="mu">🪜 Milestones {stepsDone(g)}</span><ChecklistView v={g.steps} onSet={(v) => patch('goal', g.id, { steps: v, edited: new Date().toISOString() })} /></div> : null}
+        {checkItems(g.steps).length ? <div style={{ fontSize: 13 }}><span className="mu">🪜 Sub tasks {stepsDone(g)}</span><ChecklistView v={g.steps} onSet={(v) => patch('goal', g.id, { steps: v, edited: new Date().toISOString() })} /></div> : null}
         {tasksFor(g).length ? <div className="mu" style={{ fontSize: 12 }}>✅ {open.length} open task{open.length === 1 ? '' : 's'} of {tasksFor(g).length} towards it</div> : null}
       </>
     );
@@ -96,7 +96,7 @@ export function Goals() {
       main={
         <>
           <Statement />
-          <Hint>Anything you’re aiming for or working to finish, from a lifetime dream to a piece of work with a deadline. Put one under another with Part of, break it into milestones, and link everyday tasks to it from Todo.</Hint>
+          <Hint>Anything you’re aiming for or working to finish, from a lifetime dream to a piece of work with a deadline. Put one under another with Part of, break it into sub tasks, and link everyday tasks to it from Todo.</Hint>
           <Crud
             k="goal"
             empty="No goals yet — add what you want to achieve."
@@ -107,10 +107,9 @@ export function Goals() {
             childLabel="sub-goal"
             defaults={{ status: 'Not started' }}
             card={card}
-            extra={[
-              { l: 'Milestones', ic: '🪜', after: 'steps', cell: (g) => stepsDone(g) || null },
-              { l: 'Tasks', ic: '✅', cell: (g) => { const ts = tasksFor(g); return ts.length ? `${ts.filter((t: any) => t.status !== 'Completed').length} open / ${ts.length}` : null; } },
-            ]}
+            // the table shows just these, in this order, then created / edited
+            tableOrder={['title', 'why', 'status', 'area', 'steps', 'horizon', 'start', 'by']}
+            tableHide={['biz', 'photo', 'measure', 'prog', 'notes']}
           />
         </>
       }

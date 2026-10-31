@@ -678,7 +678,7 @@ export const C: Record<string, Collection> = {
       f('by', 'Target date / deadline', '🎯', 'date', { blank: true }),
       f('why', 'Vision / purpose — why it matters', '💭', 'text', { para: true, opt: true, ph: 'What it gives you, and why you want it' }),
       f('measure', 'Done when…', '📏', 'text', { opt: true, addHide: true, ph: 'e.g. ₹1 crore saved, a marathon finished, the app launched' }),
-      f('steps', 'Milestones', '🪜', 'checklist', { opt: true }),
+      f('steps', 'Sub tasks', '🪜', 'checklist', { opt: true }),
       f('prog', 'Progress', '📈', 'number', { opt: true, addHide: true, ph: '0–100 %', fmt: (v) => (v === '' || v == null ? '—' : `${+v}%`) }),
       f('status', 'Status', '🔖', 'select', { o: ['Not started', 'In progress', 'On hold', 'Achieved', 'Dropped'], inline: true, filter: true }),
       f('notes', 'Notes', '🗒️'),
