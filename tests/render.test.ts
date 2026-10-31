@@ -186,6 +186,20 @@ describe('goals order', () => {
     expect(readFileSync('components/pages/goals.tsx', 'utf8')).toMatch(/k="goal"\s+reorderable/);
   });
 });
+describe('a schedule line', () => {
+  it('says what the activity is done using, in both schedules', async () => {
+    const { C } = await import('@/lib/config');
+    const { SchLine } = await import('@/components/pages/planner');
+    for (const k of ['sch', 'schi']) expect(C[k].f.find((f: any) => f.n === 'uses')?.t).toBe('links');
+    const before = store.list;
+    store.list = (k: string) => (k === 'sw' ? [{ id: 5, name: 'Notion' }] : k === 'bud' ? [{ id: 6, name: 'Pen' }] : []);
+    const html = renderToString(h(SchLine, { r: { id: 1, title: 'Journaling', from: '04:30', to: '05:00', uses: ['sw:5', 'bud:6'] } }));
+    const none = renderToString(h(SchLine, { r: { id: 1, title: 'Journaling' } }));
+    store.list = before;
+    expect(html.replace(/<!-- -->/g, '')).toContain('using <b>Notion, Pen</b>');
+    expect(none).not.toContain('using');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

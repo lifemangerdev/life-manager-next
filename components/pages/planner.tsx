@@ -11,7 +11,7 @@ import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins, sumOf } from '@/lib/util';
 import { linkHtml } from '@/lib/links';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
-import { AttImg, checkItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
+import { AttImg, checkItems, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -1244,8 +1244,9 @@ function SchPlay({ r }: { r: any }) {
 }
 
 /** A schedule activity in the List view: "Do Gym from 6:00 am to 7:00 am in Home for 1h" (missing parts are left out). */
-function SchLine({ r }: { r: any }) {
+export function SchLine({ r }: { r: any }) {
   const { list } = useStore();
+  const using = linkedItems(C.sch.f.find((f) => f.n === 'uses')!, r.uses, list).map((x) => x.name);
   const place = r.plc ? list('plc').find((p: any) => String(p.id) === String(r.plc))?.title : '';
   const span = fmtSpan(spanMins(r.from, r.to));
   return (
@@ -1255,6 +1256,7 @@ function SchLine({ r }: { r: any }) {
       {r.to ? <> to <b>{fmtTime(r.to)}</b></> : null}
       {place ? <> in <b>{place}</b></> : null}
       {span ? <> for <b>{span}</b></> : null}
+      {using.length ? <> using <b>{using.join(', ')}</b></> : null}
       {' '}<SchPlay r={r} />
     </>
   );

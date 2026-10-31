@@ -100,7 +100,7 @@ export const BIZ_CATS_KEY = 'bcat';
 const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bottle', 'bag', 'carton', 'can', 'roll', 'pair', 'set', 'metre', 'feet'];
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
-  meal: ['cal'], word: ['area'], goal: ['biz', 'horizon', 'start'], con: ['phone', 'photo', 'close', 'biz'], bud: ['ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con'], sw: ['plat', 'vendor', 'photo', 'isVen'],
+  meal: ['cal'], word: ['area'], goal: ['biz', 'horizon', 'start'], sch: ['uses'], schi: ['uses'], con: ['phone', 'photo', 'close', 'biz'], bud: ['ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con'], sw: ['plat', 'vendor', 'photo', 'isVen'],
   ven: ['web', 'phone', 'logo'], pw: ['pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['att', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -392,7 +392,7 @@ const SOUND_F = f('sound', 'Reminder sound', '🔊', 'select', { o: ALARM_SOUND_
 /** 🔁 Same steps as: another activity of the same schedule whose Sub steps this one follows (its own Sub is then hidden). */
 const STEPS_F = (k: string) => f('stepsOf', 'Same steps as', '🔁', 'ref', { ref: k, rl: (r) => `${r.title || 'Untitled'}${r.from ? ` (${r.from})` : ''}`, none: '— (its own steps)', opt: true, noCol: true, search: true });
 const withSteps = (k: string) => (x: Field): Field[] => (x.n === 'sub' ? [STEPS_F(k), { ...x, hideWhen: ['stepsOf', ['*']] }] : [x]);
-const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), SOUND_F, f('sub', 'Sub', '☑️', 'checklist', { opt: true, reset: true }), f('notes', 'Notes', '🗒️')];
+const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), SOUND_F, f('uses', 'Using', '🧰', 'links', { opt: true, links: [['sw', 'name', '💻 Software', 'photo'], ['bud', 'name', '💰 Budget', 'photo']], ph: 'Search your software and budget items' }), f('sub', 'Sub', '☑️', 'checklist', { opt: true, reset: true }), f('notes', 'Notes', '🗒️')];
 
 export const C: Record<string, Collection> = {
   /* ---------- Finance ---------- */
