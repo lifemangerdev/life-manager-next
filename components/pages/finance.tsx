@@ -231,7 +231,7 @@ export const variableLim = (r: any, customers: number) => {
   return Math.round((own + perCustomer * price * customers) * 100) / 100;
 };
 /** What follows a budget item's name, and its expenses': " (Steel) (Black)". */
-export const lookOf = (b: any) => (b ? [b.material, b.color].filter(Boolean).map((x) => ` (${x})`).join('') : '');
+export const lookOf = (b: any) => (b ? [b.material, b.color, b.buyUnit ? unitText(b.buyQty, b.buyUnit) : ''].filter(Boolean).map((x) => ` (${x})`).join('') : '');
 export const budgetOf = (r: any, buds: any[]) =>
   r.bud !== undefined ? buds.find((b) => String(b.id) === String(r.bud)) : catBudget(r.cat, buds);
 

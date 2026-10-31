@@ -227,6 +227,21 @@ describe('sub-item minutes', () => {
     expect(fmtMinsShort(90)).toBe('1h 30m');
   });
 });
+describe('a budget name', () => {
+  it('shows material, colour and purchase unit in brackets', async () => {
+    const { lookOf } = await import('@/components/pages/finance');
+    expect(lookOf({ material: 'Steel', buyQty: 1, buyUnit: 'kg' })).toBe(' (Steel) (1 kg)');
+    expect(lookOf({ buyUnit: 'box' })).toBe(' (box)');
+    expect(lookOf({ buyQty: 5 })).toBe('');
+  });
+});
+describe('songs in no playlist', () => {
+  it('are told apart', async () => {
+    const { notInPlaylist } = await import('@/components/pages/lists');
+    expect([{}, { pls: [] }, { pls: [''] }].every(notInPlaylist)).toBe(true);
+    expect(notInPlaylist({ pls: ['Gym'] })).toBe(false);
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

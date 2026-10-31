@@ -3,8 +3,8 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { BIZ_CATS_KEY, C } from '@/lib/config';
-import { ytId, ytInfo } from '@/lib/youtube';
 import { linkName } from './Crud';
+import { linkDetails } from './pages/lists';
 import { FIN_CATS_KEY } from '@/lib/categories';
 import { guessCategory } from '@/lib/guesscat';
 import { Capture, CaptureKind, parseCapture, timeEntry } from '@/lib/capture';
@@ -63,8 +63,15 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
       const status = (C[k].f.find((f) => f.n === 'status')?.o as string[] | undefined)?.[0];
       const hasLink = C[k].f.some((f) => f.n === 'url');
       add(k, { id, created, title: title || (url ? linkName(url) : ''), ...(status ? { status } : {}), ...(hasLink && url ? { url } : {}) });
-      // only a YouTube link: its own title
-      if (!title && url && ytId(url)) ytInfo(url).then((i) => { if (i?.title) patch(k, id, { title: i.title }); }).catch(() => {});
+      // a link fills in the rest (its cover first of all), as pasting it into the form does; what was typed stays
+      if (url) linkDetails(k, url).then((d) => {
+        const known = new Set(C[k].f.map((f) => f.n));
+        patch(k, id, {
+          ...(!title && d.title ? { title: d.title } : {}),
+          ...(d.image && known.has('photo') ? { photo: { id: `${k}-${id}-photo`, name: linkName(d.image), type: 'link', url: d.image } } : {}),
+          ...Object.fromEntries((['artist', 'album', 'dur', 'lang'] as const).filter((n) => d[n] && known.has(n)).map((n) => [n, d[n]])),
+        });
+      }).catch(() => {});
     } else if (k === 'tt') {
       const cat = work ? 'Work' : 'Other';
       if (p.mins) { const n = new Date(); add('tt', { id, created, cat, ...timeEntry(p, today(), n.getHours() * 60 + n.getMinutes()) }); }

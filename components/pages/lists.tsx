@@ -491,6 +491,24 @@ export function songLanguage(title: string, channel: string) {
 }
 
 /** Pasting a YouTube or Spotify link on a song fills the blanks: name, artist (when clear), album, length, language, cover. */
+/** What a pasted link can tell about a song, video or course: its name and cover (and, for a song, who and how long). */
+export async function linkDetails(k: string, url: string): Promise<{ title?: string; image?: string; artist?: string; album?: string; dur?: string; lang?: string }> {
+  const id = ytId(url);
+  if (k === 'mus' && isSpotifyTrack(url)) {
+    const t = await spotifyTrack(url);
+    return t ? { title: t.title, artist: t.artist, album: t.album, image: t.image, lang: songLanguage(t.title, ''), ...(t.secs ? { dur: mmss(t.secs) } : {}) } : {};
+  }
+  if (id) {
+    const i = await ytInfo(url).catch(() => null);
+    if (k !== 'mus') return { image: ytThumb(id), title: i?.title, lang: i ? guessLanguage(i.title) : undefined };
+    const secs = await ytDuration(id).catch(() => 0);
+    const song = i ? songFromYouTube(i.title, i.author) : null;
+    return { image: ytThumb(id), title: song?.song, artist: song?.artist, lang: i ? songLanguage(i.title, i.author) : undefined, ...(secs ? { dur: mmss(secs) } : {}) };
+  }
+  const p = await linkPreview(url).catch(() => null);
+  return p ? { title: p.title, image: p.image, lang: p.lang } : {};
+}
+
 const fillSong = (form: HTMLFormElement, name: string) => {
   if (name !== 'url') return;
   const el = form.elements as any;
@@ -566,15 +584,15 @@ export function Music() {
         <Playlists onOpen={setPl} />
       ) : (
         <>
-          {pl ? <h3 className="pl-hd"><button className="fclear" onClick={() => setPl('')}>‹ All playlists</button> 📃 {pl}</h3> : null}
+          {pl ? <h3 className="pl-hd"><button className="fclear" onClick={() => setPl('')}>‹ All playlists</button> {pl === OTHERS ? '🎵 Others' : `📃 ${pl}`}</h3> : null}
           <Crud
             key={pl}
             k="mus"
-            empty={pl ? `No songs in “${pl}” yet.` : 'No favourite songs yet.'}
+            empty={pl === OTHERS ? 'Every song is in a playlist.' : pl ? `No songs in “${pl}” yet.` : 'No favourite songs yet.'}
             editable
             confirmDelete="song"
-            filter={pl ? (x) => [].concat(x.pls || []).includes(pl as never) : undefined}
-            defaults={pl ? { pls: pl } : undefined}
+            filter={pl === OTHERS ? notInPlaylist : pl ? (x) => [].concat(x.pls || []).includes(pl as never) : undefined}
+            defaults={pl && pl !== OTHERS ? { pls: pl } : undefined}
             onChange={fillSong}
             onAdded={(r) => { toNotMet(r); nameSong(r); }}
             onEdited={(_, r) => { toNotMet(r); nameSong(r); }}
@@ -590,6 +608,10 @@ const playlistNames = (list: (k: string) => any[]) =>
   [...new Set([...list('mpl').map((p: any) => p.name), ...list('mus').flatMap((s: any) => [].concat(s.pls || []))])].filter(Boolean).sort() as string[];
 
 /** Playlist cards: cover (a chosen song's cover art, else the first with one), song count; new, open, rename, cover, delete. */
+// songs in no playlist, shown as one (it isn't a playlist of its own: a real one can be called Others too)
+const OTHERS = '\u0000others';
+export const notInPlaylist = (s: any) => ![].concat(s.pls || []).filter(Boolean).length;
+
 function Playlists({ onOpen }: { onOpen: (name: string) => void }) {
   const { list, add, patch, del } = useStore();
   const [newName, setNewName] = useState<string | null>(null);
@@ -599,6 +621,7 @@ function Playlists({ onOpen }: { onOpen: (name: string) => void }) {
   const [askDel, setAskDel] = useState('');
   const [err, setErr] = useState('');
   const names = playlistNames(list);
+  const others = list('mus').filter(notInPlaylist), otherCover = others.find((s: any) => s.photo);
   const songs = (n: string) => list('mus').filter((s: any) => [].concat(s.pls || []).includes(n as never));
   const rec = (n: string) => list('mpl').find((p: any) => p.name === n);
   const coverOf = (n: string) => { const ss = songs(n); return ss.find((s: any) => s.id === rec(n)?.cover && s.photo) || ss.find((s: any) => s.photo); };
@@ -651,7 +674,7 @@ function Playlists({ onOpen }: { onOpen: (name: string) => void }) {
         )}
       </div>
       {err ? <p style={{ color: 'var(--rd)' }}>{err}</p> : null}
-      {!names.length ? <Empty>No playlists yet — create one above, or type a playlist name on a song.</Empty> : null}
+      {!names.length && !others.length ? <Empty>No playlists yet — create one above, or type a playlist name on a song.</Empty> : null}
       <div className="albg">
         {names.map((n) => {
           const ss = songs(n), c = coverOf(n);
@@ -678,6 +701,15 @@ function Playlists({ onOpen }: { onOpen: (name: string) => void }) {
             </div>
           );
         })}
+        {others.length ? (
+          <div className="card albc albc-go" onClick={(e) => { if (!(e.target as HTMLElement).closest('button')) onOpen(OTHERS); }}>
+            <button className="albc-cov" title="Open songs in no playlist" onClick={() => onOpen(OTHERS)}>
+              {otherCover ? <AttImg att={otherCover.photo} alt="" /> : <span className="albc-empty">🎵</span>}
+            </button>
+            <h4>🎵 Others</h4>
+            <small className="mu">{others.length} song{others.length === 1 ? '' : 's'} in no playlist</small>
+          </div>
+        ) : null}
       </div>
       {picking ? (
         <div className="modal-bg" onClick={() => setPicking('')}>
