@@ -79,6 +79,7 @@ export function Goals() {
       <Crud
         key={side}
         k="goal"
+      reorderable
         filter={(g) => onSide(g, side)}
         empty="No goals yet — add what you want to achieve."
         editable

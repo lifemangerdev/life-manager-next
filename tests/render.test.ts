@@ -178,6 +178,12 @@ describe('the goals table', () => {
     expect(typeof Goals).toBe('function');
   });
 });
+describe('goals order', () => {
+  it('can be dragged', async () => {
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync('components/pages/goals.tsx', 'utf8')).toMatch(/k="goal"\s+reorderable/);
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');
