@@ -67,7 +67,7 @@ export type Field = {
   avatar?: boolean; // 'file' photo: without one, a person's initials on a colour by gender (Avatar)
   sec?: string; // the form shows this as a section heading above the field (e.g. '🌐 Social media')
   last?: boolean | number; // shown after the other fields in tables, cards and lists (the form keeps it where it is); numbers set their order
-  coverText?: boolean; // 'file' photo: rows without one show their name, large, as the cover
+  coverText?: boolean; // 'file' photo: rows without one show their name as the cover
   bare?: boolean; // 'file' photo: rows without one show nothing in its place (no placeholder icon)
   split?: string; // 'select' with grouped choices: asked as two dropdowns — the main choice, then (this label) one of its subs
   alt?: { when: [string, string[]]; opts: (list: (k: string) => any[], dep: string) => any[]; vic?: (list: (k: string) => any[], v: string) => string }; // 'select': other choices while another field has one of these (dep: its value) values ('*' = any)

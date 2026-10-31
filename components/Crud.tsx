@@ -2040,10 +2040,14 @@ export function Crud({
     onEdited?.(r, after);
   };
   /** Gallery card for lists without their own: photo, title, then every filled-in field. */
-  const autoCard = (r: any) => (
+  const autoCard = (r: any) => {
+    // the name is already the cover: it isn't written again underneath
+    const nameIsCover = !!photoF?.coverText && !photoF.bare && !r[photoF.n];
+    const suffix = titleSuffix?.(r);
+    return (
     <>
-      {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt={String(nameOf(r) ?? '')} className="cph" /> : photoF.bare ? null : photoF.coverText ? <div className="cph cph-text">{nameOf(r)}</div> : photoF.avatar ? <Avatar r={r} className="cph" /> : <div className="cph">{photoF.fallbackIc?.(list, r) || photoF.ic || '🖼️'}</div>) : null}
-      <h4 style={{ paddingRight: 56 }}>
+      {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt={String(nameOf(r) ?? '')} className="cph" /> : photoF.bare ? null : photoF.coverText ? <div className={'cph cph-text' + (String(nameOf(r) ?? '').length > 40 ? ' long' : String(nameOf(r) ?? '').length > 18 ? ' mid' : '')} title={String(nameOf(r) ?? '')}><span>{nameOf(r)}</span></div> : photoF.avatar ? <Avatar r={r} className="cph" /> : <div className="cph">{photoF.fallbackIc?.(list, r) || photoF.ic || '🖼️'}</div>) : null}
+      {nameIsCover && !c.done && !suffix ? null : <h4 style={{ paddingRight: 56 }}>
         {c.done ? (
           <input
             type="checkbox"
@@ -2053,8 +2057,8 @@ export function Crud({
             onChange={(e) => patch(k, r.id, { done: e.target.checked, ...(beforeToggle?.(r, e.target.checked) || {}) })}
           />
         ) : null}
-        {titleF?.ic ? titleF.ic + ' ' : ''}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}
-      </h4>
+        {nameIsCover ? null : <>{titleF?.ic ? titleF.ic + ' ' : ''}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}</>}{suffix}
+      </h4>}
       <dl className="kv">
         {showF
           .filter((f) => f !== titleF && f !== photoF && f.n !== 'notes' && !f.noShow && !f.mini && !hideCols?.includes(f.n) && (!f.onlyIf || f.onlyIf(r)) && (f.yn || f.inline || fieldVal(f, r) !== undefined) && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
@@ -2069,7 +2073,8 @@ export function Crud({
       {c.f.some((f) => f.mini) ? <div className="minis">{c.f.filter((f) => f.mini).map((f) => <Cell key={f.n} f={f} r={r} onSet={(v) => flip(r, f, v)} />)}</div> : null}
       {r.notes ? <p style={{ margin: 0, fontSize: 13, whiteSpace: 'pre-line' }}><LinkText text={r.notes} /></p> : null}
     </>
-  );
+    );
+  };
   const [flt, setFlt] = useState<Record<string, string>>({});
   const [filtersOpen, setFiltersOpen] = useState(false);
   // another page asked to add to this list: open the add form with its values
