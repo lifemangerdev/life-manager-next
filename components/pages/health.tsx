@@ -7,9 +7,10 @@ import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, chipValues, Crud, LinkText, setFieldValue } from '../Crud';
 import { MUSCLES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
-import { EVERY_DAY, muscleFamily, onDay, repeatedExercises } from '@/lib/workout';
+import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { foodsOf, newDishes, planLines, renameInPlan } from '@/lib/dishes';
-import { fmtDur, minsOf } from './timer';
+import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
+import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
 
 // Common diet types; Eggetarian and Jain are widely used in India
 const DIET_TYPES = [
@@ -285,7 +286,7 @@ function useExercisesFromPlan() {
 function Exercises() {
   const { list, patch } = useStore();
   const rows = list('wp');
-  const order = [...weekDays(), EVERY_DAY];
+  const order = [EVERY_DAY, ...weekDays(), COOL_DOWN];
   const inPlan = (x: any) => rows.filter((r: any) => same(r.ex, x.name)).sort((a: any, b: any) => order.indexOf(a.day) - order.indexOf(b.day));
   const renamed = (before: any, after: any) => { if (!same(before.name, after.name)) rows.forEach((r: any) => { if (same(r.ex, before.name)) patch('wp', r.id, { ex: after.name }); }); };
   return (
@@ -322,7 +323,8 @@ function PickExercise({ day, mus }: { day: string; mus?: string }) {
  * exercises for it; ＋ adds one for that day and muscle.
  */
 function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: string) => void; onEdit: (r: any) => void; onDelete: (r: any) => void }) {
-  const { S, list, setKey, patch, del } = useStore();
+  const { S, list, setKey, patch, del, add } = useStore();
+  const nav = useContext(NavCtx);
   const rows = list('wp');
   const td = todayName();
   const saved = S[WP_DAYS] || {};
@@ -352,6 +354,10 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
               {r.notes ? <div className="mu" style={{ fontSize: 12, whiteSpace: 'pre-line' }}><LinkText text={r.notes} /></div> : null}
             </span>
             <span className="wplan-acts">
+              {/* ▶ times this exercise, filed under your fitness area; a running timer is saved first */}
+              {String(S[RUN_KEY]?.todoId || '') === `wp:${r.id}`
+                ? <button type="button" className="x" title="Running: open the timer" onClick={() => nav('timer', 'x')}>⏺</button>
+                : <button type="button" className="ttplay" title={`Start timer for “${r.ex}”`} aria-label={`Start timer for ${r.ex}`} onClick={() => startTimerFor(r.ex, fitnessCategory(prodCatNames(list(PROD_CATS_KEY))), `wp:${r.id}`, S[RUN_KEY], add, setKey)}>▶</button>}
               <button type="button" className="x" disabled={i === 0} title="Move up" aria-label={`Move ${r.ex} up`} onClick={() => move(ex, i, -1)}>↑</button>
               <button type="button" className="x" disabled={i === o.length - 1} title="Move down" aria-label={`Move ${r.ex} down`} onClick={() => move(ex, i, 1)}>↓</button>
               <button type="button" className="x" title={`Edit “${r.ex}”`} aria-label={`Edit ${r.ex}`} onClick={() => onEdit(r)}>✏️</button>
@@ -366,6 +372,7 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
   const inMuscle = (target: string, mus: any) => muscleFamily(list('muscle'), target).has(String(mus ?? '').trim().toLowerCase());
   // 🔁 done daily, like a warm-up: saved once, and shown once above the week
   const daily = rows.filter((r: any) => r.day === EVERY_DAY);
+  const cooling = rows.filter((r: any) => r.day === COOL_DOWN);
   const repeats = repeatedExercises(rows);
   const [merging, setMerging] = useState('');
   const makeDaily = (g: { name: string; rows: any[] }) => {
@@ -388,8 +395,8 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
         </p>
       ))}
       <div className="wplan-day wplan-daily">
-        <div className="wplan-h"><b>🔁 Every day</b><button type="button" className="fclear" onClick={() => onAdd(EVERY_DAY, '')}>＋ Add exercise</button><PickExercise day={EVERY_DAY} /></div>
-        {daily.length ? exercises(daily) : <p className="mu" style={{ margin: 0, fontSize: 13 }}>Add what you do daily, like a warm-up, once here.</p>}
+        <div className="wplan-h"><b>🔥 Warm-up (every day)</b><button type="button" className="fclear" onClick={() => onAdd(EVERY_DAY, '')}>＋ Add exercise</button><PickExercise day={EVERY_DAY} /></div>
+        {daily.length ? exercises(daily) : <p className="mu" style={{ margin: 0, fontSize: 13 }}>Add what you do to start each workout, once here.</p>}
       </div>
       <div className="wplan">
         {weekDays().map((d) => {
@@ -425,13 +432,50 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
           );
         })}
       </div>
+      <div className="wplan-day wplan-daily wplan-cool">
+        <div className="wplan-h"><b>🧊 Cool-down (every day)</b><button type="button" className="fclear" onClick={() => onAdd(COOL_DOWN, '')}>＋ Add exercise</button><PickExercise day={COOL_DOWN} /></div>
+        {cooling.length ? exercises(cooling) : <p className="mu" style={{ margin: 0, fontSize: 13 }}>Add what you do to finish each workout, once here.</p>}
+      </div>
     </Card>
+  );
+}
+
+/** 🔥 Sets planned per muscle and day, darker for more, so a muscle left out of the week stands out. */
+function MuscleHeatmap() {
+  const { list } = useStore();
+  const days = weekDays();
+  const rows = muscleHeat(list('wp'), list('muscle'), days);
+  if (!rows.length) return <Empty>Add exercises with a muscle to your workout plan to see your balance.</Empty>;
+  const top = Math.max(1, ...rows.flatMap((r) => Object.values(r.byDay)));
+  const idle = rows.filter((r) => !r.total).map((r) => r.name), most = rows[0];
+  const least = [...rows].reverse().find((r) => r.total);
+  return (
+    <>
+      <Stats>
+        <Stat l="💪 Most sets a week" v={most.total ? most.name : '—'} s={most.total ? `${most.total} sets` : undefined} />
+        <Stat l="🪶 Fewest sets a week" v={least ? least.name : '—'} s={least ? `${least.total} sets` : undefined} />
+        <Stat l="⬜ Not in the plan" v={idle.length} s={idle.join(', ') || 'every muscle is trained'} />
+      </Stats>
+      <Card title="🔥 Muscle balance: sets planned each week">
+        <div className="tw"><table className="heat">
+          <thead><tr><th>Muscle</th>{days.map((d) => <th key={d}>{d}</th>)}<th>Week</th></tr></thead>
+          <tbody>{rows.map((r) => (
+            <tr key={r.name}><th scope="row">{r.name}</th>
+              {days.map((d) => { const n = r.byDay[d] || 0, pct = n ? 15 + Math.round((n / top) * 70) : 0; return (
+                <td key={d} title={`${r.name}, ${DAY_NAMES[d]}: ${n} set${n === 1 ? '' : 's'}`} style={n ? { background: `color-mix(in srgb, var(--ac) ${pct}%, var(--sf))`, color: pct >= 50 ? 'var(--acx,#fff)' : 'var(--tx)' } : undefined}>{n || ''}</td>
+              ); })}
+              <td className="heat-t">{r.total}</td></tr>
+          ))}</tbody>
+        </table></div>
+        <p className="mu" style={{ margin: '8px 0 0', fontSize: 12 }}>Darker means more sets. Sub-muscles count under their main muscle, warm-up and cool-down count every day, and an exercise with no sets entered counts as one. It shows your plan, not what you logged.</p>
+      </Card>
+    </>
   );
 }
 
 /** 🏃 Physical: the workout plan and the body log, a tab each. */
 export function Physical() {
-  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />], ['💪 Muscles', <Muscles key="muscles" />]]} />;
+  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />], ['💪 Muscles', <Muscles key="muscles" />], ['🔥 Muscle balance', <MuscleHeatmap key="heat" />]]} />;
 }
 
 export function Workout() {

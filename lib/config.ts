@@ -1,6 +1,6 @@
 import { DAYS, fmtMins, maskLast4 } from './util';
 import { isFoodBudget } from './dishes';
-import { EVERY_DAY } from './workout';
+import { COOL_DOWN, EVERY_DAY } from './workout';
 import { MEAL_SLOTS } from './meals';
 import { isSealed } from './vault';
 import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon, SUB_SEP, uniqByName } from './categories';
@@ -557,8 +557,8 @@ export const C: Record<string, Collection> = {
   // one exercise of the plan: its day, which of that day's muscle targets it works (the targets themselves are set per
   // day, in `wpDays`), then sets × reps, rest between sets and / or a duration
   wp: { f: [
-    f('day', 'Day', '📆', 'select', { o: [...DAYS, EVERY_DAY] }),
-    f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest', needWhen: (fd) => fd.get('day') !== EVERY_DAY }),
+    f('day', 'Day', '📆', 'select', { o: [...DAYS, EVERY_DAY, COOL_DOWN] }),
+    f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest', needWhen: (fd) => ![EVERY_DAY, COOL_DOWN].includes(String(fd.get('day'))) }),
     f('ex', 'Exercise', '🏋️', 'combo', { from: [['exer', 'name', '🏋️ Exercise'], ['wp', 'ex']], logoFrom: ['exer', 'name', 'photo'], ph: 'e.g. Flat bench press' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), SETS_F, REPS_F,
     f('rest', 'Rest between sets', '⏸️', 'number', { opt: true, ph: 'Seconds, e.g. 60', fmt: (v) => (+v ? `${+v} s` : '—') }),
     f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 20', fmt: fmtMins }), f('notes', 'Notes', '🗒️'),

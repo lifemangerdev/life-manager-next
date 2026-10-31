@@ -3,6 +3,7 @@ import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState
 import { bizIds, C, delegName, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
+import { workoutOn } from '@/lib/workout';
 import { foodsOf } from '@/lib/dishes';
 import { dayMoney } from '@/lib/daymoney';
 import { finishedOn } from '@/lib/resources';
@@ -977,7 +978,7 @@ export function Habits() {
 // what can appear on a day; each kind gets a categorical colour (legend below the calendar), text stays in normal ink
 const KINDS: Record<string, [string, string]> = {
   fest: ['Festival / holiday', 'var(--s1)'], ev: ['Event', 'var(--s2)'], mt: ['Meeting', 'var(--s3)'], todo: ['Task due', 'var(--s4)'], sch: ['Scheduled (once)', 'var(--s5)'],
-  bday: ['Birthday', 'var(--s6)'], anniv: ['Marriage anniversary', 'var(--s7)'], death: ['Death anniversary', 'var(--s8)'], meal: ['Planned meal', 'var(--ac)'],
+  bday: ['Birthday', 'var(--s6)'], anniv: ['Marriage anniversary', 'var(--s7)'], death: ['Death anniversary', 'var(--s8)'], meal: ['Planned meal', 'var(--ac)'], wp: ['Workout', 'var(--mu)'],
 };
 type CalItem = { k: keyof typeof KINDS; t: string };
 
@@ -1027,6 +1028,7 @@ const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'Ju
 
 export function Calendar() {
   const { S, list } = useStore();
+  const nav = useContext(NavCtx);
   const [view, setViewState] = useState<CalView>('month');
   useEffect(() => {
     try { const v = localStorage.getItem('lifemgr-cal-view'); if (v === 'month' || v === 'week' || v === 'quarter' || v === 'year') setViewState(v); } catch {}
@@ -1035,7 +1037,9 @@ export function Calendar() {
   const [sel, setSel] = useState(today());
   // planned meals come last, after what's only on that day; they're personal, so Work mode leaves them out
   const personal = useScope() !== 'work';
-  const items = (d: string): CalItem[] => [...calItems(d, list, S.me, S.prof), ...(personal ? mealsOn(d, S.mealPlan, today()).map((x) => ({ k: 'meal', t: `🍽️ ${x.slot}: ${x.food}` })) : [])];
+  // 🏋️ that weekday's workout plan; it opens from the day below
+  const workoutChip = (d: string): CalItem[] => { const ex = workoutOn(d, DAYS[(new Date(d + 'T12:00').getDay() + 6) % 7], list('wp'), today()); return ex.length ? [{ k: 'wp', t: `🏋️ ${ex.join(', ')}` }] : []; };
+  const items = (d: string): CalItem[] => [...calItems(d, list, S.me, S.prof), ...(personal ? workoutChip(d) : []), ...(personal ? mealsOn(d, S.mealPlan, today()).map((x) => ({ k: 'meal', t: `🍽️ ${x.slot}: ${x.food}` })) : [])];
   const showHijri = S.prof?.islamicCal !== 'off';
   const s = new Date(sel + 'T12:00'), y = s.getFullYear(), m = s.getMonth();
   const q = Math.floor(m / 3);
@@ -1091,7 +1095,7 @@ export function Calendar() {
         {[...Array(off)].map((_, i) => <div key={'o' + i} />)}
         {[...Array(dim)].map((_, i) => {
           // the small quarter and year grids leave meals out: a plan that repeats would mark every day
-          const ds = iso(yy, mm, i + 1), it = items(ds).filter((x) => !mini || x.k !== 'meal');
+          const ds = iso(yy, mm, i + 1), it = items(ds).filter((x) => !mini || (x.k !== 'meal' && x.k !== 'wp'));
           const cls = `d ${ds === today() ? 't' : ''} ${ds === sel ? 's' : ''} ${it.length ? 'has' : ''}`;
           if (mini)
             return (
@@ -1156,7 +1160,7 @@ export function Calendar() {
           {Object.entries(KINDS).map(([k, [l, c]]) => <span key={k}><i style={{ background: c }} />{l}</span>)}
         </div>
       </div>
-      <Card title={<>{fmtDate(sel)}{showHijri ? <span className="mu" style={{ fontWeight: 400, marginLeft: 8, fontSize: 13 }}>☪ {hijri(sel)}</span> : null}</>}>{selItems.length ? selItems.map((x, i) => <div key={i} style={{ margin: '3px 0' }}><Chip x={x} /></div>) : <span className="mu">Nothing on this day.</span>}</Card>
+      <Card title={<>{fmtDate(sel)}{showHijri ? <span className="mu" style={{ fontWeight: 400, marginLeft: 8, fontSize: 13 }}>☪ {hijri(sel)}</span> : null}</>}>{selItems.length ? selItems.map((x, i) => <div key={i} style={{ margin: '3px 0' }}>{x.k === 'wp' ? <button type="button" className="lk cal-go" title="Open the workout plan" onClick={() => nav('health', 'x')}><Chip x={x} /></button> : <Chip x={x} />}</div>) : <span className="mu">Nothing on this day.</span>}</Card>
       <Crud k="ev" defaults={{ date: sel }} key={sel} confirmDelete="event" editable />
     </>
   );

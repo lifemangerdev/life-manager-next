@@ -161,3 +161,7 @@ img[data-zoom]{cursor:zoom-in}.chk-pic img[data-zoom]{cursor:pointer}
 
 /* picking an exercise you already have */
 .wplan-pick{width:auto;max-width:170px;font-size:13px;padding:4px 8px}
+
+/* cool-down, and the muscle balance heatmap */
+.wplan-cool{margin:12px 0 0}
+.heat{table-layout:fixed;min-width:560px;border-collapse:separate;border-spacing:2px}.heat th{text-align:center}.heat th[scope=row],.heat thead th:first-child{text-align:left;width:130px;white-space:normal}.heat td{height:38px;padding:0;border:0;border-radius:6px;text-align:center;font-variant-numeric:tabular-nums;background:var(--fill)}.heat tbody tr:hover td{background-blend-mode:normal}.heat td.heat-t{background:none;font-weight:600}

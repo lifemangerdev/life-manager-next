@@ -450,7 +450,8 @@ describe('the workout plan', () => {
     const { C } = await import('@/lib/config');
     expect((C.wp.f.find((x: any) => x.n === 'day') as any).o).toContain('Every day');
     const { Workout } = await import('@/components/pages/health');
-    expect(renderToString(h(Workout))).toContain('🔁 Every day');
+    expect(renderToString(h(Workout))).toContain('Warm-up (every day)');
+    expect(renderToString(h(Workout))).toContain('Cool-down (every day)');
   });
 });
 describe('a sub-activity linked to a budget item', () => {
