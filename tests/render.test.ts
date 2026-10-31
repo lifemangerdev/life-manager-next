@@ -150,6 +150,17 @@ describe('formatting buttons', () => {
     expect(readFileSync('app/material.css', 'utf8')).toContain('content:attr(data-tip)');
   });
 });
+describe('goals', () => {
+  it('are one list: no type to choose, nothing kept back for one kind', async () => {
+    const { C, NAV } = await import('@/lib/config');
+    expect(C.goal.f.some((x: any) => x.n === 'kind')).toBe(false);
+    expect(C.goal.f.filter((x: any) => x.showWhen)).toEqual([]);
+    expect(NAV.find((n) => n.k === 'goals')?.t).toBe('Goals');
+    const { Goals } = await import('@/components/pages/goals');
+    const html = renderToString(h(Goals));
+    expect(html).not.toContain('Projects (');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

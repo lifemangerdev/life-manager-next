@@ -246,9 +246,9 @@ export function Home() {
     )}
     <Running compact onOpen={() => nav('timer', 'x')} />
     <OnThisDay photos={photos} />
-    {/* 🌟 your vision and mission statement (written in Goals & Projects) */}
+    {/* 🌟 your vision and mission statement (written in Goals) */}
     {S.mission?.vision || S.mission?.mission ? (
-      <button type="button" className="card stmt show hstmt" onClick={() => nav('goals', 'x')} title="Open Goals & Projects">
+      <button type="button" className="card stmt show hstmt" onClick={() => nav('goals', 'x')} title="Open Goals">
         {S.mission.vision ? <div><small>🌟 My vision</small><p>{S.mission.vision}</p></div> : null}
         {S.mission.mission ? <div><small>🧭 My mission</small><p>{S.mission.mission}</p></div> : null}
       </button>
