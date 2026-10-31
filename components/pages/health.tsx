@@ -264,6 +264,34 @@ function Muscles() {
   );
 }
 
+/** Workout Plan › Exercises: each exercise's name, photo, muscle and notes, with where it is in the plan. Those in the plan join by themselves. */
+function Exercises() {
+  const { list, add, patch } = useStore();
+  const rows = list('wp');
+  useEffect(() => {
+    let id = Date.now();
+    const have = new Set(list('exer').map((x: any) => String(x.name).trim().toLowerCase()));
+    rows.forEach((r: any) => {
+      const n = String(r.ex || '').trim();
+      if (!n || have.has(n.toLowerCase())) return;
+      have.add(n.toLowerCase());
+      add('exer', { id: id++, name: n, mus: r.mus || '', ...(r.photo ? { photo: r.photo } : {}), created: new Date().toISOString() });
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const order = [...weekDays(), EVERY_DAY];
+  const inPlan = (x: any) => rows.filter((r: any) => same(r.ex, x.name)).sort((a: any, b: any) => order.indexOf(a.day) - order.indexOf(b.day));
+  const renamed = (before: any, after: any) => { if (!same(before.name, after.name)) rows.forEach((r: any) => { if (same(r.ex, before.name)) patch('wp', r.id, { ex: after.name }); }); };
+  return (
+    <Crud
+      k="exer" empty="No exercises yet. Add one, or put one in your plan." editable photoInTitle confirmDelete="exercise"
+      onEdited={renamed}
+      extra={[{ l: 'In your plan', ic: '📅', cell: (x) => { const ex = inPlan(x); return ex.length ? (
+        <ul className="mus-ex">{ex.map((r: any) => <li key={r.id}><span className="tag">{r.day}</span>{exDetail(r) ? <span className="mu"> {exDetail(r)}</span> : null}</li>)}</ul>
+      ) : <span className="mu">Not in your plan yet</span>; } }]}
+    />
+  );
+}
+
 /**
  * The week as you'd write it down: each day with its muscle targets (set right here), and under each target the
  * exercises for it; ＋ adds one for that day and muscle.
@@ -385,7 +413,16 @@ export function Workout() {
   const plan = list('wp').filter((r: any) => onDay(r, td));
   const planApi = useRef<{ add: (defaults?: Record<string, string>) => void; edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const all = list('wp'), days = new Set(all.map((r: any) => r.day)).size;
-  const [wtab, setWtab] = useState<'plan' | 'mus'>('plan');
+  const [wtab, setWtab] = useState<'plan' | 'mus' | 'exer'>('plan');
+  const { add } = useStore();
+  // picking an exercise fills in its muscle; a new one joins Exercises
+  const fillExercise = (form: HTMLFormElement, name: string) => {
+    if (name !== 'ex') return;
+    const el = form.elements as any, x = list('exer').find((y: any) => same(y.name, el.namedItem('ex')?.value));
+    const box = el.namedItem('mus');
+    if (x?.mus && box && !box.value) setFieldValue(box, x.mus);
+  };
+  const toExercises = (r: any) => { if (String(r.ex || '').trim() && !list('exer').some((y: any) => same(y.name, r.ex))) add('exer', { id: Date.now() + 30, name: String(r.ex).trim(), mus: r.mus || '', created: new Date().toISOString() }); };
   return (
     <Tabbed
       label="Workout Plan"
@@ -400,12 +437,13 @@ export function Workout() {
           <div className="sub" role="tablist" aria-label="Workout plan">
             <button role="tab" aria-selected={wtab === 'plan'} className={wtab === 'plan' ? 'on' : ''} onClick={() => setWtab('plan')}>📅 Plan</button>
             <button role="tab" aria-selected={wtab === 'mus'} className={wtab === 'mus' ? 'on' : ''} onClick={() => setWtab('mus')}>💪 Muscles ({list('muscle').length})</button>
+            <button role="tab" aria-selected={wtab === 'exer'} className={wtab === 'exer' ? 'on' : ''} onClick={() => setWtab('exer')}>🏋️ Exercises ({list('exer').length})</button>
           </div>
-          {wtab === 'mus' ? <Muscles /> : <>
+          {wtab === 'mus' ? <Muscles /> : wtab === 'exer' ? <Exercises /> : <>
           <WeekPlan onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} />
           <h3 className="mu">Weekly plan</h3>
           {/* the same exercises as the week card above, as a table; the card's ＋ / ✏️ / ✕ open this list's pop-ups */}
-          <Crud k="wp" empty="Build your weekly plan." editable photoInTitle confirmDelete="exercise" controller={(api) => (planApi.current = api)} />
+          <Crud k="wp" empty="Build your weekly plan." editable photoInTitle confirmDelete="exercise" onChange={fillExercise} onAdded={toExercises} onEdited={(_, r) => toExercises(r)} controller={(api) => (planApi.current = api)} />
           </>}
         </>
       }

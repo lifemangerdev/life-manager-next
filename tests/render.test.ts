@@ -466,6 +466,15 @@ describe('a sub-activity linked to a budget item', () => {
     expect(html).toContain('Running shoes');
   });
 });
+describe('workout exercises', () => {
+  it('have their own tab, and the plan picks from them', async () => {
+    const { C } = await import('@/lib/config');
+    const { Workout } = await import('@/components/pages/health');
+    expect(renderToString(h(Workout))).toContain('Exercises (');
+    expect(C.exer.unique).toBe('name');
+    expect((C.wp.f.find((x: any) => x.n === 'ex') as any).from[0][0]).toBe('exer');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

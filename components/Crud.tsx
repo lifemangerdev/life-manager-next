@@ -1433,7 +1433,7 @@ const AUTO_PIC = ['goal', 'word', 'bud', 'todo', 'hab', 'sch', 'schi', 'bag', 'p
 
 // what one row is called, for "+ Add …" and the delete confirmation on lists that don't pass `confirmDelete`
 const NOUNS: Record<string, string> = {
-  frl: 'client', ht: 'height', wt: 'weight', inc: 'income', debt: 'debt', inv: 'investment', meal: 'meal', dish: 'dish', wp: 'workout', wl: 'workout', chk: 'checkup', wk: 'job',
+  frl: 'client', ht: 'height', wt: 'weight', inc: 'income', debt: 'debt', inv: 'investment', meal: 'meal', dish: 'dish', exer: 'exercise', wp: 'workout', wl: 'workout', chk: 'checkup', wk: 'job',
   prj: 'project', tl: 'time log', mt: 'meeting', sk: 'skill', todo: 'task', ev: 'event', pw: 'login', shop: 'item', hab: 'habit', mus: 'song', sav: 'savings goal', biz: 'business', crs: 'course', video: 'video', nm: 'person', word: 'word', cdoc: 'document',
   idea: 'idea', bag: 'bag', qt: 'quote', goal: 'goal', fb: 'feature request', bug: 'bug report',
 };

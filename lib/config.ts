@@ -551,13 +551,14 @@ export const C: Record<string, Collection> = {
   meal: { f: [f('date', 'Date', '📅', 'date'), f('meal', 'Meal time type', '🍽️', 'select', { o: MEAL_TYPES }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure' }), f('food', 'Meal', '🥗', 'chips', { opt: true, from: [['dish', 'name', '🍲 Dish'], ['meal', 'food']], logoFrom: ['dish', 'name', 'photo'], ph: 'Search your dishes, or type a new one' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true })], sort: 'date', name: 'food' },
   // sets, reps and duration are separate boxes (they used to share one "Sets × reps / duration" text box, `det`)
   // the muscles you train: a name, a photo and notes (the Workout Plan's Muscles tab lists each one's exercises)
+  exer: { f: [f('name', 'Exercise', '🏋️'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name' },
   muscle: { f: [f('name', 'Muscle', '💪'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   // one exercise of the plan: its day, which of that day's muscle targets it works (the targets themselves are set per
   // day, in `wpDays`), then sets × reps, rest between sets and / or a duration
   wp: { f: [
     f('day', 'Day', '📆', 'select', { o: [...DAYS, EVERY_DAY] }),
     f('mus', 'Muscle', '💪', 'combo', { o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest' }),
-    f('ex', 'Exercise', '🏋️', 'text', { ph: 'e.g. Flat bench press' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), SETS_F, REPS_F,
+    f('ex', 'Exercise', '🏋️', 'combo', { from: [['exer', 'name', '🏋️ Exercise'], ['wp', 'ex']], logoFrom: ['exer', 'name', 'photo'], ph: 'e.g. Flat bench press' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), SETS_F, REPS_F,
     f('rest', 'Rest between sets', '⏸️', 'number', { opt: true, ph: 'Seconds, e.g. 60', fmt: (v) => (+v ? `${+v} s` : '—') }),
     f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 20', fmt: fmtMins }), f('notes', 'Notes', '🗒️'),
   ], sort: 'day', asc: true, name: 'ex' },
