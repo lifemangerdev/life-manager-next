@@ -6,6 +6,7 @@ import { fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } 
 import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, Crud } from '../Crud';
 import { MUSCLES } from '@/lib/config';
+import { MEAL_SLOTS } from '@/lib/meals';
 import { fmtDur, minsOf } from './timer';
 
 // Common diet types; Eggetarian and Jain are widely used in India
@@ -60,7 +61,6 @@ export function Diet() {
   return <Tabbed label="🍽️ Today" main={<DietToday />} more={[['🍴 Food logger', <Crud key="log" k="meal" empty="Log your first meal." />], ['🗓️ Meal planner', <MealPlanner key="plan" />]]} />;
 }
 
-const MEAL_SLOTS: [string, string][] = [['early', 'Early morning'], ['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['mid', 'Afternoon ~ Evening mid'], ['dinner', 'Dinner'], ['night', 'Night']];
 /** 🗓️ What to eat through the week: one box per day and meal, saved as you leave it. */
 export function MealPlanner() {
   const { S, setKey } = useStore();

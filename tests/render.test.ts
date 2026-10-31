@@ -74,6 +74,17 @@ describe('food logger', () => {
     expect(ASK_FIRST.meal).toContain('cal');
   });
 });
+describe('meal plan on the calendar', () => {
+  it('shows each date its weekday\'s meals, in order, from today on', async () => {
+    const { mealsOn } = await import('@/lib/meals');
+    const plan = { Mon: { dinner: 'Roti', breakfast: 'Poha', lunch: '' } };
+    // 2 Nov 2026 is a Monday
+    expect(mealsOn('2026-11-02', plan, '2026-10-31')).toEqual([{ slot: 'Breakfast', food: 'Poha' }, { slot: 'Dinner', food: 'Roti' }]);
+    expect(mealsOn('2026-11-03', plan, '2026-10-31')).toEqual([]);
+    expect(mealsOn('2026-10-26', plan, '2026-10-31')).toEqual([]);
+    expect(mealsOn('2026-11-02', undefined, '2026-10-31')).toEqual([]);
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');
