@@ -6,6 +6,7 @@ import { useStore } from '@/lib/store';
 import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, CopyBtn, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, PAGE_ROWS, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { guessArea } from '@/lib/guessarea';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
@@ -467,6 +468,16 @@ export function Words() {
     })().catch(() => {});
     return () => { stop = true; };
   }, [noPos.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 🧩 typing a word suggests its life area, until you pick or clear one yourself
+  const suggestArea = (form: HTMLFormElement, name: string) => {
+    if (name !== 'word') return;
+    const el = form.elements.namedItem('area') as HTMLInputElement | HTMLSelectElement | null, word = form.elements.namedItem('word') as HTMLInputElement | null;
+    if (!el || !word || el.value !== (el.dataset.auto || '')) return;
+    const g = guessArea(word.value, prodCatNames(list(PROD_CATS_KEY)), list('word'));
+    if (g === el.value) return;
+    el.dataset.auto = g;
+    if (el instanceof HTMLSelectElement) el.value = g; else setFieldValue(el, g);
+  };
   // after saving: an empty Sanskrit / Hindi is filled in (and redone when the word changes, unless you typed it yourself)
   const fillTr = async (r: any, before?: any) => {
     const changed = !!before && before.word !== r.word;
@@ -521,6 +532,7 @@ export function Words() {
           allFirst
           photoInTitle
           archivable
+          onChange={suggestArea}
           copyOf={(r) => String(r.word || '')}
           charts={(rows) => <WordPies rows={rows} />}
           // 🌳 Hierarchy: each word with the narrower ones under it (Capitalism under Economics); the other views stay a flat list
