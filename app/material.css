@@ -140,3 +140,6 @@ img[data-zoom]{cursor:zoom-in}.chk-pic img[data-zoom]{cursor:pointer}
 
 /* a playlist card opens wherever it's clicked */
 .albc-go{cursor:pointer}.albc-go .albc-cov img{cursor:pointer}
+
+/* a date with a Yesterday button beside it */
+.date-y{display:flex;align-items:center;gap:6px}.date-y input{flex:1;min-width:0}.date-y .fclear{flex:none;padding:4px 10px;font-size:12px}

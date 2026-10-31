@@ -153,15 +153,19 @@ function GoalBreakdown({ goalKey, title, ask }: { goalKey: string; title: string
   );
 }
 
+const OVERVIEW_PERIODS: [string, string][] = [['today', 'Today'], ['yday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['year', 'This year'], ['last', 'Last month']];
 export function FinOverview() {
   const { list: all } = useStore();
   // follows the switch at the top: 🗂️ All, 👤 Personal or 💼 Work (what's marked Both counts on each side)
   const scope = useScope();
   const side: Side = scope === 'all' ? '*' : scope;
   const list = (k: string): any[] => all(k).filter((r: any) => onSide(r, side));
-  const m = cm();
-  const inc = sumOf(list('inc'), 'amt', (r) => ym(r.date) === m);
-  const exp = sumOf(list('exp'), 'amt', (r) => ym(r.date) === m);
+  // the period the money in and out below cover
+  const [per, setPer] = useState('month');
+  const [from, to] = periodRange(per), perLabel = OVERVIEW_PERIODS.find(([k]) => k === per)![1].toLowerCase();
+  const inPer = (r: any) => String(r.date || '') >= from && String(r.date || '') <= to;
+  const inc = sumOf(list('inc'), 'amt', inPer);
+  const exp = sumOf(list('exp'), 'amt', inPer);
   const assets = sumOf(list('inv'), 'val'), cost = sumOf(list('inv'), 'cost');
   const debts = list('debt');
   const owed = sumOf(debts.filter((r: any) => !r.direction || r.direction === 'Owed'), 'bal');
@@ -171,13 +175,16 @@ export function FinOverview() {
   const cash = sumOf(list('inc'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('exp'), 'amt', (r) => r.pay === 'Cash');
   const cashSaved = sumOf(list('sav'), 'saved', (r) => r.bank === 'cash');
   const by: Record<string, number> = {};
-  list('exp').filter((r) => ym(r.date) === m).forEach((r) => (by[r.cat] = (by[r.cat] || 0) + (+r.amt || 0)));
+  list('exp').filter(inPer).forEach((r) => (by[r.cat || 'Not set'] = (by[r.cat || 'Not set'] || 0) + (+r.amt || 0)));
   const mx = Math.max(1, ...Object.values(by));
   return (
     <>
+      <div className="sub" role="group" aria-label="Period">
+        {OVERVIEW_PERIODS.map(([k, l]) => <button key={k} className={per === k ? 'on' : ''} onClick={() => setPer(k)}>{l}</button>)}
+      </div>
       <Stats>
-        <Stat l="💰 Income (this month)" v={money(inc)} c="var(--ac)" />
-        <Stat l="💸 Expenses (this month)" v={money(exp)} c="var(--rd)" />
+        <Stat l={`💰 Income (${perLabel})`} v={money(inc)} c="var(--ac)" />
+        <Stat l={`💸 Expenses (${perLabel})`} v={money(exp)} c="var(--rd)" />
         <Stat l={(inc - exp < 0 ? '⚠️' : '🐖') + ' Savings'} v={money(inc - exp)} c={inc - exp < 0 ? 'var(--rd)' : undefined} />
         <Stat l="🏛️ Net worth" v={money(assets + bank + Math.max(0, cash) + lent - owed)} />
       </Stats>
@@ -193,7 +200,7 @@ export function FinOverview() {
         <Stat l="🤝 Lent to others" v={money(lent)} />
         <Stat l="⚖️ Net debt" v={money(owed - lent)} c={owed > lent ? 'var(--rd)' : undefined} s="owed minus lent" />
       </Stats>
-      <Card title="📊 Spending by category — this month">
+      <Card title={`📊 Spending by category — ${perLabel}`}>
         {Object.keys(by).length ? (
           Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
             <div key={k}>

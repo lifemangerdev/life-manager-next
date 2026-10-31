@@ -263,6 +263,27 @@ describe('expense form', () => {
     expect(by('merch').from.map((x: any) => x[0])).toEqual(expect.arrayContaining(['biz', 'wk', 'con']));
   });
 });
+describe('Finance Overview periods', () => {
+  it('offers the six views', async () => {
+    const { FinOverview } = await import('@/components/pages/finance');
+    const html = renderToString(h(FinOverview));
+    for (const x of ['Today', 'Yesterday', 'This week', 'This month', 'This year', 'Last month']) expect(html).toContain(x);
+    expect(html).toContain('Income (this month)');
+  });
+});
+describe('money forms', () => {
+  it('money in asks the bank account, unless it is cash; expenses offer Yesterday', async () => {
+    const { C } = await import('@/lib/config');
+    const { fieldApplies } = await import('@/components/Crud');
+    const bank: any = C.inc.f.find((x: any) => x.n === 'bank');
+    expect(bank.ref).toBe('bank');
+    expect(fieldApplies(bank, { pay: 'UPI' })).toBe(true);
+    expect(fieldApplies(bank, { pay: 'Cash' })).toBe(false);
+    expect((C.exp.f.find((x: any) => x.n === 'date') as any).yesterday).toBe(true);
+    const { daysAgo } = await import('@/lib/util');
+    expect(daysAgo(1, new Date(2026, 0, 1, 12))).toBe('2025-12-31');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

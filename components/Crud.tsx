@@ -4,7 +4,7 @@ import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, workDefaults } 
 import { splitLinks } from '@/lib/links';
 import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocache';
 import { useScope } from '@/lib/scope';
-import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays } from '@/lib/util';
+import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays, daysAgo } from '@/lib/util';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { isMapsLink, parseMapsLink } from '@/lib/geo';
 import { nameKey, uniqByName } from '@/lib/categories';
@@ -909,6 +909,12 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" />;
   if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} />;
   if (f.n === 'notes' || f.para) return <NotesInput name={f.n} def={String(def)} ph={f.ph} />;
+  if (f.yesterday) return (
+    <span className="date-y">
+      <input name={f.n} type={t} defaultValue={def} required={isRequired(f)} />
+      <button type="button" className="fclear" onClick={(e) => setFieldValue(e.currentTarget.previousElementSibling as HTMLInputElement, daysAgo(1))}>Yesterday</button>
+    </span>
+  );
   return (
     <input
       name={f.n}

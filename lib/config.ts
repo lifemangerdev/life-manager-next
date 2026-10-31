@@ -34,6 +34,7 @@ export type Field = {
   ranges?: [string, number, number][]; // a number filtered by range: [label, from (inclusive), to (exclusive)]
   refExtra?: [string, string][] | ((list: (k: string) => any[]) => [string, string][]); // extra [value, label] choices in a 'ref' dropdown besides the referenced rows, e.g. Cash, or businesses
   cc?: string; // country-code field stored alongside a phone field
+  yesterday?: boolean; // 'date': a small button beside it that picks yesterday
   unsureFirst?: boolean; // a new row starts with that tick box on
   unsure?: string; // label of a tick box next to a date / time box that saves no value instead (e.g. "Not sure")
   hideWhen?: [string, string[]]; // hidden (and cleared) in the form while another field has one of these values
@@ -102,7 +103,7 @@ export const BIZ_CATS_KEY = 'bcat';
 const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bottle', 'bag', 'carton', 'can', 'roll', 'pair', 'set', 'metre', 'feet'];
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
-  meal: ['cal'], word: ['area'], goal: ['biz', 'horizon', 'start'], sch: ['uses'], schi: ['uses'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['photo', 'plc', 'ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con'], sw: ['plat', 'vendor', 'photo', 'isVen'],
+  meal: ['cal'], word: ['area'], goal: ['biz', 'horizon', 'start'], sch: ['uses'], schi: ['uses'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['photo', 'plc', 'ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
   ven: ['web', 'phone', 'logo'], pw: ['pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['att', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -408,7 +409,7 @@ export const C: Record<string, Collection> = {
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Group', 'Work'], filter: true }),
       { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']] },
       f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name']], sl: (r) => r.cat, ph: 'Search budgets or type a name' }),
-      f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
+      f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
@@ -429,7 +430,7 @@ export const C: Record<string, Collection> = {
     ],
     sort: 'date',
   },
-  inc: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date'), f('type', 'Type', '🧩', 'select', { o: [{ g: 'Parents', o: ['Mother', 'Father'], self: true }, 'Family', 'Friends', 'Bank loan', 'Earning'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one' }),
+  inc: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date'), f('type', 'Type', '🧩', 'select', { o: [{ g: 'Parents', o: ['Mother', 'Father'], self: true }, 'Family', 'Friends', 'Bank loan', 'Earning'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', opt: true, filter: true, hideWhen: ['pay', ['Cash']] }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one' }),
     // money you'll have to pay back (a loan): ticked, it's added to Finance › Debts as money you owe
     f('owe', 'Do I owe it?', '🤝', 'checkbox')], sort: 'date' },
   sav: {
