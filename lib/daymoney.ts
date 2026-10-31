@@ -1,6 +1,6 @@
 /*
  * A day's money for its journal entry, worked out from what's saved. Nothing records a debt repayment as such, so
- * "Debt cleared" is an expense named or filed as a loan, EMI or debt; "Debt gave" is money lent, by the day the debt was added.
+ * "Debt cleared" is an expense marked towards a debt, or named or filed as a loan, EMI or debt; "Debt gave" is money lent, by the day the debt was added.
  */
 type Lists = { inc: any[]; exp: any[]; debt: any[]; inv: any[]; bank: any[] };
 const sum = (rows: any[], n = 'amt') => rows.reduce((a, r) => a + (+r[n] || 0), 0);
@@ -12,7 +12,7 @@ export function dayMoney(date: string, l: Lists, needOrWant: (r: any) => string)
   const taken = inc.filter((r) => r.owe || r.type === 'Bank loan');
   const earning = inc.filter((r) => r.type === 'Earning' && !taken.includes(r));
   const got = inc.filter((r) => !taken.includes(r) && !earning.includes(r));
-  const cleared = exp.filter((r) => /\b(emi|loan|debt|repay\w*)\b/i.test(about(r)));
+  const cleared = exp.filter((r) => r.debt || /\b(emi|loan|debt|repay\w*)\b/i.test(about(r)));
   const donated = exp.filter((r) => /donat|charit/i.test(about(r)) && !cleared.includes(r));
   const spent = exp.filter((r) => !cleared.includes(r) && !donated.includes(r));
   const lent = sum(l.debt.filter((r) => r.direction === 'Lent' && dayOf(r) === date), 'bal');

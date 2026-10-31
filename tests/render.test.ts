@@ -539,6 +539,17 @@ describe('long lists', () => {
     expect((C.debt.f.find((x: any) => x.n === 'rate') as any).opt).toBe(true);
   });
 });
+describe('debt forms', () => {
+  it('ask the amount, not the balance, and only offer debts of the right direction', async () => {
+    const { C } = await import('@/lib/config');
+    const by = (k: string, n: string): any => C[k].f.find((x: any) => x.n === n);
+    expect(by('debt', 'orig').m).toBe(true);
+    expect(by('debt', 'bal').derive({ bal: 5 })).toBe(5);
+    expect(by('exp', 'debt').linkIf({ direction: 'Lent' })).toBe(false);
+    expect(by('exp', 'debt').linkIf({ direction: 'Owed' })).toBe(true);
+    expect(by('inc', 'repay').linkIf({ direction: 'Lent' })).toBe(true);
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

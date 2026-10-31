@@ -582,8 +582,8 @@ function IncomeSide({ side }: { side: Side }) {
     const who = r.con ? list('con').find((c: any) => String(c.id) === String(r.con))?.name : '';
     const name = `${who ? `Owed to ${who}` : r.type ? `Owed (${String(r.type).replace(' › ', ' ')})` : 'Money I owe'}${r.date ? ` · ${r.date}` : ''}`;
     // already a debt: a changed amount moves its balance by the difference (repayments made since are kept)
-    if (d) patch('debt', d.id, { bal: Math.max(0, (+d.bal || 0) + (+r.amt || 0) - (before?.owe ? +before.amt || 0 : 0)), con: r.con || d.con || '', edited: new Date().toISOString() });
-    else add('debt', { id: Date.now() + 1, direction: 'Owed', name, con: r.con || '', share: r.share || 'Personal', biz: bizIds(r), bal: +r.amt || 0, rate: 0, pay: '', payType: 'One-time', inc: r.id, created: new Date().toISOString() });
+    if (d) patch('debt', d.id, { orig: Math.max(0, (+d.orig || +d.bal || 0) + (+r.amt || 0) - (before?.owe ? +before.amt || 0 : 0)), con: r.con || d.con || '', edited: new Date().toISOString() });
+    else add('debt', { id: Date.now() + 1, direction: 'Owed', name, con: r.con || '', share: r.share || 'Personal', biz: bizIds(r), orig: +r.amt || 0, bal: +r.amt || 0, rate: 0, pay: '', payType: 'One-time', inc: r.id, created: new Date().toISOString() });
   };
   return (
     <Tabbed label="💰 Money In" analytics={<MoneyInAnalytics side={side} />} main={

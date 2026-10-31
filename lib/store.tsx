@@ -2,6 +2,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
 import { Base, saveSection, SectionDb } from './sync';
 import { withFinishDate } from './resources';
+import { withDebtBalances } from './debts';
 import { setCurrency, setDateFormat, setWeekStart, today } from './util';
 import { setLang } from './i18n';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
@@ -275,7 +276,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const commit = useCallback((fn: (s: any) => any) => {
     if (!uid) return;
     setS((prev: any) => {
-      const next = fn(prev);
+      const next = withDebtBalances(prev, fn(prev));
       new Set([...Object.keys(prev), ...Object.keys(next)]).forEach((k) => { if (prev[k] !== next[k]) dirty.current.add(k); });
       latest.current = next;
       clearTimeout(timer.current);

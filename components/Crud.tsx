@@ -895,7 +895,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
       <select name={f.n} defaultValue={defaults?.[f.n] ?? ''}>
         <option value="">{f.none || '—'}</option>
         {refExtras(f, list).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        {list(f.ref!).map((r: any) => <option key={r.id} value={String(r.id)}>{f.rl ? f.rl(r) : r.id}</option>)}
+        {list(f.ref!).filter((r: any) => !f.linkIf || f.linkIf(r)).map((r: any) => <option key={r.id} value={String(r.id)}>{f.rl ? f.rl(r) : r.id}</option>)}
       </select>
     );
   }
@@ -1176,7 +1176,7 @@ export function SearchPick({ opts, value, onPick, none, label, className }: { op
 /** The choices of a 'ref' field: its extra ones (e.g. vendors as "ven:<id>"), then the referenced rows. */
 const refOpts = (f: Field, list: (k: string) => any[]): PickOpt[] => [
   ...refExtras(f, list).map(([v, l]) => ({ v, l })),
-  ...list(f.ref!).map((r: any) => ({ v: String(r.id), l: f.rl ? f.rl(r) : String(r.id), img: f.rimg ? r[f.rimg] : undefined })),
+  ...list(f.ref!).filter((r: any) => !f.linkIf || f.linkIf(r)).map((r: any) => ({ v: String(r.id), l: f.rl ? f.rl(r) : String(r.id), img: f.rimg ? r[f.rimg] : undefined })),
 ];
 
 /** A 'ref' field with `search`: the SearchPick, plus the hidden value the form saves. */

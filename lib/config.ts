@@ -429,6 +429,7 @@ export const C: Record<string, Collection> = {
       f('nw', 'Need or want?', '⚖️', 'select', { o: ['Need', 'Want'], none: '—' }),
       f('bud', 'Budget', '🎯', 'ref', { ref: 'bud', rl: (r) => r.name || r.cat, none: 'No budget', hide: true }),
       // who it was paid to: a vendor / shop or a contact, in one box (a contact's name links the expense to them, for their ledger)
+      f('debt', 'Towards debt', '🤝', 'ref', { ref: 'debt', rl: (r) => r.name, linkIf: (r) => !r.direction || r.direction === 'Owed', none: '— (not a repayment)', opt: true, noCol: true }),
       f('merch', 'To', '🏪', 'combo', { opt: true, ph: 'Search vendors or contacts, or type a new name', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['con', 'name', '👤 Contact'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
       // set from "To" when it names a contact (kept for their ledger; not asked separately)
@@ -441,7 +442,7 @@ export const C: Record<string, Collection> = {
   },
   inc: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date'), f('type', 'Type', '🧩', 'select', { o: [{ g: 'Parents', o: ['Mother', 'Father'], self: true }, 'Family', 'Friends', 'Bank loan', 'Earning'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', opt: true, filter: true, hideWhen: ['pay', ['Cash']] }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one' }),
     // money you'll have to pay back (a loan): ticked, it's added to Finance › Debts as money you owe
-    f('owe', 'Do I owe it?', '🤝', 'checkbox')], sort: 'date' },
+    f('owe', 'Do I owe it?', '🤝', 'checkbox'), f('repay', 'Repays a loan I gave', '🤝', 'ref', { ref: 'debt', rl: (r) => r.name, linkIf: (r) => r.direction === 'Lent', none: '— (no)', opt: true, noCol: true })], sort: 'date' },
   sav: {
     f: [
       ...SIDE_F(),
@@ -531,7 +532,9 @@ export const C: Record<string, Collection> = {
       f('direction', 'Direction', '↔️', 'text', { hide: true }),
       f('name', 'Debt name', '💳'),
       f('con', 'Contact', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No contact', opt: true }),
-      f('bal', 'Balance', '🧾', 'number', { m: true }),
+      f('orig', 'Amount', '💰', 'number', { m: true, ph: 'The full amount, at the start' }),
+      // worked out: the amount less what's been paid back (Towards debt on expenses, Repays a loan on money in)
+      f('bal', 'Balance', '🧾', 'number', { m: true, derive: (r) => r.bal }),
       f('rate', 'Interest % p.a.', '📈', 'number', { opt: true }),
       f('pay', 'Payment amount', '🗓️', 'number', { m: true }),
       f('payType', 'Payment type', '🔁', 'select', { o: ['Monthly', 'One-time', 'Yearly', 'Quarterly'] }),
