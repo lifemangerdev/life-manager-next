@@ -1,17 +1,17 @@
 /*
- * ⚡ Quick capture: one line of plain text worked out into an expense, money in, task, note, idea, contact or time tracked.
- * Simple rules, on this device: "paid airtel 499", "got salary 50000", "call Rahul tomorrow at 5pm", "idea: …", "Asha 9876543210", "gym 45 min", "coding 9am to 11am", "track: reading" (starts the timer).
+ * ⚡ Quick capture: one line of plain text worked out into an expense, money in, task, note, idea, contact, time tracked, or something to read, watch or listen to.
+ * Simple rules, on this device: "paid airtel 499", "got salary 50000", "call Rahul tomorrow at 5pm", "idea: …", "Asha 9876543210", "gym 45 min", "coding 9am to 11am", "track: reading" (starts the timer), "book: …", "movie: …", "music: …", "documentary: …", "course: …", "video: …".
  * It's only a suggestion: the box shows what it understood, and the type can be changed before saving.
  */
-export type CaptureKind = 'exp' | 'inc' | 'todo' | 'note' | 'idea' | 'con' | 'tt';
-export type Capture = { kind: CaptureKind; text: string; date: string; dated: boolean; time: string; amt: number; merch: string; pay: string; phone: string; mins: number; from: string; to: string };
+export type CaptureKind = 'exp' | 'inc' | 'todo' | 'note' | 'idea' | 'con' | 'tt' | 'bk' | 'mv' | 'mus' | 'dcm' | 'crs' | 'video';
+export type Capture = { kind: CaptureKind; text: string; date: string; dated: boolean; time: string; amt: number; merch: string; pay: string; phone: string; mins: number; from: string; to: string; raw: string };
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/^[\s,:;.\-–]+|[\s,:;\-–]+$/g, '').trim();
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-const PREFIX: [RegExp, CaptureKind][] = [[/^(note|notes)\s*[:\-]\s*/i, 'note'], [/^idea\s*[:\-]\s*/i, 'idea'], [/^(todo|task)\s*[:\-]\s*/i, 'todo'], [/^(contact)\s*[:\-]\s*/i, 'con'], [/^(expense)\s*[:\-]\s*/i, 'exp'], [/^(income)\s*[:\-]\s*/i, 'inc'], [/^(time|track|timer)\s*[:\-]\s*/i, 'tt']];
+const PREFIX: [RegExp, CaptureKind][] = [[/^(note|notes)\s*[:\-]\s*/i, 'note'], [/^idea\s*[:\-]\s*/i, 'idea'], [/^(todo|task)\s*[:\-]\s*/i, 'todo'], [/^(contact)\s*[:\-]\s*/i, 'con'], [/^(expense)\s*[:\-]\s*/i, 'exp'], [/^(income)\s*[:\-]\s*/i, 'inc'], [/^(time|track|timer)\s*[:\-]\s*/i, 'tt'], [/^books?\s*[:\-]\s*/i, 'bk'], [/^movies?\s*[:\-]\s*/i, 'mv'], [/^(music|songs?)\s*[:\-]\s*/i, 'mus'], [/^(documentar(y|ies)|docu)\s*[:\-]\s*/i, 'dcm'], [/^courses?\s*[:\-]\s*/i, 'crs'], [/^videos?\s*[:\-]\s*/i, 'video']];
 const PAY: [RegExp, string][] = [[/\b(?:by|in|via|with|through)?\s*cash\b/i, 'Cash'], [/\b(?:by|in|via|with|through)?\s*(?:upi|gpay|phonepe|paytm)\b/i, 'UPI'], [/\b(?:by|in|via|with|through)?\s*credit card\b/i, 'Credit card'], [/\b(?:by|in|via|with|through)?\s*(?:debit )?card\b/i, 'Debit card']];
 
 const clock = (mins: number) => { const m = ((mins % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -28,6 +28,9 @@ export function parseCapture(raw: string, today: string): Capture {
   let s = raw.trim();
   let forced: CaptureKind | null = null;
   for (const [re, k] of PREFIX) if (re.test(s)) { forced = k; s = s.replace(re, ''); break; }
+
+  // exactly as typed, for a title: a film called Tomorrow keeps its name
+  const typed = cap(s.trim());
 
   // a phone number: a contact (unless it's clearly something else)
   let phone = '';
@@ -98,5 +101,5 @@ export function parseCapture(raw: string, today: string): Capture {
     text = cap(text || merch);
     merch = cap(merch);
   } else text = cap(tidy(text));
-  return { kind, text, date, dated, time, amt: kind === 'exp' || kind === 'inc' ? amt : 0, merch, pay, phone, mins: kind === 'tt' ? mins : 0, from: kind === 'tt' ? from : '', to: kind === 'tt' ? to : '' };
+  return { kind, text, date, dated, time, amt: kind === 'exp' || kind === 'inc' ? amt : 0, merch, pay, phone, mins: kind === 'tt' ? mins : 0, from: kind === 'tt' ? from : '', to: kind === 'tt' ? to : '', raw: typed };
 }

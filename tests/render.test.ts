@@ -210,6 +210,22 @@ describe('typing @', () => {
     expect(stopped).toBe(false);
   });
 });
+describe('adding music', () => {
+  it('asks the link first, and the rest can wait', async () => {
+    const { ASK_FIRST, C } = await import('@/lib/config');
+    const by = (n: string): any => C.mus.f.find((x: any) => x.n === n);
+    expect(by('url').askFirst).toBe(true);
+    expect(ASK_FIRST.mus).toEqual(['url']);
+    for (const f of C.mus.f as any[]) if (f.n !== 'notes') expect(f.opt, f.n).toBe(true);
+  });
+});
+describe('sub-item minutes', () => {
+  it('can be fractions', async () => {
+    const { fmtMinsShort } = await import('@/components/Crud');
+    expect(fmtMinsShort(0.5)).toBe('0.5m');
+    expect(fmtMinsShort(90)).toBe('1h 30m');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

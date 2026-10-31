@@ -59,3 +59,14 @@ describe('quick capture: time', () => {
     expect(timeEntry(p('yesterday gym 1h'), T, 600)).toMatchObject({ mins: 60, start: '', end: '' });
   });
 });
+
+describe('quick capture: things to read, watch or listen to', () => {
+  it('go by their prefix, and keep their titles whole', () => {
+    expect(p('book: Atomic Habits')).toMatchObject({ kind: 'bk', raw: 'Atomic Habits' });
+    expect(p('movie: tomorrow never dies')).toMatchObject({ kind: 'mv', raw: 'Tomorrow never dies' });
+    expect(p('song: 500 Miles')).toMatchObject({ kind: 'mus', raw: '500 Miles' });
+    expect(p('documentary: Our Planet').kind).toBe('dcm');
+    expect(p('course: React 2h').kind).toBe('crs');
+    expect(p('video: https://youtu.be/abc')).toMatchObject({ kind: 'video', raw: 'Https://youtu.be/abc' });
+  });
+});

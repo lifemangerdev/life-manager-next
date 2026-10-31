@@ -5,7 +5,7 @@ import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue, LinkText } from '../Crud';
+import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue, LinkText, linkName } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
 import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
@@ -522,11 +522,19 @@ const fillSong = (form: HTMLFormElement, name: string) => {
 };
 
 export function Music() {
-  const { list } = useStore();
+  const { patch, list } = useStore();
   const notMet = useNotMet();
   // singers and lyricists are added to Not Met people too
   const toSinger = notMet('Musician / Artist', 'artist'), toLyricist = notMet('Lyricist', 'lyr');
   const toNotMet = (x: any) => { toSinger(x); toLyricist(x); };
+  // only a link was given: the song is named from it
+  const nameSong = async (r: any) => {
+    if (String(r.title || '').trim()) return;
+    const url = String(r.url || '').trim();
+    patch('mus', r.id, { title: url ? linkName(url) : 'Untitled song' });
+    const info = url && ytId(url) ? await ytInfo(url).catch(() => null) : null;
+    if (info?.title) patch('mus', r.id, { title: info.title, ...(!r.artist && info.author ? { artist: info.author } : {}) });
+  };
   const r = list('mus');
   const top = (n: string) => {
     const by: Record<string, number> = {};
@@ -568,8 +576,8 @@ export function Music() {
             filter={pl ? (x) => [].concat(x.pls || []).includes(pl as never) : undefined}
             defaults={pl ? { pls: pl } : undefined}
             onChange={fillSong}
-            onAdded={toNotMet}
-            onEdited={(_, r) => toNotMet(r)}
+            onAdded={(r) => { toNotMet(r); nameSong(r); }}
+            onEdited={(_, r) => { toNotMet(r); nameSong(r); }}
           />
         </>
       )}
@@ -648,7 +656,7 @@ function Playlists({ onOpen }: { onOpen: (name: string) => void }) {
         {names.map((n) => {
           const ss = songs(n), c = coverOf(n);
           return (
-            <div key={n} className="card albc">
+            <div key={n} className="card albc albc-go" onClick={(e) => { if (!(e.target as HTMLElement).closest('button, input, form')) onOpen(n); }}>
               <button className="albc-cov" title={`Open “${n}”`} onClick={() => onOpen(n)}>
                 {c ? <AttImg att={c.photo} alt="" /> : <span className="albc-empty">🎵</span>}
               </button>
@@ -663,7 +671,6 @@ function Playlists({ onOpen }: { onOpen: (name: string) => void }) {
               )}
               <small className="mu">{ss.length} song{ss.length === 1 ? '' : 's'}{ss.length ? ` · ${[...new Set(ss.map((s: any) => s.artist).filter(Boolean))].slice(0, 3).join(', ')}` : ''}</small>
               <div className="albc-act">
-                <button className="fclear" onClick={() => onOpen(n)}>👁️ Open</button>
                 <button className="fclear" onClick={() => { setRenaming(n); setName(n); setErr(''); }}>✏️ Rename</button>
                 <button className="fclear" disabled={!ss.some((s: any) => s.photo)} title={ss.some((s: any) => s.photo) ? 'Choose the cover' : 'Add cover art to a song first'} onClick={() => setPicking(n)}>🖼️ Cover</button>
                 <button className="fclear" onClick={() => setAskDel(n)}>✕ Delete</button>

@@ -2,6 +2,7 @@
 import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
 import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
+import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocache';
 import { useScope } from '@/lib/scope';
 import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays } from '@/lib/util';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -68,7 +69,7 @@ const toHandle = (f: Field, v: string) => {
 };
 
 export const isUrl = (v: string) => /^https?:\/\/\S+$/i.test(v.trim());
-const linkName = (u: string) => {
+export const linkName = (u: string) => {
   try { const x = new URL(u); return decodeURIComponent(x.pathname.split('/').filter(Boolean).pop() || x.hostname); } catch { return u; }
 };
 
@@ -502,17 +503,37 @@ export async function copyAtt(att: any, id: string, old?: any) {
 
 /** Shows a photo attachment: a linked one straight from its URL, an uploaded one from the attachment store. */
 export function AttImg({ att, alt, className, style }: { att: any; alt: string; className?: string; style?: React.CSSProperties }) {
-  const [src, setSrc] = useState(att.url || '');
+  const [src, setSrc] = useState(att.url || (att.id ? fullInMemory(String(att.id)) : ''));
   const [bad, setBad] = useState(false);
+  // fetched once it's near the screen: first a small copy, then the full image
+  const [near, setNear] = useState(false);
+  const spot = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (near || att.url || !spot.current) return;
+    if (typeof IntersectionObserver === 'undefined') { setNear(true); return; }
+    const io = new IntersectionObserver((seen) => { if (seen.some((x) => x.isIntersecting)) setNear(true); }, { rootMargin: '300px' });
+    io.observe(spot.current);
+    return () => io.disconnect();
+  });
   useEffect(() => {
     setBad(false);
     if (att.url) { setSrc(att.url); return; }
-    let on = true;
-    attDB.get(att.id).then((a) => on && a && setSrc(a.data)).catch(() => {});
+    const id = String(att.id);
+    const had = fullInMemory(id);
+    setSrc(had);
+    if (had || !near) return;
+    let on = true, shown = false;
+    smallCopy(id).then((small) => { if (on && small && !shown) setSrc(small); });
+    loadFull(id, (x) => attDB.get(x).then((a) => a?.data)).then((data) => {
+      if (!data) return;
+      keepSmallCopy(id, data);
+      shown = true;
+      if (on) setSrc(data);
+    }).catch(() => {});
     return () => { on = false; };
-  }, [att.id, att.url]);
+  }, [att.id, att.url, near]);
   if (bad) return <div className={className} title="Couldn’t load this photo link">🖼️</div>;
-  return src ? <img src={src} alt={alt} className={className} style={style} referrerPolicy="no-referrer" draggable={false} data-zoom onError={() => setBad(true)} /> : <div className={className} />;
+  return src ? <img src={src} alt={alt} className={className} style={style} referrerPolicy="no-referrer" draggable={false} data-zoom onError={() => setBad(true)} /> : <div ref={spot} className={className} />;
 }
 
 /** File + link inputs for a 'file' field; photo fields preview the chosen file or link as you add it. */
@@ -1159,7 +1180,8 @@ function DelegPick({ v, label, onSet }: { v?: string; label: string; onSet: (g: 
 }
 
 /** 90 → "1h 30m", 20 → "20m". */
-const fmtMinsShort = (m: number) => (m < 60 ? `${Math.round(m)}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${Math.round(m % 60)}m` : ''}`);
+const trimMins = (m: number) => String(Math.round(m * 100) / 100);
+export const fmtMinsShort = (m: number) => (m < 60 ? `${trimMins(m)}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${trimMins(m % 60)}m` : ''}`);
 
 function ChecklistInput({ name, initial }: { name: string; initial: any }) {
   const blank = (s?: boolean): CheckItem => (s ? { t: '', s: 1 } : { t: '' });
@@ -1247,7 +1269,7 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
             }}
           />
           {/* ⏱️ how long it takes, in minutes */}
-          <input type="number" min="0" className="chk-min" value={x.m ?? ''} onChange={(e) => set(i, { m: e.target.value === '' ? undefined : Math.max(0, +e.target.value) })} placeholder="min" title="Duration (minutes)" aria-label={`Minutes for ${x.t || 'item'}`} />
+          <input type="text" inputMode="decimal" className="chk-min" value={x.m ?? ''} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value)) set(i, { m: e.target.value === '' ? undefined : (e.target.value as any) }); }} placeholder="min" title="Duration (minutes)" aria-label={`Minutes for ${x.t || 'item'}`} />
           <CheckPhoto p={x.p} onSet={(p) => set(i, { p })} />
           {/* 🤝 delegated to a contact or a vendor, like a task */}
           <DelegPick v={x.g} label={x.t} onSet={(g) => set(i, { g })} />
@@ -2185,7 +2207,7 @@ export function Crud({
     const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2 } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
     return (
       <form key={ed ? 'edit' + ed.id : 'new' + formN} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
-        {c.f.map((f) => withSec(f, (() => {
+        {[...c.f.filter((f) => f.askFirst), ...c.f.filter((f) => !f.askFirst)].map((f) => withSec(f, (() => {
           // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange
           // worked out from other fields, never typed in
           if (f.derive) return null;

@@ -1,8 +1,8 @@
 'use client';
 import { useEffect, useState } from 'react';
 
-// these already do something else when their photo is clicked: removing it, or picking it from a list
-const NOT = '.chk-pic, [role=listbox], [role=option], form img.logo';
+// these already do something else when their photo is clicked: removing it, picking it from a list, or opening a playlist
+const NOT = '.chk-pic, [role=listbox], [role=option], form img.logo, .albc-cov';
 
 /** 🔍 Any saved photo, clicked anywhere in the app, opens large. Click or Esc closes it. */
 export function PhotoZoom() {
