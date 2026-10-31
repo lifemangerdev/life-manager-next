@@ -317,6 +317,18 @@ describe('a checklist item', () => {
     expect(readFileSync('components/Crud.tsx', 'utf8')).toContain("e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); insert");
   });
 });
+describe('a question with show and hide rules', () => {
+  it('needs both to agree', async () => {
+    const { C } = await import('@/lib/config');
+    const { isHiddenBy } = await import('@/components/Crud');
+    const f: any = C.bud.f.find((x: any) => x.n === 'buyQtyWork');
+    const form = (a: Record<string, string>) => ([dep, vals]: [string, string[]]) => vals.includes(a[dep] ?? '');
+    expect(isHiddenBy(f, form({ share: 'Both', kind: 'Goods' }))).toBe(false);
+    expect(isHiddenBy(f, form({ share: 'Personal', kind: 'Goods' }))).toBe(true);
+    expect(isHiddenBy(f, form({ share: 'Both', kind: 'Service' }))).toBe(true);
+    expect(isHiddenBy({}, () => true)).toBe(false);
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

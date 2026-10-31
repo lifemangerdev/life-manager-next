@@ -1506,6 +1506,13 @@ const mainDate = (fields: Field[]) => fields.find((f) => f.t === 'date' && !f.bl
 /** Values a row has for a field; "Diet › Grocery" also counts as "Diet" so picking a main category matches its subs. */
 /** A total's heading: the field's name without its explanation or a repeated "Total". */
 export const totalLabel = (l: string) => { const t = l.replace(/\s*\(.*\)\s*$/, '').replace(/^total\s+/i, ''); return t[0].toUpperCase() + t.slice(1); };
+/** Whether answers hide a question: its hideWhen holds, or it has showWhen conditions and none of them does. */
+export function isHiddenBy(f: Pick<Field, 'hideWhen' | 'showWhen'>, holds: (c: [string, string[]]) => boolean) {
+  if (f.hideWhen && holds(f.hideWhen)) return true;
+  if (!f.showWhen) return false;
+  const conds: [string, string[]][] = Array.isArray(f.showWhen[0]) ? (f.showWhen as [string, string[]][]) : [f.showWhen as [string, string[]]];
+  return !conds.some(holds);
+}
 export const UNASSIGNED = 'Unassigned';
 const isBlank = (v: any) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
 /** Whether a question applies to a row at all: one that only follows certain answers (a weekly item's days) isn't "unassigned" on the others. */
@@ -1930,7 +1937,6 @@ export function Crud({
   // fields that only apply for some values of another field (e.g. "Starts on" isn't needed for a daily repeat)
   const applyHideWhen = (form: HTMLFormElement) => {
     c.f.filter((f) => f.hideWhen || f.showWhen).forEach((f) => {
-      const conds: [string, string[]][] = f.hideWhen ? [f.hideWhen] : Array.isArray(f.showWhen![0]) ? (f.showWhen as [string, string[]][]) : [f.showWhen as [string, string[]]];
       const wrap = form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null;
       const matches = ([dep, vals]: [string, string[]]) => {
         const el = (form.elements as any).namedItem(dep) as any;
@@ -1940,9 +1946,7 @@ export function Crud({
         const v = el?.type === 'checkbox' && !picked ? (el.checked ? 'on' : '') : el?.value ?? '';
         return picked ? (vals.includes('*') ? picked.length > 0 : picked.some((x) => vals.includes(x))) : vals.includes('*') ? Boolean(v) : vals.includes(v);
       };
-      // several showWhen conditions: shown while any of them holds
-      const match = conds.some(matches);
-      const hide = f.showWhen ? !match : match;
+      const hide = isHiddenBy(f, matches);
       if (!wrap) return;
       wrap.hidden = hide;
       if (hide) wrap.querySelectorAll('input, select, textarea').forEach((x: any) => { if (x.type !== 'checkbox' && x.value) x.value = ''; });
