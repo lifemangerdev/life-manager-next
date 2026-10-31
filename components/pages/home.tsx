@@ -1,5 +1,6 @@
 'use client';
 import { ReactNode, createContext, useContext, useEffect, useState } from 'react';
+import { onDay } from '@/lib/workout';
 import { festivalOn, FIXED_DAYS, MOVING_FESTIVALS, todoOpen } from '@/lib/config';
 import { budgetSpent } from './finance';
 import { fmtDur, Running, totalMins } from './timer';
@@ -156,7 +157,7 @@ export function Home() {
   const used = list('bud').reduce((a: number, b: any) => a + budgetSpent(b, list('exp'), list('bud')), 0);
   const body = useBody();
   const td = todayName();
-  const plan = list('wp').filter((r: any) => r.day === td).map((r: any) => r.ex).join(', ');
+  const plan = list('wp').filter((r: any) => onDay(r, td)).map((r: any) => r.ex).join(', ');
   const open = list('todo').filter(todoOpen);
   const evs = list('ev').filter((e: any) => e.date >= t).sort((a: any, b: any) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 3);
   // today's & tomorrow's birthdays, anniversaries and first-met dates (no birthdays for people who've passed away)

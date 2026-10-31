@@ -442,6 +442,14 @@ describe('journal printing', () => {
     expect(src.match(/printEntry\((r|view)\)/g)).toHaveLength(4);
   });
 });
+describe('the workout plan', () => {
+  it('offers Every day and shows that block', async () => {
+    const { C } = await import('@/lib/config');
+    expect((C.wp.f.find((x: any) => x.n === 'day') as any).o).toContain('Every day');
+    const { Workout } = await import('@/components/pages/health');
+    expect(renderToString(h(Workout))).toContain('🔁 Every day');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

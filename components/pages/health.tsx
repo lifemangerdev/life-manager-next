@@ -7,6 +7,7 @@ import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, chipValues, Crud, LinkText, setFieldValue } from '../Crud';
 import { MUSCLES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
+import { EVERY_DAY, onDay, repeatedExercises } from '@/lib/workout';
 import { foodsOf, newDishes, planLines, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf } from './timer';
 
@@ -268,7 +269,7 @@ function Muscles() {
  * exercises for it; ＋ adds one for that day and muscle.
  */
 function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: string) => void; onEdit: (r: any) => void; onDelete: (r: any) => void }) {
-  const { S, list, setKey, patch } = useStore();
+  const { S, list, setKey, patch, del } = useStore();
   const rows = list('wp');
   const td = todayName();
   const saved = S[WP_DAYS] || {};
@@ -308,9 +309,33 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
       </ul>
     );
   };
+  // 🔁 done daily, like a warm-up: saved once, and shown once above the week
+  const daily = rows.filter((r: any) => r.day === EVERY_DAY);
+  const repeats = repeatedExercises(rows);
+  const [merging, setMerging] = useState('');
+  const makeDaily = (g: { name: string; rows: any[] }) => {
+    const [keep, ...rest] = g.rows;
+    patch('wp', keep.id, { day: EVERY_DAY, edited: new Date().toISOString() });
+    rest.forEach((r: any) => del('wp', r.id));
+    // its muscle stops being a target on days with nothing else for it
+    const left = rows.filter((r: any) => !g.rows.includes(r));
+    if (S[WP_DAYS]) setKey(WP_DAYS, Object.fromEntries(Object.entries(S[WP_DAYS]).map(([d, t]: [string, any]) => [d, (t || []).filter((m: string) => !same(m, keep.mus) || left.some((r: any) => r.day === d && same(r.mus, m)))])));
+    setMerging('');
+  };
   return (
     <Card title="📅 Week at a glance">
       <datalist id="wp-muscles">{MUSCLES.map((m) => <option key={m} value={m} />)}</datalist>
+      {repeats.map((g) => (
+        <p key={g.name} className="wplan-repeat" role="status">
+          🔁 <b>{g.name}</b> is on {g.days} days.{' '}
+          {merging === g.name ? <>Keep one, with {g.rows[0].day}’s details, and delete the other {g.rows.length - 1}? <button type="button" className="fclear" onClick={() => makeDaily(g)}>Yes, make it every day</button> <button type="button" className="fclear" onClick={() => setMerging('')}>Cancel</button></>
+            : <button type="button" className="fclear" onClick={() => setMerging(g.name)}>Make it every day</button>}
+        </p>
+      ))}
+      <div className="wplan-day wplan-daily">
+        <div className="wplan-h"><b>🔁 Every day</b><button type="button" className="fclear" onClick={() => onAdd(EVERY_DAY, '')}>＋ Add exercise</button></div>
+        {daily.length ? exercises(daily) : <p className="mu" style={{ margin: 0, fontSize: 13 }}>Add what you do daily, like a warm-up, once here.</p>}
+      </div>
       <div className="wplan">
         {weekDays().map((d) => {
           const ex = rows.filter((r: any) => r.day === d);
@@ -357,7 +382,7 @@ export function Physical() {
 export function Workout() {
   const { S, list } = useStore();
   const td = todayName();
-  const plan = list('wp').filter((r: any) => r.day === td);
+  const plan = list('wp').filter((r: any) => onDay(r, td));
   const planApi = useRef<{ add: (defaults?: Record<string, string>) => void; edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const all = list('wp'), days = new Set(all.map((r: any) => r.day)).size;
   const [wtab, setWtab] = useState<'plan' | 'mus'>('plan');

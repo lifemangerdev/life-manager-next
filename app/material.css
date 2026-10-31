@@ -155,3 +155,6 @@ img[data-zoom]{cursor:zoom-in}.chk-pic img[data-zoom]{cursor:pointer}
 
 /* the people you're grateful to */
 .grate{display:flex;gap:12px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--bd)}.grate .logo,.grate .logo-ic{width:40px;height:40px;flex:none;border-radius:50%}.grate label{flex:1;min-width:0;display:grid;gap:4px;color:var(--tx)}.grate textarea{width:100%}
+
+/* exercises done every day, above the week */
+.wplan-daily{margin-bottom:12px;padding:12px;border-radius:16px;background:var(--acs)}.wplan-repeat{margin:0 0 10px;font-size:14px}
