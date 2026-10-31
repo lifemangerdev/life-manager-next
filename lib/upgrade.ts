@@ -21,6 +21,9 @@ export function upgrade(raw: any) {
   if (raw.dish === undefined && (Array.isArray(raw.meal) || raw.mealPlan)) raw.dish = seedDishes(raw, nid + 1000);
   // "Fasting" typed in the Meal planner isn't a dish; one that picked up its own details is left alone
   if (Array.isArray(raw.dish) && raw.dish.some((d: any) => notADish(d.name) && !d.photo && !d.cal)) raw.dish = raw.dish.filter((d: any) => !(notADish(d.name) && !d.photo && !d.cal));
+  // logins had one box for a username or an email: an email moves to its own
+  const looksEmail = (v: any) => /^\S+@\S+\.\S+$/.test(String(v ?? '').trim());
+  if (Array.isArray(raw.pw) && raw.pw.some((r: any) => !r.email && looksEmail(r.user))) raw.pw = raw.pw.map((r: any) => (!r.email && looksEmail(r.user) ? { ...r, email: String(r.user).trim(), user: '' } : r));
   // goals had more statuses and a progress figure before: what's left is not started, in progress, completed
   const GOAL_STATUS: Record<string, string> = { Achieved: 'Completed', 'On hold': 'Not started', Dropped: 'Not started' };
   if (Array.isArray(raw.goal) && raw.goal.some((g: any) => GOAL_STATUS[g.status])) raw.goal = raw.goal.map((g: any) => (GOAL_STATUS[g.status] ? { ...g, status: GOAL_STATUS[g.status] } : g));

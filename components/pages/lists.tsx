@@ -1163,7 +1163,7 @@ export function Software() {
       }, {
         // usernames only; passwords stay in Lists › Passwords
         l: 'Logins', ic: '🔑',
-        cell: (s) => logins(s).length ? logins(s).map((p: any) => <div key={p.id}>👤 {p.user || '—'}</div>) : null,
+        cell: (s) => logins(s).length ? logins(s).map((p: any) => <div key={p.id}>👤 {[p.user, p.email].filter(Boolean).join(' · ') || '—'}</div>) : null,
       }, {
         // added from Vendors (Is it a software also?)
         l: 'From vendor', ic: '🏪',

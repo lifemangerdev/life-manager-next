@@ -71,3 +71,11 @@ describe('goals and Staff', () => {
     expect(upgrade({ bcat: [{ name: 'Rent' }] }).wcat).toBeUndefined();
   });
 });
+
+describe('logins', () => {
+  it('move an email out of the username box, once', () => {
+    const out = upgrade({ pw: [{ id: 1, user: 'me@x.com' }, { id: 2, user: 'dev_garg' }, { id: 3, user: 'a@b.co', email: 'c@d.co' }] });
+    expect(out.pw.map((r: any) => [r.user, r.email])).toEqual([['', 'me@x.com'], ['dev_garg', undefined], ['a@b.co', 'c@d.co']]);
+    expect(twice({ pw: [{ id: 1, user: 'me@x.com' }] }).pw[0]).toMatchObject({ user: '', email: 'me@x.com' });
+  });
+});
