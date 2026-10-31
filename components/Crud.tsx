@@ -1436,6 +1436,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.t === 'select' && f.inline && onSet)
     return (
       <select className={'isel s-' + String(v || '').toLowerCase().replace(/\s+/g, '-')} value={v || ''} onChange={(e) => onSet(e.target.value)} aria-label={f.l}>
+        {f.none ? <option value="">{f.none}</option> : null}
         {(f.o || []).map((o: string) => <option key={o}>{o}</option>)}
       </select>
     );
@@ -2099,6 +2100,7 @@ export function Crud({
       const n = sortBy.slice(2), f = c.f.find((z) => z.n === n);
       // a picked row (e.g. a contact) sorts by its name, not its id
       const val = (r: any) => {
+        if (f?.ranked) { const i = (f.o || []).indexOf(r[n]); return i < 0 ? '' : String(i).padStart(3, '0'); }
         if (f?.t !== 'ref' || !r[n]) return String(r[n] ?? '');
         const e = refExtras(f, list).find(([v]) => v === String(r[n]));
         if (e) return e[1];
