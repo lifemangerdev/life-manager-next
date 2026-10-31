@@ -313,7 +313,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
       </dl>
       <div className="tb">
         {TOOLBAR.map(([cmd, label, title, arg]) => (
-          <button key={title} type="button" className="tbb" title={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
+          <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
         ))}
       </div>
       {/* full page: the index sits in a column beside the sheet (and stays in view); in the pop-up it's above it */}

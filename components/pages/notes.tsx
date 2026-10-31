@@ -97,7 +97,7 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
         🗒️ Note
         <div className="tb">
           {TOOLBAR.map(([cmd, label, title, arg]) => (
-            <button key={title} type="button" className="tbb" title={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
+            <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
           ))}
         </div>
         <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write your note…" />

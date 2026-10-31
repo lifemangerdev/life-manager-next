@@ -1783,7 +1783,7 @@ export function JournalTemplateEditor({ storeKey = 'jrTemplate', def = DEFAULT_J
     <>
       <div className="tb">
         {TOOLBAR.map(([cmd, label, title, arg]) => (
-          <button key={title} type="button" className="tbb" title={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
+          <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
         ))}
       </div>
       <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph={ph} />
@@ -1886,10 +1886,10 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
         📓 Entry
         <div className="tb">
           {TOOLBAR.map(([cmd, label, title, arg]) => (
-            <button key={title} type="button" className="tbb" title={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
+            <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
           ))}
-          <button type="button" className="tbb" title="Start over from the daily template" style={{ marginLeft: 'auto' }} onMouseDown={(e) => { e.preventDefault(); if (ed.current) ed.current.innerHTML = template.current; }}>↺ Daily template</button>
-          <button type="button" className="tbb" title="Clear the page and write freely" onMouseDown={(e) => { e.preventDefault(); if (ed.current) { ed.current.innerHTML = ''; ed.current.focus(); } }}>Blank page</button>
+          <button type="button" className="tbb" data-tip="Start over from the daily template" style={{ marginLeft: 'auto' }} onMouseDown={(e) => { e.preventDefault(); if (ed.current) ed.current.innerHTML = template.current; }}>↺ Daily template</button>
+          <button type="button" className="tbb" data-tip="Clear the page and write freely" onMouseDown={(e) => { e.preventDefault(); if (ed.current) { ed.current.innerHTML = ''; ed.current.focus(); } }}>Blank page</button>
         </div>
         <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="How was your day?" />
       </div>

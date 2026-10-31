@@ -139,6 +139,17 @@ describe('a word', () => {
     expect(C.word.unique).toBe('word');
   });
 });
+describe('formatting buttons', () => {
+  it('all carry a tooltip', async () => {
+    const { readFileSync } = await import('node:fs');
+    for (const p of ['notes', 'lists', 'planner']) {
+      const src = readFileSync(`components/pages/${p}.tsx`, 'utf8');
+      expect(src).toContain('className="tbb" data-tip=');
+      expect(src).not.toMatch(/className="tbb" (?!data-tip)/);
+    }
+    expect(readFileSync('app/material.css', 'utf8')).toContain('content:attr(data-tip)');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');
