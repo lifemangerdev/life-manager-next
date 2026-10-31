@@ -1265,12 +1265,12 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
             rows={1}
             ref={(el) => { boxes.current[i] = el; }}
             value={x.t}
-            onChange={(e) => { set(i, { t: e.target.value.replace(/\n/g, ' ') }); fit(e.target); }}
+            onChange={(e) => { set(i, { t: e.target.value }); fit(e.target); }}
             placeholder={x.s ? 'Sub-item' : i ? 'Item' : 'First item'}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
               if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(i, e.key === 'ArrowUp' ? -1 : 1); }
-              else if (e.key === 'Enter') { e.preventDefault(); insert(i, !!x.s); }
+              else if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); insert(i, !!x.s); }
               else if (e.key === 'Tab' && !e.shiftKey && i > 0 && !x.s) { e.preventDefault(); set(i, { s: 1 }); }
               else if (e.key === 'Tab' && e.shiftKey && x.s) { e.preventDefault(); set(i, { s: undefined }); }
               else if (e.key === 'Backspace' && !x.t && items.length > 1) { e.preventDefault(); remove(i); }
@@ -1289,7 +1289,7 @@ function ChecklistInput({ name, initial }: { name: string; initial: any }) {
       ))}
       <div className="chk-add">
         <button type="button" className="fclear" onClick={() => insert(items.length - 1, false)}>＋ Add item</button>
-        <span className="mu">Enter: next item · Tab: sub-item · Shift + Tab: back out · drag ⠿ or Alt + ↑ / ↓: move</span>
+        <span className="mu">Enter: next item · Shift + Enter: new line · Tab: sub-item · Shift + Tab: back out · drag ⠿ or Alt + ↑ / ↓: move</span>
       </div>
     </div>
   );
@@ -1312,7 +1312,7 @@ export function ChecklistView({ v, onSet, reset }: { v: any; onSet?: (items: Che
     <ul className="chk-view" title={`${done} of ${items.length} done${mins ? ` · ${fmtMinsShort(mins)} in all` : ''}`}>
       {items.map((x, i) => (
         <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '')}>
-          <label><input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />{x.p ? <AttImg att={x.p} alt="" className="logo" /> : null}<span><LinkText text={x.t} /></span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
+          <label><input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />{x.p ? <AttImg att={x.p} alt="" className="logo" /> : null}<span className="chk-t"><LinkText text={x.t} /></span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
           {/* right on the list: add / remove an item's photo and pick who it's delegated to, without opening the form */}
           {onSet ? (
             <span className="chk-tools">

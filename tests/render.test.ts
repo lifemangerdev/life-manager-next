@@ -305,6 +305,15 @@ describe('journal money', () => {
     expect(empty).toBe('');
   });
 });
+describe('a checklist item', () => {
+  it('can run over several lines', async () => {
+    const { ChecklistView, checkItems } = await import('@/components/Crud');
+    expect(checkItems([{ t: 'one\ntwo' }])[0].t).toBe('one\ntwo');
+    expect(renderToString(h(ChecklistView, { v: [{ t: 'one\ntwo' }] }))).toContain('one\ntwo');
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync('components/Crud.tsx', 'utf8')).toContain("e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); insert");
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

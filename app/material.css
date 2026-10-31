@@ -146,3 +146,6 @@ img[data-zoom]{cursor:zoom-in}.chk-pic img[data-zoom]{cursor:pointer}
 
 /* a journal entry's money */
 .jr-money li{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}.jr-money li.main{margin-top:4px;font-weight:500}.jr-money li.lvl1{padding-left:16px}.jr-money li.lvl2{padding-left:32px;color:var(--mu)}
+
+/* a checklist item keeps its line breaks */
+.chk-t{white-space:pre-line}
