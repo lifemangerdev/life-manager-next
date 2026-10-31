@@ -39,7 +39,7 @@ export function useNotMet() {
   };
 }
 
-function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts }: { archivable?: boolean; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
+function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf }: { archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -49,12 +49,12 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
   const rows = archivable ? everything.filter((r: any) => !r.arch) : everything;
   // ticked rows change together, however many there are
   const archBulk = (archived: boolean) => (ticked: any[], clear: () => void) => (
-    <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
+    <>{copyOf ? <span title={`Copy ${ticked.length.toLocaleString('en-IN')}, one a line`}><CopyBtn text={ticked.map(copyOf).join('\n')} label={`Copy ${ticked.length.toLocaleString('en-IN')}, one a line`} /></span> : null}<button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
       onClick={() => { const ids = new Set(ticked.map((r) => r.id)), edited = new Date().toISOString(); setKey(k, list(k).map((r: any) => (ids.has(r.id) ? { ...r, arch: !archived, edited } : r))); clear(); }}>
       {archived ? `📤 Unarchive ${ticked.length.toLocaleString('en-IN')}` : `🗄️ Archive ${ticked.length.toLocaleString('en-IN')}`}
-    </button>
+    </button></>
   );
-  const archOne = (archived: boolean) => (r: any) => <button type="button" className="x" title={archived ? 'Unarchive' : 'Archive'} aria-label={archived ? 'Unarchive' : 'Archive'} onClick={() => patch(k, r.id, { arch: !archived, edited: new Date().toISOString() })}>{archived ? '📤' : '🗄️'}</button>;
+  const archOne = (archived: boolean) => (r: any) => <>{copyOf ? <CopyBtn text={copyOf(r)} label={`Copy ${copyOf(r)}`} /> : null}<button type="button" className="x" title={archived ? 'Unarchive' : 'Archive'} aria-label={archived ? 'Unarchive' : 'Archive'} onClick={() => patch(k, r.id, { arch: !archived, edited: new Date().toISOString() })}>{archived ? '📤' : '🗄️'}</button></>;
   // allFirst: the All tab comes first and is the one that opens
   // opened from the sidebar search: All, so the item shows whatever its status
   const [tab, setTab] = useState(tabs && !allFirst && !findingIn(k) ? tabs[0][0] : '');
@@ -381,6 +381,7 @@ function WordTree({ rows, act, onOpen }: { rows: any[]; act: { edit: (r: any) =>
           {r.status ? <span className="tag">{r.status}</span> : null}
           {sub.length ? <span className="mu wt-n">{sub.length} sub-word{sub.length === 1 ? '' : 's'}</span> : null}
           <span className="ract">
+            <CopyBtn text={String(r.word || '')} label={`Copy ${r.word}`} />
             <button type="button" className="x" title="Add a sub-word under this" onClick={() => act.add({ parent: String(r.id) })}>↳＋</button>
             <button type="button" className="x" title="Details sheet" onClick={() => onOpen(r)}>📄</button>
             <button type="button" className="x" title="Edit" onClick={() => act.edit(r)}>✏️</button>
@@ -520,6 +521,7 @@ export function Words() {
           allFirst
           photoInTitle
           archivable
+          copyOf={(r) => String(r.word || '')}
           charts={(rows) => <WordPies rows={rows} />}
           // 🌳 Hierarchy: each word with the narrower ones under it (Capitalism under Economics); the other views stay a flat list
           ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <WordTree rows={rows} act={act} onOpen={setOpen} /> }}
