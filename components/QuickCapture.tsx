@@ -28,15 +28,34 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
   const [kind, setKind] = useState<CaptureKind | null>(null);
   const [saved, setSaved] = useState<CaptureKind | null>(null);
   const box = useRef<HTMLInputElement>(null);
+  const openNow = useRef(false);
+  openNow.current = open;
+  // opened from the middle of something (a word's details sheet): you go back to it, cursor and all, on closing
+  const was = useRef<{ el: HTMLElement | null; range: Range | null }>({ el: null, range: null });
+  const openUp = () => {
+    const sel = window.getSelection();
+    const a = document.activeElement as HTMLElement | null;
+    was.current = { el: a && a !== document.body ? a : null, range: a?.isContentEditable && sel?.rangeCount ? sel.getRangeAt(0).cloneRange() : null };
+    setOpen(true);
+  };
+  const closed = useRef(false);
+  useEffect(() => {
+    if (open) { closed.current = true; return; }
+    if (!closed.current) return;
+    closed.current = false;
+    const { el, range } = was.current;
+    if (el?.isConnected) { el.focus(); if (range) { const sel = window.getSelection(); sel?.removeAllRanges(); sel?.addRange(range); } }
+  }, [open]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const a = document.activeElement as HTMLElement | null;
       const typing = a?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(a?.tagName || '');
-      if (e.key.toLowerCase() === 'q' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !document.querySelector('.modal-bg')) { e.preventDefault(); setOpen(true); }
-      else if (e.key === 'Escape') setOpen(false);
+      if (e.key.toLowerCase() === 'q' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !document.querySelector('.modal-bg')) { e.preventDefault(); openUp(); }
+      // Esc closes this only, not the sheet or form it was opened over
+      else if (e.key === 'Escape' && openNow.current) { e.stopImmediatePropagation(); setOpen(false); }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, []);
   useEffect(() => { if (open) { setSaved(null); box.current?.focus(); } }, [open]);
 
@@ -94,7 +113,7 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
 
   return (
     <>
-      <button type="button" className="qc-fab" title="Quick capture (Q)" aria-label="Quick capture" onClick={() => setOpen(true)}>⚡</button>
+      <button type="button" className="qc-fab" title="Quick capture (Q)" aria-label="Quick capture" onMouseDown={(e) => e.preventDefault()} onClick={openUp}>⚡</button>
       {open ? (
         <div className="modal-bg qc-bg" onClick={() => setOpen(false)}>
           <div className="modal" role="dialog" aria-modal="true" aria-label="Quick capture" onClick={(e) => e.stopPropagation()}>
