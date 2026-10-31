@@ -671,7 +671,7 @@ export const C: Record<string, Collection> = {
       f('parent', 'Part of', '↳', 'ref', { ref: 'goal', rl: (r) => `🏔️ ${r.title}`, none: '— (on its own)', opt: true, noCol: true, noShow: true }),
       f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true }),
       f('area', 'Area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true }),
-      f('horizon', 'Time horizon', '🔭', 'select', { o: ['1 year', '3 years', '5 years', '10 years', 'Lifetime'], none: '—', opt: true, filter: true }),
+      f('horizon', 'Time horizon', '🔭', 'select', { o: ['1 week', '1 month', '1 quarter', '1 year', '3 years', '5 years', '10 years', 'Lifetime'], none: '—', opt: true, filter: true }),
       f('start', 'Start date', '▶️', 'date', { blank: true, opt: true }),
       f('by', 'Target date / deadline', '🎯', 'date', { blank: true }),
       f('why', 'Vision / purpose — why it matters', '💭', 'text', { para: true, opt: true, ph: 'What it gives you, and why you want it' }),

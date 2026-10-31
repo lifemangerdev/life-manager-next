@@ -155,6 +155,7 @@ describe('goals', () => {
     const { C, NAV } = await import('@/lib/config');
     expect(C.goal.f.some((x: any) => x.n === 'kind')).toBe(false);
     expect(C.goal.f.filter((x: any) => x.showWhen)).toEqual([]);
+    expect((C.goal.f.find((x: any) => x.n === 'horizon') as any).o.slice(0, 4)).toEqual(['1 week', '1 month', '1 quarter', '1 year']);
     expect(NAV.find((n) => n.k === 'goals')?.t).toBe('Goals');
     const { Goals } = await import('@/components/pages/goals');
     const html = renderToString(h(Goals));
