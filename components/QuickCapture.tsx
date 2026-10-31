@@ -69,7 +69,7 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
         patch(k, id, {
           ...(!title && d.title ? { title: d.title } : {}),
           ...(d.image && known.has('photo') ? { photo: { id: `${k}-${id}-photo`, name: linkName(d.image), type: 'link', url: d.image } } : {}),
-          ...Object.fromEntries((['artist', 'album', 'dur', 'lang'] as const).filter((n) => d[n] && known.has(n)).map((n) => [n, d[n]])),
+          ...Object.fromEntries((['artist', 'album', 'dur', 'lang', 'creator', 'plat'] as const).filter((n) => d[n] && known.has(n)).map((n) => [n, d[n]])),
         });
       }).catch(() => {});
     } else if (k === 'tt') {
@@ -95,7 +95,7 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
         <div className="modal-bg qc-bg" onClick={() => setOpen(false)}>
           <div className="modal" role="dialog" aria-modal="true" aria-label="Quick capture" onClick={(e) => e.stopPropagation()}>
             <form onSubmit={save} className="qc">
-              <input ref={box} value={text} onChange={(e) => { setText(e.target.value); setSaved(null); }} placeholder="paid airtel 499 · call Rahul tomorrow at 5pm · gym 45 min · idea: …" aria-label="What do you want to capture?" autoComplete="off" />
+              <input ref={box} value={text} onChange={(e) => { setText(e.target.value); setSaved(null); }} placeholder="paid airtel 499 · call Rahul tomorrow at 5pm · gym 45 min · paste a video link · idea: …" aria-label="What do you want to capture?" autoComplete="off" />
               {text.trim() ? (
                 <>
                   <div className="qc-kinds" role="radiogroup" aria-label="Save as">

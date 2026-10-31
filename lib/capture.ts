@@ -30,7 +30,9 @@ export function parseCapture(raw: string, today: string): Capture {
   for (const [re, k] of PREFIX) if (re.test(s)) { forced = k; s = s.replace(re, ''); break; }
 
   // exactly as typed, for a title: a film called Tomorrow keeps its name
-  const typed = cap(s.trim());
+  const typed = /^https?:/i.test(s.trim()) ? s.trim() : cap(s.trim());
+  // a pasted link says what it is
+  const linkKind: CaptureKind | null = /open\.spotify\.com|music\.youtube\.|soundcloud\.com/i.test(s) ? 'mus' : /youtube\.com|youtu\.be|vimeo\.com|instagram\.com\/(reel|p)\//i.test(s) ? 'video' : /udemy\.com|coursera\.org|skillshare\.com/i.test(s) ? 'crs' : null;
 
   // a phone number: a contact (unless it's clearly something else)
   let phone = '';
@@ -84,7 +86,7 @@ export function parseCapture(raw: string, today: string): Capture {
   const exp = /^\s*(paid|spent|bought|purchased)\b/i.test(s);
   const moneyish = amt > 0 && (inc || exp || marked);
   // a length of time on a day that's not still to come is time spent; a phone number or money comes first
-  const kind: CaptureKind = forced || (phone && !exp && !inc ? 'con' : moneyish ? (inc ? 'inc' : 'exp') : mins && date <= today ? 'tt' : 'todo');
+  const kind: CaptureKind = forced || linkKind || (phone && !exp && !inc ? 'con' : moneyish ? (inc ? 'inc' : 'exp') : mins && date <= today ? 'tt' : 'todo');
   if (kind === 'tt' && dur) s = s.replace(dur[0], ' ');
   if (kind === 'tt') s = s.replace(/^\s*(?:worked on|spent|did)\b/i, ' ').replace(/\s+for\s*$/i, ' ');
 

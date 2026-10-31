@@ -492,7 +492,7 @@ export function songLanguage(title: string, channel: string) {
 
 /** Pasting a YouTube or Spotify link on a song fills the blanks: name, artist (when clear), album, length, language, cover. */
 /** What a pasted link can tell about a song, video or course: its name and cover (and, for a song, who and how long). */
-export async function linkDetails(k: string, url: string): Promise<{ title?: string; image?: string; artist?: string; album?: string; dur?: string; lang?: string }> {
+export async function linkDetails(k: string, url: string): Promise<{ title?: string; image?: string; artist?: string; album?: string; dur?: string; lang?: string; creator?: string; plat?: string }> {
   const id = ytId(url);
   if (k === 'mus' && isSpotifyTrack(url)) {
     const t = await spotifyTrack(url);
@@ -500,7 +500,10 @@ export async function linkDetails(k: string, url: string): Promise<{ title?: str
   }
   if (id) {
     const i = await ytInfo(url).catch(() => null);
-    if (k !== 'mus') return { image: ytThumb(id), title: i?.title, lang: i ? guessLanguage(i.title) : undefined };
+    if (k !== 'mus') {
+      const long = k === 'video' ? await ytDuration(id).catch(() => 0) : 0;
+      return { image: ytThumb(id), title: i?.title, lang: i ? guessLanguage(i.title) : undefined, ...(k === 'video' ? { creator: i?.author, plat: 'YouTube', ...(long ? { dur: String(Math.max(1, Math.round(long / 60))) } : {}) } : {}) };
+    }
     const secs = await ytDuration(id).catch(() => 0);
     const song = i ? songFromYouTube(i.title, i.author) : null;
     return { image: ytThumb(id), title: song?.song, artist: song?.artist, lang: i ? songLanguage(i.title, i.author) : undefined, ...(secs ? { dur: mmss(secs) } : {}) };
