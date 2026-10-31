@@ -200,7 +200,7 @@ function AttActions({ att }: { att: any }) {
 }
 
 const isRequired = (f: Field) => ['text', 'number', 'password'].includes(f.t || 'text') && f.n !== 'notes' && f.n !== 'det' && !f.opt;
-const fieldMark = (f: Field) => (f.opt || f.n === 'notes' || f.n === 'det')
+const fieldMark = (f: Field) => f.needWhen ? null : (f.opt || f.n === 'notes' || f.n === 'det')
   ? <span className="field-mark optional">(optional)</span>
   : <span className="field-mark required" title="Required">*</span>;
 
