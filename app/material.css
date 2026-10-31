@@ -143,3 +143,6 @@ img[data-zoom]{cursor:zoom-in}.chk-pic img[data-zoom]{cursor:pointer}
 
 /* a date with a Yesterday button beside it */
 .date-y{display:flex;align-items:center;gap:6px}.date-y input{flex:1;min-width:0}.date-y .fclear{flex:none;padding:4px 10px;font-size:12px}
+
+/* a journal entry's money */
+.jr-money li{display:flex;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums}.jr-money li.main{margin-top:4px;font-weight:500}.jr-money li.lvl1{padding-left:16px}.jr-money li.lvl2{padding-left:32px;color:var(--mu)}

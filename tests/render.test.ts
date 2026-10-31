@@ -286,6 +286,19 @@ describe('money forms', () => {
     expect(daysAgo(1, new Date(2026, 0, 1, 12))).toBe('2025-12-31');
   });
 });
+describe('journal money', () => {
+  it('shows every line for today, and nothing for a day without money', async () => {
+    const { DayMoney } = await import('@/components/pages/planner');
+    const { today } = await import('@/lib/util');
+    const before = store.list;
+    store.list = () => [];
+    const html = renderToString(h(DayMoney, { date: today() }));
+    const empty = renderToString(h(DayMoney, { date: '2020-01-01' }));
+    store.list = before;
+    for (const x of ['Money in', 'Earning', 'Got', 'Debt taken', 'Money out', 'Spent', 'Needs', 'Wants', 'Donated', 'Debt cleared', 'Debt gave', 'Invested', 'Total bank balance', 'Total debt']) expect(html).toContain(x);
+    expect(empty).toBe('');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

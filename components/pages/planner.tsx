@@ -3,6 +3,8 @@ import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState
 import { bizIds, C, delegName, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { mealsOn } from '@/lib/meals';
+import { dayMoney } from '@/lib/daymoney';
+import { needOrWant } from './finance';
 import { pct, Rate, schCompletion } from '@/lib/schstats';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
@@ -1928,7 +1930,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
         <input name="photo__url" type="url" inputMode="url" defaultValue={entry?.photo?.url || ''} placeholder="…or paste a photo link · Ctrl+V a copied photo" style={{ fontSize: 12, padding: '5px 8px' }} />
         {entry?.photo ? <span className="ms" style={{ padding: 0, fontSize: 12 }}><label><input type="checkbox" name="photo__rm" /> Remove current photo</label></span> : null}
       </label>
-      <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /></div>
+      <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /><DayMoney date={entry?.date || journalDate} /></div>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1', fontSize: 12, color: 'var(--mu)' }}>
         📓 Entry
         <div className="tb">
@@ -1965,6 +1967,27 @@ export function WhatIAte({ date }: { date: string }) {
           {kcal ? <li className="mu">🔥 {kcal} kcal in all</li> : null}
         </ul>
       ) : <p className="mu">Nothing in your food logger yet (Diet › Food logger).</p>}
+    </div>
+  );
+}
+
+/** 💰 That day's money in and out, from Finance; follows it like the food log. Balances have no history, so only today's entry shows them. */
+export function DayMoney({ date }: { date: string }) {
+  const { list } = useStore();
+  const buds = list('bud');
+  const m = dayMoney(date, { inc: list('inc'), exp: list('exp'), debt: list('debt'), inv: list('inv'), bank: list('bank') }, (r) => needOrWant(r, buds));
+  const isToday = date === today();
+  if (!m.in && !m.out && !isToday) return null;
+  const line = (l: string, v: number, lvl = 0) => <li key={l} className={lvl ? `lvl${lvl}` : 'main'}><span>{l}</span><b>{money(v)}</b></li>;
+  return (
+    <div className="jr-ate jr-money">
+      <h4>💰 Money today <small className="mu" style={{ fontWeight: 400 }}>from Finance</small></h4>
+      <ul>
+        {line('Money in', m.in)}{line('Earning', m.earning, 1)}{line('Got', m.got, 1)}{line('Debt taken', m.taken, 1)}
+        {line('Money out', m.out)}{line('Spent', m.spent, 1)}{line('Needs', m.needs, 2)}{line('Wants', m.wants, 2)}
+        {line('Donated', m.donated, 1)}{line('Debt cleared', m.cleared, 1)}{line('Debt gave', m.lent, 1)}{line('Invested', m.invested, 1)}
+        {isToday ? <>{line('Total bank balance', m.bank)}{line('Total debt', m.debt)}</> : null}
+      </ul>
     </div>
   );
 }
@@ -2098,6 +2121,7 @@ function JournalEntries() {
               {r.photo ? <AttImg att={r.photo} alt={`Photo for ${fmtDate(r.date)}`} className="jph" /> : null}
               <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(r.html ? cleanHtml(r.html) : plainToHtml(r.text)) }} />
               <WhatIAte date={r.date} />
+              <DayMoney date={r.date} />
               <Stamps r={r} />
             </div>
           ))
@@ -2118,6 +2142,7 @@ function JournalEntries() {
           {view.photo ? <AttImg att={view.photo} alt={`Photo for ${fmtDate(view.date)}`} className="jph" /> : null}
           <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(view.html ? cleanHtml(view.html) : plainToHtml(view.text)) }} />
           <WhatIAte date={view.date} />
+          <DayMoney date={view.date} />
         </FullView>
       ) : null}
       {editing ? (
