@@ -67,6 +67,7 @@ describe('quick capture: things to read, watch or listen to', () => {
     expect(p('song: 500 Miles')).toMatchObject({ kind: 'mus', raw: '500 Miles' });
     expect(p('documentary: Our Planet').kind).toBe('dcm');
     expect(p('course: React 2h').kind).toBe('crs');
+    expect(p('vendor: Amul Dairy')).toMatchObject({ kind: 'ven', raw: 'Amul Dairy' });
     expect(p('word: Kick the bucket tomorrow')).toMatchObject({ kind: 'word', raw: 'Kick the bucket tomorrow' });
     expect(p('video: https://youtu.be/abc')).toMatchObject({ kind: 'video', raw: 'https://youtu.be/abc' });
     expect(p('https://www.youtube.com/watch?v=abc')).toMatchObject({ kind: 'video', raw: 'https://www.youtube.com/watch?v=abc' });

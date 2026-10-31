@@ -51,3 +51,19 @@ it('shows what is already saved and looks alike', async () => {
   expect(el.querySelector('.qc-alike')?.textContent).not.toContain('guitar');
   store.list = () => [];
 });
+
+it('adds a vendor, once', async () => {
+  const { QuickCapture } = await import('@/components/QuickCapture');
+  store.list = (k: string) => (k === 'ven' ? [{ id: 1, name: 'Amul' }] : []);
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(QuickCapture, { go() {} })); });
+  await act(async () => { (el.querySelector('.qc-fab') as HTMLElement).click(); });
+  const box = el.querySelector('.qc input') as HTMLInputElement;
+  const type = (v: string) => act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, v); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  await type('vendor: amul');
+  expect(el.querySelector('.qc-err')?.textContent).toContain('already in Vendors');
+  await type('vendor: Canva');
+  await act(async () => { (el.querySelector('form') as HTMLFormElement).requestSubmit(); });
+  expect(added[added.length - 1]).toMatchObject(['ven', { name: 'Canva', share: 'Personal' }]);
+  store.list = () => [];
+});
