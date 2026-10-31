@@ -40,7 +40,7 @@ export function useNotMet() {
   };
 }
 
-function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf }: { archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
+function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore }: { bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -50,7 +50,7 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
   const rows = archivable ? everything.filter((r: any) => !r.arch) : everything;
   // ticked rows change together, however many there are
   const archBulk = (archived: boolean) => (ticked: any[], clear: () => void) => (
-    <>{copyOf ? <span title={`Copy ${ticked.length.toLocaleString('en-IN')}, one a line`}><CopyBtn text={ticked.map(copyOf).join('\n')} label={`Copy ${ticked.length.toLocaleString('en-IN')}, one a line`} /></span> : null}<button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
+    <>{bulkMore?.(ticked)}{copyOf ? <span title={`Copy ${ticked.length.toLocaleString('en-IN')}, one a line`}><CopyBtn text={ticked.map(copyOf).join('\n')} label={`Copy ${ticked.length.toLocaleString('en-IN')}, one a line`} /></span> : null}<button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
       onClick={() => { const ids = new Set(ticked.map((r) => r.id)), edited = new Date().toISOString(); setKey(k, list(k).map((r: any) => (ids.has(r.id) ? { ...r, arch: !archived, edited } : r))); clear(); }}>
       {archived ? `📤 Unarchive ${ticked.length.toLocaleString('en-IN')}` : `🗄️ Archive ${ticked.length.toLocaleString('en-IN')}`}
     </button></>
@@ -413,6 +413,47 @@ function WordPies({ rows }: { rows: any[] }) {
   );
 }
 
+/** The selection bar's choices for ticked words: life area, priority, part of speech and tags. The words stay ticked, so several can be set in a row. */
+function WordBulk({ rows }: { rows: any[] }) {
+  const { list, setKey } = useStore();
+  const [tag, setTag] = useState('');
+  // all in one save, however many are ticked
+  const change = (fn: (r: any) => any) => {
+    const ids = new Set(rows.map((r) => r.id)), edited = new Date().toISOString();
+    setKey('word', list('word').map((r: any) => (ids.has(r.id) ? { ...r, ...fn(r), edited } : r)));
+  };
+  const tagsOf = (r: any): string[] => [].concat(r.tags || []);
+  const opts = (n: string): string[] => (C.word.f.find((f) => f.n === n)?.o as string[]) || [];
+  const pick = (label: string, n: string, choices: string[]) => (
+    <select aria-label={label} value="" onChange={(e) => { const v = e.target.value; if (v) change(() => ({ [n]: v === '-' ? '' : v })); }}>
+      <option value="">{label}…</option>
+      {choices.map((o) => <option key={o} value={o}>{o}</option>)}
+      <option value="-">Clear</option>
+    </select>
+  );
+  const addTags = () => {
+    const more = tag.split(',').map((t) => t.trim()).filter(Boolean);
+    if (!more.length) return;
+    change((r) => ({ tags: [...new Set([...tagsOf(r), ...more])] }));
+    setTag('');
+  };
+  const onThem = [...new Set(rows.flatMap(tagsOf))].sort((a, b) => textOrder.compare(a, b));
+  return (
+    <>
+      {pick('🧩 Life area', 'area', prodCatNames(list(PROD_CATS_KEY)))}
+      {pick('🚩 Priority', 'prio', opts('prio'))}
+      {pick('🔤 Part of speech', 'pos', opts('pos'))}
+      <input aria-label="Add tags" placeholder="🔖 Add tags, then Enter" value={tag} style={{ width: 170 }} onChange={(e) => setTag(e.target.value)} onBlur={addTags} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTags(); } }} />
+      {onThem.length ? (
+        <select aria-label="Remove a tag" value="" onChange={(e) => { const v = e.target.value; if (v) change((r) => ({ tags: tagsOf(r).filter((t) => t !== v) })); }}>
+          <option value="">🔖 Remove tag…</option>
+          {onThem.map((t) => <option key={t} value={t}>{t}</option>)}
+        </select>
+      ) : null}
+    </>
+  );
+}
+
 /** 📥 Add many words at once from a text file or pasted lines, one word a line; the ones already in Words are skipped. */
 function WordImport({ onClose }: { onClose: () => void }) {
   const { list, setKey } = useStore();
@@ -532,6 +573,7 @@ export function Words() {
           allFirst
           photoInTitle
           archivable
+          bulkMore={(ticked) => <WordBulk rows={ticked} />}
           onChange={suggestArea}
           copyOf={(r) => String(r.word || '')}
           charts={(rows) => <WordPies rows={rows} />}
