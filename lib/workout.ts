@@ -8,3 +8,12 @@ export function repeatedExercises(rows: any[]) {
   rows.filter((r) => r.day !== EVERY_DAY && key(r.ex)).forEach((r) => by.set(key(r.ex), [...(by.get(key(r.ex)) || []), r]));
   return [...by.values()].filter((g) => new Set(g.map((r) => r.day)).size >= 3).map((g) => ({ name: String(g[0].ex).trim(), rows: g, days: new Set(g.map((r) => r.day)).size }));
 }
+
+/** A muscle and all those under it (Leg: Calves, Hamstrings…), by name in lower case. */
+export function muscleFamily(muscles: any[], name: any): Set<string> {
+  const out = new Set([key(name)]);
+  const root = muscles.find((m) => key(m.name) === key(name));
+  const walk = (m: any) => muscles.filter((x) => String(x.parent ?? '') === String(m.id) && !out.has(key(x.name))).forEach((x) => { out.add(key(x.name)); walk(x); });
+  if (root) walk(root);
+  return out;
+}

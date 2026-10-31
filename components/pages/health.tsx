@@ -7,7 +7,7 @@ import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, chipValues, Crud, LinkText, setFieldValue } from '../Crud';
 import { MUSCLES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
-import { EVERY_DAY, onDay, repeatedExercises } from '@/lib/workout';
+import { EVERY_DAY, muscleFamily, onDay, repeatedExercises } from '@/lib/workout';
 import { foodsOf, newDishes, planLines, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf } from './timer';
 
@@ -245,7 +245,8 @@ function Muscles() {
     if (Object.keys(photos).length) setKey(MUS_PHOTOS, {});
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const order = weekDays();
-  const exOf = (m: any) => rows.filter((r: any) => same(r.mus, m.name)).sort((a: any, b: any) => order.indexOf(a.day) - order.indexOf(b.day));
+  const exOf = (m: any) => { const fam = muscleFamily(list('muscle'), m.name); return rows.filter((r: any) => fam.has(String(r.mus ?? '').trim().toLowerCase())); };
+  const exSorted = (m: any) => exOf(m).sort((a: any, b: any) => order.indexOf(a.day) - order.indexOf(b.day));
   // renaming a muscle renames it in the plan too (its exercises and the days that target it)
   const renamed = (before: any, after: any) => {
     if (same(before.name, after.name)) return;
@@ -255,18 +256,18 @@ function Muscles() {
   };
   return (
     <Crud
-      k="muscle" empty="No muscles yet. Add one, or give a day in your plan a muscle target." editable photoInTitle confirmDelete="muscle"
+      k="muscle" empty="No muscles yet. Add one, or give a day in your plan a muscle target." editable photoInTitle confirmDelete="muscle" parentField="parent" childLabel="sub-muscle"
       onEdited={renamed}
-      extra={[{ l: 'Exercises', ic: '🏋️', cell: (m) => { const ex = exOf(m); return ex.length ? (
+      extra={[{ l: 'Exercises', ic: '🏋️', cell: (m) => { const ex = exSorted(m); return ex.length ? (
         <ul className="mus-ex">{ex.map((r: any) => <li key={r.id}><span className="tag">{r.day}</span> <b>{r.ex}</b>{exDetail(r) ? <span className="mu"> ({exDetail(r)})</span> : null}</li>)}</ul>
       ) : <span className="mu">None in your plan yet</span>; } }]}
     />
   );
 }
 
-/** Workout Plan › Exercises: each exercise's name, photo, muscle and notes, with where it is in the plan. Those in the plan join by themselves. */
-function Exercises() {
-  const { list, add, patch } = useStore();
+/** Exercises in the plan join the Exercises list, so they can be picked anywhere from the start. */
+function useExercisesFromPlan() {
+  const { list, add } = useStore();
   const rows = list('wp');
   useEffect(() => {
     let id = Date.now();
@@ -278,6 +279,12 @@ function Exercises() {
       add('exer', { id: id++, name: n, mus: r.mus || '', ...(r.photo ? { photo: r.photo } : {}), created: new Date().toISOString() });
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** Workout Plan › Exercises: each exercise's name, photo, muscle and notes, with where it is in the plan. Those in the plan join by themselves. */
+function Exercises() {
+  const { list, patch } = useStore();
+  const rows = list('wp');
   const order = [...weekDays(), EVERY_DAY];
   const inPlan = (x: any) => rows.filter((r: any) => same(r.ex, x.name)).sort((a: any, b: any) => order.indexOf(a.day) - order.indexOf(b.day));
   const renamed = (before: any, after: any) => { if (!same(before.name, after.name)) rows.forEach((r: any) => { if (same(r.ex, before.name)) patch('wp', r.id, { ex: after.name }); }); };
@@ -289,6 +296,24 @@ function Exercises() {
         <ul className="mus-ex">{ex.map((r: any) => <li key={r.id}><span className="tag">{r.day}</span>{exDetail(r) ? <span className="mu"> {exDetail(r)}</span> : null}</li>)}</ul>
       ) : <span className="mu">Not in your plan yet</span>; } }]}
     />
+  );
+}
+
+/** Puts an exercise you've already got on a day, in one pick: for a muscle, its own and those of the muscles under it. */
+function PickExercise({ day, mus }: { day: string; mus?: string }) {
+  const { list, add } = useStore();
+  const family = mus ? muscleFamily(list('muscle'), mus) : null;
+  const onIt = list('wp').filter((r: any) => r.day === day);
+  const can = list('exer').filter((x: any) => (!family || !String(x.mus || '').trim() || family.has(String(x.mus).trim().toLowerCase())) && !onIt.some((r: any) => same(r.ex, x.name))).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+  if (!can.length) return null;
+  return (
+    <select className="wplan-pick" value="" aria-label={`Pick an exercise for ${day}${mus ? `, ${mus}` : ''}`} onChange={(e) => {
+      const x = can.find((y: any) => String(y.id) === e.target.value);
+      if (x) add('wp', { id: Date.now(), day, ex: x.name, mus: x.mus || mus || '', created: new Date().toISOString() });
+    }}>
+      <option value="">Pick existing…</option>
+      {can.map((x: any) => <option key={x.id} value={x.id}>{x.name}</option>)}
+    </select>
   );
 }
 
@@ -318,9 +343,9 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
     const o = ordered(ex);
     return (
       <ul>
-        {o.map((r: any, i: number) => (
-          <li key={r.id} className={'wplan-ex' + (r.photo ? ' withpic' : '')}>
-            {r.photo ? <AttImg att={r.photo} alt="" className="wplan-thumb" /> : null}
+        {o.map((r: any, i: number) => { const pic = r.photo || list('exer').find((x: any) => same(x.name, r.ex))?.photo; return (
+          <li key={r.id} className={'wplan-ex' + (pic ? ' withpic' : '')}>
+            {pic ? <AttImg att={pic} alt="" className="wplan-thumb" /> : null}
             <span className="wplan-ext">
               <b>{r.ex}</b>
               {exDetail(r) ? <span className="mu"> — {exDetail(r)}</span> : null}
@@ -333,10 +358,12 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
               <button type="button" className="x" title={`Delete “${r.ex}”`} aria-label={`Delete ${r.ex}`} onClick={() => onDelete(r)}>✕</button>
             </span>
           </li>
-        ))}
+        ); })}
       </ul>
     );
   };
+  // a target takes in its sub-muscles (Leg: Calves, Hamstrings…)
+  const inMuscle = (target: string, mus: any) => muscleFamily(list('muscle'), target).has(String(mus ?? '').trim().toLowerCase());
   // 🔁 done daily, like a warm-up: saved once, and shown once above the week
   const daily = rows.filter((r: any) => r.day === EVERY_DAY);
   const repeats = repeatedExercises(rows);
@@ -361,14 +388,14 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
         </p>
       ))}
       <div className="wplan-day wplan-daily">
-        <div className="wplan-h"><b>🔁 Every day</b><button type="button" className="fclear" onClick={() => onAdd(EVERY_DAY, '')}>＋ Add exercise</button></div>
+        <div className="wplan-h"><b>🔁 Every day</b><button type="button" className="fclear" onClick={() => onAdd(EVERY_DAY, '')}>＋ Add exercise</button><PickExercise day={EVERY_DAY} /></div>
         {daily.length ? exercises(daily) : <p className="mu" style={{ margin: 0, fontSize: 13 }}>Add what you do daily, like a warm-up, once here.</p>}
       </div>
       <div className="wplan">
         {weekDays().map((d) => {
           const ex = rows.filter((r: any) => r.day === d);
           const targets = targetsOf(d);
-          const other = ex.filter((r: any) => !targets.some((t) => same(t, r.mus)));
+          const other = ex.filter((r: any) => !targets.some((t) => inMuscle(t, r.mus)));
           const addTarget = (v: string) => { v = v.trim(); if (v && !targets.some((t) => same(t, v))) setTargets(d, [...targets, v]); setAdding(null); };
           return (
             <div key={d} className={'wplan-day' + (d === td ? ' today' : '')}>
@@ -385,10 +412,10 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
                 ) : <button type="button" className="fclear" onClick={() => setAdding(d)}>＋ Add target</button>}
               </div>
               {targets.map((t) => {
-                const mine = ex.filter((r: any) => same(r.mus, t));
+                const mine = ex.filter((r: any) => inMuscle(t, r.mus));
                 return (
                   <div key={t} className="wplan-mus">
-                    <div className="wplan-mh"><span>💪 <b>{t}</b></span><MusclePhoto name={t} /><button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button></div>
+                    <div className="wplan-mh"><span>💪 <b>{t}</b></span><MusclePhoto name={t} /><button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button><PickExercise day={d} mus={t} /></div>
                     {mine.length ? exercises(mine) : <p className="mu" style={{ margin: '2px 0 0 20px', fontSize: 13 }}>No exercises yet.</p>}
                   </div>
                 );
@@ -414,6 +441,7 @@ export function Workout() {
   const planApi = useRef<{ add: (defaults?: Record<string, string>) => void; edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const all = list('wp'), days = new Set(all.map((r: any) => r.day)).size;
   const [wtab, setWtab] = useState<'plan' | 'exer'>('plan');
+  useExercisesFromPlan();
   const { add } = useStore();
   // picking an exercise fills in its muscle; a new one joins Exercises
   const fillExercise = (form: HTMLFormElement, name: string) => {

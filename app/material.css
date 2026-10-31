@@ -158,3 +158,6 @@ img[data-zoom]{cursor:zoom-in}.chk-pic img[data-zoom]{cursor:pointer}
 
 /* exercises done every day, above the week */
 .wplan-daily{margin-bottom:12px;padding:12px;border-radius:16px;background:var(--acs)}.wplan-repeat{margin:0 0 10px;font-size:14px}
+
+/* picking an exercise you already have */
+.wplan-pick{width:auto;max-width:170px;font-size:13px;padding:4px 8px}
