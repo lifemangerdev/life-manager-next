@@ -1986,7 +1986,7 @@ function JournalEntries() {
                   <td className="selcol" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
                   <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{fmtDate(r.date)}<div className="mu" style={{ fontWeight: 400, fontSize: 12 }}>{new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short' })}</div></td>
                   <td>{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : '—'}</td>
-                  <td className="mu" style={{ maxWidth: 420 }}>{snippet(r, 140) || '—'}</td>
+                  <td className="mu" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere', minWidth: 280, maxWidth: 420 }}>{snippet(r, 140) || '—'}</td>
                   <td>{r.html ? typedWord(r.html)?.word || '—' : '—'}</td>
                   <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}</td>
                   <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{r.edited ? fmtStamp(r.edited) : '—'}</td>
