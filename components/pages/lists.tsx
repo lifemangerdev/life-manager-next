@@ -3,7 +3,7 @@ import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 're
 import { bizIds, C, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
-import { cm, fmtDateTime, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
+import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue, LinkText } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
@@ -15,7 +15,7 @@ import { syncBackLinks } from '@/lib/backlinks';
 import { regionOfPlace } from '@/lib/geo';
 import { Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
-import { cleanHtml, JournalTemplateEditor, TOOLBAR } from './planner';
+import { cleanHtml, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
 
 type Extra = { l: string; ic?: string; cell: (row: any) => ReactNode };
 
@@ -290,20 +290,6 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
     const sheet = ed.current ? cleanHtml(ed.current.innerHTML) : '';
     printRich(`${w.word}${tr ? ` (${tr})` : ''}`, [w.pos, w.lang, w.status].filter(Boolean).join(' · '), `${rows ? `<table>${rows}</table>` : ''}${sheet ? `<h2>📄 Details</h2>${sheet}` : ''}`);
   };
-  // 💬 typing @ starts a comment where the cursor is, stamped "@27 Oct 2026, 5:45 pm: " — the word "comment" is selected, so you just type over it
-  const comment = () => {
-    const box = ed.current;
-    if (!box) return;
-    const sel = window.getSelection();
-    if (!sel || !sel.rangeCount || !box.contains(sel.anchorNode)) { box.focus(); const r = document.createRange(); r.selectNodeContents(box); r.collapse(false); sel?.removeAllRanges(); sel?.addRange(r); }
-    const stamp = `@${fmtDateTime(new Date().toISOString())}: `;
-    document.execCommand('insertHTML', false, `<mark data-new="1">${stamp}comment</mark>&nbsp;`);
-    const m = box.querySelector('mark[data-new]');
-    if (!m) return;
-    m.removeAttribute('data-new');
-    const t = m.firstChild;
-    if (t && t.nodeType === 3) { const r = document.createRange(); r.setStart(t, stamp.length); r.setEnd(t, (t.textContent || '').length); sel?.removeAllRanges(); sel?.addRange(r); }
-  };
   return (
     <Popup title={<>📄 {w.word}</>} onClose={onClose} expandable>
       {w.photo ? <AttImg att={w.photo} alt={w.word} className="wsheet-cover" /> : <div className="wsheet-cover cph-text">{w.word}</div>}
@@ -334,7 +320,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
           </div>
         ) : null}
         <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write about this word… (type @ to add a dated comment)" onInput={() => { readHeads(); changed(); }}
-          onKeyDown={(e) => { if (e.key === '@' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); comment(); } }} />
+          onKeyDown={(e) => { if (ed.current) stampOnAt(e, ed.current); }} />
       </div>
       <div className="modal-act">
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = wordSheet(w, wordTplFor(list, S.wordTemplate, w, pickTpl)); readHeads(); changed(); } }}>↺ Start from template</button>

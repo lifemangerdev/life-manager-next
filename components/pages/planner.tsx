@@ -1683,6 +1683,21 @@ export function cleanHtml(h: string) {
   return t.innerHTML;
 }
 
+/** 💬 Typing @ in rich text starts a comment where the cursor is, stamped "@27 Oct 2026, 5:45 pm: "; the word "comment" is selected, so you just type over it. */
+export function stampOnAt(e: { key: string; ctrlKey: boolean; metaKey: boolean; preventDefault: () => void }, box: HTMLElement) {
+  if (e.key !== '@' || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount || !box.contains(sel.anchorNode)) { box.focus(); const r = document.createRange(); r.selectNodeContents(box); r.collapse(false); sel?.removeAllRanges(); sel?.addRange(r); }
+  const stamp = `@${fmtDateTime(new Date().toISOString())}: `;
+  document.execCommand('insertHTML', false, `<mark data-new="1">${stamp}comment</mark>&nbsp;`);
+  const m = box.querySelector('mark[data-new]');
+  if (!m) return;
+  m.removeAttribute('data-new');
+  const t = m.firstChild;
+  if (t && t.nodeType === 3) { const r = document.createRange(); r.setStart(t, stamp.length); r.setEnd(t, (t.textContent || '').length); sel?.removeAllRanges(); sel?.addRange(r); }
+}
+
 export const TOOLBAR: [string, string, string, string?][] = [
   ['bold', 'B', 'Bold'], ['italic', 'I', 'Italic'], ['underline', 'U', 'Underline'], ['strikeThrough', 'S', 'Strikethrough'],
   ['formatBlock', 'H', 'Heading', 'h3'], ['insertUnorderedList', '• List', 'Bulleted list'], ['insertOrderedList', '1. List', 'Numbered list'],
@@ -1894,7 +1909,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
           <button type="button" className="tbb" data-tip="Start over from the daily template" style={{ marginLeft: 'auto' }} onMouseDown={(e) => { e.preventDefault(); if (ed.current) ed.current.innerHTML = template.current; }}>↺ Daily template</button>
           <button type="button" className="tbb" data-tip="Clear the page and write freely" onMouseDown={(e) => { e.preventDefault(); if (ed.current) { ed.current.innerHTML = ''; ed.current.focus(); } }}>Blank page</button>
         </div>
-        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="How was your day?" />
+        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="How was your day? (type @ to add a dated comment)" onKeyDown={(e) => { if (ed.current) stampOnAt(e, ed.current); }} />
       </div>
       {err ? <p style={{ color: 'var(--rd)', margin: 0, flexBasis: '100%', gridColumn: '1 / -1' }}>{err}</p> : null}
       <div className="modal-act" style={{ gridColumn: '1 / -1' }}>

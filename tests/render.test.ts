@@ -200,6 +200,16 @@ describe('a schedule line', () => {
     expect(none).not.toContain('using');
   });
 });
+describe('typing @', () => {
+  it('stamps the time in word details and the journal', async () => {
+    const { readFileSync } = await import('node:fs');
+    for (const p of ['lists', 'planner']) expect(readFileSync(`components/pages/${p}.tsx`, 'utf8')).toContain('stampOnAt(e, ed.current)');
+    const { stampOnAt } = await import('@/components/pages/planner');
+    let stopped = false;
+    stampOnAt({ key: 'a', ctrlKey: false, metaKey: false, preventDefault() { stopped = true; } }, {} as any);
+    expect(stopped).toBe(false);
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');
