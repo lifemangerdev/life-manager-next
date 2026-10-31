@@ -475,6 +475,16 @@ describe('workout exercises', () => {
     expect((C.wp.f.find((x: any) => x.n === 'ex') as any).from[0][0]).toBe('exer');
   });
 });
+describe('an every-day exercise', () => {
+  it('does not need a muscle; any other day does', async () => {
+    const { C } = await import('@/lib/config');
+    const mus: any = C.wp.f.find((x: any) => x.n === 'mus');
+    const fd = (day: string) => { const f = new FormData(); f.set('day', day); return f; };
+    expect(mus.opt).toBe(true);
+    expect(mus.needWhen(fd('Every day'))).toBe(false);
+    expect(mus.needWhen(fd('Mon'))).toBe(true);
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

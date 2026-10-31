@@ -20,6 +20,7 @@ export type Field = {
   opt?: boolean; // not required
   askFirst?: boolean; // on the form, at the very top (it keeps its place in tables and lists)
   budLink?: boolean; // 'checklist': an item can be linked to a budget item, taking its name and photo
+  needWhen?: (form: FormData) => boolean; // an 'opt' field that must still be filled in when this holds (e.g. a muscle, except for an every-day exercise)
   reset?: boolean; // 'checklist': offers ↺ Reset, which unticks every item
   blank?: boolean; // date field that starts empty
   mask?: 1 | 2; // 1 = show last 4, 2 = hide completely
@@ -108,7 +109,7 @@ export const BIZ_CATS_KEY = 'bcat';
 const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bottle', 'bag', 'carton', 'can', 'roll', 'pair', 'set', 'metre', 'feet'];
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
-  meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr'], word: ['area'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['photo', 'plc', 'ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
+  wp: ['mus'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr'], word: ['area'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['photo', 'plc', 'ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
   ven: ['web', 'phone', 'logo'], pw: ['pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['att', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -557,7 +558,7 @@ export const C: Record<string, Collection> = {
   // day, in `wpDays`), then sets × reps, rest between sets and / or a duration
   wp: { f: [
     f('day', 'Day', '📆', 'select', { o: [...DAYS, EVERY_DAY] }),
-    f('mus', 'Muscle', '💪', 'combo', { o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest' }),
+    f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest', needWhen: (fd) => fd.get('day') !== EVERY_DAY }),
     f('ex', 'Exercise', '🏋️', 'combo', { from: [['exer', 'name', '🏋️ Exercise'], ['wp', 'ex']], logoFrom: ['exer', 'name', 'photo'], ph: 'e.g. Flat bench press' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), SETS_F, REPS_F,
     f('rest', 'Rest between sets', '⏸️', 'number', { opt: true, ph: 'Seconds, e.g. 60', fmt: (v) => (+v ? `${+v} s` : '—') }),
     f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 20', fmt: fmtMins }), f('notes', 'Notes', '🗒️'),

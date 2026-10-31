@@ -2158,6 +2158,7 @@ export function Crud({
     const row: any = { id: edit ? edit.id : Date.now() };
     setErr('');
     // e.g. categories: no two rows may have the same name
+    { const missing = c.f.find((f) => f.needWhen?.(fd) && !String(fd.get(f.n) ?? '').trim()); if (missing) return setErr(`${missing.l} is needed.`); }
     const uf = c.unique ? c.f.find((f) => f.n === c.unique) : undefined;
     if (uf) {
       const v = String(fd.get(uf.n) ?? '').trim();
