@@ -376,6 +376,9 @@ describe('the Physical page', () => {
     const html = renderToString(h(Physical));
     expect(html).toContain('Workout plan');
     expect(html).toContain('Physical logger');
+    expect(html).toContain('💪 Muscles');
+    const { Workout } = await import('@/components/pages/health');
+    expect(renderToString(h(Workout))).not.toContain('Muscles (');
   });
 });
 describe('a schedule activity', () => {

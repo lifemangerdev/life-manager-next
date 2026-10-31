@@ -230,7 +230,7 @@ function MusclePhoto({ name }: { name: string }) {
   );
 }
 
-/** Workout Plan › Muscles: each muscle's name, photo and notes, with every exercise in the plan that works it. */
+/** Physical › Muscles: each muscle's name, photo and notes, with every exercise in the plan that works it. */
 function Muscles() {
   const { S, list, add, patch, setKey } = useStore();
   const rows = list('wp');
@@ -404,7 +404,7 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
 
 /** 🏃 Physical: the workout plan and the body log, a tab each. */
 export function Physical() {
-  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />]]} />;
+  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />], ['💪 Muscles', <Muscles key="muscles" />]]} />;
 }
 
 export function Workout() {
@@ -413,7 +413,7 @@ export function Workout() {
   const plan = list('wp').filter((r: any) => onDay(r, td));
   const planApi = useRef<{ add: (defaults?: Record<string, string>) => void; edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const all = list('wp'), days = new Set(all.map((r: any) => r.day)).size;
-  const [wtab, setWtab] = useState<'plan' | 'mus' | 'exer'>('plan');
+  const [wtab, setWtab] = useState<'plan' | 'exer'>('plan');
   const { add } = useStore();
   // picking an exercise fills in its muscle; a new one joins Exercises
   const fillExercise = (form: HTMLFormElement, name: string) => {
@@ -436,10 +436,9 @@ export function Workout() {
         <>
           <div className="sub" role="tablist" aria-label="Workout plan">
             <button role="tab" aria-selected={wtab === 'plan'} className={wtab === 'plan' ? 'on' : ''} onClick={() => setWtab('plan')}>📅 Plan</button>
-            <button role="tab" aria-selected={wtab === 'mus'} className={wtab === 'mus' ? 'on' : ''} onClick={() => setWtab('mus')}>💪 Muscles ({list('muscle').length})</button>
             <button role="tab" aria-selected={wtab === 'exer'} className={wtab === 'exer' ? 'on' : ''} onClick={() => setWtab('exer')}>🏋️ Exercises ({list('exer').length})</button>
           </div>
-          {wtab === 'mus' ? <Muscles /> : wtab === 'exer' ? <Exercises /> : <>
+          {wtab === 'exer' ? <Exercises /> : <>
           <WeekPlan onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} />
           <h3 className="mu">Weekly plan</h3>
           {/* the same exercises as the week card above, as a table; the card's ＋ / ✏️ / ✕ open this list's pop-ups */}
