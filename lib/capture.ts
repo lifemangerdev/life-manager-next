@@ -1,18 +1,28 @@
 /*
- * ⚡ Quick capture: one line of plain text worked out into an expense, money in, task, note, idea or contact.
- * Simple rules, on this device: "paid airtel 499", "got salary 50000", "call Rahul tomorrow at 5pm", "idea: …", "Asha 9876543210".
+ * ⚡ Quick capture: one line of plain text worked out into an expense, money in, task, note, idea, contact or time tracked.
+ * Simple rules, on this device: "paid airtel 499", "got salary 50000", "call Rahul tomorrow at 5pm", "idea: …", "Asha 9876543210", "gym 45 min", "coding 9am to 11am", "track: reading" (starts the timer).
  * It's only a suggestion: the box shows what it understood, and the type can be changed before saving.
  */
-export type CaptureKind = 'exp' | 'inc' | 'todo' | 'note' | 'idea' | 'con';
-export type Capture = { kind: CaptureKind; text: string; date: string; dated: boolean; time: string; amt: number; merch: string; pay: string; phone: string };
+export type CaptureKind = 'exp' | 'inc' | 'todo' | 'note' | 'idea' | 'con' | 'tt';
+export type Capture = { kind: CaptureKind; text: string; date: string; dated: boolean; time: string; amt: number; merch: string; pay: string; phone: string; mins: number; from: string; to: string };
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/^[\s,:;.\-–]+|[\s,:;\-–]+$/g, '').trim();
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-const PREFIX: [RegExp, CaptureKind][] = [[/^(note|notes)\s*[:\-]\s*/i, 'note'], [/^idea\s*[:\-]\s*/i, 'idea'], [/^(todo|task)\s*[:\-]\s*/i, 'todo'], [/^(contact)\s*[:\-]\s*/i, 'con'], [/^(expense)\s*[:\-]\s*/i, 'exp'], [/^(income)\s*[:\-]\s*/i, 'inc']];
+const PREFIX: [RegExp, CaptureKind][] = [[/^(note|notes)\s*[:\-]\s*/i, 'note'], [/^idea\s*[:\-]\s*/i, 'idea'], [/^(todo|task)\s*[:\-]\s*/i, 'todo'], [/^(contact)\s*[:\-]\s*/i, 'con'], [/^(expense)\s*[:\-]\s*/i, 'exp'], [/^(income)\s*[:\-]\s*/i, 'inc'], [/^(time|track|timer)\s*[:\-]\s*/i, 'tt']];
 const PAY: [RegExp, string][] = [[/\b(?:by|in|via|with|through)?\s*cash\b/i, 'Cash'], [/\b(?:by|in|via|with|through)?\s*(?:upi|gpay|phonepe|paytm)\b/i, 'UPI'], [/\b(?:by|in|via|with|through)?\s*credit card\b/i, 'Credit card'], [/\b(?:by|in|via|with|through)?\s*(?:debit )?card\b/i, 'Debit card']];
+
+const clock = (mins: number) => { const m = ((mins % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+const hour24 = (h: number, ap: string) => (ap === 'pm' && h < 12 ? h + 12 : ap === 'am' && h === 12 ? 0 : h);
+/** A row for the time tracker from what was understood: a set time runs on from there, otherwise today's ended just now; other days only have a length. */
+export function timeEntry(p: Capture, today: string, nowMins: number) {
+  const atMin = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3);
+  const from = p.from || p.time;
+  const times = from ? { start: from, end: p.to || clock(atMin(from) + p.mins) } : p.date === today ? { start: clock(nowMins - p.mins), end: clock(nowMins) } : { start: '', end: '' };
+  return { date: p.date, task: p.text, mins: p.mins, ...times };
+}
 
 export function parseCapture(raw: string, today: string): Capture {
   let s = raw.trim();
@@ -36,6 +46,21 @@ export function parseCapture(raw: string, today: string): Capture {
       dated = true; s = s.replace(wd[0], ' ');
     }
   }
+  // how long: "9am to 11am", or "45 min", "2h", "1h 30m", "1.5 hours"
+  let mins = 0, from = '', to = '';
+  const rg = s.match(/\b(?:from\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)?\s*(?:to|-|–)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i);
+  if (rg) {
+    const endAp = rg[6].toLowerCase(), a = +rg[1], b = hour24(+rg[4], endAp) * 60 + +(rg[5] || 0);
+    let st = hour24(a, (rg[3] || endAp).toLowerCase()) * 60 + +(rg[2] || 0);
+    if (!rg[3] && st > b) st = hour24(a, endAp === 'pm' ? 'am' : 'pm') * 60 + +(rg[2] || 0); // "11 to 1pm" began in the morning
+    if (a <= 12 && +rg[4] <= 12) { from = clock(st); to = clock(b); mins = ((b - st) % 1440 + 1440) % 1440; s = s.replace(rg[0], ' '); }
+  }
+  let dur: RegExpMatchArray | null = null;
+  if (!mins) {
+    dur = s.match(/(?<![\w.])(\d+(?:\.\d+)?)\s*(?:h|hrs?|hours?)\b(?:\s*(?:and\s+)?(\d+)\s*(?:m|mins?|minutes?)\b)?/i);
+    if (dur) mins = Math.round(+dur[1] * 60) + +(dur[2] || 0);
+    else { dur = s.match(/(?<![\w.])(\d+)\s*(?:m|mins?|minutes?)\b/i); if (dur) mins = +dur[1]; }
+  }
   let time = '';
   const tm = s.match(/\b(?:at\s+)?(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b/i) || s.match(/\bat\s+(\d{1,2}):(\d{2})\b()/i);
   if (tm) {
@@ -55,7 +80,10 @@ export function parseCapture(raw: string, today: string): Capture {
   const inc = /^\s*(received|got|earned|credited|salary)\b|\b(salary|credited)\b/i.test(s);
   const exp = /^\s*(paid|spent|bought|purchased)\b/i.test(s);
   const moneyish = amt > 0 && (inc || exp || marked);
-  const kind: CaptureKind = forced || (phone && !exp && !inc ? 'con' : moneyish ? (inc ? 'inc' : 'exp') : 'todo');
+  // a length of time on a day that's not still to come is time spent; a phone number or money comes first
+  const kind: CaptureKind = forced || (phone && !exp && !inc ? 'con' : moneyish ? (inc ? 'inc' : 'exp') : mins && date <= today ? 'tt' : 'todo');
+  if (kind === 'tt' && dur) s = s.replace(dur[0], ' ');
+  if (kind === 'tt') s = s.replace(/^\s*(?:worked on|spent|did)\b/i, ' ').replace(/\s+for\s*$/i, ' ');
 
   let pay = '', merch = '', text = s;
   if (kind === 'exp' || kind === 'inc') {
@@ -70,5 +98,5 @@ export function parseCapture(raw: string, today: string): Capture {
     text = cap(text || merch);
     merch = cap(merch);
   } else text = cap(tidy(text));
-  return { kind, text, date, dated, time, amt: kind === 'exp' || kind === 'inc' ? amt : 0, merch, pay, phone };
+  return { kind, text, date, dated, time, amt: kind === 'exp' || kind === 'inc' ? amt : 0, merch, pay, phone, mins: kind === 'tt' ? mins : 0, from: kind === 'tt' ? from : '', to: kind === 'tt' ? to : '' };
 }

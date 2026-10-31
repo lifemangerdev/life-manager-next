@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseCapture } from '@/lib/capture';
+import { parseCapture, timeEntry } from '@/lib/capture';
 
 const T = '2026-10-30'; // a Friday
 const p = (s: string) => parseCapture(s, T);
@@ -32,5 +32,30 @@ describe('quick capture', () => {
     expect(p('note: paid 500 is too much')).toMatchObject({ kind: 'note', text: 'Paid 500 is too much' });
     expect(p('idea: app for 100 people')).toMatchObject({ kind: 'idea', text: 'App for 100 people' });
     expect(p('task: paid plan 500').kind).toBe('todo');
+  });
+});
+
+describe('quick capture: time', () => {
+  it('works out how long', () => {
+    expect(p('gym 45 min')).toMatchObject({ kind: 'tt', text: 'Gym', mins: 45 });
+    expect(p('coding 2h')).toMatchObject({ kind: 'tt', text: 'Coding', mins: 120 });
+    expect(p('worked on app 1h 30m')).toMatchObject({ kind: 'tt', text: 'App', mins: 90 });
+    expect(p('reading for 1.5 hours')).toMatchObject({ kind: 'tt', text: 'Reading', mins: 90 });
+    expect(p('coding 9am to 11am')).toMatchObject({ kind: 'tt', text: 'Coding', mins: 120, from: '09:00', to: '11:00' });
+    expect(p('coding 11 to 1pm')).toMatchObject({ mins: 120, from: '11:00', to: '13:00' });
+  });
+  it('track: with no length is for the timer', () => {
+    expect(p('track: reading')).toMatchObject({ kind: 'tt', text: 'Reading', mins: 0 });
+  });
+  it('leaves other things alone', () => {
+    expect(p('paid gym 500').kind).toBe('exp');
+    expect(p('call Rahul tomorrow at 5pm')).toMatchObject({ kind: 'todo', time: '17:00', mins: 0 });
+    expect(p('meeting tomorrow 1 hour').kind).toBe('todo');
+    expect(p('Asha 9876543210').kind).toBe('con');
+  });
+  it('makes a tracker row: today ending now, a set time, or just a length', () => {
+    expect(timeEntry(p('gym 45 min'), T, 600)).toMatchObject({ date: T, task: 'Gym', mins: 45, start: '09:15', end: '10:00' });
+    expect(timeEntry(p('gym 1h at 6pm'), T, 600)).toMatchObject({ start: '18:00', end: '19:00' });
+    expect(timeEntry(p('yesterday gym 1h'), T, 600)).toMatchObject({ mins: 60, start: '', end: '' });
   });
 });
