@@ -857,7 +857,7 @@ export const NAV: NavItem[] = [
   { k: 'home', t: 'Overview', i: '🏠', subs: [{ k: 'x', t: 'Overview' }], hrAfter: true },
   { k: 'fin', t: 'Finance', i: '💰', group: 'Areas', subs: [{ k: 'overview', t: 'Overview' }, { k: 'exp', t: 'Expenses' }, { k: 'inc', t: 'Money In' }, { k: 'banks', t: 'Banks' }, { k: 'budget', t: 'Budget' }, { k: 'sav', t: 'Savings' }, { k: 'cats', t: 'Categories' }, { k: 'debt', t: 'Debt' }, { k: 'invest', t: 'Investments' }, { k: 'goal', t: 'Earning Goal' }] },
   { k: 'diet', t: 'Diet', i: '🥗', scope: 'life', subs: [{ k: 'x', t: 'Diet' }] },
-  { k: 'health', t: 'Physical', i: '🏃', scope: 'life', subs: [{ k: 'workout', t: 'Workout Plan' }, { k: 'log', t: 'Physical Logger' }] },
+  { k: 'health', t: 'Physical', i: '🏃', scope: 'life', subs: [{ k: 'x', t: 'Physical' }] },
   { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
   { k: 'study', t: 'Study', i: '📚', subs: [{ k: 'word', t: 'Words' }, { k: 'sk', t: 'Skills' }, { k: 'edu', t: 'Educational Institutes' },
     { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' }] },

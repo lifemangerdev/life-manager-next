@@ -333,6 +333,11 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
   );
 }
 
+/** 🏃 Physical: the workout plan and the body log, a tab each. */
+export function Physical() {
+  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />]]} />;
+}
+
 export function Workout() {
   const { S, list } = useStore();
   const td = todayName();

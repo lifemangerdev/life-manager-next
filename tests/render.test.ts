@@ -363,6 +363,18 @@ describe('dish ingredients', () => {
     expect([{ cat: 'Rent' }, {}, { cat: 'Diet', arch: true }].some(f.linkIf)).toBe(false);
   });
 });
+describe('the Physical page', () => {
+  it('has the workout plan and logger as tabs of one page', async () => {
+    const { NAV } = await import('@/lib/config');
+    const { routePath } = await import('@/lib/slug');
+    expect(NAV.find((n) => n.k === 'health')?.subs).toHaveLength(1);
+    expect(routePath('health', 'x')).toBe('/physical');
+    const { Physical } = await import('@/components/pages/health');
+    const html = renderToString(h(Physical));
+    expect(html).toContain('Workout plan');
+    expect(html).toContain('Physical logger');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

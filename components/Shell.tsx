@@ -3,6 +3,8 @@ import { ComponentType, FormEvent, lazy, Suspense, useEffect, useRef, useState }
 import { FONTS, NAV, Scope, THEMES } from '@/lib/config';
 import { parseRoute, routePath } from '@/lib/slug';
 import { PhotoZoom } from './PhotoZoom';
+
+const TAB_LINKS: Record<string, string> = { 'health:log': 'physical-logger' };
 import { setScope, useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
 import { searchData } from '@/lib/search';
@@ -23,7 +25,7 @@ import { ExportMenu } from './ExportMenu';
 import { ShareView } from './ShareView';
 import { VaultGate } from './Vault';
 import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest } from './pages/finance';
-import { Diet, PhysicalLogger, Workout } from './pages/health';
+import { Diet, Physical } from './pages/health';
 import { Calendar, Habits, Journal, JournalDailyScheduler, NowNext, ProductivityAlbumBackfill, ScheduleIdeal, ScheduleWeek, Todo } from './pages/planner';
 import { AppUsage, TimeTracker } from './pages/timer';
 import { useUsageTracker } from '@/lib/usage';
@@ -60,7 +62,7 @@ const gated = (P: ComponentType): ComponentType => function Gated() { return <Va
 const PAGES: Record<string, ComponentType> = {
   'home:x': Home,
   'fin:overview': FinOverview, 'fin:exp': Expenses, 'fin:inc': Income, 'fin:banks': Banks, 'fin:sav': Savings, 'fin:budget': Budget, 'fin:cats': Categories, 'fin:debt': Debt, 'fin:invest': Invest, 'fin:goal': EarningGoal,
-  'diet:x': Diet, 'health:workout': Workout, 'health:log': PhysicalLogger,
+  'diet:x': Diet, 'health:x': Physical,
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
   'rel:contacts': Contacts, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
   'goals:x': Goals, 'todo:x': Todo, 'habits:x': Habits, 'cal:x': Calendar, 'sched:week': ScheduleWeek, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
@@ -352,8 +354,9 @@ function AppShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   const go = (tab: string, sub: string) => {
-    const path = routePath(tab, sub);
-    if (location.pathname !== path || location.search) history.pushState(null, '', path);
+    // a link to one tab of a page (a progress photo's origin)
+    const path = routePath(tab, sub) + (TAB_LINKS[`${tab}:${sub}`] ? `?tab=${TAB_LINKS[`${tab}:${sub}`]}` : '');
+    if (location.pathname + location.search !== path) history.pushState(null, '', path);
     setRoute({ tab, sub });
     try { sessionStorage.setItem('lifemgr-route', JSON.stringify({ tab, sub })); } catch {}
     setDrawer(false);

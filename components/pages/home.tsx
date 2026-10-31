@@ -268,7 +268,7 @@ export function Home() {
         ['Budget used', tl ? red(Math.round((used / tl) * 100) + '%', used > tl) : 'Not set'],
         ['Net worth', money(nw)],
       ]} />
-      <HomeCard go="health:workout" icon="🏃" title="Physical" rows={[
+      <HomeCard go="health:x" icon="🏃" title="Physical" rows={[
         isToday ? [`Workout today (${td})`, plan || 'Rest day'] : [`Workout days ${pLabel}`, new Set(list('wl').filter((r: any) => inP(r.date)).map((r: any) => r.date)).size],
         ['Weight / BMI', body.w ? `${body.w.w} kg${body.bmi ? ` · ${body.bmi.toFixed(1)}` : ''}` : '—'],
       ]} />
