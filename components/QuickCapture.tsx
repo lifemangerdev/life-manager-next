@@ -138,7 +138,7 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
           </div>
         </div>
       ) : saved ? (
-        <div role="status" className="paste-toast">✓ Saved to {OPEN[saved][0]}. <button type="button" className="fclear" onClick={() => { go(OPEN[saved][1], OPEN[saved][2]); setSaved(null); }}>Open</button></div>
+        <div role="status" className="paste-toast qc-toast">✓ Saved to {OPEN[saved][0]}. <button type="button" className="fclear" onClick={() => { go(OPEN[saved][1], OPEN[saved][2]); setSaved(null); }}>Open</button></div>
       ) : null}
     </>
   );
