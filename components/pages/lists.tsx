@@ -39,7 +39,7 @@ export function useNotMet() {
   };
 }
 
-function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable }: { archivable?: boolean; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
+function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts }: { archivable?: boolean; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -100,10 +100,13 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
     <Tabbed
       label={label}
       analytics={
-        <Stats>
-          <Stat l="Total" v={rows.length} />
-          {statuses.map((s) => <Stat key={s} l={s} v={rows.filter((r: any) => r.status === s).length} />)}
-        </Stats>
+        <>
+          <Stats>
+            <Stat l="Total" v={rows.length} />
+            {statuses.map((s) => <Stat key={s} l={s} v={rows.filter((r: any) => r.status === s).length} />)}
+          </Stats>
+          {charts?.(rows)}
+        </>
       }
       main={main}
     />
@@ -393,6 +396,17 @@ function WordTree({ rows, act, onOpen }: { rows: any[]; act: { edit: (r: any) =>
   );
 }
 
+/** Words › Analytics: how the list divides up. A word with nothing set counts as Not set. */
+function WordPies({ rows }: { rows: any[] }) {
+  const count = (of: (r: any) => string) => { const m: Record<string, number> = {}; rows.forEach((r) => { const v = of(r) || 'Not set'; m[v] = (m[v] || 0) + 1; }); return m; };
+  return (
+    <div className="pie-grid">
+      <Pie title="Part of speech" mode="pie" data={count((r) => r.pos)} />
+      <Pie title="Life area" mode="pie" data={count((r) => r.area)} />
+    </div>
+  );
+}
+
 /** 📥 Add many words at once from a text file or pasted lines, one word a line; the ones already in Words are skipped. */
 function WordImport({ onClose }: { onClose: () => void }) {
   const { list, setKey } = useStore();
@@ -432,7 +446,22 @@ export function Words() {
   const [tab, setTab] = useState<'w' | 'tpl'>('w');
   const [open, setOpen] = useState<any>(null);
   const [importing, setImporting] = useState(false);
-  const { list, patch } = useStore();
+  const { list, patch, setKey } = useStore();
+  // words with no part of speech get one (a best guess, on this device); one you've picked is never changed
+  const noPos = list('word').filter((w: any) => !w.pos && String(w.word || '').trim());
+  const latestWords = useRef<any[]>([]);
+  latestWords.current = list('word');
+  useEffect(() => {
+    if (!noPos.length) return;
+    let stop = false;
+    (async () => {
+      const { posFor } = await import('@/lib/wordpos');
+      const found = await posFor(noPos, () => stop);
+      if (stop || !found.size) return;
+      setKey('word', latestWords.current.map((w: any) => (!w.pos && found.has(w.id) ? { ...w, pos: found.get(w.id) } : w)));
+    })().catch(() => {});
+    return () => { stop = true; };
+  }, [noPos.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // after saving: an empty Sanskrit / Hindi is filled in (and redone when the word changes, unless you typed it yourself)
   const fillTr = async (r: any, before?: any) => {
     const changed = !!before && before.word !== r.word;
@@ -487,6 +516,7 @@ export function Words() {
           allFirst
           photoInTitle
           archivable
+          charts={(rows) => <WordPies rows={rows} />}
           // 🌳 Hierarchy: each word with the narrower ones under it (Capitalism under Economics); the other views stay a flat list
           ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <WordTree rows={rows} act={act} onOpen={setOpen} /> }}
           titleSuffix={(r) => (trOf(r).length ? <span className="mu" style={{ fontWeight: 400 }}> ({trOf(r).join(', ')})</span> : null)}
