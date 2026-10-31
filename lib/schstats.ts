@@ -3,7 +3,7 @@
  * A main activity is done when all its sub-activities are ticked, or, having none, when it's ticked itself or the timer has run on it today.
  */
 export type Rate = { done: number; total: number };
-export type Completion = { main: Rate; sub: Rate; cats: ({ cat: string } & { main: Rate; sub: Rate })[] };
+export type Completion = { main: Rate; sub: Rate; missed: number; cats: ({ cat: string } & { main: Rate; sub: Rate })[] };
 export const pct = (r: Rate) => (r.total ? Math.round((r.done / r.total) * 100) : 0);
 
 export function schCompletion(rows: any[], trackedToday: Set<string>, catOf: (r: any) => string): Completion {
@@ -12,10 +12,10 @@ export function schCompletion(rows: any[], trackedToday: Set<string>, catOf: (r:
   rows.forEach((r) => {
     const items = Array.isArray(r.sub) ? r.sub.filter((x: any) => x && typeof x.t === 'string') : [];
     const ticked = items.filter((x: any) => x.d).length;
-    const done = items.length ? ticked === items.length : !!r.done || trackedToday.has(String(r.id));
+    const done = items.length ? ticked === items.length : !r.missed && (!!r.done || trackedToday.has(String(r.id)));
     const cat = catOf(r);
     if (!by.has(cat)) by.set(cat, blank());
     [all, by.get(cat)!].forEach((g) => { g.main.total++; if (done) g.main.done++; g.sub.total += items.length; g.sub.done += ticked; });
   });
-  return { ...all, cats: [...by].map(([cat, g]) => ({ cat, ...g })).sort((a, b) => b.main.total - a.main.total || a.cat.localeCompare(b.cat)) };
+  return { ...all, missed: rows.filter((r) => r.missed).length, cats: [...by].map(([cat, g]) => ({ cat, ...g })).sort((a, b) => b.main.total - a.main.total || a.cat.localeCompare(b.cat)) };
 }

@@ -1310,6 +1310,17 @@ function ChecklistInput({ name, initial, budLink }: { name: string; initial: any
   );
 }
 
+/** Each click, as on a habit: blank → ✓ done → ✕ missed → blank. */
+function ThreeTick({ t, r, name }: { t: { get: (row: any) => boolean; set: (row: any, done: boolean) => void; missed?: (row: any) => boolean; setMissed?: (row: any, missed: boolean) => void }; r: any; name: string }) {
+  const done = t.get(r), miss = !done && !!t.missed?.(r);
+  return (
+    <button type="button" className={`hk ${done ? 'on' : miss ? 'miss' : ''}`} title={done ? 'Done, click to mark missed' : miss ? 'Missed, click to clear' : 'Click to mark done'} aria-label={`${name}: ${done ? 'done' : miss ? 'missed' : 'not done'}`}
+      onClick={() => { if (done) t.setMissed?.(r, true); else if (miss) t.setMissed?.(r, false); else t.set(r, true); }}>
+      {done ? '✓' : miss ? '✕' : ''}
+    </button>
+  );
+}
+
 /** Text with any web addresses in it clickable. */
 export function LinkText({ text }: { text: any }) {
   return <>{splitLinks(String(text ?? '')).map((p, i) => (p.href ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="lk" onClick={(e) => e.stopPropagation()}>{p.text}</a> : <Fragment key={i}>{p.text}</Fragment>))}</>;
@@ -1787,7 +1798,7 @@ export function Crud({
   editInName?: boolean;
   /** shown right after a row's name (List, Table, Gallery), e.g. a word's Sanskrit and Hindi */
   titleSuffix?: (row: any) => ReactNode;
-  doneTick?: { get: (row: any) => boolean; set: (row: any, done: boolean) => void };
+  doneTick?: { get: (row: any) => boolean; set: (row: any, done: boolean) => void; missed?: (row: any) => boolean; setMissed?: (row: any, missed: boolean) => void };
   ownView?: { label: string; ic: string; first?: boolean; only?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void; add: (defaults?: Record<string, string>) => void; picked: (r: any) => boolean; toggle: (r: any) => void }) => ReactNode };
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
 }) {
@@ -2317,7 +2328,7 @@ export function Crud({
               <Fragment key={r.id}><div className={'line' + (done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')} style={ind(r) ? { paddingLeft: 16 + ind(r) * 30 } : undefined} {...dragProps(r)}
                 onClick={onOpen ? (e) => { if (!(e.target as HTMLElement).closest('button, a, input, select, label, textarea')) onOpen(r); } : undefined}>
                 {handle}
-                {doneTick
+                {doneTick?.missed ? <ThreeTick t={doneTick} r={r} name={nameOf(r)} /> : doneTick
                   ? <input type="checkbox" className="selck done-ck" aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} />
                   : <input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />}
                 {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : photoF.bare ? null : photoF.avatar ? <Avatar r={r} className="line-pic" /> : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
@@ -2382,7 +2393,7 @@ export function Crud({
               {withNow(rows.map((r: any) => (
                 <Fragment key={r.id}><tr className={(r.done ? 'done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r)} style={edit?.id === r.id ? { background: 'var(--acs)' } : undefined} {...dragProps(r)}>
                   <td className="selcol">{handle}<input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
-                  {doneTick ? <td><input type="checkbox" className="done-ck" style={{ width: 'auto' }} aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} /></td> : null}
+                  {doneTick?.missed ? <td><ThreeTick t={doneTick} r={r} name={nameOf(r)} /></td> : doneTick ? <td><input type="checkbox" className="done-ck" style={{ width: 'auto' }} aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} /></td> : null}
                   {!doneTick && c.done ? (
                     <td>
                       <input

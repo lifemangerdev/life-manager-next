@@ -1324,6 +1324,7 @@ function ScheduleCompletion({ k }: { k: 'sch' | 'schi' }) {
     <>
       <Stats>
         <Stat l="✅ Main activities done" v={`${pct(c.main)}%`} s={`${c.main.done} of ${c.main.total}`} />
+        <Stat l="✕ Missed" v={c.missed} s="marked by hand" c={c.missed ? 'var(--rd)' : undefined} />
         <Stat l="☑️ Sub-activities done" v={c.sub.total ? `${pct(c.sub)}%` : '—'} s={c.sub.total ? `${c.sub.done} of ${c.sub.total}` : 'none added yet'} />
       </Stats>
       <Card title="🧩 Completion by category">
@@ -1481,7 +1482,10 @@ function useSchTick(k: 'sch' | 'schi') {
   const { patch } = useStore();
   return {
     get: schDone,
-    set: (r: any, v: boolean) => patch(k, r.id, { done: v, sub: v ? checkItems(r.sub).map((x) => ({ ...x, d: true })) : untick(r.sub), edited: new Date().toISOString() }),
+    set: (r: any, v: boolean) => patch(k, r.id, { done: v, sub: v ? checkItems(r.sub).map((x) => ({ ...x, d: true })) : untick(r.sub), missed: false, edited: new Date().toISOString() }),
+    missed: (r: any) => !!r.missed,
+    // missed takes the ticks off, as it wasn't done; cleared leaves it blank
+    setMissed: (r: any, missed: boolean) => patch(k, r.id, { missed, done: false, sub: untick(r.sub), edited: new Date().toISOString() }),
   };
 }
 
@@ -1489,13 +1493,13 @@ function useSchTick(k: 'sch' | 'schi') {
 function ResetSubs({ k }: { k: 'sch' | 'schi' }) {
   const { list, patch } = useStore();
   const [asking, setAsking] = useState(false);
-  const ticked = list(k).filter((r: any) => r.done || checkItems(r.sub).some((x) => x.d));
+  const ticked = list(k).filter((r: any) => r.done || r.missed || checkItems(r.sub).some((x) => x.d));
   if (!ticked.length) return null;
   if (!asking) return <button type="button" className="fclear" onClick={() => setAsking(true)}>↺ Reset ticks ({ticked.length})</button>;
   return (
     <span role="group" aria-label="Reset ticks">
       <span className="mu" style={{ fontSize: 13 }}>Untick {ticked.length} activit{ticked.length === 1 ? 'y' : 'ies'} and their sub-activities? </span>
-      <button type="button" className="fclear" onClick={() => { ticked.forEach((r: any) => patch(k, r.id, { sub: untick(r.sub), done: false })); setAsking(false); }}>Yes, reset</button>{' '}
+      <button type="button" className="fclear" onClick={() => { ticked.forEach((r: any) => patch(k, r.id, { sub: untick(r.sub), done: false, missed: false })); setAsking(false); }}>Yes, reset</button>{' '}
       <button type="button" className="fclear" onClick={() => setAsking(false)}>Cancel</button>
     </span>
   );
