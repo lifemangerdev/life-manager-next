@@ -19,6 +19,7 @@ export type Field = {
   m?: boolean; // show as money
   opt?: boolean; // not required
   askFirst?: boolean; // on the form, at the very top (it keeps its place in tables and lists)
+  budLink?: boolean; // 'checklist': an item can be linked to a budget item, taking its name and photo
   reset?: boolean; // 'checklist': offers ↺ Reset, which unticks every item
   blank?: boolean; // date field that starts empty
   mask?: 1 | 2; // 1 = show last 4, 2 = hide completely
@@ -403,7 +404,7 @@ const SOUND_F = f('sound', 'Reminder sound', '🔊', 'select', { o: ALARM_SOUND_
 /** 🔁 Same steps as: another activity of the same schedule whose Sub steps this one follows (its own Sub is then hidden). */
 const STEPS_F = (k: string) => f('stepsOf', 'Same steps as', '🔁', 'ref', { ref: k, rl: (r) => `${r.title || 'Untitled'}${r.from ? ` (${r.from})` : ''}`, none: '— (its own steps)', opt: true, noCol: true, search: true });
 const withSteps = (k: string) => (x: Field): Field[] => (x.n === 'sub' ? [STEPS_F(k), { ...x, hideWhen: ['stepsOf', ['*']] }] : [x]);
-const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), SOUND_F, f('uses', 'Using', '🧰', 'links', { opt: true, links: [['sw', 'name', '💻 Software', 'photo'], ['bud', 'name', '💰 Budget', 'photo']], ph: 'Search your software and budget items' }), f('why', 'Why', '💭', 'text', { opt: true, ph: 'To… e.g. start the day early' }), f('sub', 'Sub', '☑️', 'checklist', { opt: true, reset: true }), f('notes', 'Notes', '🗒️')];
+const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), SOUND_F, f('uses', 'Using', '🧰', 'links', { opt: true, links: [['sw', 'name', '💻 Software', 'photo'], ['bud', 'name', '💰 Budget', 'photo']], ph: 'Search your software and budget items' }), f('why', 'Why', '💭', 'text', { opt: true, ph: 'To… e.g. start the day early' }), f('sub', 'Sub', '☑️', 'checklist', { opt: true, reset: true, budLink: true }), f('notes', 'Notes', '🗒️')];
 
 export const C: Record<string, Collection> = {
   /* ---------- Finance ---------- */

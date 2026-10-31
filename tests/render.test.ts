@@ -450,6 +450,22 @@ describe('the workout plan', () => {
     expect(renderToString(h(Workout))).toContain('🔁 Every day');
   });
 });
+describe('a sub-activity linked to a budget item', () => {
+  it('follows its name and photo', async () => {
+    const { C } = await import('@/lib/config');
+    const { ChecklistView, fromBudget } = await import('@/components/Crud');
+    for (const k of ['sch', 'schi']) expect((C[k].f.find((f: any) => f.n === 'sub') as any).budLink).toBe(true);
+    const buds = [{ id: 5, name: 'Running shoes', photo: { id: 'p', url: 'https://x/s.jpg' } }];
+    expect(fromBudget({ t: 'Shoes', b: '5', d: true }, buds)).toMatchObject({ t: 'Running shoes', d: true, p: buds[0].photo });
+    expect(fromBudget({ t: 'Shoes', b: '9' }, buds).t).toBe('Shoes');
+    expect(fromBudget({ t: 'Own', p: 1 }, buds)).toEqual({ t: 'Own', p: 1 });
+    const before = store.list;
+    store.list = (k: string) => (k === 'bud' ? buds : []);
+    const html = renderToString(h(ChecklistView, { v: [{ t: 'Shoes', b: '5' }] }));
+    store.list = before;
+    expect(html).toContain('Running shoes');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');
