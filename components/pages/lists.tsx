@@ -1,6 +1,7 @@
 'use client';
 import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { bizIds, C, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, fmtDateTime, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
@@ -263,8 +264,17 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
   const jump = (i: number) => (ed.current?.querySelectorAll('h1, h2, h3')[i] as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const edRef = (el: HTMLDivElement | null) => {
     ed.current = el;
-    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = w.html ? cleanHtml(w.html) : wordSheet(w, wordTplFor(list, S.wordTemplate, w)); setTimeout(readHeads, 0); }
+    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = w.html ? cleanHtml(w.html) : wordSheet(w, wordTplFor(list, S.wordTemplate, w)); opened.current = el.innerHTML; setTimeout(readHeads, 0); }
   };
+  // 💾 saves as you write, and on closing however it's closed; opening alone changes nothing
+  const opened = useRef('');
+  const [saving, setSaving] = useState(false);
+  const [wrote, setWrote] = useState(false);
+  const saveTo = useRef((_: string) => {});
+  saveTo.current = (html) => patch('word', w.id, { html: cleanHtml(html), edited: new Date().toISOString() });
+  const saver = useRef(autoSaver<string>((html) => saveTo.current(html), 800, setSaving)).current;
+  useEffect(() => saver.flush, [saver]);
+  const changed = () => { if (ed.current) { saver.change(ed.current.innerHTML); setWrote(true); } };
   const run = (cmd: string, arg?: string) => {
     let a: string | undefined = undefined;
     if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
@@ -280,7 +290,6 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
     const sheet = ed.current ? cleanHtml(ed.current.innerHTML) : '';
     printRich(`${w.word}${tr ? ` (${tr})` : ''}`, [w.pos, w.lang, w.status].filter(Boolean).join(' · '), `${rows ? `<table>${rows}</table>` : ''}${sheet ? `<h2>📄 Details</h2>${sheet}` : ''}`);
   };
-  const save = () => { if (ed.current) patch('word', w.id, { html: cleanHtml(ed.current.innerHTML), edited: new Date().toISOString() }); onClose(); };
   // 💬 typing @ starts a comment where the cursor is, stamped "@27 Oct 2026, 5:45 pm: " — the word "comment" is selected, so you just type over it
   const comment = () => {
     const box = ed.current;
@@ -324,19 +333,20 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
             <ol>{heads.map((h, i) => <li key={i} style={{ marginLeft: (h.lvl - Math.min(...heads.map((x) => x.lvl))) * 14 }}><button type="button" className="lk" onClick={() => jump(i)}>{h.text}</button></li>)}</ol>
           </div>
         ) : null}
-        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write about this word… (type @ to add a dated comment)" onInput={readHeads}
+        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write about this word… (type @ to add a dated comment)" onInput={() => { readHeads(); changed(); }}
           onKeyDown={(e) => { if (e.key === '@' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); comment(); } }} />
       </div>
       <div className="modal-act">
-        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = wordSheet(w, wordTplFor(list, S.wordTemplate, w, pickTpl)); readHeads(); } }}>↺ Start from template</button>
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = wordSheet(w, wordTplFor(list, S.wordTemplate, w, pickTpl)); readHeads(); changed(); } }}>↺ Start from template</button>
         {list('wtpl').length > 1 ? (
           <select value={pickTpl} onChange={(e) => setPickTpl(e.target.value)} title="The template ↺ Start from template uses" style={{ width: 'auto' }}>
             {list('wtpl').map((t: any) => <option key={t.id} value={String(t.id)}>{t.def ? '⭐ ' : ''}{t.name}</option>)}
           </select>
         ) : null}
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={print}>🖨️ Print</button>
-        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onClose}>Cancel</button>
-        <button type="button" className="btn" onClick={save}>Save</button>
+        {wrote ? <span className="mu" role="status" style={{ fontSize: 13, alignSelf: 'center' }}>{saving ? 'Saving…' : '✓ Saved'}</span> : null}
+        {wrote ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Go back to how it was when you opened it" onClick={() => { if (ed.current) { ed.current.innerHTML = opened.current; readHeads(); changed(); } }}>↩ Undo changes</button> : null}
+        <button type="button" className="btn" onClick={onClose}>Done</button>
       </div>
     </Popup>
   );
