@@ -28,9 +28,12 @@ describe('budget questions', () => {
   it('ask the base and purchase unit, except for a service', async () => {
     const { C } = await import('@/lib/config');
     const { fieldApplies } = await import('@/components/Crud');
-    for (const n of ['baseUnit', 'buyUnit']) {
+    const { unitText } = await import('@/components/pages/finance');
+    expect(unitText(1000, 'g')).toBe('1000 g');
+    expect(unitText('', 'kg')).toBe('kg');
+    for (const n of ['baseUnit', 'baseQty', 'buyUnit', 'buyQty']) {
       const f: any = C.bud.f.find((x: any) => x.n === n);
-      expect(f.t).toBe('combo');
+      expect(f.t).toBe(n.endsWith('Qty') ? 'number' : 'combo');
       expect(fieldApplies(f, { kind: 'Goods' })).toBe(true);
       expect(fieldApplies(f, { kind: 'Service' })).toBe(false);
     }
