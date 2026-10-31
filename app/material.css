@@ -2,9 +2,9 @@
  * The look: Google's Material 3 (Expressive). Tonal surfaces tinted by your accent, full-pill buttons, filled text fields, tabs, large shapes. Only appearance lives here.
  * Loaded after globals.css. Accent colours still come from Settings › Appearance (--ac, --acs, --acx).
  */
-:root{--bg:color-mix(in srgb,var(--ac) 5%,#fcfcfe);--sf:color-mix(in srgb,var(--ac) 2%,#fff);--tx:#1b1b1f;--mu:#4a4a52;--bd:color-mix(in srgb,var(--ac) 12%,#c6c6cf);--rd:#b3261e;--am:#8a5000;--lift:0 1px 2px rgba(0,0,0,.14),0 1px 3px 1px rgba(0,0,0,.07);--lift3:0 4px 8px 3px rgba(0,0,0,.13),0 1px 3px rgba(0,0,0,.2);--pane:color-mix(in srgb,var(--ac) 8%,#f6f6fa);--fill:color-mix(in srgb,var(--ac) 10%,#e6e6ec);--hover:color-mix(in srgb,var(--tx) 8%,transparent);--r:20px;--ease:cubic-bezier(.2,0,0,1)}
-:root[data-theme="dark"]{--bg:color-mix(in srgb,var(--ac) 5%,#121316);--sf:color-mix(in srgb,var(--ac) 7%,#1d1e22);--tx:#e4e2e9;--mu:#c7c5d0;--bd:color-mix(in srgb,var(--ac) 12%,#46464f);--rd:#f2b8b5;--am:#ffb870;--lift:none;--lift3:0 4px 8px 3px rgba(0,0,0,.3),0 1px 3px rgba(0,0,0,.5);--pane:color-mix(in srgb,var(--ac) 7%,#1a1b1f);--fill:color-mix(in srgb,var(--ac) 10%,#2f3036)}
-@media(prefers-color-scheme:dark){:root[data-theme="auto"]{--bg:color-mix(in srgb,var(--ac) 5%,#121316);--sf:color-mix(in srgb,var(--ac) 7%,#1d1e22);--tx:#e4e2e9;--mu:#c7c5d0;--bd:color-mix(in srgb,var(--ac) 12%,#46464f);--rd:#f2b8b5;--am:#ffb870;--lift:none;--lift3:0 4px 8px 3px rgba(0,0,0,.3),0 1px 3px rgba(0,0,0,.5);--pane:color-mix(in srgb,var(--ac) 7%,#1a1b1f);--fill:color-mix(in srgb,var(--ac) 10%,#2f3036)}}
+:root{--bg:color-mix(in srgb,var(--ac) 5%,#fcfcfe);--sf:color-mix(in srgb,var(--ac) 2%,#fff);--tx:#1b1b1f;--mu:#4a4a52;--bd:color-mix(in srgb,var(--ac) 12%,#c6c6cf);--rd:#b3261e;--am:#8a5000;--lift:0 1px 2px rgba(0,0,0,.14),0 1px 3px 1px rgba(0,0,0,.07);--lift3:0 4px 8px 3px rgba(0,0,0,.13),0 1px 3px rgba(0,0,0,.2);--pane:color-mix(in srgb,var(--ac) 8%,#f6f6fa);--fill:color-mix(in srgb,var(--ac) 10%,#e6e6ec);--field:color-mix(in srgb,var(--ac) 3%,#f7f7fa);--hover:color-mix(in srgb,var(--tx) 8%,transparent);--r:20px;--ease:cubic-bezier(.2,0,0,1)}
+:root[data-theme="dark"]{--bg:color-mix(in srgb,var(--ac) 5%,#121316);--sf:color-mix(in srgb,var(--ac) 7%,#1d1e22);--tx:#e4e2e9;--mu:#c7c5d0;--bd:color-mix(in srgb,var(--ac) 12%,#46464f);--rd:#f2b8b5;--am:#ffb870;--lift:none;--lift3:0 4px 8px 3px rgba(0,0,0,.3),0 1px 3px rgba(0,0,0,.5);--pane:color-mix(in srgb,var(--ac) 7%,#1a1b1f);--fill:color-mix(in srgb,var(--ac) 10%,#2f3036);--field:color-mix(in srgb,var(--ac) 6%,#2a2b30)}
+@media(prefers-color-scheme:dark){:root[data-theme="auto"]{--bg:color-mix(in srgb,var(--ac) 5%,#121316);--sf:color-mix(in srgb,var(--ac) 7%,#1d1e22);--tx:#e4e2e9;--mu:#c7c5d0;--bd:color-mix(in srgb,var(--ac) 12%,#46464f);--rd:#f2b8b5;--am:#ffb870;--lift:none;--lift3:0 4px 8px 3px rgba(0,0,0,.3),0 1px 3px rgba(0,0,0,.5);--pane:color-mix(in srgb,var(--ac) 7%,#1a1b1f);--fill:color-mix(in srgb,var(--ac) 10%,#2f3036);--field:color-mix(in srgb,var(--ac) 6%,#2a2b30)}}
 
 body{font-family:var(--font-roboto),Roboto,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased;font-size:15px;line-height:1.45}
 main{padding:28px 36px}
@@ -27,8 +27,9 @@ nav button.on{background:var(--acs);color:var(--tx);font-weight:600}
 /* controls */
 .btn{border-radius:999px;height:40px;padding:0 24px;font-weight:500;font-size:14px;letter-spacing:.01em;transition:box-shadow .2s var(--ease),border-radius .2s var(--ease)}.btn:hover{box-shadow:var(--lift)}.btn:active{border-radius:12px}.btn:disabled{opacity:.38;box-shadow:none}
 .fclear{border:1px solid var(--bd);background:none;color:var(--tx);border-radius:999px;padding:6px 14px;font-size:13.5px;font-weight:500;transition:background-color .2s var(--ease)}.fclear:hover{background:var(--hover)}
-input,select,textarea{background:var(--fill);border:0;border-bottom:1px solid var(--mu);border-radius:8px 8px 0 0;padding:10px 12px;transition:background-color .2s var(--ease)}
-.chips{background:var(--fill);border:0;border-bottom:1px solid var(--mu);border-radius:8px 8px 0 0}.chips input{background:none;border:0}
+input,select,textarea{background:var(--field);color:var(--tx);border:0;border-bottom:1px solid var(--mu);border-radius:8px 8px 0 0;padding:10px 12px;transition:background-color .2s var(--ease)}
+input::placeholder,textarea::placeholder{color:var(--mu);opacity:1}
+.chips{background:var(--field);border:0;border-bottom:1px solid var(--mu);border-radius:8px 8px 0 0}.chips input{background:none;border:0}
 :where(input,select,textarea):focus-visible{outline:0;border-bottom-color:var(--ac);box-shadow:inset 0 -2px 0 var(--ac)}
 input[type=checkbox],input[type=radio]{accent-color:var(--ac);border:0;box-shadow:none}
 input[type=color],input[type=range]{border:0}
@@ -73,7 +74,7 @@ tbody tr:hover td{background:var(--hover)}
 
 /* details seen on screen */
 .card h3,.today h3{color:var(--tx)}
-.sortsel{background:var(--fill);border:0;border-radius:999px}
+.sortsel{background:var(--field);border:0;border-radius:999px}
 .ovper button{border:1px solid var(--bd)!important;background:none;box-shadow:none;font-weight:500}.ovper button.on{background:var(--acs);color:var(--tx)}
 
 /* a question hidden by another answer stays hidden, whatever its layout */
