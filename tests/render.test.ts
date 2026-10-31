@@ -132,6 +132,13 @@ describe('schedule sub-activities', () => {
     expect(draw([{ t: 'A' }])).not.toContain('Reset');
   });
 });
+describe('a word', () => {
+  it('uses its text as the cover with no photo, and cannot be added twice', async () => {
+    const { C } = await import('@/lib/config');
+    expect((C.word.f.find((x: any) => x.n === 'photo') as any).coverText).toBe(true);
+    expect(C.word.unique).toBe('word');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

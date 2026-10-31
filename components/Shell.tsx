@@ -1,6 +1,7 @@
 'use client';
 import { ComponentType, FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FONTS, NAV, Scope, THEMES } from '@/lib/config';
+import { parseRoute, routePath } from '@/lib/slug';
 import { setScope, useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
 import { searchData } from '@/lib/search';
@@ -301,6 +302,9 @@ function AppShell() {
   // a reload (refresh, or the dev server reloading) comes back to the same page in this tab instead of Overview,
   // read before the first paint so Overview doesn't flash first (this only renders in the browser, once data has loaded)
   const [route, setRoute] = useState(() => {
+    // the address says which page, when it names one
+    const named = location.pathname === '/' ? null : parseRoute(location.pathname);
+    if (named) return named;
     try {
       const r = JSON.parse(sessionStorage.getItem('lifemgr-route') || 'null');
       const n = r && NAV.find((x) => x.k === r.tab);
@@ -338,7 +342,17 @@ function AppShell() {
   useTheme();
   usePastePhotos();
 
+  // the address follows the page; Back and Forward move between them
+  useEffect(() => {
+    if (location.pathname !== routePath(route.tab, route.sub)) history.replaceState(null, '', routePath(route.tab, route.sub));
+    const back = () => { const r = parseRoute(location.pathname); if (r) setRoute(r); };
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const go = (tab: string, sub: string) => {
+    const path = routePath(tab, sub);
+    if (location.pathname !== path || location.search) history.pushState(null, '', path);
     setRoute({ tab, sub });
     try { sessionStorage.setItem('lifemgr-route', JSON.stringify({ tab, sub })); } catch {}
     setDrawer(false);

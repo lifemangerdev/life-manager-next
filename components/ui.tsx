@@ -1,5 +1,6 @@
 'use client';
-import { ReactNode, useEffect, useState } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import { setTabInUrl, slugify, tabInUrl } from '@/lib/slug';
 import { useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
 import { C, inScope } from '@/lib/config';
@@ -240,13 +241,29 @@ export function useScopedList() {
 }
 
 /** Same-page tabs: any `before` tabs (e.g. 🗂️ All — the page opens on the first of them), the main view, any `more` tabs ([label, content]), then 📊 Analytics. */
+// tabs inside tabs keep their own place in the address
+const TabDepth = createContext(0);
 export function Tabbed({ label, main, analytics, more: allMore, before: allBefore }: { label: string; main: ReactNode; analytics?: ReactNode; more?: [string, ReactNode][]; before?: [string, ReactNode][] }) {
   // 👤 Personal (the switch) hides a business's tabs (🏢 …), 💼 Work hides the 👤 Personal one
   const scope = useScope();
   const keep = ([l]: [string, ReactNode]) => !(scope === 'life' && (l.startsWith('🏢') || l === '💼 Work'));
   const more = allMore?.filter(keep), before = allBefore?.filter(keep);
   const noMain = scope === 'work' && label === '👤 Personal' && !!(before?.length || more?.length);
-  const [picked, setTab] = useState(() => allBefore?.[0]?.[0] ?? 'd');
+  const depth = useContext(TabDepth), param = depth ? 'tab2' : 'tab';
+  // the tab named in the address, else the first
+  const fromUrl = () => {
+    const want = tabInUrl(param);
+    if (want === 'analytics' && analytics) return 'an';
+    if (want && want === slugify(label)) return 'd';
+    return [...(allBefore || []), ...(allMore || [])].find(([l]) => slugify(l) === want)?.[0] ?? allBefore?.[0]?.[0] ?? 'd';
+  };
+  const [picked, setPicked] = useState(fromUrl);
+  useEffect(() => {
+    const back = () => setPicked(fromUrl());
+    window.addEventListener('popstate', back);
+    return () => window.removeEventListener('popstate', back);
+  });
+  const setTab = (l: string) => { setPicked(l); setTabInUrl(param, l === 'an' ? 'analytics' : slugify(l === 'd' ? label : l)); };
   const shown = [...(before || []), ...(more || [])];
   // a tab the switch hid falls back to the first one still shown
   const tab = (picked === 'd' && noMain) || (picked !== 'd' && picked !== 'an' && !shown.some(([l]) => l === picked)) ? (noMain ? shown[0]?.[0] : 'd') ?? 'd' : picked;
@@ -260,7 +277,7 @@ export function Tabbed({ label, main, analytics, more: allMore, before: allBefor
         {(more || []).map(([l]) => <button key={l} className={tab === l ? 'on' : ''} onClick={() => setTab(l)}>{l}</button>)}
         {analytics ? <button className={tab === 'an' ? 'on' : ''} onClick={() => setTab('an')}>📊 Analytics</button> : null}
       </div>
-      {tab === 'an' ? analytics : extra ? extra[1] : main}
+      <TabDepth.Provider value={depth + 1}>{tab === 'an' ? analytics : extra ? extra[1] : main}</TabDepth.Provider>
     </>
   );
 }

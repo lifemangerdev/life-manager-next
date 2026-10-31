@@ -297,7 +297,7 @@ function WordSheet({ w, onClose }: { w: any; onClose: () => void }) {
   };
   return (
     <Popup title={<>📄 {w.word}</>} onClose={onClose} expandable>
-      {w.photo ? <AttImg att={w.photo} alt={w.word} className="wsheet-cover" /> : null}
+      {w.photo ? <AttImg att={w.photo} alt={w.word} className="wsheet-cover" /> : <div className="wsheet-cover cph-text">{w.word}</div>}
       {/* the word's own details (edit them from the list's ✏️); the sheet below is for writing about it */}
       <dl className="kv wsheet-kv">
         {w.parent && parentName ? <div><dt>↳ Sub-word of</dt><dd>{parentName}</dd></div> : null}

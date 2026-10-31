@@ -121,3 +121,6 @@ label.yn-tick{display:inline-flex;flex-direction:row;align-items:center;gap:8px}
 
 /* a journal entry's food log */
 .jr-ate{margin:12px 0 8px;padding:12px 16px;background:var(--acs);border-radius:16px;font-size:14px}.jr-ate h4{margin:0 0 6px;font-size:15px}.jr-ate ul{list-style:none;margin:0;padding:0;display:grid;gap:3px}.jr-ate b{font-weight:500}.jr-ate p{margin:0;font-size:13px}
+
+/* a cover with no photo: the name, large */
+.cph-text,.ccard .cph.cph-text{display:flex;align-items:center;justify-content:center;text-align:center;padding:12px;background:var(--acs);color:var(--tx);font-size:34px;font-weight:600;line-height:1.15;overflow-wrap:anywhere;overflow:hidden}.wsheet-cover.cph-text{aspect-ratio:16/9;border-radius:16px;font-size:44px}
