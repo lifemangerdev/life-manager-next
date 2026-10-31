@@ -155,6 +155,13 @@ describe('goals', () => {
     const { C, NAV } = await import('@/lib/config');
     expect(C.goal.f.some((x: any) => x.n === 'kind')).toBe(false);
     expect(C.goal.f.filter((x: any) => x.showWhen)).toEqual([]);
+    const by = (n: string): any => C.goal.f.find((x: any) => x.n === n);
+    expect(by('prog').addHide && by('measure').addHide).toBe(true);
+    expect(by('biz').many).toBe(true);
+    expect(by('biz').refExtra((k: string) => (k === 'wk' ? [{ id: 3, company: 'Acme' }] : []))[0][0]).toBe('wk:3');
+    const { rowScope } = await import('@/lib/config');
+    expect(rowScope(C.goal, { biz: ['wk:3'] })).toBe('work');
+    expect(rowScope(C.goal, {})).toBe('life');
     expect((C.goal.f.find((x: any) => x.n === 'horizon') as any).o.slice(0, 4)).toEqual(['1 week', '1 month', '1 quarter', '1 year']);
     expect(NAV.find((n) => n.k === 'goals')?.t).toBe('Goals');
     const { Goals } = await import('@/components/pages/goals');

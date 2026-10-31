@@ -100,7 +100,7 @@ export const BIZ_CATS_KEY = 'bcat';
 const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bottle', 'bag', 'carton', 'can', 'roll', 'pair', 'set', 'metre', 'feet'];
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
-  meal: ['cal'], word: ['area'], goal: ['horizon', 'start'], con: ['phone', 'photo', 'close', 'biz'], bud: ['ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con'], sw: ['plat', 'vendor', 'photo', 'isVen'],
+  meal: ['cal'], word: ['area'], goal: ['biz', 'horizon', 'start'], con: ['phone', 'photo', 'close', 'biz'], bud: ['ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con'], sw: ['plat', 'vendor', 'photo', 'isVen'],
   ven: ['web', 'phone', 'logo'], pw: ['pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['att', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -668,6 +668,8 @@ export const C: Record<string, Collection> = {
   goal: {
     f: [
       f('title', 'Name', '🏔️', 'text', { wide: true, ph: 'What you want to achieve or finish' }),
+      // which of your businesses or jobs it's for ("wk:<id>" for a job); none: a personal goal
+      { ...BIZ_F, l: 'Related to which job or business', many: true, noCol: false, filter: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
       f('parent', 'Part of', '↳', 'ref', { ref: 'goal', rl: (r) => `🏔️ ${r.title}`, none: '— (on its own)', opt: true, noCol: true, noShow: true }),
       f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true }),
       f('area', 'Area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true }),
@@ -675,9 +677,9 @@ export const C: Record<string, Collection> = {
       f('start', 'Start date', '▶️', 'date', { blank: true, opt: true }),
       f('by', 'Target date / deadline', '🎯', 'date', { blank: true }),
       f('why', 'Vision / purpose — why it matters', '💭', 'text', { para: true, opt: true, ph: 'What it gives you, and why you want it' }),
-      f('measure', 'Done when…', '📏', 'text', { opt: true, ph: 'e.g. ₹1 crore saved, a marathon finished, the app launched' }),
+      f('measure', 'Done when…', '📏', 'text', { opt: true, addHide: true, ph: 'e.g. ₹1 crore saved, a marathon finished, the app launched' }),
       f('steps', 'Milestones', '🪜', 'checklist', { opt: true }),
-      f('prog', 'Progress', '📈', 'number', { opt: true, ph: '0–100 %', fmt: (v) => (v === '' || v == null ? '—' : `${+v}%`) }),
+      f('prog', 'Progress', '📈', 'number', { opt: true, addHide: true, ph: '0–100 %', fmt: (v) => (v === '' || v == null ? '—' : `${+v}%`) }),
       f('status', 'Status', '🔖', 'select', { o: ['Not started', 'In progress', 'On hold', 'Achieved', 'Dropped'], inline: true, filter: true }),
       f('notes', 'Notes', '🗒️'),
     ],

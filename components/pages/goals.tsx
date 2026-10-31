@@ -1,5 +1,6 @@
 'use client';
 import { useState } from 'react';
+import { bizIds, jobLabel } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodLabel } from '@/lib/categories';
@@ -53,12 +54,13 @@ export function Goals() {
   const card = (g: any) => {
     const open = tasksFor(g).filter((t: any) => t.status !== 'Completed');
     const done = g.status === 'Achieved';
+    const forWork = bizIds(g).map((id) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : list('biz').find((b: any) => String(b.id) === id)?.name)).filter(Boolean);
     return (
       <>
         {g.photo ? <AttImg att={g.photo} alt={safeText(g.title)} className="cph fit" /> : <div className="cph">🏔️</div>}
         <h4>{done ? '🏆 ' : ''}{safeText(g.title)}</h4>
         <div className="mu" style={{ fontSize: 13 }}>
-          {[g.horizon, g.start ? `▶️ ${fmtDate(g.start)}` : '', g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.by ? `🎯 ${fmtDate(g.by)}${!done && g.by < t0 ? ' (passed)' : ''}` : '', g.status || 'Not started'].filter(Boolean).join(' · ')}
+          {[forWork.length ? `🏢 ${forWork.join(', ')}` : '', g.horizon, g.start ? `▶️ ${fmtDate(g.start)}` : '', g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.by ? `🎯 ${fmtDate(g.by)}${!done && g.by < t0 ? ' (passed)' : ''}` : '', g.status || 'Not started'].filter(Boolean).join(' · ')}
         </div>
         {g.prog !== undefined && g.prog !== '' ? <><Bar pct={+g.prog || 0} /><small className="mu">📈 {+g.prog || 0}%</small></> : null}
         {g.why ? <p style={{ margin: '4px 0', fontSize: 13, whiteSpace: 'pre-line' }}>💭 {g.why}</p> : null}
