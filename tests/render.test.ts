@@ -99,6 +99,17 @@ describe('journal', () => {
     expect(none).toBe('');
   });
 });
+describe('direct or indirect cost', () => {
+  it('is only asked for a business', async () => {
+    const { C } = await import('@/lib/config');
+    const { fieldApplies } = await import('@/components/Crud');
+    const f: any = C.bud.f.find((x: any) => x.n === 'cdir');
+    expect(fieldApplies(f, { share: 'Personal' })).toBe(false);
+    expect(fieldApplies(f, {})).toBe(false);
+    expect(fieldApplies(f, { share: 'Work' })).toBe(true);
+    expect(fieldApplies(f, { share: 'Both' })).toBe(true);
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');
