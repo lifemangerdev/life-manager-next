@@ -1694,40 +1694,42 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total }: { fields: 
     // a dropdown only helps when rows differ on that field (keep it if it's in use)
     .filter(({ f, opts }) => opts.length > 1 || flt[f.n] || f.t === 'checkbox' || (f.filter && opts.length > 0));
   return (
-    <div className="fbar" role="search">
-      <span className="fpick">
+    <div className="ffilters" role="search">
+      <span className="fpick fsearch">
         {isNot('__q', 'Search', 'has', 'does not have')}
         <input type="search" placeholder={`🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => set('__q', e.target.value)} aria-label="Search" />
       </span>
       {picks.map(({ f, opts }) => (
-        <span key={f.n} className="fpick">
+        <div key={f.n} className="fone"><small>{f.ic ? f.ic + ' ' : ''}{f.l}</small><span className={'fpick' + (flt[f.n] ? ' on' : '') + (flt[f.n] && flt[NOT + f.n] ? ' not' : '')}>
           {isNot(f.n, f.l)}
           <select value={flt[f.n] || ''} onChange={(e) => pick(f.n, e.target.value)} aria-label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : ''}>
-            <option value="">{f.ic ? f.ic + ' ' : ''}{f.l}: All</option>
+            <option value="">All</option>
             {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
-        </span>
+        </span></div>
       ))}
       {done ? (
-        <span className="fpick">
+        <div className="fone"><small>☑️ Status</small><span className={'fpick' + (flt.__done ? ' on' : '') + (flt.__done && flt[NOT + '__done'] ? ' not' : '')}>
         {isNot('__done', 'Status')}
         <select value={flt.__done || ''} onChange={(e) => set('__done', e.target.value)} aria-label="Filter by done" className={flt.__done ? 'set' : ''}>
-          <option value="">☑️ Status: All</option>
+          <option value="">All</option>
           <option value="open">Open</option>
           <option value="done">Done</option>
         </select>
-        </span>
+        </span></div>
       ) : null}
       {d ? (
-        <span className="fdate">
+        <div className="fone fwide"><small>{d.ic ? d.ic + ' ' : ''}{d.l}</small><span className={'fpick fdate' + (flt.__from || flt.__to ? ' on' : '') + ((flt.__from || flt.__to) && flt[NOT + '__date'] ? ' not' : '')}>
           {isNot('__date', d.l, 'in', 'not in')}
           <input type="date" value={flt.__from || ''} onChange={(e) => set('__from', e.target.value)} aria-label={`${d.l} from`} title={`${d.l} from`} />
           <span className="mu">to</span>
           <input type="date" value={flt.__to || ''} onChange={(e) => set('__to', e.target.value)} aria-label={`${d.l} to`} title={`${d.l} to`} />
-        </span>
+        </span></div>
       ) : null}
-      <button type="button" className="fclear" onClick={() => setFlt({})} disabled={!active} title="Clear search and all filters">✕ {t('Clear filters')}</button>
-      <span className="mu fcount">{active ? `Showing ${shown} of ${rows.length}` : `${rows.length} ${t('items')}`}{total ? <> · {total}</> : null}</span>
+      <div className="ffoot">
+        <span className="mu fcount">{active ? `Showing ${shown} of ${rows.length}` : `${rows.length} ${t('items')}`}{total ? <> · {total}</> : null}</span>
+        <button type="button" className="fclear" onClick={() => setFlt({})} disabled={!active} title="Clear search and all filters">✕ {t('Clear filters')}</button>
+      </div>
     </div>
   );
 }
