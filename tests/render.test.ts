@@ -520,6 +520,14 @@ describe('browser extensions', () => {
     expect(pcat.opts((k: string) => (k === 'pcat' ? [{ name: 'Health' }] : []))).toContain('Health');
   });
 });
+describe('login emails', () => {
+  it('can be copied', async () => {
+    const { C } = await import('@/lib/config');
+    expect((C.pw.f.find((x: any) => x.n === 'email') as any).copy).toBe(true);
+    const { readFileSync } = await import('node:fs');
+    expect(readFileSync('components/pages/lists.tsx', 'utf8')).toContain('<CopyBtn text={p.email}');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

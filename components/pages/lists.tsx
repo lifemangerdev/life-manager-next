@@ -4,7 +4,7 @@ import { bizIds, C, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
-import { ArchivedFold, Card, ChartModeToggle, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
+import { ArchivedFold, Card, ChartModeToggle, CopyBtn, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, setFieldValue, LinkText, linkName } from '../Crud';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
@@ -1166,7 +1166,7 @@ export function Software() {
       }, {
         // usernames only; passwords stay in Lists › Passwords
         l: 'Logins', ic: '🔑',
-        cell: (s) => logins(s).length ? logins(s).map((p: any) => <div key={p.id}>👤 {[p.user, p.email].filter(Boolean).join(' · ') || '—'}</div>) : null,
+        cell: (s) => logins(s).length ? logins(s).map((p: any) => <div key={p.id}>👤 {p.user || (p.email ? null : '—')}{p.user && p.email ? ' · ' : ''}{p.email ? <>{p.email} <CopyBtn text={p.email} label={`Copy ${p.email}`} /></> : null}</div>) : null,
       }, {
         // added from Vendors (Is it a software also?)
         l: 'From vendor', ic: '🏪',

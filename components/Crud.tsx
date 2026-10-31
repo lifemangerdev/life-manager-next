@@ -1372,6 +1372,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   const { list } = useStore();
   const v = fieldVal(f, r);
   if (f.onlyIf && !f.onlyIf(r)) return <>—</>;
+  if (f.copy && v) return <span className="linkout">{String(v)} <CopyBtn text={String(v)} label={`Copy ${f.l.toLowerCase()}`} /></span>;
   if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} reset={f.reset} />;
   // several picked (Which business: Owala's Kitchen, Wayane)
   if (f.t === 'ref' && Array.isArray(v)) return v.length ? <>{v.map((x) => refLabel(f, list, x)).filter(Boolean).join(', ') || '—'}</> : <>—</>;
