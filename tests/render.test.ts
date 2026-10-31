@@ -498,6 +498,15 @@ describe('schedule ticks', () => {
     expect(readFileSync('components/Crud.tsx', 'utf8').match(/<ThreeTick /g)).toHaveLength(2);
   });
 });
+describe('the wardrobe', () => {
+  it('has a section for each kind of wear, keeping casual as it was', async () => {
+    const { Clothing, clothCell } = await import('@/components/pages/lists');
+    const html = renderToString(h(Clothing));
+    for (const x of ['Casual wear', 'Workout wear', 'Work wear', 'Sleep wear', 'Festival wear']) expect(html).toContain(x);
+    expect(clothCell('', 'Monday:w1')).toBe('Monday:w1');
+    expect(clothCell('sleep', 'Monday:w1')).toBe('sleep/Monday:w1');
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');

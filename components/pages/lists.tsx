@@ -1405,7 +1405,7 @@ function OutfitPicker({ cell, onClose }: { cell: string; onClose: () => void }) 
   const cur = links[cell] || [];
   const items = clothItems(list);
   const toggle = (id: string) => setKey(CLOTH_LINKS, { ...links, [cell]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] });
-  const [day, col] = cell.split(':');
+  const [day, col] = (cell.split('/').pop() || '').split(':');
   return (
     <Popup title={<>👕 {day} · {CLOTH_COLS.find(([c]) => c === col)?.[1]}</>} onClose={onClose}>
       {items.length ? (
@@ -1430,13 +1430,13 @@ function OutfitPicker({ cell, onClose }: { cell: string; onClose: () => void }) 
 }
 
 /** This week as a wardrobe: each day's outfit (its column follows that date's week of the month). */
-function WeekWardrobe({ plan, links }: { plan: Record<string, Record<string, string>>; links: Record<string, string[]> }) {
+function WeekWardrobe({ plan, links, wear }: { plan: Record<string, Record<string, string>>; links: Record<string, string[]>; wear: string }) {
   const t = today();
   const days = weekDays().map((d) => {
     const x = new Date(weekStartOf(t) + 'T12:00');
     x.setDate(x.getDate() + weekDays().indexOf(d));
     const date = ld(x), name = CLOTH_DAYS[(x.getDay() + 6) % 7], wk = Math.ceil(x.getDate() / 7), col = wk <= 4 ? `w${wk}` : 'def';
-    return { date, name, col, colour: plan[name]?.[col] || plan[name]?.def || '', ids: links[`${name}:${col}`] || links[`${name}:def`] || [] };
+    return { date, name, col, colour: plan[name]?.[col] || plan[name]?.def || '', ids: links[clothCell(wear, `${name}:${col}`)] || links[clothCell(wear, `${name}:def`)] || [] };
   });
   return (
     <Card title="👕 This week's wardrobe">
@@ -1453,12 +1453,22 @@ function WeekWardrobe({ plan, links }: { plan: Record<string, Record<string, str
   );
 }
 
+// casual wear is the plan you already had; the others start blank, each with its own colours and linked clothes
+const WEAR: [string, string][] = [['workout', '🏋️ Workout wear'], ['work', '💼 Work wear'], ['sleep', '😴 Sleep wear'], ['festival', '🎉 Festival wear']];
+/** A cell's key in the linked clothes: as it was for casual wear, with its section in front for the others. */
+export const clothCell = (wear: string, id: string) => (wear ? `${wear}/${id}` : id);
+
 export function Clothing() {
+  return <Tabbed label="👕 Casual wear" main={<WearPlan wear="" />} more={WEAR.map(([w, l]) => [l, <WearPlan key={w} wear={w} />] as [string, ReactNode])} />;
+}
+
+function WearPlan({ wear }: { wear: string }) {
   const { S, setKey } = useStore();
-  const { plan, day, wk, col, pick } = todayOutfit(S.clothing);
+  const by = S.clothingBy || {};
+  const { plan, day, wk, col, pick } = todayOutfit(wear ? by[wear] || {} : S.clothing);
   const [editing, setEditing] = useState('');
   const [picking, setPicking] = useState('');
-  const save = (d: string, c: string, v: string) => { setKey('clothing', { ...plan, [d]: { ...plan[d], [c]: v.trim() } }); setEditing(''); };
+  const save = (d: string, c: string, v: string) => { const next = { ...plan, [d]: { ...plan[d], [c]: v.trim() } }; if (wear) setKey('clothingBy', { ...by, [wear]: next }); else setKey('clothing', next); setEditing(''); };
   const ord = ['', '1st', '2nd', '3rd', '4th'];
   return (
     <>
@@ -1469,7 +1479,7 @@ export function Clothing() {
           <b>{pick || '—'}</b>
         </div>
       </div>
-      <WeekWardrobe plan={plan} links={S[CLOTH_LINKS] || {}} />
+      <WeekWardrobe plan={plan} links={S[CLOTH_LINKS] || {}} wear={wear} />
       <div className="card tw">
         <table className="cloth">
           <thead><tr><th>Day</th>{CLOTH_COLS.map(([c, l]) => <th key={c} className={c === col ? 'cur' : ''}>{l}</th>)}</tr></thead>
@@ -1478,7 +1488,7 @@ export function Clothing() {
               <tr key={d} className={d === day ? 'cur' : ''}>
                 <th scope="row">{d}</th>
                 {CLOTH_COLS.map(([c]) => {
-                  const id = `${d}:${c}`, v = plan[d]?.[c] || '';
+                  const id = clothCell(wear, `${d}:${c}`), v = plan[d]?.[c] || '';
                   return (
                     <td key={c} className={d === day && c === col ? 'today' : ''} onClick={() => setEditing(id)} title="Click to change">
                       {editing === id ? (
@@ -1499,7 +1509,7 @@ export function Clothing() {
       {picking ? <OutfitPicker cell={picking} onClose={() => setPicking('')} /> : null}
       <p className="mu" style={{ fontSize: 12.5 }}>
         Click any cell to change its colour, or 🔗 to link the clothes you'll wear (your Budget list's Clothing & Accessories items, with their photos). Week columns follow the date: days 1–7 are the 1st week, 8–14 the 2nd, 15–21 the 3rd, 22–28 the 4th; days 29–31 use Default.
-        {S.clothing ? <> <button type="button" className="lk" onClick={() => setKey('clothing', undefined)}>↺ Reset to my original plan</button></> : null}
+        {!wear && S.clothing ? <> <button type="button" className="lk" onClick={() => setKey('clothing', undefined)}>↺ Reset to my original plan</button></> : null}
       </p>
     </>
   );
