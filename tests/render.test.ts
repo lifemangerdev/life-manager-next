@@ -559,6 +559,19 @@ describe('filters', () => {
     expect(passesPick(['Rent'], 'Food', true)).toBe(true);
     expect(passesPick(['Both'], 'Food', false, 'Both')).toBe(true);
   });
+  it('search, dates and open / done can be turned around too', async () => {
+    const { applyFilters } = await import('@/components/Crud');
+    const fields: any[] = [{ n: 'name', l: 'Name' }, { n: 'date', l: 'Date', t: 'date' }];
+    const rows = [{ id: 1, name: 'Apple', date: '2026-01-05', done: true }, { id: 2, name: 'Pear', date: '2026-03-05' }];
+    const ids = (flt: any, done = false) => applyFilters(fields, rows, flt, () => [], done).map((r: any) => r.id);
+    expect(ids({ __q: 'app' })).toEqual([1]);
+    expect(ids({ __q: 'app', __not___q: '1' })).toEqual([2]);
+    expect(ids({ __to: '2026-02-01' })).toEqual([1]);
+    expect(ids({ __to: '2026-02-01', __not___date: '1' })).toEqual([2]);
+    expect(ids({ __done: 'done' }, true)).toEqual([1]);
+    expect(ids({ __done: 'done', __not___done: '1' }, true)).toEqual([2]);
+    expect(ids({ __not___q: '1', __not___date: '1', __not___done: '1' }, true)).toEqual([1, 2]);
+  });
 });
 describe('Finance Overview', () => {
   it('draws', async () => {

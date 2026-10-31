@@ -1627,14 +1627,17 @@ export const passesPick = (vals: string[], picked: string, not: boolean, any?: s
 const NOT = '__not_';
 const filterCount = (flt: Record<string, string>) => Object.entries(flt).filter(([k, v]) => v && !k.startsWith(NOT)).length;
 
-function applyFilters(fields: Field[], rows: any[], flt: Record<string, string>, list: (k: string) => any[], done: boolean) {
+export function applyFilters(fields: Field[], rows: any[], flt: Record<string, string>, list: (k: string) => any[], done: boolean) {
   const q = (flt.__q || '').trim().toLowerCase();
   const d = mainDate(fields);
   return rows.filter((r) => {
     for (const f of pickFields(fields)) if (flt[f.n] && !passesPick(valuesOf(f, r), flt[f.n], !!flt[NOT + f.n], f.any)) return false;
-    if (d && flt.__from && String(r[d.n] || '') < flt.__from) return false;
-    if (d && flt.__to && String(r[d.n] || '') > flt.__to) return false;
-    if (done && flt.__done) if ((flt.__done === 'done') !== !!r.done) return false;
+    if (d && (flt.__from || flt.__to)) {
+      const at = String(r[d.n] || '');
+      const inside = (!flt.__from || at >= flt.__from) && (!flt.__to || at <= flt.__to);
+      if (inside === !!flt[NOT + '__date']) return false;
+    }
+    if (done && flt.__done) if (((flt.__done === 'done') === !!r.done) === !!flt[NOT + '__done']) return false;
     if (q) {
       const hay = fields
         .filter((f) => !SEARCH_SKIP.includes(f.t || 'text') && !f.mask)
@@ -1646,7 +1649,7 @@ function applyFilters(fields: Field[], rows: any[], flt: Record<string, string>,
         })
         .join(' ')
         .toLowerCase();
-      if (!hay.includes(q)) return false;
+      if (hay.includes(q) === !!flt[NOT + '__q']) return false;
     }
     return true;
   });
@@ -1658,7 +1661,14 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total }: { fields: 
   const set = (key: string, v: string) => setFlt({ ...flt, [key]: v });
   const d = mainDate(fields);
   const active = filterCount(flt) > 0;
-  const pick = (n: string, v: string) => setFlt({ ...flt, [n]: v, ...(v ? {} : { [NOT + n]: '' }) });
+  const pick = (n: string, v: string) => setFlt({ ...flt, [n]: v });
+  // every filter can be turned around: it's there from the start, and does nothing until the filter has a value
+  const isNot = (key: string, l: string, yes = 'is', no = 'is not') => (
+    <select value={flt[NOT + key] || ''} onChange={(e) => set(NOT + key, e.target.value)} aria-label={`${l}: ${yes} or ${no}`} title={l} className={flt[NOT + key] ? 'set fnot' : 'fnot'}>
+      <option value="">{yes}</option>
+      <option value="1">{no}</option>
+    </select>
+  );
   const picks = pickFields(fields)
     .map((f) => {
       // a checkbox always offers both choices, even while every row is ticked (or none is)
@@ -1685,15 +1695,13 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total }: { fields: 
     .filter(({ f, opts }) => opts.length > 1 || flt[f.n] || f.t === 'checkbox' || (f.filter && opts.length > 0));
   return (
     <div className="fbar" role="search">
-      <input type="search" placeholder={`🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => set('__q', e.target.value)} aria-label="Search" />
+      <span className="fpick">
+        {isNot('__q', 'Search', 'has', 'does not have')}
+        <input type="search" placeholder={`🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => set('__q', e.target.value)} aria-label="Search" />
+      </span>
       {picks.map(({ f, opts }) => (
         <span key={f.n} className="fpick">
-          {flt[f.n] ? (
-            <select value={flt[NOT + f.n] || ''} onChange={(e) => set(NOT + f.n, e.target.value)} aria-label={`${f.l}: is or is not`} title={f.l} className={flt[NOT + f.n] ? 'set fnot' : 'fnot'}>
-              <option value="">{f.l} is</option>
-              <option value="1">{f.l} is not</option>
-            </select>
-          ) : null}
+          {isNot(f.n, f.l)}
           <select value={flt[f.n] || ''} onChange={(e) => pick(f.n, e.target.value)} aria-label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : ''}>
             <option value="">{f.ic ? f.ic + ' ' : ''}{f.l}: All</option>
             {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
@@ -1701,14 +1709,18 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total }: { fields: 
         </span>
       ))}
       {done ? (
+        <span className="fpick">
+        {isNot('__done', 'Status')}
         <select value={flt.__done || ''} onChange={(e) => set('__done', e.target.value)} aria-label="Filter by done" className={flt.__done ? 'set' : ''}>
           <option value="">☑️ Status: All</option>
           <option value="open">Open</option>
           <option value="done">Done</option>
         </select>
+        </span>
       ) : null}
       {d ? (
         <span className="fdate">
+          {isNot('__date', d.l, 'in', 'not in')}
           <input type="date" value={flt.__from || ''} onChange={(e) => set('__from', e.target.value)} aria-label={`${d.l} from`} title={`${d.l} from`} />
           <span className="mu">to</span>
           <input type="date" value={flt.__to || ''} onChange={(e) => set('__to', e.target.value)} aria-label={`${d.l} to`} title={`${d.l} to`} />
