@@ -4,7 +4,8 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-const store: any = { S: {}, list: () => [], add() {}, patch() {}, setKey() {} };
+const added: any[] = [];
+const store: any = { S: {}, list: () => [], add: (k: string, r: any) => added.push([k, r]), patch() {}, setKey() {} };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('opens over a sheet you are writing in, and Esc takes you back to it with the sheet still open', async () => {
@@ -19,5 +20,20 @@ it('opens over a sheet you are writing in, and Esc takes you back to it with the
   await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
   expect(el.querySelector('.qc')).toBeNull();
   expect(sheetEsc).not.toHaveBeenCalled();
+  expect(document.activeElement).toBe(ed);
+});
+
+it('closes once saved, says where it went, and goes back to what you were writing', async () => {
+  const { QuickCapture } = await import('@/components/QuickCapture');
+  const ed = document.createElement('div'); ed.contentEditable = 'true'; ed.tabIndex = 0; document.body.append(ed); ed.focus();
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(QuickCapture, { go() {} })); });
+  await act(async () => { (el.querySelector('.qc-fab') as HTMLElement).click(); });
+  const box = el.querySelector('.qc input') as HTMLInputElement;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, 'idea: a thing'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  await act(async () => { (el.querySelector('form') as HTMLFormElement).requestSubmit(); });
+  expect(added[added.length - 1][0]).toBe('idea');
+  expect(el.querySelector('.qc')).toBeNull();
+  expect(el.querySelector('.paste-toast')?.textContent).toContain('Saved to Ideas');
   expect(document.activeElement).toBe(ed);
 });

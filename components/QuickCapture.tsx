@@ -58,6 +58,8 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
     return () => window.removeEventListener('keydown', onKey, true);
   }, []);
   useEffect(() => { if (open) { setSaved(null); box.current?.focus(); } }, [open]);
+  // saving closes the box; a note says where it went, then goes
+  useEffect(() => { if (!saved) return; const t = setTimeout(() => setSaved(null), 5000); return () => clearTimeout(t); }, [saved]);
 
   const p: Capture = parseCapture(text, today());
   const k = kind || p.kind;
@@ -102,7 +104,7 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
       else startTimerFor(p.text, cat, '', S[RUN_KEY], add, setKey);
     }
     else add('con', { id, created, name: p.text, cc: '+91', phone: p.phone, side: work ? 'Professional' : 'Personal', close: 'Not so close', langs: ['Hindi', 'English'] });
-    setSaved(k); setText(''); setKind(null); box.current?.focus();
+    setSaved(k); setText(''); setKind(null); setOpen(false);
   };
 
   const bits = k === 'exp' || k === 'inc'
@@ -118,7 +120,7 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
         <div className="modal-bg qc-bg" onClick={() => setOpen(false)}>
           <div className="modal" role="dialog" aria-modal="true" aria-label="Quick capture" onClick={(e) => e.stopPropagation()}>
             <form onSubmit={save} className="qc">
-              <input ref={box} value={text} onChange={(e) => { setText(e.target.value); setSaved(null); }} placeholder="paid airtel 499 · call Rahul tomorrow at 5pm · gym 45 min · paste a video link · idea: …" aria-label="What do you want to capture?" autoComplete="off" />
+              <input ref={box} value={text} onChange={(e) => setText(e.target.value)} placeholder="paid airtel 499 · call Rahul tomorrow at 5pm · gym 45 min · paste a video link · idea: …" aria-label="What do you want to capture?" autoComplete="off" />
               {text.trim() ? (
                 <>
                   <div className="qc-kinds" role="radiogroup" aria-label="Save as">
@@ -127,8 +129,6 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
                   <p className="qc-sum">{bits.filter(Boolean).join(' · ')}</p>
                   {problem ? <p role="alert" className="qc-err">{problem}</p> : null}
                 </>
-              ) : saved ? (
-                <p role="status" className="qc-sum">✓ Saved to {OPEN[saved][0]}. <button type="button" className="fclear" onClick={() => { go(OPEN[saved][1], OPEN[saved][2]); setOpen(false); }}>Open</button></p>
               ) : <p className="mu qc-sum">Type anything, then press Enter. Start with note:, idea:, book:, movie:, music:, documentary:, course:, video:, word: or track: to choose where it goes. track: gym starts the timer.</p>}
               <div className="modal-act">
                 <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setOpen(false)}>Close</button>
@@ -137,6 +137,8 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
             </form>
           </div>
         </div>
+      ) : saved ? (
+        <div role="status" className="paste-toast">✓ Saved to {OPEN[saved][0]}. <button type="button" className="fclear" onClick={() => { go(OPEN[saved][1], OPEN[saved][2]); setSaved(null); }}>Open</button></div>
       ) : null}
     </>
   );
