@@ -2,11 +2,11 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
-import { BIZ_CATS_KEY, C } from '@/lib/config';
+import { BIZ_CATS_KEY, C, WORD_SUBJECTS } from '@/lib/config';
 import { linkName } from './Crud';
 import { linkDetails } from './pages/lists';
 import { FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
-import { guessArea } from '@/lib/guessarea';
+import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { guessCategory } from '@/lib/guesscat';
 import { Capture, CaptureKind, parseCapture, timeEntry } from '@/lib/capture';
 import { fmtDate, fmtMins, money, today } from '@/lib/util';
@@ -59,7 +59,7 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
     } else if (k === 'inc') add('inc', { id, created, share, date: p.date, type: p.text || '', amt: p.amt, pay: p.pay, notes: p.merch ? `From ${p.merch}` : '' });
     else if (k === 'todo') add('todo', { id, created, text: p.text, status: 'Not started', ...(p.dated ? { due: p.date } : {}), ...(p.time ? { dueT: p.time } : {}), ...(work ? { cat: 'Work' } : {}) });
     else if (k === 'note') add('note', { id, created, title: p.text.length <= 60 ? p.text : '', html: p.text.length <= 60 ? '' : `<p>${esc(p.text)}</p>`, folder: '', tags: [], pin: false, share, biz: [] });
-    else if (k === 'word') add('word', { id, created, word: wordIs, status: 'Not started', area: guessArea(wordIs, prodCatNames(list(PROD_CATS_KEY)), list('word')) });
+    else if (k === 'word') add('word', { id, created, word: wordIs, status: 'Not started', area: guessArea(wordIs, prodCatNames(list(PROD_CATS_KEY)), list('word')), subj: guessSubjects(wordIs, WORD_SUBJECTS, list('word')) });
     else if (k === 'idea') add('idea', { id, created, date: p.date, title: p.text, status: 'New' });
     else if (RESOURCE(k)) {
       const { title, url } = titleAndLink(p.raw);

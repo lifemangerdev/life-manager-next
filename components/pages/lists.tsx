@@ -1,12 +1,12 @@
 'use client';
 import { Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { bizIds, C, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, C, inBiz, PLATS, WATCH, WORD_SUBJECTS, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, CopyBtn, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AttImg, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, PAGE_ROWS, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
-import { guessArea } from '@/lib/guessarea';
+import { addInList, AttImg, chipValues, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, PAGE_ROWS, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
@@ -529,15 +529,25 @@ export function Words() {
     })().catch(() => {});
     return () => { stop = true; };
   }, [noPos.length]); // eslint-disable-line react-hooks/exhaustive-deps
-  // 🧩 typing a word suggests its life area, until you pick or clear one yourself
-  const suggestArea = (form: HTMLFormElement, name: string) => {
+  // 🧩🎓 typing a word suggests its life area and subjects; whichever you pick or clear yourself is left alone
+  const suggestFromWord = (form: HTMLFormElement, name: string) => {
     if (name !== 'word') return;
     const el = form.elements.namedItem('area') as HTMLInputElement | HTMLSelectElement | null, word = form.elements.namedItem('word') as HTMLInputElement | null;
-    if (!el || !word || el.value !== (el.dataset.auto || '')) return;
-    const g = guessArea(word.value, prodCatNames(list(PROD_CATS_KEY)), list('word'));
-    if (g === el.value) return;
-    el.dataset.auto = g;
-    if (el instanceof HTMLSelectElement) el.value = g; else setFieldValue(el, g);
+    if (!word) return;
+    if (el && el.value === (el.dataset.auto || '')) {
+      const g = guessArea(word.value, prodCatNames(list(PROD_CATS_KEY)), list('word'));
+      if (g !== el.value) {
+        el.dataset.auto = g;
+        if (el instanceof HTMLSelectElement) el.value = g; else setFieldValue(el, g);
+      }
+    }
+    const now = JSON.stringify(chipValues(form, 'subj'));
+    if (now !== (form.dataset.autoSubj || '[]')) return;
+    const known = [...new Set([...WORD_SUBJECTS, ...list('word').flatMap((w: any) => [].concat(w.subj || []) as string[])])];
+    const subjects = guessSubjects(word.value, known, list('word'));
+    if (JSON.stringify(subjects) === now) return;
+    form.dataset.autoSubj = JSON.stringify(subjects);
+    setChipValues(form, 'subj', subjects);
   };
   // after saving: an empty Sanskrit / Hindi is filled in (and redone when the word changes, unless you typed it yourself)
   const fillTr = async (r: any, before?: any) => {
@@ -594,7 +604,7 @@ export function Words() {
           photoInTitle
           archivable
           bulkMore={(ticked) => <WordBulk rows={ticked} />}
-          onChange={suggestArea}
+          onChange={suggestFromWord}
           copyOf={(r) => String(r.word || '')}
           charts={(rows) => <WordPies rows={rows} />}
           // 🌳 Hierarchy: each word with the narrower ones under it (Capitalism under Economics); the other views stay a flat list

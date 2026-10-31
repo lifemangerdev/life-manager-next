@@ -106,7 +106,7 @@ export const onSide = (r: any, side: Side) => {
 /** What a new row starts as in a tab. */
 export const sideDefaults = (side: Side): Record<string, string> => (side === 'work' ? { share: 'Work' } : side === 'life' ? { share: 'Personal' } : {});
 // suggested for a word's subjects (any other can be typed in, and is suggested from then on)
-const WORD_SUBJECTS = ['Psychology', 'Marketing', 'Economics', 'Science', 'Business', 'Finance', 'Philosophy', 'History', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Medicine', 'Technology', 'Law', 'Politics', 'Sociology', 'Spirituality', 'Geography', 'Art', 'Music', 'Language', 'Nutrition', 'Fitness'];
+export const WORD_SUBJECTS = ['Psychology', 'Marketing', 'Economics', 'Science', 'Business', 'Finance', 'Philosophy', 'History', 'Mathematics', 'Physics', 'Chemistry', 'Biology', 'Medicine', 'Technology', 'Law', 'Politics', 'Sociology', 'Spirituality', 'Geography', 'Art', 'Music', 'Language', 'Nutrition', 'Fitness'];
 const FIN_CAT_SEL: Partial<Field> = { opts: (l) => catOptions(l(FIN_CATS_KEY)), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v), split: 'Sub-category' };
 /** Finance categories for business (Settings › Business): work expenses and budgets, stored like the personal finance ones. */
 export const BIZ_CATS_KEY = 'bcat';

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { guessArea } from '@/lib/guessarea';
+import { guessArea, guessSubjects } from '@/lib/guessarea';
 
 const areas = ['Work', 'Physical Fitness', 'Diet', 'Spirituality', 'Sleep', 'Study', 'Personal', 'Family', 'Chores', 'Hobby', 'Other'];
 describe('life area from a word', () => {
@@ -18,4 +18,19 @@ describe('life area from a word', () => {
     expect(guessArea('frugal', areas)).toBe('');
     expect(guessArea('Protein', ['Work'])).toBe('');
   });
+});
+
+describe('subjects from a word', () => {
+  const known = ['Psychology', 'Marketing', 'Economics', 'Science'];
+  it('uses a subject named in it, and common words', () => {
+    expect(guessSubjects('Positive psychology', known)).toEqual(['Psychology']);
+    expect(guessSubjects('Cognitive bias', known)).toEqual(['Psychology']);
+    expect(guessSubjects('Remarketing', known)).toEqual(['Marketing']);
+    expect(guessSubjects('Ramp (company)', known)).toEqual(['Business']);
+  });
+  it('prefers how you filed similar words, up to three', () => {
+    expect(guessSubjects('Cognitive load', known, [{ word: 'Cognitive science', subj: ['Astronomy'] }])[0]).toBe('Astronomy');
+    expect(guessSubjects('Psychology of marketing economics science', known)).toHaveLength(3);
+  });
+  it('suggests nothing when unsure', () => { expect(guessSubjects('frugal', known)).toEqual([]); });
 });
