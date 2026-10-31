@@ -204,7 +204,7 @@ const fieldMark = (f: Field) => (f.opt || f.n === 'notes' || f.n === 'det')
   ? <span className="field-mark optional">(optional)</span>
   : <span className="field-mark required" title="Required">*</span>;
 
-type Sug = { v: string; hint?: string; img?: any };
+type Sug = { v: string; hint?: string; img?: any; rank?: number };
 
 /** Suggestions for a 'combo' / 'chips' field from its `from` sources, with an optional hint and logo per value. */
 function useSuggestions(f: Field, k: string): Sug[] {
@@ -213,11 +213,11 @@ function useSuggestions(f: Field, k: string): Sug[] {
   // a combo with fixed options (e.g. countries) suggests those, plus anything already typed in this list
   (f.o || []).forEach((v: string) => out.set(v.toLowerCase(), { v, hint: f.oHint }));
   (f.opts ? f.opts(list) : []).forEach((v: string) => out.set(v.toLowerCase(), { v, hint: f.oHint }));
-  (f.from || [[k, f.n]]).forEach(([c, n, label]) =>
+  (f.from || [[k, f.n]]).forEach(([c, n, label], i) =>
     list(c).forEach((r: any) =>
       [].concat(r[n] || []).forEach((v: string) => {
         const key = String(v).trim().toLowerCase();
-        if (key && !out.has(key)) out.set(key, { v, hint: f.sl ? f.sl(r) : label });
+        if (key && !out.has(key)) out.set(key, { v, hint: f.sl ? f.sl(r) : label, rank: i });
       })
     )
   );
@@ -228,7 +228,9 @@ function useSuggestions(f: Field, k: string): Sug[] {
       if (s && r[pf]) s.img = r[pf];
     });
   }
-  return [...out.values()].sort((a, b) => a.v.localeCompare(b.v));
+  // sources with their own label (🏪 Vendor, 👤 Contact) stay in the order asked for, so a long contact list can't push vendors off the menu
+  const ranked = (f.from || []).some((x) => x[2]);
+  return [...out.values()].sort((a, b) => (ranked ? (a.rank ?? -1) - (b.rank ?? -1) : 0) || a.v.localeCompare(b.v));
 }
 
 /** Dropdown under a text input: opens on focus, filters as you type, arrow keys + Enter or click to pick. */
@@ -903,7 +905,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   if (t === 'select') return <SelectBox f={f} cur={defaults?.[f.n]} />;
   const def = defaults?.[f.n] ?? (t === 'date' && !f.blank && f.n !== 'dob' ? today() : f.now ? new Date().toTimeString().slice(0, 5) : '');
   // editing a row saved as "not sure" opens with the box ticked
-  if (f.unsure) return <UnsureInput f={f} t={t} def={String(def)} startUnsure={!!defaults && f.n in defaults && defaults[f.n] === ''} />;
+  if (f.unsure) return <UnsureInput f={f} t={t} def={String(def)} startUnsure={defaults && f.n in defaults ? defaults[f.n] === '' : !!f.unsureFirst} />;
   if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" />;
   if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} />;
   if (f.n === 'notes' || f.para) return <NotesInput name={f.n} def={String(def)} ph={f.ph} />;

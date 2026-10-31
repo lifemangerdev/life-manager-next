@@ -3,6 +3,7 @@ import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState
 import { bizIds, C, delegName, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { mealsOn } from '@/lib/meals';
+import { pct, Rate, schCompletion } from '@/lib/schstats';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
 import { COVERS_KEY, coverToAlbum } from '../PageCover';
@@ -1299,6 +1300,31 @@ function ScheduleByCategory({ k, title }: { k: string; title: string }) {
   );
 }
 
+/** ✅ How much of a schedule is done, main and sub-activities, overall and by category. */
+function ScheduleCompletion({ k }: { k: 'sch' | 'schi' }) {
+  const list = useScopedList();
+  const t = today();
+  const tracked = new Set<string>(list('tt').filter((x: any) => x.date === t && String(x.todoId || '').startsWith(`${k}:`)).map((x: any) => String(x.todoId).slice(k.length + 1)));
+  const c = schCompletion(list(k), tracked, (r) => prodLabel(list(PROD_CATS_KEY), r.cat || 'Other'));
+  if (!c.main.total) return null;
+  const cell = (r: Rate) => (r.total ? `${pct(r)}% (${r.done} of ${r.total})` : '—');
+  return (
+    <>
+      <Stats>
+        <Stat l="✅ Main activities done" v={`${pct(c.main)}%`} s={`${c.main.done} of ${c.main.total}`} />
+        <Stat l="☑️ Sub-activities done" v={c.sub.total ? `${pct(c.sub)}%` : '—'} s={c.sub.total ? `${c.sub.done} of ${c.sub.total}` : 'none added yet'} />
+      </Stats>
+      <Card title="🧩 Completion by category">
+        <div className="tw"><table>
+          <thead><tr><th>Category</th><th>Main activities</th><th>Sub-activities</th></tr></thead>
+          <tbody>{c.cats.map((x) => <tr key={x.cat}><td>{x.cat}</td><td>{cell(x.main)}</td><td>{cell(x.sub)}</td></tr>)}</tbody>
+        </table></div>
+        <p className="mu" style={{ margin: '8px 0 0', fontSize: 12 }}>A main activity counts as done when all its sub-activities are ticked or, with none, when its timer ran today. Ticks stay until you reset them.</p>
+      </Card>
+    </>
+  );
+}
+
 /** Weekly hours per category in the ideal schedule vs the current one, and the gap. */
 function ScheduleCompare() {
   const list = useScopedList();
@@ -1462,7 +1488,7 @@ export function ScheduleWeek() {
   return (
     <Tabbed
       label="Current schedule"
-      analytics={<ScheduleCompare />}
+      analytics={<><ScheduleCompletion k="sch" /><ScheduleByCategory k="sch" title="🧩 24-hour day — hours by category" /><ScheduleCompare /></>}
       main={
         <>
           {S.prof?.useIdeal ? <p className="card" role="status" style={{ padding: '10px 14px', borderLeft: '4px solid var(--rd)', margin: '0 0 10px' }}>⏸️ <b>Current schedule is off</b> — the Ideal schedule is on, so reminders and Now / Next follow it. Turn it off on the Ideal Schedule page to use this one again.</p> : null}
@@ -1653,7 +1679,7 @@ export function ScheduleIdeal() {
       before={bizs.length ? [['🗂️ All', <Fragment key="all">{body('*')}</Fragment>]] : undefined}
       main={body(bizs.length ? '' : '*')}
       more={bizs.map((b: any) => [`🏢 ${b.name}`, <Fragment key={b.id}>{body(String(b.id))}</Fragment>] as [string, ReactNode])}
-      analytics={<><ScheduleByCategory k="schi" title="🧩 24-hour day — hours by category" /><ScheduleCompare /></>}
+      analytics={<><ScheduleCompletion k="schi" /><ScheduleByCategory k="schi" title="🧩 24-hour day — hours by category" /><ScheduleCompare /></>}
     />
   );
 }

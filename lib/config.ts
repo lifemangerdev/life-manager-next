@@ -34,6 +34,7 @@ export type Field = {
   ranges?: [string, number, number][]; // a number filtered by range: [label, from (inclusive), to (exclusive)]
   refExtra?: [string, string][] | ((list: (k: string) => any[]) => [string, string][]); // extra [value, label] choices in a 'ref' dropdown besides the referenced rows, e.g. Cash, or businesses
   cc?: string; // country-code field stored alongside a phone field
+  unsureFirst?: boolean; // a new row starts with that tick box on
   unsure?: string; // label of a tick box next to a date / time box that saves no value instead (e.g. "Not sure")
   hideWhen?: [string, string[]]; // hidden (and cleared) in the form while another field has one of these values
   profileWhen?: (prof: any) => boolean; // field is shown only when the user's profile matches
@@ -236,6 +237,8 @@ export const LEARNING_RESOURCES: [string, string, string, string][] = [
 ];
 // an emoji for each relation (Family › Parents uses Parents')
 const REL_IC: Record<string, string> = { Family: '👨‍👩‍👧', Parents: '👪', Brother: '👦', Sister: '👧', Mama: '🧔', Mami: '👩', Grandparent: '👴', Friend: '🧑‍🤝‍🧑', 'Co-worker': '💼', Girlfriend: '💖', Boyfriend: '💙', Acquaintance: '👋' };
+// a business or job of yours can also be a vendor or a software you use personally
+const OWN_WORK: [string, string, string][] = [['biz', 'name', '🏢 Business'], ['wk', 'company', '💼 Job']];
 const NOT_MET_PICK: Partial<Field> = { opt: true, from: [['nm', 'name']], sl: (r) => [].concat(r.roles || []).join(', '), logoFrom: ['nm', 'name', 'photo'] };
 // Doc checklist: is a photocopy / the original ready to hand over?
 const READY_F = [
@@ -405,7 +408,7 @@ export const C: Record<string, Collection> = {
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Group', 'Work'], filter: true }),
       { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']] },
       f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name']], sl: (r) => r.cat, ph: 'Search budgets or type a name' }),
-      f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure' }),
+      f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
@@ -416,7 +419,7 @@ export const C: Record<string, Collection> = {
       f('nw', 'Need or want?', '⚖️', 'select', { o: ['Need', 'Want'], none: '—' }),
       f('bud', 'Budget', '🎯', 'ref', { ref: 'bud', rl: (r) => r.name || r.cat, none: 'No budget', hide: true }),
       // who it was paid to: a vendor / shop or a contact, in one box (a contact's name links the expense to them, for their ledger)
-      f('merch', 'To', '🏪', 'combo', { opt: true, ph: 'Search vendors or contacts, or type a new name', from: [['ven', 'name', '🏪 Vendor'], ['con', 'name', '👤 Contact'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
+      f('merch', 'To', '🏪', 'combo', { opt: true, ph: 'Search vendors or contacts, or type a new name', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['con', 'name', '👤 Contact'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
       // set from "To" when it names a contact (kept for their ledger; not asked separately)
       f('con', 'Paid to / for', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one', hide: true }),
@@ -504,7 +507,7 @@ export const C: Record<string, Collection> = {
       f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true }),
       f('lim', 'Total amount', '💵', 'number', { m: true, opt: true, mul: ['qty', 'cur', 'ideal'] }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'], tick: true }),
-      f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name'], ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
+      f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office', filter: true }),
       f('docs', 'Documents', '📄', 'links', { opt: true, noCol: true, ph: 'Search your docs (Aadhaar, PAN, passport…)', links: DOC_LINKS }),
       f('notes', 'Description', '🗒️'),
@@ -763,7 +766,7 @@ export const C: Record<string, Collection> = {
       // personal, a business's (its own tab), or both
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
       { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
-      f('name', 'Software name', '💻'), f('photo', 'Logo', '🖼️', 'file', { img: true, opt: true }), f('vendor', 'Vendor (brand)', '🏪', 'combo', { opt: true, ph: 'Search vendors or type a brand, e.g. Adobe', from: [['ven', 'name'], ['sw', 'vendor']], logoFrom: ['ven', 'name', 'logo'] }),
+      f('name', 'Software name', '💻', 'combo', { from: OWN_WORK, ph: 'Type a name, or pick a business or job of yours' }), f('photo', 'Logo', '🖼️', 'file', { img: true, opt: true }), f('vendor', 'Vendor (brand)', '🏪', 'combo', { opt: true, ph: 'Search vendors or type a brand, e.g. Adobe', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['sw', 'vendor']], logoFrom: ['ven', 'name', 'logo'] }),
       // a software that's also a vendor (e.g. Canva): it shows in Lists › Vendors too; the other way round from a vendor's Is it a software also?
       f('isVen', 'Is it a vendor also?', '🏪', 'checkbox'),
       f('plat', 'Platform type', '📱', 'multi', { o: PLATS, opt: true }),
@@ -805,7 +808,7 @@ export const C: Record<string, Collection> = {
       // asked first: personal, a business's (Which business: its own tab), or both
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
       { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
-      f('name', 'Vendor / Brand', '🏪'), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), // a work vendor picks from the business categories and the Work categories (Settings › Business); one for Both, from those and the personal ones too
+      f('name', 'Vendor / Brand', '🏪', 'combo', { from: OWN_WORK, ph: 'Type a name, or pick a business or job of yours' }), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), // a work vendor picks from the business categories and the Work categories (Settings › Business); one for Both, from those and the personal ones too
       f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l, dep) => catOptions(uniqByName([...(dep === 'Both' ? l(FIN_CATS_KEY) : []), ...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) || catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) } }),
       f('web', 'Website', '🔗', 'url', { opt: true }), f('phone', 'Contact', '📞', 'text', { opt: true }),
       f('addr', 'Address', '📍', 'text', { opt: true, ph: 'Search an address or place', maps: true }),

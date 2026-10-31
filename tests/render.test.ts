@@ -254,6 +254,15 @@ describe('adding a budget', () => {
     expect(C.bud.f.find((x: any) => x.n === 'plc')).toMatchObject({ ref: 'plc', l: 'Related to place' });
   });
 });
+describe('expense form', () => {
+  it('starts time on Not sure, and offers vendors first in To', async () => {
+    const { C } = await import('@/lib/config');
+    const by = (n: string): any => C.exp.f.find((x: any) => x.n === n);
+    expect(by('time').unsureFirst).toBe(true);
+    expect(by('merch').from[0][0]).toBe('ven');
+    expect(by('merch').from.map((x: any) => x[0])).toEqual(expect.arrayContaining(['biz', 'wk', 'con']));
+  });
+});
 describe('filters', () => {
   it('can be is or is not', async () => {
     const { passesPick } = await import('@/components/Crud');
