@@ -273,6 +273,12 @@ describe('Finance Overview periods', () => {
     expect(html).toContain('Income (this month)');
   });
 });
+describe('Finance Overview', () => {
+  it('has no savings rate', async () => {
+    const { FinOverview } = await import('@/components/pages/finance');
+    expect(renderToString(h(FinOverview))).not.toContain('Savings rate');
+  });
+});
 describe('money forms', () => {
   it('money in asks the bank account, unless it is cash; expenses offer Yesterday', async () => {
     const { C } = await import('@/lib/config');

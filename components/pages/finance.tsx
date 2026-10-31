@@ -175,8 +175,7 @@ export function FinOverview() {
   const cash = sumOf(list('inc'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('exp'), 'amt', (r) => r.pay === 'Cash');
   const cashSaved = sumOf(list('sav'), 'saved', (r) => r.bank === 'cash');
   const by: Record<string, number> = {};
-  list('exp').filter(inPer).forEach((r) => (by[r.cat || 'Not set'] = (by[r.cat || 'Not set'] || 0) + (+r.amt || 0)));
-  const mx = Math.max(1, ...Object.values(by));
+  list('exp').filter(inPer).forEach((r) => { const c = topCat(r.cat) || 'Not set'; by[c] = (by[c] || 0) + (+r.amt || 0); });
   return (
     <>
       <div className="sub" role="group" aria-label="Period">
@@ -194,24 +193,16 @@ export function FinOverview() {
         <Stat l="💹 Investments" v={money(assets)} />
         <Stat l={(assets < cost ? '📉' : '📈') + ' Return'} v={cost ? (((assets - cost) / cost) * 100).toFixed(1) + '%' : '–'} />
         <Stat l="💳 Owed to others" v={money(owed)} c={owed ? 'var(--rd)' : undefined} />
-        <Stat l="🎯 Savings rate" v={inc ? Math.round(((inc - exp) / inc) * 100) + '%' : '–'} />
       </Stats>
       <Stats>
         <Stat l="🤝 Lent to others" v={money(lent)} />
         <Stat l="⚖️ Net debt" v={money(owed - lent)} c={owed > lent ? 'var(--rd)' : undefined} s="owed minus lent" />
       </Stats>
-      <Card title={`📊 Spending by category — ${perLabel}`}>
-        {Object.keys(by).length ? (
-          Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => (
-            <div key={k}>
-              <div className="row"><span>{catLabel(all(FIN_CATS_KEY), k)}</span><span>{money(v)}</span></div>
-              <Bar pct={(v / mx) * 100} />
-            </div>
-          ))
-        ) : (
-          <Empty>🧾 Add expenses to see your breakdown.</Empty>
-        )}
-      </Card>
+      {Object.keys(by).length ? (
+        <div className="pie-grid"><Pie mode="pie" title={`📊 Spending by category — ${perLabel}`} data={by} fmt={money} /></div>
+      ) : (
+        <Card title={`📊 Spending by category — ${perLabel}`}><Empty>🧾 Add expenses to see your breakdown.</Empty></Card>
+      )}
     </>
   );
 }
