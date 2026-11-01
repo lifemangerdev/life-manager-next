@@ -25,12 +25,29 @@ function bare(k: string, r: any) {
   return out;
 }
 
-export function workSnapshot(S: any) {
+/** Which of your work to share: `only` the jobs, businesses and clients picked ("wk:1", "biz:2", "frl:3"), and `general`: work tied to none of them. Without `only`, all of it. */
+export type WorkPick = { only?: string[]; general?: boolean };
+/** The job, business or client a row is for, in that form (rows say so in `biz`: "<id>" or "wk:<id>", and in `work`: "<id>", "biz:<id>" or "frl:<id>"). */
+export function workKeysOf(r: any): string[] {
+  const biz = ([] as any[]).concat(r.biz ?? []).map(String).filter(Boolean).map((x) => (x.includes(':') ? x : `biz:${x}`));
+  const work = r.work ? [String(r.work).includes(':') ? String(r.work) : `wk:${r.work}`] : [];
+  return [...biz, ...work];
+}
+const OWN_KEY: Record<string, string> = { biz: 'biz', wk: 'wk', frl: 'frl' };
+
+export function workSnapshot(S: any, pick: WorkPick = {}) {
+  const only = pick.only ? new Set(pick.only) : null;
+  const picked = (k: string, r: any) => {
+    if (!only) return true;
+    if (OWN_KEY[k]) return only.has(`${k}:${r.id}`);
+    const keys = workKeysOf(r);
+    return keys.length ? keys.some((x) => only.has(x)) : !!pick.general;
+  };
   const out: any = { me: { name: 'Guest' }, prof: Object.fromEntries(PROF_KEYS.filter((k) => S.prof?.[k] !== undefined).map((k) => [k, S.prof[k]])) };
   for (const k of Object.keys(C)) {
     if (NEVER.includes(k) || !Array.isArray(S[k])) continue;
-    if (WHOLE.includes(k)) out[k] = S[k].map((r: any) => bare(k, r));
-    else if (hasScope(C[k])) out[k] = S[k].filter((r: any) => rowScope(C[k], r) !== 'life').map((r: any) => bare(k, r));
+    if (WHOLE.includes(k)) out[k] = S[k].filter((r: any) => picked(k, r)).map((r: any) => bare(k, r));
+    else if (hasScope(C[k])) out[k] = S[k].filter((r: any) => rowScope(C[k], r) !== 'life' && picked(k, r)).map((r: any) => bare(k, r));
   }
   NAMES.forEach((k) => { if (Array.isArray(S[k])) out[k] = S[k]; });
   return out;

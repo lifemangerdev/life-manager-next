@@ -3,16 +3,17 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { MAX_SHARE_CHARS, newShareCode, newShareId, sealShare } from '@/lib/share';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
-import { cleanWorkCode, MIN_WORK_CODE, workSnapshot } from '@/lib/workshare';
+import { jobLabel } from '@/lib/config';
+import { cleanWorkCode, MIN_WORK_CODE, WorkPick, workSnapshot } from '@/lib/workshare';
 import { Card, CopyBtn } from './ui';
 
 const SENT_KEY = 'lifemgr-workshare-sent';
 const STALE = 7 * 864e5;
 
 /** Encrypts the Work side and stores it behind the link; the link lasts 30 days from the last time it was updated. */
-async function pushWorkShare(S: any, share: { id: string; code: string }): Promise<string> {
+async function pushWorkShare(S: any, share: { id: string; code: string } & WorkPick): Promise<string> {
   const at = new Date().toISOString();
-  const sealed = await sealShare({ at, S: workSnapshot(S) }, share.code);
+  const sealed = await sealShare({ at, S: workSnapshot(S, share) }, share.code);
   if (sealed.length > MAX_SHARE_CHARS) return 'Your Work side is too big to share.';
   const { error } = await supabase.from('shared_views').upsert({ id: share.id, label: '💼 Work access', data: sealed, expires_at: new Date(Date.now() + 30 * 864e5).toISOString() });
   if (!error) return '';
@@ -23,7 +24,7 @@ async function pushWorkShare(S: any, share: { id: string; code: string }): Promi
 export function WorkShareSync() {
   const { S } = useStore();
   const share = S.prof?.workShare;
-  const text = share ? JSON.stringify(workSnapshot(S)) : '';
+  const text = share ? JSON.stringify(workSnapshot(S, share)) : '';
   const latest = useRef(S);
   latest.current = S;
   useEffect(() => {
@@ -49,12 +50,25 @@ export function WorkShareSettings() {
   const [code, setCode] = useState('');
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const { list } = useStore();
+  // what can be shared: your jobs, businesses and clients; a link made before this could be chosen shares all of it
+  const choices: [string, string][] = [
+    ...list('wk').map((j: any): [string, string] => [`wk:${j.id}`, jobLabel(j)]),
+    ...list('biz').map((b: any): [string, string] => [`biz:${b.id}`, `🏢 ${b.name}`]),
+    ...list('frl').map((x: any): [string, string] => [`frl:${x.id}`, `🤝 ${x.client}${x.prof ? ` · ${x.prof}` : ''}`]),
+  ];
+  const [draft, setDraft] = useState<Required<WorkPick>>({ only: [], general: false });
+  const pick: Required<WorkPick> = share ? { only: share.only ?? choices.map(([v]) => v), general: share.only ? !!share.general : true } : draft;
+  const setPick = (next: Required<WorkPick>) => {
+    if (share) { setKey('prof', { ...p, workShare: { ...share, ...next } }); setNote('Saved ✓ Their view changes in a moment.'); } else setDraft(next);
+  };
   const save = async (e: FormEvent) => {
     e.preventDefault();
     const c = code.trim();
     if (cleanWorkCode(c).length < MIN_WORK_CODE) return setNote(`Use at least ${MIN_WORK_CODE} letters or numbers.`);
+    if (!pick.only.length && !pick.general) return setNote('Tick what to share first.');
     setBusy(true); setNote('');
-    const next = { id: share?.id || newShareId(), code: c };
+    const next = { id: share?.id || newShareId(), code: c, ...pick };
     const bad = await pushWorkShare(S, next).catch(() => 'Couldn’t update the link. Check your internet connection.');
     setBusy(false);
     if (bad) return setNote(bad);
@@ -74,7 +88,7 @@ export function WorkShareSettings() {
   const link = share ? `${location.origin}/work-access#${share.id}` : '';
   return (
     <Card title="💼 Work access">
-      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Let someone see your Work side with a link and a secret code, without logging in. They can look but not change anything, and they see your work tasks, habits, goals, schedule, time, contacts, jobs and businesses, including <b>work money</b>. Personal rows, passwords, documents and photos are never sent. Their view updates a little after you make changes while the app is open here.</p>
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Let someone see your Work side with a link and a secret code, without logging in. They can look but not change anything, and they see the work tasks, habits, goals, schedule, time, contacts and <b>money</b> of what you tick below. Personal rows, passwords, documents and photos are never sent. Their view updates a little after you make changes while the app is open here.</p>
       {share ? (
         <>
           <p className="share-val"><span>{link}</span> <CopyBtn text={link} label="Copy link" /></p>
@@ -82,6 +96,19 @@ export function WorkShareSettings() {
           <p className="mu" style={{ fontSize: 12 }}>Send these separately. The link stops working if the app isn’t opened for 30 days.</p>
         </>
       ) : null}
+      <fieldset style={{ border: 0, padding: 0, margin: '0 0 10px' }}>
+        <legend style={{ padding: 0, fontWeight: 600 }}>Which work to share?</legend>
+        {choices.map(([v, l]) => (
+          <label key={v} className="fcheck" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0' }}>
+            <input type="checkbox" style={{ width: 'auto' }} checked={pick.only.includes(v)} onChange={(e) => setPick({ ...pick, only: e.target.checked ? [...pick.only, v] : pick.only.filter((x) => x !== v) })} />
+            <span>{l}</span>
+          </label>
+        ))}
+        <label className="fcheck" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0' }}>
+          <input type="checkbox" style={{ width: 'auto' }} checked={pick.general} onChange={(e) => setPick({ ...pick, general: e.target.checked })} />
+          <span>🗂️ Work not tied to any of these</span>
+        </label>
+      </fieldset>
       <form onSubmit={save} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <input aria-label="Secret code" placeholder={share ? 'New secret code' : 'Choose a secret code'} autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} style={{ flex: '1 1 200px' }} />
         <button type="button" className="fclear" onClick={() => setCode(newShareCode())}>🎲 Suggest one</button>

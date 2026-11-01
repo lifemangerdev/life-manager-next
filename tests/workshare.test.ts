@@ -31,6 +31,30 @@ it('only work rows and labels are ever sent', () => {
   for (const x of ['Call lead', 'Sales calls', 'Ads', 'Client', 'Acme', 'Sales']) expect(text).toContain(x);
 });
 
+it('shares only the jobs and businesses picked', async () => {
+  const { workKeysOf } = await import('@/lib/workshare');
+  expect(workKeysOf({ biz: ['7', 'wk:8'], work: 'frl:3' })).toEqual(['biz:7', 'wk:8', 'frl:3']);
+  expect(workKeysOf({ work: 8 })).toEqual(['wk:8']);
+  const data = {
+    prof: {}, biz: [{ id: 7, name: 'Acme' }, { id: 9, name: 'OTHERBIZ' }], wk: [{ id: 8, company: 'Globex' }, { id: 6, company: 'OTHERJOB' }], frl: [{ id: 3, client: 'OTHERCLIENT' }],
+    todo: [
+      { id: 1, text: 'For Acme', cat: 'Work', biz: ['7'] }, { id: 2, text: 'For Globex', cat: 'Work', work: '8' }, { id: 3, text: 'OTHERTASK', cat: 'Work', work: 'biz:9' },
+      { id: 4, text: 'OTHERJOBTASK', cat: 'Work', work: '6' }, { id: 5, text: 'GENERALTASK', cat: 'Work' }, { id: 6, text: 'Both of them', cat: 'Work', biz: ['7', '9'] },
+    ],
+  };
+  const only = ['biz:7', 'wk:8'];
+  const text = JSON.stringify(workSnapshot(data, { only }));
+  expect(text.match(/OTHER\w*|GENERAL\w*/g)).toBeNull();
+  for (const x of ['For Acme', 'For Globex', 'Both of them', 'Acme', 'Globex']) expect(text).toContain(x);
+  expect(JSON.stringify(workSnapshot(data, { only, general: true }))).toContain('GENERALTASK');
+  // nothing ticked shares nothing
+  const none = JSON.stringify(workSnapshot(data, { only: [] }));
+  expect(none).not.toContain('For Acme');
+  expect(none).not.toContain('Acme');
+  // a link from before this could be chosen shares all of it
+  expect(JSON.stringify(workSnapshot(data))).toContain('OTHERTASK');
+});
+
 it('the link and code open a read-only Work side, and a wrong code does not', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   (window as any).scrollTo = () => {};
