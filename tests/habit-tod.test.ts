@@ -10,9 +10,10 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => stor
 
 it('a habit without a start time can be given a time of day; a start time decides it otherwise', async () => {
   const tod = C.hab.f.find((f) => f.n === 'tod')!;
-  expect(tod.derive!({ todSet: '🌇 Evening' })).toBe('🌇 Evening');
+  expect(tod.derive!({ todSet: ['🌅 Morning', '🌇 Evening'] })).toEqual(['🌅 Morning', '🌇 Evening']);
+  expect(tod.derive!({ todSet: '🌇 Evening' })).toEqual(['🌇 Evening']); // saved before it allowed several
   expect(tod.derive!({ from: '08:00', todSet: '🌇 Evening' })).toBe('🌅 Morning');
-  expect(tod.derive!({})).toBe('');
+  expect(tod.derive!({})).toEqual([]);
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Crud } = await import('@/components/Crud');
   const el = document.createElement('div'); document.body.append(el);
@@ -22,6 +23,7 @@ it('a habit without a start time can be given a time of day; a start time decide
   expect(box.hidden).toBe(false);
   expect(box.closest('.fm')).toBeNull();
   expect(box.textContent).toContain('Afternoon');
+  expect(box.querySelectorAll('input[type="checkbox"][name="todSet"]').length).toBe(5);
   const from = el.querySelector('[name="from"]') as HTMLInputElement;
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   await act(async () => { set.call(from, '08:00'); from.dispatchEvent(new Event('input', { bubbles: true })); from.dispatchEvent(new Event('change', { bubbles: true })); });
