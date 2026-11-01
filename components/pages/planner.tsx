@@ -782,7 +782,7 @@ export function Habits() {
         : h.cat ? <span className="tag" style={{ marginLeft: 6 }}>{prodLabel(list(PROD_CATS_KEY), h.cat)}</span> : null}
       {h.deleg ? <span className="tag" style={{ marginLeft: 6 }} title="Delegated to">🤝 {delegName(list, h.deleg) || '—'}</span> : null}
       {list('bud').filter((b: any) => String(b.hab) === String(h.id)).map((b: any) => <span key={b.id} className="tag" style={{ marginLeft: 6 }} title={`Budget: ${b.name}`}>💰 {+b.ideal ? `${money(b.ideal)} each time` : b.name}</span>)}
-      <span className="mu" style={{ fontSize: 11, marginLeft: 6 }}>{h.rec || 'Daily'}{h.from ? ` · ${timeOfDay(h.from)} · ${fmtTime(h.from)}${h.to ? ' ~ ' + fmtTime(h.to) : ''}` : ''}{h.isSch ? ' · 🗓️ in schedule' : ''}</span>
+      <span className="mu" style={{ fontSize: 11, marginLeft: 6 }}>{h.rec || 'Daily'}{h.from ? ` · ${timeOfDay(h.from)} · ${fmtTime(h.from)}${h.to ? ' ~ ' + fmtTime(h.to) : ''}` : h.todSet ? ` · ${h.todSet}` : ''}{h.isSch ? ' · 🗓️ in schedule' : ''}</span>
     </>
   );
   const openDay = (d: string) => { setSel(d); setView('day'); };
