@@ -82,7 +82,7 @@ function PersonalTodo() {
   const cats = list(PROD_CATS_KEY);
   // a task can still carry an area since removed from Life Areas
   const names = [...new Set([...prodCatNames(cats), ...open.map((t: any) => t.cat).filter(Boolean)])].filter((n: string) => n !== 'Work');
-  const tabs: [string, string][] = [['', `🗂️ All (${open.length})`], ...names.map((n: string): [string, string] => [n, `${prodLabel(cats, n)} (${count(n)})`])];
+  const tabs: [string, string][] = [['', `🗂️ All (${open.length})`], ...names.filter((n: string) => count(n)).map((n: string): [string, string] => [n, `${prodLabel(cats, n)} (${count(n)})`])];
   if (count(NO_AREA)) tabs.push([NO_AREA, `No life area (${count(NO_AREA)})`]);
   const on = tabs.some(([v]) => v === area) ? area : '';
   return (

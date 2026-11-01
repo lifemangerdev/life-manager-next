@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const rows: Record<string, any[]> = {
-  pcat: [{ id: 1, name: 'Health', icon: '💪' }, { id: 2, name: 'Family', icon: '👪' }, { id: 3, name: 'Work', icon: '💼' }],
+  pcat: [{ id: 1, name: 'Health', icon: '💪' }, { id: 2, name: 'Family', icon: '👪' }, { id: 3, name: 'Work', icon: '💼' }, { id: 4, name: 'Spirituality', icon: '🕉️' }],
   todo: [
     { id: 1, text: 'Run', cat: 'Health', status: 'Not started' },
     { id: 2, text: 'Stretch', cat: 'Family', parent: 1, status: 'Not started' },
@@ -27,7 +27,7 @@ it('Personal splits by life area on the same page, sub-tasks staying with their 
   await click(/Tasks/);
   const tabs = () => [...el.querySelectorAll('[aria-label="Life area"] button')].map((b) => b.textContent);
   expect(tabs().join('|')).toMatch(/All \(4\).*Health.*\(2\).*Family.*\(1\).*No life area \(1\)/);
-  expect(tabs().join('|')).not.toMatch(/Work/);
+  expect(tabs().join('|')).not.toMatch(/Work|Spirituality/);
   await click(/Health/, '[aria-label="Life area"] button');
   const text = el.textContent || '';
   expect(text).toContain('Run');
