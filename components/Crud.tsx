@@ -2112,6 +2112,12 @@ export function Crud({
   };
   // fields that only apply for some values of another field (e.g. "Starts on" isn't needed for a daily repeat)
   const applyHideWhen = (form: HTMLFormElement) => {
+    c.f.filter((f) => f.labelWhen).forEach((f) => {
+      const [dep, vals, text] = f.labelWhen!;
+      const on = vals.includes(String((form.elements as any).namedItem(dep)?.value ?? ''));
+      const span = form.querySelector(`[data-f="${f.n}"] .field-label`);
+      span?.childNodes.forEach((n) => { if (n.nodeType === 3 && (n.nodeValue === f.l || n.nodeValue === text)) n.nodeValue = on ? text : f.l; });
+    });
     c.f.filter((f) => f.hideWhen || f.showWhen || f.notIfOther).forEach((f) => {
       const wrap = form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null;
       const matches = ([dep, vals]: [string, string[]]) => {

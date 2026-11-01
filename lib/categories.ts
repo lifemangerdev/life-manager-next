@@ -133,7 +133,7 @@ export function renameProdUses(list: List, setKey: SetKey, from: string, to: str
 /** Rename a finance category in everything filed under it (expenses, budgets, vendors, shopping). */
 export function renameFinUses(list: List, setKey: SetKey, from: string, to: string) {
   const fix = (k: string, field: string) => setKey(k, list(k).map((r: any) => (r[field] ? { ...r, [field]: renameCat(r[field], from, to) } : r)));
-  fix('exp', 'cat'); fix('bud', 'cat'); fix('ven', 'vcat'); fix('shop', 'cat');
+  fix('exp', 'cat'); fix('bud', 'cat'); fix('bud', 'catWork'); fix('ven', 'vcat'); fix('shop', 'cat');
 }
 
 /** After a category was edited in one list (`side`), give its twin in the other list the same name and icon. */

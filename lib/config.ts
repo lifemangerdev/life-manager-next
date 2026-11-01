@@ -43,6 +43,7 @@ export type Field = {
   yesterday?: boolean; // 'date': a small button beside it that picks yesterday
   unsureFirst?: boolean; // a new row starts with that tick box on
   unsure?: string; // label of a tick box next to a date / time box that saves no value instead (e.g. "Not sure")
+  labelWhen?: [string, string[], string]; // another label in the form while another field has one of these values
   hideWhen?: [string, string[]]; // hidden (and cleared) in the form while another field has one of these values
   /** A tick box not asked once the first answer is filled in and differs from the second (a vendor other than the software itself); still shown when ticked, so it can be unticked. */
   notIfOther?: [string, string];
@@ -511,7 +512,10 @@ export const C: Record<string, Collection> = {
       f('ctype', 'Cost type', '📐', 'select', { o: ['Fixed cost', 'Variable cost'], none: '—', opt: true, filter: true }),
       // direct: goes into what you sell (ingredients); indirect: running the business (rent, internet). Only for what a business pays
       f('cdir', 'Direct / Indirect', '🧭', 'select', { o: ['Direct cost', 'Indirect cost'], none: '—', opt: true, filter: true, showWhen: ['share', ['Work', 'Both']] }),
-      f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('important', 'Important?', '📌', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }),
+      f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('important', 'Important?', '📌', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'),
+      // related to both: a category for each side, personal here and work below
+      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]), labelWhen: ['share', ['Both'], 'Category for personal'] }),
+      f('catWork', 'Category for work', '💼', 'select', { opts: (l) => catOptions(bizCatList(l)), vic: (l, v) => catIcon(bizCatList(l), v), split: 'Sub-category', opt: true, showWhen: ['share', ['Both']] }),
       // the part of life it's for: the same categories as tasks and habits (Settings)
       // not asked for a work budget (it belongs to a business)
       f('area', 'Area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),

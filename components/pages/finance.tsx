@@ -246,7 +246,7 @@ export const budgetOf = (r: any, buds: any[]) =>
 export const needOrWant = (r: any, buds: any[]): string => r.nw || budgetOf(r, buds)?.nw || '';
 
 /** The best budget for a category: one set for that exact (sub-)category, else one for its main category. */
-export const catBudget = (cat: string, buds: any[]) => buds.find((b) => b.cat === cat) || buds.find((b) => catCovers(b.cat, cat));
+export const catBudget = (cat: string, buds: any[]) => buds.find((b) => b.cat === cat || b.catWork === cat) || buds.find((b) => catCovers(b.cat, cat) || (!!b.catWork && catCovers(b.catWork, cat)));
 
 /** Start date (inclusive) and label of a budget's current period. One-time budgets count everything. */
 export function budgetPeriod(b: any): [string, string] {
@@ -1017,7 +1017,7 @@ export function Budget() {
         <div className="bc-head">
           <div className="bc-title">
             <h4>{b.name || b.cat}{lookOf(b)}</h4>
-            <small className="mu">{catLabel(catList, b.cat) || 'Unassigned'}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}</small>
+            <small className="mu">{b.share === 'Both' && b.catWork ? `👤 ${catLabel(catList, b.cat) || 'Unassigned'} · 💼 ${catLabel(catList, b.catWork)}` : catLabel(catList, b.cat) || 'Unassigned'}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}</small>
           </div>
         </div>
         <div className="bc-tags">
