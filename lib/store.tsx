@@ -519,15 +519,15 @@ async function moveLocalFiles() {
 
 export function usePhotos() {
   const [photos, setPhotos] = useState<any[] | null>(null);
+  const here = useRef(true);
   const load = useCallback(async () => {
-    try {
-      setPhotos(await photoDB.thumbs());
-    } catch {
-      setPhotos([]);
-    }
+    const got = await photoDB.thumbs().catch(() => []);
+    if (here.current) setPhotos(got);
   }, []);
   useEffect(() => {
+    here.current = true;
     load();
+    return () => { here.current = false; };
   }, [load]);
   return { photos, reload: load };
 }

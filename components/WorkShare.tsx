@@ -57,10 +57,17 @@ export function WorkShareSettings() {
     ...list('biz').map((b: any): [string, string] => [`biz:${b.id}`, `🏢 ${b.name}`]),
     ...list('frl').map((x: any): [string, string] => [`frl:${x.id}`, `🤝 ${x.client}${x.prof ? ` · ${x.prof}` : ''}`]),
   ];
-  const [draft, setDraft] = useState<Required<WorkPick>>({ only: [], general: false });
-  const pick: Required<WorkPick> = share ? { only: share.only ?? choices.map(([v]) => v), general: share.only ? !!share.general : true } : draft;
-  const setPick = (next: Required<WorkPick>) => {
-    if (share) { setKey('prof', { ...p, workShare: { ...share, ...next } }); setNote('Saved ✓ Their view changes in a moment.'); } else setDraft(next);
+  const saved: Required<WorkPick> = share ? { only: share.only ?? choices.map(([v]) => v), general: share.only ? !!share.general : true } : { only: [], general: false };
+  // ticks wait for Save; nothing changes for the other person until then
+  const [draft, setDraft] = useState<Required<WorkPick> | null>(null);
+  const pick = draft || saved;
+  const setPick = (next: Required<WorkPick>) => { setDraft(next); setNote(''); };
+  const changed = !!draft && (draft.general !== saved.general || [...draft.only].sort().join() !== [...saved.only].sort().join());
+  const savePick = () => {
+    if (!pick.only.length && !pick.general) return setNote('Tick what to share first, or turn it off.');
+    setKey('prof', { ...p, workShare: { ...share, ...pick } });
+    setDraft(null);
+    setNote('Saved ✓ Their view changes in a moment.');
   };
   const save = async (e: FormEvent) => {
     e.preventDefault();
@@ -73,6 +80,7 @@ export function WorkShareSettings() {
     setBusy(false);
     if (bad) return setNote(bad);
     setKey('prof', { ...p, workShare: next });
+    setDraft(null);
     setCode('');
     setNote(share ? 'Code changed ✓ The old code no longer opens it.' : 'Work access is on ✓');
   };
@@ -96,23 +104,26 @@ export function WorkShareSettings() {
           <p className="mu" style={{ fontSize: 12 }}>Send these separately. The link stops working if the app isn’t opened for 30 days.</p>
         </>
       ) : null}
-      <fieldset style={{ border: 0, padding: 0, margin: '0 0 10px' }}>
-        <legend style={{ padding: 0, fontWeight: 600 }}>Which work to share?</legend>
-        {choices.map(([v, l]) => (
-          <label key={v} className="fcheck" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0' }}>
-            <input type="checkbox" style={{ width: 'auto' }} checked={pick.only.includes(v)} onChange={(e) => setPick({ ...pick, only: e.target.checked ? [...pick.only, v] : pick.only.filter((x) => x !== v) })} />
-            <span>{l}</span>
+      <fieldset className="wsh-picks">
+        <legend>Which work to share?</legend>
+        <div className="wsh-list">
+          {choices.map(([v, l]) => (
+            <label key={v} className="wsh-pick">
+              <input type="checkbox" checked={pick.only.includes(v)} onChange={(e) => setPick({ ...pick, only: e.target.checked ? [...pick.only, v] : pick.only.filter((x) => x !== v) })} />
+              <span>{l}</span>
+            </label>
+          ))}
+          <label className="wsh-pick">
+            <input type="checkbox" checked={pick.general} onChange={(e) => setPick({ ...pick, general: e.target.checked })} />
+            <span>🗂️ Work not tied to any of these</span>
           </label>
-        ))}
-        <label className="fcheck" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '4px 0' }}>
-          <input type="checkbox" style={{ width: 'auto' }} checked={pick.general} onChange={(e) => setPick({ ...pick, general: e.target.checked })} />
-          <span>🗂️ Work not tied to any of these</span>
-        </label>
+        </div>
+        {share ? <button type="button" className="btn" disabled={!changed} onClick={savePick}>Save</button> : null}
       </fieldset>
       <form onSubmit={save} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
         <input aria-label="Secret code" placeholder={share ? 'New secret code' : 'Choose a secret code'} autoComplete="off" value={code} onChange={(e) => setCode(e.target.value)} style={{ flex: '1 1 200px' }} />
         <button type="button" className="fclear" onClick={() => setCode(newShareCode())}>🎲 Suggest one</button>
-        <button className="btn" disabled={busy}>{share ? 'Change code' : 'Turn on'}</button>
+        <button className="btn" disabled={busy}>{share ? 'Change code' : 'Save and turn on'}</button>
         {share ? <button type="button" className="fclear" disabled={busy} onClick={off}>Turn off</button> : null}
       </form>
       {note ? <p role="status" style={{ margin: '8px 0 0', fontSize: 13 }}>{note}</p> : null}

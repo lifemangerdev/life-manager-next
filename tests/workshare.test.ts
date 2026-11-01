@@ -62,7 +62,8 @@ it('the link and code open a read-only Work side, and a wrong code does not', as
   location.hash = '#abc';
   const { WorkAccess } = await import('@/app/work-access/view');
   const el = document.createElement('div'); document.body.append(el);
-  await act(async () => { createRoot(el).render(h(WorkAccess)); });
+  const root = createRoot(el);
+  await act(async () => { root.render(h(WorkAccess)); });
   const enter = async (code: string) => {
     const form = el.querySelector('form') as HTMLFormElement;
     (form.elements.namedItem('code') as HTMLInputElement).value = code;
@@ -90,4 +91,25 @@ it('the link and code open a read-only Work side, and a wrong code does not', as
     expect(el.querySelector('main')).toBeTruthy();
     expect(el.textContent).not.toContain('SECRET');
   }
+  // nothing left running to answer after the test has ended
+  await act(async () => { root.unmount(); await new Promise((r) => setTimeout(r, 200)); });
 }, 60000);
+
+it('ticks wait for Save', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { StoreCtx } = await import('@/lib/store');
+  const { WorkShareSettings } = await import('@/components/WorkShare');
+  const setKey = vi.fn();
+  const data: any = { biz: [{ id: 7, name: 'Acme' }, { id: 9, name: 'Beta' }] };
+  const value: any = { S: { prof: { workShare: { id: 'a', code: 'ABCDEFGH', only: ['biz:7'], general: false } } }, list: (k: string) => data[k] || [], setKey };
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(StoreCtx.Provider, { value }, h(WorkShareSettings))); });
+  const save = () => [...el.querySelectorAll('button')].find((b) => b.textContent === 'Save') as HTMLButtonElement;
+  expect(save().disabled).toBe(true);
+  const beta = [...el.querySelectorAll('.wsh-pick')].find((l) => l.textContent!.includes('Beta'))!.querySelector('input') as HTMLInputElement;
+  await act(async () => { beta.click(); });
+  expect(setKey).not.toHaveBeenCalled();
+  expect(save().disabled).toBe(false);
+  await act(async () => { save().click(); });
+  expect(setKey.mock.calls[0][1].workShare).toMatchObject({ id: 'a', code: 'ABCDEFGH', only: ['biz:7', 'biz:9'], general: false });
+});

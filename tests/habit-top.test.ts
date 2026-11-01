@@ -20,15 +20,8 @@ const show = async () => {
   return el.querySelector('.htop') as HTMLElement;
 };
 
-it('Work shows only work top habits, and picking one keeps the personal picks', async () => {
-  const box = await show();
-  expect(box.textContent).toContain('Inbox zero');
-  expect(box.textContent).not.toContain('Morning run');
-  expect(box.querySelector('option[value="1"]')).toBeNull();
-  const pick = box.querySelector('select') as HTMLSelectElement;
-  const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!;
-  await act(async () => { set.call(pick, '4'); pick.dispatchEvent(new Event('change', { bubbles: true })); });
-  expect(setKey).toHaveBeenCalledWith('habTop', ['1', '3', '2', '4']);
+it('Work does not show or ask for top habits', async () => {
+  expect(await show()).toBeNull();
 });
 
 it('Personal shows only personal ones', async () => {
@@ -37,4 +30,12 @@ it('Personal shows only personal ones', async () => {
   expect(box.textContent).toContain('Morning run');
   expect(box.textContent).toContain('Read');
   expect(box.querySelector('.htop-h')!.textContent).not.toContain('Inbox zero');
+  // picking one keeps what's already saved
+  scope = 'life';
+  rows.hab.push(hab(5, 'Walk', 'Health'));
+  const again = await show();
+  const pick = again.querySelector('select') as HTMLSelectElement;
+  const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!;
+  await act(async () => { set.call(pick, '5'); pick.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(setKey).toHaveBeenCalledWith('habTop', ['1', '3', '2', '5']);
 });

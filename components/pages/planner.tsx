@@ -912,7 +912,7 @@ export function Habits() {
 
   // ⭐ Top 3: the habits you most want to keep, picked here (synced), each a card of its own above the tracker
   const top: string[] = (S.habTop || []).map(String).filter(Boolean);
-  // the Personal / Work switch keeps its side's habits, and each side has its own 3: picks on the other side stay saved
+  // 👤 Personal keeps its side's habits; 💼 Work doesn't show them at all, and any picks made there stay saved
   const topPool = activeHabits(every);
   const topHere = top.map((id) => topPool.find((x: any) => String(x.id) === id)).filter(Boolean).slice(0, 3);
   const setTop = (ids: string[]) => setKey('habTop', ids);
@@ -972,7 +972,8 @@ export function Habits() {
             <button role="tab" aria-selected={htab === 'manage'} className={htab === 'manage' ? 'on' : ''} onClick={() => setHtab('manage')}>🎯 Manage habits ({every.length})</button>
           </div>
           {htab === 'track' ? <>
-          {topHabits}
+          {/* not asked in 💼 Work */}
+          {scope === 'work' ? null : topHabits}
           <div className="cn">
             <button onClick={() => move(-1)} aria-label="Previous">‹</button>
             <b>{title}</b>

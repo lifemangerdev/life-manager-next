@@ -1695,8 +1695,18 @@ export const passesPick = (vals: string[], picked: string, not: boolean, any?: s
 const NOT = '__not_';
 const filterCount = (flt: Record<string, string>) => Object.entries(flt).filter(([k, v]) => v && !k.startsWith(NOT)).length;
 
-export function applyFilters(fields: Field[], rows: any[], flt: Record<string, string>, list: (k: string) => any[], done: boolean) {
+// the filters' Name box: how it matches is kept with the "is not"s, so it isn't counted as a filter of its own
+const NAME_HOW = NOT + '__name';
+export const NAME_MATCH: [string, string][] = [['', 'contains'], ['start', 'starts with'], ['end', 'ends with'], ['!', 'does not contain'], ['!start', 'does not start with'], ['!end', 'does not end with']];
+export function nameMatches(value: string, text: string, how = '') {
+  const v = value.toLowerCase(), x = text.trim().toLowerCase(), way = how.replace('!', '');
+  const hit = way === 'start' ? v.startsWith(x) : way === 'end' ? v.endsWith(x) : v.includes(x);
+  return how.startsWith('!') ? !hit : hit;
+}
+
+export function applyFilters(fields: Field[], rows: any[], flt: Record<string, string>, list: (k: string) => any[], done: boolean, nameF?: Field) {
   const q = (flt.__q || '').trim().toLowerCase();
+  const nameText = nameF ? (flt.__name || '').trim() : '';
   const d = mainDate(fields);
   return rows.filter((r) => {
     for (const f of pickFields(fields)) if (flt[f.n] && !passesPick(valuesOf(f, r), flt[f.n], !!flt[NOT + f.n], f.any)) return false;
@@ -1706,6 +1716,7 @@ export function applyFilters(fields: Field[], rows: any[], flt: Record<string, s
       if (inside === !!flt[NOT + '__date']) return false;
     }
     if (done && flt.__done) if (((flt.__done === 'done') === !!r.done) === !!flt[NOT + '__done']) return false;
+    if (nameText && !nameMatches(String(fieldVal(nameF!, r) ?? ''), nameText, flt[NAME_HOW])) return false;
     if (q) {
       const hay = fields
         .filter((f) => !SEARCH_SKIP.includes(f.t || 'text') && !f.mask)
@@ -1724,7 +1735,7 @@ export function applyFilters(fields: Field[], rows: any[], flt: Record<string, s
 }
 
 /** Search box, one dropdown per field with choices, a date range and open/done, built from the list's own fields. */
-function FilterBar({ fields, rows, flt, setFlt, shown, done, total }: { fields: Field[]; rows: any[]; flt: Record<string, string>; setFlt: (f: Record<string, string>) => void; shown: number; done: boolean; total?: ReactNode }) {
+function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF }: { fields: Field[]; rows: any[]; flt: Record<string, string>; setFlt: (f: Record<string, string>) => void; shown: number; done: boolean; total?: ReactNode; nameF?: Field }) {
   const { list } = useStore();
   const set = (key: string, v: string) => setFlt({ ...flt, [key]: v });
   const d = mainDate(fields);
@@ -1763,10 +1774,14 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total }: { fields: 
     .filter(({ f, opts }) => opts.length > 1 || flt[f.n] || f.t === 'checkbox' || (f.filter && opts.length > 0));
   return (
     <div className="ffilters" role="search">
-      <span className="fpick fsearch">
-        {isNot('__q', 'Search', 'has', 'does not have')}
-        <input type="search" placeholder={`🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => set('__q', e.target.value)} aria-label="Search" />
-      </span>
+      {nameF ? (
+        <div className="fone fsearch fname"><small>{nameF.ic ? nameF.ic + ' ' : ''}{nameF.l}</small><span className={'fpick' + (flt.__name ? ' on' : '')}>
+          <select value={flt[NAME_HOW] || ''} onChange={(e) => set(NAME_HOW, e.target.value)} aria-label={`${nameF.l}: how to match`} className={'fnot' + (flt[NAME_HOW] ? ' set' : '')}>
+            {NAME_MATCH.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+          <input type="search" value={flt.__name || ''} onChange={(e) => set('__name', e.target.value)} aria-label={`Filter by ${nameF.l}`} />
+        </span></div>
+      ) : null}
       {picks.map(({ f, opts }) => (
         <div key={f.n} className="fone"><small>{f.ic ? f.ic + ' ' : ''}{f.l}</small><span className={'fpick' + (flt[f.n] ? ' on' : '') + (flt[f.n] && flt[NOT + f.n] ? ' not' : '')}>
           {isNot(f.n, f.l)}
@@ -2220,7 +2235,7 @@ export function Crud({
     const cmp = typeof x === 'number' && typeof y === 'number' ? x - y : textOrder.compare(String(x), String(y));
     return (c.asc ? cmp : -cmp) || b.id - a.id;
   };
-  const sortedRows = applyFilters(c.f, base, flt, list, !!c.done).sort(cmpRows);
+  const sortedRows = applyFilters(c.f, base, flt, list, !!c.done, nameF).sort(cmpRows);
   // parent → children tree (each level in the current sort order); a child whose parent is filtered out shows at the top level
   const depth = new Map<any, number>();
   const rows = (() => {
@@ -2248,7 +2263,7 @@ export function Crud({
   const ind = (r: any) => depth.get(r.id) || 0;
   const subBtn = (r: any) => (parentField && !readOnly ? <button className="x" title={`Add a ${childLabel || 'sub-item'} under this`} onClick={() => { setErr(''); setAddDefs({ [parentField]: String(r.id) }); setAdding(true); }}>↳＋</button> : null);
   const hasFilters = base.length > 1 || (base.length > 0 && c.f.some((f) => f.filter));
-  const activeFilterCount = filterCount(flt);
+  const activeFilterCount = filterCount({ ...flt, __q: '' });
   // drag to reorder (Default order only): the whole list is renumbered so rows hidden by filters keep their place
   const canDrag = !!reorderable && sortBy === 'default';
   const [dragId, setDragIdState] = useState<number | null>(null);
@@ -2441,6 +2456,7 @@ export function Crud({
     <>
       <div className="lbar">
         {noAdd ? null : <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => { setErr(''); setAdding(true); }}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>}
+        {hasFilters ? <input type="search" className="lsearch" placeholder={`🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => setFlt({ ...flt, __q: e.target.value })} aria-label="Search" /> : null}
         <div style={{ flex: 1 }} />
         {base.length ? (
           <div className="lctl">
@@ -2460,7 +2476,7 @@ export function Crud({
           </div>
         ) : null}
       </div>
-      {hasFilters && filtersOpen ? <FilterBar fields={hideCols ? c.f.filter((f) => !hideCols.includes(f.n)) : c.f} rows={base} flt={flt} setFlt={setFlt} shown={rows.length} done={!!c.done} total={moneyF ? <b className="ftotal">Total {moneyF.l.toLowerCase()}: {money(rows.reduce((a: number, r: any) => a + (+r[moneyF.n] || 0), 0))}</b> : null} /> : null}
+      {hasFilters && filtersOpen ? <FilterBar fields={hideCols ? c.f.filter((f) => !hideCols.includes(f.n)) : c.f} rows={base} flt={flt} setFlt={setFlt} nameF={nameF} shown={rows.length} done={!!c.done} total={moneyF ? <b className="ftotal">Total {moneyF.l.toLowerCase()}: {money(rows.reduce((a: number, r: any) => a + (+r[moneyF.n] || 0), 0))}</b> : null} /> : null}
       <SelBar n={pick.ids.length} total={rows.length} noun={noun} onAll={pick.all} onClear={pick.clear} onDelete={removeMany} extra={bulk && pick.some ? bulk(rows.filter((r: any) => pick.has(r.id)), pick.clear) : null} />
       {/* gallery and list have no column headings, so their totals go in a line above */}
       {fieldTotals && view !== 'table' && rows.length ? (
