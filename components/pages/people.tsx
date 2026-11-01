@@ -5,7 +5,7 @@ import { photoToAlbum, useStore } from '@/lib/store';
 import { BIZ_CATS_KEY, bizIds, C, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { AttImg, Avatar, Crud, Hint, isUrl, setFieldValue, SearchPick } from '../Crud';
+import { LinkText, AttImg, Avatar, Crud, Hint, isUrl, setFieldValue, SearchPick } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { syncBackLinks } from '@/lib/backlinks';
 import { FOLLOW_EVERY, followDue } from '@/lib/today';
@@ -282,23 +282,49 @@ export function GratefulContacts() {
   const { list, patch } = useStore();
   const said = (c: any) => !!String(c.grateful || '').trim();
   const rows = list('con').filter((c: any) => !c.arch && said(c)).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
-  const [adding, setAdding] = useState<any>(null);
-  const others = list('con').filter((c: any) => !c.arch && !said(c) && c.id !== adding?.id).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+  // the one being written: someone picked to add, or a row's ✏️
+  const [writing, setWriting] = useState<any>(null);
+  const [removing, setRemoving] = useState<any>(null);
+  const others = list('con').filter((c: any) => !c.arch && !said(c) && c.id !== writing?.id).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
   const save = (c: any, v: string) => { if (String(c.grateful || '') !== v.trim()) patch('con', c.id, { grateful: v.trim(), edited: new Date().toISOString() }); };
-  const row = (c: any) => (
-    <div key={c.id} className="grate">
-      {c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <Avatar r={c} className="logo-ic" />}
+  const face = (c: any) => (c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <Avatar r={c} className="logo-ic" />);
+  const form = (c: any) => (
+    <form key={c.id} className="grate" onSubmit={(e) => { e.preventDefault(); save(c, String(new FormData(e.currentTarget).get('why') || '')); setWriting(null); }}>
+      {face(c)}
       <label><b>{c.name}</b>
-        <textarea rows={2} autoFocus={adding?.id === c.id} defaultValue={c.grateful || ''} placeholder="What you’re grateful to them for" onBlur={(e) => { save(c, e.target.value); if (adding?.id === c.id) setAdding(null); }} />
+        <textarea name="why" rows={3} autoFocus defaultValue={c.grateful || ''} aria-label={`What you’re grateful to ${c.name} for`} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setWriting(null); } }} />
+        <span className="grate-act">
+          <button className="btn">Save</button>
+          <button type="button" className="fclear" onClick={() => setWriting(null)}>Cancel</button>
+        </span>
       </label>
-    </div>
+    </form>
   );
+  const row = (c: any) => (writing?.id === c.id ? form(c) : (
+    <div key={c.id} className="grate">
+      {face(c)}
+      <div className="grate-txt"><b>{c.name}</b><p><LinkText text={c.grateful} /></p></div>
+      {removing?.id === c.id ? (
+        <span className="grate-act" role="group" aria-label={`Remove ${c.name} from Grateful`}>
+          <span className="mu">Remove?</span>
+          <button type="button" className="fclear" onClick={() => { save(c, ''); setRemoving(null); }}>Yes</button>
+          <button type="button" className="fclear" onClick={() => setRemoving(null)}>No</button>
+        </span>
+      ) : (
+        <span className="ract">
+          <button type="button" className="x" title="Edit" aria-label={`Edit what you’re grateful to ${c.name} for`} onClick={() => { setRemoving(null); setWriting(c); }}>✏️</button>
+          <button type="button" className="x" title="Delete" aria-label={`Remove ${c.name} from Grateful`} onClick={() => setRemoving(c)}>✕</button>
+        </span>
+      )}
+    </div>
+  ));
+  const isNew = writing && !said(list('con').find((c: any) => c.id === writing.id) || writing);
   return (
     <Card title={`🙏 Grateful (${rows.length})`}>
-      <div style={{ marginBottom: 12 }}><SearchPick value="" none="＋ Add someone you’re grateful to…" label="Add someone you’re grateful to" opts={others.map((c: any) => ({ v: String(c.id), l: String(c.name), img: c.photo }))} onPick={(id) => setAdding(list('con').find((c: any) => String(c.id) === id) || null)} /></div>
-      {adding ? row(adding) : null}
+      <div style={{ marginBottom: 12 }}><SearchPick value="" none="＋ Add someone you’re grateful to…" label="Add someone you’re grateful to" opts={others.map((c: any) => ({ v: String(c.id), l: String(c.name), img: c.photo }))} onPick={(id) => setWriting(list('con').find((c: any) => String(c.id) === id) || null)} /></div>
+      {isNew ? form(writing) : null}
       {rows.map(row)}
-      {!rows.length && !adding ? <Empty>Nobody yet: pick someone above and say why.</Empty> : null}
+      {!rows.length && !writing ? <Empty>Nobody yet: pick someone above and say why.</Empty> : null}
     </Card>
   );
 }

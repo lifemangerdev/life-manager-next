@@ -349,6 +349,8 @@ function BreathView({ endAt, onEnd, onClose }: { endAt: number | null; onEnd: ()
   );
 }
 
+const MED_HERE = 'lifemgr-med-here';
+
 /** Starts a session: until the running timer's planned end, or for the minutes given (which starts a timer for it), or open-ended. */
 function GuidedMeditation() {
   const { S, add, setKey, list } = useStore();
@@ -359,16 +361,24 @@ function GuidedMeditation() {
   latest.current = run;
   // a timer already past its end has rung; it doesn't end a new session
   const endOf = (r: any) => { const end = r && +r.plan > 0 ? new Date(r.start).getTime() + r.plan * 60000 : 0; return end > Date.now() ? end : null; };
+  // the timer this session goes with: leaving the screen, or its end, stops and saves it. A timer with no set length just keeps running
+  const tied = useRef(false);
   const open = () => {
     document.documentElement.requestFullscreen?.().catch(() => {});
+    tied.current = !!endOf(run) || (!run && +mins > 0);
     if (!run && +mins > 0) {
       const spirit = prodCatNames(list(PROD_CATS_KEY)).find((c: string) => /spirit/i.test(c));
-      setKey(RUN_KEY, { task: '🧘 Guided meditation', todoId: '', cat: spirit || 'Other', work: '', plan: +mins, med: true, start: new Date().toISOString() });
+      const start = new Date().toISOString();
+      try { localStorage.setItem(MED_HERE, start); } catch {}
+      setKey(RUN_KEY, { task: '🧘 Guided meditation', todoId: '', cat: spirit || 'Other', work: '', plan: +mins, med: true, start });
     }
     setOn(true);
   };
-  // a timer started for the session ends with it, and its time is saved; your own keeps running
-  const endOwn = () => { if (latest.current?.med) stopTimer(latest.current, add, setKey); };
+  const endOwn = () => { if (tied.current && latest.current) stopTimer(latest.current, add, setKey); tied.current = false; };
+  // a reload or crash left this device's session timer going, with no screen to end it
+  useEffect(() => {
+    try { if (run?.med && localStorage.getItem(MED_HERE) === run.start) stopTimer(run, add, setKey); } catch {}
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="tt-med">
       {run ? null : <label>⏱️ For how long? (min)<input type="number" min="1" inputMode="numeric" placeholder="Optional" value={mins} onChange={(e) => setMins(e.target.value)} /></label>}

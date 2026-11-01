@@ -77,3 +77,51 @@ it('ends with the bell when the timer does, saving a timer started for it', asyn
   expect(breathSession.on).toBe(false);
   await act(async () => { root.unmount(); });
 });
+
+for (const [how, leave] of [
+  ['✕', async () => { (document.querySelector('.tt-focus-x') as HTMLElement).click(); }],
+  ['Esc', async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); }],
+  ['leaving full screen', async () => { document.dispatchEvent(new Event('fullscreenchange')); }],
+] as [string, () => Promise<void>][]) it(`${how} stops the timer tied to the session, and saves its time`, async () => {
+  const { TimeTracker, RUN_KEY } = await import('@/components/pages/timer');
+  const add = vi.fn();
+  store.add = add;
+  store.setKey = (k: string, v: any) => { store.S = { ...store.S, [k]: v }; };
+  store.S = { prof: {}, me: {}, [RUN_KEY]: { task: 'Calm', cat: 'Other', plan: 10, start: new Date().toISOString() } };
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(TimeTracker)); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Guided meditation until/.test(b.textContent || '')) as HTMLElement).click(); });
+  expect(document.querySelector('.tt-breath')).toBeTruthy();
+  await act(leave);
+  expect(document.querySelector('.tt-breath')).toBeNull();
+  expect(store.S[RUN_KEY]).toBeNull();
+  expect(add.mock.calls[0][1]).toMatchObject({ task: 'Calm' });
+  await act(async () => { root.unmount(); });
+});
+
+it('a timer with no set length keeps running after a session', async () => {
+  const { TimeTracker, RUN_KEY } = await import('@/components/pages/timer');
+  store.setKey = (k: string, v: any) => { store.S = { ...store.S, [k]: v }; };
+  const run = { task: 'Open', cat: 'Other', start: new Date().toISOString() };
+  store.S = { prof: {}, me: {}, [RUN_KEY]: run };
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(TimeTracker)); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Guided meditation/.test(b.textContent || '')) as HTMLElement).click(); });
+  await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+  expect(store.S[RUN_KEY]).toBe(run);
+  await act(async () => { root.unmount(); });
+});
+
+it('a session timer left going by a reload on this device stops when the page opens', async () => {
+  const { TimeTracker, RUN_KEY } = await import('@/components/pages/timer');
+  const start = new Date().toISOString();
+  localStorage.setItem('lifemgr-med-here', start);
+  store.setKey = (k: string, v: any) => { store.S = { ...store.S, [k]: v }; };
+  store.S = { prof: {}, me: {}, [RUN_KEY]: { task: '🧘 Guided meditation', cat: 'Other', plan: 5, med: true, start } };
+  const root = createRoot(document.createElement('div'));
+  await act(async () => { root.render(h(TimeTracker)); });
+  expect(store.S[RUN_KEY]).toBeNull();
+  await act(async () => { root.unmount(); });
+});
