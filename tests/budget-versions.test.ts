@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-const rows: Record<string, any[]> = { bud: [{ id: 1, name: 'Headphones', share: 'Personal', cat: 'Tech', ideal: 30000, idealName: 'Sony XM5', min: 1500, minName: 'Boat 450', cur: 8000 }] };
+const rows: Record<string, any[]> = { bud: [{ id: 1, name: 'Headphones', share: 'Personal', cat: 'Tech', ideal: 30000, idealName: 'Sony XM5', min: 1500, minName: 'Boat 450 https://shop.example.com/boat', cur: 8000 }] };
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
@@ -30,5 +30,7 @@ it('asks an optional name beside each price, and shows those given', async () =>
   const text = el2.textContent!;
   expect(text).toContain('Sony XM5');
   expect(text).toContain('Boat 450');
+  const a = el2.querySelector('a[href="https://shop.example.com/boat"]');
+  expect(a).toBeTruthy();
   await act(async () => { r2.unmount(); });
 });

@@ -16,7 +16,7 @@ import { SalesForecast } from '../SalesForecast';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, InfoTip, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
-import { AttImg, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
+import { LinkText, AttImg, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 
@@ -1003,7 +1003,7 @@ export function Budget() {
     const catList = b.share === 'Both' ? bothCats(list) : list(b.share === 'Work' ? BIZ_CATS_KEY : FIN_CATS_KEY);
     const when = `${b.rec || 'Monthly'}${b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}${budgetWhen(b)}`;
     const facts: [string, ReactNode][] = [
-      ...versions(b).map(([l, n, v]): [string, ReactNode] => [l, +v ? `${n} · ${money(v)}` : n]),
+      ...versions(b).map(([l, n, v]): [string, ReactNode] => [l, <><LinkText text={n} />{+v ? ` · ${money(v)}` : ''}</>]),
       ...(priceRange(b) ? [['💰 Total price range', priceRange({ min: (+b.qty || 1) * +b.min, ideal: (+b.qty || 1) * +b.ideal })] as [string, ReactNode]] : []),
       ...(b.conId ? [['👤 Contact', list('con').find((c: any) => String(c.id) === String(b.conId))?.name || '—'] as [string, ReactNode]] : []),
       ...(b.plc ? [['📍 Place', list('plc').find((p: any) => String(p.id) === String(b.plc))?.title || '—'] as [string, ReactNode]] : []),
@@ -1139,7 +1139,7 @@ export function Budget() {
       extra={[
         { l: 'Cost per use', ic: '♻️', after: 'use', cell: (r) => (costPerUse(r) ? fmAmt(costPerUse(r)) : null) },
         { l: 'Qty for work', ic: '💼', after: 'qty', cell: (r) => (r.share === 'Both' && +r.qtyWork ? r.qtyWork : null) },
-        { l: 'Versions', ic: '🏷️', after: 'cur', cell: (r) => (versions(r).length ? versions(r).map(([l, n]) => <div key={l}>{l.split(' ')[0]} {n}</div>) : null) },
+        { l: 'Versions', ic: '🏷️', after: 'cur', cell: (r) => (versions(r).length ? versions(r).map(([l, n]) => <div key={l}>{l.split(' ')[0]} <LinkText text={n} /></div>) : null) },
         { l: 'Price range', ic: '💰', after: 'qty', cell: (r) => priceRange(r) || null, total: (rows) => priceRange({ min: rows.reduce((a: number, r: any) => a + (+r.min || 0), 0), ideal: rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0) }) },
         // when a weekly / monthly / quarterly / yearly budget falls
         { l: 'When', ic: '📅', after: 'rec', cell: (r) => (r.rec === 'Weekly' && [].concat(r.days || []).length ? [].concat(r.days).map((d: string) => d.slice(0, 3)).join(', ') : budgetWhen(r).replace(/^ \(|\)$/g, '') || null) },
