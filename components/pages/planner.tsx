@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { bizIds, C, delegName, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
+import { bizIds, C, delegName, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, TIMES_OF_DAY, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
 import { workoutOn } from '@/lib/workout';
@@ -637,6 +637,8 @@ export const activeHabits = (all: any[]) => all.filter((h: any) => !habArchived(
 /** "No sugar", "No phone after 10 pm": habits of not doing something (listed after the others, and never timed). */
 export const isNoHabit = (h: any) => /^\s*no\b/i.test(String(h?.name || ''));
 
+const ANYTIME = '🕒 Anytime';
+
 export function Habits() {
   const { S, list, patch, add, setKey } = useStore();
   const link = useSchHabLink();
@@ -702,9 +704,26 @@ export function Habits() {
   // where the "No …" habits start (a small divider goes there), and how many there are
   const noTop = new Set<any>();
   { let inNo = false; hs.forEach((h: any) => { if (!hDepth.get(h.id)) inNo = isNoHabit(h); if (inNo) noTop.add(h.id); }); }
-  const noStart = hs.findIndex((h: any) => noTop.has(h.id));
-  const noDivider = (key: string) => <div key={key} className="hdiv" role="separator"><span>🚫 “No” habits ({hs.length - noStart})</span></div>;
-  const dividerAt = (i: number) => i === noStart && noStart > 0;
+  const divider = (text: string) => <div className="hdiv" role="separator"><span>{text}</span></div>;
+  // the rows to show, each with the divider above it (if any): the "No …" habits last, and in 💼 Work the others by time of day.
+  // A habit done at several times is listed under each; a sub-habit goes with its main habit.
+  const trackerRows = (rows: any[]) => {
+    const noAt = rows.findIndex((h: any) => noTop.has(h.id));
+    const main = noAt < 0 ? rows : rows.slice(0, noAt), no = noAt < 0 ? [] : rows.slice(noAt);
+    const out: { h: any; key: string; head: string }[] = [];
+    if (scope === 'work') {
+      const groups = new Map<string, any[]>([...TIMES_OF_DAY, ANYTIME].map((x) => [x, []]));
+      let times: string[] = [];
+      main.forEach((h: any) => {
+        if (!hDepth.get(h.id) || !times.length) { const got = habTimes(h).filter((x) => TIMES_OF_DAY.includes(x)); times = got.length ? got : [ANYTIME]; }
+        times.forEach((x) => groups.get(x)!.push(h));
+      });
+      const used = [...groups].filter(([, g]) => g.length);
+      used.forEach(([label, g]) => g.forEach((h, i) => out.push({ h, key: `${label}|${h.id}`, head: i || (used.length === 1 && label === ANYTIME) ? '' : `${label} (${g.length})` })));
+    } else main.forEach((h: any) => out.push({ h, key: String(h.id), head: '' }));
+    no.forEach((h: any, i: number) => out.push({ h, key: String(h.id), head: i || !main.length ? '' : `🚫 “No” habits (${no.length})` }));
+    return out;
+  };
   const t = today();
 
   // the tracker and the list of habits are two tabs of this page; the list shows active or archived habits
@@ -802,9 +821,8 @@ export function Habits() {
   else if (view === 'day') {
     // only the habits due that day (e.g. a Sundays-only habit isn't listed on a Monday)
     const dayHs = hs.filter((h: any) => dueOn(h, sel));
-    const dayNo = dayHs.findIndex((h: any) => noTop.has(h.id));
     const card = (h: any, due: boolean) => (
-      <div key={h.id} className={'card hday-c' + (hDone(h, sel) ? ' done' : '') + (!due ? ' off' : '')}>
+      <div className={'card hday-c' + (hDone(h, sel) ? ' done' : '') + (!due ? ' off' : '')}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 600 }}>{habitName(h)}{acts(h)}</div>
           <small className="mu">🔥 {hStreak(h)} day streak{!due ? ' · not due this day' : ''}</small>
@@ -814,7 +832,7 @@ export function Habits() {
     );
     body = (
       <div className="hday">
-        {dayHs.map((h: any, i: number) => [i === dayNo && dayNo > 0 ? <div key="div" className="hdiv" role="separator"><span>🚫 “No” habits ({dayHs.length - dayNo})</span></div> : null, card(h, true)])}
+        {trackerRows(dayHs).map(({ h, key, head }) => <Fragment key={key}>{head ? divider(head) : null}{card(h, true)}</Fragment>)}
         {!dayHs.length ? <Empty>No habits due {sel === t ? 'today' : 'on this day'}.</Empty> : null}
       </div>
     );
@@ -838,11 +856,11 @@ export function Habits() {
             </tr>
           </thead>
           <tbody>
-            {hs.map((h: any, i: number) => {
+            {trackerRows(hs).map(({ h, key, head }) => {
               const sc = score(h);
               return (
-                <Fragment key={h.id}>
-                {dividerAt(i) ? <tr className="hdivrow"><td colSpan={dates.length + 3}>{noDivider('div')}</td></tr> : null}
+                <Fragment key={key}>
+                {head ? <tr className="hdivrow"><td colSpan={dates.length + 3}>{divider(head)}</td></tr> : null}
                 <tr>
                   <td className="hname">{habitName(h)}{acts(h)}</td>
                   {dates.map((d) => <td key={d} style={{ textAlign: 'center', padding: sm ? '4px 1px' : undefined }}>{tick(h, d, sm ? 'sm' : '')}</td>)}
@@ -862,11 +880,11 @@ export function Habits() {
     const monthStarts = dates.map((d, i) => ({ d, col: Math.floor((i + lead) / 7) })).filter((x) => x.d.endsWith('-01'));
     body = (
       <div className="hheat">
-        {hs.map((h: any, i: number) => {
+        {trackerRows(hs).map(({ h, key, head }) => {
           const sc = score(h);
           return (
-            <Fragment key={h.id}>
-            {dividerAt(i) ? noDivider('div') : null}
+            <Fragment key={key}>
+            {head ? divider(head) : null}
             <div className="card">
               <div className="row" style={{ marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
                 <span style={{ fontWeight: 600 }}>{habitName(h)}{acts(h)}</span>

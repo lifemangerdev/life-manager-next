@@ -12,7 +12,7 @@ it('a habit without a start time can be given a time of day; a start time decide
   const tod = C.hab.f.find((f) => f.n === 'tod')!;
   expect(tod.derive!({ todSet: ['🌅 Morning', '🌇 Evening'] })).toEqual(['🌅 Morning', '🌇 Evening']);
   expect(tod.derive!({ todSet: '🌇 Evening' })).toEqual(['🌇 Evening']); // saved before it allowed several
-  expect(tod.derive!({ from: '08:00', todSet: '🌇 Evening' })).toBe('🌅 Morning');
+  expect(tod.derive!({ from: '08:00', todSet: '🌇 Evening' })).toEqual(['🌅 Morning']);
   expect(tod.derive!({})).toEqual([]);
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Crud } = await import('@/components/Crud');
