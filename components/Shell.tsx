@@ -48,7 +48,7 @@ const onDemand = (mod: string, name: string) => lazy(() => LOADERS[mod]().then((
 }));
 const many = (mod: string, names: string[]) => Object.fromEntries(names.map((n) => [n, onDemand(mod, n)]));
 const { Business, Freelance, Jobs } = many('work', ['Business', 'Freelance', 'Jobs']);
-const { Education, Bags, Books, LifeAreas, Quotes, Clothing, Courses, Videos, Documentaries, Ideas, ListsOverview, Movies, Music, Words, Subjects, Passwords, Places, Skills, Software, Vendors } = many('lists', ['Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'Courses', 'Videos', 'Documentaries', 'Ideas', 'ListsOverview', 'Movies', 'Music', 'Words', 'Passwords', 'Places', 'Skills', 'Software', 'Vendors']);
+const { Education, Bags, Books, LifeAreas, Quotes, Clothing, Courses, Videos, Documentaries, Ideas, ListsOverview, Movies, Music, Words, Subjects, Passwords, Places, Skills, Software, Vendors } = many('lists', ['Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'Courses', 'Videos', 'Documentaries', 'Ideas', 'ListsOverview', 'Movies', 'Music', 'Words', 'Subjects', 'Passwords', 'Places', 'Skills', 'Software', 'Vendors']);
 const { Goals } = many('goals', ['Goals']);
 const { Contacts, NotMet } = many('people', ['Contacts', 'NotMet']);
 const { Photos } = many('photos', ['Photos']);
