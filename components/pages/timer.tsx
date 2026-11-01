@@ -44,7 +44,7 @@ export const habLink = (h: any) => `hab:${h.id}`;
 /** Start the timer on a habit (a running timer is stopped and saved first). */
 export function startTimerForHabit(h: any, run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
   if (run) add('tt', entryFor(run));
-  setKey(RUN_KEY, { task: String(h.name || '').trim() || 'Untitled', todoId: habLink(h), cat: h.cat || 'Other', work: '', start: new Date().toISOString() });
+  setKey(RUN_KEY, { task: String(h.name || '').trim() || 'Untitled', todoId: habLink(h), cat: h.cat || 'Other', work: h.cat === 'Work' ? h.work || '' : '', start: new Date().toISOString() });
 }
 
 /** Start the timer on any activity (e.g. a schedule's), optionally linked (`todoId`); a running timer is stopped and saved first. */

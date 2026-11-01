@@ -777,6 +777,7 @@ export function Habits() {
     <>
       <span className="withpic" style={hDepth.get(h.id) ? { paddingLeft: hDepth.get(h.id)! * 22 } : undefined}>{hDepth.get(h.id) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{h.photo ? <AttImg att={h.photo} alt="" className="logo" /> : null}{h.icon ? h.icon + ' ' : ''}{h.name}</span>
       {/* a work habit shows its work category (e.g. 🍳 Kitchen › Prep) rather than just "Work" */}
+      {h.cat === 'Work' && workName(list, h.work) ? <span className="tag" style={{ marginLeft: 6 }} title="Business or job">{workName(list, h.work)}</span> : null}
       {h.cat === 'Work' && h.wcat ? <span className="tag" style={{ marginLeft: 6 }} title="Business area">{wcatIcon(list, h.wcat) ? `${wcatIcon(list, h.wcat)} ` : '🧩 '}{h.wcat}</span>
         : h.cat ? <span className="tag" style={{ marginLeft: 6 }}>{prodLabel(list(PROD_CATS_KEY), h.cat)}</span> : null}
       {h.deleg ? <span className="tag" style={{ marginLeft: 6 }} title="Delegated to">🤝 {delegName(list, h.deleg) || '—'}</span> : null}
@@ -921,6 +922,7 @@ export function Habits() {
               <b>{h.name}</b>
               <button type="button" className="x" title="Remove from top 3" aria-label={`Remove ${h.name} from top 3`} onClick={() => { const n = [...top]; n[slot] = ''; setTop(n); }}>✕</button>
             </div>
+            {h.cat === 'Work' && workName(list, h.work) ? <small className="mu">{workName(list, h.work)}</small> : null}
             {h.cat === 'Work' && h.wcat ? <small className="mu">{wcatIcon(list, h.wcat) || '🧩'} {h.wcat}</small> : h.cat ? <small className="mu">{prodLabel(list(PROD_CATS_KEY), h.cat)}</small> : null}
             <button type="button" className={'htop-today' + (done ? ' on' : miss ? ' miss' : '')} onClick={() => toggle(h, t)} aria-label={`${h.name} today: ${done ? 'done' : miss ? 'missed' : 'not done'}`}>
               {done ? '✓ Done today' : miss ? '✕ Missed today' : dueOn(h, t) ? '○ Mark done today' : '○ Not due today'}
