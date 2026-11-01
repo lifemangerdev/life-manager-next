@@ -37,3 +37,9 @@ it('general settings sit in a third tab, All', async () => {
   for (const k of ['S', 'N', 'Q', '/', 'K', 'Esc']) expect(keys).toContain(k);
   await act(async () => { root.unmount(); });
 });
+
+it('a backup id says what it is, without opening it; old ids still work', async () => {
+  const { backupId, backupInfo } = await import('@/lib/store');
+  expect(backupInfo(backupId(1000, 55, true, true))).toMatchObject({ size: 55, photos: true, auto: true, at: new Date(1000).toISOString() });
+  expect(backupInfo('bak-1000')).toMatchObject({ size: 0, photos: false, auto: false, at: new Date(1000).toISOString() });
+});

@@ -469,14 +469,21 @@ export function useFullSrc(p: any) {
 /** Attachments: { id, name, type, data (data URL) }. Rows keep only { id, name, type }. */
 export const attDB = files('att');
 
+/** A backup's id: "bak-<time>-<size>-<p if with photos><a if automatic>"; older ones are just "bak-<time>". */
+export const backupId = (ms: number, size: number, photos: boolean, auto: boolean) => `bak-${ms}-${size}-${photos ? 'p' : ''}${auto ? 'a' : ''}`;
+export const backupInfo = (id: string) => {
+  const [, ms, size, kind = ''] = id.split('-');
+  return { id, at: new Date(+ms || 0).toISOString(), size: +size || 0, photos: kind.includes('p'), auto: kind.includes('a') };
+};
+
 /** Backups (Settings › Backups): { id, at, size, photos, data } where data is an export file's contents. */
 export const backupDB = {
   ...files('bak'),
-  /** newest first, without their (large) contents */
+  /** newest first. Only the ids are read (they say when, how big and what kind): reading inside a large backup can time out */
   list: async (): Promise<{ id: string; at: string; size: number; photos: boolean; auto: boolean }[]> => {
-    const { data, error } = await supabase.from('user_files').select('id, at:value->>at, size:value->size, photos:value->photos, auto:value->auto').eq('store', 'bak');
+    const { data, error } = await supabase.from('user_files').select('id').eq('store', 'bak');
     if (error) throw error;
-    return (data as any[]).map((r) => ({ id: r.id, at: r.at, size: +r.size || 0, photos: !!r.photos, auto: !!r.auto })).sort((a, b) => b.at.localeCompare(a.at));
+    return (data as any[]).map((r) => backupInfo(r.id)).sort((a, b) => b.at.localeCompare(a.at));
   },
 };
 

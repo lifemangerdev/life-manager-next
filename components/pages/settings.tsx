@@ -10,7 +10,7 @@ import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
 import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
-import { applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, KEEP_DAYS, takeBackup } from '@/lib/backup';
+import { readBackup, applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, KEEP_DAYS, takeBackup } from '@/lib/backup';
 import { WeatherLocation } from '../Weather';
 import { NavCtx } from './home';
 import { VaultSettings } from '../Vault';
@@ -364,13 +364,13 @@ function Backups({ onNote }: { onNote: (s: string) => void }) {
   };
   const download = async (id: string, at: string) => {
     setBusy('Downloading…');
-    try { const x = await backupDB.get(id); if (x) downloadBackup(x.data, `life-manager-backup-${at.slice(0, 16).replace('T', '-').replace(':', '')}.json`); }
+    try { const x = await readBackup(id); if (x) downloadBackup(x.data, `life-manager-backup-${at.slice(0, 16).replace('T', '-').replace(':', '')}.json`); }
     catch { onNote('Could not download that backup.'); }
     setBusy('');
   };
   const restore = async (id: string) => {
     setAsk(null); setBusy('Restoring…');
-    try { const x = await backupDB.get(id); await applyBackup(x?.data, replaceAll, S[BAK_KEY]); onNote(`Restored the backup from ${when(x.at)} ✓`); }
+    try { const x = await readBackup(id); await applyBackup(x?.data, replaceAll, S[BAK_KEY]); onNote(`Restored the backup from ${when(x.at)} ✓`); }
     catch { onNote('Could not restore that backup.'); }
     setBusy('');
   };
@@ -579,6 +579,7 @@ const SHORTCUTS: [string[], string][] = [
   [['S'], 'Search this list (or the sidebar, on a page without a list)'],
   [['N'], 'Add to this page'],
   [['Q'], 'Quick capture'],
+  [['D'], 'Switch between dark and light'],
   [['/'], 'Go to any page or find your data'],
   [['Ctrl', 'K'], 'The same (⌘ K on a Mac)'],
   [['↑', '↓', 'Enter'], 'Move through search results and open one'],
@@ -595,7 +596,7 @@ function ShortcutsCard() {
           <div key={what}><dt>{ks.map((k) => <kbd key={k}>{k}</kbd>)}</dt><dd>{what}</dd></div>
         ))}
       </dl>
-      <p className="mu" style={{ margin: '8px 0 0', fontSize: 12 }}>S, N, Q and / work whenever you aren’t typing in a box.</p>
+      <p className="mu" style={{ margin: '8px 0 0', fontSize: 12 }}>S, N, Q, D and / work whenever you aren’t typing in a box.</p>
     </Card>
   );
 }

@@ -18,3 +18,9 @@ export const themeNow = (prof: any, now = new Date()) => {
   const mode = prof?.mode || 'light';
   return mode === 'time' ? (inHours(prof.darkFrom || DARK_FROM, prof.darkTo || DARK_TO, now) ? 'dark' : 'light') : mode;
 };
+
+/** The other of light and dark, from what's showing now (Auto included). */
+export const flippedTheme = (prof: any, systemDark: boolean, now = new Date()) => {
+  const t = themeNow(prof, now);
+  return t === 'dark' || (t === 'auto' && systemDark) ? 'light' : 'dark';
+};

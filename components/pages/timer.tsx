@@ -276,10 +276,15 @@ function FocusView({ task, clock, onClose }: { task: string; clock: string; onCl
  * session ends when it does: the breaths fade and a Tibetan bell rings.
  */
 function BreathView({ endAt, onEnd, onClose }: { endAt: number | null; onEnd: () => void; onClose: () => void }) {
-  const closeBtn = useFocusScreen(onClose);
   const [at, setAt] = useState(breathAt(0));
   const [muted, setMuted] = useState(false);
   const [ended, setEnded] = useState(false);
+  // leaving asks first, and the session carries on behind the question; once it has ended there's nothing to ask
+  const [asking, setAsking] = useState(false);
+  const leave = useRef(() => {});
+  leave.current = () => { if (ended) onClose(); else setAsking((a) => !a); };
+  const closeBtn = useFocusScreen(() => leave.current());
+  const stay = () => { setAsking(false); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); };
   const live = useRef({ endAt, onEnd, onClose });
   live.current = { endAt, onEnd, onClose };
   useEffect(() => {
@@ -339,10 +344,19 @@ function BreathView({ endAt, onEnd, onClose }: { endAt: number | null; onEnd: ()
   }, []);
   return createPortal(
     <div className="tt-focus tt-breath" role="dialog" aria-modal="true" aria-label="Guided meditation">
-      <button ref={closeBtn} type="button" className="tt-focus-x" aria-label="End meditation" title="End (Esc)" onClick={onClose}>✕</button>
+      <button ref={closeBtn} type="button" className="tt-focus-x" aria-label="End meditation" title="End (Esc)" onClick={() => leave.current()}>✕</button>
       <div className={'tt-breath-c s' + (ended ? 2 : at.i)} aria-hidden="true" />
       <div className="tt-focus-name" aria-live="polite">{ended ? 'Time’s up' : at.step.name}</div>
       <div className="tt-breath-n">{ended ? '🙏' : at.left}</div>
+      {asking && !ended ? (
+        <div className="tt-breath-ask" role="alertdialog" aria-label="Exit guided meditation?">
+          <b>Are you sure you want to exit?</b>
+          <span>
+            <button type="button" className="btn" autoFocus onClick={stay}>Keep going</button>
+            <button type="button" className="fclear" onClick={onClose}>Yes, exit</button>
+          </span>
+        </div>
+      ) : null}
       <small className="tt-breath-r">{muted ? 'Sound couldn’t load · ' : ''}{at.rounds} {at.rounds === 1 ? 'round' : 'rounds'}</small>
     </div>,
     document.body

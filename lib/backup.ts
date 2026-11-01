@@ -3,7 +3,7 @@
  * schedule (Settings › Backups) and kept for as many as you choose. Taken while the app is open: on start and every
  * hour it checks whether one is due — your data only changes while the app is open, so none are missed.
  */
-import { attDB, backupDB, photoDB, sealForStorage } from './store';
+import { attDB, backupDB, backupId, photoDB, sealForStorage } from './store';
 import { readUsage, writeUsage } from './usage';
 import { today } from './util';
 
@@ -48,20 +48,43 @@ export function downloadBackup(o: any, name = `life-manager-backup-${today()}.js
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
+/** A backup's contents, squeezed: a large one saves in far less time, and the database has a time limit. */
+async function pack(text: string) {
+  const bytes = new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+  let out = '';
+  for (let i = 0; i < bytes.length; i += 32768) out += String.fromCharCode(...bytes.subarray(i, i + 32768));
+  return btoa(out);
+}
+/** A saved backup with its contents readable, whichever way it was saved. */
+export async function readBackup(id: string) {
+  const x = await backupDB.get(id);
+  if (!x?.gz) return x;
+  const bytes = Uint8Array.from(atob(x.gz), (c) => c.charCodeAt(0));
+  const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  const { gz: _, ...rest } = x;
+  return { ...rest, data: JSON.parse(text) };
+}
+async function saveBackup(data: any, photos: boolean, auto: boolean, at: string) {
+  const text = JSON.stringify(data);
+  const id = backupId(new Date(at).getTime(), text.length, photos, auto);
+  await backupDB.put({ id, at, size: text.length, photos, auto, gz: await pack(text) });
+}
+
 /** Save a backup in your account, then delete those older than KEEP_DAYS. */
 export async function takeBackup(S: any, b: BakSettings, auto: boolean) {
   let data = await buildBackup(S, b.photos), photos = b.photos;
   const at = new Date().toISOString();
   try {
-    await backupDB.put({ id: `bak-${Date.now()}`, at, size: JSON.stringify(data).length, photos, auto, data });
+    await saveBackup(data, photos, auto, at);
   } catch (err) {
     if (!photos) throw err;
     // too big with every photo: your data is what matters most, so that's still saved (photos stay in your account anyway)
     data = await buildBackup(S, false);
     photos = false;
-    await backupDB.put({ id: `bak-${Date.now()}`, at, size: JSON.stringify(data).length, photos, auto, data });
+    await saveBackup(data, photos, auto, at);
   }
-  await pruneBackups();
+  // the backup is saved by now: tidying up old ones failing doesn't undo that, and it's tried again at the next check
+  await pruneBackups().catch((e) => console.error('Could not delete old backups.', e));
   if (b.dl) downloadBackup(data, `life-manager-backup-${at.slice(0, 16).replace('T', '-').replace(':', '')}.json`);
   return at;
 }

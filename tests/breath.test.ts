@@ -44,6 +44,7 @@ it('opens from the timer tab, full screen, and queues the sounds; Esc ends it', 
   expect((globalThis as any).fetch).toHaveBeenCalledTimes(3);
   expect(starts.length).toBeGreaterThanOrEqual(2);
   await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+  await act(async () => { ([...document.querySelectorAll('.tt-breath-ask button')].find((b) => b.textContent === 'Yes, exit') as HTMLElement).click(); });
   expect(document.querySelector('.tt-breath')).toBeNull();
   expect(ac.close).toHaveBeenCalled();
   await act(async () => { root.unmount(); });
@@ -94,6 +95,14 @@ for (const [how, leave] of [
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Guided meditation until/.test(b.textContent || '')) as HTMLElement).click(); });
   expect(document.querySelector('.tt-breath')).toBeTruthy();
   await act(leave);
+  // it asks first; the session and timer carry on until you say yes
+  expect(document.querySelector('.tt-breath-ask')!.textContent).toContain('Are you sure you want to exit?');
+  expect(store.S[RUN_KEY]).toBeTruthy();
+  await act(async () => { ([...document.querySelectorAll('.tt-breath-ask button')].find((b) => b.textContent === 'Keep going') as HTMLElement).click(); });
+  expect(document.querySelector('.tt-breath-ask')).toBeNull();
+  expect(document.querySelector('.tt-breath')).toBeTruthy();
+  await act(leave);
+  await act(async () => { ([...document.querySelectorAll('.tt-breath-ask button')].find((b) => b.textContent === 'Yes, exit') as HTMLElement).click(); });
   expect(document.querySelector('.tt-breath')).toBeNull();
   expect(store.S[RUN_KEY]).toBeNull();
   expect(add.mock.calls[0][1]).toMatchObject({ task: 'Calm' });
@@ -110,6 +119,7 @@ it('a timer with no set length keeps running after a session', async () => {
   await act(async () => { root.render(h(TimeTracker)); });
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Guided meditation/.test(b.textContent || '')) as HTMLElement).click(); });
   await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+  await act(async () => { ([...document.querySelectorAll('.tt-breath-ask button')].find((b) => b.textContent === 'Yes, exit') as HTMLElement).click(); });
   expect(store.S[RUN_KEY]).toBe(run);
   await act(async () => { root.unmount(); });
 });

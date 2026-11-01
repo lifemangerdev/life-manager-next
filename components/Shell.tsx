@@ -16,7 +16,7 @@ import { usePastePhotos } from './ui';
 import { Reminders } from './Reminders';
 import { WorkShareSync } from './WorkShare';
 import { WORK_HIDDEN_TABS } from '@/lib/workshare';
-import { themeNow } from '@/lib/dnd';
+import { flippedTheme, themeNow } from '@/lib/dnd';
 import { AskClaude } from './AskClaude';
 import { QuickCapture } from './QuickCapture';
 import { PageCover } from './PageCover';
@@ -80,9 +80,24 @@ const PAGES: Record<string, ComponentType> = {
 // The Finance sub-pages use short keys in the nav tree; map them to the page keys above.
 const ALIAS: Record<string, string> = { 'fin:expenses': 'fin:exp', 'fin:income': 'fin:inc' };
 
-function useTheme() {
-  const { S } = useStore();
+export function useTheme() {
+  const { S, setKey, readOnly } = useStore();
   const p = S.prof || {};
+  const latest = useRef(p);
+  latest.current = p;
+  // D: light to dark and back, unless you're typing or in a pop-up
+  useEffect(() => {
+    if (readOnly) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (e.key.toLowerCase() !== 'd' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      if ((el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) || document.querySelector('.modal-bg')) return;
+      e.preventDefault();
+      setKey('prof', { ...latest.current, mode: flippedTheme(latest.current, matchMedia('(prefers-color-scheme: dark)').matches) });
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [readOnly, setKey]);
   useEffect(() => {
     const apply = () => {
       const r = document.documentElement;
