@@ -60,14 +60,15 @@ const SUBJECT_WORDS: [RegExp, string][] = [
 ];
 
 /**
- * Up to 3 subjects for a word from its name: subjects named in it, then those of your words sharing a word with it, then
+ * Up to 3 of your subjects (`known`) for a word from its name: subjects named in it, then those of your words sharing a word with it, then
  * common words ("Cognitive bias" → Psychology). Empty when nothing fits.
  */
 export function guessSubjects(word: string, known: string[], past: { word?: string; subj?: string[] | string }[] = []): string[] {
   const w = String(word || '').trim();
   if (w.length < 2) return [];
   const out = new Map<string, string>();
-  const put = (s: string) => { const k = s.trim().toLowerCase(); if (k && !out.has(k)) out.set(k, s.trim()); };
+  const yours = new Map(known.map((s) => [s.trim().toLowerCase(), s.trim()]));
+  const put = (s: string) => { const k = s.trim().toLowerCase(), v = yours.get(k); if (v && !out.has(k)) out.set(k, v); };
   known.filter((s) => s.length > 2 && new RegExp(`\\b${s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i').test(w)).forEach(put);
   const mine = new Set(tokens(w)), votes = new Map<string, number>();
   if (mine.size) past.forEach((p) => { const subj = ([] as string[]).concat(p.subj || []); if (subj.length && tokens(p.word || '').some((t) => mine.has(t))) subj.forEach((s) => votes.set(s, (votes.get(s) || 0) + 1)); });

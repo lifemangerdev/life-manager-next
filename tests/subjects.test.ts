@@ -29,3 +29,13 @@ it('starts with the usual subjects, and keeps yours afterwards', async () => {
   expect(upgrade({}).wsub.map((s: any) => s.name)).toContain('Marketing');
   expect(upgrade({ wsub: [] }).wsub).toEqual([]);
 });
+
+it('a subject put on a word joins the Subjects list at once, without repeats', async () => {
+  const { withSubjects } = await import('@/lib/wordsubjects');
+  const prev = { word: [], wsub: [{ id: 1, name: 'Psychology' }] };
+  const next = withSubjects(prev, { ...prev, word: [{ id: 1, word: 'x', subj: ['psychology', 'Astronomy', 'astronomy'] }] });
+  expect(next.wsub.map((s: any) => s.name)).toEqual(['Psychology', 'Astronomy']);
+  // nothing happens unless words changed: deleting a subject doesn't bring it back before its words are updated
+  const same = { word: [{ id: 1, subj: ['Gone'] }], wsub: [] };
+  expect(withSubjects(same, { ...same, wsub: [] }).wsub).toEqual([]);
+});

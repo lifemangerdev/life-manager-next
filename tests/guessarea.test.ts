@@ -21,7 +21,7 @@ describe('life area from a word', () => {
 });
 
 describe('subjects from a word', () => {
-  const known = ['Psychology', 'Marketing', 'Economics', 'Science'];
+  const known = ['Psychology', 'Marketing', 'Economics', 'Science', 'Business', 'Astronomy'];
   it('uses a subject named in it, and common words', () => {
     expect(guessSubjects('Positive psychology', known)).toEqual(['Psychology']);
     expect(guessSubjects('Cognitive bias', known)).toEqual(['Psychology']);
@@ -32,5 +32,6 @@ describe('subjects from a word', () => {
     expect(guessSubjects('Cognitive load', known, [{ word: 'Cognitive science', subj: ['Astronomy'] }])[0]).toBe('Astronomy');
     expect(guessSubjects('Psychology of marketing economics science', known)).toHaveLength(3);
   });
+  it('only suggests subjects you have', () => { expect(guessSubjects('Ramp (company)', ['Psychology'])).toEqual([]); });
   it('suggests nothing when unsure', () => { expect(guessSubjects('frugal', known)).toEqual([]); });
 });

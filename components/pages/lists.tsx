@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { bizIds, C, inBiz, PLATS, WATCH, WORD_SUBJECTS, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, C, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
@@ -543,7 +543,7 @@ export function Words() {
     }
     const now = JSON.stringify(chipValues(form, 'subj'));
     if (now !== (form.dataset.autoSubj || '[]')) return;
-    const known = [...new Set([...WORD_SUBJECTS, ...list('wsub').map((x: any) => String(x.name || '')), ...list('word').flatMap((w: any) => [].concat(w.subj || []) as string[])])];
+    const known = list('wsub').map((x: any) => String(x.name || ''));
     const subjects = guessSubjects(word.value, known, list('word'));
     if (JSON.stringify(subjects) === now) return;
     form.dataset.autoSubj = JSON.stringify(subjects);

@@ -5,6 +5,7 @@ import { withFinishDate } from './resources';
 import { withDebtBalances } from './debts';
 import { setCurrency, setDateFormat, setWeekStart, today } from './util';
 import { setLang } from './i18n';
+import { withSubjects } from './wordsubjects';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
 import { createVault, hasPlain, isSealed, mapSections, openRows, rewrapVault, SEALED, sealRows, unlockVault, VaultMeta } from './vault';
 import { REPEAT_KEYS, upgrade, withRepeat, withTodoStatus } from './upgrade';
@@ -276,7 +277,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const commit = useCallback((fn: (s: any) => any) => {
     if (!uid) return;
     setS((prev: any) => {
-      const next = withDebtBalances(prev, fn(prev));
+      const next = withSubjects(prev, withDebtBalances(prev, fn(prev)));
       new Set([...Object.keys(prev), ...Object.keys(next)]).forEach((k) => { if (prev[k] !== next[k]) dirty.current.add(k); });
       latest.current = next;
       clearTimeout(timer.current);
