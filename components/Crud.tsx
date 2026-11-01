@@ -2092,7 +2092,7 @@ export function Crud({
   };
   // fields that only apply for some values of another field (e.g. "Starts on" isn't needed for a daily repeat)
   const applyHideWhen = (form: HTMLFormElement) => {
-    c.f.filter((f) => f.hideWhen || f.showWhen).forEach((f) => {
+    c.f.filter((f) => f.hideWhen || f.showWhen || f.notIfOther).forEach((f) => {
       const wrap = form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null;
       const matches = ([dep, vals]: [string, string[]]) => {
         const el = (form.elements as any).namedItem(dep) as any;
@@ -2102,7 +2102,9 @@ export function Crud({
         const v = el?.type === 'checkbox' && !picked ? (el.checked ? 'on' : '') : el?.value ?? '';
         return picked ? (vals.includes('*') ? picked.length > 0 : picked.some((x) => vals.includes(x))) : vals.includes('*') ? Boolean(v) : vals.includes(v);
       };
-      const hide = isHiddenBy(f, matches);
+      const answer = (n: string) => String((form.elements as any).namedItem(n)?.value ?? '').trim().toLowerCase();
+      const other = !!f.notIfOther && !!answer(f.notIfOther[0]) && answer(f.notIfOther[0]) !== answer(f.notIfOther[1]) && !(form.elements as any).namedItem(f.n)?.checked;
+      const hide = other || isHiddenBy(f, matches);
       if (!wrap) return;
       wrap.hidden = hide;
       if (hide) wrap.querySelectorAll('input, select, textarea').forEach((x: any) => { if (x.type !== 'checkbox' && x.value) { x.value = ''; if (x.type === 'hidden') x.dispatchEvent(new Event('input')); } });

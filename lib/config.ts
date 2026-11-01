@@ -44,6 +44,8 @@ export type Field = {
   unsureFirst?: boolean; // a new row starts with that tick box on
   unsure?: string; // label of a tick box next to a date / time box that saves no value instead (e.g. "Not sure")
   hideWhen?: [string, string[]]; // hidden (and cleared) in the form while another field has one of these values
+  /** A tick box not asked once the first answer is filled in and differs from the second (a vendor other than the software itself); still shown when ticked, so it can be unticked. */
+  notIfOther?: [string, string];
   profileWhen?: (prof: any) => boolean; // field is shown only when the user's profile matches
   oHint?: string; // 'combo' / 'chips': the label shown beside its fixed choices (`o`) in the suggestions
   any?: string; // a choice that counts as every other one when filtering (e.g. a budget's "All seasons")
@@ -792,7 +794,7 @@ export const C: Record<string, Collection> = {
       { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
       f('name', 'Software name', '💻', 'combo', { from: OWN_WORK, ph: 'Type a name, or pick a business or job of yours' }), f('photo', 'Logo', '🖼️', 'file', { img: true, opt: true }), f('vendor', 'Vendor (brand)', '🏪', 'combo', { opt: true, ph: 'Search vendors or type a brand, e.g. Adobe', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['sw', 'vendor']], logoFrom: ['ven', 'name', 'logo'] }),
       // a software that's also a vendor (e.g. Canva): it shows in Lists › Vendors too; the other way round from a vendor's Is it a software also?
-      f('isVen', 'Is it a vendor also?', '🏪', 'checkbox'),
+      f('isVen', 'Is it a vendor also?', '🏪', 'checkbox', { notIfOther: ['vendor', 'name'] }),
       f('plat', 'Platform type', '📱', 'multi', { o: PLATS, opt: true }),
       // each link only when its platform is ticked
       f('iurl', 'iOS app link', '🍎', 'text', { opt: true, web: true, ph: 'Apple App Store link', showWhen: ['plat', ['Mobile application']], profileWhen: (p) => !p?.mobileOS || p.mobileOS === 'ios' || p.mobileOS === 'both' }),
