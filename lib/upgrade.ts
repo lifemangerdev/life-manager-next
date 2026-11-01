@@ -1,4 +1,5 @@
 import { notADish, seedDishes } from './dishes';
+import { WORD_SUBJECTS } from './config';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
 
 export const withTodoStatus = (rows: any[]) => rows.map((r) => (r.status ? r : { ...r, status: r.done ? 'Completed' : 'Not started' }));
@@ -166,5 +167,6 @@ export function upgrade(raw: any) {
   }
   raw[FIN_CATS_KEY] = Array.isArray(raw[FIN_CATS_KEY]) ? withCatIcons(raw[FIN_CATS_KEY]) : seedFinCats();
   raw[PROD_CATS_KEY] = Array.isArray(raw[PROD_CATS_KEY]) ? withProdIcons(raw[PROD_CATS_KEY]) : seedProdCats();
+  if (!Array.isArray(raw.wsub)) raw.wsub = WORD_SUBJECTS.map((name, i) => ({ id: i + 1, name }));
   return raw;
 }

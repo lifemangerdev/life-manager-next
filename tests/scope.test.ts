@@ -123,7 +123,7 @@ describe('the Study tab', () => {
   it('has Words, Skills and Institutes, moved out of Lists; Quotes stay in Lists', async () => {
     const { NAV } = await import('@/lib/config');
     const keys = (k: string) => (NAV.find((n: any) => n.k === k)!.subs as any[]).map((x) => x.k);
-    expect(keys('study').slice(0, 3)).toEqual(['word', 'sk', 'edu']);
+    expect(keys('study').slice(0, 4)).toEqual(['word', 'subj', 'sk', 'edu']);
     expect(keys('lists')).toContain('qt');
     expect(keys('lists').filter((k) => ['word', 'sk', 'edu'].includes(k))).toEqual([]);
   });

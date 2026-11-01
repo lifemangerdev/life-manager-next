@@ -543,7 +543,7 @@ export function Words() {
     }
     const now = JSON.stringify(chipValues(form, 'subj'));
     if (now !== (form.dataset.autoSubj || '[]')) return;
-    const known = [...new Set([...WORD_SUBJECTS, ...list('word').flatMap((w: any) => [].concat(w.subj || []) as string[])])];
+    const known = [...new Set([...WORD_SUBJECTS, ...list('wsub').map((x: any) => String(x.name || '')), ...list('word').flatMap((w: any) => [].concat(w.subj || []) as string[])])];
     const subjects = guessSubjects(word.value, known, list('word'));
     if (JSON.stringify(subjects) === now) return;
     form.dataset.autoSubj = JSON.stringify(subjects);
@@ -614,6 +614,58 @@ export function Words() {
       )}
       {importing ? <WordImport onClose={() => setImporting(false)} /> : null}
       {open ? <WordSheet key={open.id} w={list('word').find((x: any) => x.id === open.id) || open} onClose={() => setOpen(null)} onOpen={setOpen} /> : null}
+    </>
+  );
+}
+
+/** 🎓 Study › Subjects: what your words are filed under, how many are in each, and those words a click away. Renaming or deleting one changes its words too. */
+export function Subjects() {
+  const { list, setKey } = useStore();
+  const [openSub, setOpenSub] = useState<string | null>(null);
+  const [openWord, setOpenWord] = useState<any>(null);
+  const words = list('word'), subs = list('wsub');
+  // several deleted at once each build on the last
+  const wordsNow = useRef(words);
+  wordsNow.current = words;
+  const inSub = (r: any, name: string) => ([].concat(r.subj || []) as string[]).some((s) => s.toLowerCase() === name.toLowerCase());
+  const counts = useMemo(() => {
+    const m = new Map<string, number>();
+    words.forEach((w: any) => { if (!w.arch) ([].concat(w.subj || []) as string[]).forEach((s) => { const k = String(s).toLowerCase(); m.set(k, (m.get(k) || 0) + 1); }); });
+    return m;
+  }, [words]);
+  // a subject typed on a word appears here too
+  const missing = useMemo(() => {
+    const have = new Set(subs.map((s: any) => String(s.name || '').trim().toLowerCase())), out = new Map<string, string>();
+    words.forEach((w: any) => ([].concat(w.subj || []) as string[]).forEach((s) => { const k = String(s).trim().toLowerCase(); if (k && !have.has(k) && !out.has(k)) out.set(k, String(s).trim()); }));
+    return [...out.values()];
+  }, [words, subs]);
+  useEffect(() => {
+    if (!missing.length) return;
+    const now = Date.now();
+    setKey('wsub', [...list('wsub'), ...missing.map((name, i) => ({ id: now + i, name, created: new Date().toISOString() }))]);
+  }, [missing.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const changeWords = (name: string, to: (subj: string[]) => string[]) => {
+    const edited = new Date().toISOString();
+    wordsNow.current = wordsNow.current.map((w: any) => (inSub(w, name) ? { ...w, subj: to([].concat(w.subj || [])), edited } : w));
+    setKey('word', wordsNow.current);
+  };
+  const shown = openSub ? words.filter((w: any) => !w.arch && inSub(w, openSub)).sort((a: any, b: any) => textOrder.compare(String(a.word), String(b.word))) : [];
+  return (
+    <>
+      <Crud
+        k="wsub" editable confirmDelete="subject" empty="No subjects yet: add one, or type one on a word."
+        onOpen={(r) => setOpenSub(r.name)}
+        extra={[{ l: 'Words', ic: '🔤', cell: (r) => <button type="button" className="fclear" onClick={() => setOpenSub(r.name)}>🔤 {(counts.get(String(r.name).toLowerCase()) || 0).toLocaleString('en-IN')}</button> }]}
+        onEdited={(before, after) => { if (before.name !== after.name) changeWords(before.name, (l) => [...new Set(l.map((s) => (s.toLowerCase() === before.name.toLowerCase() ? after.name : s)))]); }}
+        onDeleted={(r) => changeWords(r.name, (l) => l.filter((s) => s.toLowerCase() !== String(r.name).toLowerCase()))}
+      />
+      {openSub && !openWord ? (
+        <Popup title={<>🎓 {openSub} ({shown.length.toLocaleString('en-IN')})</>} onClose={() => setOpenSub(null)}>
+          {shown.length ? <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{shown.slice(0, 500).map((w: any) => <button key={w.id} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => setOpenWord(w)}>{w.word}</button>)}</div> : <Empty>No words in this subject yet.</Empty>}
+          {shown.length > 500 ? <p className="mu">Showing the first 500. Filter by this subject in Words to see them all.</p> : null}
+        </Popup>
+      ) : null}
+      {openWord ? <WordSheet key={openWord.id} w={words.find((x: any) => x.id === openWord.id) || openWord} onClose={() => setOpenWord(null)} onOpen={setOpenWord} /> : null}
     </>
   );
 }
