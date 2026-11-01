@@ -777,7 +777,7 @@ export const C: Record<string, Collection> = {
       f('plat', 'Platform', '📱', 'select', { o: ['YouTube', 'Instagram', 'Vimeo', 'Facebook', 'X', 'TED', 'Other'], none: '—', filter: true }),
       LANG_F({ filter: true }),
       f('dur', 'Length (min)', '⏱️', 'number', { opt: true, filter: true, ranges: [['Under 5 min', 0, 5], ['5–20 min', 5, 20], ['20–60 min', 20, 60], ['1 hour +', 60, Infinity]] }),
-      f('status', 'Status', '🔖', 'select', { o: ['To watch', 'In progress', 'Watched'], filter: true }),
+      f('status', 'Status', '🔖', 'select', { o: ['To watch', 'In progress', 'Watched'], filter: true, inline: true }),
       f('prio', 'Priority', '🚩', 'select', { o: ['Must', 'Should', 'Could'], none: '—', opt: true, filter: true, inline: true, ranked: true }),
       f('tags', 'Tags', '🏷️', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. marketing, watch later' }),
       f('due', 'Due date', '⏳', 'date', { blank: true }),
