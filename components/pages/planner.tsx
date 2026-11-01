@@ -983,6 +983,9 @@ export function Habits() {
             photoInTitle
             reorderable
             confirmDelete="habit"
+            duplicable
+            // a copy starts with no history and isn't tied to the original's schedule activity or budget
+            dupReset={{ log: {}, isSch: false, sch: null, isBud: false, cost: '', arch: false }}
             defaults={{ rec: 'Daily' }}
             onAdded={(r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); }}
             onEdited={(_, r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); }}

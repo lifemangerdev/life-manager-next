@@ -1817,6 +1817,7 @@ export function Crud({
   addLabel,
   noAdd,
   duplicable,
+  dupReset,
   photoInTitle,
   freeze,
   controller,
@@ -1868,6 +1869,7 @@ export function Crud({
   addLabel?: string; // text of the add button and pop-up title, instead of "Add <noun>"
   noAdd?: boolean; // no ＋ Add button (e.g. a list of finished items under the main one)
   duplicable?: boolean; // a ⧉ button that copies a row and opens the copy for editing
+  dupReset?: Record<string, any>; // what a copy starts afresh with rather than taking from the original (its history, its links)
   photoInTitle?: boolean; // table: the photo as a thumbnail left of the name, not its own column
   freeze?: boolean; // table: the tick box and name columns stay put while scrolling sideways (like frozen columns in a spreadsheet)
   hideCols?: string[]; // fields this view leaves off its table and cards (e.g. weekly days on a daily tab)
@@ -2005,7 +2007,7 @@ export function Crud({
   /** A copy of a row (with its own copies of any stored photos / files), opened straight away for editing. */
   const duplicate = async (r: any) => {
     const id = Date.now();
-    const copy: any = { ...r, id, created: new Date().toISOString() };
+    const copy: any = { ...r, ...dupReset, id, created: new Date().toISOString() };
     delete copy.edited;
     if (nameF && typeof r[nameF.n] === 'string' && r[nameF.n]) copy[nameF.n] = `${r[nameF.n]} (copy)`;
     for (const f of c.f) {
