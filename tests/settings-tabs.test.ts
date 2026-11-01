@@ -32,5 +32,8 @@ it('general settings sit in a third tab, All', async () => {
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent!.includes('🗂️ All')) as HTMLElement).click(); });
   for (const x of [...moved, 'Summer', 'Monsoon', 'Autumn', 'Winter', 'Spring']) expect(el.textContent, x).toContain(x);
   expect(el.textContent).not.toContain('Work access');
+  expect(el.textContent).toContain('Keyboard shortcuts');
+  const keys = [...el.querySelectorAll('.keys kbd')].map((k) => k.textContent);
+  for (const k of ['S', 'N', 'Q', '/', 'K', 'Esc']) expect(keys).toContain(k);
   await act(async () => { root.unmount(); });
 });

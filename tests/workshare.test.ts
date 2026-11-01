@@ -85,6 +85,11 @@ it('the link and code open a read-only Work side, and a wrong code does not', as
   expect(el.textContent).toContain('Call lead');
   expect(el.textContent).not.toContain('SECRET');
   expect([...el.querySelectorAll('main button')].filter((b) => /^＋/.test(b.textContent || '') || b.getAttribute('title') === 'Edit' || b.getAttribute('title') === 'Delete')).toEqual([]);
+  // S goes to this list's search bar
+  (document.activeElement as HTMLElement | null)?.blur?.();
+  await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 's', bubbles: true })); });
+  expect((document.activeElement as HTMLElement).className).toContain('lsearch');
+  (document.activeElement as HTMLElement).blur();
   // every section they can open draws without crashing
   for (const name of [...nav.querySelectorAll('button .lbl')].map((x) => (x.textContent || '').trim())) {
     await open(name);

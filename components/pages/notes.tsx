@@ -4,7 +4,7 @@ import { linkHtml } from '@/lib/links';
 import { attDB, useStore } from '@/lib/store';
 import { VoiceClip, VoicePlayer, VoiceRecorder } from '../VoiceNotes';
 import { AddPopup, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
-import { bizIds } from '@/lib/config';
+import { bizIds, jobLabel } from '@/lib/config';
 import { createdIso, fmtStamp, Stamps } from '../Crud';
 import { cleanHtml, TOOLBAR } from './planner';
 import { printRich } from '@/lib/print';
@@ -76,12 +76,15 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
           {['Personal', 'Work', 'Both'].map((o) => <option key={o}>{o}</option>)}
         </select>
       </label>
-      {(share === 'Work' || share === 'Both') && list('biz').length ? (
+      {(share === 'Work' || share === 'Both') && (list('biz').length || list('wk').length) ? (
         <div style={{ fontSize: 12, color: 'var(--mu)' }}>
-          🏢 Which business (optional)
+          🏢 Which job or business (optional)
           <div className="ms">
             {list('biz').map((b: any) => (
               <label key={b.id}><input type="checkbox" name="biz" value={String(b.id)} defaultChecked={bizIds(note).includes(String(b.id))} /> {b.name}</label>
+            ))}
+            {list('wk').map((j: any) => (
+              <label key={j.id}><input type="checkbox" name="biz" value={`wk:${j.id}`} defaultChecked={bizIds(note).includes(`wk:${j.id}`)} /> {jobLabel(j)}</label>
             ))}
           </div>
         </div>
@@ -142,7 +145,12 @@ function NoteList({ which }: { which: Which }) {
   const folders = [...new Set(all.map((n: any) => n.folder).filter(Boolean))].sort() as string[];
   const tags = [...new Set(all.flatMap((n: any) => n.tags || []))].sort() as string[];
   const at = (n: any) => n.edited || n.created || '';
-  const bizName = (n: any) => bizIds(n).map((id) => list('biz').find((b: any) => String(b.id) === id)?.name).filter(Boolean).join(', ');
+  const bizName = (n: any) => bizIds(n).map((id) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}).replace('💼 ', '') : list('biz').find((b: any) => String(b.id) === id)?.name)).filter(Boolean).join(', ');
+  // 👤 Personal, 💼 Work or both, and which job or business
+  const whose = (n: any) => {
+    const side = n.share === 'Both' ? '👥 Both' : n.share === 'Work' ? '💼 Work' : '👤 Personal';
+    return <><span className="tag">{side}</span>{bizName(n) ? <span className="tag">🏢 {bizName(n)}</span> : null}</>;
+  };
   const print = (n: any) => printRich(n.title || 'Untitled', [n.folder ? `📁 ${n.folder}` : '', ...(n.tags || []).map((t: string) => '#' + t), n.edited ? `Edited ${fmtStamp(n.edited)}` : createdIso(n) ? `Created ${fmtStamp(createdIso(n))}` : ''].filter(Boolean).join(' · '), cleanHtml(n.html || ''));
   const rows = all
     .filter((n: any) => !folder || n.folder === folder)
@@ -235,7 +243,7 @@ function NoteList({ which }: { which: Which }) {
               <div className="rt note-body" dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(n.html || '')) }} />
               {(n.voice || []).length ? <div className="voice-list">{n.voice.map((c: VoiceClip) => <VoicePlayer key={c.id} clip={c} />)}</div> : null}
               <div>
-                {bizName(n) ? <span className="tag">🏢 {bizName(n)}</span> : n.share === 'Work' ? <span className="tag">💼 Work</span> : null}
+                {whose(n)}
                 {n.folder ? <span className="tag">📁 {n.folder}</span> : null}
                 {(n.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}
               </div>
@@ -251,6 +259,7 @@ function NoteList({ which }: { which: Which }) {
         <FullView
           title={<>{view.pin ? '📌 ' : ''}{view.title || 'Untitled'}</>}
           meta={<>
+            {whose(view)}
             {view.folder ? <span className="tag">📁 {view.folder}</span> : null}
             {(view.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}
             <Stamps r={view} />

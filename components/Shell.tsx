@@ -137,6 +137,15 @@ function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => voi
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = /^(INPUT|TEXTAREA|SELECT)$/.test((e.target as HTMLElement)?.tagName || '') || (e.target as HTMLElement)?.isContentEditable;
+      // S: this list's search bar, or on a page without one, the sidebar's
+      if (e.key.toLowerCase() === 's' && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && !document.querySelector('.modal-bg')) {
+        e.preventDefault();
+        const here = document.querySelector('input.lsearch') as HTMLInputElement | null;
+        if (here) { here.focus(); return; }
+        if (mini) expand();
+        setTimeout(() => ref.current?.focus(), 0);
+        return;
+      }
       if (((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') || (e.key === '/' && !typing)) {
         e.preventDefault();
         if (mini) expand();

@@ -574,6 +574,31 @@ function SeasonSettings() {
   );
 }
 
+const SHORTCUTS: [string[], string][] = [
+  [['S'], 'Search this list (or the sidebar, on a page without a list)'],
+  [['N'], 'Add to this page'],
+  [['Q'], 'Quick capture'],
+  [['/'], 'Go to any page or find your data'],
+  [['Ctrl', 'K'], 'The same (⌘ K on a Mac)'],
+  [['↑', '↓', 'Enter'], 'Move through search results and open one'],
+  [['←', '→'], 'Previous or next, when an item is open full page'],
+  [['Tab'], 'In a checklist: make the item a sub-item (Shift + Tab undoes it)'],
+  [['Esc'], 'Close a pop-up or menu, or leave a full screen view'],
+];
+/** ⌨️ The keyboard shortcuts; single letters work whenever you aren't typing or in a pop-up. */
+function ShortcutsCard() {
+  return (
+    <Card title="⌨️ Keyboard shortcuts">
+      <dl className="keys">
+        {SHORTCUTS.map(([ks, what]) => (
+          <div key={what}><dt>{ks.map((k) => <kbd key={k}>{k}</kbd>)}</dt><dd>{what}</dd></div>
+        ))}
+      </dl>
+      <p className="mu" style={{ margin: '8px 0 0', fontSize: 12 }}>S, N, Q and / work whenever you aren’t typing in a box.</p>
+    </Card>
+  );
+}
+
 export function Settings() {
   const [modePick, setModePick] = useState<string | null>(null);
   const { S, setKey, replaceAll, logout } = useStore();
@@ -720,6 +745,7 @@ export function Settings() {
             </form>
             <p className="mu" style={{ marginBottom: 0 }}>Changes the symbol and formatting of every amount in the app. Amounts are not converted.</p>
           </Card>
+          <ShortcutsCard />
         </Fragment>
       )]]}
       main={

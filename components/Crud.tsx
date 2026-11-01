@@ -2456,7 +2456,7 @@ export function Crud({
     <>
       <div className="lbar">
         {noAdd ? null : <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => { setErr(''); setAdding(true); }}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>}
-        {hasFilters ? <input type="search" className="lsearch" placeholder={`🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => setFlt({ ...flt, __q: e.target.value })} aria-label="Search" /> : null}
+        {hasFilters ? <input type="search" className="lsearch" title="Shortcut: S" placeholder={`🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => setFlt({ ...flt, __q: e.target.value })} aria-label="Search" /> : null}
         <div style={{ flex: 1 }} />
         {base.length ? (
           <div className="lctl">
