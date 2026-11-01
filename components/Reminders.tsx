@@ -101,6 +101,16 @@ export function previewSound(id: string, vol = 100) {
   previewTimer = setTimeout(stopRing, 3500);
 }
 
+/**
+ * What rings: Settings' ⏱️ timer sound when a timer's time is up (when set), else an activity's own sound, else Settings' 💼 work
+ * sound for a work one (when set) or the 👤 personal sound.
+ */
+export function ringSound(pops: { up?: boolean; sound?: string; work?: boolean }[], prof: any) {
+  if (prof.alarmSoundTimer && pops.some((p) => p.up)) return prof.alarmSoundTimer;
+  const first = pops.find((p) => p.sound) || pops[0];
+  return first?.sound || (first?.work && prof.alarmSoundWork) || prof.alarmSound;
+}
+
 /* ---------- Already-reminded keys (per day, so a reload doesn't repeat a reminder) ---------- */
 
 const readFired = (day: string): string[] => {
@@ -215,14 +225,12 @@ export function Reminders() {
   }, [on, lead, quietNow]);
 
   // the alarm sounds while any reminder is open, until its pop-up is clicked
-  const ringing = pops.length > 0;
+  const ringing = pops.length > 0, timeUp = pops.some((p) => p.up);
   useEffect(() => {
     if (!ringing) return;
-    // an activity's own sound when it has one, else Settings' 💼 work sound for a work one (when set) or the 👤 personal sound
-    const first = pops.find((p) => p.sound) || pops[0];
-    startRing(first?.sound || (first?.work && prof.alarmSoundWork) || prof.alarmSound, prof.alarmVol ?? 100);
+    startRing(ringSound(pops, prof), prof.alarmVol ?? 100);
     return stopRing;
-  }, [ringing]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [ringing, timeUp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!pops.length) return null;
   const close = (key: string) => setPops((cur) => cur.filter((x) => x.key !== key));

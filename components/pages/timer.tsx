@@ -1,5 +1,6 @@
 'use client';
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { useStore } from '@/lib/store';
 import { fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
@@ -223,6 +224,43 @@ export function TimeSpent({ rows, empty }: { rows: any[]; empty: string }) {
   );
 }
 
+/**
+ * ⛶ Focus: the whole screen, with just the task's name and the clock. The page itself goes full screen rather than this view, so
+ * the time's-up pop-up still shows over it. The screen stays awake where the browser allows.
+ */
+function FocusView({ task, clock, onClose }: { task: string; clock: string; onClose: () => void }) {
+  const closeBtn = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    closeBtn.current?.focus();
+    let lock: any = null, gone = false;
+    const awake = () => { (navigator as any).wakeLock?.request('screen').then((l: any) => { if (gone) l.release().catch(() => {}); else lock = l; }).catch(() => {}); };
+    awake();
+    // the browser lets the screen sleep again whenever the tab is hidden
+    const back = () => { if (document.visibilityState === 'visible') awake(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const left = () => { if (!document.fullscreenElement) onClose(); };
+    document.addEventListener('visibilitychange', back);
+    document.addEventListener('keydown', key);
+    document.addEventListener('fullscreenchange', left);
+    return () => {
+      gone = true;
+      lock?.release().catch(() => {});
+      document.removeEventListener('visibilitychange', back);
+      document.removeEventListener('keydown', key);
+      document.removeEventListener('fullscreenchange', left);
+      if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return createPortal(
+    <div className="tt-focus" role="dialog" aria-modal="true" aria-label={`Focus: ${task}`}>
+      <button ref={closeBtn} type="button" className="tt-focus-x" aria-label="Leave focus view" title="Leave focus view (Esc)" onClick={onClose}>✕</button>
+      <div className="tt-focus-name">{task}</div>
+      <div className="tt-focus-clock" aria-live="off">{clock}</div>
+    </div>,
+    document.body
+  );
+}
+
 /** The live timer. `compact` is the Overview strip: shown only while a timer is running. */
 export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () => void }) {
   const { S, setKey, add, list } = useStore();
@@ -233,6 +271,7 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
   const gigs = list('frl').filter((x: any) => !['Completed', 'Cancelled'].includes(x.status));
   const run = S[RUN_KEY];
   const [now, setNow] = useState(Date.now());
+  const [focus, setFocus] = useState(false);
   // the category picked in the start form (picking a task or habit sets it too); Subcategory shows only for Work
   const [cat, setCat] = useState(() => (cats.includes('Work') ? 'Work' : cats[0]));
   useEffect(() => {
@@ -272,8 +311,11 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
         <div className="tt-clock" aria-live="off">{clock}</div>
         <div style={{ display: 'flex', gap: 8 }}>
           {compact && onOpen ? <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onOpen}>Open</button> : null}
+          {/* phones without the full screen feature still get the view, filling the page */}
+          <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { document.documentElement.requestFullscreen?.().catch(() => {}); setFocus(true); }}>⛶ Focus</button>
           <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={stop}>⏹ Stop</button>
         </div>
+        {focus ? <FocusView task={run.task} clock={clock} onClose={() => setFocus(false)} /> : null}
       </div>
     );
   }

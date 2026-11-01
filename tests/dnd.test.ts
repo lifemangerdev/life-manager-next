@@ -41,3 +41,14 @@ it('keeps reminders quiet but lets the timer ring', async () => {
   expect(quiet.textContent).not.toContain('Call bank');
   expect(quiet.textContent).toContain('Deep work');
 });
+
+it('the timer rings with its own sound, leaving the others alone', async () => {
+  const { ringSound } = await import('@/components/Reminders');
+  const prof = { alarmSound: 'pop', alarmSoundWork: 'bell', alarmSoundTimer: 'siren' };
+  expect(ringSound([{ up: true }], prof)).toBe('siren');
+  expect(ringSound([{ work: true }, { up: true }], prof)).toBe('siren');
+  expect(ringSound([{}], prof)).toBe('pop');
+  expect(ringSound([{ work: true }], prof)).toBe('bell');
+  expect(ringSound([{ sound: 'chime' }], prof)).toBe('chime');
+  expect(ringSound([{ up: true }], { alarmSound: 'pop' })).toBe('pop');
+});

@@ -748,6 +748,16 @@ export function Settings() {
           </select>
           <button type="button" className="fclear" onClick={() => previewSound(p.alarmSoundWork || p.alarmSound || 'pop', p.alarmVol ?? 100)}>▶ Preview</button>
         </div>
+        {/* the timer's time's-up, apart from schedule, habits and tasks */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
+          🔊 ⏱️ Timer sound
+          <select value={p.alarmSoundTimer || ''} style={{ width: 'auto' }} onChange={(e) => { setKey('prof', { ...p, alarmSoundTimer: e.target.value }); if (e.target.value) previewSound(e.target.value, p.alarmVol ?? 100); }}>
+            <option value="">Same as personal</option>
+            <optgroup label="Loud — to wake you from deep sleep">{SOUNDS.filter((x) => x.loud).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
+            <optgroup label="Calm">{SOUNDS.filter((x) => !x.loud).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
+          </select>
+          <button type="button" className="fclear" onClick={() => previewSound(p.alarmSoundTimer || p.alarmSound || 'pop', p.alarmVol ?? 100)}>▶ Preview</button>
+        </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
           🔉 Volume
           <input type="range" min="10" max="100" step="5" style={{ width: 180 }} defaultValue={p.alarmVol ?? 100} key={'v' + (p.alarmVol ?? 100)}
