@@ -18,3 +18,9 @@ export function withDebtBalances(prev: any, next: any) {
   });
   return changed ? { ...next, debt } : next;
 }
+
+/** What a debt saved without a name goes by: its contact, else plainly "Debt" with its date. */
+export function debtName(r: any, contacts: any[]) {
+  const who = contacts.find((c: any) => String(c.id) === String(r.con))?.name;
+  return String(who || `Debt${r.date ? ` · ${r.date}` : ''}`);
+}

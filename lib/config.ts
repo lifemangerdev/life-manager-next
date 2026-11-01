@@ -115,7 +115,7 @@ export const BIZ_CATS_KEY = 'bcat';
 const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bottle', 'bag', 'carton', 'can', 'roll', 'pair', 'set', 'metre', 'feet'];
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
-  wp: ['mus'], debt: ['con', 'rate'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['photo', 'plc', 'ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
+  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['photo', 'plc', 'ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
   video: ['prio', 'tags'], ven: ['web', 'phone', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['att', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -537,14 +537,15 @@ export const C: Record<string, Collection> = {
     f: [
       ...SIDE_F(),
       f('direction', 'Direction', '↔️', 'text', { hide: true }),
-      f('name', 'Debt name', '💳'),
+      f('name', 'Debt name', '💳', 'text', { opt: true, ph: 'Optional: it takes the contact’s name if left blank' }),
       f('con', 'Contact', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No contact', opt: true }),
+      f('date', 'Date', '📅', 'date', { opt: true }),
       f('orig', 'Amount', '💰', 'number', { m: true, ph: 'The full amount, at the start' }),
       // worked out: the amount less what's been paid back (Towards debt on expenses, Repays a loan on money in)
       f('bal', 'Balance', '🧾', 'number', { m: true, derive: (r) => r.bal }),
       f('rate', 'Interest % p.a.', '📈', 'number', { opt: true }),
-      f('pay', 'Payment amount', '🗓️', 'number', { m: true }),
-      f('payType', 'Payment type', '🔁', 'select', { o: ['Monthly', 'One-time', 'Yearly', 'Quarterly'] }),
+      f('pay', 'Instalment', '🗓️', 'number', { m: true, opt: true, ph: 'What you pay each time, if in parts' }),
+      f('payType', 'Instalment repeats', '🔁', 'select', { o: ['Monthly', 'One-time', 'Yearly', 'Quarterly'], opt: true }),
     ],
   },
   inv: { f: [...SIDE_F(), f('name', 'Investment', '💹'), f('type', 'Type', '🧩', 'select', { o: ['Stocks', 'Mutual Fund', 'FD', 'Gold', 'Crypto', 'Real Estate', 'PPF/EPF', 'Other'] }), f('cost', 'Amount invested', '💰', 'number', { m: true }), f('val', 'Current value', '📊', 'number', { m: true })] },

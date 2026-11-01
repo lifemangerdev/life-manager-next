@@ -1,4 +1,5 @@
 'use client';
+import { debtName } from '@/lib/debts';
 import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, ReactNode, useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
@@ -1341,6 +1342,8 @@ function DebtSide({ side }: { side: Side }) {
   const { list } = useStore();
   const [tab, setTab] = useState<'Owed' | 'Lent'>('Owed');
   const debts = list('debt').filter((r: any) => onSide(r, side));
+  const { patch } = useStore();
+  const nameDebt = (r: any) => { if (!String(r.name || '').trim()) patch('debt', r.id, { name: debtName(r, list('con')) }); };
   const owed = debts.filter((r: any) => !r.direction || r.direction === 'Owed');
   const lent = debts.filter((r: any) => r.direction === 'Lent');
   const rows = tab === 'Owed' ? owed : lent;
@@ -1386,6 +1389,8 @@ function DebtSide({ side }: { side: Side }) {
             confirmDelete="debt"
             filter={(r: any) => onSide(r, side) && (tab === 'Owed' ? !r.direction || r.direction === 'Owed' : r.direction === 'Lent')}
             defaults={{ ...sideDefaults(side), direction: tab }}
+            onAdded={nameDebt}
+            onEdited={(_, r) => nameDebt(r)}
             fieldTotals={{
               bal: (shown) => money(sumOf(shown, 'bal')),
               pay: (shown) => money(sumOf(shown, 'pay')),
