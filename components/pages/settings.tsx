@@ -15,6 +15,7 @@ import { WeatherLocation } from '../Weather';
 import { NavCtx } from './home';
 import { VaultSettings } from '../Vault';
 import { WorkShareSettings } from '../WorkShare';
+import { DARK_FROM, DARK_TO } from '@/lib/dnd';
 import { previewSound, SOUNDS } from '../Reminders';
 import { APP_LANGS } from '@/lib/i18n';
 
@@ -574,6 +575,7 @@ function SeasonSettings() {
 }
 
 export function Settings() {
+  const [modePick, setModePick] = useState<string | null>(null);
   const { S, setKey, replaceAll, logout } = useStore();
   const canInstall = useInstall().show;
   const [note, setNote] = useState('');
@@ -662,12 +664,19 @@ export function Settings() {
           </label>
           <label>
             🌓 Mode
-            <select name="mode" defaultValue={p.mode || 'light'}>
+            <select name="mode" defaultValue={p.mode || 'light'} onChange={(e) => setModePick(e.target.value)}>
               <option value="light">Light</option>
               <option value="dark">Dark</option>
               <option value="auto">Auto (system)</option>
+              <option value="time">Auto (by time of day)</option>
             </select>
           </label>
+          {(modePick ?? p.mode) === 'time' ? (
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+              <label>🌙 Dark from<input type="time" name="darkFrom" defaultValue={p.darkFrom || DARK_FROM} /></label>
+              <label>☀️ until<input type="time" name="darkTo" defaultValue={p.darkTo || DARK_TO} /></label>
+            </div>
+          ) : null}
           <label>
             🎨 Color theme
             <select name="accent" defaultValue={p.accent || 'black'}>

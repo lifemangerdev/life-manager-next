@@ -16,6 +16,7 @@ import { usePastePhotos } from './ui';
 import { Reminders } from './Reminders';
 import { WorkShareSync } from './WorkShare';
 import { WORK_HIDDEN_TABS } from '@/lib/workshare';
+import { themeNow } from '@/lib/dnd';
 import { AskClaude } from './AskClaude';
 import { QuickCapture } from './QuickCapture';
 import { PageCover } from './PageCover';
@@ -85,7 +86,7 @@ function useTheme() {
   useEffect(() => {
     const apply = () => {
       const r = document.documentElement;
-      const mode = p.mode || 'light';
+      const mode = themeNow(p);
       r.dataset.theme = mode;
       const dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
       const t = THEMES[p.accent] || THEMES.black;
@@ -97,8 +98,10 @@ function useTheme() {
     apply();
     const mq = matchMedia('(prefers-color-scheme: dark)');
     mq.addEventListener('change', apply);
-    return () => mq.removeEventListener('change', apply);
-  }, [p.mode, p.accent, p.font]);
+    // by time of day: changes over when the hour comes
+    const i = setInterval(apply, 60000);
+    return () => { mq.removeEventListener('change', apply); clearInterval(i); };
+  }, [p.mode, p.accent, p.font, p.darkFrom, p.darkTo]);
 }
 
 function Clock() {

@@ -61,3 +61,16 @@ it('shows up as a view on Expenses and Money In, with high and low named', async
     localStorage.clear();
   }
 });
+
+it('analytics has the curve, by amount or number of transactions', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { ExpenseAnalytics } = await import('@/components/pages/finance');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(ExpenseAnalytics, { biz: '*' })); });
+  expect(el.querySelector('.txcv svg')).toBeTruthy();
+  expect(el.querySelector('.txcv')!.textContent).toContain('₹900');
+  await act(async () => { ([...el.querySelectorAll('.txcv .vtog button')].find((b) => b.textContent === 'Transactions') as HTMLElement).click(); });
+  expect(el.querySelector('.txcv')!.textContent).toMatch(/High 2 transactions/);
+  await act(async () => { root.unmount(); });
+});

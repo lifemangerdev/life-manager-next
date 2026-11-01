@@ -366,6 +366,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
 
   return (
     <>
+      <TxCurve rows={exps} what="Expenses" />
       <div className="an-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div className="sub" role="group" aria-label="Period" style={{ margin: 0 }}>
           {PERIODS.map(([k, l]) => <button key={k} className={p === k ? 'on' : ''} onClick={() => setP(k)}>{l}</button>)}
@@ -529,6 +530,7 @@ function MoneyInAnalytics({ side }: { side: Side }) {
 
   return (
     <>
+      <TxCurve rows={all} what="Money in" />
       <div className="an-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div className="sub" role="group" aria-label="Period" style={{ margin: 0 }}>
           {PERIODS.map(([k, l]) => <button key={k} className={p === k ? 'on' : ''} onClick={() => setP(k)}>{l}</button>)}

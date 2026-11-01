@@ -23,7 +23,10 @@ export function TxCurve({ rows, what, amount = (r) => +r.amt || 0 }: { rows: any
   }, []);
   const [hover, setHover] = useState<number | null>(null);
 
-  const list: Bucket[] = buckets(rows, gran, amount, today());
+  // how much moved, or how many transactions (the velocity)
+  const [byCount, setByCount] = useState(false);
+  const list: Bucket[] = buckets(rows, gran, amount, today()).map((b) => (byCount ? { ...b, total: b.count } : b));
+  const show = (v: number) => (byCount ? `${v.toLocaleString('en-IN')} ${v === 1 ? 'transaction' : 'transactions'}` : money(v));
   const { high, low } = highLow(list);
   const scale = ticks(Math.max(0, ...list.map((b) => b.total)));
   const top = scale[scale.length - 1] || 1;
@@ -49,14 +52,18 @@ export function TxCurve({ rows, what, amount = (r) => +r.amt || 0 }: { rows: any
   return (
     <div className="card txcv">
       <div className="cv-h">
-        <b>📈 {what} by {gran}</b>
+        <b>📈 {what}{byCount ? ': transactions' : ''} by {gran}</b>
+        <div className="vtog" role="group" aria-label="Measure">
+          <button type="button" className={byCount ? '' : 'on'} aria-pressed={!byCount} onClick={() => setByCount(false)}>Amount</button>
+          <button type="button" className={byCount ? 'on' : ''} aria-pressed={byCount} onClick={() => setByCount(true)}>Transactions</button>
+        </div>
         <div className="vtog" role="group" aria-label="Show by">
           {GRANS.map(([g, l]) => <button key={g} type="button" className={gran === g ? 'on' : ''} aria-pressed={gran === g} onClick={() => setGran(g)}>{l}</button>)}
         </div>
       </div>
       {!list.length ? <p className="mu">Nothing dated to show.</p> : (
         <div ref={box} className="cv-plot" onPointerLeave={() => setHover(null)}>
-          <svg width="100%" height={HEIGHT} role="img" aria-label={`${what} by ${gran}${high >= 0 ? `: high ${money(list[high].total)} in ${list[high].label}` : ''}${low >= 0 ? `, low ${money(list[low].total)} in ${list[low].label}` : ''}`}
+          <svg width="100%" height={HEIGHT} role="img" aria-label={`${what} by ${gran}${high >= 0 ? `: high ${show(list[high].total)} in ${list[high].label}` : ''}${low >= 0 ? `, low ${show(list[low].total)} in ${list[low].label}` : ''}`}
             tabIndex={0}
             onKeyDown={(e) => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { e.preventDefault(); const d = e.key === 'ArrowRight' ? 1 : -1; setHover(Math.max(0, Math.min(list.length - 1, (hover ?? (d > 0 ? -1 : list.length)) + d))); } else if (e.key === 'Escape') setHover(null); }}
             onBlur={() => setHover(null)}
@@ -79,15 +86,15 @@ export function TxCurve({ rows, what, amount = (r) => +r.amt || 0 }: { rows: any
               </>
             ) : null}
             {list.length < 40 ? pts.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r={i === high || i === low ? 5 : 3} className={i === high ? 'cv-dot hi' : i === low ? 'cv-dot lo' : 'cv-dot'} />) : [high, low].filter((i) => i >= 0).map((i) => <circle key={i} cx={pts[i][0]} cy={pts[i][1]} r={5} className={i === high ? 'cv-dot hi' : 'cv-dot lo'} />)}
-            {high >= 0 ? label(high, `▲ High ${money(list[high].total)}`) : null}
-            {low >= 0 && low !== high ? label(low, `▼ Low ${money(list[low].total)}`) : null}
+            {high >= 0 ? label(high, `▲ High ${show(list[high].total)}`) : null}
+            {low >= 0 && low !== high ? label(low, `▼ Low ${show(list[low].total)}`) : null}
             {shown !== null ? <><line x1={pts[shown][0]} x2={pts[shown][0]} y1={PAD.t} y2={base} className="cv-cross" /><circle cx={pts[shown][0]} cy={pts[shown][1]} r={6} className="cv-dot on" /></> : null}
           </svg>
           {tip ? (
             <div className="cv-tip" style={{ left: Math.min(width - 170, Math.max(0, pts[shown!][0] - 80)), top: 4 }}>
               <b>{tip.label}{tip.open ? ' (so far)' : ''}</b>
-              <span>{money(tip.total)}</span>
-              <small className="mu">{tip.count} {tip.count === 1 ? 'entry' : 'entries'}{tip.count ? ` · largest ${money(tip.top)}` : ''}</small>
+              <span>{show(tip.total)}</span>
+              <small className="mu">{byCount ? '' : `${tip.count} ${tip.count === 1 ? 'entry' : 'entries'}`}{tip.top ? `${byCount ? '' : ' · '}largest ${money(tip.top)}` : ''}</small>
             </div>
           ) : null}
         </div>
