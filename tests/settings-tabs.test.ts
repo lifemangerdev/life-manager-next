@@ -1,0 +1,36 @@
+// @vitest-environment jsdom
+import { createElement as h, act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+import { NAV } from '@/lib/config';
+import { parseRoute, routePath } from '@/lib/slug';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const store: any = { S: { prof: {}, me: {} }, list: () => [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off', loginPhone: '', logout() {} };
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+
+it('Habits is called Habit Tracker, at its own address', () => {
+  expect(NAV.find((n) => n.k === 'habits')!.t).toBe('Habit Tracker');
+  expect(routePath('habits', 'x')).toBe('/habit-tracker');
+  expect(parseRoute('/habit-tracker')).toEqual({ tab: 'habits', sub: 'x' });
+  expect(parseRoute('/habits')).toEqual({ tab: 'habits', sub: 'x' });
+});
+
+it('general settings sit in a third tab, All', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { Settings } = await import('@/components/pages/settings');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(Settings)); });
+  const tabs = [...el.querySelectorAll('button')].map((b) => b.textContent || '');
+  const at = (x: string) => tabs.findIndex((t) => t.includes(x));
+  expect(at('Personal')).toBeLessThan(at('Business'));
+  expect(at('Business')).toBeLessThan(at('🗂️ All'));
+  const moved = ['Appearance', 'Google Maps', 'Date, time & week', 'Weather', 'Seasons', 'Currency'];
+  for (const x of moved) expect(el.textContent, x).not.toContain(x);
+  for (const x of ['Account', 'Reminders', 'Work access', 'Backups']) expect(el.textContent, x).toContain(x);
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent!.includes('🗂️ All')) as HTMLElement).click(); });
+  for (const x of [...moved, 'Summer', 'Monsoon', 'Autumn', 'Winter', 'Spring']) expect(el.textContent, x).toContain(x);
+  expect(el.textContent).not.toContain('Work access');
+  await act(async () => { root.unmount(); });
+});

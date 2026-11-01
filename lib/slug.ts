@@ -12,10 +12,14 @@ export function routePath(tab: string, sub: string) {
   return `/${slugify(n.t)}/${slugify(s.t)}`;
 }
 
+// addresses from before a page was renamed still open it
+const OLD_NAMES: Record<string, string> = { habits: 'habit-tracker' };
+
 /** The page an address means; null when it isn't one. */
 export function parseRoute(path: string): { tab: string; sub: string } | null {
-  const [a, b, ...rest] = path.split('/').filter(Boolean);
-  if (!a) return { tab: 'home', sub: 'x' };
+  const [named, b, ...rest] = path.split('/').filter(Boolean);
+  if (!named) return { tab: 'home', sub: 'x' };
+  const a = OLD_NAMES[named] || named;
   const n = NAV.find((x) => slugify(x.t) === a);
   if (!n || rest.length) return null;
   if (!b) return { tab: n.k, sub: n.subs[0].k };
@@ -24,10 +28,10 @@ export function parseRoute(path: string): { tab: string; sub: string } | null {
 }
 
 /** Every page's address parts, for building them ahead of time. */
-export const allRoutes = () => NAV.filter((n) => n.k !== 'home').flatMap((n) => {
+export const allRoutes = () => [...NAV.filter((n) => n.k !== 'home').flatMap((n) => {
   const top = [slugify(n.t)];
   return n.subs.length < 2 ? [top] : [top, ...n.subs.map((s) => [slugify(n.t), slugify(s.t)])];
-});
+}), ...Object.keys(OLD_NAMES).map((x) => [x])];
 
 /** The tab in the address (`tab`, or `tab2` for tabs inside tabs). */
 export const tabInUrl = (param: string) => (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get(param) || '');

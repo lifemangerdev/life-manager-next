@@ -1,5 +1,5 @@
 'use client';
-import { ChangeEvent, FormEvent, useContext, useEffect, useRef, useState } from 'react';
+import { ChangeEvent, FormEvent, Fragment, useContext, useEffect, useRef, useState } from 'react';
 import { catTxn, renameCat, SUB_SEP } from '@/lib/categories';
 import { BIZ_CATS_KEY, bizIds, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, MONTH_NAMES, REL_CATS_KEY, relPath, relSideOf, THEMES, WORK_CATS_KEY } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
@@ -609,16 +609,122 @@ export function Settings() {
   return (
     <Tabbed
       label="👤 Personal"
-      more={[['🏢 Business', <BusinessSettings key="biz" />]]}
+      more={[['🏢 Business', <BusinessSettings key="biz" />], ['🗂️ All', (
+        <Fragment key="all">
+          {note ? <Card style={{ color: 'var(--ac)' }}>{note}</Card> : null}
+          {canInstall ? (
+            <Card title="📲 Install app">
+              <p className="mu" style={{ marginTop: 0 }}>Install Life Manager on this device to open it from your Home Screen, Dock or Start menu in its own window, like any other app.</p>
+              <InstallButton className="btn" />
+            </Card>
+          ) : null}
+          <Card title="Appearance">
+            <form onSubmit={saveLook}>
+              <label>
+                🗣️ App language
+                <select name="appLang" defaultValue={p.appLang || 'en'}>
+                  {APP_LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </label>
+              <label>
+                🌓 Mode
+                <select name="mode" defaultValue={p.mode || 'light'} onChange={(e) => setModePick(e.target.value)}>
+                  <option value="light">Light</option>
+                  <option value="dark">Dark</option>
+                  <option value="auto">Auto (system)</option>
+                  <option value="time">Auto (by time of day)</option>
+                </select>
+              </label>
+              {(modePick ?? p.mode) === 'time' ? (
+                <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
+                  <label>🌙 Dark from<input type="time" name="darkFrom" defaultValue={p.darkFrom || DARK_FROM} /></label>
+                  <label>☀️ until<input type="time" name="darkTo" defaultValue={p.darkTo || DARK_TO} /></label>
+                </div>
+              ) : null}
+              <label>
+                🎨 Color theme
+                <select name="accent" defaultValue={p.accent || 'black'}>
+                  {Object.entries(THEMES).map(([k, t]) => <option key={k} value={k}>{t[0]}</option>)}
+                </select>
+              </label>
+              <label>
+                🔤 Font
+                <select name="font" defaultValue={p.font || 'system'}>
+                  {Object.entries(FONTS).map(([k, t]) => <option key={k} value={k}>{t[0]}</option>)}
+                </select>
+              </label>
+              <button className="btn">Save</button>
+            </form>
+          </Card>
+          <Card title="🗺️ Google Maps">
+            <form onSubmit={saveLook}>
+              <label>
+                🔑 Google Maps API key
+                <PasswordInput name="gmapsKey" defaultValue={p.gmapsKey || ''} placeholder={process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ? 'Using the app’s built-in key — type one to use your own' : 'AIza…'} autoComplete="off" spellCheck={false} />
+              </label>
+              <button className="btn">Save</button>
+            </form>
+            <p className="mu" style={{ marginBottom: 0, fontSize: 13 }}>
+              With a key, address boxes (e.g. Vendors) suggest addresses from Google Places; without one they use OpenStreetMap.
+              To get a key: in <a href="https://console.cloud.google.com/google/maps-apis" target="_blank" rel="noopener noreferrer">Google Cloud Console</a>,
+              enable <b>Places API (New)</b>, create an API key, and restrict it to this site and to Places API. Google bills per search beyond its free
+              monthly allowance. The key is stored only in this browser and included in Export data.
+            </p>
+          </Card>
+          <Card title="📅 Date, time & week">
+            <form onSubmit={saveLook}>
+              <label>
+                📅 Date format
+                <select name="dfmt" defaultValue={p.dfmt || 'D MMM YYYY'}>
+                  {DATE_FORMATS.map(([k]) => <option key={k} value={k}>{k} — e.g. {fmtDate(today(), k)}</option>)}
+                </select>
+              </label>
+              <label>
+                🕒 Time format
+                <select name="tfmt" defaultValue={p.tfmt || '12h'}>
+                  <option value="12h">12-hour — e.g. 10:30 pm</option>
+                  <option value="24h">24-hour — e.g. 22:30</option>
+                </select>
+              </label>
+              <label>
+                📆 Start week on
+                <select name="wstart" defaultValue={p.wstart || 'Mon'}>
+                  {WEEK_STARTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                </select>
+              </label>
+              <label>
+                🌍 Time zone
+                <select name="timeZone" defaultValue={p.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}>
+                  {TIME_ZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
+                  {p.timeZone && !TIME_ZONES.includes(p.timeZone) ? <option value={p.timeZone}>{p.timeZone}</option> : null}
+                </select>
+              </label>
+              <button className="btn">Save</button>
+            </form>
+            <p className="mu" style={{ marginBottom: 0 }}>Date and time formats apply throughout the app. The selected time zone is used for Journal auto-creation at 4:01 AM; other dates and times continue to use your device’s local time. Date boxes in forms follow your browser’s own format.</p>
+          </Card>
+          <Card title="🌦️ Weather">
+            <WeatherLocation />
+            <p className="mu" style={{ marginBottom: 0 }}>Used by the weather card on the Overview page. Forecasts come from Open-Meteo (free, no account); only this place is sent to it.</p>
+          </Card>
+          <SeasonSettings />
+          <Card title="Currency">
+            <form onSubmit={saveLook}>
+              <label>
+                💱 Currency
+                <select name="cur" defaultValue={p.cur || 'INR'}>
+                  {CURRENCIES.map(([c, l]) => <option key={c} value={c}>{l} ({c})</option>)}
+                </select>
+              </label>
+              <button className="btn">Save</button>
+            </form>
+            <p className="mu" style={{ marginBottom: 0 }}>Changes the symbol and formatting of every amount in the app. Amounts are not converted.</p>
+          </Card>
+        </Fragment>
+      )]]}
       main={
     <>
       {note ? <Card style={{ color: 'var(--ac)' }}>{note}</Card> : null}
-      {canInstall ? (
-        <Card title="📲 Install app">
-          <p className="mu" style={{ marginTop: 0 }}>Install Life Manager on this device to open it from your Home Screen, Dock or Start menu in its own window, like any other app.</p>
-          <InstallButton className="btn" />
-        </Card>
-      ) : null}
       <Card title="🔐 Account">
         <p className="mu" style={{ marginTop: 0 }}>
           Your data is saved to your account in Supabase, so it is the same on every device you sign in on.
@@ -653,59 +759,6 @@ export function Settings() {
           <button className="btn">Save</button>
         </form>
         <p className="mu" style={{ marginBottom: 0 }}>Only the app-store links for your devices will be asked for when you add software.</p>
-      </Card>
-      <Card title="Appearance">
-        <form onSubmit={saveLook}>
-          <label>
-            🗣️ App language
-            <select name="appLang" defaultValue={p.appLang || 'en'}>
-              {APP_LANGS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </label>
-          <label>
-            🌓 Mode
-            <select name="mode" defaultValue={p.mode || 'light'} onChange={(e) => setModePick(e.target.value)}>
-              <option value="light">Light</option>
-              <option value="dark">Dark</option>
-              <option value="auto">Auto (system)</option>
-              <option value="time">Auto (by time of day)</option>
-            </select>
-          </label>
-          {(modePick ?? p.mode) === 'time' ? (
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8, flexWrap: 'wrap' }}>
-              <label>🌙 Dark from<input type="time" name="darkFrom" defaultValue={p.darkFrom || DARK_FROM} /></label>
-              <label>☀️ until<input type="time" name="darkTo" defaultValue={p.darkTo || DARK_TO} /></label>
-            </div>
-          ) : null}
-          <label>
-            🎨 Color theme
-            <select name="accent" defaultValue={p.accent || 'black'}>
-              {Object.entries(THEMES).map(([k, t]) => <option key={k} value={k}>{t[0]}</option>)}
-            </select>
-          </label>
-          <label>
-            🔤 Font
-            <select name="font" defaultValue={p.font || 'system'}>
-              {Object.entries(FONTS).map(([k, t]) => <option key={k} value={k}>{t[0]}</option>)}
-            </select>
-          </label>
-          <button className="btn">Save</button>
-        </form>
-      </Card>
-      <Card title="🗺️ Google Maps">
-        <form onSubmit={saveLook}>
-          <label>
-            🔑 Google Maps API key
-            <PasswordInput name="gmapsKey" defaultValue={p.gmapsKey || ''} placeholder={process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY ? 'Using the app’s built-in key — type one to use your own' : 'AIza…'} autoComplete="off" spellCheck={false} />
-          </label>
-          <button className="btn">Save</button>
-        </form>
-        <p className="mu" style={{ marginBottom: 0, fontSize: 13 }}>
-          With a key, address boxes (e.g. Vendors) suggest addresses from Google Places; without one they use OpenStreetMap.
-          To get a key: in <a href="https://console.cloud.google.com/google/maps-apis" target="_blank" rel="noopener noreferrer">Google Cloud Console</a>,
-          enable <b>Places API (New)</b>, create an API key, and restrict it to this site and to Places API. Google bills per search beyond its free
-          monthly allowance. The key is stored only in this browser and included in Export data.
-        </p>
       </Card>
       <WorkShareSettings />
       <Card title="🔔 Reminders">
@@ -796,43 +849,6 @@ export function Settings() {
         ))}
         <p className="mu" style={{ marginBottom: 0, fontSize: 12 }}>National days and other festivals always show. Changes apply straight away.</p>
       </Card>
-      <Card title="📅 Date, time & week">
-        <form onSubmit={saveLook}>
-          <label>
-            📅 Date format
-            <select name="dfmt" defaultValue={p.dfmt || 'D MMM YYYY'}>
-              {DATE_FORMATS.map(([k]) => <option key={k} value={k}>{k} — e.g. {fmtDate(today(), k)}</option>)}
-            </select>
-          </label>
-          <label>
-            🕒 Time format
-            <select name="tfmt" defaultValue={p.tfmt || '12h'}>
-              <option value="12h">12-hour — e.g. 10:30 pm</option>
-              <option value="24h">24-hour — e.g. 22:30</option>
-            </select>
-          </label>
-          <label>
-            📆 Start week on
-            <select name="wstart" defaultValue={p.wstart || 'Mon'}>
-              {WEEK_STARTS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </label>
-          <label>
-            🌍 Time zone
-            <select name="timeZone" defaultValue={p.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'}>
-              {TIME_ZONES.map((zone) => <option key={zone} value={zone}>{zone}</option>)}
-              {p.timeZone && !TIME_ZONES.includes(p.timeZone) ? <option value={p.timeZone}>{p.timeZone}</option> : null}
-            </select>
-          </label>
-          <button className="btn">Save</button>
-        </form>
-        <p className="mu" style={{ marginBottom: 0 }}>Date and time formats apply throughout the app. The selected time zone is used for Journal auto-creation at 4:01 AM; other dates and times continue to use your device’s local time. Date boxes in forms follow your browser’s own format.</p>
-      </Card>
-      <Card title="🌦️ Weather">
-        <WeatherLocation />
-        <p className="mu" style={{ marginBottom: 0 }}>Used by the weather card on the Overview page. Forecasts come from Open-Meteo (free, no account); only this place is sent to it.</p>
-      </Card>
-      <SeasonSettings />
       <Card title="⏳ Life expectancy">
         <form onSubmit={saveLook}>
           <label>
@@ -842,18 +858,6 @@ export function Settings() {
           <button className="btn">Save</button>
         </form>
         <p className="mu" style={{ marginBottom: 0 }}>With your date of birth in Profile, the Overview page counts the days and weeks you likely have left. The worldwide average is about 73 years.</p>
-      </Card>
-      <Card title="Currency">
-        <form onSubmit={saveLook}>
-          <label>
-            💱 Currency
-            <select name="cur" defaultValue={p.cur || 'INR'}>
-              {CURRENCIES.map(([c, l]) => <option key={c} value={c}>{l} ({c})</option>)}
-            </select>
-          </label>
-          <button className="btn">Save</button>
-        </form>
-        <p className="mu" style={{ marginBottom: 0 }}>Changes the symbol and formatting of every amount in the app. Amounts are not converted.</p>
       </Card>
       <Backups onNote={setNote} />
       <Card title="Data">

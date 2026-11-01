@@ -22,7 +22,6 @@ describe('every list draws', () => {
     expect(renderToString(h(LifeAreas))).toContain('Personal');
     const html = renderToString(h(Settings));
     expect(html).not.toContain('Work categories');
-    for (const x of ['Seasons', 'Summer', 'Monsoon', 'Autumn', 'Winter', 'Spring']) expect(html).toContain(x);
   });
 });
 describe('budget questions', () => {
