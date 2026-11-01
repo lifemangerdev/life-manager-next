@@ -6,6 +6,7 @@ import { useStore } from '@/lib/store';
 import { fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { Crud, Hint, setFieldValue } from '../Crud';
+import { breathAt, BREATH, ROUND_SECS } from '@/lib/breath';
 import { useUsage } from '@/lib/usage';
 import { jobLabel, wcatIcon, wcatValues } from '@/lib/config';
 import { useScope } from '@/lib/scope';
@@ -231,7 +232,7 @@ export function TimeSpent({ rows, empty }: { rows: any[]; empty: string }) {
  * ⛶ Focus: the whole screen, with just the task's name and the clock. The page itself goes full screen rather than this view, so
  * the time's-up pop-up still shows over it. The screen stays awake where the browser allows.
  */
-function FocusView({ task, clock, onClose }: { task: string; clock: string; onClose: () => void }) {
+function useFocusScreen(onClose: () => void) {
   const closeBtn = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     closeBtn.current?.focus();
@@ -254,6 +255,11 @@ function FocusView({ task, clock, onClose }: { task: string; clock: string; onCl
       if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  return closeBtn;
+}
+
+function FocusView({ task, clock, onClose }: { task: string; clock: string; onClose: () => void }) {
+  const closeBtn = useFocusScreen(onClose);
   return createPortal(
     <div className="tt-focus" role="dialog" aria-modal="true" aria-label={`Focus: ${task}`}>
       <button ref={closeBtn} type="button" className="tt-focus-x" aria-label="Leave focus view" title="Leave focus view (Esc)" onClick={onClose}>✕</button>
@@ -261,6 +267,73 @@ function FocusView({ task, clock, onClose }: { task: string; clock: string; onCl
       <div className="tt-focus-clock" aria-live="off">{clock}</div>
     </div>,
     document.body
+  );
+}
+
+/**
+ * 🧘 Guided meditation: recorded breaths for Inhale and Exhale, silence for Hold, and no voice or music. Sounds are queued on the
+ * audio clock, so they stay on time even if the browser slows this tab down.
+ */
+function BreathView({ onClose }: { onClose: () => void }) {
+  const closeBtn = useFocusScreen(onClose);
+  const [at, setAt] = useState(breathAt(0));
+  const [muted, setMuted] = useState(false);
+  useEffect(() => {
+    const Ctx = window.AudioContext || (window as any).webkitAudioContext;
+    const ac: AudioContext | null = Ctx ? new Ctx() : null;
+    ac?.resume().catch(() => {});
+    let gone = false, timer: ReturnType<typeof setInterval> | undefined;
+    const started = performance.now();
+    const clock = setInterval(() => setAt(breathAt((performance.now() - started) / 1000)), 200);
+    if (ac) (async () => {
+      const buffers = await Promise.all(BREATH.map(async (s) => (s.sound ? ac.decodeAudioData(await (await fetch(s.sound)).arrayBuffer()) : null)));
+      if (gone) return;
+      const zero = ac.currentTime - (performance.now() - started) / 1000;
+      let round = Math.floor((ac.currentTime - zero) / ROUND_SECS) + 1;
+      const queue = () => {
+        // always the next round ahead of time
+        while (zero + round * ROUND_SECS < ac.currentTime + ROUND_SECS) {
+          let off = round * ROUND_SECS;
+          BREATH.forEach((s, i) => {
+            const b = buffers[i];
+            if (b) { const src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); src.start(zero + off); }
+            off += s.secs;
+          });
+          round++;
+        }
+      };
+      // the first round from where it is now: a breath already under way joins part way through
+      const now = ac.currentTime - zero;
+      let off = 0;
+      BREATH.forEach((s, i) => {
+        const b = buffers[i];
+        if (b && now < off + s.secs) { const src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); src.start(zero + Math.max(off, now), Math.max(0, now - off)); }
+        off += s.secs;
+      });
+      queue();
+      timer = setInterval(queue, 3000);
+    })().catch(() => setMuted(true));
+    return () => { gone = true; clearInterval(clock); clearInterval(timer); ac?.close().catch(() => {}); };
+  }, []);
+  return createPortal(
+    <div className="tt-focus tt-breath" role="dialog" aria-modal="true" aria-label="Guided meditation">
+      <button ref={closeBtn} type="button" className="tt-focus-x" aria-label="End meditation" title="End (Esc)" onClick={onClose}>✕</button>
+      <div className={'tt-breath-c s' + at.i} aria-hidden="true" />
+      <div className="tt-focus-name" aria-live="polite">{at.step.name}</div>
+      <div className="tt-breath-n">{at.left}</div>
+      <small className="tt-breath-r">{muted ? 'Sound couldn’t load · ' : ''}{at.rounds} {at.rounds === 1 ? 'round' : 'rounds'}</small>
+    </div>,
+    document.body
+  );
+}
+
+function GuidedMeditation() {
+  const [on, setOn] = useState(false);
+  return (
+    <>
+      <button type="button" className="fclear" style={{ marginBottom: 12 }} title="Inhale 4 seconds, hold 6, exhale 8" onClick={() => { document.documentElement.requestFullscreen?.().catch(() => {}); setOn(true); }}>🧘 Guided meditation</button>
+      {on ? <BreathView onClose={() => setOn(false)} /> : null}
+    </>
   );
 }
 
@@ -496,6 +569,7 @@ export function TimeTracker() {
       main={
         <>
           <Running />
+          <GuidedMeditation />
           <p className="mu" style={{ margin: '0 0 12px' }}>Today so far: <b style={{ color: 'var(--tx)' }}>{fmtDur(todayMins)}</b> · Forgot to start the timer? Add the entry below.</p>
           <Crud
             k="tt"
