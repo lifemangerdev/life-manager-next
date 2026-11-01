@@ -7,7 +7,8 @@ import { fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { Crud, Hint, setFieldValue } from '../Crud';
 import { useUsage } from '@/lib/usage';
-import { jobLabel } from '@/lib/config';
+import { jobLabel, wcatIcon, wcatValues } from '@/lib/config';
+import { useScope } from '@/lib/scope';
 import { activeHabits, isNoHabit } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 
@@ -34,6 +35,7 @@ export function startTimerForTodo(todo: any, run: any, add: (k: string, row: any
     todoId: String(todo.id),
     cat: todo.cat || 'Other',
     work: todo.cat === 'Work' ? todo.work || '' : '',
+    wcat: todo.cat === 'Work' ? todo.wcat || '' : '',
     start: new Date().toISOString(),
   });
 }
@@ -44,7 +46,7 @@ export const habLink = (h: any) => `hab:${h.id}`;
 /** Start the timer on a habit (a running timer is stopped and saved first). */
 export function startTimerForHabit(h: any, run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
   if (run) add('tt', entryFor(run));
-  setKey(RUN_KEY, { task: String(h.name || '').trim() || 'Untitled', todoId: habLink(h), cat: h.cat || 'Other', work: h.cat === 'Work' ? h.work || '' : '', start: new Date().toISOString() });
+  setKey(RUN_KEY, { task: String(h.name || '').trim() || 'Untitled', todoId: habLink(h), cat: h.cat || 'Other', work: h.cat === 'Work' ? h.work || '' : '', wcat: h.cat === 'Work' ? h.wcat || '' : '', start: new Date().toISOString() });
 }
 
 /** Start the timer on any activity (e.g. a schedule's), optionally linked (`todoId`); a running timer is stopped and saved first. */
@@ -67,11 +69,11 @@ export const schLink = (k: 'sch' | 'schi', r: any) => `${k}:${r.id}`;
 
 /** What a timer can be linked to: Todo tasks (open ones unless `all`), active habits, courses (not completed unless `all`)
  * and schedule activities (current and ideal), as { id, text, cat }. */
-const linkables = (list: (k: string) => any[], all = false): { id: string; text: string; cat: string; hab?: boolean; crs?: boolean; sch?: 'sch' | 'schi' }[] => [
-  ...list('todo').filter((t: any) => all || t.status !== 'Completed').map((t: any) => ({ id: String(t.id), text: t.text, cat: t.cat })),
-  ...activeHabits(list('hab')).filter((h: any) => !isNoHabit(h)).map((h: any) => ({ id: habLink(h), text: h.name, cat: h.cat, hab: true })),
+const linkables = (list: (k: string) => any[], all = false): { id: string; text: string; cat: string; wcat?: string; hab?: boolean; crs?: boolean; sch?: 'sch' | 'schi' }[] => [
+  ...list('todo').filter((t: any) => all || t.status !== 'Completed').map((t: any) => ({ id: String(t.id), text: t.text, cat: t.cat, wcat: t.wcat })),
+  ...activeHabits(list('hab')).filter((h: any) => !isNoHabit(h)).map((h: any) => ({ id: habLink(h), text: h.name, cat: h.cat, wcat: h.wcat, hab: true })),
   ...list('crs').filter((c: any) => all || c.status !== 'Completed').map((c: any) => ({ id: crsLink(c), text: c.title, cat: 'Study', crs: true })),
-  ...(['sch', 'schi'] as const).flatMap((k) => list(k).map((r: any) => ({ id: schLink(k, r), text: r.title, cat: r.cat || 'Other', sch: k }))),
+  ...(['sch', 'schi'] as const).flatMap((k) => list(k).map((r: any) => ({ id: schLink(k, r), text: r.title, cat: r.cat || 'Other', wcat: r.wcat, sch: k }))),
 ];
 
 const LINK_KIND = (x: { hab?: boolean; crs?: boolean; sch?: 'sch' | 'schi' }) => (x.hab ? '🎯 Habit' : x.crs ? '🎓 Course' : x.sch === 'sch' ? '🗓️ Current schedule' : x.sch === 'schi' ? '✨ Ideal schedule' : '✅ Todo task');
@@ -153,6 +155,7 @@ const syncTodoFields = (form: HTMLFormElement, name: string, todos: any[], past:
     if (selected) {
       if (taskInput instanceof HTMLInputElement && taskInput.value !== selected.text) setFieldValue(taskInput, selected.text || '');
       setSelect(categorySelect, selected.cat || 'Other');
+      if (selected.wcat) setSelect(form.elements.namedItem('wcat'), selected.wcat);
     }
   } else if (name === 'task' && taskInput instanceof HTMLInputElement && todoSelect instanceof HTMLSelectElement) {
     const matches = todos.filter((todo) => String(todo.text || '').trim().toLowerCase() === taskInput.value.trim().toLowerCase());
@@ -163,7 +166,7 @@ const syncTodoFields = (form: HTMLFormElement, name: string, todos: any[], past:
       if (last?.work) setWork(last.work);
     } else {
       if (todoSelect.value) setSelect(todoSelect, '');
-      if (last) { if (last.cat) setSelect(categorySelect, last.cat); if (last.work) setWork(last.work); }
+      if (last) { if (last.cat) setSelect(categorySelect, last.cat); if (last.work) setWork(last.work); if (last.wcat) setSelect(form.elements.namedItem('wcat'), last.wcat); }
     }
   }
 };
@@ -178,7 +181,7 @@ export function stopTimer(run: any, add: (k: string, row: any) => void, setKey: 
 const entryFor = (run: any) => {
   const s = new Date(run.start), e = new Date();
   return {
-    id: Date.now(), date: ld(s), task: run.task, todoId: run.todoId || '', cat: run.cat, work: run.work || '', start: hhmm(s), end: hhmm(e),
+    id: Date.now(), date: ld(s), task: run.task, todoId: run.todoId || '', cat: run.cat, work: run.work || '', wcat: run.wcat || '', start: hhmm(s), end: hhmm(e),
     mins: Math.max(1, Math.round((e.getTime() - s.getTime()) / 6e4)), notes: '', created: e.toISOString(),
   };
 };
@@ -263,12 +266,17 @@ function FocusView({ task, clock, onClose }: { task: string; clock: string; onCl
 
 /** The live timer. `compact` is the Overview strip: shown only while a timer is running. */
 export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () => void }) {
-  const { S, setKey, add, list } = useStore();
-  const cats = prodCatNames(list(PROD_CATS_KEY));
+  const { S, setKey, add, list: every } = useStore();
+  // 💼 Work: the timer is about work, so it offers work tasks and asks the business area rather than a life area
+  const inWork = useScope() === 'work';
+  const scoped = useScopedList();
+  const list = inWork ? scoped : every;
+  const areas = wcatValues(every);
+  const cats = prodCatNames(every(PROD_CATS_KEY));
   // jobs, freelance clients and businesses a session can be logged against (Work tab); current jobs first
-  const jobs = list('wk').slice().sort((a: any, b: any) => Number(!!a.end) - Number(!!b.end));
-  const bizs = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status));
-  const gigs = list('frl').filter((x: any) => !['Completed', 'Cancelled'].includes(x.status));
+  const jobs = every('wk').slice().sort((a: any, b: any) => Number(!!a.end) - Number(!!b.end));
+  const bizs = every('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status));
+  const gigs = every('frl').filter((x: any) => !['Completed', 'Cancelled'].includes(x.status));
   const run = S[RUN_KEY];
   const [now, setNow] = useState(Date.now());
   const [focus, setFocus] = useState(false);
@@ -288,7 +296,8 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
       task: String(selectedTodo?.text || fd.get('task') || '').trim() || 'Untitled',
       todoId: selectedTodo ? String(selectedTodo.id) : '',
       cat: selectedTodo?.cat || String(fd.get('cat') || 'Other'),
-      work: cat === 'Work' ? String(fd.get('work') || '') : '',
+      work: inWork || cat === 'Work' ? String(fd.get('work') || '') : '',
+      wcat: inWork ? String(fd.get('wcat') || selectedTodo?.wcat || '') : '',
       // a planned duration (minutes): an alarm rings when it's over (Reminders)
       ...(+(fd.get('plan') || 0) > 0 ? { plan: +(fd.get('plan') || 0) } : {}),
       start: new Date().toISOString(),
@@ -305,7 +314,7 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
     return (
       <div className={'card tt-run on' + (compact ? ' compact' : '')}>
         <div>
-          <div className="mu" style={{ fontSize: 13 }}>⏺ {compact ? 'Time tracker running' : 'Tracking'} · {prodLabel(list(PROD_CATS_KEY), run.cat)} · since {fmtTime(hhmm(new Date(run.start)))}{+run.plan > 0 ? (secs >= run.plan * 60 ? ` · ⏰ ${run.plan} min are up` : ` · ⏱️ ${fmtDur(Math.ceil((run.plan * 60 - secs) / 60))} left of ${run.plan} min`) : ''}</div>
+          <div className="mu" style={{ fontSize: 13 }}>⏺ {compact ? 'Time tracker running' : 'Tracking'} {inWork ? (run.wcat ? ` · ${wcatIcon(every, run.wcat) || '🧩'} ${run.wcat}` : '') : ` · ${prodLabel(every(PROD_CATS_KEY), run.cat)}`} · since {fmtTime(hhmm(new Date(run.start)))}{+run.plan > 0 ? (secs >= run.plan * 60 ? ` · ⏰ ${run.plan} min are up` : ` · ⏱️ ${fmtDur(Math.ceil((run.plan * 60 - secs) / 60))} left of ${run.plan} min`) : ''}</div>
           <div className="tt-task">{run.task}</div>
         </div>
         <div className="tt-clock" aria-live="off">{clock}</div>
@@ -354,14 +363,27 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
           </optgroup>
         </select>
       </label>
-      <label style={{ flex: '1 1 140px' }}>
-        🏷️ Category
-        <select name="cat" value={cat} onChange={(e) => setCat(e.target.value)}>{cats.map((c) => <option key={c} value={c}>{prodLabel(list(PROD_CATS_KEY), c)}</option>)}</select>
-      </label>
+      {inWork ? <>
+        <input type="hidden" name="cat" value="Work" />
+        {areas.length ? (
+          <label style={{ flex: '1 1 160px' }}>
+            🧩 Business area
+            <select name="wcat" defaultValue="">
+              <option value="">—</option>
+              {areas.map((a) => <option key={a} value={a}>{wcatIcon(every, a) ? `${wcatIcon(every, a)} ` : ''}{a}</option>)}
+            </select>
+          </label>
+        ) : null}
+      </> : (
+        <label style={{ flex: '1 1 140px' }}>
+          🏷️ Category
+          <select name="cat" value={cat} onChange={(e) => setCat(e.target.value)}>{cats.map((c) => <option key={c} value={c}>{prodLabel(every(PROD_CATS_KEY), c)}</option>)}</select>
+        </label>
+      )}
       {/* the job / business / client, only for Work time */}
-      {cat === 'Work' && (jobs.length || bizs.length || gigs.length) ? (
+      {(inWork || cat === 'Work') && (jobs.length || bizs.length || gigs.length) ? (
         <label style={{ flex: '1 1 160px' }}>
-          💼 Subcategory
+          💼 Which business or job
           <select name="work" defaultValue="">
             <option value="">—</option>
             {jobs.map((j: any) => <option key={j.id} value={String(j.id)}>{jobLabel(j)}</option>)}
@@ -402,6 +424,7 @@ function TimeChart({ title, rows, mode }: { title: string; rows: [string, number
 }
 
 function TimeAnalytics() {
+  const inWork = useScope() === 'work';
   const list = useScopedList();
   const [p, setP] = useState<'today' | 'yesterday' | 'week' | 'month' | 'quarter' | 'year' | 'all'>('week');
   const [chart, setChart] = useChartMode('timetracker', 'pie');
@@ -445,7 +468,9 @@ function TimeAnalytics() {
         <Stat l="Average per active day" v={fmtDur(sum(rows) / days)} s={`${days} day${days === 1 ? '' : 's'} with entries`} />
       </Stats>
       <div className="an-grid">
-        <TimeChart mode={chart} title="🧩 By category" rows={group((r) => (r.cat ? prodLabel(list(PROD_CATS_KEY), r.cat) : ''))} />
+        {inWork
+          ? <TimeChart mode={chart} title="🧩 By business area" rows={group((r) => (r.wcat ? `${wcatIcon(list, r.wcat) ? wcatIcon(list, r.wcat) + ' ' : ''}${r.wcat}` : ''))} />
+          : <TimeChart mode={chart} title="🧩 By category" rows={group((r) => (r.cat ? prodLabel(list(PROD_CATS_KEY), r.cat) : ''))} />}
         <TimeChart mode={chart} title="📝 By task" rows={group((r) => String(r.task || '').trim())} />
       </div>
     </>
@@ -454,11 +479,12 @@ function TimeAnalytics() {
 
 export function TimeTracker() {
   const { S, list, patch, add, setKey } = useStore();
+  const inWork = useScope() === 'work';
   const run = S[RUN_KEY];
   // ▶ on a past entry starts the timer again on the same task and category (a running timer is stopped and saved first)
   const resume = (r: any) => {
     if (run) add('tt', entryFor(run));
-    setKey(RUN_KEY, { task: String(r.task || '').trim() || 'Untitled', todoId: r.todoId || '', cat: r.cat || 'Other', work: r.work || '', start: new Date().toISOString() });
+    setKey(RUN_KEY, { task: String(r.task || '').trim() || 'Untitled', todoId: r.todoId || '', cat: r.cat || 'Other', work: r.work || '', wcat: r.wcat || '', start: new Date().toISOString() });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const same = (r: any) => run && run.task === (String(r.task || '').trim() || 'Untitled') && run.cat === (r.cat || 'Other');
@@ -473,6 +499,8 @@ export function TimeTracker() {
           <p className="mu" style={{ margin: '0 0 12px' }}>Today so far: <b style={{ color: 'var(--tx)' }}>{fmtDur(todayMins)}</b> · Forgot to start the timer? Add the entry below.</p>
           <Crud
             k="tt"
+            formHide={inWork ? ['cat'] : undefined}
+            hideCols={inWork ? ['cat'] : undefined}
             empty="Nothing tracked yet — start the timer above."
             editable
             confirmDelete="time entry"

@@ -1,0 +1,57 @@
+// @vitest-environment jsdom
+import { createElement as h, act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+let scope = 'work';
+const rows: Record<string, any[]> = {
+  pcat: [{ id: 1, name: 'Work', icon: '💼' }, { id: 2, name: 'Health', icon: '💪' }],
+  wcat: [{ id: 1, name: 'Sales', icon: '💰' }],
+  biz: [{ id: 7, name: 'Acme' }],
+  todo: [{ id: 1, text: 'Call lead', cat: 'Work', wcat: 'Sales', status: 'Not started' }, { id: 2, text: 'Gym', cat: 'Health', status: 'Not started' }],
+  tt: [{ id: 5, date: '2026-11-01', task: 'Old call', cat: 'Work', wcat: 'Sales', start: '09:00', end: '10:00', mins: 60 }],
+};
+const setKey = vi.fn();
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch() {}, setKey, replaceAll() {}, vault: 'off' };
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => scope }));
+
+const show = async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { TimeTracker } = await import('@/components/pages/timer');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(TimeTracker)); });
+  return el;
+};
+
+it('Work asks the business area, offers no personal tasks, and saves it', async () => {
+  const el = await show();
+  const form = el.querySelector('form.tt-run') as HTMLFormElement;
+  expect(form.textContent).toContain('Business area');
+  expect(form.textContent).not.toContain('Category');
+  expect(form.textContent).not.toContain('Health');
+  expect(form.textContent).not.toContain('Gym');
+  expect(form.textContent).toContain('Call lead');
+  (form.elements.namedItem('wcat') as HTMLSelectElement).value = 'Sales';
+  (form.elements.namedItem('work') as HTMLSelectElement).value = 'biz:7';
+  await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  expect(setKey.mock.calls.at(-1)![1]).toMatchObject({ cat: 'Work', wcat: 'Sales', work: 'biz:7' });
+  // the entries' form doesn't ask the life area either, and keeps it Work
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /^＋/.test(b.textContent || '')) as HTMLElement).click(); });
+  const add = [...el.querySelectorAll('form')].find((f) => f.querySelector('[data-f="wcat"]')) as HTMLFormElement;
+  expect(add.querySelector('[data-f="cat"]')).toBeNull();
+  expect((add.elements.namedItem('cat') as HTMLInputElement).value).toBe('Work');
+  expect((add.querySelector('[data-f="wcat"]') as HTMLElement).hidden).toBe(false);
+});
+
+it('a running timer shows its business area in Work, and the life area in Personal', async () => {
+  store.S = { prof: {}, me: {}, ttRun: { task: 'Call lead', cat: 'Work', wcat: 'Sales', start: new Date().toISOString() } };
+  const work = (await show()).querySelector('.tt-run')!.textContent!;
+  expect(work).toContain('Sales');
+  expect(work).not.toContain('💼 Work');
+  scope = 'life';
+  store.S = { prof: {}, me: {}, ttRun: { task: 'Gym', cat: 'Health', start: new Date().toISOString() } };
+  const life = await show();
+  expect(life.querySelector('.tt-run')!.textContent).toContain('Health');
+});

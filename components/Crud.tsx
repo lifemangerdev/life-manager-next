@@ -1823,6 +1823,7 @@ export function Crud({
   controller,
   sortFields,
   hideCols,
+  formHide,
   onEdited,
   onDeleted,
   onOpen,
@@ -1872,6 +1873,7 @@ export function Crud({
   dupReset?: Record<string, any>; // what a copy starts afresh with rather than taking from the original (its history, its links)
   photoInTitle?: boolean; // table: the photo as a thumbnail left of the name, not its own column
   freeze?: boolean; // table: the tick box and name columns stay put while scrolling sideways (like frozen columns in a spreadsheet)
+  formHide?: string[]; // fields this view doesn't ask in its form (kept, with their default or current value)
   hideCols?: string[]; // fields this view leaves off its table and cards (e.g. weekly days on a daily tab)
   sortFields?: string[]; // extra "By <field>" sort options, e.g. ['pay', 'type']
   /** hands the page this list's edit / delete actions, so its own views (e.g. the habit tracker) can use them */
@@ -2401,7 +2403,7 @@ export function Crud({
           // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange
           // worked out from other fields, never typed in
           if (f.derive) return null;
-          if (f.hide || (f.addHide && !ed)) {
+          if (f.hide || formHide?.includes(f.n) || (f.addHide && !ed)) {
             // a field skipped when adding still gets its usual starting value: today for dates, the first choice of a dropdown
             const v = defs?.[f.n] ?? (f.hide ? '' : f.t === 'date' && !f.blank ? today() : f.t === 'select' && !f.none && f.o ? f.o[0] : '');
             return <input key={f.n} type="hidden" name={f.n} ref={(el) => { if (el && !el.dataset.set) { el.value = String(v); el.dataset.set = '1'; } }} />;
