@@ -893,21 +893,22 @@ export function Habits() {
   }
 
   // ⭐ Top 3: the habits you most want to keep, picked here (synced), each a card of its own above the tracker
-  const top: string[] = (S.habTop || []).map(String);
-  // your top 3 show whatever the Personal / Work switch says
-  const topPool = activeHabits(rawHabs);
+  const top: string[] = (S.habTop || []).map(String).filter(Boolean);
+  // the Personal / Work switch keeps its side's habits, and each side has its own 3: picks on the other side stay saved
+  const topPool = activeHabits(every);
+  const topHere = top.map((id) => topPool.find((x: any) => String(x.id) === id)).filter(Boolean).slice(0, 3);
   const setTop = (ids: string[]) => setKey('habTop', ids);
   const last7 = Array.from({ length: 7 }, (_, i) => at(new Date(t + 'T12:00').getFullYear(), new Date(t + 'T12:00').getMonth(), new Date(t + 'T12:00').getDate() - 6 + i));
   const topHabits = (
     <div className="htop" aria-label="Top 3 habits">
       {[0, 1, 2].map((slot) => {
-        const h = topPool.find((x: any) => String(x.id) === top[slot]);
+        const h: any = topHere[slot];
         if (!h) {
           const free = topPool.filter((x: any) => !top.includes(String(x.id)) && !isNoHabit(x));
           return (
             <div key={slot} className="htop-c empty">
               <b>⭐ Top habit {slot + 1}</b>
-              <select value="" aria-label={`Pick top habit ${slot + 1}`} onChange={(e) => { const n = [...top]; n[slot] = e.target.value; setTop(n.slice(0, 3)); }}>
+              <select value="" aria-label={`Pick top habit ${slot + 1}`} onChange={(e) => { if (e.target.value) setTop([...top, e.target.value]); }}>
                 <option value="">Pick a habit to keep in view…</option>
                 {free.map((x: any) => <option key={x.id} value={String(x.id)}>{x.name}</option>)}
               </select>
@@ -920,7 +921,7 @@ export function Habits() {
             <div className="htop-h">
               {h.photo ? <AttImg att={h.photo} alt="" className="logo" /> : <span aria-hidden="true">⭐</span>}
               <b>{h.name}</b>
-              <button type="button" className="x" title="Remove from top 3" aria-label={`Remove ${h.name} from top 3`} onClick={() => { const n = [...top]; n[slot] = ''; setTop(n); }}>✕</button>
+              <button type="button" className="x" title="Remove from top 3" aria-label={`Remove ${h.name} from top 3`} onClick={() => setTop(top.filter((id) => id !== String(h.id)))}>✕</button>
             </div>
             {h.cat === 'Work' && workName(list, h.work) ? <small className="mu">{workName(list, h.work)}</small> : null}
             {h.cat === 'Work' && h.wcat ? <small className="mu">{wcatIcon(list, h.wcat) || '🧩'} {h.wcat}</small> : h.cat ? <small className="mu">{prodLabel(list(PROD_CATS_KEY), h.cat)}</small> : null}
