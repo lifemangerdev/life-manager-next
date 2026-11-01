@@ -1,5 +1,6 @@
 'use client';
 import { debtName } from '@/lib/debts';
+import { bothCats } from '@/lib/config';
 import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, ReactNode, useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
@@ -992,7 +993,7 @@ export function Budget() {
     // the budget's own photo, else the logo of the software it's linked to
     const sw = b.sw ? list('sw').find((x: any) => String(x.id) === String(b.sw)) : null;
     const pic = b.photo || sw?.photo;
-    const catList = list(b.share === 'Work' ? BIZ_CATS_KEY : FIN_CATS_KEY);
+    const catList = b.share === 'Both' ? bothCats(list) : list(b.share === 'Work' ? BIZ_CATS_KEY : FIN_CATS_KEY);
     const when = `${b.rec || 'Monthly'}${b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}${budgetWhen(b)}`;
     const facts: [string, ReactNode][] = [
       ...(priceRange(b) ? [['💰 Total price range', priceRange({ min: (+b.qty || 1) * +b.min, ideal: (+b.qty || 1) * +b.ideal })] as [string, ReactNode]] : []),

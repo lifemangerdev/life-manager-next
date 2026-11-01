@@ -182,7 +182,19 @@ export const relCatIcon = (l: (k: string) => any[], value: string) => {
 };
 // until they're set up in Settings › Business, the starting set
 const bizCatList = (l: (k: string) => any[]) => (l(BIZ_CATS_KEY).length ? uniqByName(l(BIZ_CATS_KEY)) : DEFAULT_BIZ_CATS.map(([name, icon], i) => ({ id: i + 1, name, icon, subs: [] })));
-const bizCats = (when: [string, string[]]): Field['alt'] => ({ when, opts: (l) => catOptions(bizCatList(l)), vic: (l, v) => catIcon(bizCatList(l), v) });
+/** For something related to both: personal and business categories together; one in both lists has the sub-categories of each. */
+export const bothCats = (l: (k: string) => any[]) => {
+  const out = new Map<string, any>();
+  [...l(FIN_CATS_KEY), ...bizCatList(l)].forEach((c: any) => {
+    const key = String(c.name || '').trim().toLowerCase();
+    if (!key) return;
+    const had = out.get(key);
+    out.set(key, had ? { ...had, icon: had.icon || c.icon, subs: [...new Set([...(had.subs || []), ...(c.subs || [])])] } : c);
+  });
+  return [...out.values()];
+};
+// the expense / budget category list: 💼 Work has the business ones, 👥 Both has both
+const bizCats = (when: [string, string[]]): Field['alt'] => ({ when, opts: (l, dep) => catOptions(dep === 'Both' ? bothCats(l) : bizCatList(l)), vic: (l, v) => catIcon(bothCats(l), v) });
 
 const knownSince = (r: any) => {
   if (!r.met) return '—';
@@ -427,7 +439,7 @@ export const C: Record<string, Collection> = {
       f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name']], sl: (r) => r.cat, ph: 'Search budgets or type a name' }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
-      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
+      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
       f('with', 'Split with', '🧑‍🤝‍🧑', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts or type a name', showWhen: ['share', ['Group']] }),
       f('split', 'How to split', '➗', 'select', { o: ['Equally', 'My share is a set amount', 'I pay all'], showWhen: ['share', ['Group']], noCol: true }),
@@ -499,7 +511,7 @@ export const C: Record<string, Collection> = {
       f('ctype', 'Cost type', '📐', 'select', { o: ['Fixed cost', 'Variable cost'], none: '—', opt: true, filter: true }),
       // direct: goes into what you sell (ingredients); indirect: running the business (rent, internet). Only for what a business pays
       f('cdir', 'Direct / Indirect', '🧭', 'select', { o: ['Direct cost', 'Indirect cost'], none: '—', opt: true, filter: true, showWhen: ['share', ['Work', 'Both']] }),
-      f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('important', 'Important?', '📌', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]) }),
+      f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('important', 'Important?', '📌', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }),
       // the part of life it's for: the same categories as tasks and habits (Settings)
       // not asked for a work budget (it belongs to a business)
       f('area', 'Area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),
