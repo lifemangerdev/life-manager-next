@@ -1,4 +1,5 @@
 'use client';
+import { dndOn } from '@/lib/dnd';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { fmtTime, ld } from '@/lib/util';
@@ -129,6 +130,7 @@ export function Reminders() {
   const profRef = useRef<any>(prof);
   profRef.current = prof;
   const on = (S.prof || {}).reminders !== 'off';
+  const quietNow = dndOn(prof);
   const rawLead = (S.prof || {}).remLead;
   const lead = rawLead === undefined || rawLead === '' || Number.isNaN(+rawLead) ? LEAD : Math.max(0, Math.min(120, Math.round(+rawLead)));
   const runRef = useRef<any>(null);
@@ -149,11 +151,14 @@ export function Reminders() {
     // the timer's "time's up" rings even with reminders off (it's an alarm you set yourself)
     const check = () => {
       const now = new Date(), day = ld(now), nowM = now.getHours() * 60 + now.getMinutes();
+      // 🔕 do not disturb: reminders stay silent and any open one closes; the timer still rings
+      const quiet = dndOn(profRef.current, now);
+      if (quiet) setPops((cur) => (cur.some((p) => !p.up) ? cur.filter((p) => p.up) : cur));
       const due = new Map<string, Pop>();
       const soon = (from: string, name: string, to: string | undefined, tab: string, sub: string, sound?: string, work?: boolean) => {
         const [h, m] = String(from).split(':').map(Number);
         const until = h * 60 + m - nowM;
-        if (!on || until < 0 || until > lead) return;
+        if (!on || quiet || until < 0 || until > lead) return;
         const key = `${from}|${String(name).trim().toLowerCase()}`;
         if (!due.has(key)) due.set(key, { key, name, from, to, tab, sub, sound, work });
       };
@@ -207,7 +212,7 @@ export function Reminders() {
     check();
     const i = setInterval(check, 15000);
     return () => clearInterval(i);
-  }, [on, lead]);
+  }, [on, lead, quietNow]);
 
   // the alarm sounds while any reminder is open, until its pop-up is clicked
   const ringing = pops.length > 0;
