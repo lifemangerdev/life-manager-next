@@ -5,7 +5,7 @@ import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, CopyBtn, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AttImg, chipValues, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, PAGE_ROWS, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { addInList, AttImg, chipValues, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
@@ -330,6 +330,7 @@ function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void; onOpen
   return (
     <Popup title={<>📄 {w.word}</>} onClose={onClose} expandable>
       {w.photo ? <AttImg att={w.photo} alt={w.word} className="wsheet-cover" /> : <div className="wsheet-cover cph-text">{w.word}</div>}
+      <PicStrip pics={w.pics} alt={w.word} />
       {/* the word's own details (edit them from the list's ✏️); the sheet below is for writing about it */}
       <dl className="kv wsheet-kv">
         {w.parent && parentName ? <div><dt>↳ Sub-word of</dt><dd>{parentName}</dd></div> : null}

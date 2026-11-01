@@ -104,6 +104,72 @@ export async function readFileField(f: Field, fd: FormData, old: any, id: string
   }
 }
 
+/**
+ * More photos on a row, after its main one: those kept, plus new uploads and links. Each upload gets its own id, so
+ * adding or removing one leaves the others alone.
+ */
+export async function readMorePics(fd: FormData, old: any[] | undefined, idBase: string): Promise<{ v: any[] } | { err: string }> {
+  const kept = fd.getAll('__pics_keep').map((x) => JSON.parse(String(x)));
+  const out = [...kept];
+  const now = Date.now();
+  const files = (fd.getAll('__pics') as File[]).filter((x) => x && x.size);
+  for (let i = 0; i < files.length; i++) {
+    if (!files[i].type.startsWith('image/')) return { err: `More photos: “${files[i].name}” isn't an image.` };
+    try {
+      const meta = { id: `${idBase}-pic-${now}-${i}`, name: files[i].name, type: files[i].type === 'image/png' ? 'image/png' : 'image/jpeg' };
+      await attDB.put({ ...meta, data: (await shrinkImage(files[i])).data });
+      out.push(meta);
+    } catch {
+      return { err: `More photos: could not read “${files[i].name}”.` };
+    }
+  }
+  const still = new Set(out.map((a) => a.id));
+  (old || []).forEach((a) => { if (!a.url && !still.has(a.id)) attDB.remove(a.id).catch(() => {}); });
+  return { v: out };
+}
+
+/** A row's extra photos, small; clicking one enlarges it. */
+export function PicStrip({ pics, alt }: { pics?: any[]; alt: string }) {
+  if (!pics?.length) return null;
+  return <div className="picstrip">{pics.map((a) => <AttImg key={a.id} att={a} alt={alt} className="picthumb" />)}</div>;
+}
+
+/** The form's 🖼️ More photos: choose several at a time, add links, remove any. */
+function MorePics({ current }: { current?: any[] }) {
+  const [kept, setKept] = useState<any[]>(current || []);
+  const [added, setAdded] = useState<{ url: string; file: File }[]>([]);
+  const [link, setLink] = useState('');
+  const box = useRef<HTMLInputElement>(null);
+  const sync = (list: { file: File }[]) => { if (!box.current) return; const dt = new DataTransfer(); list.forEach((x) => dt.items.add(x.file)); box.current.files = dt.files; };
+  const addLink = () => {
+    const u = link.trim();
+    if (!isUrl(u)) return;
+    setKept([...kept, { id: `link-${Date.now()}`, name: linkName(u), type: 'link', url: u }]);
+    setLink('');
+  };
+  return (
+    <div className="mf morepics" data-f="pics">
+      <span className="field-label">🖼️ More photos (optional)</span>
+      {kept.map((a) => <input key={a.id} type="hidden" name="__pics_keep" value={JSON.stringify(a)} />)}
+      <input ref={box} type="file" name="__pics" accept="image/*" multiple aria-label="Add more photos" onChange={(e) => {
+        const next = [...added, ...Array.from(e.target.files || []).map((file) => ({ file, url: URL.createObjectURL(file) }))];
+        setAdded(next);
+        sync(next);
+      }} />
+      <span className="morepics-link">
+        <input type="url" placeholder="Or paste a photo link" aria-label="Photo link" value={link} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addLink(); } }} />
+        <button type="button" className="fclear" onClick={addLink}>Add link</button>
+      </span>
+      {kept.length || added.length ? (
+        <div className="picstrip">
+          {kept.map((a) => <span key={a.id} className="picedit"><AttImg att={a} alt="" className="picthumb" /><button type="button" className="x" aria-label="Remove photo" onClick={() => setKept(kept.filter((x) => x !== a))}>✕</button></span>)}
+          {added.map((a, i) => <span key={a.url} className="picedit"><img src={a.url} alt="" className="picthumb" /><button type="button" className="x" aria-label="Remove photo" onClick={() => { const next = added.filter((_, j) => j !== i); URL.revokeObjectURL(a.url); setAdded(next); sync(next); }}>✕</button></span>)}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 /** A date / time box with a "Not sure" tick: ticked, the box is cleared and disabled, so the row saves with no value. */
 function UnsureInput({ f, t, def, startUnsure }: { f: Field; t: string; def: string; startUnsure: boolean }) {
   const [unsure, setUnsure] = useState(startUnsure);
@@ -1512,6 +1578,8 @@ export const Stamps = ({ r }: { r: any }) => {
 export const textOrder = new Intl.Collator();
 const nameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 const baseOrder = new Intl.Collator(undefined, { sensitivity: 'base' });
+/** Lists whose one photo is an icon or logo rather than a picture of the thing: no 🖼️ More photos. */
+const NO_MORE_PICS = ['pcat', 'bank', 'muscle'];
 /** A list longer than PAGE_FROM draws PAGE_ROWS at a time. */
 export const PAGE_FROM = 500, PAGE_ROWS = 200;
 
@@ -1907,6 +1975,7 @@ export function Crud({
     // a deleted row's children move up to its own parent (or the top level)
     if (parentField) list(k).filter((x: any) => String(x[parentField] ?? '') === String(r.id)).forEach((x: any) => patch(k, x.id, { [parentField]: r[parentField] || '' }));
     c.f.forEach((f) => f.t === 'file' && r[f.n] && !r[f.n].url && attDB.remove(r[f.n].id).catch(() => {}));
+    ([].concat(r.pics || []) as any[]).forEach((a) => { if (!a.url) attDB.remove(a.id).catch(() => {}); });
     del(k, r.id);
     onDeleted?.(r);
   };
@@ -1947,6 +2016,16 @@ export function Crud({
       const nid = `${k}-${id}-${f.n}`;
       await attDB.put({ ...stored, id: nid });
       copy[f.n] = { ...a, id: nid };
+    }
+    if (r.pics?.length) {
+      copy.pics = (await Promise.all(r.pics.map(async (a: any, i: number) => {
+        if (a.url) return a;
+        const stored = await attDB.get(a.id).catch(() => null);
+        if (!stored) return null;
+        const nid = `${k}-${id}-pic-${Date.now()}-${i}`;
+        await attDB.put({ ...stored, id: nid });
+        return { ...a, id: nid };
+      }))).filter(Boolean);
     }
     add(k, copy);
     onAdded?.(copy);
@@ -2046,6 +2125,7 @@ export function Crud({
   };
   const titleF = nameF || c.f[0];
   const photoF = c.f.find((f) => f.t === 'file' && f.img);
+  const hasPics = !!photoF && !NO_MORE_PICS.includes(k);
   // the table's columns: in the form's order with extras beside their field, or the order this view asks for
   const tblBase = showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF));
   const tblOrdered = tableOrder ? orderColumns(tblBase, extra || [], tableOrder) : null;
@@ -2240,6 +2320,11 @@ export function Crud({
       if ('err' in r) return setErr(r.err);
       row[f.n] = r.v;
     }
+    if (hasPics) {
+      const r = await readMorePics(fd, edit?.pics, `${k}-${row.id}`);
+      if ('err' in r) return setErr(r.err);
+      row.pics = r.v;
+    }
     c.f.forEach((f) => {
       if (f.t === 'file' || f.derive) return;
       // sub-categories of a category are unique too
@@ -2334,6 +2419,7 @@ export function Crud({
             : <label key={f.n} data-f={f.n} className={f.t === 'phone' ? 'fphone' : f.wide || f.para ? 'fnotes fwide' : f.n === 'notes' || f.maps ? 'fnotes' : f.t === 'file' ? 'ffile' : f.full ? 'ffull' : undefined}>{body}</label>
           );
         })()))}
+        {hasPics ? (ed ? <MorePics current={ed.pics} /> : <div className="fm"><MorePics /></div>) : null}
         {moreCount >= 3 && !ed ? <button type="button" className="fclear fm-tog" onClick={(e) => e.currentTarget.form?.classList.toggle('fm-open')}><span className="fm-a">＋ More details ({moreCount})</span><span className="fm-b">− Fewer details</span></button> : null}
         <div className="modal-act" style={{ flexBasis: '100%' }}>
           {ed ? <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff', marginRight: 'auto' }} onClick={() => setPendingDel(ed)}>Delete</button> : null}
@@ -2398,6 +2484,7 @@ export function Crud({
                       <span key={f.n} className={'line-m' + (f.para ? ' line-para' : '')} title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></>}</span>
                     ))}</>}
                   {r.notes ? <span className="line-n" style={{ whiteSpace: 'pre-line' }}><LinkText text={r.notes} /></span> : null}
+                  <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} />
                 </div>
                 <span className="ract">
                   {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
@@ -2420,6 +2507,7 @@ export function Crud({
               <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />
               {ind(r) && parentField ? <small className="subof">↳ under {nameOf(list(k).find((x: any) => String(x.id) === String(r[parentField])) || {}) || '—'}</small> : null}
               {(card || autoCard)(r)}
+              <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} />
               <Stamps r={r} />
               <div className="cact">
                 {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
@@ -2472,6 +2560,7 @@ export function Crud({
                           <span className="withpic">{r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo tpic" /> : photoF.bare ? null : photoF.avatar ? <Avatar r={r} className="logo-ic tpic" /> : <span className="logo-ic tpic">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>}<Cell f={f} r={r} /></span>
                         ) : isUnassigned(f, r) ? <span className="unasg">{UNASSIGNED}</span> : <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} />}
                         {f === titleF ? titleSuffix?.(r) : null}
+                        {f === titleF ? <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} /> : null}
                         {fi === 0 && editable && editInName ? <button type="button" className="x name-edit" title="Edit" aria-label={`Edit ${nameOf(r) || ''}`} onClick={() => startEdit(r)}>✏️</button> : null}
                       </span>
                     </td>

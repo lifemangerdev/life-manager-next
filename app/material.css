@@ -173,3 +173,5 @@ img[data-zoom]{cursor:zoom-in}.chk-pic img[data-zoom]{cursor:pointer}
 /* cool-down, and the muscle balance heatmap */
 .wplan-cool{margin:12px 0 0}
 .heat{table-layout:fixed;min-width:560px;border-collapse:separate;border-spacing:2px}.heat th{text-align:center}.heat th[scope=row],.heat thead th:first-child{text-align:left;width:130px;white-space:normal}.heat td{height:38px;padding:0;border:0;border-radius:6px;text-align:center;font-variant-numeric:tabular-nums;background:var(--fill)}.heat tbody tr:hover td{background-blend-mode:normal}.heat td.heat-t{background:none;font-weight:600}
+
+.picstrip{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}.picthumb{width:56px;height:56px;object-fit:cover;border-radius:8px;background:var(--acs);cursor:zoom-in;display:block}.picedit{position:relative;display:inline-block}.picedit .x{position:absolute;top:-6px;right:-6px;width:20px;height:20px;padding:0;line-height:1;border-radius:50%;background:var(--sf);border:1px solid var(--bd);font-size:11px}.morepics{display:flex;flex-direction:column;gap:6px}.morepics-link{display:flex;gap:8px;align-items:center}.morepics-link input{flex:1;min-width:0}
