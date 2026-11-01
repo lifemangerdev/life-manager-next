@@ -1070,7 +1070,7 @@ const fillFromYouTube = (form: HTMLFormElement, name: string) => {
 export const Videos = () => (
   <>
     <Hint>Paste a YouTube link and the title, thumbnail, channel, length and language are filled in for you (the language is a guess from the title — change it if it’s off).</Hint>
-    <StatusList k="video" label="Videos" statuses={['To watch', 'In progress', 'Watched']} empty="No videos saved yet." tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} person={['Creator / YouTuber', 'creator']} onChange={fillFromYouTube} extra={[skillsCol('video')]} />
+    <StatusList k="video" label="Videos" statuses={['To watch', 'In progress', 'Watched']} empty="No videos saved yet." tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} person={['Creator / YouTuber', 'creator']} onChange={fillFromYouTube} extra={[skillsCol('video')]} sortFields={['prio']} />
   </>
 );
 export const Documentaries = () => <StatusList k="dcm" label="Documentaries" statuses={WATCH} empty="No documentaries yet." tabs={WATCH_TABS} person={['Director', 'dir']} />;

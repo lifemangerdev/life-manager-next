@@ -116,7 +116,7 @@ const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bot
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
   wp: ['mus'], debt: ['con', 'rate'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['photo', 'plc', 'ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
-  ven: ['web', 'phone', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['att', 'expd'],
+  video: ['prio', 'tags'], ven: ['web', 'phone', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['att', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
 
@@ -778,6 +778,8 @@ export const C: Record<string, Collection> = {
       LANG_F({ filter: true }),
       f('dur', 'Length (min)', '⏱️', 'number', { opt: true, filter: true, ranges: [['Under 5 min', 0, 5], ['5–20 min', 5, 20], ['20–60 min', 20, 60], ['1 hour +', 60, Infinity]] }),
       f('status', 'Status', '🔖', 'select', { o: ['To watch', 'In progress', 'Watched'], filter: true }),
+      f('prio', 'Priority', '🚩', 'select', { o: ['Must', 'Should', 'Could'], none: '—', opt: true, filter: true, inline: true, ranked: true }),
+      f('tags', 'Tags', '🏷️', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. marketing, watch later' }),
       f('due', 'Due date', '⏳', 'date', { blank: true }),
       f('notes', 'Notes', '🗒️'),
     ],
