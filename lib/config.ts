@@ -116,7 +116,7 @@ export const BIZ_CATS_KEY = 'bcat';
 const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bottle', 'bag', 'carton', 'can', 'roll', 'pair', 'set', 'metre', 'feet'];
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
-  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['photo', 'plc', 'ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
+  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
   video: ['prio', 'tags'], ven: ['web', 'phone', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['att', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -538,9 +538,9 @@ export const C: Record<string, Collection> = {
       f('qtyWork', 'Qty for work', '💼', 'number', { opt: true, noCol: true, showWhen: ['share', ['Both']] }),
       f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),
       // prices are per piece; the total is worked out from the ideal one
-      f('ideal', 'Ideal price (best product)', '🎯', 'number', { m: true, opt: true }), f('min', 'Minimum price (need basis, cheapest)', '🔻', 'number', { m: true, opt: true }),
+      f('idealName', 'Ideal version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'e.g. Sony WH-1000XM5' }), f('ideal', 'Ideal price (best product)', '🎯', 'number', { m: true, opt: true }), f('minName', 'Minimum version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'e.g. Boat Rockerz 450' }), f('min', 'Minimum price (need basis, cheapest)', '🔻', 'number', { m: true, opt: true }),
       // what you're buying it at now / ready to pay; the total is worked out from it (from the ideal price when it's blank)
-      f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true }),
+      f('curName', 'Current version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'e.g. Sony WH-CH720N' }), f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true }),
       f('lim', 'Total amount', '💵', 'number', { m: true, opt: true, mul: ['qty', 'cur', 'ideal'] }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'], tick: true }),
       f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'], filter: true }),

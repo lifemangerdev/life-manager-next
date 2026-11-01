@@ -952,6 +952,8 @@ export function Budget() {
   // 🔗 Same item as: a personal and a work budget for one thing (e.g. Phone recharge) share these details
   const TWIN_KEYS = ['name', 'photo', 'sw', 'rec', 'use', 'useDays', 'days', 'ymon', 'mday', 'nw', 'kind', 'material', 'color', 'season', 'ideal', 'min', 'cur', 'merch'];
   // the minimum (cheapest) ~ ideal (best product) price, e.g. ₹349 ~ ₹429
+  // the version picked at each price, where one is named
+  const versions = (r: any): [string, string, any][] => ([['🎯 Ideal', r.idealName, r.ideal], ['🛒 Current', r.curName, r.cur], ['🔻 Minimum', r.minName, r.min]] as [string, string, any][]).filter(([, n]) => String(n || '').trim());
   const priceRange = (r: any) => [+r.min, +r.ideal].filter(Boolean).map(money).filter((v, i, a) => a.indexOf(v) === i).join(' ~ ');
   const twinRoot = (r: any) => String(r.twin && String(r.twin) !== String(r.id) ? r.twin : r.id);
   const twinsOf = (r: any) => list('bud').filter((x: any) => x.id !== r.id && (twinRoot(x) === twinRoot(r) || String(x.id) === twinRoot(r)));
@@ -1001,6 +1003,7 @@ export function Budget() {
     const catList = b.share === 'Both' ? bothCats(list) : list(b.share === 'Work' ? BIZ_CATS_KEY : FIN_CATS_KEY);
     const when = `${b.rec || 'Monthly'}${b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}${budgetWhen(b)}`;
     const facts: [string, ReactNode][] = [
+      ...versions(b).map(([l, n, v]): [string, ReactNode] => [l, +v ? `${n} · ${money(v)}` : n]),
       ...(priceRange(b) ? [['💰 Total price range', priceRange({ min: (+b.qty || 1) * +b.min, ideal: (+b.qty || 1) * +b.ideal })] as [string, ReactNode]] : []),
       ...(b.conId ? [['👤 Contact', list('con').find((c: any) => String(c.id) === String(b.conId))?.name || '—'] as [string, ReactNode]] : []),
       ...(b.plc ? [['📍 Place', list('plc').find((p: any) => String(p.id) === String(b.plc))?.title || '—'] as [string, ReactNode]] : []),
@@ -1136,6 +1139,7 @@ export function Budget() {
       extra={[
         { l: 'Cost per use', ic: '♻️', after: 'use', cell: (r) => (costPerUse(r) ? fmAmt(costPerUse(r)) : null) },
         { l: 'Qty for work', ic: '💼', after: 'qty', cell: (r) => (r.share === 'Both' && +r.qtyWork ? r.qtyWork : null) },
+        { l: 'Versions', ic: '🏷️', after: 'cur', cell: (r) => (versions(r).length ? versions(r).map(([l, n]) => <div key={l}>{l.split(' ')[0]} {n}</div>) : null) },
         { l: 'Price range', ic: '💰', after: 'qty', cell: (r) => priceRange(r) || null, total: (rows) => priceRange({ min: rows.reduce((a: number, r: any) => a + (+r.min || 0), 0), ideal: rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0) }) },
         // when a weekly / monthly / quarterly / yearly budget falls
         { l: 'When', ic: '📅', after: 'rec', cell: (r) => (r.rec === 'Weekly' && [].concat(r.days || []).length ? [].concat(r.days).map((d: string) => d.slice(0, 3)).join(', ') : budgetWhen(r).replace(/^ \(|\)$/g, '') || null) },
