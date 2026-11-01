@@ -1,4 +1,5 @@
 'use client';
+import { breathSession } from '@/lib/breath';
 import { dndOn } from '@/lib/dnd';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
@@ -201,7 +202,7 @@ export function Reminders() {
       });
       // the running timer's planned duration is over
       const run = runRef.current;
-      if (run && +run.plan > 0 && now.getTime() - new Date(run.start).getTime() >= +run.plan * 60000) {
+      if (run && !breathSession.on && +run.plan > 0 && now.getTime() - new Date(run.start).getTime() >= +run.plan * 60000) {
         // keyed by the planned length too, so extending it rings again when the extra time is up
         const key = `up|${run.start}|${run.plan}`;
         due.set(key, { key, name: run.task || 'Timer', from: '', tab: 'timer', sub: 'x', up: true });

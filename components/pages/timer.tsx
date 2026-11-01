@@ -6,7 +6,7 @@ import { useStore } from '@/lib/store';
 import { fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { Crud, Hint, setFieldValue } from '../Crud';
-import { breathAt, BREATH, ROUND_SECS } from '@/lib/breath';
+import { BELL, breathAt, BREATH, breathSession, ROUND_SECS } from '@/lib/breath';
 import { useUsage } from '@/lib/usage';
 import { jobLabel, wcatIcon, wcatValues } from '@/lib/config';
 import { useScope } from '@/lib/scope';
@@ -272,22 +272,44 @@ function FocusView({ task, clock, onClose }: { task: string; clock: string; onCl
 
 /**
  * 🧘 Guided meditation: recorded breaths for Inhale and Exhale, silence for Hold, and no voice or music. Sounds are queued on the
- * audio clock, so they stay on time even if the browser slows this tab down.
+ * audio clock, so they stay on time even if the browser slows this tab down. With a timer running to a planned length, the
+ * session ends when it does: the breaths fade and a Tibetan bell rings.
  */
-function BreathView({ onClose }: { onClose: () => void }) {
+function BreathView({ endAt, onEnd, onClose }: { endAt: number | null; onEnd: () => void; onClose: () => void }) {
   const closeBtn = useFocusScreen(onClose);
   const [at, setAt] = useState(breathAt(0));
   const [muted, setMuted] = useState(false);
+  const [ended, setEnded] = useState(false);
+  const live = useRef({ endAt, onEnd, onClose });
+  live.current = { endAt, onEnd, onClose };
   useEffect(() => {
+    breathSession.on = true;
+    let bell: AudioBuffer | null = null, breaths: GainNode | null = null, finished = false, shut: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      finished = true;
+      setEnded(true);
+      live.current.onEnd();
+      if (ac && breaths) { breaths.gain.setValueAtTime(1, ac.currentTime); breaths.gain.linearRampToValueAtTime(0, ac.currentTime + 1); }
+      if (ac && bell) { const src = ac.createBufferSource(); src.buffer = bell; src.connect(ac.destination); src.start(); }
+      shut = setTimeout(() => live.current.onClose(), ((bell?.duration || 0) + 1) * 1000);
+    };
     const Ctx = window.AudioContext || (window as any).webkitAudioContext;
     const ac: AudioContext | null = Ctx ? new Ctx() : null;
     ac?.resume().catch(() => {});
     let gone = false, timer: ReturnType<typeof setInterval> | undefined;
     const started = performance.now();
-    const clock = setInterval(() => setAt(breathAt((performance.now() - started) / 1000)), 200);
+    const clock = setInterval(() => {
+      if (finished) return;
+      setAt(breathAt((performance.now() - started) / 1000));
+      if (live.current.endAt && Date.now() >= live.current.endAt) finish();
+    }, 200);
     if (ac) (async () => {
-      const buffers = await Promise.all(BREATH.map(async (s) => (s.sound ? ac.decodeAudioData(await (await fetch(s.sound)).arrayBuffer()) : null)));
-      if (gone) return;
+      const load = async (url: string) => ac.decodeAudioData(await (await fetch(url)).arrayBuffer());
+      const buffers = await Promise.all(BREATH.map((s) => (s.sound ? load(s.sound) : null)));
+      bell = await load(BELL).catch(() => null);
+      if (gone || finished) return;
+      breaths = ac.createGain();
+      breaths.connect(ac.destination);
       const zero = ac.currentTime - (performance.now() - started) / 1000;
       let round = Math.floor((ac.currentTime - zero) / ROUND_SECS) + 1;
       const queue = () => {
@@ -296,7 +318,7 @@ function BreathView({ onClose }: { onClose: () => void }) {
           let off = round * ROUND_SECS;
           BREATH.forEach((s, i) => {
             const b = buffers[i];
-            if (b) { const src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); src.start(zero + off); }
+            if (b) { const src = ac.createBufferSource(); src.buffer = b; src.connect(breaths!); src.start(zero + off); }
             off += s.secs;
           });
           round++;
@@ -307,33 +329,52 @@ function BreathView({ onClose }: { onClose: () => void }) {
       let off = 0;
       BREATH.forEach((s, i) => {
         const b = buffers[i];
-        if (b && now < off + s.secs) { const src = ac.createBufferSource(); src.buffer = b; src.connect(ac.destination); src.start(zero + Math.max(off, now), Math.max(0, now - off)); }
+        if (b && now < off + s.secs) { const src = ac.createBufferSource(); src.buffer = b; src.connect(breaths!); src.start(zero + Math.max(off, now), Math.max(0, now - off)); }
         off += s.secs;
       });
       queue();
       timer = setInterval(queue, 3000);
     })().catch(() => setMuted(true));
-    return () => { gone = true; clearInterval(clock); clearInterval(timer); ac?.close().catch(() => {}); };
+    return () => { gone = true; breathSession.on = false; clearInterval(clock); clearInterval(timer); clearTimeout(shut); ac?.close().catch(() => {}); };
   }, []);
   return createPortal(
     <div className="tt-focus tt-breath" role="dialog" aria-modal="true" aria-label="Guided meditation">
       <button ref={closeBtn} type="button" className="tt-focus-x" aria-label="End meditation" title="End (Esc)" onClick={onClose}>✕</button>
-      <div className={'tt-breath-c s' + at.i} aria-hidden="true" />
-      <div className="tt-focus-name" aria-live="polite">{at.step.name}</div>
-      <div className="tt-breath-n">{at.left}</div>
+      <div className={'tt-breath-c s' + (ended ? 2 : at.i)} aria-hidden="true" />
+      <div className="tt-focus-name" aria-live="polite">{ended ? 'Time’s up' : at.step.name}</div>
+      <div className="tt-breath-n">{ended ? '🙏' : at.left}</div>
       <small className="tt-breath-r">{muted ? 'Sound couldn’t load · ' : ''}{at.rounds} {at.rounds === 1 ? 'round' : 'rounds'}</small>
     </div>,
     document.body
   );
 }
 
+/** Starts a session: until the running timer's planned end, or for the minutes given (which starts a timer for it), or open-ended. */
 function GuidedMeditation() {
+  const { S, add, setKey, list } = useStore();
   const [on, setOn] = useState(false);
+  const [mins, setMins] = useState('');
+  const run = S[RUN_KEY];
+  const latest = useRef(run);
+  latest.current = run;
+  // a timer already past its end has rung; it doesn't end a new session
+  const endOf = (r: any) => { const end = r && +r.plan > 0 ? new Date(r.start).getTime() + r.plan * 60000 : 0; return end > Date.now() ? end : null; };
+  const open = () => {
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    if (!run && +mins > 0) {
+      const spirit = prodCatNames(list(PROD_CATS_KEY)).find((c: string) => /spirit/i.test(c));
+      setKey(RUN_KEY, { task: '🧘 Guided meditation', todoId: '', cat: spirit || 'Other', work: '', plan: +mins, med: true, start: new Date().toISOString() });
+    }
+    setOn(true);
+  };
+  // a timer started for the session ends with it, and its time is saved; your own keeps running
+  const endOwn = () => { if (latest.current?.med) stopTimer(latest.current, add, setKey); };
   return (
-    <>
-      <button type="button" className="fclear" style={{ marginBottom: 12 }} title="Inhale 4 seconds, hold 6, exhale 8" onClick={() => { document.documentElement.requestFullscreen?.().catch(() => {}); setOn(true); }}>🧘 Guided meditation</button>
-      {on ? <BreathView onClose={() => setOn(false)} /> : null}
-    </>
+    <div className="tt-med">
+      {run ? null : <label>⏱️ For how long? (min)<input type="number" min="1" inputMode="numeric" placeholder="Optional" value={mins} onChange={(e) => setMins(e.target.value)} /></label>}
+      <button type="button" className="fclear" title="Inhale 4 seconds, hold 6, exhale 8" onClick={open}>🧘 Guided meditation{endOf(run) ? ' until the timer ends' : ''}</button>
+      {on ? <BreathView endAt={endOf(run)} onEnd={endOwn} onClose={() => { endOwn(); setOn(false); }} /> : null}
+    </div>
   );
 }
 

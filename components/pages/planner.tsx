@@ -1393,7 +1393,7 @@ function ScheduleCompletion({ k }: { k: 'sch' | 'schi' }) {
           <thead><tr><th>Category</th><th>Main activities</th><th>Sub-activities</th></tr></thead>
           <tbody>{c.cats.map((x) => <tr key={x.cat}><td>{x.cat}</td><td>{cell(x.main)}</td><td>{cell(x.sub)}</td></tr>)}</tbody>
         </table></div>
-        <p className="mu" style={{ margin: '8px 0 0', fontSize: 12 }}>A main activity counts as done when all its sub-activities are ticked or, with none, when it's ticked or its timer ran today. Ticks stay until you reset them.</p>
+        <p className="mu" style={{ margin: '8px 0 0', fontSize: 12 }}>A main activity counts as done when all its sub-activities are ticked or, with none, when it's ticked or its timer ran today. Ticks clear when a new day starts.</p>
       </Card>
     </>
   );
@@ -1548,6 +1548,31 @@ function useSchTick(k: 'sch' | 'schi') {
     // missed takes the ticks off, as it wasn't done; cleared leaves it blank
     setMissed: (r: any, missed: boolean) => patch(k, r.id, { missed, done: false, sub: untick(r.sub), edited: new Date().toISOString() }),
   };
+}
+
+/** Ticks that a new day clears; a one-off activity's stays, as it isn't coming round again. */
+export const ticksToClear = (rows: any[]) => rows.filter((r: any) => r.rec !== 'Once' && (r.done || r.missed || checkItems(r.sub).some((x) => x.d)));
+
+/**
+ * Each new day, the Current and Ideal Schedule's activities and sub-activities start unticked (habits and sub-habits already do:
+ * their ticks are kept per date). The first run only notes the day, so nothing ticked today is lost.
+ */
+export function DailyTicksReset() {
+  const { S, list, patch, setKey } = useStore();
+  const latest = useRef({ S, list, patch, setKey });
+  latest.current = { S, list, patch, setKey };
+  useEffect(() => {
+    const check = () => {
+      const c = latest.current, day = today();
+      if (c.S.schTickDay === day) return;
+      if (c.S.schTickDay) (['sch', 'schi'] as const).forEach((k) => ticksToClear(c.list(k)).forEach((r: any) => c.patch(k, r.id, { sub: untick(r.sub), done: false, missed: false })));
+      c.setKey('schTickDay', day);
+    };
+    check();
+    const i = setInterval(check, 60000);
+    return () => clearInterval(i);
+  }, []);
+  return null;
 }
 
 /** ↺ Unticks every activity and sub-activity in a schedule; asks once, as there's no undo. */

@@ -30,7 +30,7 @@ it('has a real recording for Inhale and Exhale, and none for Hold', () => {
 it('opens from the timer tab, full screen, and queues the sounds; Esc ends it', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const starts: number[] = [];
-  const ac = { state: 'running', get currentTime() { return 1; }, destination: {}, resume: async () => {}, close: vi.fn(async () => {}), decodeAudioData: async () => ({}), createBufferSource: () => ({ connect() {}, start: (t: number) => starts.push(t) }) };
+  const ac = { state: 'running', get currentTime() { return 1; }, destination: {}, resume: async () => {}, close: vi.fn(async () => {}), decodeAudioData: async () => ({}), createGain: () => ({ connect() {}, gain: { setValueAtTime() {}, linearRampToValueAtTime() {} } }), createBufferSource: () => ({ connect() {}, start: (t: number) => starts.push(t) }) };
   (window as any).AudioContext = function () { return ac; };
   (globalThis as any).fetch = vi.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(8) }));
   const { TimeTracker } = await import('@/components/pages/timer');
@@ -41,10 +41,39 @@ it('opens from the timer tab, full screen, and queues the sounds; Esc ends it', 
   const v = document.querySelector('.tt-breath')!;
   expect(v.textContent).toContain('Inhale');
   expect(v.querySelectorAll('button').length).toBe(1);
-  expect((globalThis as any).fetch).toHaveBeenCalledTimes(2);
+  expect((globalThis as any).fetch).toHaveBeenCalledTimes(3);
   expect(starts.length).toBeGreaterThanOrEqual(2);
   await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
   expect(document.querySelector('.tt-breath')).toBeNull();
   expect(ac.close).toHaveBeenCalled();
+  await act(async () => { root.unmount(); });
+});
+
+it('ends with the bell when the timer does, saving a timer started for it', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const starts: any[] = [];
+  const ac = { get currentTime() { return 1; }, destination: {}, resume: async () => {}, close: vi.fn(async () => {}), decodeAudioData: async () => ({ duration: 0.05 }), createGain: () => ({ connect() {}, gain: { setValueAtTime() {}, linearRampToValueAtTime() {} } }), createBufferSource: () => ({ connect() {}, start: (t: any) => starts.push(t) }) };
+  (window as any).AudioContext = function () { return ac; };
+  (globalThis as any).fetch = vi.fn(async () => ({ arrayBuffer: async () => new ArrayBuffer(8) }));
+  const { TimeTracker, RUN_KEY } = await import('@/components/pages/timer');
+  const { breathSession } = await import('@/lib/breath');
+  const add = vi.fn();
+  store.add = add;
+  store.setKey = (k: string, v: any) => { store.S = { ...store.S, [k]: v }; };
+  store.S = { prof: {}, me: {}, [RUN_KEY]: { task: '🧘 Guided meditation', cat: 'Other', plan: 1, med: true, start: new Date(Date.now() - 59600).toISOString() } };
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(TimeTracker)); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Guided meditation until the timer ends/.test(b.textContent || '')) as HTMLElement).click(); await new Promise((r) => setTimeout(r, 40)); });
+  expect(breathSession.on).toBe(true);
+  const before = starts.length;
+  await act(async () => { await new Promise((r) => setTimeout(r, 700)); });
+  expect(document.querySelector('.tt-breath')!.textContent).toContain('Time’s up');
+  expect(starts.length).toBe(before + 1);
+  expect(add.mock.calls[0][0]).toBe('tt');
+  expect(store.S[RUN_KEY]).toBeNull();
+  await act(async () => { await new Promise((r) => setTimeout(r, 1200)); });
+  expect(document.querySelector('.tt-breath')).toBeNull();
+  expect(breathSession.on).toBe(false);
   await act(async () => { root.unmount(); });
 });

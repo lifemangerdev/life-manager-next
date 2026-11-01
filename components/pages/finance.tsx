@@ -1,5 +1,6 @@
 'use client';
 import { debtName } from '@/lib/debts';
+import { TxCurve } from '../TxCurve';
 import { bothCats } from '@/lib/config';
 import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, ReactNode, useEffect, useState } from 'react';
@@ -422,6 +423,7 @@ export function Expenses() {
       filter={biz === '*' ? undefined : (r) => (biz ? inBiz(r, biz) : !bizIds(r).length)}
       exportable="Expenses"
       hideSorts={['za']}
+      ownView={{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Expenses" /> }}
       extra={[
         { l: 'Planned?', ic: '🎯', cell: (r) => { const b = budgetOf(r, list('bud')); return b ? <span className="tag">🎯 {b.name || b.cat}</span> : <span className="tag" style={{ color: 'var(--am)' }}>⚠️ Unplanned</span>; } },
         // a group expense: my share of it, and who owes whom
@@ -590,6 +592,7 @@ function IncomeSide({ side }: { side: Side }) {
   return (
     <Tabbed label="💰 Money In" analytics={<MoneyInAnalytics side={side} />} main={
       <Crud key={side} k="inc" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']}
+        ownView={{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Money in" /> }}
         onAdded={(r) => owe(r)} onEdited={(b, r) => owe(r, b)} onDeleted={(r) => { const d = debtFor(r); if (d) patch('debt', d.id, { inc: null }); }}
         extra={[{ l: 'Debt', ic: '🤝', cell: (r) => (r.owe && debtFor(r) ? <span className="tag" title="In Finance › Debts">🤝 I owe {money(+debtFor(r).bal || 0)}</span> : null) }]} />
     } />

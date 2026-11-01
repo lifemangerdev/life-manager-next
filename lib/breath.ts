@@ -16,3 +16,7 @@ export function breathAt(elapsed: number) {
   }
   return { i: 0, step: BREATH[0], left: BREATH[0].secs, rounds: rounds + 1 };
 }
+
+export const BELL = '/sounds/bell.m4a';
+/** While a session is open it ends the running timer itself, with the bell, so the timer's alarm waits (Reminders). */
+export const breathSession = { on: false };

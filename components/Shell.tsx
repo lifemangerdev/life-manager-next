@@ -28,7 +28,7 @@ import { ShareView } from './ShareView';
 import { VaultGate } from './Vault';
 import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest } from './pages/finance';
 import { Diet, Physical } from './pages/health';
-import { Calendar, Habits, Journal, JournalDailyScheduler, NowNext, ProductivityAlbumBackfill, ScheduleIdeal, ScheduleWeek, Todo } from './pages/planner';
+import { Calendar, Habits, Journal, DailyTicksReset, JournalDailyScheduler, NowNext, ProductivityAlbumBackfill, ScheduleIdeal, ScheduleWeek, Todo } from './pages/planner';
 import { AppUsage, TimeTracker } from './pages/timer';
 import { useUsageTracker } from '@/lib/usage';
 import { Banner, Home, NavCtx } from './pages/home';
@@ -385,6 +385,7 @@ function AppShell() {
     <NavCtx.Provider value={go}>
       {readOnly ? null : <>
         <JournalDailyScheduler />
+        <DailyTicksReset />
         <ProductivityAlbumBackfill />
         <AutoBackup />
         <Reminders />
