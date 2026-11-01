@@ -18,6 +18,7 @@ import { syncBackLinks } from '@/lib/backlinks';
 import { regionOfPlace } from '@/lib/geo';
 import { Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
+import { inertBox } from '@/lib/links';
 import { cleanHtml, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
 
 type Extra = { l: string; ic?: string; cell: (row: any) => ReactNode };
@@ -199,7 +200,7 @@ export const DEFAULT_WORD_TEMPLATE = '<h3>Name</h3><p><br></p><h3>Meaning</h3><p
 const escHtml = (s: any) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]!));
 /** A new sheet: the template, with the line under "Name" / "Meaning" and the first example filled from the word. */
 function wordSheet(w: any, tpl?: string) {
-  const box = document.createElement('div');
+  const box = inertBox();
   box.innerHTML = tpl || DEFAULT_WORD_TEMPLATE;
   const after = (re: RegExp) => [...box.querySelectorAll('h1, h2, h3, h4')].find((h) => re.test((h.textContent || '').trim()))?.nextElementSibling;
   const fill = (el: Element | null | undefined, v: string) => { if (el && v) el.innerHTML = escHtml(v); };
@@ -301,7 +302,7 @@ function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void; onOpen
   const jump = (i: number) => (ed.current?.querySelectorAll('h1, h2, h3')[i] as HTMLElement | undefined)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   const edRef = (el: HTMLDivElement | null) => {
     ed.current = el;
-    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = w.html ? cleanHtml(w.html) : wordSheet(w, wordTplFor(list, S.wordTemplate, w)); opened.current = el.innerHTML; setTimeout(readHeads, 0); }
+    if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml(w.html || wordSheet(w, wordTplFor(list, S.wordTemplate, w))); opened.current = el.innerHTML; setTimeout(readHeads, 0); }
   };
   // 💾 saves as you write, and on closing however it's closed; opening alone changes nothing
   const opened = useRef('');

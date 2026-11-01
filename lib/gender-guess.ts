@@ -14,6 +14,9 @@ function load(): Promise<any> {
       if (w.faceapi) return res(w.faceapi);
       const s = document.createElement('script');
       s.src = `${BASE}/dist/face-api.js`;
+      // only this exact file runs, even if the CDN is ever tampered with
+      s.integrity = 'sha384-5SEinnOIOK1Nl6bzEIWwfXWMg4EaJhN2bXKgrjYC0Bq+fYNZHwhD3ntM92lTHnfL';
+      s.crossOrigin = 'anonymous';
       s.async = true;
       s.onload = () => (w.faceapi ? res(w.faceapi) : rej(new Error('face-api did not load')));
       s.onerror = () => rej(new Error('face-api did not load'));

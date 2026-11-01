@@ -1,3 +1,6 @@
+/** A box to read or rearrange HTML in, in a document that isn't live: nothing in it runs or loads, unlike a normal element's innerHTML. */
+export const inertBox = () => document.implementation.createHTMLDocument('').createElement('div');
+
 /* Web addresses typed into any text become links when shown. Only what's shown changes: what's saved stays as typed. */
 const URLS = /(https?:\/\/[^\s<]+|www\.[^\s<]+\.[^\s<]+)/gi;
 

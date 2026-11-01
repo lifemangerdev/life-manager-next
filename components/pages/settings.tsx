@@ -15,6 +15,7 @@ import { WeatherLocation } from '../Weather';
 import { NavCtx } from './home';
 import { VaultSettings } from '../Vault';
 import { WorkShareSettings } from '../WorkShare';
+import { MIN_PASSWORD } from '@/lib/store';
 import { DARK_FROM, DARK_TO } from '@/lib/dnd';
 import { previewSound, SOUNDS } from '../Reminders';
 import { APP_LANGS } from '@/lib/i18n';
@@ -467,8 +468,8 @@ function ChangePassword() {
         <form onSubmit={submit} style={{ display: 'grid', gap: 8, maxWidth: 360 }}>
           <b>🔑 Change password</b>
           <label>Current password<PasswordInput name="cur" autoComplete="current-password" required /></label>
-          <label>New password<PasswordInput name="nw" autoComplete="new-password" required minLength={6} /></label>
-          <label>New password again<PasswordInput name="again" autoComplete="new-password" required minLength={6} /></label>
+          <label>New password<PasswordInput name="nw" autoComplete="new-password" required minLength={MIN_PASSWORD} /></label>
+          <label>New password again<PasswordInput name="again" autoComplete="new-password" required minLength={MIN_PASSWORD} /></label>
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn" disabled={busy}>{busy ? 'Changing…' : 'Change password'}</button>
             <button type="button" className="fclear" onClick={() => { setOpen(false); setMsg(null); }}>Cancel</button>

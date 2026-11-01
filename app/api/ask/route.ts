@@ -14,6 +14,7 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
+const MAX_TURNS = 60, MAX_TURN_CHARS = 20000, MAX_DATA_CHARS = 4_000_000;
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
 
 const SYSTEM = `You are the assistant inside Life Manager, a personal app where the user keeps their tasks, habits, schedules, goals, budgets and expenses, contacts, journal, notes, words, lists and more.
@@ -37,6 +38,8 @@ export async function POST(req: Request) {
   let body: { messages?: Anthropic.Beta.BetaMessageParam[]; data?: string; today?: string };
   try { body = await req.json(); } catch { return json({ error: 'Bad request.' }, 400); }
   const messages = (body.messages || []).filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim());
+  // every call is paid for: nobody signed in can send an endless chat or an oversized question
+  if (messages.length > MAX_TURNS || messages.some((m) => String(m.content).length > MAX_TURN_CHARS) || String(body.data || '').length > MAX_DATA_CHARS) return json({ error: 'That’s too long. Start a new chat, or ask something shorter.' }, 413);
   if (!messages.length || messages[messages.length - 1].role !== 'user') return json({ error: 'Ask a question.' }, 400);
 
   const client = new Anthropic();

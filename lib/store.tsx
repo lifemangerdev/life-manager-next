@@ -67,6 +67,8 @@ export async function sealForStorage(s: any) {
   return s;
 }
 
+/** New passwords; the same limit belongs in Supabase › Authentication, which is what really enforces it. */
+export const MIN_PASSWORD = 10;
 export const StoreCtx = createContext<Ctx>(null as any);
 export const useStore = () => useContext(StoreCtx);
 
@@ -266,6 +268,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return error ? authMessage(error.message) : '';
   }, []);
   const signup = useCallback(async (phone: string, password: string) => {
+    if (password.length < MIN_PASSWORD) return `Use a password of at least ${MIN_PASSWORD} characters.`;
     const { data, error } = await supabase.auth.signUp({ email: phoneEmail(phone), password });
     if (error) return authMessage(error.message);
     if (!data.session) return 'Account created, but Supabase is waiting for an email confirmation. Turn off “Confirm email” in Supabase › Authentication › Sign In / Providers › Email, then log in.';

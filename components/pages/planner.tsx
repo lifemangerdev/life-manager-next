@@ -15,7 +15,7 @@ import { COVERS_KEY, coverToAlbum } from '../PageCover';
 import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins, sumOf } from '@/lib/util';
-import { linkHtml } from '@/lib/links';
+import { inertBox, linkHtml } from '@/lib/links';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
 import { AttImg, checkItems, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
@@ -1932,7 +1932,7 @@ const JR_PHOTO: Field = { n: 'photo', l: 'Today’s photo', ic: '📸', t: 'file
 /** The journal's add / edit form: date, today's photo and the rich-text entry (new entries start from the daily template). */
 /** The word typed under "Word of the day" (bold word, then " :- meaning", then an "E.g." line), if any. */
 function typedWord(html: string) {
-  const box = document.createElement('div');
+  const box = inertBox();
   box.innerHTML = html;
   const h = [...box.querySelectorAll('h3')].find((x) => /word of the day/i.test(x.textContent || ''));
   const p = h?.nextElementSibling;
@@ -1949,7 +1949,7 @@ function typedWord(html: string) {
 
 /** The entry with one section's text replaced, adding the section if it has none. */
 function withSection(html: string, heading: RegExp, title: string, body: string) {
-  const box = document.createElement('div');
+  const box = inertBox();
   box.innerHTML = html;
   const h = [...box.querySelectorAll('h3, h2')].find((x) => heading.test(x.textContent || ''));
   if (!h) { box.insertAdjacentHTML('afterbegin', `<h3>${title}</h3>${body}`); return box.innerHTML; }
@@ -1962,7 +1962,7 @@ const WORD_H = /word of the day/i, QUOTE_H = /quote of the day/i;
 export const quoteKey = (text: any) => String(text ?? '').split(/\s+~\s*/)[0].replace(/[“”"']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 /** The quote written in an entry, as its key; '' when the template's blank is untouched. */
 function typedQuote(html: string) {
-  const box = document.createElement('div');
+  const box = inertBox();
   box.innerHTML = html;
   const h = [...box.querySelectorAll('h3, h2')].find((x) => QUOTE_H.test(x.textContent || ''));
   return h?.nextElementSibling?.tagName === 'BLOCKQUOTE' ? quoteKey(h.nextElementSibling.textContent) : '';
@@ -1993,14 +1993,14 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
   const freeWords = list('word').filter((w: any) => !w.arch && w.word && !usedWords.has(String(w.word).trim().toLowerCase())).sort((a: any, b: any) => textOrder.compare(String(a.word), String(b.word)));
   const pickWord = (id: string) => {
     const w = list('word').find((x: any) => String(x.id) === id);
-    if (w && ed.current) ed.current.innerHTML = withSection(ed.current.innerHTML, WORD_H, '📖 Word of the day', wotdHtml(w));
+    if (w && ed.current) ed.current.innerHTML = cleanHtml(withSection(ed.current.innerHTML, WORD_H, '📖 Word of the day', wotdHtml(w)));
   };
   // 💬 quotes likewise
   const usedQuotes = new Set(list('jr').filter((j: any) => j.id !== entry?.id && j.html).map((j: any) => typedQuote(j.html)).filter(Boolean));
   const freeQuotes = list('qt').filter((q: any) => QUOTE_TEXT(q).trim() && !usedQuotes.has(quoteKey(QUOTE_TEXT(q))));
   const pickQuote = (id: string) => {
     const q = list('qt').find((x: any) => String(x.id) === id);
-    if (q && ed.current) ed.current.innerHTML = withSection(ed.current.innerHTML, QUOTE_H, '💬 Quote of the day', quoteHtml(q));
+    if (q && ed.current) ed.current.innerHTML = cleanHtml(withSection(ed.current.innerHTML, QUOTE_H, '💬 Quote of the day', quoteHtml(q)));
   };
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -2141,7 +2141,7 @@ export function DayMoney({ date }: { date: string }) {
 // entries written before the rich-text editor are plain text
 /** An entry's text without the template's headings, shortened for the table and cards. */
 const snippet = (r: any, n: number) => {
-  const box = document.createElement('div');
+  const box = inertBox();
   box.innerHTML = r.html ? cleanHtml(r.html) : plainToHtml(r.text);
   box.querySelectorAll('h1, h2, h3, h4').forEach((h) => h.remove());
   box.querySelectorAll('p, li, blockquote, div, br').forEach((el) => el.after(' '));

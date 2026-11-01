@@ -12,6 +12,9 @@ const loadXlsx = () =>
     if (w.XLSX) return res(w.XLSX);
     const s = document.createElement('script');
     s.src = XLSX_URL;
+    // only this exact file runs, even if the CDN is ever tampered with
+    s.integrity = 'sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw';
+    s.crossOrigin = 'anonymous';
     s.onload = () => (w.XLSX ? res(w.XLSX) : rej(new Error('xlsx')));
     s.onerror = () => { xlsx = null; rej(new Error('xlsx')); };
     document.head.appendChild(s);
