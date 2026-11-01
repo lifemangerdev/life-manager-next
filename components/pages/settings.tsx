@@ -14,6 +14,7 @@ import { applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBack
 import { WeatherLocation } from '../Weather';
 import { NavCtx } from './home';
 import { VaultSettings } from '../Vault';
+import { WorkShareSettings } from '../WorkShare';
 import { previewSound, SOUNDS } from '../Reminders';
 import { APP_LANGS } from '@/lib/i18n';
 
@@ -697,6 +698,7 @@ export function Settings() {
           monthly allowance. The key is stored only in this browser and included in Export data.
         </p>
       </Card>
+      <WorkShareSettings />
       <Card title="🔔 Reminders">
         <label className="toggle">
           <input type="checkbox" role="switch" checked={p.reminders !== 'off'} onChange={(e) => setKey('prof', { ...p, reminders: e.target.checked ? 'on' : 'off' })} />

@@ -14,6 +14,8 @@ import { Preloader } from './Preloader';
 import { Crud, findInList, PasswordInput } from './Crud';
 import { usePastePhotos } from './ui';
 import { Reminders } from './Reminders';
+import { WorkShareSync } from './WorkShare';
+import { WORK_HIDDEN_TABS } from '@/lib/workshare';
 import { AskClaude } from './AskClaude';
 import { QuickCapture } from './QuickCapture';
 import { PageCover } from './PageCover';
@@ -285,7 +287,7 @@ function ScopeSwitch({ mini }: { mini: boolean }) {
 }
 
 function AppShell() {
-  const { S, saveError } = useStore();
+  const { S, saveError, readOnly } = useStore();
   const scope = useScope();
   // N opens this page's ＋ Add (its first one on screen), unless you're typing, a pop-up is open or a modifier is held
   useEffect(() => {
@@ -306,6 +308,7 @@ function AppShell() {
   // read before the first paint so Overview doesn't flash first (this only renders in the browser, once data has loaded)
   const [route, setRoute] = useState(() => {
     // the address says which page, when it names one
+    if (readOnly) return { tab: 'home', sub: 'x' };
     const named = location.pathname === '/' ? null : parseRoute(location.pathname);
     if (named) return named;
     try {
@@ -347,6 +350,7 @@ function AppShell() {
 
   // the address follows the page; Back and Forward move between them
   useEffect(() => {
+    if (readOnly) return; // 💼 Work access keeps its own address
     if (location.pathname !== routePath(route.tab, route.sub)) history.replaceState(null, '', routePath(route.tab, route.sub));
     const back = () => { const r = parseRoute(location.pathname); if (r) setRoute(r); };
     window.addEventListener('popstate', back);
@@ -356,7 +360,7 @@ function AppShell() {
   const go = (tab: string, sub: string) => {
     // a link to one tab of a page (a progress photo's origin)
     const path = routePath(tab, sub) + (TAB_LINKS[`${tab}:${sub}`] ? `?tab=${TAB_LINKS[`${tab}:${sub}`]}` : '');
-    if (location.pathname + location.search !== path) history.pushState(null, '', path);
+    if (!readOnly && location.pathname + location.search !== path) history.pushState(null, '', path);
     setRoute({ tab, sub });
     try { sessionStorage.setItem('lifemgr-route', JSON.stringify({ tab, sub })); } catch {}
     setDrawer(false);
@@ -379,12 +383,15 @@ function AppShell() {
 
   return (
     <NavCtx.Provider value={go}>
-      <JournalDailyScheduler />
-      <ProductivityAlbumBackfill />
-      <AutoBackup />
-      <Reminders />
-      <AskClaude />
-      <QuickCapture go={go} />
+      {readOnly ? null : <>
+        <JournalDailyScheduler />
+        <ProductivityAlbumBackfill />
+        <AutoBackup />
+        <Reminders />
+        <AskClaude />
+        <QuickCapture go={go} />
+        <WorkShareSync />
+      </>}
       <PhotoZoom />
       <header className="mbar">
         <button type="button" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>☰</button>
@@ -401,7 +408,7 @@ function AppShell() {
             {mini ? '»' : '«'}
           </button>
         </div>
-        <ScopeSwitch mini={mini && !phone} />
+        {readOnly ? null : <ScopeSwitch mini={mini && !phone} />}
         <NavSearch go={go} mini={mini && !phone} expand={toggleMini} />
         {!(mini && !phone) ? (
           <div className="ncoll">
@@ -412,7 +419,7 @@ function AppShell() {
             )}
           </div>
         ) : null}
-        {NAV.filter((n) => scope === 'all' || !n.scope || n.scope === scope).map((n, ni, nav) => {
+        {NAV.filter((n) => (scope === 'all' || !n.scope || n.scope === scope) && !(readOnly && WORK_HIDDEN_TABS.includes(n.k))).map((n, ni, nav) => {
           const multi = n.subs.length > 1;
           const isOpen = multi && open[n.k];
           return (
@@ -451,6 +458,7 @@ function AppShell() {
         <div className="ninstall"><InstallButton compact={mini && !phone} /></div>
       </nav>
       <main>
+        {readOnly ? <p role="status" className="card" style={{ padding: '8px 12px' }}>👁️ View only: this is someone’s Work side, shared with you. It updates when they make changes.</p> : null}
         {saveError ? <p role="status" className="card" style={{ color: 'var(--rd)', padding: '8px 12px' }}>⚠️ {saveError}</p> : null}
         <NowNext onOpen={() => go('sched', S.prof?.useIdeal ? 'ideal' : 'week')} />
         <Clock />
@@ -460,7 +468,7 @@ function AppShell() {
         <div className="hd">
           <h2>{item.i} {t(item.t)}{item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}</h2>
           <button type="button" className="fclear" title="Print this page as it's set up now: its tab, view, filters and sort" onClick={() => { if (pageBody.current) printView(pageBody.current, `${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`); }}>🖨️ Print</button>
-          <ShareView root={pageBody} page={pageKey} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />
+          {readOnly ? null : <ShareView root={pageBody} page={pageKey} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />}
           <ExportMenu root={pageBody} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />
           {/* the sidebar's search, one tap away on a phone too */}
           <button type="button" className="fclear hd-search" title="Search everything (Ctrl/⌘ K)" onClick={() => { setDrawer(true); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })), 0); }}>🔎 Search</button>

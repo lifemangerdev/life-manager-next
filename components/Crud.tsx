@@ -1923,7 +1923,8 @@ export function Crud({
   ownView?: { label: string; ic: string; first?: boolean; only?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void; add: (defaults?: Record<string, string>) => void; picked: (r: any) => boolean; toggle: (r: any) => void }) => ReactNode };
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
 }) {
-  const { S, add, del, patch, list } = useStore();
+  const { S, add, del, patch, list, readOnly } = useStore();
+  if (readOnly) { editable = false; noAdd = true; duplicable = false; bulk = undefined; reorderable = false; doneTick = undefined; rowAct = undefined; }
   const [err, setErr] = useState('');
   const [edit, setEdit] = useState<any>(null);
   const collectionBase = C[k];
@@ -2245,7 +2246,7 @@ export function Crud({
   const [drawn, setDrawn] = useState(PAGE_ROWS);
   const paged = rows.length > PAGE_FROM ? rows.slice(0, drawn) : rows;
   const ind = (r: any) => depth.get(r.id) || 0;
-  const subBtn = (r: any) => (parentField ? <button className="x" title={`Add a ${childLabel || 'sub-item'} under this`} onClick={() => { setErr(''); setAddDefs({ [parentField]: String(r.id) }); setAdding(true); }}>↳＋</button> : null);
+  const subBtn = (r: any) => (parentField && !readOnly ? <button className="x" title={`Add a ${childLabel || 'sub-item'} under this`} onClick={() => { setErr(''); setAddDefs({ [parentField]: String(r.id) }); setAdding(true); }}>↳＋</button> : null);
   const hasFilters = base.length > 1 || (base.length > 0 && c.f.some((f) => f.filter));
   const activeFilterCount = filterCount(flt);
   // drag to reorder (Default order only): the whole list is renumbered so rows hidden by filters keep their place
@@ -2494,7 +2495,7 @@ export function Crud({
                 </div>
                 <span className="ract">
                   {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                  {rowAct?.(r)}<button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
+                  {rowAct?.(r)}{readOnly ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
                 </span>
               </div>{subRows?.(r) ? <div className="subrows" style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</div> : null}</Fragment>
             );
@@ -2517,7 +2518,7 @@ export function Crud({
               <Stamps r={r} />
               <div className="cact">
                 {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                {rowAct?.(r)}<button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
+                {rowAct?.(r)}{readOnly ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
               </div>
             </div>
           ))}
@@ -2579,7 +2580,7 @@ export function Crud({
                   <td className="mu tstamp">{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}{r.edited ? <><br /><span title="Last edited">✏️ {fmtStamp(r.edited)}</span></> : null}</td>
                   <td className="ract" style={{ whiteSpace: 'nowrap' }}>
                     {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable && !editInName ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                    {rowAct?.(r)}<button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
+                    {rowAct?.(r)}{readOnly ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
                   </td>
                 </tr>{subRows?.(r) ? <tr className="subrows"><td colSpan={99} style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</td></tr> : null}</Fragment>
               )), <tr key="now" className="nowrow"><td colSpan={99}><span>{nowLabel}</span></td></tr>)}

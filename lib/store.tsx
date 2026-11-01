@@ -53,6 +53,8 @@ type Ctx = {
   vaultLock: () => Promise<void>;
   vaultChange: (passphrase: string) => Promise<void>;
   list: (k: string) => any[];
+  /** 💼 Work access: someone else's view, where nothing can be changed */
+  readOnly?: boolean;
 };
 
 // the key to passwords and ID numbers: only ever in memory, gone on reload or log out
@@ -65,7 +67,7 @@ export async function sealForStorage(s: any) {
   return s;
 }
 
-const StoreCtx = createContext<Ctx>(null as any);
+export const StoreCtx = createContext<Ctx>(null as any);
 export const useStore = () => useContext(StoreCtx);
 
 const authMessage = (msg: string) =>

@@ -23,14 +23,14 @@ async function keyFrom(code: string, salt: Uint8Array, iter: number) {
   const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(cleanCode(code)), 'PBKDF2', false, ['deriveKey']);
   return crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', salt: salt as BufferSource, iterations: iter }, base, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 }
-export async function sealShare(content: { title: string; html: string; at: string }, code: string, iter = ITERATIONS): Promise<string> {
+export async function sealShare(content: unknown, code: string, iter = ITERATIONS): Promise<string> {
   const salt = random(16), iv = random(12);
   const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv: iv as BufferSource }, await keyFrom(code, salt, iter), new TextEncoder().encode(JSON.stringify(content)));
   const box: ShareBox = { v: 1, iter, salt: b64(salt), iv: b64(iv), ct: b64(ct) };
   return JSON.stringify(box);
 }
 /** The snapshot, or null when the code is wrong. */
-export async function openShare(sealed: string, code: string): Promise<{ title: string; html: string; at: string } | null> {
+export async function openShare<T = { title: string; html: string; at: string }>(sealed: string, code: string): Promise<T | null> {
   try {
     const b: ShareBox = JSON.parse(sealed);
     // a stored file can't make a phone do unreasonable work
