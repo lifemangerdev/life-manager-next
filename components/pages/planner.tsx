@@ -53,25 +53,57 @@ function printTodo(list: (k: string) => any[]) {
 
 /** Todo in tabs: 🗂️ All, 👤 Personal, 💼 Work (the Work category). */
 export function Todo() {
-  return <Tabbed label="👤 Personal" before={[['🗂️ All', <TodoTab key="all" which="*" />]]} main={<TodoTab key="life" which="life" />} more={[['💼 Work', <TodoTab key="work" which="work" />]]} />;
+  return <Tabbed label="👤 Personal" before={[['🗂️ All', <TodoTab key="all" which="*" />]]} main={<PersonalTodo />} more={[['💼 Work', <TodoTab key="work" which="work" />]]} />;
 }
 
-function TodoTab({ which }: { which: '*' | 'life' | 'work' }) {
+// a sub-task goes with its main task, whatever its own category
+function todoTop(rows: any[], r: any) {
+  const seen = new Set<string>();
+  let top = r;
+  for (;;) {
+    seen.add(String(top.id));
+    const up = top.parent && rows.find((x: any) => String(x.id) === String(top.parent));
+    if (!up || seen.has(String(up.id))) return top;
+    top = up;
+  }
+}
+
+const NO_AREA = '__none';
+
+/** Todo › 👤 Personal: all personal tasks, or one life area's (the choice is remembered in this browser). */
+function PersonalTodo() {
+  const { list } = useStore();
+  const [area, setAreaState] = useState('');
+  useEffect(() => { try { setAreaState(localStorage.getItem('lifemgr-todo-area') || ''); } catch {} }, []);
+  const setArea = (v: string) => { setAreaState(v); try { localStorage.setItem('lifemgr-todo-area', v); } catch {} };
+  const rows = list('todo');
+  const open = rows.filter((r: any) => r.status !== 'Completed').map((r: any) => todoTop(rows, r)).filter((t: any) => rowScope(C.todo, t) === 'life');
+  const count = (a: string) => open.filter((t: any) => (t.cat || NO_AREA) === a).length;
+  const cats = list(PROD_CATS_KEY);
+  // a task can still carry an area since removed from Life Areas
+  const names = [...new Set([...prodCatNames(cats), ...open.map((t: any) => t.cat).filter(Boolean)])].filter((n: string) => n !== 'Work');
+  const tabs: [string, string][] = [['', `🗂️ All (${open.length})`], ...names.map((n: string): [string, string] => [n, `${prodLabel(cats, n)} (${count(n)})`])];
+  if (count(NO_AREA)) tabs.push([NO_AREA, `No life area (${count(NO_AREA)})`]);
+  const on = tabs.some(([v]) => v === area) ? area : '';
+  return (
+    <>
+      <div className="sub" role="tablist" aria-label="Life area">
+        {tabs.map(([v, l]) => <button key={v} type="button" role="tab" aria-selected={on === v} className={on === v ? 'on' : ''} onClick={() => setArea(v)}>{l}</button>)}
+      </div>
+      <TodoTab key="life" which="life" area={on} />
+    </>
+  );
+}
+
+function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: string }) {
   const { S, list, add, setKey, patch } = useStore();
-  // a sub-task goes with its main task, whatever its own category
   const inTab = (r: any) => {
     if (which === '*') return true;
-    const rows = list('todo'), seen = new Set<string>();
-    let top = r;
-    for (;;) {
-      seen.add(String(top.id));
-      const up = top.parent && rows.find((x: any) => String(x.id) === String(top.parent));
-      if (!up || seen.has(String(up.id))) break;
-      top = up;
-    }
-    return rowScope(C.todo, top) === which;
+    const top = todoTop(list('todo'), r);
+    if (rowScope(C.todo, top) !== which) return false;
+    return !area || (top.cat || NO_AREA) === area;
   };
-  const tabDefaults = which === 'work' ? { cat: 'Work' } : {};
+  const tabDefaults: Record<string, string> = which === 'work' ? { cat: 'Work' } : area && area !== NO_AREA ? { cat: area } : {};
   // completed tasks sit in their own section at the bottom, folded away until opened (remembered in this browser)
   const [showDone, setShowDoneState] = useState(false);
   useEffect(() => { try { setShowDoneState(localStorage.getItem('lifemgr-todo-done') === '1'); } catch {} }, []);
