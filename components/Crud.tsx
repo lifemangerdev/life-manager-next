@@ -1034,11 +1034,13 @@ const linkedName = (n: string | ((r: any) => string), r: any) => String((typeof 
 
 /** A 'links' value ("crs:12", …) as the items it points to (ones since deleted are skipped). */
 export function linkedItems(f: Field, v: any, list: (k: string) => any[]) {
-  return ([].concat(v || []) as string[]).flatMap((key) => {
-    const [k, id] = String(key).split(':');
+  return ([].concat(v || []) as string[]).flatMap((stored) => {
+    // with `amounts`, how much is kept after an @ ("bud:12@200")
+    const [key, amt = ''] = String(stored).split('@');
+    const [k, id] = key.split(':');
     const src = (f.links || []).find(([c]) => c === k);
     const r = src && list(k).find((x: any) => String(x.id) === id);
-    return r ? [{ key, name: linkedName(src[1], r) || '—', label: src[2], img: src[3] ? r[src[3]] : null }] : [];
+    return r ? [{ key, amt, row: r, unit: f.amounts?.(r) || '', name: linkedName(src[1], r) || '—', label: src[2], img: src[3] ? r[src[3]] : null }] : [];
   });
 }
 
@@ -1049,8 +1051,10 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const needle = q.trim().toLowerCase();
+  const keyOf = (v: string) => v.split('@')[0];
+  const setAmt = (key: string, amt: string) => setVals(vals.map((v) => (keyOf(v) === key ? (amt ? `${key}@${amt}` : key) : v)));
   const all = (f.links || []).flatMap(([k, n, label, pf]) => list(k).filter((r: any) => !f.linkIf || f.linkIf(r)).map((r: any) => ({ key: `${k}:${r.id}`, name: linkedName(n, r), label, img: pf ? r[pf] : null })))
-    .filter((x) => x.name && !vals.includes(x.key));
+    .filter((x) => x.name && !vals.some((v) => keyOf(v) === x.key));
   const shown = all.filter((x) => !needle || x.name.toLowerCase().includes(needle) || x.label.toLowerCase().includes(needle)).slice(0, 50);
   const pick = (key: string) => { setVals([...vals, key]); setQ(''); setHi(0); };
   // ＋ a name that isn't in the list yet (`linkNew`): added to it, e.g. as a new skill, and linked
@@ -1069,8 +1073,9 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
       {linkedItems(f, vals, list).map((x) => (
         <span key={x.key} className="tag withpic">
           {x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}{x.name}
-          <button type="button" aria-label={`Remove ${x.name}`} onClick={() => setVals(vals.filter((v) => v !== x.key))}>×</button>
-          <input type="hidden" name={f.n} value={x.key} />
+          {f.amounts ? <><input className="link-amt" type="number" min="0" step="any" inputMode="decimal" value={x.amt} placeholder="How much" aria-label={`How much ${x.name}${x.unit ? ` (${x.unit})` : ''}`} onChange={(e) => setAmt(x.key, e.target.value)} />{x.unit ? <small className="mu">{x.unit}</small> : null}</> : null}
+          <button type="button" aria-label={`Remove ${x.name}`} onClick={() => setVals(vals.filter((v) => keyOf(v) !== x.key))}>×</button>
+          <input type="hidden" name={f.n} value={x.amt ? `${x.key}@${x.amt}` : x.key} />
         </span>
       ))}
       <input
@@ -1489,7 +1494,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
     return <>{[].concat(v || []).map((t: string) => { const pic = picOf(t); return <span key={t} className="tag withpic">{pic ? <AttImg att={pic} alt="" className="logo" /> : '🏪 '}{t}</span>; })}</>;
   }
   if (f.t === 'chips') return <>{[].concat(v || []).map((t: string) => { const i = f.vic?.(list, t); return <span key={t} className="tag">{i ? `${i} ` : ''}{t}</span>; })}</>;
-  if (f.t === 'links') return <>{linkedItems(f, v, list).map((x) => <span key={x.key} className="tag withpic">{x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}{x.name}</span>)}</>;
+  if (f.t === 'links') return <>{linkedItems(f, v, list).map((x) => <span key={x.key} className="tag withpic">{x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}{x.name}{x.amt ? ` · ${x.amt}${x.unit ? ' ' + x.unit : ''}` : ''}</span>)}</>;
   if (f.t === 'file' && f.img && !v && f.avatar) return <Avatar r={r} className="logo-ic" />;
   if (f.t === 'file' && f.img && !v && f.fallbackIc) return <span className="logo-ic" aria-hidden="true">{f.fallbackIc(list, r)}</span>;
   if (f.t === 'file' && f.img && v) return <span className="linkout"><button className="lk" title={v.url || v.name} onClick={() => openAtt(v)}><AttImg att={v} alt={f.l} className="logo" /></button>{v.url ? <CopyBtn text={v.url} /> : null}</span>;

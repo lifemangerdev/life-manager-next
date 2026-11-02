@@ -2,13 +2,13 @@
 import { FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import { NavCtx } from './home';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
-import { fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
+import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, chipValues, Crud, LinkText, SearchPick, setFieldValue } from '../Crud';
 import { MUSCLES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
-import { foodsOf, newDishes, planLines, renameInPlan } from '@/lib/dishes';
+import { dishCost, foodsOf, mealCost, newDishes, planLines, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
 
@@ -113,21 +113,27 @@ function FoodLogger() {
   };
   // a dish only takes the meal's figures when it's the only one in it
   const toDishes = (r: any) => { const foods = foodsOf(r); addDishes(foods, foods.length === 1 ? r : {}); };
-  return <Crud k="meal" empty="Log your first meal." editable confirmDelete="meal" onChange={fill} onAdded={toDishes} onEdited={(_, r) => toDishes(r)} />;
+  return <Crud k="meal" empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={toDishes} onEdited={(_, r) => toDishes(r)} />;
 }
 
 /** 🍲 The dishes you eat. Renaming one follows through to the Food logger and Meal planner. */
-function Dishes() {
+export function Dishes() {
   const { S, list, patch, setKey } = useStore();
   const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
   return (
-    <Crud k="dish" empty="No dishes yet: add one, or log or plan a meal." editable confirmDelete="dish" onEdited={(before, r) => {
+    <Crud k="dish" empty="No dishes yet: add one, or log or plan a meal." editable confirmDelete="dish" extra={[costCol((d) => dishCost(d, list('bud')))]} onEdited={(before, r) => {
       if (same(before.name, r.name)) return;
       list('meal').filter((m: any) => foodsOf(m).some((x) => same(x, before.name))).forEach((m: any) => patch('meal', m.id, { food: foodsOf(m).map((x) => (same(x, before.name) ? r.name : x)) }));
       if (S.mealPlan) setKey('mealPlan', renameInPlan(S.mealPlan, before.name, r.name));
     }} />
   );
 }
+
+/** 💰 What a dish or meal costs, from its ingredients' amounts and budget prices; ~ when some ingredients can't be counted yet. */
+const costCol = (of: (r: any) => { cost: number; missing: string[] }) => ({
+  l: 'Cost', ic: '💰',
+  cell: (r: any) => { const c = of(r); if (!c.cost && !c.missing.length) return null; return <span title={c.missing.length ? `Not counted yet (add how much, and the price and base unit value in Budget): ${c.missing.join(', ')}` : undefined}>{c.missing.length ? '~ ' : ''}{money(c.cost)}</span>; },
+});
 
 /** 🗓️ What to eat through the week: one box per day and meal, saved as you leave it. */
 export function MealPlanner() {
