@@ -3,7 +3,7 @@ import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
 import { BIZ_CATS_KEY, bizIds, C, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
-import { cm, daysUntilAnnual, fmtDate, money, today, ym } from '@/lib/util';
+import { cm, daysUntilAnnual, fmtDate, ld, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { LinkText, AttImg, Avatar, Crud, Hint, isUrl, setFieldValue, SearchPick } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
@@ -819,6 +819,78 @@ function ShareContact({ c }: { c: any }) {
   );
 }
 
+/** Whether a contact is a customer, someone on the team or a vendor: from their relations, or their own ticks. */
+export const hasWorkRole = (c: any, role: 'Customer' | 'Team' | 'Vendor') => {
+  const wanted = role.toLowerCase();
+  const values = [...[].concat(c.prel || []), ...[].concat(c.rel || []), ...[].concat(c.bizRel || [])];
+  if (wanted === 'vendor' && c.isVen) return true;
+  if (wanted === 'customer' && (c.isCust || (!!c.custOf && inBiz(c, c.custOf)))) return true;
+  return values.some((v: any) => String(v || '').replace(/[🛒🏪👥💼]/gu, '').replace(/^.*Professional\s*›\s*/i, '').split('›')[0].trim().toLowerCase() === wanted);
+};
+
+export const ATTEND_KEY = 'attend'; // { [business or "wk:<job>"]: { [date]: { [contact id]: 'P' | 'H' | 'A' | 'L' } } }
+const MARKS: [string, string, string][] = [['P', '✓ Present', 'Present'], ['H', '½ Half day', 'Half day'], ['A', '✕ Absent', 'Absent'], ['L', '🌴 Leave', 'On leave']];
+/** A month's tally per person: days present, half, absent and on leave, and attendance (a half day counts half) of the days marked. */
+export function attendTally(days: Record<string, Record<string, string>>, month: string, id: string) {
+  const t = { P: 0, H: 0, A: 0, L: 0 } as Record<'P' | 'H' | 'A' | 'L', number>;
+  Object.entries(days || {}).forEach(([d, marks]) => { const m = marks?.[id] as keyof typeof t; if (d.startsWith(month) && m in t) t[m]++; });
+  const marked = t.P + t.H + t.A + t.L;
+  return { ...t, marked, pct: marked ? Math.round(((t.P + t.H / 2) / marked) * 100) : null };
+}
+
+/** 🗓️ Attendance for a business's (or job's) team: mark each day, and see the month. */
+export function Attendance({ biz }: { biz: string }) {
+  const { S, list, setKey } = useStore();
+  const team = list('con').filter((c: any) => !c.arch && inBiz(c, biz) && hasWorkRole(c, 'Team')).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+  const all = S[ATTEND_KEY] || {}, mine = all[biz] || {};
+  const [day, setDay] = useState(today());
+  const [month, setMonth] = useState(today().slice(0, 7));
+  const marks = mine[day] || {};
+  const save = (next: Record<string, string>) => setKey(ATTEND_KEY, { ...all, [biz]: { ...mine, [day]: next } });
+  // the same mark again clears it
+  const mark = (id: string, v: string) => { const next = { ...marks }; if (next[id] === v) delete next[id]; else next[id] = v; save(next); };
+  const shift = (n: number) => { const d = new Date(day + 'T12:00'); d.setDate(d.getDate() + n); setDay(ld(d)); };
+  if (!team.length) return <Empty>Nobody in this team yet. Give a contact the 👥 Team relation (Professional › Team) for this business to take their attendance here.</Empty>;
+  return (
+    <>
+      <Card title="🗓️ Attendance">
+        <div className="att-bar">
+          <button type="button" className="fclear" aria-label="Previous day" onClick={() => shift(-1)}>‹</button>
+          <input type="date" value={day} max={today()} aria-label="Day" onChange={(e) => e.target.value && setDay(e.target.value)} />
+          <button type="button" className="fclear" aria-label="Next day" disabled={day >= today()} onClick={() => shift(1)}>›</button>
+          {day !== today() ? <button type="button" className="fclear" onClick={() => setDay(today())}>Today</button> : null}
+          <button type="button" className="fclear" onClick={() => save(Object.fromEntries(team.map((c: any) => [String(c.id), marks[String(c.id)] || 'P'])))}>✓ Everyone else present</button>
+        </div>
+        <div className="att-list">
+          {team.map((c: any) => (
+            <div key={c.id} className="att-row">
+              <span className="withpic">{c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <Avatar r={c} className="logo-ic" />}<b>{c.name}</b></span>
+              <span className="att-marks" role="group" aria-label={`${c.name} on ${fmtDate(day)}`}>
+                {MARKS.map(([v, l, t]) => <button key={v} type="button" className={'att-' + v + (marks[String(c.id)] === v ? ' on' : '')} aria-pressed={marks[String(c.id)] === v} title={t} onClick={() => mark(String(c.id), v)}>{l}</button>)}
+              </span>
+            </div>
+          ))}
+        </div>
+        <small className="mu">{Object.keys(marks).length} of {team.length} marked for {fmtDate(day)}. Tap a mark again to clear it.</small>
+      </Card>
+      <Card title="📊 Month">
+        <label style={{ maxWidth: 200 }}>Month<input type="month" value={month} onChange={(e) => e.target.value && setMonth(e.target.value)} /></label>
+        <div className="tw">
+          <table>
+            <thead><tr><th>Name</th><th>✓ Present</th><th>½ Half day</th><th>✕ Absent</th><th>🌴 Leave</th><th>Attendance</th></tr></thead>
+            <tbody>
+              {team.map((c: any) => { const t = attendTally(mine, month, String(c.id)); return (
+                <tr key={c.id}><td>{c.name}</td><td>{t.P}</td><td>{t.H}</td><td>{t.A}</td><td>{t.L}</td><td>{t.pct === null ? '—' : `${t.pct}%`}</td></tr>
+              ); })}
+            </tbody>
+          </table>
+        </div>
+        <small className="mu">Attendance is of the days marked; a half day counts as half.</small>
+      </Card>
+    </>
+  );
+}
+
 export function Contacts() {
   const { S, list, add, patch, del } = useStore();
   const [ledger, setLedger] = useState<any>(null);
@@ -968,13 +1040,6 @@ export function Contacts() {
     );
   };
 
-  const hasWorkRole = (c: any, role: 'Customer' | 'Team' | 'Vendor') => {
-    const wanted = role.toLowerCase();
-    const values = [...[].concat(c.prel || []), ...[].concat(c.rel || []), ...[].concat(c.bizRel || [])];
-    if (wanted === 'vendor' && c.isVen) return true;
-    if (wanted === 'customer' && (c.isCust || (!!c.custOf && inBiz(c, c.custOf)))) return true;
-    return values.some((v: any) => String(v || '').replace(/[🛒🏪👥💼]/gu, '').replace(/^.*Professional\s*›\s*/i, '').split('›')[0].trim().toLowerCase() === wanted);
-  };
   // a business's or a job's (wk:id) name, for its tab
   const tabName = (id: string) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : list('biz').find((b: any) => String(b.id) === id)?.name || '');
   // whose contacts a tab shows, archived or not
@@ -1094,6 +1159,7 @@ export function Contacts() {
           more={([
             ['🛒 Customers', <ListOrAnalytics key="customers" list={conList(b.id, 'Customer')} analytics={conAnalytics(b.id, 'Customer')} />],
             ['👥 Team', <ListOrAnalytics key="team" list={conList(b.id, 'Team')} analytics={conAnalytics(b.id, 'Team')} />],
+            ['🗓️ Attendance', <Attendance key="attend" biz={b.id} />],
             ['🏪 Vendors', <ListOrAnalytics key="vendors" list={conList(b.id, 'Vendor')} analytics={conAnalytics(b.id, 'Vendor')} />],
           ] as [string, ReactNode][])}
         />
