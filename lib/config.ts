@@ -525,6 +525,13 @@ export const C: Record<string, Collection> = {
       // what a product is made of and its colour; suggests what was typed before
       f('material', 'Material type', '🧵', 'combo', { opt: true, create: 'material', o: ['Cotton', 'Polyester', 'Wool', 'Silk', 'Linen', 'Denim', 'Leather', 'Rubber', 'Plastic', 'Steel', 'Stainless steel', 'Aluminium', 'Iron', 'Copper', 'Brass', 'Glass', 'Wood', 'Bamboo', 'Paper', 'Cardboard', 'Ceramic', 'Silicone', 'Gold', 'Silver'], from: [['bud', 'material']], ph: 'e.g. Cotton, Steel, Plastic, Leather', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
       f('color', 'Colour', '🎨', 'combo', { opt: true, create: 'colour', o: ['Black', 'White', 'Grey', 'Silver', 'Gold', 'Red', 'Maroon', 'Pink', 'Orange', 'Yellow', 'Beige', 'Brown', 'Green', 'Olive', 'Blue', 'Navy blue', 'Sky blue', 'Purple', 'Multicolour', 'Transparent'], from: [['bud', 'color']], ph: 'e.g. Black, White, Navy blue', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
+      // its size and weight, for what's bought as goods
+      f('dimL', 'Length', '📏', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 30', hideWhen: ['kind', ['Service']] }),
+      f('dimW', 'Width', '↔️', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 20', hideWhen: ['kind', ['Service']] }),
+      f('dimH', 'Height', '↕️', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 10', hideWhen: ['kind', ['Service']] }),
+      f('dimU', 'Size unit', '📐', 'select', { o: ['cm', 'mm', 'm', 'inch', 'feet'], opt: true, noCol: true, noShow: true, hideWhen: ['kind', ['Service']] }),
+      f('wt', 'Weight', '⚖️', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 1.5', hideWhen: ['kind', ['Service']] }),
+      f('wtU', 'Weight unit', '⚖️', 'select', { o: ['kg', 'g', 'lb'], opt: true, noCol: true, noShow: true, hideWhen: ['kind', ['Service']] }),
       // when it applies; "All seasons" shows under every season's filter
       f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Autumn', 'Winter', 'Spring', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
       f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }),

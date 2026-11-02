@@ -135,3 +135,11 @@ export const hijri = (iso: string, short = false) => {
     return '';
   }
 };
+
+/** A size as "30 × 20 × 10 cm" (only the measures given), and a weight; '' when there's neither. */
+export const sizeText = (r: any) => {
+  const dims = [r?.dimL, r?.dimW, r?.dimH].filter((x) => +x > 0).map((x) => String(+x));
+  const size = dims.length ? `${dims.join(' × ')}${r?.dimU ? ' ' + r.dimU : ''}` : '';
+  const wt = +r?.wt > 0 ? `${+r.wt} ${r.wtU || 'kg'}` : '';
+  return [size, wt].filter(Boolean).join(' · ');
+};
