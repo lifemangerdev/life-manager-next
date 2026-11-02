@@ -130,20 +130,20 @@ export async function readMorePics(fd: FormData, old: any[] | undefined, idBase:
 
 /**
  * Rows as a card per group (a team's designations, vendors' categories): each row can be marked (⭐ starred, 📌 pinned) to
- * come first in its group, right there; a row without a group goes in `none`, last.
+ * come first in its group, right there; a row can be in several groups (`groupOf` gives a list), and one in none goes in `none`, last.
  */
 export function GroupedCards({ k, rows, groupOf, groupLabel, none, mark, onOpen, img }: {
-  k: string; rows: any[]; groupOf: (r: any) => string; groupLabel?: (g: string) => ReactNode; none: string;
+  k: string; rows: any[]; groupOf: (r: any) => string | string[]; groupLabel?: (g: string) => ReactNode; none: string;
   mark: { field: string; on: string; off: string; word: string }; onOpen: (r: any) => void; img: (r: any) => ReactNode;
 }) {
   const { patch } = useStore();
-  const g = (r: any) => groupOf(r) || none;
-  const groups = [...new Set(rows.map(g))].sort((a, b) => Number(a === none) - Number(b === none) || a.localeCompare(b));
+  const g = (r: any): string[] => { const v = ([] as string[]).concat(groupOf(r) || []).filter(Boolean); return v.length ? v : [none]; };
+  const groups = [...new Set(rows.flatMap(g))].sort((a, b) => Number(a === none) - Number(b === none) || a.localeCompare(b));
   const nameOfRow = (r: any) => String(r.name ?? r.title ?? '');
   return (
     <div className="roles">
       {groups.map((grp) => {
-        const items = rows.filter((r) => g(r) === grp).sort((a, b) => Number(!!b[mark.field]) - Number(!!a[mark.field]) || nameOfRow(a).localeCompare(nameOfRow(b)));
+        const items = rows.filter((r) => g(r).includes(grp)).sort((a, b) => Number(!!b[mark.field]) - Number(!!a[mark.field]) || nameOfRow(a).localeCompare(nameOfRow(b)));
         const marked = items.filter((r) => r[mark.field]).length;
         return (
           <section key={grp} className="card role-c">
