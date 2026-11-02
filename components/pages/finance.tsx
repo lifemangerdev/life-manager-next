@@ -813,10 +813,27 @@ const CostBreakdown = ({ b }: { b: any }) => {
   ) : null;
 };
 
-function BudgetAnalytics({ budgets, all }: { budgets: any[]; all?: boolean }) {
+// Budget › Analytics filters: [key, label, value of a budget]
+const BUD_FILTERS: [string, string, (b: any, list: (k: string) => any[]) => string][] = [
+  ['rec', '🔁 Buying frequency', (b) => b.rec || 'Monthly'],
+  ['ctype', '📐 Fixed / variable', (b) => b.ctype || 'Not set'],
+  ['cat', '🏷️ Category', (b, list) => (b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')],
+  ['nw', '⚖️ Need / want', (b) => b.nw || 'Not set'],
+  ['kind', '📦 Service / goods', (b) => b.kind || 'Not set'],
+  ['area', '🧩 Area', (b) => b.area || 'Not set'],
+  ['cdir', '🧭 Direct / indirect', (b) => b.cdir || 'Not set'],
+  ['stock', '📦 Stock', (b) => (b.stock ? 'In stock' : 'Out of stock')],
+];
+
+function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolean }) {
   const { list } = useStore();
   const scope = useScope();
   const [chart, setChart] = useChartMode('budget', 'pie');
+  // narrow every chart to the budgets you pick (a filter shows only when its budgets differ)
+  const [flt, setFlt] = useState<Record<string, string>>({});
+  const budgets = every.filter((b) => BUD_FILTERS.every(([k, , val]) => !flt[k] || val(b, list) === flt[k]));
+  const choices = BUD_FILTERS.map(([k, l, val]) => [k, l, [...new Set(every.map((b) => val(b, list)))].sort()] as const).filter(([k, , o]) => o.length > 1 || flt[k]);
+  const total = budgets.reduce((a, b) => a + (+b.lim || 0), 0);
   const group = (key: (budget: any) => string) => {
     const totals: Record<string, number> = {};
     budgets.forEach((budget) => {
@@ -835,10 +852,25 @@ function BudgetAnalytics({ budgets, all }: { budgets: any[]; all?: boolean }) {
   });
   return (
     <>
+      {choices.length ? (
+        <div className="bud-flt" role="search" aria-label="Filter budgets">
+          {choices.map(([k, l, o]) => (
+            <label key={k}>{l}
+              <select value={flt[k] || ''} className={flt[k] ? 'set' : ''} onChange={(e) => setFlt({ ...flt, [k]: e.target.value })}>
+                <option value="">All</option>
+                {o.map((v) => <option key={v} value={v}>{v}</option>)}
+              </select>
+            </label>
+          ))}
+          <span className="mu bud-flt-n">{budgets.length} of {every.length} budgets · {money(total)}</span>
+          {Object.values(flt).some(Boolean) ? <button type="button" className="fclear" onClick={() => setFlt({})}>✕ Clear filters</button> : null}
+        </div>
+      ) : null}
       <div className="an-bar" style={{ justifyContent: 'flex-end', marginBottom: 12 }}>
         <span className="mu" style={{ fontSize: 13 }}>Show charts as</span>
         <ChartModeToggle mode={chart} setMode={setChart} />
       </div>
+      {!budgets.length ? <Empty>No budgets match these filters.</Empty> : null}
       <div className="an-grid">
         {/* All: budgeted for personal life vs each business */}
         {all && scope === 'all' ? <Pie title="👥 Personal vs work" mode={chart} fmt={money} data={group((b) => (bizIds(b).length ? list('biz').find((x: any) => String(x.id) === bizIds(b)[0])?.name || 'Work' : 'Personal'))} /> : null}
