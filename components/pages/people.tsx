@@ -5,7 +5,7 @@ import { photoToAlbum, useStore } from '@/lib/store';
 import { BIZ_CATS_KEY, bizIds, C, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, ld, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { LinkText, AttImg, Avatar, Crud, Hint, isUrl, setFieldValue, SearchPick } from '../Crud';
+import { GroupedCards, LinkText, AttImg, Avatar, Crud, Hint, isUrl, setFieldValue, SearchPick } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { syncBackLinks } from '@/lib/backlinks';
 import { FOLLOW_EVERY, followDue } from '@/lib/today';
@@ -830,28 +830,9 @@ export const hasWorkRole = (c: any, role: 'Customer' | 'Team' | 'Vendor') => {
 
 /** The team grouped by designation (role), starred people first in each; ☆ / ⭐ stars someone right there. */
 export function TeamByRole({ rows, onOpen }: { rows: any[]; onOpen: (r: any) => void }) {
-  const { patch } = useStore();
-  const NONE = 'No designation';
-  const roleOf = (c: any) => String(c.desig || '').trim() || NONE;
-  const roles = [...new Set(rows.map(roleOf))].sort((a, b) => Number(a === NONE) - Number(b === NONE) || a.localeCompare(b));
-  return (
-    <div className="roles">
-      {roles.map((role) => {
-        const people = rows.filter((c) => roleOf(c) === role).sort((a, b) => Number(!!b.star) - Number(!!a.star) || String(a.name).localeCompare(String(b.name)));
-        return (
-          <section key={role} className="card role-c">
-            <h4>{role === NONE ? <span className="mu">{role}</span> : <>💼 {role}</>} <small className="mu">{people.length}{people.some((c) => c.star) ? ` · ⭐ ${people.filter((c) => c.star).length}` : ''}</small></h4>
-            {people.map((c) => (
-              <div key={c.id} className={'role-p' + (c.star ? ' starred' : '')}>
-                <button type="button" className="x role-star" aria-pressed={!!c.star} aria-label={c.star ? `Unstar ${c.name}` : `Star ${c.name}`} title={c.star ? 'Starred' : 'Star'} onClick={() => patch('con', c.id, { star: !c.star, edited: new Date().toISOString() })}>{c.star ? '⭐' : '☆'}</button>
-                <button type="button" className="role-n withpic" onClick={() => onOpen(c)} title="Open">{c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <Avatar r={c} className="logo-ic" />}<span>{c.name}</span></button>
-              </div>
-            ))}
-          </section>
-        );
-      })}
-    </div>
-  );
+  return <GroupedCards k="con" rows={rows} groupOf={(c) => String(c.desig || '').trim()} groupLabel={(g) => <>💼 {g}</>} none="No designation"
+    mark={{ field: 'star', on: '⭐', off: '☆', word: 'Star' }} onOpen={onOpen}
+    img={(c) => (c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <Avatar r={c} className="logo-ic" />)} />;
 }
 
 export const ATTEND_KEY = 'attend'; // { [business or "wk:<job>"]: { [date]: { [contact id]: 'P' | 'H' | 'A' | 'L' } } }

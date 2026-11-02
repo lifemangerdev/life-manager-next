@@ -128,6 +128,39 @@ export async function readMorePics(fd: FormData, old: any[] | undefined, idBase:
   return { v: out };
 }
 
+/**
+ * Rows as a card per group (a team's designations, vendors' categories): each row can be marked (⭐ starred, 📌 pinned) to
+ * come first in its group, right there; a row without a group goes in `none`, last.
+ */
+export function GroupedCards({ k, rows, groupOf, groupLabel, none, mark, onOpen, img }: {
+  k: string; rows: any[]; groupOf: (r: any) => string; groupLabel?: (g: string) => ReactNode; none: string;
+  mark: { field: string; on: string; off: string; word: string }; onOpen: (r: any) => void; img: (r: any) => ReactNode;
+}) {
+  const { patch } = useStore();
+  const g = (r: any) => groupOf(r) || none;
+  const groups = [...new Set(rows.map(g))].sort((a, b) => Number(a === none) - Number(b === none) || a.localeCompare(b));
+  const nameOfRow = (r: any) => String(r.name ?? r.title ?? '');
+  return (
+    <div className="roles">
+      {groups.map((grp) => {
+        const items = rows.filter((r) => g(r) === grp).sort((a, b) => Number(!!b[mark.field]) - Number(!!a[mark.field]) || nameOfRow(a).localeCompare(nameOfRow(b)));
+        const marked = items.filter((r) => r[mark.field]).length;
+        return (
+          <section key={grp} className="card role-c">
+            <h4>{grp === none ? <span className="mu">{grp}</span> : groupLabel ? groupLabel(grp) : grp} <small className="mu">{items.length}{marked ? ` · ${mark.on} ${marked}` : ''}</small></h4>
+            {items.map((r) => (
+              <div key={r.id} className={'role-p' + (r[mark.field] ? ' starred' : '')}>
+                <button type="button" className="x role-star" aria-pressed={!!r[mark.field]} aria-label={`${r[mark.field] ? 'Un' + mark.word.toLowerCase() : mark.word} ${nameOfRow(r)}`} title={r[mark.field] ? `${mark.word}ned` : mark.word} onClick={() => patch(k, r.id, { [mark.field]: !r[mark.field], edited: new Date().toISOString() })}>{r[mark.field] ? mark.on : mark.off}</button>
+                <button type="button" className="role-n withpic" onClick={() => onOpen(r)} title="Open">{img(r)}<span>{nameOfRow(r)}</span></button>
+              </div>
+            ))}
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+
 /** A row's extra photos, small; clicking one enlarges it. */
 export function PicStrip({ pics, alt }: { pics?: any[]; alt: string }) {
   if (!pics?.length) return null;

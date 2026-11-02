@@ -5,7 +5,7 @@ import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, CopyBtn, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AttImg, chipValues, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { addInList, AttImg, GroupedCards, chipValues, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
@@ -1544,6 +1544,13 @@ export function Vendors() {
             onAdded={swVendor}
             onEdited={(_, v) => swVendor(v)}
             onOpen={open}
+            // 🏷️ a card per main category; 📌 pinned vendors come first in theirs
+            ownView={{ label: 'By category', ic: '🏷️', render: (rows, act) => (
+              <GroupedCards k="ven" rows={rows} groupOf={(v) => topCat(v.vcat)} none="No category"
+                groupLabel={(g) => { const ic = C.ven.f.find((f) => f.n === 'vcat')?.vic?.(list, g); return <>{ic ? `${ic} ` : '🏷️ '}{g}</>; }}
+                mark={{ field: 'pin', on: '📌', off: '📍', word: 'Pin' }} onOpen={act.edit}
+                img={(v) => (v.logo ? <AttImg att={v.logo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏪</span>)} />
+            ) }}
             extra={[{ l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } }]}
           />
           {archived ? null : <ArchivedFold n={list('ven').filter((v: any) => v.arch && venIn(v, biz)).length} id="ven">{venList(biz, true)}</ArchivedFold>}
