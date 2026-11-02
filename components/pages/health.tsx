@@ -140,7 +140,22 @@ export function MealPlanner() {
     addDishes(planLines(v));
   };
   const names = list('dish').map((d: any) => String(d.name)).sort((a: string, b: string) => a.localeCompare(b));
+  const eatToday = plan[todayName()] || {};
+  const dishPic = (n: string) => list('dish').find((x: any) => same(x.name, n))?.photo;
   return (
+    <>
+    <Card title={`🍽️ Today’s diet · ${DAY_NAMES[todayName()]}`}>
+      {MEAL_SLOTS.some(([k]) => eatToday[k]) ? (
+        <dl className="today-diet">
+          {MEAL_SLOTS.map(([k, l]) => (
+            <div key={k}>
+              <dt>{l}</dt>
+              <dd>{planLines(eatToday[k]).length ? planLines(eatToday[k]).map((n: string) => <span key={n} className="withpic">{dishPic(n) ? <AttImg att={dishPic(n)} alt="" className="logo" /> : null}{n}</span>) : <span className="mu">—</span>}</dd>
+            </div>
+          ))}
+        </dl>
+      ) : <p className="mu" style={{ margin: 0 }}>Nothing planned for today yet. Add it in the {DAY_NAMES[todayName()]} row below.</p>}
+    </Card>
     <div className="tw mealplan">
       <table>
         <thead><tr><th aria-label="Day" />{MEAL_SLOTS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
@@ -157,6 +172,7 @@ export function MealPlanner() {
         </tbody>
       </table>
     </div>
+    </>
   );
 }
 

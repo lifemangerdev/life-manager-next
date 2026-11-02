@@ -1,0 +1,28 @@
+// @vitest-environment jsdom
+import { createElement as h, act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const day = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][new Date().getDay()];
+const other = day === 'Mon' ? 'Tue' : 'Mon';
+const store: any = { S: { prof: {}, me: {}, mealPlan: { [day]: { breakfast: 'Poha\nTea', dinner: 'Dal' }, [other]: { lunch: 'Not today' } } }, list: () => [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+
+it('the planner opens with today’s meals, in meal order, and only today’s', async () => {
+  const { MealPlanner } = await import('@/components/pages/health');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(MealPlanner)); });
+  const box = el.querySelector('.today-diet')!;
+  expect(el.firstElementChild!.contains(box)).toBe(true);
+  const rows = [...box.children].map((r) => [r.querySelector('dt')!.textContent, r.querySelector('dd')!.textContent]);
+  expect(rows[0]).toEqual(['Early morning', '—']);
+  expect(rows[1]).toEqual(['Breakfast', 'PohaTea']);
+  expect(rows[4]).toEqual(['Dinner', 'Dal']);
+  expect(box.textContent).not.toContain('Not today');
+  store.S = { ...store.S, mealPlan: {} };
+  await act(async () => { root.render(h(MealPlanner)); });
+  expect(el.textContent).toContain('Nothing planned for today yet');
+  await act(async () => { root.unmount(); });
+});
