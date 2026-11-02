@@ -6,7 +6,7 @@ import { useStore } from '@/lib/store';
 import { fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { Crud, Hint, setFieldValue } from '../Crud';
-import { BELL, breathAt, BREATH, breathSession, MedStep, OM, roundSecs } from '@/lib/breath';
+import { BELL, breathAt, BREATH, breathSession, medLeft, MedStep, OM, roundSecs } from '@/lib/breath';
 import { useUsage } from '@/lib/usage';
 import { jobLabel, wcatIcon, wcatValues } from '@/lib/config';
 import { useScope } from '@/lib/scope';
@@ -364,7 +364,7 @@ function BreathView({ kind, endAt, onEnd, onClose }: { kind: MedKind; endAt: num
           </span>
         </div>
       ) : null}
-      <small className="tt-breath-r">{muted ? 'Sound couldn’t load · ' : ''}{at.rounds} {at.rounds === 1 ? 'round' : 'rounds'}</small>
+      <small className="tt-breath-r">{muted ? 'Sound couldn’t load · ' : ''}{endAt ? (() => { const l = medLeft(endAt, Date.now(), steps); return `${l.rounds} ${l.rounds === 1 ? 'round' : 'rounds'} left · ${l.time} left`; })() : `${at.rounds} ${at.rounds === 1 ? 'round' : 'rounds'}`}</small>
     </div>,
     document.body
   );

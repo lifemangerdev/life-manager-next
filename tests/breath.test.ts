@@ -3,7 +3,7 @@ import { createElement as h, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { existsSync, statSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import { BREATH, breathAt, OM, ROUND_SECS } from '@/lib/breath';
+import { BREATH, breathAt, medLeft, OM, ROUND_SECS } from '@/lib/breath';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const store: any = { S: { prof: {}, me: {} }, list: () => [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
@@ -167,5 +167,26 @@ it('Om meditation sits beside it, loops one recorded chant, and asks before exit
   expect(document.querySelector('.tt-breath-ask')!.textContent).toContain('Are you sure');
   await act(async () => { ([...document.querySelectorAll('.tt-breath-ask button')].find((b) => b.textContent === 'Yes, exit') as HTMLElement).click(); });
   expect(store.S[RUN_KEY]).toBeNull();
+  await act(async () => { root.unmount(); });
+});
+
+it('counts rounds and time left', async () => {
+  expect(medLeft(300000, 0)).toEqual({ rounds: 17, time: '5:00' });
+  expect(medLeft(300000, 0, OM)).toEqual({ rounds: 25, time: '5:00' });
+  expect(medLeft(18000, 0)).toEqual({ rounds: 1, time: '0:18' });
+  expect(medLeft(19000, 0)).toEqual({ rounds: 2, time: '0:19' });
+  expect(medLeft(3725000, 0).time).toBe('1:02:05');
+  expect(medLeft(0, 5000)).toEqual({ rounds: 0, time: '0:00' });
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { TimeTracker, RUN_KEY } = await import('@/components/pages/timer');
+  store.setKey = (k: string, v: any) => { store.S = { ...store.S, [k]: v }; };
+  store.S = { prof: {}, me: {}, [RUN_KEY]: { task: 'x', cat: 'Other', plan: 5, start: new Date().toISOString() } };
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(TimeTracker)); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Breath meditation/.test(b.textContent || '')) as HTMLElement).click(); });
+  expect(document.querySelector('.tt-breath-r')!.textContent).toMatch(/1[67] rounds left · (5:00|4:5\d) left/);
+  await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+  await act(async () => { ([...document.querySelectorAll('.tt-breath-ask button')].find((b) => b.textContent === 'Yes, exit') as HTMLElement).click(); });
   await act(async () => { root.unmount(); });
 });
