@@ -3,7 +3,7 @@ import { createElement as h, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { existsSync, statSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
-import { BREATH, breathAt, ROUND_SECS } from '@/lib/breath';
+import { BREATH, breathAt, OM, ROUND_SECS } from '@/lib/breath';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const store: any = { S: { prof: {}, me: {} }, list: () => [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
@@ -37,7 +37,7 @@ it('opens from the timer tab, full screen, and queues the sounds; Esc ends it', 
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
   await act(async () => { root.render(h(TimeTracker)); });
-  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Guided meditation/.test(b.textContent || '')) as HTMLElement).click(); await new Promise((r) => setTimeout(r, 50)); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Breath meditation/.test(b.textContent || '')) as HTMLElement).click(); await new Promise((r) => setTimeout(r, 50)); });
   const v = document.querySelector('.tt-breath')!;
   expect(v.textContent).toContain('Inhale');
   expect(v.querySelectorAll('button').length).toBe(1);
@@ -61,11 +61,11 @@ it('ends with the bell when the timer does, saving a timer started for it', asyn
   const add = vi.fn();
   store.add = add;
   store.setKey = (k: string, v: any) => { store.S = { ...store.S, [k]: v }; };
-  store.S = { prof: {}, me: {}, [RUN_KEY]: { task: '🧘 Guided meditation', cat: 'Other', plan: 1, med: true, start: new Date(Date.now() - 59600).toISOString() } };
+  store.S = { prof: {}, me: {}, [RUN_KEY]: { task: '🧘 Breath meditation', cat: 'Other', plan: 1, med: true, start: new Date(Date.now() - 59600).toISOString() } };
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
   await act(async () => { root.render(h(TimeTracker)); });
-  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Guided meditation until the timer ends/.test(b.textContent || '')) as HTMLElement).click(); await new Promise((r) => setTimeout(r, 40)); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Breath meditation until the timer ends/.test(b.textContent || '')) as HTMLElement).click(); await new Promise((r) => setTimeout(r, 40)); });
   expect(breathSession.on).toBe(true);
   const before = starts.length;
   await act(async () => { await new Promise((r) => setTimeout(r, 700)); });
@@ -92,7 +92,7 @@ for (const [how, leave] of [
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
   await act(async () => { root.render(h(TimeTracker)); });
-  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Guided meditation until/.test(b.textContent || '')) as HTMLElement).click(); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Breath meditation until/.test(b.textContent || '')) as HTMLElement).click(); });
   expect(document.querySelector('.tt-breath')).toBeTruthy();
   await act(leave);
   // it asks first; the session and timer carry on until you say yes
@@ -117,7 +117,7 @@ it('a timer with no set length keeps running after a session', async () => {
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
   await act(async () => { root.render(h(TimeTracker)); });
-  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Guided meditation/.test(b.textContent || '')) as HTMLElement).click(); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Breath meditation/.test(b.textContent || '')) as HTMLElement).click(); });
   await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
   await act(async () => { ([...document.querySelectorAll('.tt-breath-ask button')].find((b) => b.textContent === 'Yes, exit') as HTMLElement).click(); });
   expect(store.S[RUN_KEY]).toBe(run);
@@ -129,9 +129,43 @@ it('a session timer left going by a reload on this device stops when the page op
   const start = new Date().toISOString();
   localStorage.setItem('lifemgr-med-here', start);
   store.setKey = (k: string, v: any) => { store.S = { ...store.S, [k]: v }; };
-  store.S = { prof: {}, me: {}, [RUN_KEY]: { task: '🧘 Guided meditation', cat: 'Other', plan: 5, med: true, start } };
+  store.S = { prof: {}, me: {}, [RUN_KEY]: { task: '🧘 Breath meditation', cat: 'Other', plan: 5, med: true, start } };
   const root = createRoot(document.createElement('div'));
   await act(async () => { root.render(h(TimeTracker)); });
+  expect(store.S[RUN_KEY]).toBeNull();
+  await act(async () => { root.unmount(); });
+});
+
+it('Om meditation sits beside it, loops one recorded chant, and asks before exit', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  expect(statSync('public/sounds/om.m4a').size).toBeGreaterThan(10000);
+  expect(breathAt(0, OM).step.name).toBe('ॐ');
+  expect(breathAt(12, OM).rounds).toBe(1);
+  const starts: number[] = [];
+  const ac = { get currentTime() { return 1; }, destination: {}, resume: async () => {}, close: vi.fn(async () => {}), decodeAudioData: async () => ({ duration: 9.9 }), createGain: () => ({ connect() {}, gain: { setValueAtTime() {}, linearRampToValueAtTime() {} } }), createBufferSource: () => ({ connect() {}, start: (t: number) => starts.push(t) }) };
+  (window as any).AudioContext = function () { return ac; };
+  const fetchIt = vi.fn(async (_: string) => ({ arrayBuffer: async () => new ArrayBuffer(8) }));
+  (globalThis as any).fetch = fetchIt;
+  const { TimeTracker, RUN_KEY } = await import('@/components/pages/timer');
+  store.setKey = (k: string, v: any) => { store.S = { ...store.S, [k]: v }; };
+  store.S = { prof: {}, me: {} };
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(TimeTracker)); });
+  expect(el.textContent).toContain('Breath meditation');
+  expect(el.textContent).not.toContain('Guided');
+  const box = el.querySelector('.tt-med input') as HTMLInputElement;
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  await act(async () => { set.call(box, '5'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Om meditation/.test(b.textContent || '')) as HTMLElement).click(); await new Promise((r) => setTimeout(r, 50)); });
+  expect(document.querySelector('.tt-om')!.textContent).toContain('ॐ');
+  expect(fetchIt.mock.calls.map(([u]) => u)).toContain('/sounds/om.m4a');
+  expect(fetchIt.mock.calls.map(([u]) => u)).not.toContain('/sounds/inhale.m4a');
+  expect(starts.length).toBeGreaterThan(0);
+  expect(store.S[RUN_KEY]).toMatchObject({ task: '🕉️ Om meditation', plan: 5, med: true });
+  await act(async () => { (document.querySelector('.tt-focus-x') as HTMLElement).click(); });
+  expect(document.querySelector('.tt-breath-ask')!.textContent).toContain('Are you sure');
+  await act(async () => { ([...document.querySelectorAll('.tt-breath-ask button')].find((b) => b.textContent === 'Yes, exit') as HTMLElement).click(); });
   expect(store.S[RUN_KEY]).toBeNull();
   await act(async () => { root.unmount(); });
 });

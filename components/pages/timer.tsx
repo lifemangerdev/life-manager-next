@@ -6,7 +6,7 @@ import { useStore } from '@/lib/store';
 import { fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { Crud, Hint, setFieldValue } from '../Crud';
-import { BELL, breathAt, BREATH, breathSession, ROUND_SECS } from '@/lib/breath';
+import { BELL, breathAt, BREATH, breathSession, MedStep, OM, roundSecs } from '@/lib/breath';
 import { useUsage } from '@/lib/usage';
 import { jobLabel, wcatIcon, wcatValues } from '@/lib/config';
 import { useScope } from '@/lib/scope';
@@ -271,12 +271,19 @@ function FocusView({ task, clock, onClose }: { task: string; clock: string; onCl
 }
 
 /**
- * 🧘 Guided meditation: recorded breaths for Inhale and Exhale, silence for Hold, and no voice or music. Sounds are queued on the
+ * 🧘 Breath meditation (recorded breaths for Inhale and Exhale, silence for Hold, no voice or music) and 🕉️ Om meditation (a recorded chant). Sounds are queued on the
  * audio clock, so they stay on time even if the browser slows this tab down. With a timer running to a planned length, the
  * session ends when it does: the breaths fade and a Tibetan bell rings.
  */
-function BreathView({ endAt, onEnd, onClose }: { endAt: number | null; onEnd: () => void; onClose: () => void }) {
-  const [at, setAt] = useState(breathAt(0));
+type MedKind = 'breath' | 'om';
+const MEDS: Record<MedKind, { steps: MedStep[]; title: string; ic: string; tip: string }> = {
+  breath: { steps: BREATH, title: 'Breath meditation', ic: '🧘', tip: 'Inhale 4 seconds, hold 6, exhale 8' },
+  om: { steps: OM, title: 'Om meditation', ic: '🕉️', tip: 'A recorded Om chant, again and again' },
+};
+
+function BreathView({ kind, endAt, onEnd, onClose }: { kind: MedKind; endAt: number | null; onEnd: () => void; onClose: () => void }) {
+  const { steps, title } = MEDS[kind], ROUND_SECS = roundSecs(steps), om = kind === 'om';
+  const [at, setAt] = useState(breathAt(0, steps));
   const [muted, setMuted] = useState(false);
   const [ended, setEnded] = useState(false);
   // leaving asks first, and the session carries on behind the question; once it has ended there's nothing to ask
@@ -305,12 +312,12 @@ function BreathView({ endAt, onEnd, onClose }: { endAt: number | null; onEnd: ()
     const started = performance.now();
     const clock = setInterval(() => {
       if (finished) return;
-      setAt(breathAt((performance.now() - started) / 1000));
+      setAt(breathAt((performance.now() - started) / 1000, steps));
       if (live.current.endAt && Date.now() >= live.current.endAt) finish();
     }, 200);
     if (ac) (async () => {
       const load = async (url: string) => ac.decodeAudioData(await (await fetch(url)).arrayBuffer());
-      const buffers = await Promise.all(BREATH.map((s) => (s.sound ? load(s.sound) : null)));
+      const buffers = await Promise.all(steps.map((s) => (s.sound ? load(s.sound) : null)));
       bell = await load(BELL).catch(() => null);
       if (gone || finished) return;
       breaths = ac.createGain();
@@ -321,7 +328,7 @@ function BreathView({ endAt, onEnd, onClose }: { endAt: number | null; onEnd: ()
         // always the next round ahead of time
         while (zero + round * ROUND_SECS < ac.currentTime + ROUND_SECS) {
           let off = round * ROUND_SECS;
-          BREATH.forEach((s, i) => {
+          steps.forEach((s, i) => {
             const b = buffers[i];
             if (b) { const src = ac.createBufferSource(); src.buffer = b; src.connect(breaths!); src.start(zero + off); }
             off += s.secs;
@@ -332,7 +339,7 @@ function BreathView({ endAt, onEnd, onClose }: { endAt: number | null; onEnd: ()
       // the first round from where it is now: a breath already under way joins part way through
       const now = ac.currentTime - zero;
       let off = 0;
-      BREATH.forEach((s, i) => {
+      steps.forEach((s, i) => {
         const b = buffers[i];
         if (b && now < off + s.secs) { const src = ac.createBufferSource(); src.buffer = b; src.connect(breaths!); src.start(zero + Math.max(off, now), Math.max(0, now - off)); }
         off += s.secs;
@@ -343,13 +350,13 @@ function BreathView({ endAt, onEnd, onClose }: { endAt: number | null; onEnd: ()
     return () => { gone = true; breathSession.on = false; clearInterval(clock); clearInterval(timer); clearTimeout(shut); ac?.close().catch(() => {}); };
   }, []);
   return createPortal(
-    <div className="tt-focus tt-breath" role="dialog" aria-modal="true" aria-label="Guided meditation">
+    <div className={'tt-focus tt-breath' + (om ? ' tt-om' : '')} role="dialog" aria-modal="true" aria-label={title}>
       <button ref={closeBtn} type="button" className="tt-focus-x" aria-label="End meditation" title="End (Esc)" onClick={() => leave.current()}>✕</button>
-      <div className={'tt-breath-c s' + (ended ? 2 : at.i)} aria-hidden="true" />
+      <div className={om && !ended ? 'tt-breath-c om' : 'tt-breath-c s' + (ended ? 2 : at.i)} aria-hidden="true" />
       <div className="tt-focus-name" aria-live="polite">{ended ? 'Time’s up' : at.step.name}</div>
-      <div className="tt-breath-n">{ended ? '🙏' : at.left}</div>
+      {om && !ended ? null : <div className="tt-breath-n">{ended ? '🙏' : at.left}</div>}
       {asking && !ended ? (
-        <div className="tt-breath-ask" role="alertdialog" aria-label="Exit guided meditation?">
+        <div className="tt-breath-ask" role="alertdialog" aria-label={`Exit ${title}?`}>
           <b>Are you sure you want to exit?</b>
           <span>
             <button type="button" className="btn" autoFocus onClick={stay}>Keep going</button>
@@ -366,9 +373,9 @@ function BreathView({ endAt, onEnd, onClose }: { endAt: number | null; onEnd: ()
 const MED_HERE = 'lifemgr-med-here';
 
 /** Starts a session: until the running timer's planned end, or for the minutes given (which starts a timer for it), or open-ended. */
-function GuidedMeditation() {
+function Meditations() {
   const { S, add, setKey, list } = useStore();
-  const [on, setOn] = useState(false);
+  const [on, setOn] = useState<MedKind | null>(null);
   const [mins, setMins] = useState('');
   const run = S[RUN_KEY];
   const latest = useRef(run);
@@ -377,16 +384,16 @@ function GuidedMeditation() {
   const endOf = (r: any) => { const end = r && +r.plan > 0 ? new Date(r.start).getTime() + r.plan * 60000 : 0; return end > Date.now() ? end : null; };
   // the timer this session goes with: leaving the screen, or its end, stops and saves it. A timer with no set length just keeps running
   const tied = useRef(false);
-  const open = () => {
+  const open = (kind: MedKind) => {
     document.documentElement.requestFullscreen?.().catch(() => {});
     tied.current = !!endOf(run) || (!run && +mins > 0);
     if (!run && +mins > 0) {
       const spirit = prodCatNames(list(PROD_CATS_KEY)).find((c: string) => /spirit/i.test(c));
       const start = new Date().toISOString();
       try { localStorage.setItem(MED_HERE, start); } catch {}
-      setKey(RUN_KEY, { task: '🧘 Guided meditation', todoId: '', cat: spirit || 'Other', work: '', plan: +mins, med: true, start });
+      setKey(RUN_KEY, { task: `${MEDS[kind].ic} ${MEDS[kind].title}`, todoId: '', cat: spirit || 'Other', work: '', plan: +mins, med: true, start });
     }
-    setOn(true);
+    setOn(kind);
   };
   const endOwn = () => { if (tied.current && latest.current) stopTimer(latest.current, add, setKey); tied.current = false; };
   // a reload or crash left this device's session timer going, with no screen to end it
@@ -396,8 +403,8 @@ function GuidedMeditation() {
   return (
     <div className="tt-med">
       {run ? null : <label>⏱️ For how long? (min)<input type="number" min="1" inputMode="numeric" placeholder="Optional" value={mins} onChange={(e) => setMins(e.target.value)} /></label>}
-      <button type="button" className="fclear" title="Inhale 4 seconds, hold 6, exhale 8" onClick={open}>🧘 Guided meditation{endOf(run) ? ' until the timer ends' : ''}</button>
-      {on ? <BreathView endAt={endOf(run)} onEnd={endOwn} onClose={() => { endOwn(); setOn(false); }} /> : null}
+      {(Object.keys(MEDS) as MedKind[]).map((k) => <button key={k} type="button" className="fclear" title={MEDS[k].tip} onClick={() => open(k)}>{MEDS[k].ic} {MEDS[k].title}{endOf(run) ? ' until the timer ends' : ''}</button>)}
+      {on ? <BreathView kind={on} endAt={endOf(run)} onEnd={endOwn} onClose={() => { endOwn(); setOn(null); }} /> : null}
     </div>
   );
 }
@@ -634,7 +641,7 @@ export function TimeTracker() {
       main={
         <>
           <Running />
-          <GuidedMeditation />
+          <Meditations />
           <p className="mu" style={{ margin: '0 0 12px' }}>Today so far: <b style={{ color: 'var(--tx)' }}>{fmtDur(todayMins)}</b> · Forgot to start the timer? Add the entry below.</p>
           <Crud
             k="tt"
