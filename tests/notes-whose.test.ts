@@ -25,3 +25,21 @@ it('each note shows whether it is personal or work, and which work', async () =>
   expect(card('C')).toContain('Wayvane');
   await act(async () => { root.unmount(); });
 });
+
+it('copies a note as plain text, lines and all', async () => {
+  const { noteText } = await import('@/components/pages/notes');
+  expect(noteText({ title: 'Trip', html: '<p>Pack <b>bags</b></p><ul><li>Tent</li><li>Stove</li></ul><div>Line one<br>Line two</div>' })).toBe('Trip\n\nPack bags\n• Tent\n• Stove\nLine one\nLine two');
+  expect(noteText({ title: '', html: '<p>Just this</p>' })).toBe('Just this');
+  expect(noteText({ title: 'Only a title', html: '' })).toBe('Only a title');
+  const copied: string[] = [];
+  Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: async (x: string) => { copied.push(x); } } });
+  rows.note = [{ id: 1, title: 'Trip', share: 'Personal', html: '<p>Pack</p>' }];
+  const { Notes } = await import('@/components/pages/notes');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(Notes)); });
+  await act(async () => { (el.querySelector('.note [aria-label="Copy note"]') as HTMLElement).click(); await new Promise((r) => setTimeout(r, 20)); });
+  expect(copied).toEqual(['Trip\n\nPack']);
+  expect(el.querySelector('.note [aria-label="Copy note"]')!.className).toContain('ok');
+  await act(async () => { root.unmount(); });
+});

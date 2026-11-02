@@ -3,7 +3,7 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { linkHtml } from '@/lib/links';
 import { attDB, useStore } from '@/lib/store';
 import { VoiceClip, VoicePlayer, VoiceRecorder } from '../VoiceNotes';
-import { AddPopup, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
+import { AddPopup, CopyBtn, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
 import { bizIds, jobLabel } from '@/lib/config';
 import { createdIso, fmtStamp, Stamps } from '../Crud';
 import { cleanHtml, TOOLBAR } from './planner';
@@ -15,6 +15,27 @@ const plain = (html: string) => {
   return (t.content.textContent || '').replace(/\s+/g, ' ').trim();
 };
 // a deleted note's recordings go with it
+const BLOCKS = ['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'BLOCKQUOTE', 'UL', 'OL', 'LI'];
+/** A note as plain text to paste anywhere: its title, then its words with their lines kept and • for list items. */
+export function noteText(n: any) {
+  const t = document.createElement('template');
+  t.innerHTML = n?.html || '';
+  let out = '';
+  const walk = (node: Node) => node.childNodes.forEach((c) => {
+    if (c.nodeType === 3) { out += (c.textContent || '').replace(/\s+/g, ' '); return; }
+    if (c.nodeType !== 1) return;
+    const tag = (c as HTMLElement).tagName;
+    if (tag === 'BR') { out += '\n'; return; }
+    const block = BLOCKS.includes(tag);
+    if (block && out && !out.endsWith('\n')) out += '\n';
+    if (tag === 'LI') out += '• ';
+    walk(c);
+    if (block && !out.endsWith('\n')) out += '\n';
+  });
+  walk(t.content);
+  const body = out.split('\n').map((l) => l.trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+  return [String(n?.title || '').trim(), body].filter(Boolean).join('\n\n');
+}
 const dropVoice = (n: any) => ((n?.voice || []) as VoiceClip[]).forEach((c) => attDB.remove(c.id).catch(() => {}));
 const tagsOf = (v: string) => [...new Set(v.split(',').map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
 
@@ -218,7 +239,7 @@ function NoteList({ which }: { which: Which }) {
                     <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{n.edited ? fmtStamp(n.edited) : '—'}</td>
                     <td className="ract" style={{ whiteSpace: 'nowrap' }}>
                       <button className="x" title={n.pin ? 'Unpin' : 'Pin to top'} onClick={(e) => { e.stopPropagation(); patch('note', n.id, { pin: !n.pin }); }}>{n.pin ? '📌' : '📍'}</button>
-                      <button className="x" title="Print" onClick={(e) => { e.stopPropagation(); print(n); }}>🖨️</button>
+                      <CopyBtn text={noteText(n)} label="Copy note" /><button className="x" title="Print" onClick={(e) => { e.stopPropagation(); print(n); }}>🖨️</button>
                 <button className="x" title="Edit" onClick={(e) => { e.stopPropagation(); setEditing(n); }}>✏️</button>
                       <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setPendingDel(n); }}>✕</button>
                     </td>
@@ -235,11 +256,11 @@ function NoteList({ which }: { which: Which }) {
               <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(n.id)} onClick={stop} onKeyDown={stop} onChange={() => pick.toggle(n.id)} />
               <div className="cact">
                 <button className="x" title={n.pin ? 'Unpin' : 'Pin to top'} onClick={(e) => { e.stopPropagation(); patch('note', n.id, { pin: !n.pin }); }}>{n.pin ? '📌' : '📍'}</button>
-                <button className="x" title="Print" onClick={(e) => { e.stopPropagation(); print(n); }}>🖨️</button>
+                <CopyBtn text={noteText(n)} label="Copy note" /><button className="x" title="Print" onClick={(e) => { e.stopPropagation(); print(n); }}>🖨️</button>
                 <button className="x" title="Edit" onClick={(e) => { e.stopPropagation(); setEditing(n); }}>✏️</button>
                 <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setPendingDel(n); }}>✕</button>
               </div>
-              <h4 style={{ paddingRight: 110 }}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</h4>
+              <h4 style={{ paddingRight: 140 }}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</h4>
               <div className="rt note-body" dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(n.html || '')) }} />
               {(n.voice || []).length ? <div className="voice-list">{n.voice.map((c: VoiceClip) => <VoicePlayer key={c.id} clip={c} />)}</div> : null}
               <div>
@@ -259,6 +280,7 @@ function NoteList({ which }: { which: Which }) {
         <FullView
           title={<>{view.pin ? '📌 ' : ''}{view.title || 'Untitled'}</>}
           meta={<>
+            <CopyBtn text={noteText(view)} label="Copy note" />
             {whose(view)}
             {view.folder ? <span className="tag">📁 {view.folder}</span> : null}
             {(view.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}
