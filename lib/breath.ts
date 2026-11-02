@@ -7,6 +7,8 @@ export const BREATH: MedStep[] = [
 ];
 /** 🕉️ Om meditation: one chant (about 10 seconds), then a breath before the next. */
 export const OM: MedStep[] = [{ name: 'ॐ', secs: 12, sound: '/sounds/om.m4a' }];
+/** 🤫 Silent meditation: no sound at all until the bell, and no rounds to count. */
+export const SILENT: MedStep[] = [{ name: 'Silence', secs: 60, sound: '' }];
 export const roundSecs = (steps: MedStep[]) => steps.reduce((a, b) => a + b.secs, 0);
 export const ROUND_SECS = roundSecs(BREATH);
 

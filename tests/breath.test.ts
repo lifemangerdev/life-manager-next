@@ -190,3 +190,26 @@ it('counts rounds and time left', async () => {
   await act(async () => { ([...document.querySelectorAll('.tt-breath-ask button')].find((b) => b.textContent === 'Yes, exit') as HTMLElement).click(); });
   await act(async () => { root.unmount(); });
 });
+
+it('Silent meditation plays nothing but the bell, and shows only time', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const starts: any[] = [];
+  const ac = { get currentTime() { return 1; }, destination: {}, resume: async () => {}, close: vi.fn(async () => {}), decodeAudioData: async () => ({ duration: 0.05 }), createGain: () => ({ connect() {}, gain: { setValueAtTime() {}, linearRampToValueAtTime() {} } }), createBufferSource: () => ({ connect() {}, start: (t: any) => starts.push(t) }) };
+  (window as any).AudioContext = function () { return ac; };
+  const fetchIt = vi.fn(async (_: string) => ({ arrayBuffer: async () => new ArrayBuffer(8) }));
+  (globalThis as any).fetch = fetchIt;
+  const { TimeTracker, RUN_KEY } = await import('@/components/pages/timer');
+  store.setKey = (k: string, v: any) => { store.S = { ...store.S, [k]: v }; };
+  store.S = { prof: {}, me: {}, [RUN_KEY]: { task: 'x', cat: 'Other', plan: 1, start: new Date(Date.now() - 59500).toISOString() } };
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(TimeTracker)); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Silent meditation/.test(b.textContent || '')) as HTMLElement).click(); await new Promise((r) => setTimeout(r, 40)); });
+  expect(document.querySelector('.tt-breath')!.textContent).toContain('Silence');
+  expect(document.querySelector('.tt-breath-r')!.textContent).toMatch(/^0:0\d left$/);
+  expect(fetchIt.mock.calls.map(([u]) => u)).toEqual(['/sounds/bell.m4a']);
+  expect(starts).toEqual([]);
+  await act(async () => { await new Promise((r) => setTimeout(r, 800)); });
+  expect(starts.length).toBe(1);
+  await act(async () => { await new Promise((r) => setTimeout(r, 1200)); root.unmount(); });
+});

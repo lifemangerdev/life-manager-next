@@ -6,7 +6,7 @@ import { useStore } from '@/lib/store';
 import { fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { Crud, Hint, setFieldValue } from '../Crud';
-import { BELL, breathAt, BREATH, breathSession, medLeft, MedStep, OM, roundSecs } from '@/lib/breath';
+import { BELL, breathAt, BREATH, breathSession, medLeft, MedStep, OM, roundSecs, SILENT } from '@/lib/breath';
 import { useUsage } from '@/lib/usage';
 import { jobLabel, wcatIcon, wcatValues } from '@/lib/config';
 import { useScope } from '@/lib/scope';
@@ -275,14 +275,15 @@ function FocusView({ task, clock, onClose }: { task: string; clock: string; onCl
  * audio clock, so they stay on time even if the browser slows this tab down. With a timer running to a planned length, the
  * session ends when it does: the breaths fade and a Tibetan bell rings.
  */
-type MedKind = 'breath' | 'om';
+type MedKind = 'breath' | 'om' | 'silent';
 const MEDS: Record<MedKind, { steps: MedStep[]; title: string; ic: string; tip: string }> = {
   breath: { steps: BREATH, title: 'Breath meditation', ic: '🧘', tip: 'Inhale 4 seconds, hold 6, exhale 8' },
   om: { steps: OM, title: 'Om meditation', ic: '🕉️', tip: 'A recorded Om chant, again and again' },
+  silent: { steps: SILENT, title: 'Silent meditation', ic: '🤫', tip: 'No sound until the bell, if you set a length' },
 };
 
 function BreathView({ kind, endAt, onEnd, onClose }: { kind: MedKind; endAt: number | null; onEnd: () => void; onClose: () => void }) {
-  const { steps, title } = MEDS[kind], ROUND_SECS = roundSecs(steps), om = kind === 'om';
+  const { steps, title } = MEDS[kind], ROUND_SECS = roundSecs(steps), om = kind === 'om', silent = kind === 'silent';
   const [at, setAt] = useState(breathAt(0, steps));
   const [muted, setMuted] = useState(false);
   const [ended, setEnded] = useState(false);
@@ -352,9 +353,9 @@ function BreathView({ kind, endAt, onEnd, onClose }: { kind: MedKind; endAt: num
   return createPortal(
     <div className={'tt-focus tt-breath' + (om ? ' tt-om' : '')} role="dialog" aria-modal="true" aria-label={title}>
       <button ref={closeBtn} type="button" className="tt-focus-x" aria-label="End meditation" title="End (Esc)" onClick={() => leave.current()}>✕</button>
-      <div className={om && !ended ? 'tt-breath-c om' : 'tt-breath-c s' + (ended ? 2 : at.i)} aria-hidden="true" />
+      <div className={(om || silent) && !ended ? 'tt-breath-c om' : 'tt-breath-c s' + (ended ? 2 : at.i)} aria-hidden="true" />
       <div className="tt-focus-name" aria-live="polite">{ended ? 'Time’s up' : at.step.name}</div>
-      {om && !ended ? null : <div className="tt-breath-n">{ended ? '🙏' : at.left}</div>}
+      {(om || silent) && !ended ? null : <div className="tt-breath-n">{ended ? '🙏' : at.left}</div>}
       {asking && !ended ? (
         <div className="tt-breath-ask" role="alertdialog" aria-label={`Exit ${title}?`}>
           <b>Are you sure you want to exit?</b>
@@ -364,7 +365,7 @@ function BreathView({ kind, endAt, onEnd, onClose }: { kind: MedKind; endAt: num
           </span>
         </div>
       ) : null}
-      <small className="tt-breath-r">{muted ? 'Sound couldn’t load · ' : ''}{endAt ? (() => { const l = medLeft(endAt, Date.now(), steps); return `${l.rounds} ${l.rounds === 1 ? 'round' : 'rounds'} left · ${l.time} left`; })() : `${at.rounds} ${at.rounds === 1 ? 'round' : 'rounds'}`}</small>
+      <small className="tt-breath-r">{muted ? 'Sound couldn’t load · ' : ''}{endAt ? (() => { const l = medLeft(endAt, Date.now(), steps); return silent ? `${l.time} left` : `${l.rounds} ${l.rounds === 1 ? 'round' : 'rounds'} left · ${l.time} left`; })() : silent ? `${at.rounds}:${String(60 - at.left).padStart(2, '0')}` : `${at.rounds} ${at.rounds === 1 ? 'round' : 'rounds'}`}</small>
     </div>,
     document.body
   );
