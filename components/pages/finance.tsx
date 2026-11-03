@@ -319,9 +319,18 @@ const groupSum = (rows: any[], key: (r: any) => string): Groups => {
 /** 🔎 The entries behind a slice or bar: newest first, each with its amount, and the total. */
 function EntriesPopup({ title, rows, onClose }: { title: string; rows: any[]; onClose: () => void }) {
   const list = rows.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  const subCategories = groupSum(rows, (r: any) => {
+    const value = String(r.cat || '').replace(/\s*[>]\s*/g, SUB_SEP).trim();
+    return value.includes(SUB_SEP) ? value : value ? `${value} (general)` : 'Not set';
+  });
+  const showSubCategories = rows.some((r: any) => String(r.cat || '').trim());
   return (
     <Popup title={title} onClose={onClose}>
       <p className="mu" style={{ marginTop: 0 }}>{list.length} {list.length === 1 ? 'entry' : 'entries'} · {money(list.reduce((a, r) => a + (+r.amt || 0), 0))}</p>
+      {showSubCategories ? <>
+        <h4 style={{ margin: '16px 0 8px' }}>By sub-category</h4>
+        <HBars rows={subCategories} total={subCategories.reduce((sum, [, value]) => sum + value, 0)} wrap />
+      </> : null}
       <div className="tw">
         <table>
           <thead><tr><th>Date</th><th>What</th><th style={{ textAlign: 'right' }}>Amount</th></tr></thead>

@@ -6,9 +6,9 @@ import { today } from '@/lib/util';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const rows: Record<string, any[]> = {
-  fcat: [{ id: 1, name: 'Food', subs: [] }, { id: 2, name: 'Rent', subs: [] }],
+  fcat: [{ id: 1, name: 'Food', subs: ['Grocery'] }, { id: 2, name: 'Rent', subs: [] }],
   exp: [
-    { id: 1, date: today(), desc: 'Pizza', amt: 400, cat: 'Food', share: 'Personal' },
+    { id: 1, date: today(), desc: 'Pizza', amt: 400, cat: 'Food › Grocery', share: 'Personal' },
     { id: 2, date: today(), desc: 'Dosa', amt: 150, cat: 'Food', share: 'Personal' },
     { id: 3, date: today(), desc: 'Flat', amt: 20000, cat: 'Rent', share: 'Personal' },
   ],
@@ -33,5 +33,8 @@ for (const mode of ['pie', 'bar']) it(`clicking a ${mode === 'pie' ? 'slice' : '
   expect(pop.textContent).toContain('Dosa');
   expect(pop.textContent).not.toContain('Flat');
   expect(pop.textContent).toContain('2 entries · ₹550');
+  expect(pop.textContent).toContain('By sub-category');
+  expect(pop.textContent).toContain('Food › Grocery');
+  expect(pop.textContent).toContain('Food (general)');
   await act(async () => { root.unmount(); });
 });
