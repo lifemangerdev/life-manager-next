@@ -207,6 +207,11 @@ const knownSince = (r: any) => {
   return `${days} day${days === 1 ? '' : 's'}`;
 };
 
+/** 📒 Accounting heads (lib/accounts): what an expense or money in is to the books, and when a debt falls due. */
+export const EXP_HEADS = ['Operating expense', 'Cost of goods sold', 'Asset purchase', 'Investment made', 'Loan repayment', 'Owner’s drawings'];
+export const INC_HEADS = ['Revenue', 'Other income', 'Loan received', 'Loan recovered', 'Capital introduced', 'Asset sale'];
+export const DEBT_TERMS = ['Short term (due within a year)', 'Long term'];
+const ACCT_PH = '— Worked out for you';
 export const TODO_STATUS = ['Not started', 'In progress', 'Completed'];
 /** A task still to do. Tasks saved before Todo had a status only have `done`. */
 export const todoOpen = (r: any) => (r.status ? r.status !== 'Completed' : !r.done);
@@ -443,6 +448,7 @@ export const C: Record<string, Collection> = {
       // work expenses use the business categories (Settings › Business)
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
+      f('acct', 'Accounting head', '📒', 'select', { o: EXP_HEADS, none: ACCT_PH, opt: true, filter: true }),
       f('with', 'Split with', '🧑‍🤝‍🧑', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts or type a name', showWhen: ['share', ['Group']] }),
       f('split', 'How to split', '➗', 'select', { o: ['Equally', 'My share is a set amount', 'I pay all'], showWhen: ['share', ['Group']], noCol: true }),
       f('mine', 'My share', '💵', 'number', { m: true, opt: true, showWhen: ['split', ['My share is a set amount']], noCol: true }),
@@ -461,7 +467,7 @@ export const C: Record<string, Collection> = {
     ],
     sort: 'date',
   },
-  inc: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date'), f('type', 'Type', '🧩', 'select', { o: [{ g: 'Parents', o: ['Mother', 'Father'], self: true }, 'Family', 'Friends', 'Bank loan', 'Earning'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', opt: true, filter: true, hideWhen: ['pay', ['Cash']] }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one' }),
+  inc: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date'), f('type', 'Type', '🧩', 'select', { o: [{ g: 'Parents', o: ['Mother', 'Father'], self: true }, 'Family', 'Friends', 'Bank loan', 'Earning'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('acct', 'Accounting head', '📒', 'select', { o: INC_HEADS, none: ACCT_PH, opt: true, filter: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', opt: true, filter: true, hideWhen: ['pay', ['Cash']] }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one' }),
     // money you'll have to pay back (a loan): ticked, it's added to Finance › Debts as money you owe
     f('owe', 'Do I owe it?', '🤝', 'checkbox'), f('repay', 'Repays a loan I gave', '🤝', 'ref', { ref: 'debt', rl: (r) => r.name, linkIf: (r) => r.direction === 'Lent', none: '— (no)', opt: true, noCol: true })], sort: 'date' },
   sav: {
@@ -570,6 +576,7 @@ export const C: Record<string, Collection> = {
       f('rate', 'Interest % p.a.', '📈', 'number', { opt: true }),
       f('pay', 'Instalment', '🗓️', 'number', { m: true, opt: true, ph: 'What you pay each time, if in parts' }),
       f('payType', 'Instalment repeats', '🔁', 'select', { o: ['Monthly', 'One-time', 'Yearly', 'Quarterly'], opt: true }),
+      f('term', 'Due', '📆', 'select', { o: DEBT_TERMS, opt: true }),
     ],
   },
   inv: { f: [...SIDE_F(), f('name', 'Investment', '💹'), f('type', 'Type', '🧩', 'select', { o: ['Stocks', 'Mutual Fund', 'FD', 'Gold', 'Crypto', 'Real Estate', 'PPF/EPF', 'Other'] }), f('cost', 'Amount invested', '💰', 'number', { m: true }), f('val', 'Current value', '📊', 'number', { m: true })] },
@@ -909,7 +916,7 @@ export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: s
 
 export const NAV: NavItem[] = [
   { k: 'home', t: 'Overview', i: '🏠', subs: [{ k: 'x', t: 'Overview' }], hrAfter: true },
-  { k: 'fin', t: 'Finance', i: '💰', group: 'Areas', subs: [{ k: 'overview', t: 'Overview' }, { k: 'exp', t: 'Expenses' }, { k: 'inc', t: 'Money In' }, { k: 'banks', t: 'Banks' }, { k: 'budget', t: 'Budget' }, { k: 'sav', t: 'Savings' }, { k: 'cats', t: 'Categories' }, { k: 'debt', t: 'Debt' }, { k: 'invest', t: 'Investments' }, { k: 'goal', t: 'Earning Goal' }] },
+  { k: 'fin', t: 'Finance', i: '💰', group: 'Areas', subs: [{ k: 'overview', t: 'Overview' }, { k: 'stmt', t: 'Statements' }, { k: 'exp', t: 'Expenses' }, { k: 'inc', t: 'Money In' }, { k: 'banks', t: 'Banks' }, { k: 'budget', t: 'Budget' }, { k: 'sav', t: 'Savings' }, { k: 'cats', t: 'Categories' }, { k: 'debt', t: 'Debt' }, { k: 'invest', t: 'Investments' }, { k: 'goal', t: 'Earning Goal' }] },
   { k: 'diet', t: 'Diet', i: '🥗', scope: 'life', subs: [{ k: 'x', t: 'Diet' }] },
   { k: 'health', t: 'Physical', i: '🏃', scope: 'life', subs: [{ k: 'x', t: 'Physical' }] },
   { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },

@@ -28,6 +28,7 @@ import { ExportMenu } from './ExportMenu';
 import { ShareView } from './ShareView';
 import { VaultGate } from './Vault';
 import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest } from './pages/finance';
+import { Statements } from './pages/statements';
 import { Diet, Physical } from './pages/health';
 import { Calendar, Habits, Journal, DailyTicksReset, JournalDailyScheduler, NowNext, ProductivityAlbumBackfill, ScheduleIdeal, ScheduleWeek, Todo } from './pages/planner';
 import { AppUsage, TimeTracker } from './pages/timer';
@@ -64,7 +65,7 @@ const gated = (P: ComponentType): ComponentType => function Gated() { return <Va
 
 const PAGES: Record<string, ComponentType> = {
   'home:x': Home,
-  'fin:overview': FinOverview, 'fin:exp': Expenses, 'fin:inc': Income, 'fin:banks': Banks, 'fin:sav': Savings, 'fin:budget': Budget, 'fin:cats': Categories, 'fin:debt': Debt, 'fin:invest': Invest, 'fin:goal': EarningGoal,
+  'fin:overview': FinOverview, 'fin:stmt': Statements, 'fin:exp': Expenses, 'fin:inc': Income, 'fin:banks': Banks, 'fin:sav': Savings, 'fin:budget': Budget, 'fin:cats': Categories, 'fin:debt': Debt, 'fin:invest': Invest, 'fin:goal': EarningGoal,
   'diet:x': Diet, 'health:x': Physical,
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
   'rel:contacts': Contacts, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
