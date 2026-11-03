@@ -1,23 +1,31 @@
 /** 📈 The Curve view of Expenses and Money In: totals per month, quarter or year, and the line through them. */
-export type Gran = 'month' | 'quarter' | 'year';
+export type Gran = 'week' | 'month' | 'quarter' | 'year';
 export type Bucket = { key: string; label: string; total: number; count: number; top: number; open: boolean };
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const index = (y: number, m: number, g: Gran) => (g === 'year' ? y : g === 'quarter' ? y * 4 + Math.floor(m / 3) : y * 12 + m);
-function labelOf(i: number, g: Gran) {
+const DAY = 864e5;
+// weeks count from a Monday (or the day weeks start on, 0 = Sunday … 6 = Saturday); a week's index is its first day's day number ÷ 7
+const weekIndex = (d: string, start: number) => {
+  const t = Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) / DAY; // days since 1 Jan 1970, a Thursday
+  return Math.floor((t + 4 - start + 7) / 7);
+};
+const weekStart = (i: number, start: number) => new Date((i * 7 - 4 + start - 7) * DAY);
+function labelOf(i: number, g: Gran, start = 1) {
+  if (g === 'week') { const d = weekStart(i, start); return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${String(d.getUTCFullYear()).slice(2)}`; }
   if (g === 'year') return String(i);
   if (g === 'quarter') return `Q${(i % 4) + 1} ${Math.floor(i / 4)}`;
   return `${MONTHS[i % 12]} ${Math.floor(i / 12)}`;
 }
 
 /** One bucket per period from the first row to the last (a period with nothing is a real 0); `open`: the period still under way. */
-export function buckets(rows: any[], g: Gran, amount: (r: any) => number, today: string): Bucket[] {
+export function buckets(rows: any[], g: Gran, amount: (r: any) => number, today: string, weekStartsOn = 1): Bucket[] {
   const at = new Map<number, Bucket>();
-  const parse = (d: string) => (/^\d{4}-\d{2}/.test(d) ? index(+d.slice(0, 4), +d.slice(5, 7) - 1, g) : null);
+  const parse = (d: string) => (!/^\d{4}-\d{2}/.test(d) ? null : g === 'week' ? (/^\d{4}-\d{2}-\d{2}/.test(d) ? weekIndex(d, weekStartsOn) : null) : index(+d.slice(0, 4), +d.slice(5, 7) - 1, g));
   rows.forEach((r) => {
     const i = parse(String(r.date || ''));
     if (i === null) return;
-    const b = at.get(i) || { key: String(i), label: labelOf(i, g), total: 0, count: 0, top: 0, open: false };
+    const b = at.get(i) || { key: String(i), label: labelOf(i, g, weekStartsOn), total: 0, count: 0, top: 0, open: false };
     const v = amount(r) || 0;
     b.total += v; b.count += 1; b.top = Math.max(b.top, v);
     at.set(i, b);
@@ -25,7 +33,7 @@ export function buckets(rows: any[], g: Gran, amount: (r: any) => number, today:
   if (!at.size) return [];
   const keys = [...at.keys()], first = Math.min(...keys), last = Math.max(...keys), now = parse(today);
   const out: Bucket[] = [];
-  for (let i = first; i <= last; i++) out.push({ ...(at.get(i) || { key: String(i), label: labelOf(i, g), total: 0, count: 0, top: 0, open: false }), open: i === now });
+  for (let i = first; i <= last; i++) out.push({ ...(at.get(i) || { key: String(i), label: labelOf(i, g, weekStartsOn), total: 0, count: 0, top: 0, open: false }), open: i === now });
   return out;
 }
 

@@ -34,6 +34,8 @@ let weekStartJs = 1; // as Date.getDay(): 0 = Sunday … 6 = Saturday
 export const WEEK_STARTS: [string, string][] = [['Mon', 'Monday'], ['Sun', 'Sunday'], ['Sat', 'Saturday']];
 export const setWeekStart = (d?: string) => { weekStartJs = { Sun: 0, Mon: 1, Sat: 6 }[d || 'Mon'] ?? 1; };
 /** A date's place in the week, 0 = the first day. */
+/** The day weeks start on, as Date.getDay() (Settings › Date, time & week). */
+export const weekStartDay = () => weekStartJs;
 export const weekPos = (d: Date | string) => ((typeof d === 'string' ? new Date(d + 'T12:00') : d).getDay() - weekStartJs + 7) % 7;
 /** The first day of the week a date falls in. */
 export const weekStartOf = (d: string) => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - weekPos(x)); return ld(x); };

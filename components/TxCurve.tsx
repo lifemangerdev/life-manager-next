@@ -1,16 +1,16 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { Bucket, buckets, curvePath, Gran, highLow, ticks } from '@/lib/curve';
-import { money, today } from '@/lib/util';
+import { money, today, weekStartDay } from '@/lib/util';
 
-const GRANS: [Gran, string][] = [['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year']];
+const GRANS: [Gran, string][] = [['week', 'Week'], ['month', 'Month'], ['quarter', 'Quarter'], ['year', 'Year']];
 const HEIGHT = 300, PAD = { t: 30, r: 16, b: 30, l: 62 };
 const short = (n: number) => new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 }).format(n);
 
 /** 📈 Totals over time as a curve, with the high and low named; follows the list's filters. */
 export function TxCurve({ rows, what, amount = (r) => +r.amt || 0 }: { rows: any[]; what: string; amount?: (r: any) => number }) {
   const [gran, setGranState] = useState<Gran>('month');
-  useEffect(() => { try { const v = localStorage.getItem('lifemgr-curve'); if (v === 'quarter' || v === 'year') setGranState(v); } catch {} }, []);
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-curve'); if (v === 'week' || v === 'quarter' || v === 'year') setGranState(v); } catch {} }, []);
   const setGran = (g: Gran) => { setGranState(g); setHover(null); try { localStorage.setItem('lifemgr-curve', g); } catch {} };
   const box = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(720);
@@ -25,7 +25,7 @@ export function TxCurve({ rows, what, amount = (r) => +r.amt || 0 }: { rows: any
 
   // how much moved, or how many transactions (the velocity)
   const [byCount, setByCount] = useState(false);
-  const list: Bucket[] = buckets(rows, gran, amount, today()).map((b) => (byCount ? { ...b, total: b.count } : b));
+  const list: Bucket[] = buckets(rows, gran, amount, today(), weekStartDay()).map((b) => (byCount ? { ...b, total: b.count } : b));
   const show = (v: number) => (byCount ? `${v.toLocaleString('en-IN')} ${v === 1 ? 'transaction' : 'transactions'}` : money(v));
   const { high, low } = highLow(list);
   const scale = ticks(Math.max(0, ...list.map((b) => b.total)));

@@ -74,3 +74,28 @@ it('analytics has the curve, by amount or number of transactions', async () => {
   expect(el.querySelector('.txcv')!.textContent).toMatch(/High 2 transactions/);
   await act(async () => { root.unmount(); });
 });
+
+it('adds up by week, from the day weeks start on', async () => {
+  const rows = [{ date: '2026-10-26', amt: 10 }, { date: '2026-11-01', amt: 5 }, { date: '2026-11-02', amt: 7 }, { date: '2026-11-16', amt: 1 }];
+  const w = buckets(rows, 'week', (r) => r.amt, '2026-11-17');
+  expect(w.map((b) => [b.label, b.total])).toEqual([['26 Oct 26', 15], ['2 Nov 26', 7], ['9 Nov 26', 0], ['16 Nov 26', 1]]);
+  expect(w.at(-1)!.open).toBe(true);
+  // weeks from Sunday
+  expect(buckets(rows, 'week', (r) => r.amt, '2026-11-17', 0).map((b) => [b.label, b.total])).toEqual([['25 Oct 26', 10], ['1 Nov 26', 12], ['8 Nov 26', 0], ['15 Nov 26', 1]]);
+});
+
+it('expense analytics has a sub-category chart, and the curve a Week option', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const store: any = { S: { prof: {}, me: {} }, list: (k: string) => (k === 'exp' ? [{ id: 1, date: '2026-11-02', amt: 100, cat: 'Food › Snacks' }, { id: 2, date: '2026-11-02', amt: 50, cat: 'Food' }] : []), add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+  vi.doMock('@/lib/store', async (o: any) => ({ ...(await o()), useStore: () => store }));
+  vi.resetModules();
+  const { ExpenseAnalytics } = await import('@/components/pages/finance');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(ExpenseAnalytics, { biz: '*' })); });
+  const sub = [...el.querySelectorAll('.card')].find((c) => /By sub-category/.test(c.textContent || ''))!.textContent!;
+  expect(sub).toContain('Food › Snacks');
+  expect(sub).toContain('Food (no sub-category)');
+  expect([...el.querySelectorAll('.txcv .vtog button')].map((b) => b.textContent)).toContain('Week');
+  await act(async () => { root.unmount(); });
+});
