@@ -72,3 +72,28 @@ it('a brand not in the list yet can be created from the box', async () => {
     await act(async () => { root.unmount(); });
   }
 });
+
+it('No middleman hides who it was bought through, and counts as direct from the brand', async () => {
+  const { Crud } = await import('@/components/Crud');
+  for (const k of ['exp', 'bud']) {
+    const el = document.createElement('div'); document.body.append(el);
+    let api: any;
+    const root = createRoot(el);
+    await act(async () => { root.render(h(Crud as any, { k, empty: '', editable: true, controller: (a: any) => (api = a) })); });
+    await act(async () => { api.add(); });
+    const tick = el.querySelector('[name="direct"]') as HTMLInputElement;
+    expect(tick, k).toBeTruthy();
+    expect((el.querySelector('[data-f="merch"]') as HTMLElement).hidden, k).toBe(false);
+    await act(async () => { tick.click(); });
+    expect((el.querySelector('[data-f="merch"]') as HTMLElement).hidden, k).toBe(true);
+    await act(async () => { root.unmount(); });
+  }
+  rows.exp.push({ id: 3, date: today(), desc: 'Shoes', amt: 3000, brand: 'Bata', direct: true, share: 'Personal' });
+  const { ExpenseAnalytics } = await import('@/components/pages/finance');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(ExpenseAnalytics, { biz: '*' })); });
+  expect([...el.querySelectorAll('.card')].find((c) => /Top middlemen/.test(c.textContent || ''))!.textContent).toContain('Direct from the brand');
+  await act(async () => { root.unmount(); });
+  rows.exp.pop();
+});

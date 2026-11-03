@@ -460,7 +460,8 @@ export const C: Record<string, Collection> = {
       f('debt', 'Towards debt', '🤝', 'ref', { ref: 'debt', rl: (r) => r.name, linkIf: (r) => !r.direction || r.direction === 'Owed', none: '— (not a repayment)', opt: true, noCol: true }),
       // the brand of what was bought (Colgate), then who it was bought through (Blinkit, Zomato, the shop): both are Vendors
       f('brand', 'Brand', '🏷️', 'combo', { opt: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['exp', 'brand'], ['bud', 'brands']], logoFrom: ['ven', 'name', 'logo'], filter: true, create: 'brand', quiet: true }),
-      f('merch', 'Bought from (middleman)', '🏪', 'combo', { opt: true, ph: 'e.g. Blinkit, Zomato, the shop, or a contact', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['con', 'name', '👤 Contact'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
+      f('direct', 'No middleman (bought direct from the brand)', '🏷️', 'checkbox', { mini: true }),
+      f('merch', 'Bought from (middleman)', '🏪', 'combo', { opt: true, hideWhen: ['direct', ['on']], ph: 'e.g. Blinkit, Zomato, the shop, or a contact', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['con', 'name', '👤 Contact'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
       // set from "To" when it names a contact (kept for their ledger; not asked separately)
       f('con', 'Paid to / for', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one', hide: true, noCol: true, noShow: true }),
@@ -561,7 +562,8 @@ export const C: Record<string, Collection> = {
       f('lim', 'Total amount', '💵', 'number', { m: true, opt: true, mul: ['qty', 'cur', 'ideal'] }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'], tick: true }),
       f('brands', 'Brands', '🏷️', 'chips', { opt: true, quiet: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
-      f('merch', 'Bought from (middlemen)', '🏪', 'chips', { opt: true, ph: 'e.g. Blinkit, Zomato, the shop', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
+      f('direct', 'No middleman (bought direct from the brand)', '🏷️', 'checkbox', { mini: true }),
+      f('merch', 'Bought from (middlemen)', '🏪', 'chips', { opt: true, hideWhen: ['direct', ['on']], ph: 'e.g. Blinkit, Zomato, the shop', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office', filter: true }),
       f('docs', 'Documents', '📄', 'links', { opt: true, noCol: true, ph: 'Search your docs (Aadhaar, PAN, passport…)', links: DOC_LINKS }),
       f('notes', 'Description', '🗒️'),

@@ -393,7 +393,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         <Breakdown mode={chart} title="🏷️ By category" rows={groupSum(rows, (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)))} total={total} />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
         <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r.bank))} total={total} />
-        <Breakdown mode={chart} title="🏪 Top middlemen" rows={groupSum(rows, (r) => (String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() : '❔ Not set'))} total={total} />
+        <Breakdown mode={chart} title="🏪 Top middlemen" rows={groupSum(rows, (r) => (r.direct ? '🏷️ Direct from the brand' : String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() : '❔ Not set'))} total={total} />
         <Breakdown mode={chart} title="🏷️ Top brands" rows={groupSum(rows, (r) => (String(r.brand || '').trim() ? '🏷️ ' + String(r.brand).trim() : '❔ No brand'))} total={total} />
         <Breakdown mode={chart} title="⚖️ Need vs want" rows={groupSum(rows, (r) => ({ Need: '🧺 Need', Want: '🛍️ Want' } as Record<string, string>)[needOrWant(r, buds)] || '❔ Not set')} total={total} />
         <Breakdown mode={chart} title="🎯 Planned vs unplanned" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Planned (in a budget)' : '⚠️ Unplanned (no budget)'))} total={total} />
@@ -879,7 +879,7 @@ function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolea
   budgets.forEach((budget) => {
     const merchants = [...new Set([].concat(budget.merch || []).map((m: any) => String(m).trim()).filter(Boolean))];
     const allocated = (+budget.lim || 0) / (merchants.length || 1);
-    (merchants.length ? merchants : ['No merchant']).forEach((merchant) => {
+    (merchants.length ? merchants : [budget.direct ? 'Direct from the brand' : 'No middleman set']).forEach((merchant) => {
       byMerchant[merchant] = (byMerchant[merchant] || 0) + allocated;
     });
   });
