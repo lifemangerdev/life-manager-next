@@ -53,6 +53,7 @@ export type Field = {
   showWhen?: [string, string[]] | [string, string[]][]; // the other way round: only shown while another field has one of these values (several: while any of them does)
   linkIf?: (r: any) => boolean; // 'links': only these rows are offered
   links?: [string, string | ((r: any) => string), string, string?][]; // 'links': [collection, name field (or how to name a row), label, photo field] it picks from (stored as "collection:id")
+  quiet?: boolean; // left blank it shows blank, not "Unassigned" (an extra detail most rows won't have)
   amounts?: (r: any) => string; // 'links': ask how much of each linked row, in this unit of it (stored on the link as "coll:id@amount")
   linkNew?: string; // 'links': a name not in the lists can be added to this one of them (e.g. 'sk' adds a new skill) and linked
   scan?: import('./docscan').ScanKind; // 'file': read this kind of document's number from the upload into the row's `no`
@@ -458,11 +459,11 @@ export const C: Record<string, Collection> = {
       // who it was paid to: a vendor / shop or a contact, in one box (a contact's name links the expense to them, for their ledger)
       f('debt', 'Towards debt', '🤝', 'ref', { ref: 'debt', rl: (r) => r.name, linkIf: (r) => !r.direction || r.direction === 'Owed', none: '— (not a repayment)', opt: true, noCol: true }),
       // the brand of what was bought (Colgate), then who it was bought through (Blinkit, Zomato, the shop): both are Vendors
-      f('brand', 'Brand', '🏷️', 'combo', { opt: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['exp', 'brand'], ['bud', 'brands']], logoFrom: ['ven', 'name', 'logo'], filter: true, create: 'brand' }),
+      f('brand', 'Brand', '🏷️', 'combo', { opt: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['exp', 'brand'], ['bud', 'brands']], logoFrom: ['ven', 'name', 'logo'], filter: true, create: 'brand', quiet: true }),
       f('merch', 'Bought from (middleman)', '🏪', 'combo', { opt: true, ph: 'e.g. Blinkit, Zomato, the shop, or a contact', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['con', 'name', '👤 Contact'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
       // set from "To" when it names a contact (kept for their ledger; not asked separately)
-      f('con', 'Paid to / for', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one', hide: true }),
+      f('con', 'Paid to / for', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one', hide: true, noCol: true, noShow: true }),
       f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: 'No place' }),
       f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', filter: true }),
       f('att', 'Attachment', '📎', 'file', { opt: true }),
@@ -559,7 +560,7 @@ export const C: Record<string, Collection> = {
       f('curName', 'Current version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-CH720N' }), f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true }),
       f('lim', 'Total amount', '💵', 'number', { m: true, opt: true, mul: ['qty', 'cur', 'ideal'] }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'], tick: true }),
-      f('brands', 'Brands', '🏷️', 'chips', { opt: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
+      f('brands', 'Brands', '🏷️', 'chips', { opt: true, quiet: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
       f('merch', 'Bought from (middlemen)', '🏪', 'chips', { opt: true, ph: 'e.g. Blinkit, Zomato, the shop', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office', filter: true }),
       f('docs', 'Documents', '📄', 'links', { opt: true, noCol: true, ph: 'Search your docs (Aadhaar, PAN, passport…)', links: DOC_LINKS }),

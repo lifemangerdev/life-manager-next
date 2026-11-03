@@ -1696,7 +1696,7 @@ export function fieldApplies(f: Field, r: any) {
   return true;
 }
 /** A blank that's worth saying so: fields you fill in, not tick boxes, files or worked-out values. */
-export const isUnassigned = (f: Field, r: any) => !['checkbox', 'file', 'password', 'checklist'].includes(f.t || '') && !f.derive && !f.mask && fieldApplies(f, r) && isBlank(fieldVal(f, r));
+export const isUnassigned = (f: Field, r: any) => !['checkbox', 'file', 'password', 'checklist'].includes(f.t || '') && !f.derive && !f.mask && !f.quiet && fieldApplies(f, r) && isBlank(fieldVal(f, r));
 
 export const valuesOf = (f: Field, r: any): string[] => {
   const v = fieldVal(f, r);
