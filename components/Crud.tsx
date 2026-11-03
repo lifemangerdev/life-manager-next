@@ -1893,6 +1893,7 @@ export function Crud({
   ownView,
   doneTick,
   titleSuffix,
+  picOf,
   editInName,
   exportable,
   nowLine,
@@ -1975,6 +1976,7 @@ export function Crud({
   editInName?: boolean;
   /** shown right after a row's name (List, Table, Gallery), e.g. a word's Sanskrit and Hindi */
   titleSuffix?: (row: any) => ReactNode;
+  picOf?: (row: any) => any; // for a list without a photo of its own: a picture to show by each row's name (e.g. an expense's budget item's photo)
   doneTick?: { get: (row: any) => boolean; set: (row: any, done: boolean) => void; missed?: (row: any) => boolean; setMissed?: (row: any, missed: boolean) => void };
   ownView?: OwnView | OwnView[];
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
@@ -2219,6 +2221,7 @@ export function Crud({
     const suffix = titleSuffix?.(r);
     return (
     <>
+      {!photoF && picOf?.(r) ? <AttImg att={picOf(r)} alt={String(nameOf(r) ?? '')} className="cph fit" /> : null}
       {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt={String(nameOf(r) ?? '')} className="cph" /> : photoF.bare ? null : photoF.coverText ? <div className={'cph cph-text' + (String(nameOf(r) ?? '').length > 40 ? ' long' : String(nameOf(r) ?? '').length > 18 ? ' mid' : '')} title={String(nameOf(r) ?? '')}><span>{nameOf(r)}</span></div> : photoF.avatar ? <Avatar r={r} className="cph" /> : <div className="cph">{photoF.fallbackIc?.(list, r) || photoF.ic || '🖼️'}</div>) : null}
       {nameIsCover && !c.done && !suffix ? null : <h4 style={{ paddingRight: 56 }}>
         {c.done ? (
@@ -2551,6 +2554,7 @@ export function Crud({
                 {doneTick?.missed ? <ThreeTick t={doneTick} r={r} name={nameOf(r)} /> : doneTick
                   ? <input type="checkbox" className="selck done-ck" aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} />
                   : <input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />}
+                {!photoF && picOf?.(r) ? <AttImg att={picOf(r)} alt="" className="line-pic" /> : null}
                 {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : photoF.bare ? null : photoF.avatar ? <Avatar r={r} className="line-pic" /> : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
                 <div className="line-body">
                   {line ? <><span className="line-t">{line(r)}</span>{c.f.filter((f) => f.t === 'checklist' && !hideCols?.includes(f.n) && checkItems(r[f.n]).length).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
@@ -2634,6 +2638,8 @@ export function Crud({
                         {photoInTitle && f === titleF && photoF ? (
                           // the photo sits to the left of the name instead of in its own column
                           <span className="withpic">{r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo tpic" /> : photoF.bare || photoF.coverText ? null : photoF.avatar ? <Avatar r={r} className="logo-ic tpic" /> : <span className="logo-ic tpic">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>}<Cell f={f} r={r} /></span>
+                        ) : f === titleF && !photoF && picOf?.(r) ? (
+                          <span className="withpic"><AttImg att={picOf(r)} alt="" className="logo tpic" /><Cell f={f} r={r} /></span>
                         ) : isUnassigned(f, r) ? <span className="unasg">{UNASSIGNED}</span> : <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} />}
                         {f === titleF ? titleSuffix?.(r) : null}
                         {f === titleF ? <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} /> : null}

@@ -437,6 +437,8 @@ export function Expenses() {
       key={biz || 'personal'}
       k="exp"
       titleSuffix={(r) => lookOf(budgetOf(r, list('bud'))) || null}
+      // the budget item it was bought for lends its photo (or its software's logo)
+      picOf={(r) => { const b = budgetOf(r, list('bud')); return b?.photo || (b?.sw && list('sw').find((x: any) => String(x.id) === String(b.sw))?.photo) || null; }}
       empty={biz === '*' ? 'No expenses yet.' : biz ? `No expenses for ${bizName(biz)} yet.` : 'No expenses yet.'}
       filter={biz === '*' ? undefined : (r) => (biz ? inBiz(r, biz) : !bizIds(r).length)}
       exportable="Expenses"
