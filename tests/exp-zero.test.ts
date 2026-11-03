@@ -15,7 +15,7 @@ it('an expense of 0 (or nothing) isn’t saved', async () => {
   let api: any;
   const root = createRoot(el);
   await act(async () => { root.render(h(Crud as any, { k: 'exp', empty: '', editable: true, controller: (a: any) => (api = a) })); });
-  await act(async () => { api.add({ desc: 'Tea', pay: 'UPI', cat: 'Food' }); });
+  await act(async () => { api.add({ desc: 'Tea', pay: 'Cash', cat: 'Food' }); });
   const form = [...el.querySelectorAll('form')].find((f) => f.querySelector('[name="amt"]')) as HTMLFormElement;
   const amt = form.querySelector('[name="amt"]') as HTMLInputElement;
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
@@ -25,5 +25,24 @@ it('an expense of 0 (or nothing) isn’t saved', async () => {
     expect(add, v).not.toHaveBeenCalled();
     expect(el.textContent, v).toContain('Total amount must be more than 0.');
   }
+  await act(async () => { root.unmount(); });
+});
+
+it('an expense needs its bank account, unless paid in cash or by someone else', async () => {
+  const { C } = await import('@/lib/config');
+  const bank = C.exp.f.find((f) => f.n === 'bank')!;
+  const fd = (o: Record<string, string>) => { const x = new FormData(); Object.entries(o).forEach(([k, v]) => x.set(k, v)); return x; };
+  expect(bank.needWhen!(fd({ pay: 'UPI' }))).toBe(true);
+  expect(bank.needWhen!(fd({ pay: 'Cash' }))).toBe(false);
+  expect(bank.needWhen!(fd({ pay: 'UPI', payer: 'Someone else paid' }))).toBe(false);
+  const { Crud } = await import('@/components/Crud');
+  const el = document.createElement('div'); document.body.append(el);
+  let api: any;
+  const root = createRoot(el);
+  await act(async () => { root.render(h(Crud as any, { k: 'exp', empty: '', editable: true, controller: (a: any) => (api = a) })); });
+  await act(async () => { api.add({ desc: 'Tea', pay: 'UPI', cat: 'Food', amt: '20' }); });
+  const form = [...el.querySelectorAll('form')].find((f) => f.querySelector('[name="amt"]')) as HTMLFormElement;
+  await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+  expect(el.textContent).toContain('Bank account is needed.');
   await act(async () => { root.unmount(); });
 });
