@@ -571,10 +571,10 @@ function MoneyInAnalytics({ side }: { side: Side }) {
       </Card>
 
       <div className="an-grid">
-        <Breakdown mode={chart} title="🏷️ By type" rows={groupSum(rows, (r) => topCat(typeOf(r)))} total={total} />
-        <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
+        <Breakdown mode={chart} title="🧩 By type" rows={groupSum(rows, (r) => topCat(typeOf(r)))} total={total} />
         <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r))} total={total} />
-        <Breakdown mode={chart} title="👪 From parents" rows={groupSum(rows.filter((r: any) => topCat(typeOf(r)) === 'Parents'), (r) => (typeOf(r).split(' › ')[1] || 'Parents (not specified)'))} total={sumOf(rows.filter((r: any) => topCat(typeOf(r)) === 'Parents'), 'amt')} />
+        <Breakdown mode={chart} title="👤 By received from" rows={groupSum(rows, (r) => every('con').find((c: any) => String(c.id) === String(r.con))?.name || 'No one set')} total={total} />
+        <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
       </div>
     </>
   );
