@@ -354,7 +354,7 @@ function CountBars({ data, fmt = String, title }: { data: Record<string, number>
   );
 }
 
-export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string; data: Record<string, number>; mode?: ChartMode; fmt?: (v: number) => string }) {
+export function Pie({ title, data, mode = 'pie', fmt = String, onPick }: { title: string; data: Record<string, number>; mode?: ChartMode; fmt?: (v: number) => string; onPick?: (label: string) => void }) {
   // the slice (or legend row) pointed at, tapped or focused: shown up front with its share
   const [on, setOn] = useState<number | null>(null);
   if (mode === 'bar') return <Card title={title}>{Object.keys(data).length ? <CountBars data={data} fmt={fmt} title={title} /> : <Empty>No data yet.</Empty>}</Card>;
@@ -374,6 +374,8 @@ export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string
       tabIndex: 0, role: 'img', 'aria-label': `${k}: ${fmt(v)}, ${Math.round(frac * 100)}%`,
       onPointerEnter: () => setOn(i), onPointerLeave: () => setOn(null), onFocus: () => setOn(i), onBlur: () => setOn(null),
       onPointerDown: () => setOn((x) => (x === i ? null : i)),
+      // with `onPick`, a click (or Enter) opens what's behind the slice
+      ...(onPick ? { onClick: () => onPick(k), onKeyDown: (ev: any) => { if (ev.key === 'Enter') onPick(k); } } : {}),
       opacity: on === null || on === i ? 1 : 0.35, style: { transition: 'opacity .15s', outline: 'none', cursor: 'pointer' },
     } as const;
     let node: ReactNode;
@@ -412,7 +414,7 @@ export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string
           </div>
           <div className="lg">
             {e.map(([k, v], i) => (
-              <div key={k} className={on === i ? 'on' : on !== null ? 'dim' : undefined} onPointerEnter={() => setOn(i)} onPointerLeave={() => setOn(null)}>
+              <div key={k} className={(on === i ? 'on' : on !== null ? 'dim' : '') + (onPick ? ' pick' : '')} onPointerEnter={() => setOn(i)} onPointerLeave={() => setOn(null)} onClick={onPick ? () => onPick(k) : undefined}>
                 <i style={{ background: colorOf(k, i) }} />
                 {/* pie charts go without icons: just the label */}
                 {k} <b>{fmt(v)}</b> <span className="mu">({Math.round((v / tot) * 100)}%)</span>

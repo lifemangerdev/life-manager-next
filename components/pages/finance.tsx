@@ -17,7 +17,7 @@ import { BulkBudget } from '../BulkBudget';
 import { SalesForecast } from '../SalesForecast';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { sizeText, cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
-import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, InfoTip, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
+import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { LinkText, AttImg, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
@@ -300,20 +300,48 @@ const PAY_ICONS: Record<string, string> = { UPI: '📲', Cash: '💵', 'Debit ca
 const payLabel = (p: string) => (p ? `${PAY_ICONS[p] || '💳'} ${p}` : '❔ Not set');
 
 /** Sum amounts by a key, largest first: [key, total, count]. */
-const groupSum = (rows: any[], key: (r: any) => string) => {
+type Groups = [string, number, number][] & { of?: (label: string) => any[] };
+const groupSum = (rows: any[], key: (r: any) => string): Groups => {
   const g = new Map<string, [number, number]>();
   rows.forEach((r) => { const k = key(r) || '—'; const v = g.get(k) || [0, 0]; g.set(k, [v[0] + (+r.amt || 0), v[1] + 1]); });
-  return [...g.entries()].map(([k, [v, n]]) => [k, v, n] as [string, number, number]).sort((a, b) => b[1] - a[1]);
+  const out: Groups = [...g.entries()].map(([k, [v, n]]) => [k, v, n] as [string, number, number]).sort((a, b) => b[1] - a[1]);
+  // the rows behind a slice or bar ("Other" is the groups too small to show on their own)
+  out.of = (label) => {
+    if (label !== 'Other' || g.has('Other')) return rows.filter((r) => (key(r) || '—') === label);
+    const shown = new Set(out.slice(0, 7).map(([k]) => k));
+    return rows.filter((r) => !shown.has(key(r) || '—'));
+  };
+  return out;
 };
 
+/** 🔎 The entries behind a slice or bar: newest first, each with its amount, and the total. */
+function EntriesPopup({ title, rows, onClose }: { title: string; rows: any[]; onClose: () => void }) {
+  const list = rows.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+  return (
+    <Popup title={title} onClose={onClose}>
+      <p className="mu" style={{ marginTop: 0 }}>{list.length} {list.length === 1 ? 'entry' : 'entries'} · {money(list.reduce((a, r) => a + (+r.amt || 0), 0))}</p>
+      <div className="tw">
+        <table>
+          <thead><tr><th>Date</th><th>What</th><th style={{ textAlign: 'right' }}>Amount</th></tr></thead>
+          <tbody>{list.map((r) => <tr key={r.id}><td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.date)}</td><td>{r.desc || r.type || r.name || '—'}{r.merch ? <span className="mu"> · {r.merch}</span> : null}</td><td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(r.amt)}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </Popup>
+  );
+}
+
 /** A spending breakdown as bars or a pie, whichever the Analytics toggle is set to. */
-function Breakdown({ title, rows, total, mode, wrap }: { title: string; rows: [string, number, number][]; total: number; mode: ChartMode; wrap?: boolean }) {
-  if (mode === 'pie') return <Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([k, v]) => [k, v]))} />;
-  return <Card title={title}><HBars rows={rows} total={total} title={title} wrap={wrap} /></Card>;
+function Breakdown({ title, rows, total, mode, wrap }: { title: string; rows: Groups; total: number; mode: ChartMode; wrap?: boolean }) {
+  // a slice or bar clicked: its entries in a pop-up
+  const [open, setOpen] = useState<string | null>(null);
+  const pick = rows.of ? setOpen : undefined;
+  const pop = open && rows.of ? <EntriesPopup title={`${title.replace(/^\S+\s/, '')}: ${open}`} rows={rows.of(open)} onClose={() => setOpen(null)} /> : null;
+  if (mode === 'pie') return <>{pop}<Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([k, v]) => [k, v]))} onPick={pick} /></>;
+  return <>{pop}<Card title={title}><HBars rows={rows} total={total} title={title} wrap={wrap} onPick={pick} /></Card></>;
 }
 
 /** Horizontal bars, one hue: label · bar · amount and share. Hover (or focus) a row for the exact figures. */
-function HBars({ rows, total, max = 8, title, wrap }: { rows: [string, number, number][]; total: number; max?: number; title?: string; wrap?: boolean }) {
+function HBars({ rows, total, max = 8, title, wrap, onPick }: { rows: [string, number, number][]; total: number; max?: number; title?: string; wrap?: boolean; onPick?: (label: string) => void }) {
   if (!rows.length) return <Empty>No expenses in this period.</Empty>;
   // long tails fold into "Other" so the list stays readable
   const shown = rows.length > max ? [...rows.slice(0, max - 1), ['Other', rows.slice(max - 1).reduce((a, r) => a + r[1], 0), rows.slice(max - 1).reduce((a, r) => a + r[2], 0)] as [string, number, number]] : rows;
@@ -325,7 +353,7 @@ function HBars({ rows, total, max = 8, title, wrap }: { rows: [string, number, n
         const pct = total ? Math.round((v / total) * 100) : 0;
         const tip = `${k}: ${money(v)} · ${n} expense${n === 1 ? '' : 's'} · ${pct}% of total`;
         return (
-          <div className="hb-row" key={k} title={tip} tabIndex={0} aria-label={tip}>
+          <div className={'hb-row' + (onPick ? ' pick' : '')} key={k} title={onPick ? `${tip} · click to see them` : tip} tabIndex={0} aria-label={tip} onClick={onPick ? () => onPick(k) : undefined} onKeyDown={onPick ? (e) => { if (e.key === 'Enter') onPick(k); } : undefined}>
             <span className="hb-l">{withIcon(k, title)}</span>
             <span className="hb-track"><i style={{ width: `${(v / top) * 100}%` }} /></span>
             <span className="hb-v">{money(v)} <small className="mu">{pct}%</small></span>
