@@ -318,6 +318,13 @@ describe('money in contacts', () => {
     const receivedFrom = C.inc.f.find((f: any) => f.n === 'con');
     expect(receivedFrom).toMatchObject({ ref: 'con', addNew: 'contact' });
   });
+  it('allows notes or a description', async () => {
+    const { C } = await import('@/lib/config');
+    expect(C.inc.f.find((f: any) => f.n === 'notes')).toMatchObject({
+      l: 'Notes / description',
+      opt: true,
+    });
+  });
 });
 describe('journal money', () => {
   it('shows every line for today, and nothing for a day without money', async () => {
