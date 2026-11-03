@@ -396,7 +396,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         <Breakdown mode={chart} title="🔖 By sub-category" rows={groupSum(rows, (r) => (String(r.cat || '').includes(SUB_SEP) ? catLabel(list(FIN_CATS_KEY), r.cat) : r.cat ? `${catLabel(list(FIN_CATS_KEY), r.cat)} (general)` : ''))} total={total} wrap />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
         <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r.bank))} total={total} />
-        <Breakdown mode={chart} title="🏪 Top middlemen" rows={groupSum(rows, (r) => (r.direct ? '🏷️ Direct from the brand' : String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() : '❔ Not set'))} total={total} />
+        <Breakdown mode={chart} title="🏪 Top paid to" rows={groupSum(rows, (r) => (String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() + (r.direct ? ' (direct)' : '') : r.direct ? '🏷️ The brand (direct)' : '❔ Not set'))} total={total} />
         <Breakdown mode={chart} title="🏷️ Top brands" rows={groupSum(rows, (r) => (String(r.brand || '').trim() ? '🏷️ ' + String(r.brand).trim() : '❔ No brand'))} total={total} />
         <Breakdown mode={chart} title="⚖️ Need vs want" rows={groupSum(rows, (r) => ({ Need: '🧺 Need', Want: '🛍️ Want' } as Record<string, string>)[needOrWant(r, buds)] || '❔ Not set')} total={total} />
         <Breakdown mode={chart} title="🎯 Planned vs unplanned" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Planned (in a budget)' : '⚠️ Unplanned (no budget)'))} total={total} />
@@ -432,6 +432,13 @@ export function Expenses() {
     if (box.value !== head) { box.value = head; box.dataset.auto = head; }
   };
   const toBank = useBankFlow();
+  // paid the brand directly: the brand is who you paid
+  const direct = (r: any) => {
+    const b = String(r.brand || '').trim();
+    if (!r.direct || !b || String(r.merch || '').trim() === b) return r;
+    patch('exp', r.id, { merch: b });
+    return { ...r, merch: b };
+  };
   // one saved without a head (e.g. from Quick capture) gets the one it works out to, so it shows in the table and filters
   const keepAcct = (r: any) => { if (!r.acct) patch('exp', r.id, { acct: expHead(r, budgetOf(r, list('bud'))) }); };
   // 💼 Work: the table leaves out what's for personal spending (who it's shared with, splits, the time, the accounting head)
@@ -469,8 +476,8 @@ export function Expenses() {
         )
       }
       onFormReset={() => setLinked(null)}
-      onAdded={(r) => { payee(r); keepAcct(r); toBank('exp', null, r); }}
-      onEdited={(b, r) => { payee(r); keepAcct(r); toBank('exp', b, r); }}
+      onAdded={(r) => { payee(direct(r)); keepAcct(r); toBank('exp', null, r); }}
+      onEdited={(b, r) => { payee(direct(r)); keepAcct(r); toBank('exp', b, r); }}
       onDeleted={(r) => toBank('exp', r, null)}
       prepEdit={(r) => {
         let row = r.bud === undefined ? { ...r, bud: String(budgetOf(r, list('bud'))?.id ?? '') } : r;
@@ -893,7 +900,7 @@ function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolea
   budgets.forEach((budget) => {
     const merchants = [...new Set([].concat(budget.merch || []).map((m: any) => String(m).trim()).filter(Boolean))];
     const allocated = (+budget.lim || 0) / (merchants.length || 1);
-    (merchants.length ? merchants : [budget.direct ? 'Direct from the brand' : 'No middleman set']).forEach((merchant) => {
+    (merchants.length ? merchants : [budget.direct ? 'The brand (direct)' : 'Not set']).forEach((merchant) => {
       byMerchant[merchant] = (byMerchant[merchant] || 0) + allocated;
     });
   });
@@ -929,10 +936,10 @@ function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolea
         <Pie title="🏷️ By category" mode={chart} fmt={money} data={group((b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} />
         <Pie title="🧩 By area" mode={chart} fmt={money} data={group((b) => b.area || 'Not set')} />
         <Pie title="📦 Service / Goods" mode={chart} fmt={money} data={group((b) => b.kind || 'Not set')} />
-        <Pie title="🏪 By middleman" mode={chart} fmt={money} data={byMerchant} />
+        <Pie title="🏪 By where you buy" mode={chart} fmt={money} data={byMerchant} />
         <Pie title="🏷️ By brand" mode={chart} fmt={money} data={byBrand} />
       </div>
-      <p className="mu" style={{ fontSize: 12 }}>Charts show budgeted amounts (not spending). Budgets with several middlemen or brands are split evenly across them.</p>
+      <p className="mu" style={{ fontSize: 12 }}>Charts show budgeted amounts (not spending). Budgets with several places to buy or brands are split evenly across them.</p>
     </>
   );
 }

@@ -25,7 +25,7 @@ it('expenses and budgets ask the brand and who it was bought through, up front',
     await act(async () => { api.add(); });
     const b = el.querySelector(`[data-f="${brand}"]`) as HTMLElement, m = el.querySelector(`[data-f="${via}"]`) as HTMLElement;
     expect(b.textContent, k).toContain('Brand');
-    expect(m.textContent, k).toMatch(/Bought from \(middlem[ae]n\)/);
+    expect(m.textContent, k).toMatch(/Paid to|Where you buy it/);
     expect(b.closest('.fm'), k).toBeNull();
     expect(m.closest('.fm'), k).toBeNull();
     await act(async () => { root.unmount(); });
@@ -38,7 +38,7 @@ it('the analytics split by middleman and by brand', async () => {
   const root = createRoot(el);
   await act(async () => { root.render(h(ExpenseAnalytics, { biz: '*' })); });
   const card = (t: RegExp) => [...el.querySelectorAll('.card')].find((c) => t.test(c.textContent || ''))!.textContent!;
-  expect(card(/Top middlemen/)).toContain('Zomato');
+  expect(card(/Top paid to/)).toContain('Zomato');
   expect(card(/Top brands/)).toContain('Colgate');
   expect(card(/Top brands/)).toContain('No brand');
   await act(async () => { root.unmount(); });
@@ -73,7 +73,7 @@ it('a brand not in the list yet can be created from the box', async () => {
   }
 });
 
-it('No middleman hides who it was bought through, and counts as direct from the brand', async () => {
+it('Paid the brand directly hides Paid to, and counts as the brand', async () => {
   const { Crud } = await import('@/components/Crud');
   for (const k of ['exp', 'bud']) {
     const el = document.createElement('div'); document.body.append(el);
@@ -93,7 +93,7 @@ it('No middleman hides who it was bought through, and counts as direct from the 
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
   await act(async () => { root.render(h(ExpenseAnalytics, { biz: '*' })); });
-  expect([...el.querySelectorAll('.card')].find((c) => /Top middlemen/.test(c.textContent || ''))!.textContent).toContain('Direct from the brand');
+  expect([...el.querySelectorAll('.card')].find((c) => /Top paid to/.test(c.textContent || ''))!.textContent).toContain('The brand (direct)');
   await act(async () => { root.unmount(); });
   rows.exp.pop();
 });
