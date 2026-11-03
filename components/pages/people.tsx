@@ -898,7 +898,7 @@ export function Attendance({ biz }: { biz: string }) {
   );
 }
 
-export function Contacts() {
+export function Contacts({ teamOnly = false }: { teamOnly?: boolean }) {
   const { S, list, add, patch, del } = useStore();
   const [ledger, setLedger] = useState<any>(null);
   const [showArch, setShowArchState] = useState(false);
@@ -1153,6 +1153,9 @@ export function Contacts() {
   // and a job's tab (e.g. Cofynd) once you've saved contacts for it
   const jobTabs = list('wk').filter((w: any) => list('con').some((c: any) => !c.arch && inBiz(c, `wk:${w.id}`)));
   const workTabs = [...bizTabs.map((b: any) => ({ id: String(b.id), name: b.name })), ...jobTabs.map((w: any) => ({ id: `wk:${w.id}`, name: w.company || 'Job' }))];
+  if (teamOnly) return (
+    <ListOrAnalytics list={conList('*', 'Team')} analytics={conAnalytics('*', 'Team')} />
+  );
   return (
     <Tabbed
       // next to a business's tab, the main one is your personal list
@@ -1175,4 +1178,8 @@ export function Contacts() {
       )] as [string, ReactNode]), ['🙏 Grateful', <GratefulContacts key="grateful" />]]}
     />
   );
+}
+
+export function Team() {
+  return <Contacts teamOnly />;
 }

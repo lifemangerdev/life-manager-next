@@ -924,7 +924,7 @@ C.nm = {
 /* ---------- Navigation tree ---------- */
 
 // `group` puts a small heading (e.g. "Life Areas") above the item in the sidebar; `sub` groups items within it (e.g. Time)
-export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: string; g?: string }[]; hrAfter?: boolean; group?: string; sub?: string; scope?: 'life' | 'work' }; // scope: only shown in 👤 Personal / 💼 Work (and 🗂️ All)
+export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: string; g?: string; scope?: 'life' | 'work' }[]; hrAfter?: boolean; group?: string; sub?: string; scope?: 'life' | 'work' }; // scope: only shown in 👤 Personal / 💼 Work (and 🗂️ All)
 
 export const NAV: NavItem[] = [
   { k: 'home', t: 'Overview', i: '🏠', subs: [{ k: 'x', t: 'Overview' }], hrAfter: true },
@@ -934,7 +934,7 @@ export const NAV: NavItem[] = [
   { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
   { k: 'study', t: 'Study', i: '📚', subs: [{ k: 'word', t: 'Words' }, { k: 'subj', t: 'Subjects' }, { k: 'sk', t: 'Skills' }, { k: 'edu', t: 'Educational Institutes' },
     { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' }] },
-  { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'contacts', t: 'Contacts' }, { k: 'notmet', t: 'Not Met' }, { k: 'settings', t: 'Settings' }], hrAfter: true },
+  { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'contacts', t: 'Contacts' }, { k: 'team', t: 'Team', scope: 'work' }, { k: 'notmet', t: 'Not Met' }, { k: 'settings', t: 'Settings' }], hrAfter: true },
   // goals: the long view (what you're aiming for over years), above Todo's day-to-day
   { k: 'goals', t: 'Goals', i: '🏔️', group: 'Productivity', subs: [{ k: 'x', t: 'Goals' }] },
   { k: 'todo', t: 'Todo', i: '✅', subs: [{ k: 'x', t: 'Todo' }] },
