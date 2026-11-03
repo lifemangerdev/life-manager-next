@@ -270,6 +270,14 @@ describe('expense form', () => {
     expect(by('amt').mul).toBeUndefined();
   });
 });
+describe('expense sub-category analytics', () => {
+  it('resolves plain and older separator-based sub-category values', async () => {
+    const { expenseCatValue, seedFinCats } = await import('@/lib/categories');
+    const cats = seedFinCats().map((c: any) => c.name === 'Diet' ? { ...c, subs: [...c.subs, 'Vegetables'] } : c);
+    expect(expenseCatValue(cats, 'Vegetables')).toBe('Diet › Vegetables');
+    expect(expenseCatValue(cats, 'Diet > Vegetables')).toBe('Diet › Vegetables');
+  });
+});
 describe('Finance Overview periods', () => {
   it('offers the six views', async () => {
     const { FinOverview } = await import('@/components/pages/finance');

@@ -62,6 +62,18 @@ export const catLabel = (cats: FinCat[], value: string) => {
   return ic && value ? `${ic} ${value}` : value;
 };
 
+/** Resolve an expense/category value from either full "Main › Sub" form or an older plain sub-category name. */
+export const expenseCatValue = (cats: FinCat[], value: any): string => {
+  const raw = String(value || '').trim();
+  if (!raw) return '';
+  const normalized = raw.replace(/\s*[›>]\s*/g, SUB_SEP).replace(/\s+/g, ' ').trim();
+  const exact = cats.find((c) => c.name === normalized || (c.subs || []).some((s) => `${c.name}${SUB_SEP}${s}` === normalized));
+  if (exact) return normalized.includes(SUB_SEP) ? normalized : normalized;
+
+  const match = cats.flatMap((c) => (c.subs || []).filter((s) => nameKey(s) === nameKey(raw)).map((s) => `${c.name}${SUB_SEP}${s}`));
+  return match[0] || normalized;
+};
+
 /** Whether a budget/vendor category covers an expense category: same value, or the expense is a sub-category of it. */
 export const catCovers = (outer: string, inner: string) => outer === inner || topCat(inner) === outer;
 

@@ -4,7 +4,7 @@ import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
 import { bothCats } from '@/lib/config';
-import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
+import { catCovers, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, ReactNode, useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
@@ -421,7 +421,10 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         {/* All: how much is personal and how much each business's */}
         {biz === '*' && scope === 'all' ? <Breakdown mode={chart} title="👥 Personal vs work" rows={groupSum(rows, (r) => (bizIds(r).length ? `🏢 ${list('biz').find((b: any) => String(b.id) === bizIds(r)[0])?.name || 'Work'}` : '👤 Personal'))} total={total} /> : null}
         <Breakdown mode={chart} title="🏷️ By category" rows={groupSum(rows, (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)))} total={total} />
-        <Breakdown mode={chart} title="🔖 By sub-category" rows={groupSum(rows, (r) => (String(r.cat || '').includes(SUB_SEP) ? catLabel(list(FIN_CATS_KEY), r.cat) : r.cat ? `${catLabel(list(FIN_CATS_KEY), r.cat)} (general)` : ''))} total={total} wrap />
+        <Breakdown mode={chart} title="🔖 By sub-category" rows={groupSum(rows, (r) => {
+          const value = expenseCatValue(list(FIN_CATS_KEY), r.cat);
+          return value.includes(SUB_SEP) ? catLabel(list(FIN_CATS_KEY), value) : value ? `${catLabel(list(FIN_CATS_KEY), value)} (general)` : '';
+        })} total={total} wrap />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
         <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r.bank))} total={total} />
         <Breakdown mode={chart} title="🏪 Top paid to" rows={groupSum(rows, (r) => (String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() + (r.direct ? ' (direct)' : '') : r.direct ? '🏷️ The brand (direct)' : '❔ Not set'))} total={total} />
