@@ -5,7 +5,7 @@ import { photoToAlbum, useStore } from '@/lib/store';
 import { BIZ_CATS_KEY, bizIds, C, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, ld, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { GroupedCards, LinkText, AttImg, Avatar, Crud, Hint, isUrl, setFieldValue, SearchPick } from '../Crud';
+import { GroupedCards, LinkText, AttImg, Avatar, Crud, Hint, isUrl, readFileField, setFieldValue, SearchPick } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { syncBackLinks } from '@/lib/backlinks';
 import { FOLLOW_EVERY, followDue } from '@/lib/today';
@@ -830,9 +830,66 @@ export const hasWorkRole = (c: any, role: 'Customer' | 'Team' | 'Vendor') => {
 
 /** The team grouped by designation (role), starred people first in each; ☆ / ⭐ stars someone right there. */
 export function TeamByRole({ rows, onOpen }: { rows: any[]; onOpen: (r: any) => void }) {
-  return <GroupedCards k="con" rows={rows} groupOf={(c) => String(c.desig || '').trim()} groupLabel={(g) => <>💼 {g}</>} none="No designation"
-    mark={{ field: 'star', on: '⭐', off: '☆', word: 'Star' }} onOpen={onOpen}
-    img={(c) => (c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <Avatar r={c} className="logo-ic" />)} />;
+  const { S, list, setKey } = useStore();
+  const roleData = S.teamRoles || {};
+  const [editing, setEditing] = useState('');
+  const edit = roleData[editing] || {};
+  const [draftCover, setDraftCover] = useState<any>(edit.cover || null);
+  const [draftBudgets, setDraftBudgets] = useState<string[]>(edit.budgets || []);
+  const openEdit = (role: string) => {
+    const data = roleData[role] || {};
+    setEditing(role);
+    setDraftCover(data.cover || null);
+    setDraftBudgets([].concat(data.budgets || []));
+  };
+  const saveRole = () => {
+    setKey('teamRoles', { ...roleData, [editing]: { cover: draftCover, budgets: draftBudgets } });
+    setEditing('');
+  };
+  return <Fragment>
+    <GroupedCards k="con" rows={rows} groupOf={(c) => String(c.desig || '').trim()} groupLabel={(g) => <>💼 {g}</>} none="No designation"
+      mark={{ field: 'star', on: '⭐', off: '☆', word: 'Star' }} onOpen={onOpen}
+      groupExtra={(role) => {
+        const data = roleData[role] || {};
+        const budgets = [].concat(data.budgets || []).map((id: string) => list('bud').find((b) => String(b.id) === String(id))).filter(Boolean);
+        return <div className="role-extra">
+          {data.cover && <AttImg att={data.cover} alt="" className="role-cover" />}
+          {budgets.length > 0 && <div className="role-budgets">{budgets.map((b: any) => <span key={b.id}>🎯 {b.name || b.title || b.cat}</span>)}</div>}
+          <button type="button" className="fclear role-edit" onClick={() => openEdit(role)}>✏️ Edit role details</button>
+        </div>;
+      }}
+      img={(c) => (c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <Avatar r={c} className="logo-ic" />)} />
+    {editing && <Popup title={`Edit role: ${editing}`} onClose={() => setEditing('')}>
+      <div className="mf">
+        <span className="field-label">Cover photo</span>
+        {draftCover && <AttImg att={draftCover} alt="" className="role-cover" />}
+        <input type="file" accept="image/*" aria-label="Role cover photo" onChange={async (e) => {
+          const file = e.currentTarget.files?.[0];
+          if (!file) return;
+          const fd = new FormData();
+          fd.set('cover', file);
+          const result = await readFileField({ n: 'cover', l: 'Cover photo', img: true } as any, fd, draftCover, `team-role-${Date.now()}`);
+          if ('v' in result) setDraftCover(result.v);
+        }} />
+      </div>
+      <div className="mf">
+        <span className="field-label">Linked budgets</span>
+        {list('bud').map((b) => {
+          const id = String(b.id);
+          const checked = draftBudgets.includes(id);
+          return <label key={id} className="chkrow">
+            <input type="checkbox" checked={checked} onChange={() => setDraftBudgets((ids) => checked ? ids.filter((x) => x !== id) : [...ids, id])} />
+            {b.name || b.title || b.cat || `Budget ${id}`}
+          </label>;
+        })}
+        {list('bud').length === 0 && <span className="mu">No budget items yet.</span>}
+      </div>
+      <div className="actions">
+        <button type="button" className="b" onClick={() => setEditing('')}>Cancel</button>
+        <button type="button" className="p" onClick={saveRole}>Save role details</button>
+      </div>
+    </Popup>}
+  </Fragment>;
 }
 
 export const ATTEND_KEY = 'attend'; // { [business or "wk:<job>"]: { [date]: { [contact id]: 'P' | 'H' | 'A' | 'L' } } }

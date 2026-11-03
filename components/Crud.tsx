@@ -132,9 +132,10 @@ export async function readMorePics(fd: FormData, old: any[] | undefined, idBase:
  * Rows as a card per group (a team's designations, vendors' categories): each row can be marked (⭐ starred, 📌 pinned) to
  * come first in its group, right there; a row can be in several groups (`groupOf` gives a list), and one in none goes in `none`, last.
  */
-export function GroupedCards({ k, rows, groupOf, groupLabel, none, mark, onOpen, img }: {
+export function GroupedCards({ k, rows, groupOf, groupLabel, groupExtra, none, mark, onOpen, img }: {
   k: string; rows: any[]; groupOf: (r: any) => string | string[]; groupLabel?: (g: string) => ReactNode; none: string;
   mark: { field: string; on: string; off: string; word: string }; onOpen: (r: any) => void; img: (r: any) => ReactNode;
+  groupExtra?: (g: string) => ReactNode;
 }) {
   const { patch } = useStore();
   const g = (r: any): string[] => { const v = ([] as string[]).concat(groupOf(r) || []).filter(Boolean); return v.length ? v : [none]; };
@@ -148,6 +149,7 @@ export function GroupedCards({ k, rows, groupOf, groupLabel, none, mark, onOpen,
         return (
           <section key={grp} className="card role-c">
             <h4>{grp === none ? <span className="mu">{grp}</span> : groupLabel ? groupLabel(grp) : grp} <small className="mu">{items.length}{marked ? ` · ${mark.on} ${marked}` : ''}</small></h4>
+            {groupExtra?.(grp)}
             {items.map((r) => (
               <div key={r.id} className={'role-p' + (r[mark.field] ? ' starred' : '')}>
                 <button type="button" className="x role-star" aria-pressed={!!r[mark.field]} aria-label={`${r[mark.field] ? 'Un' + mark.word.toLowerCase() : mark.word} ${nameOfRow(r)}`} title={r[mark.field] ? `${mark.word}ned` : mark.word} onClick={() => patch(k, r.id, { [mark.field]: !r[mark.field], edited: new Date().toISOString() })}>{r[mark.field] ? mark.on : mark.off}</button>
