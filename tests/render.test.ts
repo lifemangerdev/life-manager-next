@@ -312,6 +312,13 @@ describe('money forms', () => {
     expect(daysAgo(1, new Date(2026, 0, 1, 12))).toBe('2025-12-31');
   });
 });
+describe('money in contacts', () => {
+  it('allows creating a contact from the Received from dropdown', async () => {
+    const { C } = await import('@/lib/config');
+    const receivedFrom = C.inc.f.find((f: any) => f.n === 'con');
+    expect(receivedFrom).toMatchObject({ ref: 'con', addNew: 'contact' });
+  });
+});
 describe('journal money', () => {
   it('shows every line for today, and nothing for a day without money', async () => {
     const { DayMoney } = await import('@/components/pages/planner');
