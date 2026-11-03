@@ -450,6 +450,8 @@ export const C: Record<string, Collection> = {
       // work expenses use the business categories (Settings › Business)
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'], positive: true }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
+      // needed, so its balance keeps up: not for cash, or when someone else paid
+      f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', filter: true, hideWhen: ['pay', ['Cash']], needWhen: (fd) => fd.get('pay') !== 'Cash' && fd.get('payer') !== 'Someone else paid' }),
       f('acct', 'Accounting head', '📒', 'select', { o: EXP_HEADS, none: ACCT_PH, opt: true, filter: true }),
       f('with', 'Split with', '🧑‍🤝‍🧑', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts or type a name', showWhen: ['share', ['Group']] }),
       f('split', 'How to split', '➗', 'select', { o: ['Equally', 'My share is a set amount', 'I pay all'], showWhen: ['share', ['Group']], noCol: true }),
@@ -468,8 +470,6 @@ export const C: Record<string, Collection> = {
       // set from "To" when it names a contact (kept for their ledger; not asked separately)
       f('con', 'Paid to / for', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one', hide: true, noCol: true, noShow: true }),
       f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: 'No place' }),
-      // needed, so its balance keeps up: not for cash, or when someone else paid
-      f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', filter: true, hideWhen: ['pay', ['Cash']], needWhen: (fd) => fd.get('pay') !== 'Cash' && fd.get('payer') !== 'Someone else paid' }),
       f('att', 'Attachment', '📎', 'file', { opt: true }),
     ],
     sort: 'date',
