@@ -132,14 +132,14 @@ export async function readMorePics(fd: FormData, old: any[] | undefined, idBase:
  * Rows as a card per group (a team's designations, vendors' categories): each row can be marked (⭐ starred, 📌 pinned) to
  * come first in its group, right there; a row can be in several groups (`groupOf` gives a list), and one in none goes in `none`, last.
  */
-export function GroupedCards({ k, rows, groupOf, groupLabel, groupExtra, none, mark, onOpen, img }: {
+export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, groupExtra, none, mark, onOpen, img }: {
   k: string; rows: any[]; groupOf: (r: any) => string | string[]; groupLabel?: (g: string) => ReactNode; none: string;
   mark: { field: string; on: string; off: string; word: string }; onOpen: (r: any) => void; img: (r: any) => ReactNode;
-  groupExtra?: (g: string) => ReactNode;
+  groupExtra?: (g: string) => ReactNode; extraGroups?: string[];
 }) {
   const { patch } = useStore();
   const g = (r: any): string[] => { const v = ([] as string[]).concat(groupOf(r) || []).filter(Boolean); return v.length ? v : [none]; };
-  const groups = [...new Set(rows.flatMap(g))].sort((a, b) => Number(a === none) - Number(b === none) || a.localeCompare(b));
+  const groups = [...new Set([...rows.flatMap(g), ...extraGroups])].sort((a, b) => Number(a === none) - Number(b === none) || a.localeCompare(b));
   const nameOfRow = (r: any) => String(r.name ?? r.title ?? '');
   return (
     <div className="roles">

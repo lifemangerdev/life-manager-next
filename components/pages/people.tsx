@@ -847,12 +847,16 @@ export function TeamByRole({ rows, onOpen }: { rows: any[]; onOpen: (r: any) => 
     setEditing('');
   };
   return <Fragment>
-    <GroupedCards k="con" rows={rows} groupOf={(c) => String(c.desig || '').trim()} groupLabel={(g) => <>💼 {g}</>} none="No designation"
+    <GroupedCards k="con" rows={rows} extraGroups={Object.keys(roleData).filter((name) => roleData[name]?.star)} groupOf={(c) => String(c.desig || '').trim()} groupLabel={(g) => <>💼 {g}</>} none="No designation"
       mark={{ field: 'star', on: '⭐', off: '☆', word: 'Star' }} onOpen={onOpen}
       groupExtra={(role) => {
         const data = roleData[role] || {};
         const budgets = [].concat(data.budgets || []).map((id: string) => list('bud').find((b) => String(b.id) === String(id))).filter(Boolean);
         return <div className="role-extra">
+          <button type="button" className="fclear role-edit" aria-pressed={!!data.star}
+            onClick={() => setKey('teamRoles', { ...roleData, [role]: { ...data, star: !data.star } })}>
+            {data.star ? '⭐ Starred designation' : '☆ Star designation'}
+          </button>
           {data.cover && <AttImg att={data.cover} alt="" className="role-cover" />}
           {budgets.length > 0 && <div className="role-budgets">{budgets.map((b: any) => <span key={b.id}>🎯 {b.name || b.title || b.cat}</span>)}</div>}
           <button type="button" className="fclear role-edit" onClick={() => openEdit(role)}>✏️ Edit role details</button>
@@ -955,7 +959,7 @@ export function Attendance({ biz }: { biz: string }) {
   );
 }
 
-export function Contacts({ teamOnly = false }: { teamOnly?: boolean }) {
+export function Contacts({ teamOnly = false, designationOnly = false }: { teamOnly?: boolean; designationOnly?: boolean }) {
   const { S, list, add, patch, del } = useStore();
   const [ledger, setLedger] = useState<any>(null);
   const [showArch, setShowArchState] = useState(false);
@@ -1210,6 +1214,7 @@ export function Contacts({ teamOnly = false }: { teamOnly?: boolean }) {
   // and a job's tab (e.g. Cofynd) once you've saved contacts for it
   const jobTabs = list('wk').filter((w: any) => list('con').some((c: any) => !c.arch && inBiz(c, `wk:${w.id}`)));
   const workTabs = [...bizTabs.map((b: any) => ({ id: String(b.id), name: b.name })), ...jobTabs.map((w: any) => ({ id: `wk:${w.id}`, name: w.company || 'Job' }))];
+  if (designationOnly) return <ListOrAnalytics list={conList('*', 'Team')} analytics={conAnalytics('*', 'Team')} />;
   if (teamOnly) {
     const teamTabs = workTabs.filter((work) => list('con').some((c: any) => !c.arch && inBiz(c, work.id) && hasWorkRole(c, 'Team')));
     if (!teamTabs.length) return <Empty>Add a company or job to a team contact to see it here.</Empty>;
@@ -1251,4 +1256,8 @@ export function Contacts({ teamOnly = false }: { teamOnly?: boolean }) {
 
 export function Team() {
   return <Contacts teamOnly />;
+}
+
+export function Designations() {
+  return <Contacts designationOnly />;
 }

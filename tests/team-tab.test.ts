@@ -14,6 +14,13 @@ it('shows Work Team contacts grouped by company or job', () => {
   expect(people).toContain("conList(work.id, 'Team')");
 });
 
+it('shows a separate Work-only Designations tab with starred empty roles', () => {
+  const nav = NAV.find((n) => n.k === 'rel')!;
+  expect(nav.subs.find((s) => s.k === 'designations')).toMatchObject({ t: 'Designations', scope: 'work' });
+  const crud = fs.readFileSync('components/Crud.tsx', 'utf8');
+  expect(crud).toContain('extraGroups');
+});
+
 it('persists Team role covers and linked budgets', () => {
   const people = fs.readFileSync('components/pages/people.tsx', 'utf8');
   expect(people).toContain("setKey('teamRoles'");
