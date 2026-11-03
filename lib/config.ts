@@ -117,7 +117,7 @@ export const BIZ_CATS_KEY = 'bcat';
 const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bottle', 'bag', 'carton', 'can', 'roll', 'pair', 'set', 'metre', 'feet'];
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
-  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
+  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['brand', 'merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
   video: ['prio', 'tags'], ven: ['web', 'phone', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['att', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -457,7 +457,9 @@ export const C: Record<string, Collection> = {
       f('bud', 'Budget', '🎯', 'ref', { ref: 'bud', rl: (r) => r.name || r.cat, none: 'No budget', hide: true }),
       // who it was paid to: a vendor / shop or a contact, in one box (a contact's name links the expense to them, for their ledger)
       f('debt', 'Towards debt', '🤝', 'ref', { ref: 'debt', rl: (r) => r.name, linkIf: (r) => !r.direction || r.direction === 'Owed', none: '— (not a repayment)', opt: true, noCol: true }),
-      f('merch', 'To', '🏪', 'combo', { opt: true, ph: 'Search vendors or contacts, or type a new name', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['con', 'name', '👤 Contact'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
+      // the brand of what was bought (Colgate), then who it was bought through (Blinkit, Zomato, the shop): both are Vendors
+      f('brand', 'Brand', '🏷️', 'combo', { opt: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['exp', 'brand'], ['bud', 'brands']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
+      f('merch', 'Bought from (middleman)', '🏪', 'combo', { opt: true, ph: 'e.g. Blinkit, Zomato, the shop, or a contact', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['con', 'name', '👤 Contact'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
       // set from "To" when it names a contact (kept for their ledger; not asked separately)
       f('con', 'Paid to / for', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one', hide: true }),
@@ -557,7 +559,8 @@ export const C: Record<string, Collection> = {
       f('curName', 'Current version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-CH720N' }), f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true }),
       f('lim', 'Total amount', '💵', 'number', { m: true, opt: true, mul: ['qty', 'cur', 'ideal'] }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'], tick: true }),
-      f('merch', 'Merchants', '🏪', 'chips', { opt: true, ph: 'Search or add', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
+      f('brands', 'Brands', '🏷️', 'chips', { opt: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
+      f('merch', 'Bought from (middlemen)', '🏪', 'chips', { opt: true, ph: 'e.g. Blinkit, Zomato, the shop', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office', filter: true }),
       f('docs', 'Documents', '📄', 'links', { opt: true, noCol: true, ph: 'Search your docs (Aadhaar, PAN, passport…)', links: DOC_LINKS }),
       f('notes', 'Description', '🗒️'),

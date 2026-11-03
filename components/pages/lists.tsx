@@ -1511,8 +1511,8 @@ function VendorGroups({ rows, onOpen, by }: { rows: any[]; onOpen: (r: any) => v
   const items = buds.filter((b: any) => !b.arch);
   const name = (b: any) => String(b.name || b.cat || 'Untitled');
   const itemsOf = (v: any) => {
-    const fromMerch = items.filter((b: any) => [].concat(b.merch || []).some((m: any) => key(m) === key(v.name)));
-    const fromSpend = list('exp').filter((e: any) => key(e.merch) === key(v.name)).map((e: any) => budgetOf(e, buds)).filter((b: any) => b && !b.arch);
+    const fromMerch = items.filter((b: any) => [...[].concat(b.merch || []), ...[].concat(b.brands || [])].some((m: any) => key(m) === key(v.name)));
+    const fromSpend = list('exp').filter((e: any) => key(e.merch) === key(v.name) || key(e.brand) === key(v.name)).map((e: any) => budgetOf(e, buds)).filter((b: any) => b && !b.arch);
     return [...new Set([...fromMerch, ...fromSpend].map(name))];
   };
   const vic = C.ven.f.find((f) => f.n === 'vcat')?.vic;
@@ -1547,7 +1547,8 @@ export function Vendors() {
   const open = (v: any) => setLedger({ id: v.id, name: v.name, photo: v.logo });
   const spent = (name: string) => {
     const n = name.trim().toLowerCase();
-    const rows = list('exp').filter((r: any) => String(r.merch || '').trim().toLowerCase() === n);
+    // what you bought there, or of its brand
+    const rows = list('exp').filter((r: any) => String(r.merch || '').trim().toLowerCase() === n || String(r.brand || '').trim().toLowerCase() === n);
     return { total: rows.reduce((a: number, r: any) => a + (+r.amt || 0), 0), month: rows.filter((r: any) => ym(r.date) === cm()).reduce((a: number, r: any) => a + (+r.amt || 0), 0), n: rows.length };
   };
   // a tab's vendors: '*' all, a business's id, or (none) the personal ones

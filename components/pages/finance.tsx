@@ -393,7 +393,8 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         <Breakdown mode={chart} title="🏷️ By category" rows={groupSum(rows, (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)))} total={total} />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
         <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r.bank))} total={total} />
-        <Breakdown mode={chart} title="🏪 Top merchants" rows={groupSum(rows, (r) => (String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() : '❔ No merchant'))} total={total} />
+        <Breakdown mode={chart} title="🏪 Top middlemen" rows={groupSum(rows, (r) => (String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() : '❔ Not set'))} total={total} />
+        <Breakdown mode={chart} title="🏷️ Top brands" rows={groupSum(rows, (r) => (String(r.brand || '').trim() ? '🏷️ ' + String(r.brand).trim() : '❔ No brand'))} total={total} />
         <Breakdown mode={chart} title="⚖️ Need vs want" rows={groupSum(rows, (r) => ({ Need: '🧺 Need', Want: '🛍️ Want' } as Record<string, string>)[needOrWant(r, buds)] || '❔ Not set')} total={total} />
       </div>
     </>
@@ -414,6 +415,10 @@ export function Expenses() {
     if (String(r.con || '') !== conId) patch('exp', r.id, { con: conId });
     if (m && !c && !list('ven').some((v: any) => String(v.name).trim().toLowerCase() === low))
       add('ven', { id: Date.now() + 1, name: m, logo: null, vcat: r.cat, web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
+    // a new brand joins Vendors (Brands) too
+    const b = String(r.brand || '').trim();
+    if (b && b.toLowerCase() !== low && !list('ven').some((v: any) => String(v.name).trim().toLowerCase() === b.toLowerCase()))
+      add('ven', { id: Date.now() + 2, name: b, logo: null, vcat: r.cat, web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
   };
   const expList = (biz?: string) => (
     <Crud
@@ -850,6 +855,11 @@ function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolea
     });
     return totals;
   };
+  const byBrand: Record<string, number> = {};
+  budgets.forEach((b) => {
+    const brands = [...new Set([].concat(b.brands || []).map((m: any) => String(m).trim()).filter(Boolean))];
+    (brands.length ? brands : ['No brand']).forEach((x) => { byBrand[x] = (byBrand[x] || 0) + (+b.lim || 0) / (brands.length || 1); });
+  });
   const byMerchant: Record<string, number> = {};
   budgets.forEach((budget) => {
     const merchants = [...new Set([].concat(budget.merch || []).map((m: any) => String(m).trim()).filter(Boolean))];
@@ -890,9 +900,10 @@ function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolea
         <Pie title="🏷️ By category" mode={chart} fmt={money} data={group((b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} />
         <Pie title="🧩 By area" mode={chart} fmt={money} data={group((b) => b.area || 'Not set')} />
         <Pie title="📦 Service / Goods" mode={chart} fmt={money} data={group((b) => b.kind || 'Not set')} />
-        <Pie title="🏪 By merchant" mode={chart} fmt={money} data={byMerchant} />
+        <Pie title="🏪 By middleman" mode={chart} fmt={money} data={byMerchant} />
+        <Pie title="🏷️ By brand" mode={chart} fmt={money} data={byBrand} />
       </div>
-      <p className="mu" style={{ fontSize: 12 }}>Charts show budgeted amounts (not spending). Budgets with multiple merchants are split evenly across those merchants.</p>
+      <p className="mu" style={{ fontSize: 12 }}>Charts show budgeted amounts (not spending). Budgets with several middlemen or brands are split evenly across them.</p>
     </>
   );
 }
@@ -948,7 +959,7 @@ export function Budget() {
   const addVendors = (rows: any[]) => {
     const have = new Set(list('ven').map((v: any) => String(v.name || '').trim().toLowerCase()));
     let n = 0;
-    rows.forEach((r) => [].concat(r.merch || []).forEach((m: any) => {
+    rows.forEach((r) => [...[].concat(r.brands || []), ...[].concat(r.merch || [])].forEach((m: any) => {
       const name = String(m).trim();
       if (!name || have.has(name.toLowerCase())) return;
       have.add(name.toLowerCase());
@@ -1174,7 +1185,7 @@ export function Budget() {
         ['Total amount', <>{money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0))}<small className="ftile-sub">{money(Math.round(rows.reduce((a: number, r: any) => a + monthlyCost(r), 0)))} per month</small></>],
       ]}
       tableHide={['important', 'urgent']}
-      tableOrder={['name', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'buyQty', 'buyQtyWork', 'buyUnit', 'baseQty', 'baseUnit', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
+      tableOrder={['name', 'brands', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'buyQty', 'buyQtyWork', 'buyUnit', 'baseQty', 'baseUnit', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
       // the minimum and ideal prices show as one range (both are still asked in the form)
       hideCols={['ideal', 'min']}
       extra={[
