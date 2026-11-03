@@ -355,6 +355,8 @@ function CountBars({ data, fmt = String, title }: { data: Record<string, number>
 }
 
 export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string; data: Record<string, number>; mode?: ChartMode; fmt?: (v: number) => string }) {
+  // the slice (or legend row) pointed at, tapped or focused: shown up front with its share
+  const [on, setOn] = useState<number | null>(null);
   if (mode === 'bar') return <Card title={title}>{Object.keys(data).length ? <CountBars data={data} fmt={fmt} title={title} /> : <Empty>No data yet.</Empty>}</Card>;
   let e = Object.entries(data).sort((a, b) => b[1] - a[1]);
   if (e.length > 8) {
@@ -368,16 +370,23 @@ export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string
     const frac = v / tot;
     const b = a + frac * 2 * Math.PI;
     const color = colorOf(k, i);
+    const hover = {
+      tabIndex: 0, role: 'img', 'aria-label': `${k}: ${fmt(v)}, ${Math.round(frac * 100)}%`,
+      onPointerEnter: () => setOn(i), onPointerLeave: () => setOn(null), onFocus: () => setOn(i), onBlur: () => setOn(null),
+      onPointerDown: () => setOn((x) => (x === i ? null : i)),
+      opacity: on === null || on === i ? 1 : 0.35, style: { transition: 'opacity .15s', outline: 'none', cursor: 'pointer' },
+    } as const;
     let node: ReactNode;
     if (frac >= 0.9999) {
-      node = <circle key={k} cx="100" cy="100" r="90" fill={color}><title>{`${k}: ${fmt(v)}`}</title></circle>;
+      node = <circle key={k} cx="100" cy="100" r="90" fill={color} {...hover} />;
     } else {
       const x1 = 100 + 90 * Math.cos(a), y1 = 100 + 90 * Math.sin(a);
       const x2 = 100 + 90 * Math.cos(b), y2 = 100 + 90 * Math.sin(b);
+      // the slice pointed at moves out a little, along its middle
+      const mid = (a + b) / 2, out = on === i ? 5 : 0;
       node = (
-        <path key={k} d={`M100 100L${x1.toFixed(2)} ${y1.toFixed(2)}A90 90 0 ${frac > 0.5 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}Z`} fill={color} stroke="var(--sf)" strokeWidth="2">
-          <title>{`${k}: ${fmt(v)}`}</title>
-        </path>
+        <path key={k} d={`M100 100L${x1.toFixed(2)} ${y1.toFixed(2)}A90 90 0 ${frac > 0.5 ? 1 : 0} 1 ${x2.toFixed(2)} ${y2.toFixed(2)}Z`} fill={color} stroke="var(--sf)" strokeWidth="2"
+          transform={out ? `translate(${(Math.cos(mid) * out).toFixed(2)} ${(Math.sin(mid) * out).toFixed(2)})` : undefined} {...hover} />
       );
     }
     a = b;
@@ -387,10 +396,23 @@ export function Pie({ title, data, mode = 'pie', fmt = String }: { title: string
     <Card title={title}>
       {tot ? (
         <div className="pw">
-          <svg viewBox="0 0 200 200" width="170" height="170">{slices}</svg>
+          <div className="pie-box">
+            <svg viewBox="-8 -8 216 216" width="170" height="170" onPointerLeave={() => setOn(null)}>{slices}<circle cx="100" cy="100" r="56" fill="var(--sf)" pointerEvents="none" /></svg>
+            {/* in the hole: the slice pointed at (its name, amount and share), else the total */}
+            <div className="pie-tip" role="status">
+              {on !== null && e[on] ? <>
+                <span>{e[on][0]}</span>
+                <b>{fmt(e[on][1])}</b>
+                <small className="mu">{((e[on][1] / tot) * 100).toFixed(e[on][1] / tot < 0.1 ? 1 : 0)}%</small>
+              </> : <>
+                <small className="mu">Total</small>
+                <b>{fmt(tot)}</b>
+              </>}
+            </div>
+          </div>
           <div className="lg">
             {e.map(([k, v], i) => (
-              <div key={k}>
+              <div key={k} className={on === i ? 'on' : on !== null ? 'dim' : undefined} onPointerEnter={() => setOn(i)} onPointerLeave={() => setOn(null)}>
                 <i style={{ background: colorOf(k, i) }} />
                 {/* pie charts go without icons: just the label */}
                 {k} <b>{fmt(v)}</b> <span className="mu">({Math.round((v / tot) * 100)}%)</span>

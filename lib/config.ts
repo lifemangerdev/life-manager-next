@@ -502,6 +502,7 @@ export const C: Record<string, Collection> = {
       { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
       f('isHab', 'Make it a habit also?', '🎯', 'checkbox', { last: true }),
       f('name', 'Name', '🎯'),
+      f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
       // only for an item tracked separately on each side (one used on both is simply Related to Both):
       // the same item bought for personal use and for a business (e.g. Phone recharge): name, photo, prices, goods / service,
       // material, colour and repeat stay the same in both; each keeps its own Related to, business, category, qty and stock
@@ -544,7 +545,7 @@ export const C: Record<string, Collection> = {
       f('wtU', 'Weight unit', '⚖️', 'select', { o: ['kg', 'g', 'lb'], opt: true, noCol: true, noShow: true, hideWhen: ['kind', ['Service']] }),
       // when it applies; "All seasons" shows under every season's filter
       f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Autumn', 'Winter', 'Spring', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
-      f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('qty', 'Qty', '🔢', 'number', { opt: true }),
+      f('qty', 'Qty', '🔢', 'number', { opt: true }),
       // base: the unit it's measured in when used (g, ml); purchase: the unit it's bought in (kg, litre, box), each with how many: 1 kg bought = 1000 g. Not asked for a service
       f('baseUnit', 'Base unit', '📏', 'combo', { opt: true, create: 'unit', o: UNITS, from: [['bud', 'baseUnit'], ['bud', 'buyUnit']], hideWhen: ['kind', ['Service']] }),
       f('baseQty', 'Base unit value', '🔢', 'number', { opt: true, ph: 'e.g. 1000', hideWhen: ['kind', ['Service']] }),
