@@ -458,7 +458,7 @@ export const C: Record<string, Collection> = {
       // who it was paid to: a vendor / shop or a contact, in one box (a contact's name links the expense to them, for their ledger)
       f('debt', 'Towards debt', '🤝', 'ref', { ref: 'debt', rl: (r) => r.name, linkIf: (r) => !r.direction || r.direction === 'Owed', none: '— (not a repayment)', opt: true, noCol: true }),
       // the brand of what was bought (Colgate), then who it was bought through (Blinkit, Zomato, the shop): both are Vendors
-      f('brand', 'Brand', '🏷️', 'combo', { opt: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['exp', 'brand'], ['bud', 'brands']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
+      f('brand', 'Brand', '🏷️', 'combo', { opt: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['exp', 'brand'], ['bud', 'brands']], logoFrom: ['ven', 'name', 'logo'], filter: true, create: 'brand' }),
       f('merch', 'Bought from (middleman)', '🏪', 'combo', { opt: true, ph: 'e.g. Blinkit, Zomato, the shop, or a contact', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['con', 'name', '👤 Contact'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
       // set from "To" when it names a contact (kept for their ledger; not asked separately)

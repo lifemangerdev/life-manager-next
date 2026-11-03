@@ -55,3 +55,20 @@ it('a vendor that is the brand also gets the expenses of that brand', async () =
   expect(row('Blinkit')).toMatch(/1 expense/);
   await act(async () => { root.unmount(); });
 });
+
+it('a brand not in the list yet can be created from the box', async () => {
+  const { Crud } = await import('@/components/Crud');
+  for (const [k, n] of [['exp', 'brand'], ['bud', 'brands']]) {
+    const el = document.createElement('div'); document.body.append(el);
+    let api: any;
+    const root = createRoot(el);
+    await act(async () => { root.render(h(Crud as any, { k, empty: '', editable: true, controller: (a: any) => (api = a) })); });
+    await act(async () => { api.add(); });
+    const box = el.querySelector(`[data-f="${n}"] input:not([type="hidden"])`) as HTMLInputElement;
+    const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+    await act(async () => { box.focus(); set.call(box, 'Patanjali'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+    expect(el.querySelector(`[data-f="${n}"]`)!.textContent, k).toMatch(/Patanjali/);
+    expect(el.querySelector(`[data-f="${n}"]`)!.textContent, k).toMatch(/＋|Add|Create/);
+    await act(async () => { root.unmount(); });
+  }
+});
