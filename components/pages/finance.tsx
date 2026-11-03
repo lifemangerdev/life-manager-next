@@ -1,5 +1,6 @@
 'use client';
 import { debtName } from '@/lib/debts';
+import { expHead } from '@/lib/accounts';
 import { TxCurve } from '../TxCurve';
 import { bothCats } from '@/lib/config';
 import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
@@ -420,6 +421,15 @@ export function Expenses() {
     if (b && b.toLowerCase() !== low && !list('ven').some((v: any) => String(v.name).trim().toLowerCase() === b.toLowerCase()))
       add('ven', { id: Date.now() + 2, name: b, logo: null, vcat: r.cat, web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
   };
+  const autoAcct = (form: HTMLFormElement) => {
+    const el = form.elements as any, box = el.acct as HTMLSelectElement | undefined;
+    if (!box || (box.value && box.value !== box.dataset.auto)) return;
+    const r = { debt: el.debt?.value || '', bud: el.bud?.value || undefined, cat: el.cat?.value || '' };
+    const head = expHead(r, budgetOf(r, list('bud')));
+    if (box.value !== head) { box.value = head; box.dataset.auto = head; }
+  };
+  // one saved without a head (e.g. from Quick capture) gets the one it works out to, so it shows in the table and filters
+  const keepAcct = (r: any) => { if (!r.acct) patch('exp', r.id, { acct: expHead(r, budgetOf(r, list('bud'))) }); };
   // 💼 Work: the table leaves out what's for personal spending (who it's shared with, splits, the time, the accounting head)
   const inWork = useScope() === 'work';
   const expList = (biz?: string) => (
@@ -453,8 +463,8 @@ export function Expenses() {
         )
       }
       onFormReset={() => setLinked(null)}
-      onAdded={payee}
-      onEdited={(_, r) => payee(r)}
+      onAdded={(r) => { payee(r); keepAcct(r); }}
+      onEdited={(_, r) => { payee(r); keepAcct(r); }}
       prepEdit={(r) => {
         let row = r.bud === undefined ? { ...r, bud: String(budgetOf(r, list('bud'))?.id ?? '') } : r;
         // tagged for a business before "Related to" had Work: opens as Work, so editing keeps its business
@@ -465,6 +475,8 @@ export function Expenses() {
         return row;
       }}
       onChange={(form, name) => {
+        // 📒 the accounting head follows what's filled in, until you pick one yourself
+        queueMicrotask(() => autoAcct(form));
         if (name !== 'desc') return;
         // the expense is linked to the budget whose name it matches, and takes that budget's category
         const el = form.elements as any;
