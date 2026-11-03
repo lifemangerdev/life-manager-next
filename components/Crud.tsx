@@ -4,7 +4,7 @@ import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, workDefaults } 
 import { splitLinks } from '@/lib/links';
 import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocache';
 import { useScope } from '@/lib/scope';
-import { DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays, daysAgo } from '@/lib/util';
+import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays, daysAgo } from '@/lib/util';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { isMapsLink, parseMapsLink } from '@/lib/geo';
 import { nameKey, uniqByName } from '@/lib/categories';
@@ -2386,6 +2386,7 @@ export function Crud({
     setErr('');
     // e.g. categories: no two rows may have the same name
     { const missing = c.f.find((f) => f.needWhen?.(fd) && !String(fd.get(f.n) ?? '').trim()); if (missing) return setErr(`${missing.l} is needed.`); }
+    { const zero = c.f.find((f) => f.positive && !(Number(fromCommas(String(fd.get(f.n) ?? ''))) > 0)); if (zero) return setErr(`${zero.l} must be more than 0.`); }
     const uf = c.unique ? c.f.find((f) => f.n === c.unique) : undefined;
     if (uf) {
       const v = String(fd.get(uf.n) ?? '').trim();

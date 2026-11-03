@@ -53,6 +53,7 @@ export type Field = {
   showWhen?: [string, string[]] | [string, string[]][]; // the other way round: only shown while another field has one of these values (several: while any of them does)
   linkIf?: (r: any) => boolean; // 'links': only these rows are offered
   links?: [string, string | ((r: any) => string), string, string?][]; // 'links': [collection, name field (or how to name a row), label, photo field] it picks from (stored as "collection:id")
+  positive?: boolean; // a number that must be more than 0 to save (an expense's amount)
   quiet?: boolean; // left blank it shows blank, not "Unassigned" (an extra detail most rows won't have)
   amounts?: (r: any) => string; // 'links': ask how much of each linked row, in this unit of it (stored on the link as "coll:id@amount")
   linkNew?: string; // 'links': a name not in the lists can be added to this one of them (e.g. 'sk' adds a new skill) and linked
@@ -447,7 +448,7 @@ export const C: Record<string, Collection> = {
       f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name']], sl: (r) => r.cat, ph: 'Search budgets or type a name' }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
-      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'] }),
+      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'], positive: true }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
       f('acct', 'Accounting head', '📒', 'select', { o: EXP_HEADS, none: ACCT_PH, opt: true, filter: true }),
       f('with', 'Split with', '🧑‍🤝‍🧑', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts or type a name', showWhen: ['share', ['Group']] }),
