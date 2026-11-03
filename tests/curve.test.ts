@@ -95,7 +95,7 @@ it('expense analytics has a sub-category chart, and the curve a Week option', as
   await act(async () => { root.render(h(ExpenseAnalytics, { biz: '*' })); });
   const sub = [...el.querySelectorAll('.card')].find((c) => /By sub-category/.test(c.textContent || ''))!.textContent!;
   expect(sub).toContain('Food › Snacks');
-  expect(sub).toContain('Food (no sub-category)');
+  expect(sub).toContain('Food (general)');
   expect([...el.querySelectorAll('.txcv .vtog button')].map((b) => b.textContent)).toContain('Week');
   await act(async () => { root.unmount(); });
 });

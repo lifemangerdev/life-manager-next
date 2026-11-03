@@ -307,19 +307,20 @@ const groupSum = (rows: any[], key: (r: any) => string) => {
 };
 
 /** A spending breakdown as bars or a pie, whichever the Analytics toggle is set to. */
-function Breakdown({ title, rows, total, mode }: { title: string; rows: [string, number, number][]; total: number; mode: ChartMode }) {
+function Breakdown({ title, rows, total, mode, wrap }: { title: string; rows: [string, number, number][]; total: number; mode: ChartMode; wrap?: boolean }) {
   if (mode === 'pie') return <Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([k, v]) => [k, v]))} />;
-  return <Card title={title}><HBars rows={rows} total={total} title={title} /></Card>;
+  return <Card title={title}><HBars rows={rows} total={total} title={title} wrap={wrap} /></Card>;
 }
 
 /** Horizontal bars, one hue: label · bar · amount and share. Hover (or focus) a row for the exact figures. */
-function HBars({ rows, total, max = 8, title }: { rows: [string, number, number][]; total: number; max?: number; title?: string }) {
+function HBars({ rows, total, max = 8, title, wrap }: { rows: [string, number, number][]; total: number; max?: number; title?: string; wrap?: boolean }) {
   if (!rows.length) return <Empty>No expenses in this period.</Empty>;
   // long tails fold into "Other" so the list stays readable
   const shown = rows.length > max ? [...rows.slice(0, max - 1), ['Other', rows.slice(max - 1).reduce((a, r) => a + r[1], 0), rows.slice(max - 1).reduce((a, r) => a + r[2], 0)] as [string, number, number]] : rows;
   const top = Math.max(...shown.map((r) => r[1]), 1);
   return (
-    <div className="hb">
+    // `wrap`: long names (a category › its sub-category) go onto a second line instead of being cut short
+    <div className={'hb' + (wrap ? ' hb-wrap' : '')}>
       {shown.map(([k, v, n]) => {
         const pct = total ? Math.round((v / total) * 100) : 0;
         const tip = `${k}: ${money(v)} · ${n} expense${n === 1 ? '' : 's'} · ${pct}% of total`;
@@ -392,7 +393,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         {/* All: how much is personal and how much each business's */}
         {biz === '*' && scope === 'all' ? <Breakdown mode={chart} title="👥 Personal vs work" rows={groupSum(rows, (r) => (bizIds(r).length ? `🏢 ${list('biz').find((b: any) => String(b.id) === bizIds(r)[0])?.name || 'Work'}` : '👤 Personal'))} total={total} /> : null}
         <Breakdown mode={chart} title="🏷️ By category" rows={groupSum(rows, (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)))} total={total} />
-        <Breakdown mode={chart} title="🔖 By sub-category" rows={groupSum(rows, (r) => (String(r.cat || '').includes(SUB_SEP) ? catLabel(list(FIN_CATS_KEY), r.cat) : r.cat ? `${catLabel(list(FIN_CATS_KEY), r.cat)} (no sub-category)` : ''))} total={total} />
+        <Breakdown mode={chart} title="🔖 By sub-category" rows={groupSum(rows, (r) => (String(r.cat || '').includes(SUB_SEP) ? catLabel(list(FIN_CATS_KEY), r.cat) : r.cat ? `${catLabel(list(FIN_CATS_KEY), r.cat)} (general)` : ''))} total={total} wrap />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
         <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r.bank))} total={total} />
         <Breakdown mode={chart} title="🏪 Top middlemen" rows={groupSum(rows, (r) => (r.direct ? '🏷️ Direct from the brand' : String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() : '❔ Not set'))} total={total} />
