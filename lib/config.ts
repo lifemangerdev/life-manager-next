@@ -119,7 +119,7 @@ export const BIZ_CATS_KEY = 'bcat';
 const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bottle', 'bag', 'carton', 'can', 'roll', 'pair', 'set', 'metre', 'feet'];
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
-  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['brand', 'merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
+  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['brand', 'merch', 'qty', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
   video: ['prio', 'tags'], ven: ['web', 'phone', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['att', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -448,7 +448,7 @@ export const C: Record<string, Collection> = {
       f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name']], sl: (r) => r.cat, ph: 'Search budgets or type a name' }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
-      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per qty / service', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'], positive: true }),
+      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
       // needed, so its balance keeps up: not for cash, or when someone else paid
       f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', filter: true, hideWhen: ['pay', ['Cash']], needWhen: (fd) => fd.get('pay') !== 'Cash' && fd.get('payer') !== 'Someone else paid' }),
@@ -467,6 +467,7 @@ export const C: Record<string, Collection> = {
       f('direct', 'Paid the brand directly', '🏷️', 'checkbox', { mini: true }),
       f('merch', 'Paid to', '🏪', 'combo', { opt: true, hideWhen: ['direct', ['on']], ph: 'A shop, app or person, e.g. Blinkit, the local shop, Ravi', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['con', 'name', '👤 Contact'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
+      f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this expense' }),
       // set from "To" when it names a contact (kept for their ledger; not asked separately)
       f('con', 'Paid to / for', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No one', hide: true, noCol: true, noShow: true }),
       f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: 'No place' }),
