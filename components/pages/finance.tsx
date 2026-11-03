@@ -1022,6 +1022,26 @@ export function Budget() {
   const { list, patch, add, setKey } = useStore();
   const scope = useScope();
   const buds = list('bud'), exps = list('exp');
+  const fillBudgetHindi = async (r: any, before?: any) => {
+    const name = String(r?.name || '').trim();
+    if (!name) return;
+    const changed = !!before && before.name !== r.name;
+    if (String(r.hi || '').trim() && !changed) return;
+    const { translate } = await import('@/lib/translate');
+    const hi = await translate(name, 'hi');
+    if (hi) patch('bud', r.id, { hi });
+  };
+  useEffect(() => {
+    let stop = false;
+    (async () => {
+      const todo = list('bud').filter((b: any) => !String(b.hi || '').trim() && String(b.name || '').trim()).slice(0, 20);
+      for (const b of todo) {
+        if (stop) return;
+        await fillBudgetHindi(b);
+      }
+    })().catch(() => {});
+    return () => { stop = true; };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // keep the vendor list in step with merchants used on budgets, like expenses: a new name is added to Vendors
   const addVendors = (rows: any[]) => {
     const have = new Set(list('ven').map((v: any) => String(v.name || '').trim().toLowerCase()));
@@ -1227,7 +1247,7 @@ export function Budget() {
     <Crud
       key={`${mode}-${biz || 'personal'}-${archived}`}
       k="bud"
-      titleSuffix={(r) => lookOf(r) || null}
+      titleSuffix={(r) => <>{lookOf(r)}{String(r.hi || '').trim() ? <span className="mu" style={{ fontWeight: 400 }}> ({String(r.hi).trim()})</span> : null}</>}
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
       noAdd={archived}
@@ -1314,8 +1334,8 @@ export function Budget() {
         {archived ? null : <BulkBudget rows={rows} onDone={(pairs) => { pairs.forEach(([b, r]) => { bothTotal(r); syncStock(r); habSync(r); twinSync(b, r); }); clear(); }} />}
         </>
       )}
-      onAdded={(r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); }}
-      onEdited={(b, r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); }}
+      onAdded={(r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
+      onEdited={(b, r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
       onDeleted={(r) => { habGoneFor(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
       prepEdit={prepBud}
     />

@@ -277,6 +277,13 @@ describe('expense sub-category analytics', () => {
     expect(expenseCatValue(cats, 'Vegetables')).toBe('Diet › Vegetables');
     expect(expenseCatValue(cats, 'Diet > Vegetables')).toBe('Diet › Vegetables');
   });
+  describe('budget Hindi name', () => {
+    it('stores a hidden Hindi field for automatic translations', async () => {
+      const { C } = await import('@/lib/config');
+      const hi = C.bud.f.find((f: any) => f.n === 'hi');
+      expect(hi).toMatchObject({ hide: true, noCol: true, noShow: true });
+    });
+  });
 });
 describe('Finance Overview periods', () => {
   it('offers the six views', async () => {

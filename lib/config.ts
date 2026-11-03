@@ -506,6 +506,7 @@ export const C: Record<string, Collection> = {
       { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
       f('isHab', 'Make it a habit also?', '🎯', 'checkbox', { last: true }),
       f('name', 'Name', '🎯'),
+      f('hi', 'Hindi name', '🇮🇳', 'text', { hide: true, noCol: true, noShow: true }),
       f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
       // only for an item tracked separately on each side (one used on both is simply Related to Both):
       // the same item bought for personal use and for a business (e.g. Phone recharge): name, photo, prices, goods / service,
