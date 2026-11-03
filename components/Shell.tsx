@@ -16,6 +16,7 @@ import { usePastePhotos } from './ui';
 import { Reminders } from './Reminders';
 import { WorkShareSync } from './WorkShare';
 import { VendorSidesSync } from './VendorSidesSync';
+import { MeContactSync } from './MeContactSync';
 import { WORK_HIDDEN_TABS } from '@/lib/workshare';
 import { flippedTheme, themeNow } from '@/lib/dnd';
 import { AskClaude } from './AskClaude';
@@ -422,6 +423,7 @@ function AppShell() {
         <QuickCapture go={go} />
         <WorkShareSync />
         <VendorSidesSync />
+        <MeContactSync />
       </>}
       <PhotoZoom />
       <header className="mbar">

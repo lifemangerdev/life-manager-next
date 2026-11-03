@@ -38,6 +38,8 @@ const OWN_KEY: Record<string, string> = { biz: 'biz', wk: 'wk', frl: 'frl' };
 export function workSnapshot(S: any, pick: WorkPick = {}) {
   const only = pick.only ? new Set(pick.only) : null;
   const picked = (k: string, r: any) => {
+    // you yourself (the 👤 Me contact) never go: your phone, email and birthday stay yours
+    if (k === 'con' && r.self) return false;
     if (!only) return true;
     if (OWN_KEY[k]) return only.has(`${k}:${r.id}`);
     const keys = workKeysOf(r);

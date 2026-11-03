@@ -9,8 +9,39 @@ const buds = [
   { id: 2, name: 'Groceries', rec: 'Weekly', ctype: 'Variable cost', cat: 'Food', lim: 3000, nw: 'Need' },
   { id: 3, name: 'Movies', rec: 'Monthly', ctype: 'Variable cost', cat: 'Fun', lim: 1000, nw: 'Want' },
 ];
-const store: any = { S: { prof: {}, me: {} }, list: (k: string) => (k === 'bud' ? buds : []), add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+const add = vi.fn();
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => (k === 'bud' ? buds : []), add, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+
+it('duplicates a budget item as an independent copy', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { Budget } = await import('@/components/pages/finance');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Budget)); });
+  const click = async (re: RegExp) => {
+    await act(async () => { ([...el.querySelectorAll('button')].find((b) => re.test(b.textContent || '') || re.test(b.getAttribute('title') || '')) as HTMLElement).click(); });
+  };
+  await click(/^⧉$/);
+  await click(/^⧉ Duplicate$/);
+  await act(async () => { await new Promise((resolve) => setTimeout(resolve, 20)); });
+  const copy = add.mock.calls.find(([k]) => k === 'bud')?.[1];
+  expect(copy.name).toMatch(/ \(copy\)$/);
+  expect(copy).toMatchObject({ twin: '', hab: '', isHab: false, log: {} });
+  expect(copy.id).not.toBe(1);
+});
+
+it('shows work budgets in the work scope while keeping personal budgets separate', async () => {
+  const { budgetInTab } = await import('@/components/pages/finance');
+  const work = { id: 4, name: 'Jute bag', share: 'Work', biz: ['b1'], important: true, urgent: true, stock: false };
+  const personal = { id: 5, name: 'Tea', share: 'Personal' };
+  const both = { id: 6, name: 'Phone', share: 'Both' };
+
+  expect(budgetInTab(work, undefined, 'work')).toBe(true);
+  expect(budgetInTab(personal, undefined, 'work')).toBe(false);
+  expect(budgetInTab(both, undefined, 'work')).toBe(true);
+  expect(budgetInTab(personal, undefined, 'life')).toBe(true);
+  expect(budgetInTab(work, undefined, 'life')).toBe(false);
+});
 
 it('budget analytics filters by frequency, fixed or variable, category and more', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });

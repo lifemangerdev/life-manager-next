@@ -192,7 +192,7 @@ export function FinOverview() {
         <Stat l={`📈 Earnings (${perLabel})`} v={money(earnings)} c="var(--ac)" />
         <Stat l={`💸 Expenses (${perLabel})`} v={money(exp)} c="var(--rd)" />
         <Stat l={(inc - exp < 0 ? '⚠️' : '🐖') + ' Savings'} v={money(inc - exp)} c={inc - exp < 0 ? 'var(--rd)' : undefined} />
-        <Stat l="🏛️ Net worth" v={money(assets + bank + Math.max(0, cash) + lent - owed)} />
+        {scope !== 'work' ? <Stat l="🏛️ Net worth" v={money(assets + bank + Math.max(0, cash) + lent - owed)} /> : null}
       </Stats>
       <Stats>
         <Stat l="🏦 Bank balance" v={money(bank)} />
@@ -1020,6 +1020,13 @@ export function CustomerBar({ value, variable, onSave }: { value: number; variab
   );
 }
 
+export const budgetInTab = (r: any, biz: string | undefined, scope: string) => {
+  if (biz === '*') return true;
+  if (biz) return inBiz(r, biz);
+  if (scope === 'work') return r.share === 'Work' || r.share === 'Both' || !!bizIds(r).length;
+  return (!bizIds(r).length && r.share !== 'Work') || r.share === 'Both';
+};
+
 export function Budget() {
   const { list, patch, add, setKey } = useStore();
   const scope = useScope();
@@ -1237,7 +1244,7 @@ export function Budget() {
   );
   // asap: Buy ASAP (important, urgent, out of stock); today: Buy today (falls on today)
   // biz: one business's budgets (its own tab), or '*' for everything (All); without it, personal ones only (the main, Buy ASAP and Buy today tabs)
-  const inBudTab = (r: any, biz?: string) => biz === '*' || (biz ? inBiz(r, biz) : !bizIds(r).length) || (!biz && r.share === 'Both');
+  const inBudTab = (r: any, biz?: string) => budgetInTab(r, biz, scope);
   const budList = (mode: '' | 'asap' | 'today' = '', biz?: string, archived = false): ReactNode => {
     const asap = mode === 'asap';
     return (
@@ -1255,6 +1262,8 @@ export function Budget() {
       noAdd={archived}
       filter={(r) => !!r.arch === archived && inBudTab(r, biz) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
       editable
+      duplicable
+      dupReset={{ twin: '', hab: '', isHab: false, log: {} }}
       photoInTitle
       confirmDelete="budget"
       defaults={{ rec: mode === 'today' ? 'Daily' : 'Monthly', qty: '1', ...(asap ? { important: 'on', urgent: 'on' } : {}), ...(biz && biz !== '*' ? { biz, share: 'Work' } : {}) }}

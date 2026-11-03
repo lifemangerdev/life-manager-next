@@ -18,6 +18,14 @@ describe('analytics in Work mode', () => {
   });
 });
 
+describe('Finance Overview in Work mode', () => {
+  it('does not show the net worth card', async () => {
+    const { FinOverview } = await import('@/components/pages/finance');
+    const html = renderToString(h(FinOverview));
+    expect(html).not.toContain('Net worth');
+  });
+});
+
 describe('Earning Goal in Work mode', () => {
   it('offers the sales forecast', async () => {
     const { EarningGoal } = await import('@/components/pages/finance');
