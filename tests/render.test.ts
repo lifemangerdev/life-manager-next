@@ -642,7 +642,7 @@ describe('a list shown only its own way', () => {
   it('ignores the view saved in this browser', async () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync('components/Crud.tsx', 'utf8');
-    expect(src).toContain("const view = ownView?.only ? 'own' : savedView;");
+    expect(src).toContain("const view = onlyOwn >= 0 ? ownKey(onlyOwn) : savedView;");
   });
 });
 describe('a budget\'s category from its name', () => {

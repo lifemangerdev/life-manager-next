@@ -12,7 +12,9 @@ const rows: Record<string, any[]> = {
     { id: 3, name: 'Croma', vcat: 'Tech', share: 'Personal' },
     { id: 4, name: 'Local shop', share: 'Personal' },
   ],
-  bud: [{ id: 1, name: 'Rice', merch: ['BigBasket', 'zepto'] }, { id: 2, name: 'Headphones', merch: ['Croma'] }, { id: 3, name: 'Old', merch: ['Local shop'], arch: true }],
+  bud: [{ id: 1, name: 'Rice', merch: ['BigBasket', 'zepto'] }, { id: 2, name: 'Headphones', merch: ['Croma'] }, { id: 3, name: 'Old', merch: ['Local shop'], arch: true }, { id: 4, name: 'Jute bag', cat: 'Home' }],
+  // bought there, counted towards the Jute bag budget, though the budget doesn't name it as a merchant
+  exp: [{ id: 1, merch: 'Local shop', bud: 4, amt: 200, date: '2026-11-01' }],
 };
 const patch = vi.fn();
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch, setKey() {}, replaceAll() {}, vault: 'off' };
@@ -24,15 +26,15 @@ it('vendors by category, pinned ones first, pinned right there', async () => {
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
   await act(async () => { root.render(h(Vendors)); });
-  await act(async () => { ([...el.querySelectorAll('.vtog button')].find((b) => /Grouped/.test(b.textContent || '')) as HTMLElement).click(); });
+  await act(async () => { ([...el.querySelectorAll('.vtog button')].find((b) => /By category/.test(b.textContent || '')) as HTMLElement).click(); });
   const groups = [...el.querySelectorAll('.role-c')].map((g) => [g.querySelector('h4')!.textContent, [...g.querySelectorAll('.role-n')].map((n) => n.lastElementChild!.textContent)]);
   expect(groups).toEqual([['🍔 Food 2 · 📌 1', ['Zepto', 'BigBasket']], ['💻 Tech 1', ['Croma']], ['No category 1', ['Local shop']]]);
   patch.mockClear();
   await act(async () => { (el.querySelector('[aria-label="Pin Croma"]') as HTMLElement).click(); });
   expect(patch.mock.calls.filter((c) => 'pin' in c[2]).map((c) => [c[0], c[1], c[2].pin])).toEqual([['ven', 3, true]]);
   // by budget item: a vendor under every item they sell, pinned first
-  await act(async () => { ([...el.querySelectorAll('[role="tab"]')].find((b) => /By item/.test(b.textContent || '')) as HTMLElement).click(); });
+  await act(async () => { ([...el.querySelectorAll('.vtog button')].find((b) => /By item/.test(b.textContent || '')) as HTMLElement).click(); });
   const items = [...el.querySelectorAll('.role-c')].map((g) => [g.querySelector('h4')!.textContent, [...g.querySelectorAll('.role-n')].map((n) => n.lastElementChild!.textContent)]);
-  expect(items).toEqual([['🎯 Headphones 1', ['Croma']], ['🎯 Rice 2 · 📌 1', ['Zepto', 'BigBasket']], ['Not in any budget item 1', ['Local shop']]]);
+  expect(items).toEqual([['🎯 Headphones 1', ['Croma']], ['🎯 Jute bag 1', ['Local shop']], ['🎯 Rice 2 · 📌 1', ['Zepto', 'BigBasket']]]);
   await act(async () => { root.unmount(); });
 });

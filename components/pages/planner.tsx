@@ -1958,6 +1958,29 @@ function withSection(html: string, heading: RegExp, title: string, body: string)
   return box.innerHTML;
 }
 const WORD_H = /word of the day/i, QUOTE_H = /quote of the day/i;
+// what's left of an untouched section: the template's own placeholders
+const PLACEHOLDER = /\b(word|meaning|e\.g\.)|[“”"~:\-–—.]/gi;
+/**
+ * For showing an entry: a Word of the day or Quote of the day section left as the template had it says ❌ Missed (or, for
+ * today or later, ⏳ Not picked yet) instead of its empty placeholders.
+ */
+export function markMissed(html: string, date: string) {
+  const box = inertBox();
+  box.innerHTML = html;
+  const note = date < today() ? '❌ Missed' : '⏳ Not picked yet';
+  [...box.querySelectorAll('h2, h3')].forEach((h) => {
+    if (!WORD_H.test(h.textContent || '') && !QUOTE_H.test(h.textContent || '')) return;
+    const part: Element[] = [];
+    for (let n = h.nextElementSibling; n && !/^H[1-3]$/.test(n.tagName); n = n.nextElementSibling) part.push(n);
+    if (part.some((n) => (n.textContent || '').replace(PLACEHOLDER, '').trim())) return;
+    part.forEach((n) => n.remove());
+    const p = box.ownerDocument.createElement('p');
+    p.className = 'jr-missed';
+    p.textContent = note;
+    h.after(p);
+  });
+  return box.innerHTML;
+}
 /** A quote's words, for telling them apart: without quotation marks, the author or spacing. */
 export const quoteKey = (text: any) => String(text ?? '').split(/\s+~\s*/)[0].replace(/[“”"']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 /** The quote written in an entry, as its key; '' when the template's blank is untouched. */
@@ -2235,7 +2258,7 @@ function JournalEntries() {
                   <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{fmtDate(r.date)}<div className="mu" style={{ fontWeight: 400, fontSize: 12 }}>{new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short' })}</div></td>
                   <td>{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : '—'}</td>
                   <td className="mu" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere', minWidth: 280, maxWidth: 420 }}>{snippet(r, 140) || '—'}</td>
-                  <td>{r.html ? typedWord(r.html)?.word || '—' : '—'}</td>
+                  <td>{(r.html && typedWord(r.html)?.word) || (r.date < today() ? <span className="jr-missed">❌ Missed</span> : '—')}</td>
                   <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}</td>
                   <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{r.edited ? fmtStamp(r.edited) : '—'}</td>
                   <td className="ract" style={{ whiteSpace: 'nowrap' }} onClick={(e) => e.stopPropagation()}>
@@ -2282,7 +2305,7 @@ function JournalEntries() {
                 </span>
               </div>
               {r.photo ? <AttImg att={r.photo} alt={`Photo for ${fmtDate(r.date)}`} className="jph" /> : null}
-              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(r.html ? cleanHtml(r.html) : plainToHtml(r.text)) }} />
+              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(r.html ? markMissed(cleanHtml(r.html), r.date) : plainToHtml(r.text)) }} />
               <WhatIAte date={r.date} />
               <DayMoney date={r.date} />
               <DayLearning date={r.date} />
@@ -2305,7 +2328,7 @@ function JournalEntries() {
         >
           <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
           {view.photo ? <AttImg att={view.photo} alt={`Photo for ${fmtDate(view.date)}`} className="jph" /> : null}
-          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(view.html ? cleanHtml(view.html) : plainToHtml(view.text)) }} />
+          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(view.html ? markMissed(cleanHtml(view.html), view.date) : plainToHtml(view.text)) }} />
           <WhatIAte date={view.date} />
           <DayMoney date={view.date} />
           <DayLearning date={view.date} />

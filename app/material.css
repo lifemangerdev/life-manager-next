@@ -205,3 +205,5 @@ img[data-zoom]{cursor:zoom-in}.chk-pic img[data-zoom]{cursor:pointer}
 .link-amt{width:76px!important;min-width:0;padding:2px 6px!important;height:26px;margin-left:6px;font-size:13px}
 
 .roles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;align-items:start}.role-c{margin:0}.role-c h4{margin:0 0 8px}.role-p{display:flex;align-items:center;gap:6px;padding:4px 0}.role-star{font-size:18px;line-height:1;width:30px;height:30px;padding:0;flex:none}.role-p .role-star{color:var(--am)}.role-n{flex:1;min-width:0;display:flex;align-items:center;gap:8px;padding:0;border:0;background:none;color:var(--tx);font:inherit;text-align:left;cursor:pointer}.role-n span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.role-p.starred .role-n{font-weight:600}
+
+.jr-missed{color:var(--mu);font-style:italic}

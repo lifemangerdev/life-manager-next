@@ -1855,6 +1855,9 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF }: { f
   );
 }
 
+/** A list's own view (a tree, a matrix, cards by group…), shown as one more choice next to Table, Gallery and List. */
+export type OwnView = { label: string; ic: string; first?: boolean; only?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void; add: (defaults?: Record<string, string>) => void; picked: (r: any) => boolean; toggle: (r: any) => void }) => ReactNode };
+
 export function Crud({
   k,
   empty = 'Nothing here yet.',
@@ -1973,7 +1976,7 @@ export function Crud({
   /** shown right after a row's name (List, Table, Gallery), e.g. a word's Sanskrit and Hindi */
   titleSuffix?: (row: any) => ReactNode;
   doneTick?: { get: (row: any) => boolean; set: (row: any, done: boolean) => void; missed?: (row: any) => boolean; setMissed?: (row: any, missed: boolean) => void };
-  ownView?: { label: string; ic: string; first?: boolean; only?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void; add: (defaults?: Record<string, string>) => void; picked: (r: any) => boolean; toggle: (r: any) => void }) => ReactNode };
+  ownView?: OwnView | OwnView[];
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
 }) {
   const { S, add, del, patch, list, readOnly } = useStore();
@@ -2101,12 +2104,18 @@ export function Crud({
   // table or gallery, remembered per list in this browser; lists with their own cards start as a gallery
   const viewKey = `lifemgr-view-${k}`;
   // `only`: this list is always shown its own way, whatever view was last picked
-  const [savedView, setViewState] = useState<'table' | 'gallery' | 'list' | 'own'>(ownView?.first ? 'own' : LIST_FIRST.includes(k) ? 'list' : card || GALLERY_FIRST.includes(k) ? 'gallery' : 'table');
+  // own views are 'own', 'own1', 'own2'… in the order given
+  const owns: OwnView[] = ([] as OwnView[]).concat(ownView || []);
+  const ownKey = (i: number) => (i ? `own${i}` : 'own');
+  const firstOwn = owns.findIndex((o) => o.first || o.only);
+  const [savedView, setViewState] = useState<string>(firstOwn >= 0 ? ownKey(firstOwn) : LIST_FIRST.includes(k) ? 'list' : card || GALLERY_FIRST.includes(k) ? 'gallery' : 'table');
   useEffect(() => {
-    try { const v = localStorage.getItem(viewKey); if (v === 'table' || v === 'gallery' || v === 'list' || (v === 'own' && ownView)) setViewState(v); } catch {}
+    try { const v = localStorage.getItem(viewKey); if (v === 'table' || v === 'gallery' || v === 'list' || owns.some((_, i) => ownKey(i) === v)) setViewState(v); } catch {}
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  const view = ownView?.only ? 'own' : savedView;
-  const setView = (v: 'table' | 'gallery' | 'list' | 'own') => {
+  const onlyOwn = owns.findIndex((o) => o.only);
+  const view = onlyOwn >= 0 ? ownKey(onlyOwn) : savedView;
+  const shownOwn = owns.find((_, i) => ownKey(i) === view);
+  const setView = (v: string) => {
     setViewState(v);
     try { localStorage.setItem(viewKey, v); } catch {}
   };
@@ -2511,11 +2520,11 @@ export function Crud({
               {sorts.map(([v, l]) => <option key={v} value={v}>↕ {t(l)}</option>)}
             </select>
           ) : null}
-          {ownView?.only ? null : <div className="vtog" role="group" aria-label="View">
+          {onlyOwn >= 0 ? null : <div className="vtog" role="group" aria-label="View">
             <button type="button" className={view === 'table' ? 'on' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}>☰ {t('Table')}</button>
             <button type="button" className={view === 'gallery' ? 'on' : ''} aria-pressed={view === 'gallery'} onClick={() => setView('gallery')}>▦ {t('Gallery')}</button>
             <button type="button" className={view === 'list' ? 'on' : ''} aria-pressed={view === 'list'} onClick={() => setView('list')}>¶ {t('List')}</button>
-            {ownView ? <button type="button" className={view === 'own' ? 'on' : ''} aria-pressed={view === 'own'} onClick={() => setView('own')}>{ownView.ic} {ownView.label}</button> : null}
+            {owns.map((o, i) => <button key={ownKey(i)} type="button" className={view === ownKey(i) ? 'on' : ''} aria-pressed={view === ownKey(i)} onClick={() => setView(ownKey(i))}>{o.ic} {o.label}</button>)}
           </div>}
           </div>
         ) : null}
@@ -2528,8 +2537,8 @@ export function Crud({
           {totalTiles ? totalTiles(rows).map(([l, v]) => <div key={l} className="ftile"><small>{l}</small><b>{v}</b></div>) : c.f.filter((f) => fieldTotals[f.n]).map((f) => <div key={f.n} className="ftile"><small>{f === titleF ? 'Showing' : totalLabel(f.l)}</small><b>{fieldTotals[f.n](rows)}</b></div>)}
         </div>
       ) : null}
-      {view === 'own' && ownView && rows.length ? (
-        ownView.render(rows, { edit: startEdit, remove: (r) => setPendingDel(r), add: (d) => { setErr(''); setAddDefs(d || null); setAdding(true); }, picked: (r) => pick.has(r.id), toggle: (r) => pick.toggle(r.id) })
+      {shownOwn && rows.length ? (
+        shownOwn.render(rows, { edit: startEdit, remove: (r) => setPendingDel(r), add: (d) => { setErr(''); setAddDefs(d || null); setAdding(true); }, picked: (r) => pick.has(r.id), toggle: (r) => pick.toggle(r.id) })
       ) : view === 'list' && rows.length ? (
         // one line per row: the name (struck through when done), then the other filled-in fields in small type
         <div className="card lines">
@@ -2651,7 +2660,7 @@ export function Crud({
         )}
       </div>
       )}
-      {view !== 'own' && paged.length < rows.length ? (
+      {!shownOwn && paged.length < rows.length ? (
         <p className="mu" style={{ textAlign: 'center' }}>Showing {paged.length.toLocaleString('en-IN')} of {rows.length.toLocaleString('en-IN')}. <button type="button" className="fclear" onClick={() => setDrawn((n) => n + PAGE_ROWS)}>Show more</button></p>
       ) : null}
       {edit ? (

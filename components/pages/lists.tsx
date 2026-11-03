@@ -1500,29 +1500,29 @@ export function Passwords() {
 
 
 /** Vendors double as the merchant list for expenses and budgets; spend is matched by name. */
-/** Vendors as cards: by main category, or by the budget items they're a merchant for (one can be under several). */
-function VendorGroups({ rows, onOpen }: { rows: any[]; onOpen: (r: any) => void }) {
+/**
+ * Vendors as cards: by main category, or by budget item, a vendor being under an item when it's one of the item's
+ * merchants or one of your expenses from it counts towards the item (so one can be under several).
+ */
+function VendorGroups({ rows, onOpen, by }: { rows: any[]; onOpen: (r: any) => void; by: 'cat' | 'item' }) {
   const { list } = useStore();
-  const [by, setByState] = useState<'cat' | 'item'>('cat');
-  useEffect(() => { try { if (localStorage.getItem('lifemgr-ven-group') === 'item') setByState('item'); } catch {} }, []);
-  const setBy = (v: 'cat' | 'item') => { setByState(v); try { localStorage.setItem('lifemgr-ven-group', v); } catch {} };
   const key = (x: any) => String(x || '').trim().toLowerCase();
-  const items = list('bud').filter((b: any) => !b.arch);
-  const itemsOf = (v: any) => items.filter((b: any) => [].concat(b.merch || []).some((m: any) => key(m) === key(v.name))).map((b: any) => String(b.name || b.cat || 'Untitled'));
+  const buds = list('bud');
+  const items = buds.filter((b: any) => !b.arch);
+  const name = (b: any) => String(b.name || b.cat || 'Untitled');
+  const itemsOf = (v: any) => {
+    const fromMerch = items.filter((b: any) => [].concat(b.merch || []).some((m: any) => key(m) === key(v.name)));
+    const fromSpend = list('exp').filter((e: any) => key(e.merch) === key(v.name)).map((e: any) => budgetOf(e, buds)).filter((b: any) => b && !b.arch);
+    return [...new Set([...fromMerch, ...fromSpend].map(name))];
+  };
   const vic = C.ven.f.find((f) => f.n === 'vcat')?.vic;
   return (
-    <>
-      <div className="sub" role="tablist" aria-label="Group vendors by" style={{ marginBottom: 12 }}>
-        <button type="button" role="tab" aria-selected={by === 'cat'} className={by === 'cat' ? 'on' : ''} onClick={() => setBy('cat')}>🏷️ By category</button>
-        <button type="button" role="tab" aria-selected={by === 'item'} className={by === 'item' ? 'on' : ''} onClick={() => setBy('item')}>🎯 By item</button>
-      </div>
-      <GroupedCards k="ven" rows={rows}
-        groupOf={by === 'cat' ? (v) => topCat(v.vcat) : itemsOf}
-        none={by === 'cat' ? 'No category' : 'Not in any budget item'}
-        groupLabel={by === 'cat' ? (g) => { const ic = vic?.(list, g); return <>{ic ? `${ic} ` : '🏷️ '}{g}</>; } : (g) => <>🎯 {g}</>}
-        mark={{ field: 'pin', on: '📌', off: '📍', word: 'Pin' }} onOpen={onOpen}
-        img={(v) => (v.logo ? <AttImg att={v.logo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏪</span>)} />
-    </>
+    <GroupedCards k="ven" rows={rows}
+      groupOf={by === 'cat' ? (v) => topCat(v.vcat) : itemsOf}
+      none={by === 'cat' ? 'No category' : 'Not in any budget item'}
+      groupLabel={by === 'cat' ? (g) => { const ic = vic?.(list, g); return <>{ic ? `${ic} ` : '🏷️ '}{g}</>; } : (g) => <>🎯 {g}</>}
+      mark={{ field: 'pin', on: '📌', off: '📍', word: 'Pin' }} onOpen={onOpen}
+      img={(v) => (v.logo ? <AttImg att={v.logo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏪</span>)} />
   );
 }
 
@@ -1570,8 +1570,11 @@ export function Vendors() {
             onAdded={swVendor}
             onEdited={(_, v) => swVendor(v)}
             onOpen={open}
-            // 🗂️ a card per main category, or per budget item they sell; 📌 pinned vendors come first
-            ownView={{ label: 'Grouped', ic: '🗂️', render: (rows, act) => <VendorGroups rows={rows} onOpen={act.edit} /> }}
+            // a card per main category, or per budget item they sell; 📌 pinned vendors come first
+            ownView={[
+              { label: 'By category', ic: '🏷️', render: (rows, act) => <VendorGroups rows={rows} onOpen={act.edit} by="cat" /> },
+              { label: 'By item', ic: '🎯', render: (rows, act) => <VendorGroups rows={rows} onOpen={act.edit} by="item" /> },
+            ]}
             extra={[{ l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } }]}
           />
           {archived ? null : <ArchivedFold n={list('ven').filter((v: any) => v.arch && venIn(v, biz)).length} id="ven">{venList(biz, true)}</ArchivedFold>}
