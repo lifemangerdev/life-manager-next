@@ -448,7 +448,7 @@ export const C: Record<string, Collection> = {
       f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name']], sl: (r) => r.cat, ph: 'Search budgets or type a name' }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
-      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per piece', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'], positive: true }),
+      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Price per qty / service', '🏷️', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, mul: ['qty', 'unit'], positive: true }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
       // needed, so its balance keeps up: not for cash, or when someone else paid
       f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', filter: true, hideWhen: ['pay', ['Cash']], needWhen: (fd) => fd.get('pay') !== 'Cash' && fd.get('payer') !== 'Someone else paid' }),
