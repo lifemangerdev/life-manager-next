@@ -15,6 +15,7 @@ import { Crud, findInList, PasswordInput } from './Crud';
 import { usePastePhotos } from './ui';
 import { Reminders } from './Reminders';
 import { WorkShareSync } from './WorkShare';
+import { VendorSidesSync } from './VendorSidesSync';
 import { WORK_HIDDEN_TABS } from '@/lib/workshare';
 import { flippedTheme, themeNow } from '@/lib/dnd';
 import { AskClaude } from './AskClaude';
@@ -420,6 +421,7 @@ function AppShell() {
         <AskClaude />
         <QuickCapture go={go} />
         <WorkShareSync />
+        <VendorSidesSync />
       </>}
       <PhotoZoom />
       <header className="mbar">
