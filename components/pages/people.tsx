@@ -1210,9 +1210,21 @@ export function Contacts({ teamOnly = false }: { teamOnly?: boolean }) {
   // and a job's tab (e.g. Cofynd) once you've saved contacts for it
   const jobTabs = list('wk').filter((w: any) => list('con').some((c: any) => !c.arch && inBiz(c, `wk:${w.id}`)));
   const workTabs = [...bizTabs.map((b: any) => ({ id: String(b.id), name: b.name })), ...jobTabs.map((w: any) => ({ id: `wk:${w.id}`, name: w.company || 'Job' }))];
-  if (teamOnly) return (
-    <ListOrAnalytics list={conList('*', 'Team')} analytics={conAnalytics('*', 'Team')} />
-  );
+  if (teamOnly) {
+    const teamTabs = workTabs.filter((work) => list('con').some((c: any) => !c.arch && inBiz(c, work.id) && hasWorkRole(c, 'Team')));
+    if (!teamTabs.length) return <Empty>Add a company or job to a team contact to see it here.</Empty>;
+    const [first, ...rest] = teamTabs;
+    const teamPage = (work: { id: string; name: string }) => (
+      <ListOrAnalytics key={work.id} list={conList(work.id, 'Team')} analytics={conAnalytics(work.id, 'Team')} />
+    );
+    return (
+      <Tabbed
+        label={`🏢 ${first.name}`}
+        main={teamPage(first)}
+        more={rest.map((work) => [`🏢 ${work.name}`, teamPage(work)] as [string, ReactNode])}
+      />
+    );
+  }
   return (
     <Tabbed
       // next to a business's tab, the main one is your personal list
