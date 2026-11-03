@@ -454,7 +454,7 @@ export const C: Record<string, Collection> = {
       f('split', 'How to split', '➗', 'select', { o: ['Equally', 'My share is a set amount', 'I pay all'], showWhen: ['share', ['Group']], noCol: true }),
       f('mine', 'My share', '💵', 'number', { m: true, opt: true, showWhen: ['split', ['My share is a set amount']], noCol: true }),
       f('payer', 'Who paid?', '💳', 'select', { o: ['I paid', 'Someone else paid'], showWhen: ['share', ['Group']], noCol: true }),
-      f('nw', 'Need or want?', '⚖️', 'select', { o: ['Need', 'Want'], none: '—' }),
+      f('nw', 'Need or want?', '⚖️', 'select', { o: ['Need', 'Want'], none: '—', hideWhen: ['share', ['Work']] }),
       f('bud', 'Budget', '🎯', 'ref', { ref: 'bud', rl: (r) => r.name || r.cat, none: 'No budget', hide: true }),
       // who it was paid to: a vendor / shop or a contact, in one box (a contact's name links the expense to them, for their ledger)
       f('debt', 'Towards debt', '🤝', 'ref', { ref: 'debt', rl: (r) => r.name, linkIf: (r) => !r.direction || r.direction === 'Owed', none: '— (not a repayment)', opt: true, noCol: true }),
@@ -523,7 +523,7 @@ export const C: Record<string, Collection> = {
       f('ctype', 'Cost type', '📐', 'select', { o: ['Fixed cost', 'Variable cost'], none: '—', opt: true, filter: true }),
       // direct: goes into what you sell (ingredients); indirect: running the business (rent, internet). Only for what a business pays
       f('cdir', 'Direct / Indirect', '🧭', 'select', { o: ['Direct cost', 'Indirect cost'], none: '—', opt: true, filter: true, showWhen: ['share', ['Work', 'Both']] }),
-      f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'] }), f('important', 'Important?', '📌', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'),
+      f('nw', 'Need / Want', '⚖️', 'select', { o: ['Need', 'Want'], hideWhen: ['share', ['Work']] }), f('important', 'Important?', '📌', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'),
       // related to both: a category for each side, personal here and work below
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]), labelWhen: ['share', ['Both'], 'Category for personal'] }),
       f('catWork', 'Category for work', '💼', 'select', { opts: (l) => catOptions(bizCatList(l)), vic: (l, v) => catIcon(bizCatList(l), v), split: 'Sub-category', opt: true, showWhen: ['share', ['Both']] }),

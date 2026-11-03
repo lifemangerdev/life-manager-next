@@ -1,6 +1,7 @@
 'use client';
 import { debtName } from '@/lib/debts';
 import { expHead } from '@/lib/accounts';
+import { applyBankDeltas, bankDeltas } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
 import { bothCats } from '@/lib/config';
 import { catCovers, catLabel, catTxn, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
@@ -429,6 +430,7 @@ export function Expenses() {
     const head = expHead(r, budgetOf(r, list('bud')));
     if (box.value !== head) { box.value = head; box.dataset.auto = head; }
   };
+  const toBank = useBankFlow();
   // one saved without a head (e.g. from Quick capture) gets the one it works out to, so it shows in the table and filters
   const keepAcct = (r: any) => { if (!r.acct) patch('exp', r.id, { acct: expHead(r, budgetOf(r, list('bud'))) }); };
   // 💼 Work: the table leaves out what's for personal spending (who it's shared with, splits, the time, the accounting head)
@@ -466,8 +468,9 @@ export function Expenses() {
         )
       }
       onFormReset={() => setLinked(null)}
-      onAdded={(r) => { payee(r); keepAcct(r); }}
-      onEdited={(_, r) => { payee(r); keepAcct(r); }}
+      onAdded={(r) => { payee(r); keepAcct(r); toBank('exp', null, r); }}
+      onEdited={(b, r) => { payee(r); keepAcct(r); toBank('exp', b, r); }}
+      onDeleted={(r) => toBank('exp', r, null)}
       prepEdit={(r) => {
         let row = r.bud === undefined ? { ...r, bud: String(budgetOf(r, list('bud'))?.id ?? '') } : r;
         // tagged for a business before "Related to" had Work: opens as Work, so editing keeps its business
@@ -611,6 +614,7 @@ const SideTabs = ({ page: P }: { page: ComponentType<{ side: Side }> }) => (
 
 export const Income = () => <SideTabs page={IncomeSide} />;
 function IncomeSide({ side }: { side: Side }) {
+  const toBank = useBankFlow();
   const { list, add, patch } = useStore();
   const debtFor = (r: any) => list('debt').find((d: any) => String(d.inc) === String(r.id));
   const owe = (r: any, before?: any) => {
@@ -626,10 +630,16 @@ function IncomeSide({ side }: { side: Side }) {
     <Tabbed label="💰 Money In" analytics={<MoneyInAnalytics side={side} />} main={
       <Crud key={side} k="inc" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']}
         ownView={{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Money in" /> }}
-        onAdded={(r) => owe(r)} onEdited={(b, r) => owe(r, b)} onDeleted={(r) => { const d = debtFor(r); if (d) patch('debt', d.id, { inc: null }); }}
+        onAdded={(r) => { owe(r); toBank('inc', null, r); }} onEdited={(b, r) => { owe(r, b); toBank('inc', b, r); }} onDeleted={(r) => { const d = debtFor(r); if (d) patch('debt', d.id, { inc: null }); toBank('inc', r, null); }}
         extra={[{ l: 'Debt', ic: '🤝', cell: (r) => (r.owe && debtFor(r) ? <span className="tag" title="In Finance › Debts">🤝 I owe {money(+debtFor(r).bal || 0)}</span> : null) }]} />
     } />
   );
+}
+
+/** 🏦 Keeps bank balances in step with money in and expenses (lib/bankflow). */
+function useBankFlow() {
+  const { list, patch } = useStore();
+  return (k: 'inc' | 'exp', before: any, after: any) => applyBankDeltas(bankDeltas(k, before, after), list('bank'), patch);
 }
 
 /** Savings goals with progress, plus what's actually being saved each month (money in − money out). */
@@ -785,7 +795,7 @@ export function Banks() {
   // a tab's accounts: '*' all, a business's id, or (none) the personal ones
   const bankList = (biz?: string) => (
         <>
-          <Hint>Account numbers show only the last 4 digits — click one to show it. Balances count toward your net worth.</Hint>
+          <Hint>Account numbers show only the last 4 digits — click one to show it. Balances count toward your net worth, and keep up as you go: money in to an account adds to it, an expense paid from one takes from it (editing or deleting either puts it right).</Hint>
           <Crud
             key={biz || 'personal'}
             k="bank"
