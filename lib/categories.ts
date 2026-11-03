@@ -59,7 +59,12 @@ export const catIcon = (cats: FinCat[], value: string) => cats.find((c) => c.nam
 /** A category value with its icon in front, for display. */
 export const catLabel = (cats: FinCat[], value: string) => {
   const ic = catIcon(cats, value);
-  return ic && value ? `${ic} ${value}` : value;
+  if (!value) return value;
+  const separator = String(value).indexOf(SUB_SEP);
+  if (separator < 0) return ic ? `${ic} ${value}` : value;
+  const parent = String(value).slice(0, separator).trim();
+  const sub = String(value).slice(separator + SUB_SEP.length).trim();
+  return `${sub} (${ic ? `${ic} ${parent}` : parent})`;
 };
 
 /** Resolve an expense/category value from either full "Main › Sub" form or an older plain sub-category name. */
