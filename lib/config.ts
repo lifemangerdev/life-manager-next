@@ -443,7 +443,7 @@ export const C: Record<string, Collection> = {
       // what it's for: personal, shared with others (split), or work — a business's (Work › Business, e.g. Owala's Kitchen),
       // which shows in that business's tab and uses its categories
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Group', 'Work'], filter: true }),
-      { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']] },
+      { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']], filter: true },
       f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name']], sl: (r) => r.cat, ph: 'Search budgets or type a name' }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
