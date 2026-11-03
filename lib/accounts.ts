@@ -13,11 +13,12 @@ export function expHead(e: any, budget?: any): string {
   if (budget?.cdir === 'Direct cost') return 'Cost of goods sold';
   return 'Operating expense';
 }
-/** Money in's head: as picked, else a loan you took (or one ticked "I owe it"), one repaid to you, earnings, or other. */
+/** Money in's head: as picked, else a loan you took (or one ticked "I owe it"), one repaid to you, an investor's money for a share, earnings, or other. */
 export function incHead(r: any): string {
   if (r?.acct) return r.acct;
   if (r?.repay) return 'Loan recovered';
   if (r?.owe || r?.type === 'Bank loan') return 'Loan received';
+  if (r?.type === 'Investor (equity)') return 'Capital introduced';
   if (r?.type === 'Earning') return 'Revenue';
   return 'Other income';
 }

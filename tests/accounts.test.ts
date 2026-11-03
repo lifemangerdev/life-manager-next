@@ -30,6 +30,10 @@ it('puts each row under an accounting head', () => {
   expect(incHead({ type: 'Earning', owe: true })).toBe('Loan received');
   expect(incHead({ repay: 3 })).toBe('Loan recovered');
   expect(incHead(incs[2])).toBe('Other income');
+  // an investor's money for a share is equity: financing, not income
+  expect(incHead({ type: 'Investor (equity)' })).toBe('Capital introduced');
+  expect(profitAndLoss([], [{ type: 'Investor (equity)', amt: 500000, date: '2026-10-01' }], () => null).net).toBe(0);
+  expect(cashFlow([], [{ type: 'Investor (equity)', amt: 500000, date: '2026-10-01' }], () => null).financing).toBe(500000);
 });
 
 it('profit and loss leaves out assets bought and loans', () => {
