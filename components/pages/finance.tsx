@@ -509,6 +509,13 @@ export function Expenses() {
 /** Money In analytics: totals for a period, money in vs money out, the last 6 months, and where it came from. */
 function MoneyInAnalytics({ side }: { side: Side }) {
   const list = useScopedList();
+  const { list: every } = useStore();
+  // the account it went into (cash has none), named as in Banks
+  const bankLabel = (r: any) => {
+    if (r.pay === 'Cash') return '💵 Cash';
+    const b = r.bank && every('bank').find((x: any) => String(x.id) === String(r.bank));
+    return b ? `🏦 ${b.bank || 'Bank'}${b.acc ? ' ••' + String(b.acc).slice(-4) : ''}` : '❔ No account set';
+  };
   const [chart, setChart] = useChartMode('moneyin', 'pie');
   const [p, setP] = useState('month');
   const all = list('inc').filter((r: any) => onSide(r, side));
@@ -566,6 +573,7 @@ function MoneyInAnalytics({ side }: { side: Side }) {
       <div className="an-grid">
         <Breakdown mode={chart} title="🏷️ By type" rows={groupSum(rows, (r) => topCat(typeOf(r)))} total={total} />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
+        <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r))} total={total} />
         <Breakdown mode={chart} title="👪 From parents" rows={groupSum(rows.filter((r: any) => topCat(typeOf(r)) === 'Parents'), (r) => (typeOf(r).split(' › ')[1] || 'Parents (not specified)'))} total={sumOf(rows.filter((r: any) => topCat(typeOf(r)) === 'Parents'), 'amt')} />
       </div>
     </>
