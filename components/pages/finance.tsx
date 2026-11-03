@@ -170,6 +170,7 @@ export function FinOverview() {
   const [from, to] = periodRange(per), perLabel = OVERVIEW_PERIODS.find(([k]) => k === per)![1].toLowerCase();
   const inPer = (r: any) => String(r.date || '') >= from && String(r.date || '') <= to;
   const inc = sumOf(list('inc'), 'amt', inPer);
+  const earnings = sumOf(list('inc'), 'amt', (r) => inPer(r) && r.type === 'Earning');
   const exp = sumOf(list('exp'), 'amt', inPer);
   const assets = sumOf(list('inv'), 'val'), cost = sumOf(list('inv'), 'cost');
   const debts = list('debt');
@@ -187,7 +188,8 @@ export function FinOverview() {
         {OVERVIEW_PERIODS.map(([k, l]) => <button key={k} className={per === k ? 'on' : ''} onClick={() => setPer(k)}>{l}</button>)}
       </div>
       <Stats>
-        <Stat l={`💰 Income (${perLabel})`} v={money(inc)} c="var(--ac)" />
+        <Stat l={`💰 Money In (${perLabel})`} v={money(inc)} c="var(--ac)" />
+        <Stat l={`📈 Earnings (${perLabel})`} v={money(earnings)} c="var(--ac)" />
         <Stat l={`💸 Expenses (${perLabel})`} v={money(exp)} c="var(--rd)" />
         <Stat l={(inc - exp < 0 ? '⚠️' : '🐖') + ' Savings'} v={money(inc - exp)} c={inc - exp < 0 ? 'var(--rd)' : undefined} />
         <Stat l="🏛️ Net worth" v={money(assets + bank + Math.max(0, cash) + lent - owed)} />

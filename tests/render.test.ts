@@ -290,7 +290,9 @@ describe('Finance Overview periods', () => {
     const { FinOverview } = await import('@/components/pages/finance');
     const html = renderToString(h(FinOverview));
     for (const x of ['Today', 'Yesterday', 'This week', 'This month', 'This year', 'Last month']) expect(html).toContain(x);
-    expect(html).toContain('Income (this month)');
+    expect(html).toContain('Money In (this month)');
+    expect(html).toContain('Earnings (this month)');
+    expect(html).not.toContain('Income (this month)');
   });
 });
 describe('Finance Overview', () => {
