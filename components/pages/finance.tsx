@@ -420,6 +420,8 @@ export function Expenses() {
     if (b && b.toLowerCase() !== low && !list('ven').some((v: any) => String(v.name).trim().toLowerCase() === b.toLowerCase()))
       add('ven', { id: Date.now() + 2, name: b, logo: null, vcat: r.cat, web: '', phone: '', addr: '', notes: '', created: new Date().toISOString() });
   };
+  // 💼 Work: the table leaves out what's for personal spending (who it's shared with, splits, the time, the accounting head)
+  const inWork = useScope() === 'work';
   const expList = (biz?: string) => (
     <Crud
       key={biz || 'personal'}
@@ -429,15 +431,16 @@ export function Expenses() {
       filter={biz === '*' ? undefined : (r) => (biz ? inBiz(r, biz) : !bizIds(r).length)}
       exportable="Expenses"
       hideSorts={['za']}
+      tableHide={inWork ? ['share', 'with', 'time', 'acct'] : undefined}
       ownView={{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Expenses" /> }}
       extra={[
         { l: 'Planned?', ic: '🎯', cell: (r) => { const b = budgetOf(r, list('bud')); return b ? <span className="tag">🎯 {b.name || b.cat}</span> : <span className="tag" style={{ color: 'var(--am)' }}>⚠️ Unplanned</span>; } },
         // a group expense: my share of it, and who owes whom
-        { l: 'Group split', ic: '👥', after: 'share', cell: (r) => {
+        ...(inWork ? [] : [{ l: 'Group split', ic: '👥', after: 'share', cell: (r: any) => {
           if (r.share !== 'Group') return null;
           const owed = groupOwed(r), n = [].concat(r.with || []).length + 1;
           return <span>My share <b>{money(myShare(r))}</b>{r.split === 'I pay all' ? <span className="mu"> (I pay all)</span> : r.split !== 'My share is a set amount' ? <span className="mu"> (÷{n})</span> : null}{owed ? <span style={{ color: owed > 0 ? 'var(--ac)' : 'var(--rd)' }}> · {owed > 0 ? `they owe me ${money(owed)}` : `I owe ${money(-owed)}`}</span> : null}</span>;
-        } },
+        } }]),
       ]}
       defaults={{ qty: '1', ...(biz && biz !== '*' ? { biz: String(biz), share: 'Work' } : {}) }}
       editable
