@@ -366,6 +366,59 @@ function Breakdown({ title, rows, total, mode, wrap, colors }: { title: string; 
   </>;
 }
 
+const budgetGroups = (rows: any[], key: (row: any) => string | string[], split = false): Groups => {
+  const amounts = new Map<string, number>();
+  rows.forEach((row) => {
+    const keys = [].concat(key(row) || 'Not set').filter(Boolean);
+    const labels = keys.length ? [...new Set(keys.map(String))] : ['Not set'];
+    labels.forEach((label) => {
+      const divisor = split ? labels.length : 1;
+      amounts.set(label, (amounts.get(label) || 0) + (+row.lim || 0) / divisor);
+    });
+  });
+  const out: Groups = [...amounts.entries()].map(([label, value]) => [label, value, rows.filter((row) => [].concat(key(row) || 'Not set').map(String).includes(label)).length] as [string, number, number]).sort((a, b) => b[1] - a[1]);
+  out.of = (label) => label === 'Other' ? rows.filter((row) => !out.slice(0, 7).some(([shown]) => [].concat(key(row) || 'Not set').map(String).includes(shown))) : rows.filter((row) => [].concat(key(row) || 'Not set').map(String).includes(label));
+  return out;
+};
+
+function BudgetDetailsPopup({ title, rows, mode, onClose }: { title: string; rows: any[]; mode: ChartMode; onClose: () => void }) {
+  const categoryGroups = budgetGroups(rows, (b) => String(b.cat || '').trim() || 'Not set');
+  return (
+    <Popup title={title} onClose={onClose}>
+      <p className="mu" style={{ marginTop: 0 }}>{rows.length} {rows.length === 1 ? 'budget' : 'budgets'} · {money(rows.reduce((sum, b) => sum + (+b.lim || 0), 0))}</p>
+      <h4 style={{ margin: '16px 0 8px' }}>By category</h4>
+      {mode === 'pie'
+        ? <Pie title="" mode="pie" fmt={money} data={Object.fromEntries(categoryGroups.map(([label, value]) => [label, value]))} />
+        : <HBars rows={categoryGroups} total={categoryGroups.reduce((sum, [, value]) => sum + value, 0)} wrap />}
+      <div className="tw">
+        <table>
+          <thead><tr><th>Budget</th><th>Category</th><th style={{ textAlign: 'right' }}>Amount</th></tr></thead>
+          <tbody>{rows.map((b) => <tr key={b.id}><td>{b.name || b.desc || '—'}</td><td>{b.cat || 'Not set'}</td><td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(+b.lim || 0)}</td></tr>)}</tbody>
+        </table>
+      </div>
+    </Popup>
+  );
+}
+
+function BudgetBreakdown({ title, rows, total, mode }: { title: string; rows: Groups; total: number; mode: ChartMode }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
+  const chart = mode === 'pie'
+    ? <Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([label, value]) => [label, value]))} onPick={setOpen} />
+    : <Card title={title}><HBars rows={rows} total={total} title={title} wrap onPick={setOpen} /></Card>;
+  const fullChart = mode === 'pie'
+    ? <Pie title="" mode="pie" fmt={money} data={Object.fromEntries(rows.map(([label, value]) => [label, value]))} onPick={setOpen} />
+    : <Card title=""><HBars rows={rows} total={total} title={title} wrap onPick={setOpen} /></Card>;
+  return <>
+    {open && rows.of ? <BudgetDetailsPopup title={`${title.replace(/^\S+\s/, '')}: ${open}`} rows={rows.of(open)} mode={mode} onClose={() => setOpen(null)} /> : null}
+    <div className="analytics-card">
+      <button type="button" className="fclear analytics-expand" onClick={() => setExpanded(true)} aria-label={`Open ${title} in full screen`} title="Full screen">⛶</button>
+      {chart}
+    </div>
+    {expanded ? <FullView title={title} onClose={() => setExpanded(false)}><div className="analytics-full-chart">{fullChart}</div></FullView> : null}
+  </>;
+}
+
 /** Horizontal bars, one hue: label · bar · amount and share. Hover (or focus) a row for the exact figures. */
 function HBars({ rows, total, max = 8, title, wrap, onPick }: { rows: [string, number, number][]; total: number; max?: number; title?: string; wrap?: boolean; onPick?: (label: string) => void }) {
   if (!rows.length) return <Empty>No expenses in this period.</Empty>;
@@ -994,17 +1047,17 @@ function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolea
       {!budgets.length ? <Empty>No budgets match these filters.</Empty> : null}
       <div className="an-grid">
         {/* All: budgeted for personal life vs each business */}
-        {all && scope === 'all' ? <Pie title="👥 Personal vs work" mode={chart} fmt={money} data={group((b) => (bizIds(b).length ? list('biz').find((x: any) => String(x.id) === bizIds(b)[0])?.name || 'Work' : 'Personal'))} /> : null}
-        <Pie title="📐 Fixed vs variable" mode={chart} fmt={money} data={group((b) => b.ctype || 'Not set')} />
-        <Pie title="🧭 Direct vs indirect" mode={chart} fmt={money} data={group((b) => b.cdir || 'Not set')} />
-        <Pie title="♻️ By usage recurring" mode={chart} fmt={money} data={group((b) => b.use || 'Same as payment')} />
-        <Pie title="📦 In stock vs out of stock" mode={chart} fmt={money} data={group((b) => (b.stock ? 'In stock' : 'Out of stock'))} />
-        <Pie title="🔁 By payment recurring" mode={chart} fmt={money} data={group((b) => b.rec || 'Monthly')} />
-        <Pie title="🏷️ By category" mode={chart} fmt={money} data={group((b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} />
-        <Pie title="🧩 By area" mode={chart} fmt={money} data={group((b) => b.area || 'Not set')} />
-        <Pie title="📦 Service / Goods" mode={chart} fmt={money} data={group((b) => b.kind || 'Not set')} />
-        <Pie title="🏪 By where you buy" mode={chart} fmt={money} data={byMerchant} />
-        <Pie title="🏷️ By brand" mode={chart} fmt={money} data={byBrand} />
+        {all && scope === 'all' ? <BudgetBreakdown title="👥 Personal vs work" mode={chart} rows={budgetGroups(budgets, (b) => (bizIds(b).length ? list('biz').find((x: any) => String(x.id) === bizIds(b)[0])?.name || 'Work' : 'Personal'))} total={total} /> : null}
+        <BudgetBreakdown title="📐 Fixed vs variable" mode={chart} rows={budgetGroups(budgets, (b) => b.ctype || 'Not set')} total={total} />
+        <BudgetBreakdown title="🧭 Direct vs indirect" mode={chart} rows={budgetGroups(budgets, (b) => b.cdir || 'Not set')} total={total} />
+        <BudgetBreakdown title="♻️ By usage recurring" mode={chart} rows={budgetGroups(budgets, (b) => b.use || 'Same as payment')} total={total} />
+        <BudgetBreakdown title="📦 In stock vs out of stock" mode={chart} rows={budgetGroups(budgets, (b) => (b.stock ? 'In stock' : 'Out of stock'))} total={total} />
+        <BudgetBreakdown title="🔁 By payment recurring" mode={chart} rows={budgetGroups(budgets, (b) => b.rec || 'Monthly')} total={total} />
+        <BudgetBreakdown title="🏷️ By category" mode={chart} rows={budgetGroups(budgets, (b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} total={total} />
+        <BudgetBreakdown title="🧩 By area" mode={chart} rows={budgetGroups(budgets, (b) => b.area || 'Not set')} total={total} />
+        <BudgetBreakdown title="📦 Service / Goods" mode={chart} rows={budgetGroups(budgets, (b) => b.kind || 'Not set')} total={total} />
+        <BudgetBreakdown title="🏪 By where you buy" mode={chart} rows={budgetGroups(budgets, (b) => [].concat(b.merch || []).map((m: any) => String(m).trim()).filter(Boolean), true)} total={total} />
+        <BudgetBreakdown title="🏷️ By brand" mode={chart} rows={budgetGroups(budgets, (b) => [].concat(b.brands || []).map((m: any) => String(m).trim()).filter(Boolean), true)} total={total} />
       </div>
       <p className="mu" style={{ fontSize: 12 }}>Charts show budgeted amounts (not spending). Budgets with several places to buy or brands are split evenly across them.</p>
     </>

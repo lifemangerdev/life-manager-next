@@ -335,7 +335,7 @@ export const ChartModeToggle = ({ mode, setMode }: { mode: ChartMode; setMode: (
 );
 
 /** Counts as horizontal bars, largest first, in one hue (the labels carry identity). Up to 12 rows, then "Other". */
-function CountBars({ data, fmt = String, title, colors }: { data: Record<string, number>; fmt?: (v: number) => string; title?: string; colors?: Record<string, string> }) {
+function CountBars({ data, fmt = String, title, colors, onPick }: { data: Record<string, number>; fmt?: (v: number) => string; title?: string; colors?: Record<string, string>; onPick?: (label: string) => void }) {
   let e = Object.entries(data).sort((a, b) => b[1] - a[1]);
   if (e.length > 12) e = [...e.slice(0, 11), ['Other', e.slice(11).reduce((a, x) => a + x[1], 0)]];
   const tot = e.reduce((a, x) => a + x[1], 0), top = Math.max(...e.map((x) => x[1]), 1);
@@ -344,7 +344,7 @@ function CountBars({ data, fmt = String, title, colors }: { data: Record<string,
       {e.map(([k, v]) => {
         const tip = `${k}: ${fmt(v)} (${Math.round((v / tot) * 100)}%)`;
         return (
-          <div className="hb-row cnt" key={k} title={tip} tabIndex={0} aria-label={tip}>
+          <div className="hb-row cnt" key={k} title={tip} tabIndex={0} aria-label={tip} onClick={() => onPick?.(k)} onKeyDown={(ev) => { if (onPick && (ev.key === 'Enter' || ev.key === ' ')) { ev.preventDefault(); onPick(k); } }} style={onPick ? { cursor: 'pointer' } : undefined}>
             <span className="hb-l">{withIcon(k, title)}</span>
             <span className="hb-track"><i style={{ width: `${(v / top) * 100}%`, background: k === 'Other' ? 'var(--s-other)' : colors?.[k] || 'var(--s1)' }} /></span>
             <span className="hb-v"><b>{fmt(v)}</b> <small className="mu">{Math.round((v / tot) * 100)}%</small></span>
@@ -369,7 +369,7 @@ export function Pie({ title, data, mode = 'pie', fmt = String, onPick, colors }:
   };
   // the slice (or legend row) pointed at, tapped or focused: shown up front with its share
   const [on, setOn] = useState<number | null>(null);
-  if (mode === 'bar') return <Card title={title}>{Object.keys(data).length ? <CountBars data={data} fmt={fmt} title={title} colors={Object.fromEntries(Object.keys(data).map((key) => [key, colorForKey(key)]).filter((x) => x[1]))} /> : <Empty>No data yet.</Empty>}</Card>;
+  if (mode === 'bar') return <Card title={title}>{Object.keys(data).length ? <CountBars data={data} fmt={fmt} title={title} colors={Object.fromEntries(Object.keys(data).map((key) => [key, colorForKey(key)]).filter((x) => x[1]))} onPick={onPick} /> : <Empty>No data yet.</Empty>}</Card>;
   let e = Object.entries(data).sort((a, b) => b[1] - a[1]);
   if (e.length > 8) {
     const rest = e.slice(7).reduce((a, x) => a + x[1], 0);
