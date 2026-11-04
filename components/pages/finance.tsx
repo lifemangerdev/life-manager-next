@@ -625,6 +625,7 @@ function MoneyInAnalytics({ side }: { side: Side }) {
   const out = sumOf(list('exp').filter(inRange), 'amt');
   const biggest = rows.reduce((a: any, r: any) => (!a || +r.amt > +a.amt ? r : a), null);
   const typeOf = (r: any) => String(r.type || 'Not set');
+  const earnings = sumOf(rows, 'amt', (r: any) => typeOf(r).startsWith('Earning'));
 
   const t = new Date(today() + 'T12:00');
   const months = Array.from({ length: 6 }, (_, i) => {
@@ -648,6 +649,7 @@ function MoneyInAnalytics({ side }: { side: Side }) {
       </div>
       <Stats>
         <Stat l="💰 Money in" v={money(total)} c="var(--ac)" s={`${rows.length} entr${rows.length === 1 ? 'y' : 'ies'}`} />
+        <Stat l="📈 Earning" v={money(earnings)} s={`${rows.filter((r: any) => typeOf(r).startsWith('Earning')).length} earning entr${rows.filter((r: any) => typeOf(r).startsWith('Earning')).length === 1 ? 'y' : 'ies'}`} />
         <Stat l="💸 Money out" v={money(out)} c="var(--rd)" s="expenses in the same period" />
         <Stat l={total - out < 0 ? '⚠️ Shortfall' : '🐖 Left over'} v={money(Math.abs(total - out))} c={total - out < 0 ? 'var(--rd)' : undefined} s={total ? `${Math.round(((total - out) / total) * 100)}% of money in` : undefined} />
         <Stat l="🏆 Biggest" v={biggest ? money(biggest.amt) : '—'} s={biggest ? `${typeOf(biggest)} · ${fmtDate(biggest.date)}` : undefined} />
