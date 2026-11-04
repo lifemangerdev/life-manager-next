@@ -1489,7 +1489,7 @@ export const refExtras = (f: Field, list: (k: string) => any[]): [string, string
   typeof f.refExtra === 'function' ? f.refExtra(list) : f.refExtra || [];
 
 /** A row's value for a field: stored, or worked out from the row for derived fields (e.g. time of day). */
-export const fieldVal = (f: Field, r: any) => (f.derive ? f.derive(r) : r[f.n]);
+export const fieldVal = (f: Field, r: any, list?: (key: string) => any[]) => (f.derive ? f.derive(r, list) : r[f.n]);
 export const safeText = (v: any): string => {
   if (typeof v === 'string' || typeof v === 'number') return String(v);
   if (Array.isArray(v)) return v.map(safeText).filter(Boolean).join(', ');
@@ -1700,8 +1700,8 @@ export function fieldApplies(f: Field, r: any) {
 /** A blank that's worth saying so: fields you fill in, not tick boxes, files or worked-out values. */
 export const isUnassigned = (f: Field, r: any) => !['checkbox', 'file', 'password', 'checklist'].includes(f.t || '') && !f.derive && !f.mask && !f.quiet && fieldApplies(f, r) && isBlank(fieldVal(f, r));
 
-export const valuesOf = (f: Field, r: any): string[] => {
-  const v = fieldVal(f, r);
+export const valuesOf = (f: Field, r: any, list?: (key: string) => any[]): string[] => {
+  const v = fieldVal(f, r, list);
   if (f.t === 'checkbox') return [v ? 'Yes' : 'No'];
   if (isUnassigned(f, r)) return [UNASSIGNED];
   if (v === undefined || v === null || v === '') return [];
@@ -1749,7 +1749,7 @@ export function applyFilters(fields: Field[], rows: any[], flt: Record<string, s
   const nameText = nameF ? (flt.__name || '').trim() : '';
   const d = mainDate(fields);
   return rows.filter((r) => {
-    for (const f of pickFields(fields)) if (flt[f.n] && !passesPick(valuesOf(f, r), flt[f.n], !!flt[NOT + f.n], f.any)) return false;
+    for (const f of pickFields(fields)) if (flt[f.n] && !passesPick(valuesOf(f, r, list), flt[f.n], !!flt[NOT + f.n], f.any)) return false;
     if (d && (flt.__from || flt.__to)) {
       const at = String(r[d.n] || '');
       const inside = (!flt.__from || at >= flt.__from) && (!flt.__to || at <= flt.__to);
@@ -1794,7 +1794,7 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF }: { f
       const vals = f.t === 'checkbox' ? ['Yes', 'No']
         : f.ranges ? f.ranges.map(([l]) => l)
         // a dropdown that's always shown also lists a select's own choices, in their order
-        : [...new Set([...(f.filter && (f.t === 'select' || f.t === 'multi') && f.o ? (f.o as string[]) : []), ...rows.flatMap((r) => valuesOf(f, r))])];
+        : [...new Set([...(f.filter && (f.t === 'select' || f.t === 'multi') && f.o ? (f.o as string[]) : []), ...rows.flatMap((r) => valuesOf(f, r, list))])];
       const label = (v: string) => {
         if (f.t === 'checkbox') return f.yn ? f.yn[v === 'Yes' ? 0 : 1] : v;
         if (f.vic) { const i = f.vic(list, v); return i ? `${i} ${v}` : v; }

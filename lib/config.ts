@@ -59,7 +59,7 @@ export type Field = {
   linkNew?: string; // 'links': a name not in the lists can be added to this one of them (e.g. 'sk' adds a new skill) and linked
   scan?: import('./docscan').ScanKind; // 'file': read this kind of document's number from the upload into the row's `no`
   noCol?: boolean; // left out of the table view (still in the form and on cards)
-  derive?: (row: any) => any; // worked out from the row (not asked, not stored), e.g. time of day from the start time
+  derive?: (row: any, list?: (key: string) => any[]) => any; // worked out from the row (not asked, not stored), e.g. time of day from the start time
   fallbackIc?: (list: (k: string) => any[], row: any) => string; // photo field: icon shown when the row has no photo (e.g. its category's)
   maps?: boolean; // address: suggestions while typing, a Google Maps link and a map preview
   crop?: number; // 'file' photo: the shape the ⬚ Crop box starts as (width ÷ height, e.g. 1 for a square profile photo)
@@ -449,6 +449,12 @@ export const C: Record<string, Collection> = {
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Amount per qty', '💲', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true, mul: ['qty', 'unit'] }),
+      f('budgetLink', 'Budget link', '🎯', 'select', { o: ['Linked with budget', 'Not linked with budget'], filter: true, hide: true, derive: (r, list) => {
+        const budgets = list ? list('bud') : [];
+        const explicit = r.bud !== undefined && r.bud !== '' && budgets.some((b) => String(b.id) === String(r.bud));
+        const byName = budgets.some((b) => String(b.name || '').trim() && String(b.name || '').trim().toLowerCase() === String(r.desc || '').trim().toLowerCase());
+        return explicit || byName ? 'Linked with budget' : 'Not linked with budget';
+      } }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
       // needed, so its balance keeps up: not for cash, or when someone else paid
       f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', filter: true, hideWhen: ['pay', ['Cash']], needWhen: (fd) => fd.get('pay') !== 'Cash' && fd.get('payer') !== 'Someone else paid' }),
