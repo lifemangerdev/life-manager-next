@@ -446,22 +446,22 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
       <div className="an-grid">
         {/* All: how much is personal and how much each business's */}
         {biz === '*' && scope === 'all' ? <Breakdown mode={chart} title="👥 Personal vs work" rows={groupSum(rows, (r) => (bizIds(r).length ? `🏢 ${list('biz').find((b: any) => String(b.id) === bizIds(r)[0])?.name || 'Work'}` : '👤 Personal'))} total={total} /> : null}
-        <Breakdown mode={chart} title="🏷️ By category" rows={groupSum(rows, (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)))} total={total} />
-        <Breakdown mode={chart} title="🔖 By sub-category" rows={groupSum(rows, (r) => {
+        {scope !== 'all' ? <Breakdown mode={chart} title="🏷️ By category" rows={groupSum(rows, (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)))} total={total} /> : null}
+        {scope !== 'all' ? <Breakdown mode={chart} title="🔖 By sub-category" rows={groupSum(rows, (r) => {
           const value = expenseCatValue(list(FIN_CATS_KEY), r.cat);
           return value.includes(SUB_SEP) ? catLabel(list(FIN_CATS_KEY), value) : value ? `${catLabel(list(FIN_CATS_KEY), value)} (general)` : '';
-        })} total={total} wrap />
+        })} total={total} wrap /> : null}
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
         <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r.bank))} total={total} />
         <Breakdown mode={chart} title="🏪 Top paid to" rows={groupSum(rows, (r) => (String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() + (r.direct ? ' (direct)' : '') : r.direct ? '🏷️ The brand (direct)' : '❔ Not set'))} total={total} />
-        <Breakdown mode={chart} title="🏷️ Top brands" rows={groupSum(rows, (r) => (String(r.brand || '').trim() ? '🏷️ ' + String(r.brand).trim() : '❔ No brand'))} total={total} />
-        {scope !== 'work' ? <Breakdown mode={chart} title="⚖️ Need vs want" rows={groupSum(rows, (r) => ({ Need: '🧺 Need', Want: '🛍️ Want' } as Record<string, string>)[needOrWant(r, buds)] || '❔ Not set')} total={total} /> : null}
-        <Breakdown mode={chart} title="🎯 Planned vs unplanned" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Planned (in a budget)' : '⚠️ Unplanned (no budget)'))} total={total} />
-        <Breakdown mode={chart} colors={{ '📌 Fixed cost': 'var(--s1)', '📈 Variable cost': 'var(--s2)' }} title="📐 Fixed vs variable cost" rows={groupSum(rows, (r) => {
+        {scope !== 'all' ? <Breakdown mode={chart} title="🏷️ Top brands" rows={groupSum(rows, (r) => (String(r.brand || '').trim() ? '🏷️ ' + String(r.brand).trim() : '❔ No brand'))} total={total} /> : null}
+        {scope !== 'all' && scope !== 'work' ? <Breakdown mode={chart} title="⚖️ Need vs want" rows={groupSum(rows, (r) => ({ Need: '🧺 Need', Want: '🛍️ Want' } as Record<string, string>)[needOrWant(r, buds)] || '❔ Not set')} total={total} /> : null}
+        {scope !== 'all' ? <Breakdown mode={chart} title="🎯 Planned vs unplanned" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Planned (in a budget)' : '⚠️ Unplanned (no budget)'))} total={total} /> : null}
+        {scope !== 'all' ? <Breakdown mode={chart} colors={{ '📌 Fixed cost': 'var(--s1)', '📈 Variable cost': 'var(--s2)' }} title="📐 Fixed vs variable cost" rows={groupSum(rows, (r) => {
           const costType = budgetOf(r, buds)?.ctype;
           return costType === 'Fixed cost' ? '📌 Fixed cost' : '📈 Variable cost';
-        })} total={total} />
-        {biz !== '' ? <Breakdown mode={chart} colors={{ '🎯 Direct cost': 'var(--s1)', '🏢 Indirect cost': 'var(--s2)' }} title="🧭 Direct vs indirect cost" rows={groupSum(rows, (r) => {
+        })} total={total} /> : null}
+        {biz !== '' && scope !== 'all' ? <Breakdown mode={chart} colors={{ '🎯 Direct cost': 'var(--s1)', '🏢 Indirect cost': 'var(--s2)' }} title="🧭 Direct vs indirect cost" rows={groupSum(rows, (r) => {
           const costDirection = budgetOf(r, buds)?.cdir;
           return costDirection === 'Direct cost' ? '🎯 Direct cost' : '🏢 Indirect cost';
         })} total={total} /> : null}
