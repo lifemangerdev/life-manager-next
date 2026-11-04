@@ -317,7 +317,7 @@ const groupSum = (rows: any[], key: (r: any) => string): Groups => {
 };
 
 /** 🔎 The entries behind a slice or bar: newest first, each with its amount, and the total. */
-function EntriesPopup({ title, rows, onClose }: { title: string; rows: any[]; onClose: () => void }) {
+function EntriesPopup({ title, rows, mode, onClose }: { title: string; rows: any[]; mode: ChartMode; onClose: () => void }) {
   const list = rows.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   const subCategories = groupSum(rows, (r: any) => {
     const value = String(r.cat || '').replace(/\s*[>]\s*/g, SUB_SEP).trim();
@@ -329,7 +329,9 @@ function EntriesPopup({ title, rows, onClose }: { title: string; rows: any[]; on
       <p className="mu" style={{ marginTop: 0 }}>{list.length} {list.length === 1 ? 'entry' : 'entries'} · {money(list.reduce((a, r) => a + (+r.amt || 0), 0))}</p>
       {showSubCategories ? <>
         <h4 style={{ margin: '16px 0 8px' }}>By sub-category</h4>
-        <HBars rows={subCategories} total={subCategories.reduce((sum, [, value]) => sum + value, 0)} wrap />
+        {mode === 'pie'
+          ? <Pie title="" mode="pie" fmt={money} data={Object.fromEntries(subCategories.map(([label, value]) => [label, value]))} />
+          : <HBars rows={subCategories} total={subCategories.reduce((sum, [, value]) => sum + value, 0)} wrap />}
       </> : null}
       <div className="tw">
         <table>
@@ -346,7 +348,7 @@ function Breakdown({ title, rows, total, mode, wrap }: { title: string; rows: Gr
   // a slice or bar clicked: its entries in a pop-up
   const [open, setOpen] = useState<string | null>(null);
   const pick = rows.of ? setOpen : undefined;
-  const pop = open && rows.of ? <EntriesPopup title={`${title.replace(/^\S+\s/, '')}: ${open}`} rows={rows.of(open)} onClose={() => setOpen(null)} /> : null;
+  const pop = open && rows.of ? <EntriesPopup title={`${title.replace(/^\S+\s/, '')}: ${open}`} rows={rows.of(open)} mode={mode} onClose={() => setOpen(null)} /> : null;
   if (mode === 'pie') return <>{pop}<Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([k, v]) => [k, v]))} onPick={pick} /></>;
   return <>{pop}<Card title={title}><HBars rows={rows} total={total} title={title} wrap={wrap} onPick={pick} /></Card></>;
 }

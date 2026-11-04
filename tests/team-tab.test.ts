@@ -21,9 +21,10 @@ it('shows a separate Work-only Designations tab with starred empty roles', () =>
   expect(crud).toContain('extraGroups');
 });
 
-it('persists Team role covers and linked budgets', () => {
+it('persists Team role details without role budget links', () => {
   const people = fs.readFileSync('components/pages/people.tsx', 'utf8');
   expect(people).toContain("setKey('teamRoles'");
   expect(people).toContain('role-cover');
-  expect(people).toContain('Linked budgets');
+  expect(people).not.toContain('Linked budgets');
+  expect(people).toContain('budgetRoleName(c) || c.name');
 });

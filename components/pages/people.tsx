@@ -88,12 +88,16 @@ function Delegated({ contact, vendor }: { contact: any; vendor?: boolean }) {
  * `contact` is the contact, or a vendor as { id, name, photo }.
  */
 /** What a contact's pay means for its budget item. */
-const payPatch = (c: any, b: any) => { const cost = +c.budCost || 0; return { name: c.name, rec: c.budRec || b.rec || 'Monthly', biz: bizIds(c).filter((x) => !x.startsWith('wk:')), edited: new Date().toISOString(), ...(cost ? { ideal: cost, lim: cost * (+b.qty || 1) } : {}) }; };
-/** A work budget item already there under this contact's name, not yet linked: linked rather than entered twice. */
-export const findPayBudget = (buds: any[], c: any) => buds.find((b: any) => !b.conId && !b.arch && b.share !== 'Personal' && String(b.name || '').trim().toLowerCase() === String(c.name || '').trim().toLowerCase());
+const budgetRoleName = (c: any) => String(c.desig || '').trim();
+const payPatch = (c: any, b: any) => { const cost = +c.budCost || 0; return { name: budgetRoleName(c) || c.name, rec: c.budRec || b.rec || 'Monthly', biz: bizIds(c).filter((x) => !x.startsWith('wk:')), edited: new Date().toISOString(), ...(cost ? { ideal: cost, lim: cost * (+b.qty || 1) } : {}) }; };
+/** A work budget item already there under this contact's name or designation, not yet linked: reused rather than entered twice. */
+export const findPayBudget = (buds: any[], c: any) => {
+  const name = budgetRoleName(c) || c.name;
+  return buds.find((b: any) => !b.conId && !b.arch && b.share !== 'Personal' && String(b.name || '').trim().toLowerCase() === String(name || '').trim().toLowerCase());
+};
 /** The budget item a contact's "Add in budget?" creates: what the business pays them. */
 export const budgetFromContact = (c: any, id: number, cats: any[]) => ({
-  id, share: 'Work', qty: '1', kind: 'Service', nw: 'Need', ctype: 'Fixed cost', cdir: 'Indirect cost', conId: c.id, madeByCon: true, created: new Date().toISOString(),
+  id, share: 'Work', qty: '1', kind: 'Service', nw: 'Need', ctype: 'Fixed cost', cdir: 'Indirect cost', ...(!budgetRoleName(c) ? { conId: c.id } : {}), madeByCon: true, created: new Date().toISOString(),
   cat: cats.find((x: any) => /salar|wage/i.test(x.name))?.name || '', ...payPatch(c, {}),
 });
 
@@ -830,20 +834,18 @@ export const hasWorkRole = (c: any, role: 'Customer' | 'Team' | 'Vendor') => {
 
 /** The team grouped by designation (role), starred people first in each; ☆ / ⭐ stars someone right there. */
 export function TeamByRole({ rows, onOpen }: { rows: any[]; onOpen: (r: any) => void }) {
-  const { S, list, setKey } = useStore();
+  const { S, setKey } = useStore();
   const roleData = S.teamRoles || {};
   const [editing, setEditing] = useState('');
   const edit = roleData[editing] || {};
   const [draftCover, setDraftCover] = useState<any>(edit.cover || null);
-  const [draftBudgets, setDraftBudgets] = useState<string[]>(edit.budgets || []);
   const openEdit = (role: string) => {
     const data = roleData[role] || {};
     setEditing(role);
     setDraftCover(data.cover || null);
-    setDraftBudgets([].concat(data.budgets || []));
   };
   const saveRole = () => {
-    setKey('teamRoles', { ...roleData, [editing]: { cover: draftCover, budgets: draftBudgets } });
+    setKey('teamRoles', { ...roleData, [editing]: { cover: draftCover, star: edit.star } });
     setEditing('');
   };
   return <Fragment>
@@ -851,14 +853,12 @@ export function TeamByRole({ rows, onOpen }: { rows: any[]; onOpen: (r: any) => 
       mark={{ field: 'star', on: '⭐', off: '☆', word: 'Star' }} onOpen={onOpen}
       groupExtra={(role) => {
         const data = roleData[role] || {};
-        const budgets = [].concat(data.budgets || []).map((id: string) => list('bud').find((b) => String(b.id) === String(id))).filter(Boolean);
         return <div className="role-extra">
           <button type="button" className="fclear role-edit" aria-pressed={!!data.star}
             onClick={() => setKey('teamRoles', { ...roleData, [role]: { ...data, star: !data.star } })}>
             {data.star ? '⭐ Starred designation' : '☆ Star designation'}
           </button>
           {data.cover && <AttImg att={data.cover} alt="" className="role-cover" />}
-          {budgets.length > 0 && <div className="role-budgets">{budgets.map((b: any) => <span key={b.id}>🎯 {b.name || b.title || b.cat}</span>)}</div>}
           <button type="button" className="fclear role-edit" onClick={() => openEdit(role)}>✏️ Edit role details</button>
         </div>;
       }}
@@ -875,18 +875,6 @@ export function TeamByRole({ rows, onOpen }: { rows: any[]; onOpen: (r: any) => 
           const result = await readFileField({ n: 'cover', l: 'Cover photo', img: true } as any, fd, draftCover, `team-role-${Date.now()}`);
           if ('v' in result) setDraftCover(result.v);
         }} />
-      </div>
-      <div className="mf">
-        <span className="field-label">Linked budgets</span>
-        {list('bud').map((b) => {
-          const id = String(b.id);
-          const checked = draftBudgets.includes(id);
-          return <label key={id} className="chkrow">
-            <input type="checkbox" checked={checked} onChange={() => setDraftBudgets((ids) => checked ? ids.filter((x) => x !== id) : [...ids, id])} />
-            {b.name || b.title || b.cat || `Budget ${id}`}
-          </label>;
-        })}
-        {list('bud').length === 0 && <span className="mu">No budget items yet.</span>}
       </div>
       <div className="actions">
         <button type="button" className="b" onClick={() => setEditing('')}>Cancel</button>
@@ -988,7 +976,11 @@ export function Contacts({ teamOnly = false, designationOnly = false }: { teamOn
       return;
     }
     const match = have || findPayBudget(list('bud'), c);
-    if (match) { patch('bud', match.id, { ...payPatch(c, match), conId: c.id }); return; }
+    if (match) {
+      if (budgetRoleName(c)) patch('bud', match.id, { ...payPatch(c, match), conId: '' });
+      else patch('bud', match.id, { ...payPatch(c, match), conId: c.id });
+      return;
+    }
     add('bud', budgetFromContact(c, Date.now() + 9, list(BIZ_CATS_KEY)));
   };
   const nickFill = (c: any) => {

@@ -448,7 +448,7 @@ export const C: Record<string, Collection> = {
       f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name']], sl: (r) => r.cat, ph: 'Search budgets or type a name' }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
-      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true }),
+      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Amount per qty', '💲', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true, mul: ['qty', 'unit'] }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
       // needed, so its balance keeps up: not for cash, or when someone else paid
       f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', filter: true, hideWhen: ['pay', ['Cash']], needWhen: (fd) => fd.get('pay') !== 'Cash' && fd.get('payer') !== 'Someone else paid' }),
@@ -597,7 +597,7 @@ export const C: Record<string, Collection> = {
       // personal, a business's (its own tab), or both
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
       { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
-      f('bank', 'Bank name', '🏦', 'combo', { ph: 'Search vendors or type a bank, e.g. HDFC Bank', from: [['ven', 'name'], ['bank', 'bank']], logoFrom: ['ven', 'name', 'logo'], create: 'vendor' }), f('logo', 'Bank logo', '🏛️', 'file', { img: true, opt: true }), f('atype', 'Account type', '🧩', 'select', { o: ['Savings', 'Salary', 'Current', 'Fixed Deposit', 'Recurring Deposit', 'Other'] }), f('acc', 'Account number', '🔢', 'text', { mask: 1 }), f('card', 'Card number', '💳', 'text', { opt: true, mask: 1, p: '[0-9 ]{12,23}', ph: '16 digits' }),
+      f('bank', 'Bank name', '🏦', 'combo', { ph: 'Search vendors or type a bank, e.g. HDFC Bank', from: [['ven', 'name'], ['bank', 'bank']], logoFrom: ['ven', 'name', 'logo'], create: 'vendor' }), f('logo', 'Bank logo', '🏛️', 'file', { img: true, opt: true }), f('atype', 'Account type', '🧩', 'select', { o: ['Savings', 'Salary', 'Current', 'Fixed Deposit', 'Recurring Deposit', 'Other'] }), f('purpose', 'Purpose', '🎯', 'combo', { o: ['Daily spending', 'Emergency fund', 'Salary account', 'Savings', 'Bills and utilities', 'Business', 'Investments', 'Travel', 'Education', 'Family expenses'], from: [['bank', 'purpose']], ph: 'Choose a purpose or type your own', filter: true }), f('acc', 'Account number', '🔢', 'text', { mask: 1 }), f('card', 'Card number', '💳', 'text', { opt: true, mask: 1, p: '[0-9 ]{12,23}', ph: '16 digits' }),
       f('cexp', 'Card expiry', '📆', 'text', { opt: true, p: '(0[1-9]|1[0-2])/[0-9]{2}', ph: 'MM/YY' }), f('cvv', 'CVV', '🔒', 'password', { opt: true, mask: 2, p: '[0-9]{3,4}', ph: '3–4 digits' }),
       f('ifsc', 'IFSC code', '🔤', 'text', { opt: true, up: true, p: '[A-Za-z]{4}0[A-Za-z0-9]{6}', ph: 'HDFC0001234' }), f('branch', 'Branch', '🏢', 'text', { opt: true }), f('bal', 'Balance', '🧾', 'number', { m: true, opt: true }), f('upi', 'UPI ID', '📲', 'text', { opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. primary, joint, business', filter: true }), f('notes', 'Notes', '🗒️')], sort: 'bank', asc: true },
 
@@ -689,7 +689,7 @@ export const C: Record<string, Collection> = {
       f('name', 'Name', '👤'), f('side', 'Personal or professional?', '🧭', 'select', { o: ['Personal', 'Professional', 'Both'], filter: true }),
       // one of your businesses (its id: the contact shows in that business's tab) or one of your jobs ("wk:<id>")
       { ...BIZ_F, l: 'Which work', many: true, ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
-      // "Add in budget?": someone you pay for work (e.g. staff on a salary) gets one budget item, linked to them, instead of being entered twice
+      // "Add in budget?": someone you pay for work gets a budget item; staff with a designation use the designation as the budget item instead of their name
       f('inBud', 'Add in budget?', '💰', 'checkbox', { noShow: true, showWhen: ['side', ['Professional', 'Both']] }),
       f('budCost', 'Pay', '💵', 'number', { m: true, opt: true, noCol: true, noShow: true, ph: 'e.g. 20000', showWhen: ['inBud', ['on']] }),
       f('budRec', 'Paid', '🔁', 'select', { o: RECUR, noCol: true, noShow: true, showWhen: ['inBud', ['on']] }),
