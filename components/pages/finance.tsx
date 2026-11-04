@@ -446,11 +446,11 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         <Breakdown mode={chart} title="🎯 Planned vs unplanned" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Planned (in a budget)' : '⚠️ Unplanned (no budget)'))} total={total} />
         <Breakdown mode={chart} title="📐 Fixed vs variable cost" rows={groupSum(rows, (r) => {
           const costType = budgetOf(r, buds)?.ctype;
-          return costType === 'Fixed cost' ? '📌 Fixed cost' : costType === 'Variable cost' ? '📈 Variable cost' : '❔ Not set in budget';
+          return costType === 'Fixed cost' ? '📌 Fixed cost' : '📈 Variable cost';
         })} total={total} />
         <Breakdown mode={chart} title="🧭 Direct vs indirect cost" rows={groupSum(rows, (r) => {
           const costDirection = budgetOf(r, buds)?.cdir;
-          return costDirection === 'Direct cost' ? '🎯 Direct cost' : costDirection === 'Indirect cost' ? '🏢 Indirect cost' : '❔ Not set in budget';
+          return costDirection === 'Direct cost' ? '🎯 Direct cost' : '🏢 Indirect cost';
         })} total={total} />
       </div>
     </>
