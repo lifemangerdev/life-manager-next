@@ -29,6 +29,15 @@ describe('the Personal / Work switch', () => {
   it('a professional contact is work', () => expect(rowScope(C.con, { side: 'Professional' })).toBe('work'));
 });
 
+describe('bank purpose filter', () => {
+  it('offers configured purposes even before they are used by accounts', () => {
+    const purpose = C.bank.f.find((field) => field.n === 'purpose');
+    expect(purpose?.filter).toBe(true);
+    expect(purpose?.t).toBe('combo');
+    expect(purpose?.o).toContain('Savings');
+  });
+});
+
 describe('renaming a category', () => {
   it('moves the category and its sub-categories, nothing else', () => {
     expect(renameCat('Logistics', 'Logistics', 'Delivery')).toBe('Delivery');

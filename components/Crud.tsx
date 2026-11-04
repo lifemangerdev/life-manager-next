@@ -1796,7 +1796,7 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF }: { f
       const vals = f.t === 'checkbox' ? ['Yes', 'No']
         : f.ranges ? f.ranges.map(([l]) => l)
         // a dropdown that's always shown also lists a select's own choices, in their order
-        : [...new Set([...(f.filter && (f.t === 'select' || f.t === 'multi') && f.o ? (f.o as string[]) : []), ...rows.flatMap((r) => valuesOf(f, r, list))])];
+        : [...new Set([...(f.filter && (f.t === 'select' || f.t === 'multi' || f.t === 'combo') && f.o ? (f.o as string[]) : []), ...rows.flatMap((r) => valuesOf(f, r, list))])];
       const label = (v: string) => {
         if (f.t === 'checkbox') return f.yn ? f.yn[v === 'Yes' ? 0 : 1] : v;
         if (f.vic) { const i = f.vic(list, v); return i ? `${i} ${v}` : v; }
