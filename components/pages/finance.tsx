@@ -442,7 +442,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r.bank))} total={total} />
         <Breakdown mode={chart} title="🏪 Top paid to" rows={groupSum(rows, (r) => (String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() + (r.direct ? ' (direct)' : '') : r.direct ? '🏷️ The brand (direct)' : '❔ Not set'))} total={total} />
         <Breakdown mode={chart} title="🏷️ Top brands" rows={groupSum(rows, (r) => (String(r.brand || '').trim() ? '🏷️ ' + String(r.brand).trim() : '❔ No brand'))} total={total} />
-        <Breakdown mode={chart} title="⚖️ Need vs want" rows={groupSum(rows, (r) => ({ Need: '🧺 Need', Want: '🛍️ Want' } as Record<string, string>)[needOrWant(r, buds)] || '❔ Not set')} total={total} />
+        {scope !== 'work' ? <Breakdown mode={chart} title="⚖️ Need vs want" rows={groupSum(rows, (r) => ({ Need: '🧺 Need', Want: '🛍️ Want' } as Record<string, string>)[needOrWant(r, buds)] || '❔ Not set')} total={total} /> : null}
         <Breakdown mode={chart} title="🎯 Planned vs unplanned" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Planned (in a budget)' : '⚠️ Unplanned (no budget)'))} total={total} />
         <Breakdown mode={chart} colors={{ '📌 Fixed cost': 'var(--s1)', '📈 Variable cost': 'var(--s2)' }} title="📐 Fixed vs variable cost" rows={groupSum(rows, (r) => {
           const costType = budgetOf(r, buds)?.ctype;
