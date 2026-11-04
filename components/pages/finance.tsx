@@ -359,7 +359,7 @@ function Breakdown({ title, rows, total, mode, wrap, colors }: { title: string; 
   return <>
     {pop}
     <div className="analytics-card">
-      <button type="button" className="fclear analytics-expand" onClick={() => setExpanded(true)} aria-label={`Open ${title} in full screen`}>⛶ Full screen</button>
+      <button type="button" className="fclear analytics-expand" onClick={() => setExpanded(true)} aria-label={`Open ${title} in full screen`} title="Full screen">⛶</button>
       {chart}
     </div>
     {expanded ? <FullView title={title} onClose={() => setExpanded(false)}><div className="analytics-full-chart">{fullChart}</div></FullView> : null}
