@@ -357,13 +357,25 @@ function CountBars({ data, fmt = String, title, colors, onPick }: { data: Record
 
 export function Pie({ title, data, mode = 'pie', fmt = String, onPick, colors }: { title: string; data: Record<string, number>; mode?: ChartMode; fmt?: (v: number) => string; onPick?: (label: string) => void; colors?: Record<string, string> }) {
   const { list } = useStore();
+  const cleanKey = (key: string) => String(key || '')
+    .replace(/^[^\p{L}\p{N}]+\s*/u, '')
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .replace(/\s+[>›]\s+/g, SUB_SEP)
+    .trim();
   const assigned: Record<string, string> = Object.fromEntries([FIN_CATS_KEY, PROD_CATS_KEY, BIZ_CATS_KEY, WORK_CATS_KEY].flatMap((key) =>
     list(key).map((row: any) => [String(row.name || '').trim(), String(row.color || '').trim()]).filter((x: [string, string]) => x[0] && x[1])
   ));
-  Object.keys(assigned).forEach((name) => { assigned[name.toLowerCase()] = assigned[name]; });
+  Object.keys(assigned).forEach((name) => {
+    const color = assigned[name];
+    const clean = cleanKey(name);
+    assigned[clean] = color;
+    assigned[clean.toLowerCase()] = color;
+    assigned[topCat(clean)] = color;
+    assigned[topCat(clean).toLowerCase()] = color;
+  });
   const colorForKey = (key: string) => {
     if (colors?.[key]) return colors[key];
-    const direct = key.replace(/^[^\p{L}\p{N}]+\s*/u, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+    const direct = cleanKey(key);
     const candidates = [direct, topCat(direct), direct.split(SUB_SEP)[0]];
     return candidates.map((name) => assigned[name] || assigned[name.toLowerCase()]).find(Boolean);
   };
