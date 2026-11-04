@@ -1904,6 +1904,7 @@ export function Crud({
   reorderable,
   subRows,
   parentField,
+  inheritFromParent,
   childLabel,
   tableHide,
   tableOrder,
@@ -1962,6 +1963,8 @@ export function Crud({
   subRows?: (row: any) => ReactNode; // shown indented under a row in the list and table views (a gallery's own card shows its own)
   /** a field holding the id of another row of this list: rows show indented under that parent (sub-tasks, sub-habits) */
   parentField?: string;
+  /** fields copied from the parent when the row's sub-item button is used */
+  inheritFromParent?: string[];
   /** what a child is called on the add button, e.g. "sub-task" */
   childLabel?: string;
   /** more actions for the ticked rows, shown in the selection bar (e.g. contacts' bulk edit); `clear` unticks them */
@@ -1999,7 +2002,7 @@ export function Crud({
   const [adding, setAdding] = useState(false);
   const closeEdit = () => { setEdit(null); setAdding(false); setAddDefs(null); setErr(''); setAskExit(false); onFormReset?.(); };
   // extra starting values for the add form, e.g. the parent when adding a sub-task
-  const [addDefs, setAddDefs] = useState<Record<string, string> | null>(null);
+  const [addDefs, setAddDefs] = useState<Record<string, any> | null>(null);
   // leaving the add / edit pop-up without saving (Cancel, Escape, clicking outside) always asks first
   const [askExit, setAskExit] = useState(false);
   const requestClose = () => setAskExit(true);
@@ -2322,7 +2325,12 @@ export function Crud({
   const [drawn, setDrawn] = useState(PAGE_ROWS);
   const paged = rows.length > PAGE_FROM ? rows.slice(0, drawn) : rows;
   const ind = (r: any) => depth.get(r.id) || 0;
-  const subBtn = (r: any) => (parentField && !readOnly ? <button className="x" title={`Add a ${childLabel || 'sub-item'} under this`} onClick={() => { setErr(''); setAddDefs({ [parentField]: String(r.id) }); setAdding(true); }}>↳＋</button> : null);
+  const subBtn = (r: any) => (parentField && !readOnly ? <button className="x" title={`Add a ${childLabel || 'sub-item'} under this`} onClick={() => {
+    setErr('');
+    const inherited = Object.fromEntries((inheritFromParent || []).map((name) => [name, r[name]]).filter(([, value]) => value !== undefined && value !== null && value !== ''));
+    setAddDefs({ ...inherited, [parentField]: String(r.id) });
+    setAdding(true);
+  }}>↳＋</button> : null);
   const hasFilters = base.length > 1 || (base.length > 0 && c.f.some((f) => f.filter));
   const activeFilterCount = filterCount({ ...flt, __q: '' });
   // drag to reorder (Default order only): the whole list is renumbered so rows hidden by filters keep their place

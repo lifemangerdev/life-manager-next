@@ -1011,6 +1011,7 @@ export function Habits() {
             onDeleted={(r) => { link.habGone(r); budgetsUnlink(r); }}
             prepEdit={prepHab}
             parentField="parent"
+            inheritFromParent={['share', 'biz', 'rec', 'days', 'start', 'from', 'to', 'todSet', 'minDur', 'cat', 'work', 'wcat']}
             childLabel="sub-habit"
             tableHide={['tod', 'photo', 'arch']}
             filter={(r) => habArchived(r, every) === showArch}

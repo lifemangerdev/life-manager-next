@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { bizIds, C, inBiz, inScope, rowScope } from '@/lib/config';
+import { ASK_FIRST, bizIds, C, inBiz, inScope, rowScope } from '@/lib/config';
 import { renameCat } from '@/lib/categories';
 import { syncBackLinks } from '@/lib/backlinks';
 
@@ -16,6 +16,10 @@ describe('which business', () => {
 });
 
 describe('the Personal / Work switch', () => {
+  it('asks habits whether they are Personal, Work or Both, like budgets and expenses', () => {
+    expect(ASK_FIRST.hab).toContain('share');
+    expect(C.hab.f.find((field) => field.n === 'share')?.o).toEqual(['Personal', 'Work', 'Both']);
+  });
   it('an empty business list is not work', () => expect(rowScope(C.ven, { share: 'Personal', biz: [] })).toBe('life'));
   it('Both shows on both sides', () => {
     expect(inScope(C.ven, { share: 'Both', biz: ['1'] }, 'life')).toBe(true);
