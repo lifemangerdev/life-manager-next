@@ -448,7 +448,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
           const costType = budgetOf(r, buds)?.ctype;
           return costType === 'Fixed cost' ? '📌 Fixed cost' : '📈 Variable cost';
         })} total={total} />
-        {biz !== '' ? <Breakdown mode={chart} title="🧭 Direct vs indirect cost" rows={groupSum(rows, (r) => {
+        {biz !== '' ? <Breakdown mode={chart} colors={{ '🎯 Direct cost': 'var(--s1)', '🏢 Indirect cost': 'var(--s2)' }} title="🧭 Direct vs indirect cost" rows={groupSum(rows, (r) => {
           const costDirection = budgetOf(r, buds)?.cdir;
           return costDirection === 'Direct cost' ? '🎯 Direct cost' : '🏢 Indirect cost';
         })} total={total} /> : null}
