@@ -354,7 +354,7 @@ function CountBars({ data, fmt = String, title }: { data: Record<string, number>
   );
 }
 
-export function Pie({ title, data, mode = 'pie', fmt = String, onPick }: { title: string; data: Record<string, number>; mode?: ChartMode; fmt?: (v: number) => string; onPick?: (label: string) => void }) {
+export function Pie({ title, data, mode = 'pie', fmt = String, onPick, colors }: { title: string; data: Record<string, number>; mode?: ChartMode; fmt?: (v: number) => string; onPick?: (label: string) => void; colors?: Record<string, string> }) {
   // the slice (or legend row) pointed at, tapped or focused: shown up front with its share
   const [on, setOn] = useState<number | null>(null);
   if (mode === 'bar') return <Card title={title}>{Object.keys(data).length ? <CountBars data={data} fmt={fmt} title={title} /> : <Empty>No data yet.</Empty>}</Card>;
@@ -363,7 +363,7 @@ export function Pie({ title, data, mode = 'pie', fmt = String, onPick }: { title
     const rest = e.slice(7).reduce((a, x) => a + x[1], 0);
     e = [...e.slice(0, 7), ['Other', rest]];
   }
-  const colorOf = (k: string, i: number) => (k === 'Other' && i === e.length - 1 && e.length === 8 ? OTHER_COLOR : PIE_COLORS[i]);
+  const colorOf = (k: string, i: number) => colors?.[k] || (k === 'Other' && i === e.length - 1 && e.length === 8 ? OTHER_COLOR : PIE_COLORS[i]);
   const tot = e.reduce((a, x) => a + x[1], 0);
   let a = -Math.PI / 2;
   const slices = e.map(([k, v], i) => {

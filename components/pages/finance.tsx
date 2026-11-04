@@ -344,12 +344,12 @@ function EntriesPopup({ title, rows, mode, onClose }: { title: string; rows: any
 }
 
 /** A spending breakdown as bars or a pie, whichever the Analytics toggle is set to. */
-function Breakdown({ title, rows, total, mode, wrap }: { title: string; rows: Groups; total: number; mode: ChartMode; wrap?: boolean }) {
+function Breakdown({ title, rows, total, mode, wrap, colors }: { title: string; rows: Groups; total: number; mode: ChartMode; wrap?: boolean; colors?: Record<string, string> }) {
   // a slice or bar clicked: its entries in a pop-up
   const [open, setOpen] = useState<string | null>(null);
   const pick = rows.of ? setOpen : undefined;
   const pop = open && rows.of ? <EntriesPopup title={`${title.replace(/^\S+\s/, '')}: ${open}`} rows={rows.of(open)} mode={mode} onClose={() => setOpen(null)} /> : null;
-  if (mode === 'pie') return <>{pop}<Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([k, v]) => [k, v]))} onPick={pick} /></>;
+  if (mode === 'pie') return <>{pop}<Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([k, v]) => [k, v]))} onPick={pick} colors={colors} /></>;
   return <>{pop}<Card title={title}><HBars rows={rows} total={total} title={title} wrap={wrap} onPick={pick} /></Card></>;
 }
 
@@ -444,14 +444,14 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         <Breakdown mode={chart} title="🏷️ Top brands" rows={groupSum(rows, (r) => (String(r.brand || '').trim() ? '🏷️ ' + String(r.brand).trim() : '❔ No brand'))} total={total} />
         <Breakdown mode={chart} title="⚖️ Need vs want" rows={groupSum(rows, (r) => ({ Need: '🧺 Need', Want: '🛍️ Want' } as Record<string, string>)[needOrWant(r, buds)] || '❔ Not set')} total={total} />
         <Breakdown mode={chart} title="🎯 Planned vs unplanned" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Planned (in a budget)' : '⚠️ Unplanned (no budget)'))} total={total} />
-        <Breakdown mode={chart} title="📐 Fixed vs variable cost" rows={groupSum(rows, (r) => {
+        <Breakdown mode={chart} colors={{ '📌 Fixed cost': 'var(--s1)', '📈 Variable cost': 'var(--s2)' }} title="📐 Fixed vs variable cost" rows={groupSum(rows, (r) => {
           const costType = budgetOf(r, buds)?.ctype;
           return costType === 'Fixed cost' ? '📌 Fixed cost' : '📈 Variable cost';
         })} total={total} />
-        <Breakdown mode={chart} title="🧭 Direct vs indirect cost" rows={groupSum(rows, (r) => {
+        {biz !== '' ? <Breakdown mode={chart} title="🧭 Direct vs indirect cost" rows={groupSum(rows, (r) => {
           const costDirection = budgetOf(r, buds)?.cdir;
           return costDirection === 'Direct cost' ? '🎯 Direct cost' : '🏢 Indirect cost';
-        })} total={total} />
+        })} total={total} /> : null}
       </div>
     </>
   );
