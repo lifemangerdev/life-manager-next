@@ -17,7 +17,7 @@ import { BulkBudget } from '../BulkBudget';
 import { SalesForecast } from '../SalesForecast';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { sizeText, cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
-import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
+import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, FullView, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
 import { LinkText, AttImg, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
@@ -347,10 +347,23 @@ function EntriesPopup({ title, rows, mode, onClose }: { title: string; rows: any
 function Breakdown({ title, rows, total, mode, wrap, colors }: { title: string; rows: Groups; total: number; mode: ChartMode; wrap?: boolean; colors?: Record<string, string> }) {
   // a slice or bar clicked: its entries in a pop-up
   const [open, setOpen] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState(false);
   const pick = rows.of ? setOpen : undefined;
   const pop = open && rows.of ? <EntriesPopup title={`${title.replace(/^\S+\s/, '')}: ${open}`} rows={rows.of(open)} mode={mode} onClose={() => setOpen(null)} /> : null;
-  if (mode === 'pie') return <>{pop}<Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([k, v]) => [k, v]))} onPick={pick} colors={colors} /></>;
-  return <>{pop}<Card title={title}><HBars rows={rows} total={total} title={title} wrap={wrap} onPick={pick} /></Card></>;
+  const chart = mode === 'pie'
+    ? <Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([k, v]) => [k, v]))} onPick={pick} colors={colors} />
+    : <Card title={title}><HBars rows={rows} total={total} title={title} wrap={wrap} onPick={pick} /></Card>;
+  const fullChart = mode === 'pie'
+    ? <Pie title="" mode="pie" fmt={money} data={Object.fromEntries(rows.map(([k, v]) => [k, v]))} onPick={pick} colors={colors} />
+    : <Card title=""><HBars rows={rows} total={total} title={title} wrap={wrap} onPick={pick} /></Card>;
+  return <>
+    {pop}
+    <div className="analytics-card">
+      <button type="button" className="fclear analytics-expand" onClick={() => setExpanded(true)} aria-label={`Open ${title} in full screen`}>⛶ Full screen</button>
+      {chart}
+    </div>
+    {expanded ? <FullView title={title} onClose={() => setExpanded(false)}><div className="analytics-full-chart">{fullChart}</div></FullView> : null}
+  </>;
 }
 
 /** Horizontal bars, one hue: label · bar · amount and share. Hover (or focus) a row for the exact figures. */
