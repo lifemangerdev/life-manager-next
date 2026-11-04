@@ -403,12 +403,15 @@ function BudgetDetailsPopup({ title, rows, mode, onClose }: { title: string; row
 function BudgetBreakdown({ title, rows, total, mode }: { title: string; rows: Groups; total: number; mode: ChartMode }) {
   const [open, setOpen] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
+  const pick = (label: string) => {
+    if (rows.of) setOpen(label);
+  };
   const chart = mode === 'pie'
-    ? <Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([label, value]) => [label, value]))} onPick={setOpen} />
-    : <Card title={title}><HBars rows={rows} total={total} title={title} wrap onPick={setOpen} /></Card>;
+    ? <Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([label, value]) => [label, value]))} onPick={pick} />
+    : <Card title={title}><HBars rows={rows} total={total} title={title} wrap onPick={pick} /></Card>;
   const fullChart = mode === 'pie'
-    ? <Pie title="" mode="pie" fmt={money} data={Object.fromEntries(rows.map(([label, value]) => [label, value]))} onPick={setOpen} />
-    : <Card title=""><HBars rows={rows} total={total} title={title} wrap onPick={setOpen} /></Card>;
+    ? <Pie title="" mode="pie" fmt={money} data={Object.fromEntries(rows.map(([label, value]) => [label, value]))} onPick={pick} />
+    : <Card title=""><HBars rows={rows} total={total} title={title} wrap onPick={pick} /></Card>;
   return <>
     {open && rows.of ? <BudgetDetailsPopup title={`${title.replace(/^\S+\s/, '')}: ${open}`} rows={rows.of(open)} mode={mode} onClose={() => setOpen(null)} /> : null}
     <div className="analytics-card">
