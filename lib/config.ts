@@ -571,7 +571,7 @@ export const C: Record<string, Collection> = {
       f('idealName', 'Ideal version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-1000XM5' }), f('ideal', 'Ideal price (best product)', '🎯', 'number', { m: true, opt: true }), f('minName', 'Minimum version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Boat Rockerz 450' }), f('min', 'Minimum price (need basis, cheapest)', '🔻', 'number', { m: true, opt: true }),
       // what you're buying it at now / ready to pay; the total is worked out from it (from the ideal price when it's blank)
       f('curName', 'Current version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-CH720N' }), f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true }),
-      f('lim', 'Total amount', '💵', 'number', { m: true, opt: true, mul: ['qty', 'cur', 'ideal'] }),
+      f('lim', 'Total amount', '💵', 'number', { m: true, hide: true, mul: ['qty', 'cur'] }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'], tick: true }),
       f('brands', 'Brands', '🏷️', 'chips', { opt: true, quiet: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
       f('direct', 'Bought from the brand directly', '🏷️', 'checkbox', { mini: true }),

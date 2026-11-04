@@ -2137,6 +2137,7 @@ export function Crud({
       const pn = p0 !== '' ? f.mul![1] : f.mul![2], p = p0 !== '' ? p0 : p1 ?? '';
       const locked = p !== '';
       if (locked) t.value = String(Math.round((q === '' ? 1 : +q) * +p * 100) / 100);
+      else if (f.hide) t.value = '';
       t.readOnly = locked;
       t.classList.toggle('calc', locked);
       t.title = locked ? `Worked out from Qty × ${c.f.find((x) => x.n === pn)?.l}. Clear the price to type the total yourself.` : '';
