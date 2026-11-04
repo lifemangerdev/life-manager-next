@@ -444,6 +444,14 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         <Breakdown mode={chart} title="🏷️ Top brands" rows={groupSum(rows, (r) => (String(r.brand || '').trim() ? '🏷️ ' + String(r.brand).trim() : '❔ No brand'))} total={total} />
         <Breakdown mode={chart} title="⚖️ Need vs want" rows={groupSum(rows, (r) => ({ Need: '🧺 Need', Want: '🛍️ Want' } as Record<string, string>)[needOrWant(r, buds)] || '❔ Not set')} total={total} />
         <Breakdown mode={chart} title="🎯 Planned vs unplanned" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Planned (in a budget)' : '⚠️ Unplanned (no budget)'))} total={total} />
+        <Breakdown mode={chart} title="📐 Fixed vs variable cost" rows={groupSum(rows, (r) => {
+          const costType = budgetOf(r, buds)?.ctype;
+          return costType === 'Fixed cost' ? '📌 Fixed cost' : costType === 'Variable cost' ? '📈 Variable cost' : '❔ Not set in budget';
+        })} total={total} />
+        <Breakdown mode={chart} title="🧭 Direct vs indirect cost" rows={groupSum(rows, (r) => {
+          const costDirection = budgetOf(r, buds)?.cdir;
+          return costDirection === 'Direct cost' ? '🎯 Direct cost' : costDirection === 'Indirect cost' ? '🏢 Indirect cost' : '❔ Not set in budget';
+        })} total={total} />
       </div>
     </>
   );
