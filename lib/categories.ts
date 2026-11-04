@@ -157,8 +157,8 @@ export function renameFinUses(list: List, setKey: SetKey, from: string, to: stri
 export function syncTwin(list: List, setKey: SetKey, side: 'prod' | 'fin', before: any, after: any, run?: any) {
   const otherKey = side === 'prod' ? FIN_CATS_KEY : PROD_CATS_KEY;
   const twin = list(otherKey).find((c: any) => same(c.name, before.name));
-  if (!twin || (twin.name === after.name && (twin.icon || '') === (after.icon || ''))) return;
-  setKey(otherKey, list(otherKey).map((c: any) => (c === twin ? { ...c, name: after.name, icon: after.icon ?? c.icon } : c)));
+  if (!twin || (twin.name === after.name && (twin.icon || '') === (after.icon || '') && (twin.color || '') === (after.color || ''))) return;
+  setKey(otherKey, list(otherKey).map((c: any) => (c === twin ? { ...c, name: after.name, icon: after.icon ?? c.icon, color: after.color ?? c.color } : c)));
   if (twin.name !== after.name) {
     if (side === 'prod') renameFinUses(list, setKey, twin.name, after.name);
     else renameProdUses(list, setKey, twin.name, after.name, run);

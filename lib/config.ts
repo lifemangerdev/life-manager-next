@@ -12,7 +12,7 @@ export type Field = {
   ic?: string; // icon shown before the label
   // ref = pick a row from another collection, combo = text with suggestions from earlier rows, chips = searchable multi-pick that also takes new values,
   // tags = comma-separated list, file = image / PDF
-  t?: 'text' | 'number' | 'date' | 'time' | 'email' | 'url' | 'password' | 'checkbox' | 'select' | 'multi' | 'phone' | 'ref' | 'combo' | 'chips' | 'tags' | 'file' | 'checklist' | 'links'; // checklist: tickable items and sub-items; links: items picked from other lists
+  t?: 'text' | 'number' | 'date' | 'time' | 'email' | 'url' | 'password' | 'color' | 'checkbox' | 'select' | 'multi' | 'phone' | 'ref' | 'combo' | 'chips' | 'tags' | 'file' | 'checklist' | 'links'; // checklist: tickable items and sub-items; links: items picked from other lists
   o?: any[]; // options for select / multi (strings or {g, o, self?} groups)
   opts?: (list: (k: string) => any[]) => any[]; // options read from the store instead of `o`
   vic?: (list: (k: string) => any[], v: string) => string; // icon shown before a 'select' value (in the dropdown, table and filters)
@@ -119,7 +119,7 @@ export const BIZ_CATS_KEY = 'bcat';
 const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bottle', 'bag', 'carton', 'can', 'roll', 'pair', 'set', 'metre', 'feet'];
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
-  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['brand', 'merch', 'qty', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
+  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw'], exp: ['brand', 'merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
   video: ['prio', 'tags'], ven: ['web', 'phone', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['att', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -497,13 +497,13 @@ export const C: Record<string, Collection> = {
     ],
     sort: 'by', asc: true,
   },
-  pcat: { f: [f('name', 'Area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' })], sort: 'id', asc: true, unique: 'name' },
+  pcat: { f: [f('name', 'Area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' }), f('color', 'Chart color', '🎨', 'color', { opt: true })], sort: 'id', asc: true, unique: 'name' },
   // business expense / budget categories (Settings › Business)
-  bcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
+  bcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   // work categories for Todo, Habits, Schedule and Time Tracker (Settings › Business)
-  wcat: { f: [f('name', 'Business area', '🧩'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍳' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'wcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
+  wcat: { f: [f('name', 'Business area', '🧩'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍳' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'wcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
   rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true }), f('side', 'Personal or professional?', '🧭', 'select', { o: [...REL_SIDES], showWhen: ['parent', ['']], noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent', noScope: true }, // has its own Personal / Professional tabs
-  fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
+  fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   bud: {
     f: [
       // asked first: what it's related to (a work one belongs to a business, uses its categories and shows in its tab), then its name

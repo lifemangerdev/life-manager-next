@@ -1,7 +1,7 @@
 'use client';
 import { ComponentType, FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FONTS, NAV, Scope, THEMES } from '@/lib/config';
-import { parseRoute, routePath } from '@/lib/slug';
+import { parseRoute, parseRouteScope, routePath } from '@/lib/slug';
 import { PhotoZoom } from './PhotoZoom';
 
 const TAB_LINKS: Record<string, string> = { 'health:log': 'physical-logger' };
@@ -319,6 +319,11 @@ function ScopeSwitch({ mini }: { mini: boolean }) {
 function AppShell() {
   const { S, saveError, readOnly } = useStore();
   const scope = useScope();
+  useEffect(() => {
+    if (readOnly) return;
+    const urlScope = parseRouteScope(location.pathname);
+    if (urlScope) setScope(urlScope);
+  }, [readOnly]);
   // N opens this page's ＋ Add (its first one on screen), unless you're typing, a pop-up is open or a modifier is held
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -381,15 +386,23 @@ function AppShell() {
   // the address follows the page; Back and Forward move between them
   useEffect(() => {
     if (readOnly) return; // 💼 Work access keeps its own address
-    if (location.pathname !== routePath(route.tab, route.sub)) history.replaceState(null, '', routePath(route.tab, route.sub));
-    const back = () => { const r = parseRoute(location.pathname); if (r) setRoute(r); };
+    const path = routePath(route.tab, route.sub, scope);
+    const urlScope = parseRouteScope(location.pathname);
+    if (urlScope && urlScope !== scope) return;
+    if (location.pathname !== path) history.replaceState(null, '', path);
+    const back = () => {
+      const urlScope = parseRouteScope(location.pathname);
+      if (urlScope) setScope(urlScope);
+      const r = parseRoute(location.pathname);
+      if (r) setRoute(r);
+    };
     window.addEventListener('popstate', back);
     return () => window.removeEventListener('popstate', back);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [scope, route.tab, route.sub]);
   const go = (tab: string, sub: string) => {
     // a link to one tab of a page (a progress photo's origin)
-    const path = routePath(tab, sub) + (TAB_LINKS[`${tab}:${sub}`] ? `?tab=${TAB_LINKS[`${tab}:${sub}`]}` : '');
+    const path = routePath(tab, sub, scope) + (TAB_LINKS[`${tab}:${sub}`] ? `?tab=${TAB_LINKS[`${tab}:${sub}`]}` : '');
     if (!readOnly && location.pathname + location.search !== path) history.pushState(null, '', path);
     setRoute({ tab, sub });
     try { sessionStorage.setItem('lifemgr-route', JSON.stringify({ tab, sub })); } catch {}

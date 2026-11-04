@@ -3,7 +3,8 @@ import { createContext, ReactNode, useContext, useEffect, useState } from 'react
 import { setTabInUrl, slugify, tabInUrl } from '@/lib/slug';
 import { useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
-import { C, inScope } from '@/lib/config';
+import { BIZ_CATS_KEY, C, inScope, WORK_CATS_KEY } from '@/lib/config';
+import { FIN_CATS_KEY, PROD_CATS_KEY, SUB_SEP, topCat } from '@/lib/categories';
 import { withIcon } from '@/lib/chartIcons';
 
 /**
@@ -334,7 +335,7 @@ export const ChartModeToggle = ({ mode, setMode }: { mode: ChartMode; setMode: (
 );
 
 /** Counts as horizontal bars, largest first, in one hue (the labels carry identity). Up to 12 rows, then "Other". */
-function CountBars({ data, fmt = String, title }: { data: Record<string, number>; fmt?: (v: number) => string; title?: string }) {
+function CountBars({ data, fmt = String, title, colors }: { data: Record<string, number>; fmt?: (v: number) => string; title?: string; colors?: Record<string, string> }) {
   let e = Object.entries(data).sort((a, b) => b[1] - a[1]);
   if (e.length > 12) e = [...e.slice(0, 11), ['Other', e.slice(11).reduce((a, x) => a + x[1], 0)]];
   const tot = e.reduce((a, x) => a + x[1], 0), top = Math.max(...e.map((x) => x[1]), 1);
@@ -345,7 +346,7 @@ function CountBars({ data, fmt = String, title }: { data: Record<string, number>
         return (
           <div className="hb-row cnt" key={k} title={tip} tabIndex={0} aria-label={tip}>
             <span className="hb-l">{withIcon(k, title)}</span>
-            <span className="hb-track"><i style={{ width: `${(v / top) * 100}%`, background: k === 'Other' ? 'var(--s-other)' : 'var(--s1)' }} /></span>
+            <span className="hb-track"><i style={{ width: `${(v / top) * 100}%`, background: k === 'Other' ? 'var(--s-other)' : colors?.[k] || 'var(--s1)' }} /></span>
             <span className="hb-v"><b>{fmt(v)}</b> <small className="mu">{Math.round((v / tot) * 100)}%</small></span>
           </div>
         );
@@ -355,15 +356,26 @@ function CountBars({ data, fmt = String, title }: { data: Record<string, number>
 }
 
 export function Pie({ title, data, mode = 'pie', fmt = String, onPick, colors }: { title: string; data: Record<string, number>; mode?: ChartMode; fmt?: (v: number) => string; onPick?: (label: string) => void; colors?: Record<string, string> }) {
+  const { list } = useStore();
+  const assigned: Record<string, string> = Object.fromEntries([FIN_CATS_KEY, PROD_CATS_KEY, BIZ_CATS_KEY, WORK_CATS_KEY].flatMap((key) =>
+    list(key).map((row: any) => [String(row.name || '').trim(), String(row.color || '').trim()]).filter((x: [string, string]) => x[0] && x[1])
+  ));
+  Object.keys(assigned).forEach((name) => { assigned[name.toLowerCase()] = assigned[name]; });
+  const colorForKey = (key: string) => {
+    if (colors?.[key]) return colors[key];
+    const direct = key.replace(/^[^\p{L}\p{N}]+\s*/u, '').replace(/\s*\([^)]*\)\s*$/, '').trim();
+    const candidates = [direct, topCat(direct), direct.split(SUB_SEP)[0]];
+    return candidates.map((name) => assigned[name] || assigned[name.toLowerCase()]).find(Boolean);
+  };
   // the slice (or legend row) pointed at, tapped or focused: shown up front with its share
   const [on, setOn] = useState<number | null>(null);
-  if (mode === 'bar') return <Card title={title}>{Object.keys(data).length ? <CountBars data={data} fmt={fmt} title={title} /> : <Empty>No data yet.</Empty>}</Card>;
+  if (mode === 'bar') return <Card title={title}>{Object.keys(data).length ? <CountBars data={data} fmt={fmt} title={title} colors={Object.fromEntries(Object.keys(data).map((key) => [key, colorForKey(key)]).filter((x) => x[1]))} /> : <Empty>No data yet.</Empty>}</Card>;
   let e = Object.entries(data).sort((a, b) => b[1] - a[1]);
   if (e.length > 8) {
     const rest = e.slice(7).reduce((a, x) => a + x[1], 0);
     e = [...e.slice(0, 7), ['Other', rest]];
   }
-  const colorOf = (k: string, i: number) => colors?.[k] || (k === 'Other' && i === e.length - 1 && e.length === 8 ? OTHER_COLOR : PIE_COLORS[i]);
+  const colorOf = (k: string, i: number) => colors?.[k] || colorForKey(k) || (k === 'Other' && i === e.length - 1 && e.length === 8 ? OTHER_COLOR : PIE_COLORS[i]);
   const tot = e.reduce((a, x) => a + x[1], 0);
   let a = -Math.PI / 2;
   const slices = e.map(([k, v], i) => {

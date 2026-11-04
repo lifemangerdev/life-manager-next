@@ -4,12 +4,14 @@ import { NAV } from './config';
 export const slugify = (s: string) => s.toLowerCase().replace(/['’]/g, '').replace(/[^\p{L}\p{N}]+/gu, '-').replace(/^-+|-+$/g, '');
 
 /** A page's address: / for Overview, /diet for a page on its own, /finance/budget for one of several. */
-export function routePath(tab: string, sub: string) {
+export function routePath(tab: string, sub: string, scope?: 'all' | 'life' | 'work') {
   const n = NAV.find((x) => x.k === tab);
-  if (!n || n.k === 'home') return '/';
-  if (n.subs.length < 2) return `/${slugify(n.t)}`;
+  const prefix = scope && scope !== 'all' ? `/${scope === 'life' ? 'personal' : 'work'}` : '';
+  if (!n || n.k === 'home') return prefix || '/';
+  if (n.subs.length < 2) return `${prefix}/${slugify(n.t)}`;
   const s = n.subs.find((x) => x.k === sub) || n.subs[0];
-  return `/${slugify(n.t)}/${slugify(s.t)}`;
+  const path = `/${slugify(n.t)}/${slugify(s.t)}`;
+  return `${prefix}${path}`;
 }
 
 // addresses from before a page was renamed still open it
@@ -17,21 +19,53 @@ const OLD_NAMES: Record<string, string> = { habits: 'habit-tracker' };
 
 /** The page an address means; null when it isn't one. */
 export function parseRoute(path: string): { tab: string; sub: string } | null {
-  const [named, b, ...rest] = path.split('/').filter(Boolean);
+  const parts = path.split('/').filter(Boolean);
+  const scoped = parts[0] === 'personal' || parts[0] === 'all' || (parts[0] === 'work' && parts.length > 1);
+  if (scoped) parts.shift();
+  const [named, b, ...rest] = parts;
+  let parsed: { tab: string; sub: string } | null = null;
   if (!named) return { tab: 'home', sub: 'x' };
   const a = OLD_NAMES[named] || named;
   const n = NAV.find((x) => slugify(x.t) === a);
-  if (!n || rest.length) return null;
-  if (!b) return { tab: n.k, sub: n.subs[0].k };
-  const s = n.subs.find((x) => slugify(x.t) === b);
-  return s ? { tab: n.k, sub: s.k } : null;
+  if (n && !rest.length) {
+    if (!b) parsed = { tab: n.k, sub: n.subs[0].k };
+    else {
+      const s = n.subs.find((x) => slugify(x.t) === b);
+      if (s) parsed = { tab: n.k, sub: s.k };
+    }
+  }
+  if (parsed || !scoped) return parsed;
+
+  // "Work" is also a legacy top-level page, so fall back to interpreting /work/job literally.
+  const legacy = path.split('/').filter(Boolean);
+  const [legacyNamed, legacySub, ...legacyRest] = legacy;
+  const legacyNav = NAV.find((x) => slugify(x.t) === (OLD_NAMES[legacyNamed] || legacyNamed));
+  if (!legacyNav || legacyRest.length) return null;
+  if (!legacySub) return { tab: legacyNav.k, sub: legacyNav.subs[0].k };
+  const legacyItem = legacyNav.subs.find((x) => slugify(x.t) === legacySub);
+  return legacyItem ? { tab: legacyNav.k, sub: legacyItem.k } : null;
+}
+
+export function parseRouteScope(path: string): 'all' | 'life' | 'work' | null {
+  const parts = path.split('/').filter(Boolean);
+  const scope = parts[0];
+  if (scope === 'personal') return 'life';
+  if (scope === 'work' && parts.length > 1) return 'work';
+  if (scope === 'all') return 'all';
+  return null;
 }
 
 /** Every page's address parts, for building them ahead of time. */
 export const allRoutes = () => [...NAV.filter((n) => n.k !== 'home').flatMap((n) => {
   const top = [slugify(n.t)];
   return n.subs.length < 2 ? [top] : [top, ...n.subs.map((s) => [slugify(n.t), slugify(s.t)])];
-}), ...Object.keys(OLD_NAMES).map((x) => [x])];
+}), ...Object.keys(OLD_NAMES).map((x) => [x]), ...['personal', 'work'].flatMap((scope) =>
+  NAV.filter((n) => n.k !== 'home').flatMap((n) =>
+    n.subs.length < 2
+      ? [[scope, slugify(n.t)]]
+      : n.subs.map((s) => [scope, slugify(n.t), slugify(s.t)])
+  )
+)];
 
 /** The tab in the address (`tab`, or `tab2` for tabs inside tabs). */
 export const tabInUrl = (param: string) => (typeof location === 'undefined' ? '' : new URLSearchParams(location.search).get(param) || '');

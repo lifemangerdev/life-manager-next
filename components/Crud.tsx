@@ -1014,6 +1014,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   if (t === 'phone') return <PhoneInput f={f} initial={String(defaults?.[f.n] ?? '')} code={String(defaults?.[f.cc || 'cc'] || cc || '+91')} />;
   if (t === 'select') return <SelectBox f={f} cur={defaults?.[f.n]} />;
   const def = defaults?.[f.n] ?? (t === 'date' && !f.blank && f.n !== 'dob' ? today() : f.now ? new Date().toTimeString().slice(0, 5) : '');
+  if (t === 'color') return <input name={f.n} type="color" defaultValue={String(def || '#5b8ff9')} required={isRequired(f)} title={f.ph} />;
   // editing a row saved as "not sure" opens with the box ticked
   if (f.unsure) return <UnsureInput f={f} t={t} def={String(def)} startUnsure={defaults && f.n in defaults ? defaults[f.n] === '' : !!f.unsureFirst} />;
   if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" />;
