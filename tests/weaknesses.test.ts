@@ -17,3 +17,10 @@ it('a contact’s designation offers ＋ Create for a new one', () => {
 it('a contact can be Other: neither personal nor professional', () => {
   expect(C.con.f.find((f) => f.n === 'side')!.o).toEqual(['Personal', 'Professional', 'Both', 'Other']);
 });
+
+it('contacts can be filtered by organisation', async () => {
+  const { valuesOf } = await import('@/components/Crud');
+  const org = C.con.f.find((f) => f.n === 'org')!;
+  expect(org.filter).toBe(true);
+  expect(valuesOf(org, { org: ['ven:3', 'ven:4@100'] })).toEqual(['ven:3', 'ven:4']);
+});

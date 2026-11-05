@@ -1721,6 +1721,8 @@ export const valuesOf = (f: Field, r: any, list?: (key: string) => any[]): strin
   if (v === undefined || v === null || v === '') return [];
   // a number filtered by ranges (e.g. length) counts as the range it falls in
   if (f.ranges) { const r = f.ranges.find(([, lo, hi]) => +v >= lo && +v < hi); return r ? [r[0]] : []; }
+  // 'links': each picked item ("ven:12"), without an amount kept after an @
+  if (f.t === 'links') return ([] as any[]).concat(v).map((x) => String(x).split('@')[0]);
   if (Array.isArray(v)) return v.map(String);
   const s = String(v);
   return s.includes(' › ') ? [s, s.split(' › ')[0]] : [s];
@@ -1812,6 +1814,7 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF }: { f
       const label = (v: string) => {
         if (f.t === 'checkbox') return f.yn ? f.yn[v === 'Yes' ? 0 : 1] : v;
         if (f.vic) { const i = f.vic(list, v); return i ? `${i} ${v}` : v; }
+        if (f.t === 'links') return linkedItems(f, v, list)[0]?.name || v;
         if (f.t !== 'ref') return v;
         const extra = refExtras(f, list).find(([e]) => e === v);
         if (extra) return extra[1];
