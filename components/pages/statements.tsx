@@ -53,7 +53,11 @@ function StatementsFor({ biz }: { biz: string }) {
         <Card title={business ? '📈 Profit & loss' : '📈 Income & expenditure'}>
           <table className="st">
             <tbody>
-              <Row l={business ? 'Revenue' : 'Earnings'} v={pl.revenue} strong />
+              {pl.refundsGiven ? <>
+                <Row l={business ? 'Sales' : 'Earnings'} v={pl.sales} />
+                <Row l="Less: refunds given" v={-pl.refundsGiven} sub />
+              </> : null}
+              <Row l={business ? (pl.refundsGiven ? 'Net revenue' : 'Revenue') : 'Earnings'} v={pl.revenue} strong />
               {pl.cogs ? <>
                 <tr><td colSpan={2} className="mu st-h">Less: cost of goods sold</td></tr>
                 {pl.cogsLines.map(([l, v]) => <Row key={l} l={l} v={-v} sub />)}
@@ -61,6 +65,7 @@ function StatementsFor({ biz }: { biz: string }) {
               </> : null}
               <tr><td colSpan={2} className="mu st-h">Less: {business ? 'operating expenses' : 'expenses'}</td></tr>
               {pl.opexLines.length ? pl.opexLines.map(([l, v]) => <Row key={l} l={l} v={-v} sub />) : <tr><td colSpan={2} className="mu">None</td></tr>}
+              {pl.refundsIn ? <Row l="Add back: refunds received" v={pl.refundsIn} sub /> : null}
               <Row l={business ? 'Operating profit' : 'After expenses'} v={pl.operating} strong />
               {pl.other ? <Row l="Add: other income" v={pl.other} sub /> : null}
               <Row l={business ? (pl.net >= 0 ? 'Net profit' : 'Net loss') : pl.net >= 0 ? 'Surplus (saved)' : 'Deficit (overspent)'} v={pl.net} strong />

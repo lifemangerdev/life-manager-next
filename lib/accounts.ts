@@ -20,6 +20,7 @@ export function incHead(r: any): string {
   if (r?.owe || r?.type === 'Bank loan') return 'Loan received';
   if (r?.type === 'Investor (equity)') return 'Capital introduced';
   if (r?.type === 'Earning') return 'Revenue';
+  if (r?.type === 'Refund') return 'Refund received';
   return 'Other income';
 }
 
@@ -38,13 +39,20 @@ const expAmt = (e: any) => (e?.share === 'Group' ? myShare(e) : +e?.amt || 0);
 export function profitAndLoss(exps: any[], incs: any[], budgetOf: (e: any) => any, from = '', to = '', catOf: (e: any) => string = (e) => e.cat) {
   const E = exps.filter(inRange(from, to)), I = incs.filter(inRange(from, to));
   const head = (e: any) => expHead(e, budgetOf(e));
-  const revenue = sum(I.filter((r) => incHead(r) === 'Revenue').map((r) => +r.amt || 0));
+  let revenue = sum(I.filter((r) => incHead(r) === 'Revenue').map((r) => +r.amt || 0));
   const cogsRows = E.filter((e) => head(e) === 'Cost of goods sold'), opexRows = E.filter((e) => head(e) === 'Operating expense');
-  const cogs = sum(cogsRows.map(expAmt)), opex = sum(opexRows.map(expAmt));
+  const cogs = sum(cogsRows.map(expAmt));
+  let opex = sum(opexRows.map(expAmt));
   const other = sum(I.filter((r) => incHead(r) === 'Other income').map((r) => +r.amt || 0));
+  // ↩️ refunds given back come off revenue, refunds got back off running costs
+  const refundsGiven = sum(E.filter((e) => head(e) === 'Refund given').map(expAmt));
+  const refundsIn = sum(I.filter((r) => incHead(r) === 'Refund received').map((r) => +r.amt || 0));
+  const sales = revenue;
+  revenue = Math.round((sales - refundsGiven) * 100) / 100;
+  opex = Math.round((opex - refundsIn) * 100) / 100;
   const gross = Math.round((revenue - cogs) * 100) / 100, operating = Math.round((gross - opex) * 100) / 100;
   return {
-    revenue, cogs, cogsLines: byKey(cogsRows, catOf, expAmt), gross, opex, opexLines: byKey(opexRows, catOf, expAmt), operating, other,
+    sales, refundsGiven, refundsIn, revenue, cogs, cogsLines: byKey(cogsRows, catOf, expAmt), gross, opex, opexLines: byKey(opexRows, catOf, expAmt), operating, other,
     net: Math.round((operating + other) * 100) / 100,
     margin: revenue ? Math.round(((operating + other) / revenue) * 1000) / 10 : null,
   };
@@ -55,13 +63,13 @@ export function cashFlow(exps: any[], incs: any[], budgetOf: (e: any) => any, fr
   const E = exps.filter(inRange(from, to)), I = incs.filter(inRange(from, to));
   const out = (h: string) => sum(E.filter((e) => expHead(e, budgetOf(e)) === h).map(expAmt));
   const inn = (h: string) => sum(I.filter((r) => incHead(r) === h).map((r) => +r.amt || 0));
-  const operating = Math.round((inn('Revenue') + inn('Other income') - out('Cost of goods sold') - out('Operating expense')) * 100) / 100;
+  const operating = Math.round((inn('Revenue') + inn('Other income') + inn('Refund received') - out('Cost of goods sold') - out('Operating expense') - out('Refund given')) * 100) / 100;
   const investing = Math.round((inn('Asset sale') + inn('Loan recovered') - out('Asset purchase') - out('Investment made')) * 100) / 100;
   const financing = Math.round((inn('Loan received') + inn('Capital introduced') - out('Loan repayment') - out('Owner’s drawings')) * 100) / 100;
   return {
     operating, investing, financing, net: Math.round((operating + investing + financing) * 100) / 100,
     lines: {
-      operating: [['Money in from revenue', inn('Revenue')], ['Other income', inn('Other income')], ['Cost of goods paid', -out('Cost of goods sold')], ['Running costs paid', -out('Operating expense')]] as Line[],
+      operating: [['Money in from revenue', inn('Revenue')], ['Other income', inn('Other income')], ['Cost of goods paid', -out('Cost of goods sold')], ['Running costs paid', -out('Operating expense')], ['Refunds received', inn('Refund received')], ['Refunds given', -out('Refund given')]] as Line[],
       investing: [['Assets bought', -out('Asset purchase')], ['Investments made', -out('Investment made')], ['Assets sold', inn('Asset sale')], ['Loans you gave, repaid', inn('Loan recovered')]] as Line[],
       financing: [['Loans taken', inn('Loan received')], ['Capital put in', inn('Capital introduced')], ['Loans repaid', -out('Loan repayment')], ['Owner’s drawings', -out('Owner’s drawings')]] as Line[],
     },
