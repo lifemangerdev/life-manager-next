@@ -454,7 +454,9 @@ export const C: Record<string, Collection> = {
       // which shows in that business's tab and uses its categories
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Group', 'Work'], filter: true }),
       { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']], filter: true },
-      f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name']], sl: (r) => r.cat, ph: 'Search budgets or type a name' }),
+      // a budget item or a dish (Diet › Dishes) picked here links the expense to it (its photo shows with the name)
+      f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name', '🎯 Budget'], ['dish', 'name', '🍲 Dish']], sl: (r) => r.cat || r.cuisine, ph: 'Search budgets and dishes, or type a name' }),
+      f('dish', 'Dish', '🍲', 'ref', { ref: 'dish', rl: (r) => r.name, none: '—', hide: true, noCol: true, noShow: true }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Amount per qty', '💲', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true, mul: ['qty', 'unit'] }),
