@@ -573,6 +573,8 @@ export function Expenses() {
     <Crud
       key={biz || 'personal'}
       k="exp"
+      // the total of what's shown, following search and filters as they change
+      fieldTotals={{ amt: (shown) => money(sumOf(shown, 'amt')) }}
       titleSuffix={(r) => lookOf(budgetOf(r, list('bud'))) || null}
       // the budget item it was bought for lends its photo (or its software's logo)
       picOf={(r) => { const b = budgetOf(r, list('bud')); return b?.photo || (b?.sw && list('sw').find((x: any) => String(x.id) === String(b.sw))?.photo) || null; }}
@@ -918,6 +920,9 @@ function SavingsSide({ side }: { side: Side }) {
 export function Banks() {
   const { list, add } = useStore();
   const r = list('bank');
+  // 📒 an account opened as its own page: its ledger
+  const [openBank, setOpenBank] = useState<any>(null);
+  const opened = openBank !== null ? r.find((b: any) => b.id === openBank) : null;
   // a bank that isn't in Vendors (Brands) yet is added there, with the account's logo
   const addVendor = async (b: any) => {
     const n = String(b.bank || '').trim();
@@ -943,13 +948,16 @@ export function Banks() {
             onEdited={(_, b) => addVendor(b)}
             confirmDelete="bank account"
             fieldTotals={{ bal: (shown) => money(sumOf(shown, 'bal')) }}
+            onOpen={(b) => setOpenBank(b.id)}
             // the businesses that use this account (picked here, or in Work › Business)
-            extra={[{ l: 'Business', ic: '🏢', cell: (b) => { const bs = list('biz').filter((x: any) => usedBy(b).includes(String(x.id))); return bs.length ? bs.map((x: any) => <span key={x.id} className="tag">🏢 {x.name}</span>) : null; } }]}
+            extra={[{ l: 'Business', ic: '🏢', cell: (b) => { const bs = list('biz').filter((x: any) => usedBy(b).includes(String(x.id))); return bs.length ? bs.map((x: any) => <span key={x.id} className="tag">🏢 {x.name}</span>) : null; } },
+              { l: 'Ledger', ic: '📒', cell: (b) => { const n = bankTxns(list, b.id).length; return <button type="button" className="fclear" onClick={() => setOpenBank(b.id)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }]}
           />
         </>
   );
   const sv = sumOf(r, 'bal', (x) => x.atype === 'Savings' || x.atype === 'Salary');
   return (
+    <>
     <Tabbed
       label={bankBiz.length ? '👤 Personal' : 'Banks'}
       // always: 🗂️ All, then 👤 Personal, then each business
@@ -964,6 +972,77 @@ export function Banks() {
       }
       main={bankList()}
     />
+    {opened ? <BankLedger b={opened} onClose={() => setOpenBank(null)} /> : null}
+    </>
+  );
+}
+
+/** 📒 What went through an account, newest first: money in and refunds received in, expenses and refunds given out (not cash, nor what someone else paid). */
+type BankTxn = { key: string; date: string; what: string; who: string; amt: number; dir: 'in' | 'out'; kind: string };
+export function bankTxns(list: (k: string) => any[], bankId: any): BankTxn[] {
+  const mine = (r: any) => String(r.bank ?? '') === String(bankId) && r.pay !== 'Cash';
+  const cons = list('con'), conName = (id: any) => (id ? cons.find((c: any) => String(c.id) === String(id))?.name || '' : '');
+  const out: BankTxn[] = [
+    ...list('inc').filter((r: any) => mine(r) && +r.amt).map((r: any): BankTxn => ({ key: `inc:${r.id}`, date: String(r.date || ''), what: r.notes || r.type || 'Money in', who: conName(r.con), amt: +r.amt, dir: 'in', kind: r.type === 'Refund' ? '↩️ Refund received' : `💰 ${r.type || 'Money in'}` })),
+    ...list('exp').filter((r: any) => mine(r) && r.payer !== 'Someone else paid' && +r.amt).map((r: any): BankTxn => ({ key: `exp:${r.id}`, date: String(r.date || ''), what: r.desc || r.cat || 'Expense', who: String(r.merch || ''), amt: +r.amt, dir: 'out', kind: '🧾 Expense' })),
+    ...list('rfd').filter((r: any) => mine(r) && +r.amt).map((r: any): BankTxn => ({ key: `rfd:${r.id}`, date: String(r.date || ''), what: r.notes || 'Refund', who: conName(r.con), amt: +r.amt, dir: 'out', kind: '↩️ Refund given' })),
+  ];
+  return out.sort((a, b) => b.date.localeCompare(a.date) || a.key.localeCompare(b.key));
+}
+
+function BankLedger({ b, onClose }: { b: any; onClose: () => void }) {
+  const { list } = useStore();
+  const [tab, setTab] = useState<'all' | 'in' | 'out'>('all');
+  const txns = bankTxns(list, b.id);
+  const ins = txns.filter((t) => t.dir === 'in'), outs = txns.filter((t) => t.dir === 'out');
+  const total = (ts: BankTxn[]) => ts.reduce((a, t) => a + t.amt, 0);
+  // the balance after each entry, worked back from today's balance (newest first)
+  let run = +b.bal || 0;
+  const after = new Map<string, number>();
+  txns.forEach((t) => { after.set(t.key, run); run -= t.dir === 'in' ? t.amt : -t.amt; });
+  const shown = tab === 'in' ? ins : tab === 'out' ? outs : txns;
+  const name = `${b.bank || 'Bank'}${b.acc ? ' ••' + String(b.acc).slice(-4) : ''}`;
+  return (
+    <FullView title={<span className="withpic">{b.logo ? <AttImg att={b.logo} alt="" className="logo" /> : '🏦'} {name} · Ledger</span>} meta={b.atype ? <span className="mu">{b.atype}</span> : null} onClose={onClose}>
+      <Stats>
+        <Stat l="🧾 Balance now" v={money(+b.bal || 0)} />
+        <Stat l="💰 Money in" v={money(total(ins))} c="var(--ac)" s={`${ins.length} entr${ins.length === 1 ? 'y' : 'ies'}`} />
+        <Stat l="💸 Money out" v={money(total(outs))} c="var(--rd)" s={`${outs.length} entr${outs.length === 1 ? 'y' : 'ies'}`} />
+      </Stats>
+      <div className="sub" role="tablist" aria-label="Ledger">
+        {([['all', `📒 Ledger (${txns.length})`], ['in', `💰 Money in (${ins.length})`], ['out', `💸 Money out (${outs.length})`]] as const).map(([k, l]) => (
+          <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
+        ))}
+      </div>
+      {shown.length ? (
+        <div className="tw">
+          <table>
+            <thead>
+              <tr>
+                <th>Date</th><th>Type</th><th>Particulars</th><th>{tab === 'in' ? 'Received from' : tab === 'out' ? 'Paid to' : 'From / to'}</th>
+                {tab !== 'out' ? <th style={{ textAlign: 'right' }}>Money in<div className="thtot">Total: {money(total(shown.filter((t) => t.dir === 'in')))}</div></th> : null}
+                {tab !== 'in' ? <th style={{ textAlign: 'right' }}>Money out<div className="thtot">Total: {money(total(shown.filter((t) => t.dir === 'out')))}</div></th> : null}
+                {tab === 'all' ? <th style={{ textAlign: 'right' }}>Balance</th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((t) => (
+                <tr key={t.key}>
+                  <td style={{ whiteSpace: 'nowrap' }}>{t.date ? fmtDate(t.date) : '—'}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{t.kind}</td>
+                  <td>{t.what}</td>
+                  <td>{t.who || '—'}</td>
+                  {tab !== 'out' ? <td style={{ textAlign: 'right', whiteSpace: 'nowrap', color: 'var(--ac)' }}>{t.dir === 'in' ? money(t.amt) : ''}</td> : null}
+                  {tab !== 'in' ? <td style={{ textAlign: 'right', whiteSpace: 'nowrap', color: 'var(--rd)' }}>{t.dir === 'out' ? money(t.amt) : ''}</td> : null}
+                  {tab === 'all' ? <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(after.get(t.key) || 0)}</td> : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <Empty>{tab === 'in' ? 'No money in to this account yet.' : tab === 'out' ? 'No money out of this account yet.' : 'Nothing has gone through this account yet. Pick it as the bank account on money in, expenses or refunds.'}</Empty>}
+      <p className="mu" style={{ fontSize: 12 }}>Balance after each entry is worked back from today’s balance. Cash payments, and expenses someone else paid, don’t go through the bank.</p>
+    </FullView>
   );
 }
 
@@ -1744,6 +1823,7 @@ function MoneyOutSide({ side }: { side: Side }) {
           {kind === 'Refund given' ? (
             <Crud key={side} k="rfd" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} empty="No refunds given yet." addLabel="Add refund given" editable confirmDelete="refund"
               fieldTotals={{ amt: (shown) => money(sumOf(shown, 'amt')) }}
+              tableOrder={['date', 'con', 'share', 'amt', 'pay', 'bank', 'notes']} tableHide={['biz', 'sale']}
               onAdded={(r) => toBank('rfd', null, r)} onEdited={(b, r) => toBank('rfd', b, r)} onDeleted={(r) => toBank('rfd', r, null)} />
           ) : rows.length ? (
             <div className="tw">
