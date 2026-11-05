@@ -2100,7 +2100,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
         💬 Quote of the day
         <SearchPick value="" onPick={pickQuote} none={freeQuotes.length ? 'Search or pick a quote…' : 'No unused quotes: add some in Quotes'} label="Quote of the day" opts={freeQuotes.map((q: any) => ({ v: String(q.id), l: QUOTE_TEXT(q) }))} />
       </label>
-      <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /><DayMoney date={entry?.date || journalDate} /><DayLearning date={entry?.date || journalDate} /></div>
+      <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /><FirstMet date={entry?.date || journalDate} /><DayMoney date={entry?.date || journalDate} /><DayLearning date={entry?.date || journalDate} /></div>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1', fontSize: 12, color: 'var(--mu)' }}>
         📓 Entry
         <div className="tb">
@@ -2137,6 +2137,22 @@ export function WhatIAte({ date }: { date: string }) {
           {kcal ? <li className="mu">🔥 {kcal} kcal in all</li> : null}
         </ul>
       ) : <p className="mu">Nothing in your food logger yet (Diet › Food logger).</p>}
+    </div>
+  );
+}
+
+/** 👋 Who you met for the first time that day: contacts whose "First met in person" is this date (and where). */
+export function FirstMet({ date }: { date: string }) {
+  const { list } = useStore();
+  const met = list('con').filter((c: any) => c.met === date);
+  if (!met.length) return null;
+  const place = (id: any) => (id ? list('plc').find((p: any) => String(p.id) === String(id))?.title || '' : '');
+  return (
+    <div className="jr-ate">
+      <h4>👋 First time met <small className="mu" style={{ fontWeight: 400 }}>from your Contacts</small></h4>
+      <ul>
+        {met.map((c: any) => <li key={c.id} className="withpic">{c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <span aria-hidden="true">👤</span>}<b>{c.name}</b>{place(c.metAt) ? <span className="mu"> · at {place(c.metAt)}</span> : null}</li>)}
+      </ul>
     </div>
   );
 }
@@ -2321,6 +2337,7 @@ function JournalEntries() {
               {r.photo ? <AttImg att={r.photo} alt={`Photo for ${fmtDate(r.date)}`} className="jph" /> : null}
               <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(r.html ? markMissed(cleanHtml(r.html), r.date) : plainToHtml(r.text)) }} />
               <WhatIAte date={r.date} />
+              <FirstMet date={r.date} />
               <DayMoney date={r.date} />
               <DayLearning date={r.date} />
               <Stamps r={r} />
@@ -2344,6 +2361,7 @@ function JournalEntries() {
           {view.photo ? <AttImg att={view.photo} alt={`Photo for ${fmtDate(view.date)}`} className="jph" /> : null}
           <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(view.html ? markMissed(cleanHtml(view.html), view.date) : plainToHtml(view.text)) }} />
           <WhatIAte date={view.date} />
+          <FirstMet date={view.date} />
           <DayMoney date={view.date} />
           <DayLearning date={view.date} />
         </FullView>

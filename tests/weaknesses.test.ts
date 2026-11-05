@@ -24,3 +24,9 @@ it('contacts can be filtered by organisation', async () => {
   expect(org.filter).toBe(true);
   expect(valuesOf(org, { org: ['ven:3', 'ven:4@100'] })).toEqual(['ven:3', 'ven:4']);
 });
+
+it('the journal shows who you first met that day', async () => {
+  const src = (await import('fs')).readFileSync('components/pages/planner.tsx', 'utf8');
+  expect(src).toMatch(/list\('con'\)\.filter\(\(c: any\) => c\.met === date\)/);
+  expect(src.match(/<FirstMet /g)?.length).toBe(3);
+});
