@@ -860,7 +860,9 @@ export const C: Record<string, Collection> = {
       // each link only when its platform is ticked
       f('iurl', 'iOS app link', '🍎', 'text', { opt: true, web: true, ph: 'Apple App Store link', showWhen: ['plat', ['Mobile application']], profileWhen: (p) => !p?.mobileOS || p.mobileOS === 'ios' || p.mobileOS === 'both' }),
       f('aurl', 'Android app link', '🤖', 'text', { opt: true, web: true, ph: 'Google Play Store link', showWhen: ['plat', ['Mobile application']], profileWhen: (p) => !p?.mobileOS || p.mobileOS === 'android' || p.mobileOS === 'both' }),
-      f('wurl', 'Web app link', '🌐', 'text', { opt: true, web: true, ph: 'e.g. figma.com', showWhen: ['plat', ['Web application']] }),
+      f('wurl', 'Website link', '🌐', 'text', { opt: true, web: true, ph: 'e.g. figma.com', showWhen: ['plat', ['Web application']] }),
+      // where you sign in and use it, which often isn't the home page (e.g. figma.com/files)
+      f('acurl', 'Access link', '🔑', 'text', { opt: true, web: true, ph: 'Where you sign in / use it, e.g. figma.com/files', showWhen: ['plat', ['Web application']] }),
       f('xurl', 'Extension link', '🧩', 'text', { opt: true, web: true, ph: 'Chrome Web Store link', showWhen: ['plat', ['Browser extension']] }),
       // one tick per platform you download it on (a row's `stock` stays "downloaded on any", shared with its budgets)
       f('dlm', 'Downloaded on mobile?', '📱', 'checkbox', { yn: ['Downloaded on mobile', 'Not on mobile'], tick: true, showWhen: ['plat', ['Mobile application']], onlyIf: (r) => [].concat(r.plat || []).includes('Mobile application' as never) }),

@@ -18,3 +18,11 @@ describe('a schedule sub-activity can be marked missed', () => {
     expect(readFileSync('components/Crud.tsx', 'utf8')).toMatch(/className=\{'chk-miss'/);
   });
 });
+
+describe('software', () => {
+  it('a website asks its access link apart from the website link', () => {
+    const fs = C.sw.f.map((f) => f.n);
+    expect(fs.indexOf('acurl')).toBe(fs.indexOf('wurl') + 1);
+    expect(C.sw.f.find((f) => f.n === 'acurl')?.showWhen).toEqual(['plat', ['Web application']]);
+  });
+});

@@ -1539,8 +1539,9 @@ function useScheduleDays(k: string) {
 function useSameSteps(k: 'sch' | 'schi') {
   const { list, patch } = useStore();
   const copy = (steps: any, r: any) => {
-    const ticked = new Map(checkItems(r.sub).map((x) => [x.t, x.d]));
-    return checkItems(steps).map((x) => ({ ...x, d: ticked.get(x.t) || undefined }));
+    // each follower keeps its own ✓ and ✕ missed marks
+    const own = new Map(checkItems(r.sub).map((x) => [x.t, x]));
+    return checkItems(steps).map(({ d, x: _x, ...y }) => { const o = own.get(y.t); return { ...y, ...(o?.d ? { d: true } : {}), ...(o?.x ? { x: 1 as const } : {}) }; });
   };
   return (r: any) => {
     let steps = r.sub;

@@ -1465,7 +1465,7 @@ export function Passwords() {
       if (!sw) return;
       fillBrand(sw, sw.name);
       if (!el.site.value.trim()) setFieldValue(el.site, sw.name);
-      if (!el.url.value.trim() && (sw.wurl || sw.iurl || sw.aurl || sw.murl)) setFieldValue(el.url, sw.wurl || sw.iurl || sw.aurl || sw.murl);
+      if (!el.url.value.trim() && (sw.acurl || sw.wurl || sw.iurl || sw.aurl || sw.murl)) setFieldValue(el.url, sw.acurl || sw.wurl || sw.iurl || sw.aurl || sw.murl);
       return;
     }
     if (name !== 'site') return;
@@ -1475,7 +1475,7 @@ export function Passwords() {
     fillBrand(sw, site);
     if (!sw || !sel) return;
     sel.value = String(sw.id);
-    const link = sw.wurl || sw.iurl || sw.aurl || sw.murl || sw.durl;
+    const link = sw.acurl || sw.wurl || sw.iurl || sw.aurl || sw.murl || sw.durl;
     if (link && el.url && !el.url.value.trim()) setFieldValue(el.url, link);
   };
   // a tab's logins: Both shows in Personal and in Work; a new one starts as that tab's
