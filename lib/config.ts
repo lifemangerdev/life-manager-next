@@ -799,7 +799,8 @@ export const C: Record<string, Collection> = {
   // the ideal schedule has the current one's fields, plus a minimum duration after the end time
   // ideal schedule: also which business an activity is for (blank = personal), each business has its own tab
   // (picked first: a business's activity is Work, so it asks the work category instead of the life area)
-  schi: { f: SCH_F.flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : x.n === 'cat' ? [x, { ...BIZ_F, l: 'For business', many: true, showWhen: ['cat', ['Work']] as [string, string[]] }] : x.n === 'wcat' ? [{ ...x, showWhen: ['cat', ['Work']] as [string, string[]] }] : x.n === 'sub' ? [f('isHab', 'Track it as a habit also?', '🎯', 'checkbox', { noCol: true }), x] : [x])).flatMap(withSteps('schi')), sort: 'from', asc: true },
+  // asked first: Related to Personal / Work / Both, then which business(es)
+  schi: { f: [...SIDE_F(), ...SCH_F.flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : x.n === 'wcat' ? [{ ...x, showWhen: ['share', ['Work', 'Both']] as [string, string[]] }] : x.n === 'sub' ? [f('isHab', 'Track it as a habit also?', '🎯', 'checkbox', { noCol: true }), x] : [x]))].flatMap(withSteps('schi')), sort: 'from', asc: true },
 
   /* ---------- Docs ---------- */
   // any other document: insurance policy, rent agreement, warranty card, certificates…

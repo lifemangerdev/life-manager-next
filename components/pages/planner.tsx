@@ -1740,7 +1740,9 @@ export function ScheduleIdeal() {
   const sameSteps = useSameSteps('schi');
   const schTick = useSchTick('schi');
   // a business's activity is Work (charts and the Personal / Work switch use it)
-  const workIfBiz = (r: any) => { if (bizIds(r).length && r.cat !== 'Work') patch('schi', r.id, { cat: 'Work' }); };
+  // older activities have no Related to: a business's one counts as Work
+  const workIfBiz = (r: any) => { if (r.share === 'Work' && r.cat !== 'Work') patch('schi', r.id, { cat: 'Work' }); };
+  const sideOf = (r: any) => r.share || (bizIds(r).length ? 'Work' : 'Personal');
   const ideal = useIdealLink();
   const dv = useScheduleDays('schi');
   // list (table / gallery, with repeat tabs) or the 24-hour day view; remembered in this browser
@@ -1753,7 +1755,8 @@ export function ScheduleIdeal() {
   const bizs = list('biz').filter((b: any) => !b.status || b.status === 'Active');
   // '*' = all activities, '' = personal ones, else a business's id
   const body = (biz: string) => {
-    const mine = (r: any) => biz === '*' || (biz ? inBiz(r, biz) : !bizIds(r).length);
+    // 👤 Personal: Personal and Both activities; a business's tab: Work and Both ones for it
+    const mine = (r: any) => biz === '*' || (biz ? sideOf(r) !== 'Personal' && inBiz(r, biz) : sideOf(r) !== 'Work');
     const inTab = dv.rows.filter(mine);
     const bizName = bizs.find((b: any) => String(b.id) === biz)?.name;
     return (
@@ -1787,8 +1790,8 @@ export function ScheduleIdeal() {
           duplicable
           photoInTitle
           filter={(r) => mine(r) && (!dv.filter || dv.filter(r))}
-          // a business's tab starts as Work, which is what asks For business
-          defaults={{ ...dv.defaults, ...(biz && biz !== '*' ? { biz, cat: 'Work' } : {}) }}
+          // a business's tab starts as Related to Work (for that business); 👤 Personal as Personal
+          defaults={{ ...dv.defaults, ...(biz && biz !== '*' ? { biz, cat: 'Work', share: 'Work' } : biz === '' ? { share: 'Personal' } : {}) }}
           editable
           confirmDelete="activity"
           extra={DURATION_COL}

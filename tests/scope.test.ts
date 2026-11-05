@@ -65,10 +65,11 @@ describe('two-way links', () => {
 });
 
 describe('the ideal schedule form', () => {
-  it('asks For business only for Work, after the life area', () => {
+  it('asks Related to (Personal / Work / Both) first, then which business for Work or Both', () => {
     const names = C.schi.f.map((x) => x.n);
-    expect(names.indexOf('biz')).toBeGreaterThan(names.indexOf('cat'));
-    expect(C.schi.f.find((x) => x.n === 'biz')!.showWhen).toEqual(['cat', ['Work']]);
+    expect(names.slice(0, 2)).toEqual(['share', 'biz']);
+    expect(C.schi.f[0].o).toEqual(['Personal', 'Work', 'Both']);
+    expect(C.schi.f.find((x) => x.n === 'biz')!.showWhen).toEqual(['share', ['Work', 'Both']]);
     expect(C.schi.f.find((x) => x.n === 'cat')!.hideWhen).toBeUndefined();
   });
 });
