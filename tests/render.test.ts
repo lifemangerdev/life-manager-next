@@ -526,7 +526,7 @@ describe('schedule ticks', () => {
     const { readFileSync } = await import('node:fs');
     const src = readFileSync('components/pages/planner.tsx', 'utf8');
     expect(src).toContain('setMissed: (r: any, missed: boolean)');
-    expect(src.match(/doneTick=\{schTick\}/g)).toHaveLength(2);
+    expect(src.match(/doneTick=\{past.doneTick \|\| schTick\}/g)).toHaveLength(2);
     expect(readFileSync('components/Crud.tsx', 'utf8').match(/<ThreeTick /g)).toHaveLength(2);
   });
 });
