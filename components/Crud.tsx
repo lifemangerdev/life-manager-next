@@ -2,6 +2,7 @@
 import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
 import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
+import { colourCss } from '@/lib/colours';
 import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocache';
 import { useScope } from '@/lib/scope';
 import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays, daysAgo } from '@/lib/util';
@@ -306,6 +307,8 @@ const fieldMark = (f: Field) => f.needWhen ? null : (f.opt || f.n === 'notes' ||
   : <span className="field-mark required" title="Required">*</span>;
 
 type Sug = { v: string; hint?: string; img?: any; rank?: number };
+/** 🎨 a round swatch of a colour's name, beside the text (nothing for a name that isn't a colour). */
+export const Swatch = ({ c }: { c: any }) => { const bg = colourCss(c); return bg ? <span className="swatch" style={{ background: bg }} aria-hidden="true" /> : null; };
 
 /** Suggestions for a 'combo' / 'chips' field from its `from` sources, with an optional hint and logo per value. */
 function useSuggestions(f: Field, k: string): Sug[] {
@@ -335,7 +338,7 @@ function useSuggestions(f: Field, k: string): Sug[] {
 }
 
 /** Dropdown under a text input: opens on focus, filters as you type, arrow keys + Enter or click to pick. */
-function useDropdown(items: Sug[], q: string, onPick: (v: string) => void, create?: (v: string) => boolean, noun = '') {
+function useDropdown(items: Sug[], q: string, onPick: (v: string) => void, create?: (v: string) => boolean, noun = '', swatch = false) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const needle = q.trim().toLowerCase();
@@ -379,6 +382,7 @@ function useDropdown(items: Sug[], q: string, onPick: (v: string) => void, creat
           >
             {s.isNew ? <span className="sug-new">＋ Create {noun ? `${noun} ` : ''}“{s.v}”</span> : <>
             {s.img ? <AttImg att={s.img} alt="" className="logo" /> : null}
+            {swatch ? <Swatch c={s.v} /> : null}
             <span>{s.v}</span>
             {s.hint ? <small className="mu">{s.hint}</small> : null}
             </>}
@@ -567,12 +571,12 @@ function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: string[]
     setQ('');
   };
   // a name not used yet offers "＋ Create" unless this field only allows configured choices
-  const dd = useDropdown(items, q, addVal, f.noCreate ? undefined : (v) => !vals.some((x) => x.toLowerCase() === v.replace(hash ? /^#+/ : /^$/, '').toLowerCase()));
+  const dd = useDropdown(items, q, addVal, f.noCreate ? undefined : (v) => !vals.some((x) => x.toLowerCase() === v.replace(hash ? /^#+/ : /^$/, '').toLowerCase()), '', !!f.swatch);
   return (
     <div className="chips sug" ref={box} data-chips={f.n}>
       {vals.map((v) => (
         <span key={v} className="tag">
-          {hash ? '#' : ''}{v}
+          {f.swatch ? <Swatch c={v} /> : null}{hash ? '#' : ''}{v}
           <button type="button" aria-label={`Edit ${v}`} title={`Edit ${v}`} onClick={() => { setVals(vals.filter((x) => x !== v)); setQ(v); requestAnimationFrame(() => box.current?.querySelector<HTMLInputElement>('input:not([type="hidden"])')?.focus()); }}>✎</button>
           <button type="button" aria-label={`Remove ${v}`} title={`Remove ${v}`} onClick={() => setVals(vals.filter((x) => x !== v))}>×</button>
           <input type="hidden" name={f.n} value={v} />
@@ -1569,7 +1573,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
     const picOf = (t: string) => list(c).find((x: any) => String(x[n] || '').trim().toLowerCase() === String(t).trim().toLowerCase())?.[pf];
     return <>{[].concat(v || []).map((t: string) => { const pic = picOf(t); return <span key={t} className="tag withpic">{pic ? <AttImg att={pic} alt="" className="logo" /> : '🏪 '}{t}</span>; })}</>;
   }
-  if (f.t === 'chips') return <>{[].concat(v || []).map((t: string) => { const i = f.vic?.(list, t); return <span key={t} className="tag">{i ? `${i} ` : ''}{t}</span>; })}</>;
+  if (f.t === 'chips') return <>{[].concat(v || []).map((t: string) => { const i = f.vic?.(list, t); return <span key={t} className="tag">{f.swatch ? <Swatch c={t} /> : null}{i ? `${i} ` : ''}{t}</span>; })}</>;
   if (f.t === 'links') return <>{linkedItems(f, v, list).map((x) => <span key={x.key} className="tag withpic">{x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}{x.name}{x.amt ? ` · ${x.amt}${x.unit ? ' ' + x.unit : ''}` : ''}</span>)}</>;
   if (f.t === 'file' && f.img && !v && f.avatar) return <Avatar r={r} className="logo-ic" />;
   if (f.t === 'file' && f.img && !v && f.fallbackIc) return <span className="logo-ic" aria-hidden="true">{f.fallbackIc(list, r)}</span>;

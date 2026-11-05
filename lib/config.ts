@@ -36,6 +36,7 @@ export type Field = {
   now?: boolean; // time field that starts at the current time
   img?: boolean; // file field that only takes photos
   hide?: boolean; // not asked in the form (set by code), still stored and shown in the table
+  swatch?: boolean; // 'chips': each value is a colour's name, shown with a swatch of it
   mulAvg?: [string, string]; // with `mul`: when its price is blank, the average of these two (or whichever is set) is the price
   mul?: [string, string, string?]; // [qty, price, fallback price]: worked out as qty × price (or the fallback when the price is blank; qty blank = 1) and locked while a price is entered; typed in when there's none
   filter?: boolean; // always offered in the filter bar, even before the rows differ on it
@@ -565,7 +566,7 @@ export const C: Record<string, Collection> = {
       f('kind', 'Service / Goods', '📦', 'select', { o: ['Goods', 'Service', 'Both'], filter: true }),
       // what a product is made of and its colour; suggests what was typed before
       f('material', 'Material type', '🧵', 'chips', { opt: true, o: ['Cotton', 'Polyester', 'Wool', 'Silk', 'Linen', 'Denim', 'Leather', 'Rubber', 'Plastic', 'Steel', 'Stainless steel', 'Aluminium', 'Iron', 'Copper', 'Brass', 'Glass', 'Wood', 'Bamboo', 'Paper', 'Cardboard', 'Ceramic', 'Silicone', 'Gold', 'Silver'], from: [['bud', 'material']], ph: 'e.g. Cotton, Steel, Plastic, Leather', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
-      f('color', 'Colour', '🎨', 'chips', { opt: true, o: ['Black', 'White', 'Grey', 'Silver', 'Gold', 'Red', 'Maroon', 'Pink', 'Orange', 'Yellow', 'Beige', 'Brown', 'Green', 'Olive', 'Blue', 'Navy blue', 'Sky blue', 'Purple', 'Multicolour', 'Transparent'], from: [['bud', 'color']], ph: 'Pick one or more, e.g. Black, White', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
+      f('color', 'Colour', '🎨', 'chips', { opt: true, swatch: true, o: ['Black', 'White', 'Grey', 'Silver', 'Gold', 'Red', 'Maroon', 'Pink', 'Orange', 'Yellow', 'Beige', 'Brown', 'Green', 'Olive', 'Blue', 'Navy blue', 'Sky blue', 'Purple', 'Multicolour', 'Transparent'], from: [['bud', 'color']], ph: 'Pick one or more, e.g. Black, White', filter: true, showWhen: ['kind', ['Goods', 'Both']] }),
       // its size and weight, for what's bought as goods
       f('dimL', 'Length', '📏', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 30', hideWhen: ['kind', ['Service']] }),
       f('dimW', 'Width', '↔️', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 20', hideWhen: ['kind', ['Service']] }),

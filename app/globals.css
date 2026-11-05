@@ -499,6 +499,7 @@ form .fsec{flex-basis:100%;grid-column:1/-1;margin:10px 0 0;padding-top:10px;bor
 .spick.chk-deleg{display:inline-block;width:150px;max-width:150px;padding:0;border:0;background:none}.spick.chk-deleg input{font-size:12px;padding:4px 6px}
 .spick.chk-deleg.set input{border-color:var(--ac);background:var(--acs)}.spick.chk-deleg .sug-list{min-width:220px}
 .chk-buds{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px}.chk-buds .tag{font-size:12px;margin:0}.chk-buds .tag button{background:none;border:0;padding:0 0 0 4px;font:inherit;color:var(--mu);cursor:pointer}.chk-view .chk-bud{font-size:11px;margin:0}
+.swatch{display:inline-block;width:12px;height:12px;border-radius:50%;border:1px solid var(--bd);margin-right:5px;vertical-align:-1px;flex:none;box-shadow:inset 0 0 0 1px rgba(0,0,0,.06)}
 /* long text wraps instead of being cut off: checklist items (Sub ☑️) while editing and when shown, and names in a
    table's name column (sub-tasks, sub-habits…), frozen or not */
 .chk-row{align-items:flex-start}.chk-row>.draghd,.chk-row>input[type=checkbox]{margin-top:9px}

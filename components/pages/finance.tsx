@@ -5,7 +5,7 @@ import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
 import { bothCats } from '@/lib/config';
 import { catCovers, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
-import { ComponentType, ReactNode, useContext, useEffect, useState } from 'react';
+import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
 import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
 import { NavCtx } from './home';
 import { useStore } from '@/lib/store';
@@ -20,7 +20,7 @@ import { SalesForecast } from '../SalesForecast';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { sizeText, cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, FullView, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
-import { LinkText, AttImg, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
+import { LinkText, AttImg, Swatch, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 import { budPrice } from '@/lib/budprice';
@@ -247,6 +247,12 @@ export const buyUnitText = (b: any) => {
   if (!b?.buyUnit) return '';
   const own = unitText(b.buyQty, b.buyUnit);
   return b.share === 'Both' && +b.buyQtyWork && +b.buyQtyWork !== +b.buyQty ? `👤 ${own} · 💼 ${unitText(b.buyQtyWork, b.buyUnit)}` : own;
+};
+/** lookOf with a 🎨 swatch beside each colour. */
+export const Look = ({ b }: { b: any }) => {
+  if (!b) return null;
+  const mat = [].concat(b.material || []).join(', '), cols: string[] = [].concat(b.color || []), unit = buyUnitText(b);
+  return <>{mat ? ` (${mat})` : ''}{cols.length ? <> ({cols.map((c, i) => <Fragment key={c}>{i ? ', ' : ''}<Swatch c={c} />{c}</Fragment>)})</> : null}{unit ? ` (${unit})` : ''}</>;
 };
 export const lookOf = (b: any) => (b ? [[].concat(b.material || []).join(', '), [].concat(b.color || []).join(', '), buyUnitText(b)].filter(Boolean).map((x) => ` (${x})`).join('') : '');
 export const budgetOf = (r: any, buds: any[]) =>
@@ -579,7 +585,7 @@ export function Expenses() {
       k="exp"
       // the total of what's shown, following search and filters as they change
       fieldTotals={{ amt: (shown) => money(sumOf(shown, 'amt')) }}
-      titleSuffix={(r) => lookOf(budgetOf(r, list('bud'))) || null}
+      titleSuffix={(r) => (lookOf(budgetOf(r, list('bud'))) ? <Look b={budgetOf(r, list('bud'))} /> : null)}
       // the budget item it was bought for lends its photo (or its software's logo)
       picOf={(r) => { const b = budgetOf(r, list('bud')); return b?.photo || (b?.sw && list('sw').find((x: any) => String(x.id) === String(b.sw))?.photo) || (r.dish && list('dish').find((x: any) => String(x.id) === String(r.dish))?.photo) || dishOf(r)?.photo || null; }}
       empty={biz === '*' ? 'No expenses yet.' : biz ? `No expenses for ${bizName(biz)} yet.` : 'No expenses yet.'}
@@ -1378,7 +1384,7 @@ export function Budget() {
         {pic ? <AttImg att={pic} alt={b.name || b.cat} className="cph fit" /> : <div className="cph">🎯</div>}
         <div className="bc-head">
           <div className="bc-title">
-            <h4>{b.name || b.cat}{lookOf(b)}</h4>
+            <h4>{b.name || b.cat}<Look b={b} /></h4>
             <small className="mu">{b.share === 'Both' && b.catWork ? `👤 ${catLabel(catList, b.cat) || 'Unassigned'} · 💼 ${catLabel(catList, b.catWork)}` : catLabel(catList, b.cat) || 'Unassigned'}{b.area ? ` · ${b.area}` : ''}{b.area === 'Work' && workName(list, b.work) ? ` › ${workName(list, b.work)}` : ''}</small>
           </div>
         </div>
@@ -1468,7 +1474,7 @@ export function Budget() {
     <Crud
       key={`${mode}-${biz || 'personal'}-${archived}`}
       k="bud"
-      titleSuffix={(r) => <>{lookOf(r)}{String(r.hi || '').trim() ? <span className="mu" style={{ fontWeight: 400 }}> ({String(r.hi).trim()})</span> : null}</>}
+      titleSuffix={(r) => <><Look b={r} />{String(r.hi || '').trim() ? <span className="mu" style={{ fontWeight: 400 }}> ({String(r.hi).trim()})</span> : null}</>}
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
       noAdd={archived}
