@@ -18,3 +18,9 @@ it('a refund given (Money Out) comes off revenue, a refund received off running 
   expect(bankMove('rfd', rfds[0])).toEqual(['1', -300]);
   expect(moneyOut({ exp: [], rfd: rfds, debt: [], inv: [], con: [] }, () => null).map((r) => [r.kind, r.amt])).toEqual([['Refund given', 300]]);
 });
+
+it('the overview and earning goal take refunds given off earnings', async () => {
+  const src = (await import('fs')).readFileSync('components/pages/finance.tsx', 'utf8');
+  expect(src).toMatch(/r\.type === 'Earning'\) - refunds;/);
+  expect(src).toMatch(/sumOf\(refunds, 'amt'/);
+});

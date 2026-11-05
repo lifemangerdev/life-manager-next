@@ -100,9 +100,9 @@ function GoalBreakdown({ goalKey, title, ask }: { goalKey: string; title: string
     const iso = ld(new Date(y, mo, d, 12));
     work.forEach((x: any) => { if (occursOn(x, iso)) minsSoFar += spanOf(x.from, x.to); });
   }
-  // what you actually earned: Money In entries of type "Earning", per period
-  const earn = list('inc').filter((r: any) => r.type === 'Earning');
-  const sumIf = (fn: (d: string) => boolean) => sumOf(earn, 'amt', (r) => !!r.date && fn(r.date));
+  // what you actually earned: Money In entries of type "Earning", less refunds given (Money Out), per period
+  const earn = list('inc').filter((r: any) => r.type === 'Earning'), refunds = list('rfd');
+  const sumIf = (fn: (d: string) => boolean) => sumOf(earn, 'amt', (r) => !!r.date && fn(r.date)) - sumOf(refunds, 'amt', (r) => !!r.date && fn(r.date));
   const q = Math.floor(mo / 3), monday = weekStartOf(t);
   const earned = sumIf((d) => ym(d) === cm());
   const rateSoFar = minsSoFar ? earned / (minsSoFar / 60) : null;
@@ -172,15 +172,18 @@ export function FinOverview() {
   const [from, to] = periodRange(per), perLabel = OVERVIEW_PERIODS.find(([k]) => k === per)![1].toLowerCase();
   const inPer = (r: any) => String(r.date || '') >= from && String(r.date || '') <= to;
   const inc = sumOf(list('inc'), 'amt', inPer);
-  const earnings = sumOf(list('inc'), 'amt', (r) => inPer(r) && r.type === 'Earning');
+  // ↩️ refunds given (Money Out) come off earnings and savings; they aren't expenses
+  const refunds = sumOf(list('rfd'), 'amt', inPer);
+  const earnings = sumOf(list('inc'), 'amt', (r) => inPer(r) && r.type === 'Earning') - refunds;
   const exp = sumOf(list('exp'), 'amt', inPer);
+  const saved = inc - exp - refunds;
   const assets = sumOf(list('inv'), 'val'), cost = sumOf(list('inv'), 'cost');
   const debts = list('debt');
   const owed = sumOf(debts.filter((r: any) => !r.direction || r.direction === 'Owed'), 'bal');
   const lent = sumOf(debts.filter((r: any) => r.direction === 'Lent'), 'bal');
   const bank = sumOf(list('bank'), 'bal');
   // cash in hand: everything received in cash minus everything paid in cash (Payment method = Cash)
-  const cash = sumOf(list('inc'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('exp'), 'amt', (r) => r.pay === 'Cash');
+  const cash = sumOf(list('inc'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('exp'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('rfd'), 'amt', (r) => r.pay === 'Cash');
   const cashSaved = sumOf(list('sav'), 'saved', (r) => r.bank === 'cash');
   const by: Record<string, number> = {};
   list('exp').filter(inPer).forEach((r) => { const c = topCat(r.cat) || 'Not set'; by[c] = (by[c] || 0) + (+r.amt || 0); });
@@ -191,9 +194,9 @@ export function FinOverview() {
       </div>
       <Stats>
         <Stat l={`💰 Money In (${perLabel})`} v={money(inc)} c="var(--ac)" />
-        <Stat l={`📈 Earnings (${perLabel})`} v={money(earnings)} c="var(--ac)" />
+        <Stat l={`📈 Earnings (${perLabel})`} v={money(earnings)} c="var(--ac)" s={refunds ? `after ${money(refunds)} refunded` : undefined} />
         <Stat l={`💸 Expenses (${perLabel})`} v={money(exp)} c="var(--rd)" />
-        <Stat l={(inc - exp < 0 ? '⚠️' : '🐖') + ' Savings'} v={money(inc - exp)} c={inc - exp < 0 ? 'var(--rd)' : undefined} />
+        <Stat l={(saved < 0 ? '⚠️' : '🐖') + ' Savings'} v={money(saved)} c={saved < 0 ? 'var(--rd)' : undefined} />
         {scope !== 'work' ? <Stat l="🏛️ Net worth" v={money(assets + bank + Math.max(0, cash) + lent - owed)} /> : null}
       </Stats>
       <Stats>
