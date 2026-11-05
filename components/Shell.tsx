@@ -319,12 +319,6 @@ function ScopeSwitch({ mini }: { mini: boolean }) {
 function AppShell() {
   const { S, saveError, readOnly } = useStore();
   const scope = useScope();
-  // 📴 every page's code is fetched once the app is up (and kept by public/sw.js), so pages not opened yet still work offline
-  useEffect(() => {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-    const t = setTimeout(() => Object.values(LOADERS).forEach((l) => l().catch(() => {})), 8000);
-    return () => clearTimeout(t);
-  }, []);
   useEffect(() => {
     if (readOnly) return;
     const urlScope = parseRouteScope(location.pathname);
@@ -427,6 +421,9 @@ function AppShell() {
     return () => clearTimeout(t);
   }, []);
   const sub = item.subs.find((s) => s.k === route.sub) || item.subs[0];
+  // the browser tab says which page: "Expenses | Life Manager" (a page on its own by its own name)
+  const pageName = item.subs.length > 1 ? sub.t : item.t;
+  useEffect(() => { document.title = `${pageName} | Life Manager`; }, [pageName]);
   const pageKey = ALIAS[`${item.k}:${sub.k}`] || `${item.k}:${sub.k}`;
   const Page = PAGES[pageKey] || (() => null);
 
