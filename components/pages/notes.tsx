@@ -260,7 +260,7 @@ function NoteList({ which }: { which: Which }) {
                 <button className="x" title="Edit" onClick={(e) => { e.stopPropagation(); setEditing(n); }}>✏️</button>
                 <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setPendingDel(n); }}>✕</button>
               </div>
-              <h4 style={{ paddingRight: 140 }}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</h4>
+              <h4 className="note-t" title={n.title || 'Untitled'}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</h4>
               <div className="rt note-body" dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(n.html || '')) }} />
               {(n.voice || []).length ? <div className="voice-list">{n.voice.map((c: VoiceClip) => <VoicePlayer key={c.id} clip={c} />)}</div> : null}
               <div>
