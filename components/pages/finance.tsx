@@ -1,7 +1,7 @@
 'use client';
 import { debtName } from '@/lib/debts';
 import { expHead } from '@/lib/accounts';
-import { applyBankDeltas, bankDeltas } from '@/lib/bankflow';
+import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
 import { bothCats } from '@/lib/config';
 import { catCovers, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
@@ -777,7 +777,7 @@ function IncomeSide({ side }: { side: Side }) {
 /** 🏦 Keeps bank balances in step with money in and expenses (lib/bankflow). */
 function useBankFlow() {
   const { list, patch } = useStore();
-  return (k: 'inc' | 'exp' | 'rfd', before: any, after: any) => applyBankDeltas(bankDeltas(k, before, after), list('bank'), patch);
+  return (k: 'inc' | 'exp' | 'rfd', before: any, after: any) => applyBankDeltas(bankDeltas(k, before, after, (r) => holderBank(list, r)), list('bank'), patch);
 }
 
 /** Savings goals with progress, plus what's actually being saved each month (money in − money out). */
@@ -977,6 +977,20 @@ export function Banks() {
   );
 }
 
+/** 👤 The contact an expense paid (Paid to) or money in came from (Received from): picked, or matched by name. */
+export function rowContact(list: (k: string) => any[], r: any) {
+  const cons = list('con');
+  if (r?.con) { const c = cons.find((x: any) => String(x.id) === String(r.con)); if (c) return c; }
+  const m = String(r?.merch || '').trim().toLowerCase();
+  return m ? cons.find((x: any) => String(x.name || '').trim().toLowerCase() === m) || null : null;
+}
+/** That contact's bank account here (Banks › Account holder), if any: the first one linked to them. */
+export function holderBank(list: (k: string) => any[], r: any): string | null {
+  const c = rowContact(list, r);
+  const b = c ? list('bank').find((x: any) => String(x.con ?? '') === String(c.id)) : null;
+  return b ? String(b.id) : null;
+}
+
 /** 📒 What went through an account, newest first: money in and refunds received in, expenses and refunds given out (not cash, nor what someone else paid). */
 type BankTxn = { key: string; date: string; what: string; who: string; amt: number; dir: 'in' | 'out'; kind: string };
 export function bankTxns(list: (k: string) => any[], bankId: any): BankTxn[] {
@@ -987,6 +1001,16 @@ export function bankTxns(list: (k: string) => any[], bankId: any): BankTxn[] {
     ...list('exp').filter((r: any) => mine(r) && r.payer !== 'Someone else paid' && +r.amt).map((r: any): BankTxn => ({ key: `exp:${r.id}`, date: String(r.date || ''), what: r.desc || r.cat || 'Expense', who: String(r.merch || ''), amt: +r.amt, dir: 'out', kind: '🧾 Expense' })),
     ...list('rfd').filter((r: any) => mine(r) && +r.amt).map((r: any): BankTxn => ({ key: `rfd:${r.id}`, date: String(r.date || ''), what: r.notes || 'Refund', who: conName(r.con), amt: +r.amt, dir: 'out', kind: '↩️ Refund given' })),
   ];
+  // 👤 its holder's side: what expenses paid them came in, what money in received from them went out
+  const banks = list('bank'), here = banks.find((x: any) => String(x.id) === String(bankId));
+  if (here?.con) {
+    const bankName = (id: any) => { const x = banks.find((y: any) => String(y.id) === String(id)); return x ? `${x.bank}${x.acc ? ' ••' + String(x.acc).slice(-4) : ''}` : ''; };
+    const payer = (r: any) => (bizIds(r).length ? list('biz').find((x: any) => String(x.id) === bizIds(r)[0])?.name : '') || bankName(r.bank) || 'You';
+    list('exp').filter((r: any) => holderMove('exp', r, (x) => holderBank(list, x))?.[0] === String(bankId)).forEach((r: any) =>
+      out.push({ key: `expc:${r.id}`, date: String(r.date || ''), what: r.desc || r.cat || 'Payment', who: payer(r), amt: +r.amt, dir: 'in', kind: '👤 Paid to holder' }));
+    list('inc').filter((r: any) => holderMove('inc', r, (x) => holderBank(list, x))?.[0] === String(bankId)).forEach((r: any) =>
+      out.push({ key: `incc:${r.id}`, date: String(r.date || ''), what: r.notes || r.type || 'Payment', who: payer(r), amt: +r.amt, dir: 'out', kind: '👤 Paid by holder' }));
+  }
   return out.sort((a, b) => b.date.localeCompare(a.date) || a.key.localeCompare(b.key));
 }
 
@@ -1784,7 +1808,9 @@ function MoneyOutSide({ side }: { side: Side }) {
   const needle = q.trim().toLowerCase();
   const rows = every.filter((r) => (kind === 'All' || r.kind === kind) && (!needle || `${r.name} ${r.to} ${r.cat || ''}`.toLowerCase().includes(needle)));
   const total = (rs: OutRow[]) => rs.reduce((a, r) => a + r.amt, 0);
-  const byKind: [string, number, number][] = kinds.filter((k) => every.some((r) => r.kind === k)).map((k) => { const rs = every.filter((r) => r.kind === k); return [`${OUT_ICON[k]} ${k}`, total(rs), rs.length] as [string, number, number]; }).sort((a, b) => b[1] - a[1]);
+  // 🥧 pie or bars, like Expenses; the rows behind a slice open in a list (named and paid to as an expense's are)
+  const [chart, setChart] = useChartMode('moneyout', 'pie');
+  const asRows = every.map((r) => ({ ...r, id: r.key, desc: r.name, merch: r.to }));
   const periodPick = (
     <div className="vtog" role="group" aria-label="Period">
       {OUT_PERIODS.map((p) => <button key={p} type="button" className={period === p ? 'on' : ''} aria-pressed={period === p} onClick={() => setPeriod(p)}>{p}</button>)}
@@ -1800,8 +1826,13 @@ function MoneyOutSide({ side }: { side: Side }) {
             <Stat l={`Money out · ${period.toLowerCase()}`} v={money(total(every))} c="var(--rd)" />
             {kinds.filter((k) => every.some((r) => r.kind === k)).map((k) => <Stat key={k} l={`${OUT_ICON[k]} ${k}`} v={money(total(every.filter((r) => r.kind === k)))} />)}
           </Stats>
-          <h4 style={{ margin: '16px 0 8px' }}>By type</h4>
-          <HBars rows={byKind} total={total(every)} wrap />
+          <div className="an-bar" style={{ marginTop: 12 }}><ChartModeToggle mode={chart} setMode={setChart} /></div>
+          {every.length ? <>
+            <Breakdown mode={chart} title="💸 By type" rows={groupSum(asRows, (r) => `${OUT_ICON[r.kind as OutKind]} ${r.kind}`)} total={total(every)} />
+            {side === '*' ? <Breakdown mode={chart} title="👥 Personal vs work" rows={groupSum(asRows, (r) => (bizIds(r).length ? `🏢 ${list('biz').find((b: any) => String(b.id) === bizIds(r)[0])?.name || 'Work'}` : r.share === 'Work' ? '💼 Work' : '👤 Personal'))} total={total(every)} /> : null}
+            <Breakdown mode={chart} title="🏪 Top paid to" rows={groupSum(asRows, (r) => (r.merch ? '🏪 ' + r.merch : '❔ Not set'))} total={total(every)} />
+            <Breakdown mode={chart} title="🏷️ Expenses by category" rows={groupSum(asRows.filter((r) => r.kind === 'Expense'), (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)) || '❔ Not set')} total={total(every.filter((r) => r.kind === 'Expense'))} />
+          </> : <Empty>No money out {period === 'All time' ? 'yet' : period.toLowerCase()}.</Empty>}
         </>
       }
       main={

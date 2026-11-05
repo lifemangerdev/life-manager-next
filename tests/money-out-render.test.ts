@@ -18,6 +18,10 @@ it('Money Out has a Refund given tab to add refunds, and lists them', async () =
   const btn = (re: RegExp) => [...el.querySelectorAll('button')].find((b) => re.test(b.textContent || '')) as HTMLElement;
   await act(async () => { btn(/All time/).click(); });
   expect(el.textContent).toContain('Order cancelled');
+  await act(async () => { btn(/Analytics/).click(); });
+  expect(el.textContent).toContain('By type');
+  expect(btn(/Bar|Pie/)).toBeTruthy();
+  await act(async () => { ([...el.querySelectorAll('[role=tab], button')].find((b) => /Money Out|List/.test(b.textContent || '') && !/Analytics/.test(b.textContent || '')) as HTMLElement)?.click(); });
   await act(async () => { btn(/↩️ Refund given/).click(); });
   expect(btn(/Add refund given/)).toBeTruthy();
   await act(async () => { root.unmount(); });

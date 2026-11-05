@@ -32,3 +32,18 @@ it('opens as its own page from the Banks list', async () => {
   expect(document.body.textContent).toMatch(/11,000/);
   await act(async () => { root.unmount(); });
 });
+
+it('an expense paid to a contact credits the account they hold, and shows in its ledger', async () => {
+  const { bankDeltas } = await import('@/lib/bankflow');
+  const { holderBank, bankTxns } = await import('@/components/pages/finance');
+  rows.con = [{ id: 7, name: 'Dev' }];
+  rows.bank = [...rows.bank, { id: 2, bank: 'SBI', acc: '99990001', bal: 0, con: 7 }];
+  rows.biz = [{ id: 5, name: 'Owala’s Kitchen' }];
+  const pay = { id: 9, date: '2026-11-05', amt: 20000, desc: 'Dev', cat: 'Founder', merch: 'Dev', bank: 1, pay: 'Net banking', biz: ['5'] };
+  const d = bankDeltas('exp', null, pay, (r) => holderBank(store.list, r));
+  expect([...d]).toEqual([['1', -20000], ['2', 20000]]);
+  // in cash, nothing reaches his bank
+  expect([...bankDeltas('exp', null, { ...pay, pay: 'Cash' }, (r) => holderBank(store.list, r))]).toEqual([]);
+  rows.exp = [...rows.exp, pay];
+  expect(bankTxns(store.list, 2).map((t) => [t.dir, t.amt, t.who])).toEqual([['in', 20000, 'Owala’s Kitchen']]);
+});
