@@ -942,6 +942,7 @@ export function Banks() {
             onAdded={addVendor}
             onEdited={(_, b) => addVendor(b)}
             confirmDelete="bank account"
+            fieldTotals={{ bal: (shown) => money(sumOf(shown, 'bal')) }}
             // the businesses that use this account (picked here, or in Work › Business)
             extra={[{ l: 'Business', ic: '🏢', cell: (b) => { const bs = list('biz').filter((x: any) => usedBy(b).includes(String(x.id))); return bs.length ? bs.map((x: any) => <span key={x.id} className="tag">🏢 {x.name}</span>) : null; } }]}
           />
