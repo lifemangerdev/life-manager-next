@@ -9,7 +9,7 @@ export type OutKind = (typeof OUT_KINDS)[number];
 export const OUT_ICON: Record<OutKind, string> = { Expense: '🧾', 'Refund given': '↩️', 'Debt repayment': '🤝', Donation: '🎁', 'Money lent': '💸', Investment: '💹' };
 // where each one is kept, to open it
 export const OUT_PAGE: Record<OutKind, [string, string, string]> = {
-  Expense: ['fin', 'exp', 'Expenses'], 'Refund given': ['fin', 'exp', 'Expenses'], 'Debt repayment': ['fin', 'exp', 'Expenses'], Donation: ['fin', 'exp', 'Expenses'],
+  Expense: ['fin', 'exp', 'Expenses'], 'Refund given': ['fin', 'inc', 'Money In'], 'Debt repayment': ['fin', 'exp', 'Expenses'], Donation: ['fin', 'exp', 'Expenses'],
   'Money lent': ['fin', 'debt', 'Debts'], Investment: ['fin', 'invest', 'Investments'],
 };
 export type OutRow = { key: string; kind: OutKind; date: string; name: string; to: string; amt: number; share?: string; biz?: any; cat?: string };
@@ -17,13 +17,20 @@ export type OutRow = { key: string; kind: OutKind; date: string; name: string; t
 const about = (r: any) => `${r.desc || ''} ${r.cat || ''}`;
 const dayOf = (r: any) => String(r.date || r.created || '').slice(0, 10);
 
-export function moneyOut(l: { exp: any[]; debt: any[]; inv: any[]; con: any[] }, debtOf: (id: any) => any): OutRow[] {
+export function moneyOut(l: { exp: any[]; debt: any[]; inv: any[]; con: any[]; inc?: any[] }, debtOf: (id: any) => any): OutRow[] {
   const out: OutRow[] = [];
+  // ↩️ money given back on a sale (Money In › Refunded to customer): not an expense, but it did leave
+  (l.inc || []).forEach((r) => {
+    const amt = +r.refunded || 0;
+    if (!amt) return;
+    const who = r.con ? l.con.find((c) => String(c.id) === String(r.con))?.name || '' : '';
+    out.push({ key: `inc:${r.id}`, kind: 'Refund given', date: dayOf(r), name: r.notes || r.type || 'Refund', to: who, amt, share: r.share, biz: r.biz });
+  });
   l.exp.forEach((r) => {
     // a group expense someone else paid didn't leave your pocket
     const amt = r.share === 'Group' && r.payer === 'Someone else paid' ? 0 : +r.amt || 0;
     if (!amt) return;
-    const kind: OutKind = r.acct === 'Refund given' ? 'Refund given' : r.debt || /\b(emi|loan|debt|repay\w*)\b/i.test(about(r)) ? 'Debt repayment' : /donat|charit/i.test(about(r)) ? 'Donation' : 'Expense';
+    const kind: OutKind = r.debt || /\b(emi|loan|debt|repay\w*)\b/i.test(about(r)) ? 'Debt repayment' : /donat|charit/i.test(about(r)) ? 'Donation' : 'Expense';
     const d = r.debt ? debtOf(r.debt) : null;
     out.push({ key: `exp:${r.id}`, kind, date: dayOf(r), name: r.desc || r.cat || 'Expense', to: d ? `${d.name || debtName(d, l.con)}` : String(r.merch || ''), amt, share: r.share, biz: r.biz, cat: r.cat });
   });

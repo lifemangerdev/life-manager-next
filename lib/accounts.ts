@@ -44,8 +44,8 @@ export function profitAndLoss(exps: any[], incs: any[], budgetOf: (e: any) => an
   const cogs = sum(cogsRows.map(expAmt));
   let opex = sum(opexRows.map(expAmt));
   const other = sum(I.filter((r) => incHead(r) === 'Other income').map((r) => +r.amt || 0));
-  // ↩️ refunds given back come off revenue, refunds got back off running costs
-  const refundsGiven = sum(E.filter((e) => head(e) === 'Refund given').map(expAmt));
+  // ↩️ refunds given back (on the sale) come off revenue, refunds got back off running costs
+  const refundsGiven = sum(I.filter((r) => incHead(r) === 'Revenue').map((r) => +r.refunded || 0));
   const refundsIn = sum(I.filter((r) => incHead(r) === 'Refund received').map((r) => +r.amt || 0));
   const sales = revenue;
   revenue = Math.round((sales - refundsGiven) * 100) / 100;
@@ -63,13 +63,14 @@ export function cashFlow(exps: any[], incs: any[], budgetOf: (e: any) => any, fr
   const E = exps.filter(inRange(from, to)), I = incs.filter(inRange(from, to));
   const out = (h: string) => sum(E.filter((e) => expHead(e, budgetOf(e)) === h).map(expAmt));
   const inn = (h: string) => sum(I.filter((r) => incHead(r) === h).map((r) => +r.amt || 0));
-  const operating = Math.round((inn('Revenue') + inn('Other income') + inn('Refund received') - out('Cost of goods sold') - out('Operating expense') - out('Refund given')) * 100) / 100;
+  const refunded = sum(I.filter((r) => incHead(r) === 'Revenue').map((r) => +r.refunded || 0));
+  const operating = Math.round((inn('Revenue') - refunded + inn('Other income') + inn('Refund received') - out('Cost of goods sold') - out('Operating expense')) * 100) / 100;
   const investing = Math.round((inn('Asset sale') + inn('Loan recovered') - out('Asset purchase') - out('Investment made')) * 100) / 100;
   const financing = Math.round((inn('Loan received') + inn('Capital introduced') - out('Loan repayment') - out('Owner’s drawings')) * 100) / 100;
   return {
     operating, investing, financing, net: Math.round((operating + investing + financing) * 100) / 100,
     lines: {
-      operating: [['Money in from revenue', inn('Revenue')], ['Other income', inn('Other income')], ['Cost of goods paid', -out('Cost of goods sold')], ['Running costs paid', -out('Operating expense')], ['Refunds received', inn('Refund received')], ['Refunds given', -out('Refund given')]] as Line[],
+      operating: [['Money in from revenue', inn('Revenue')], ['Other income', inn('Other income')], ['Cost of goods paid', -out('Cost of goods sold')], ['Running costs paid', -out('Operating expense')], ['Refunds received', inn('Refund received')], ['Refunds given', -refunded]] as Line[],
       investing: [['Assets bought', -out('Asset purchase')], ['Investments made', -out('Investment made')], ['Assets sold', inn('Asset sale')], ['Loans you gave, repaid', inn('Loan recovered')]] as Line[],
       financing: [['Loans taken', inn('Loan received')], ['Capital put in', inn('Capital introduced')], ['Loans repaid', -out('Loan repayment')], ['Owner’s drawings', -out('Owner’s drawings')]] as Line[],
     },

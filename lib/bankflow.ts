@@ -6,7 +6,8 @@ type Row = any;
 /** How much a row moves its account: + for money in, − for an expense; nothing in cash, or if someone else paid. */
 export function bankMove(k: 'inc' | 'exp', r: Row): [string, number] | null {
   if (!r || !r.bank || r.pay === 'Cash' || (k === 'exp' && r.payer === 'Someone else paid')) return null;
-  const amt = +r.amt || 0;
+  // a sale refunded to the customer only keeps what's left
+  const amt = (+r.amt || 0) - (k === 'inc' ? +r.refunded || 0 : 0);
   return amt ? [String(r.bank), k === 'inc' ? amt : -amt] : null;
 }
 /** The change to each account when a row goes from `before` to `after` (either can be null: added, or deleted). */

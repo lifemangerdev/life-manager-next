@@ -212,8 +212,8 @@ const knownSince = (r: any) => {
 };
 
 /** 📒 Accounting heads (lib/accounts): what an expense or money in is to the books, and when a debt falls due. */
-// ↩️ refunds: one you give back to a customer cuts revenue; one you get back cuts running costs
-export const EXP_HEADS = ['Operating expense', 'Cost of goods sold', 'Refund given', 'Asset purchase', 'Investment made', 'Loan repayment', 'Owner’s drawings'];
+// ↩️ refunds aren't expenses: one you give back is on the sale (Money In › Refunded to customer) and cuts revenue; one you get back (Money In › Refund) cuts running costs
+export const EXP_HEADS = ['Operating expense', 'Cost of goods sold', 'Asset purchase', 'Investment made', 'Loan repayment', 'Owner’s drawings'];
 export const INC_HEADS = ['Revenue', 'Other income', 'Refund received', 'Loan received', 'Loan recovered', 'Capital introduced', 'Asset sale'];
 export const DEBT_TERMS = ['Short term (due within a year)', 'Long term'];
 const ACCT_PH = '— Worked out for you';
@@ -490,7 +490,7 @@ export const C: Record<string, Collection> = {
     ],
     sort: 'date',
   },
-  inc: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date', { yesterday: true }), f('type', 'Type', '🧩', 'select', { o: ['Bank loan', 'Earning', 'Investor (equity)', 'Refund'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('acct', 'Accounting head', '📒', 'select', { o: INC_HEADS, none: ACCT_PH, opt: true, filter: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', opt: true, filter: true, hideWhen: ['pay', ['Cash']] }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => [r.name, contactPhoneLabel(r)].filter(Boolean).join(' '), rimg: 'photo', search: true, none: 'No one', addNew: 'contact' }), f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this money in' }),
+  inc: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date', { yesterday: true }), f('type', 'Type', '🧩', 'select', { o: ['Bank loan', 'Earning', 'Investor (equity)', 'Refund'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('refunded', 'Refunded to customer', '↩️', 'number', { m: true, opt: true, positive: true, ph: 'If you gave some or all of it back', showWhen: ['type', ['Earning']] }), f('acct', 'Accounting head', '📒', 'select', { o: INC_HEADS, none: ACCT_PH, opt: true, filter: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', opt: true, filter: true, hideWhen: ['pay', ['Cash']] }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => [r.name, contactPhoneLabel(r)].filter(Boolean).join(' '), rimg: 'photo', search: true, none: 'No one', addNew: 'contact' }), f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this money in' }),
     // money you'll have to pay back (a loan): ticked, it's added to Finance › Debts as money you owe
     f('owe', 'Do I owe it?', '🤝', 'checkbox'), f('repay', 'Repays a loan I gave', '🤝', 'ref', { ref: 'debt', rl: (r) => r.name, linkIf: (r) => r.direction === 'Lent', none: '— (no)', opt: true, noCol: true })], sort: 'date' },
   sav: {

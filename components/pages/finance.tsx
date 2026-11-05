@@ -1693,7 +1693,7 @@ function MoneyOutSide({ side }: { side: Side }) {
   const [kind, setKind] = useState<OutKind | 'All'>('All');
   const [q, setQ] = useState('');
   const debts = list('debt');
-  const every = moneyOut({ exp: list('exp'), debt: debts, inv: list('inv'), con: list('con') }, (id) => debts.find((d: any) => String(d.id) === String(id)))
+  const every = moneyOut({ exp: list('exp'), inc: list('inc'), debt: debts, inv: list('inv'), con: list('con') }, (id) => debts.find((d: any) => String(d.id) === String(id)))
     .filter((r) => onSide(r, side) && inOutPeriod(r.date, period));
   const kinds = OUT_KINDS.filter((k) => every.some((r) => r.kind === k));
   const needle = q.trim().toLowerCase();
@@ -1721,7 +1721,7 @@ function MoneyOutSide({ side }: { side: Side }) {
       }
       main={
         <>
-          <Hint>Everything that left your pocket, in one place: expenses, debt repayments, donations, money lent and investments. Each is added and edited where it’s kept — Open takes you there.</Hint>
+          <Hint>Everything that left your pocket, in one place: expenses, refunds given, debt repayments, donations, money lent and investments. Each is added and edited where it’s kept — Open takes you there.</Hint>
           <div className="cn" style={{ flexWrap: 'wrap', gap: 8 }}>
             {periodPick}
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or paid to" aria-label="Search money out" style={{ maxWidth: 240 }} />
