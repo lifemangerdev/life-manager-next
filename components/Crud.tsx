@@ -1444,6 +1444,8 @@ function ChecklistInput({ name, initial, budLink }: { name: string; initial: any
               else if (e.key === 'Backspace' && !fromBudget(x, buds).t && items.length > 1) { e.preventDefault(); remove(i); }
             }}
           />
+          {/* the item's tools: on the same line when there's room, else wrapped under its name */}
+          <span className="chk-tl">
           {/* ⏱️ how long it takes, in minutes */}
           <input type="text" inputMode="decimal" className="chk-min" value={x.m ?? ''} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value)) set(i, { m: e.target.value === '' ? undefined : (e.target.value as any) }); }} placeholder="min" title="Duration (minutes)" aria-label={`Minutes for ${x.t || 'item'}`} />
           {budIdsOf(x).length === 1 ? (fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null) : <CheckPhoto p={x.p} onSet={(p) => set(i, { p })} />}
@@ -1471,6 +1473,7 @@ function ChecklistInput({ name, initial, budLink }: { name: string; initial: any
           <button type="button" className="x" title="Move down (Alt + ↓)" aria-label={`Move ${x.t || 'item'} down`} onClick={() => move(i, 1)}>↓</button>
           <button type="button" className="x" disabled={!x.s && i === 0} title={x.s ? 'Make it a main item' : 'Make it a sub-item of the one above'} onClick={() => set(i, { s: x.s ? undefined : 1 })}>{x.s ? '⇤' : '⇥'}</button>
           <button type="button" className="x" aria-label="Remove item" onClick={() => remove(i)}>✕</button>
+          </span>
         </div>
       ))}
       <div className="chk-add">
