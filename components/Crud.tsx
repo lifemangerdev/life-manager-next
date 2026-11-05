@@ -1502,17 +1502,48 @@ export function LinkText({ text }: { text: any }) {
 /** The same items with nothing ticked. */
 export const untick = (v: any): CheckItem[] => checkItems(v).map(({ d, x, ...y }) => y);
 /** A checklist shown in a list; with `onSet` its boxes can be ticked right there. */
-export function ChecklistView({ v, onSet, reset, miss }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean; miss?: boolean }) {
+/** What's folded away in this browser: a checklist (`<key>`) or one of its items' sub-items (`<key>:<i>`). */
+const FOLD_KEY = 'lifemgr-chk-folded';
+function useFolded(key?: string) {
+  const [folded, setFolded] = useState<string[]>([]);
+  useEffect(() => { if (!key) return; try { setFolded(JSON.parse(localStorage.getItem(FOLD_KEY) || '[]')); } catch {} }, [key]);
+  const is = (k: string) => !!key && folded.includes(k);
+  const flip = (k: string) => {
+    let all: string[] = [];
+    try { all = JSON.parse(localStorage.getItem(FOLD_KEY) || '[]'); } catch {}
+    all = all.includes(k) ? all.filter((x) => x !== k) : [...all, k].slice(-500);
+    try { localStorage.setItem(FOLD_KEY, JSON.stringify(all)); } catch {}
+    setFolded(all);
+  };
+  return { is, flip };
+}
+
+/** `fold` (e.g. a schedule activity's id): the list, and each item's sub-items, can be collapsed (▸) and opened again (▾), remembered in this browser. */
+export function ChecklistView({ v, onSet, reset, miss, fold }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean; miss?: boolean; fold?: string }) {
   const { list } = useStore();
   const items = checkItems(v);
+  const folds = useFolded(fold);
   if (!items.length) return null;
   const buds = items.some((x) => budIdsOf(x).length) ? list('bud') : [];
   const done = items.filter((x) => x.d).length, missedN = items.filter((x) => x.x).length;
   const mins = items.reduce((a, x) => a + (+x.m! || 0), 0);
+  const summary = `${done} of ${items.length} done${missedN ? `, ${missedN} missed` : ''}${mins ? ` · ${fmtMinsShort(mins)} in all` : ''}`;
+  // a main item's sub-items follow it; folding it hides them
+  const ownerOf = (i: number) => { let j = i; while (j > 0 && items[j].s) j--; return j; };
+  const hasSubs = (i: number) => !items[i].s && !!items[i + 1]?.s;
+  const hidden = (i: number) => !!items[i].s && folds.is(`${fold}:${ownerOf(i)}`);
+  const foldBtn = fold ? (
+    <button type="button" className="chk-fold" aria-expanded={!folds.is(fold)} title={folds.is(fold) ? 'Show the sub-activities' : 'Hide the sub-activities'} onClick={() => folds.flip(fold)}>
+      {folds.is(fold) ? '▸' : '▾'} <span className="mu">☑️ {done}/{items.length}{missedN ? ` · ✕ ${missedN}` : ''}</span>
+    </button>
+  ) : null;
+  if (fold && folds.is(fold)) return <div className="chk-view chk-folded" title={summary}>{foldBtn}</div>;
   return (
-    <ul className="chk-view" title={`${done} of ${items.length} done${missedN ? `, ${missedN} missed` : ''}${mins ? ` · ${fmtMinsShort(mins)} in all` : ''}`}>
-      {items.map((x, i) => (
+    <ul className="chk-view" title={summary}>
+      {foldBtn ? <li className="chk-fold-row">{foldBtn}</li> : null}
+      {items.map((x, i) => hidden(i) ? null : (
         <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '') + (x.x ? ' missed' : '')}>
+          {fold && hasSubs(i) ? <button type="button" className="chk-fold chk-fold-i" aria-expanded={!folds.is(`${fold}:${i}`)} aria-label={`${folds.is(`${fold}:${i}`) ? 'Show' : 'Hide'} the sub-items of ${x.t}`} onClick={() => folds.flip(`${fold}:${i}`)}>{folds.is(`${fold}:${i}`) ? '▸' : '▾'}</button> : null}
           <label>{miss && onSet ? (
             // like a habit's tick box, each click: blank → ✓ done → ✕ missed → blank
             <button type="button" className={'chk-cyc' + (x.d ? ' on' : x.x ? ' miss' : '')} title={x.d ? 'Done, click to mark missed' : x.x ? 'Missed, click to clear' : 'Click to mark done'} aria-label={`${x.t}: ${x.d ? 'done' : x.x ? 'missed' : 'not done'}`} onClick={(e) => { e.preventDefault(); onSet(x.d ? missItem(items, i, true) : x.x ? missItem(items, i, false) : tick(items, i, true)); }}>{x.d ? '✓' : x.x ? '✕' : ''}</button>
@@ -1550,7 +1581,8 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   const v = fieldVal(f, r);
   if (f.onlyIf && !f.onlyIf(r)) return <>—</>;
   if (f.copy && v) return <span className="linkout">{String(v)} <CopyBtn text={String(v)} label={`Copy ${f.l.toLowerCase()}`} /></span>;
-  if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} reset={f.reset} miss={f.miss} />;
+  // a schedule activity's sub-activities can be folded away
+  if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} reset={f.reset} miss={f.miss} fold={f.miss && r?.id != null ? `${f.n}-${r.id}` : undefined} />;
   // several picked (Which business: Owala's Kitchen, Wayane)
   if (f.t === 'ref' && Array.isArray(v)) return v.length ? <>{v.map((x) => refLabel(f, list, x)).filter(Boolean).join(', ') || '—'}</> : <>—</>;
   if (f.t === 'ref') {
