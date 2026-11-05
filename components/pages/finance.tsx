@@ -5,7 +5,9 @@ import { applyBankDeltas, bankDeltas } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
 import { bothCats } from '@/lib/config';
 import { catCovers, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
-import { ComponentType, ReactNode, useEffect, useState } from 'react';
+import { ComponentType, ReactNode, useContext, useEffect, useState } from 'react';
+import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
+import { NavCtx } from './home';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { BIZ_CATS_KEY, bizIds, C, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
@@ -1669,6 +1671,91 @@ function InvestSide({ side }: { side: Side }) {
         </Stats>
       }
       main={<Crud key={side} k="inv" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} empty="Nothing here yet." />}
+    />
+  );
+}
+
+/* ---------- Money Out: every outflow in one list (expenses, debt repayments, donations, money lent, investments) ---------- */
+
+const OUT_PERIODS = ['This month', 'Last month', 'This year', 'All time'] as const;
+const inOutPeriod = (d: string, p: (typeof OUT_PERIODS)[number]) => {
+  const now = new Date(), m = ym(ld(now));
+  if (p === 'This month') return d.startsWith(m);
+  if (p === 'Last month') return d.startsWith(ym(ld(new Date(now.getFullYear(), now.getMonth() - 1, 1))));
+  if (p === 'This year') return d.startsWith(String(now.getFullYear()));
+  return true;
+};
+export const MoneyOut = () => <SideTabs page={MoneyOutSide} />;
+function MoneyOutSide({ side }: { side: Side }) {
+  const { list } = useStore();
+  const nav = useContext(NavCtx);
+  const [period, setPeriod] = useState<(typeof OUT_PERIODS)[number]>('This month');
+  const [kind, setKind] = useState<OutKind | 'All'>('All');
+  const [q, setQ] = useState('');
+  const debts = list('debt');
+  const every = moneyOut({ exp: list('exp'), debt: debts, inv: list('inv'), con: list('con') }, (id) => debts.find((d: any) => String(d.id) === String(id)))
+    .filter((r) => onSide(r, side) && inOutPeriod(r.date, period));
+  const kinds = OUT_KINDS.filter((k) => every.some((r) => r.kind === k));
+  const needle = q.trim().toLowerCase();
+  const rows = every.filter((r) => (kind === 'All' || r.kind === kind) && (!needle || `${r.name} ${r.to} ${r.cat || ''}`.toLowerCase().includes(needle)));
+  const total = (rs: OutRow[]) => rs.reduce((a, r) => a + r.amt, 0);
+  const byKind: [string, number, number][] = kinds.map((k) => { const rs = every.filter((r) => r.kind === k); return [`${OUT_ICON[k]} ${k}`, total(rs), rs.length] as [string, number, number]; }).sort((a, b) => b[1] - a[1]);
+  const periodPick = (
+    <div className="vtog" role="group" aria-label="Period">
+      {OUT_PERIODS.map((p) => <button key={p} type="button" className={period === p ? 'on' : ''} aria-pressed={period === p} onClick={() => setPeriod(p)}>{p}</button>)}
+    </div>
+  );
+  return (
+    <Tabbed
+      label="💸 Money Out"
+      analytics={
+        <>
+          {periodPick}
+          <Stats>
+            <Stat l={`Money out · ${period.toLowerCase()}`} v={money(total(every))} c="var(--rd)" />
+            {kinds.map((k) => <Stat key={k} l={`${OUT_ICON[k]} ${k}`} v={money(total(every.filter((r) => r.kind === k)))} />)}
+          </Stats>
+          <h4 style={{ margin: '16px 0 8px' }}>By type</h4>
+          <HBars rows={byKind} total={total(every)} wrap />
+        </>
+      }
+      main={
+        <>
+          <Hint>Everything that left your pocket, in one place: expenses, debt repayments, donations, money lent and investments. Each is added and edited where it’s kept — Open takes you there.</Hint>
+          <div className="cn" style={{ flexWrap: 'wrap', gap: 8 }}>
+            {periodPick}
+            <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or paid to" aria-label="Search money out" style={{ maxWidth: 240 }} />
+          </div>
+          {kinds.length > 1 ? (
+            <div className="sub" role="tablist" aria-label="Type">
+              {(['All', ...kinds] as const).map((k) => (
+                <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>
+                  {k === 'All' ? '🗂️ All' : `${OUT_ICON[k]} ${k}`} ({k === 'All' ? every.length : every.filter((r) => r.kind === k).length})
+                </button>
+              ))}
+            </div>
+          ) : null}
+          {rows.length ? (
+            <div className="tw">
+              <table>
+                <thead><tr><th>Date</th><th>Type</th><th>What</th><th>Paid to</th><th style={{ textAlign: 'right' }}>Amount<div className="thtot">Total: {money(total(rows))}</div></th><th /></tr></thead>
+                <tbody>
+                  {rows.map((r) => (
+                    <tr key={r.key}>
+                      <td style={{ whiteSpace: 'nowrap' }}>{r.date ? fmtDate(r.date) : '—'}</td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{OUT_ICON[r.kind]} {r.kind}</td>
+                      <td>{r.name}{r.cat && r.kind !== 'Investment' ? <span className="mu"> · {r.cat}</span> : null}</td>
+                      <td>{r.to || '—'}</td>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(r.amt)}</td>
+                      <td><button type="button" className="fclear" title={`Open ${OUT_PAGE[r.kind][2]}`} onClick={() => nav(OUT_PAGE[r.kind][0], OUT_PAGE[r.kind][1])}>Open</button></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : <Empty>{every.length ? 'Nothing matches.' : `No money out ${period === 'All time' ? 'yet' : period.toLowerCase()}.`}</Empty>}
+        </>
+      }
     />
   );
 }
