@@ -1023,10 +1023,12 @@ export function Habits() {
             parentField="parent"
             inheritFromParent={['share', 'biz', 'rec', 'days', 'start', 'from', 'to', 'todSet', 'minDur', 'cat', 'work', 'wcat']}
             childLabel="sub-habit"
-            tableHide={['tod', 'photo', 'arch']}
+            // the table shows only these, in this order (Added / edited is always last)
+            tableOrder={HAB_COLS}
+            tableHide={C.hab.f.map((x) => x.n).filter((n) => !HAB_COLS.includes(n))}
             filter={(r) => habArchived(r, every) === showArch && (recTab === 'All' || habRec(r) === recTab)}
             empty={showArch ? 'No archived habits.' : 'No habits yet.'}
-            extra={[{ l: 'Time', ic: '⏱️', cell: (r) => <span className="ttime">{fmtDur(totalMins(tracked(r)))}{habArchived(r, every) ? null : play(r)}</span> }, { l: '', cell: (r) => (
+            extra={[{ l: 'Duration', ic: '⏳', cell: (r) => fmtSpan(spanMins(r.from, r.to)) || null }, { l: 'Timer', ic: '⏱️', cell: (r) => <span className="ttime">{fmtDur(totalMins(tracked(r)))}{habArchived(r, every) ? null : play(r)}</span> }, { l: 'Archive', cell: (r) => (
               r.arch ? <button type="button" className="fclear" onClick={() => patch('hab', r.id, { arch: false, edited: new Date().toISOString() })}>♻️ Restore</button>
               : habArchived(r, every) ? <span className="mu" title="Its main habit is archived">🗄️ with its main habit</span>
               : <button type="button" className="fclear" onClick={() => patch('hab', r.id, { arch: true, edited: new Date().toISOString() })}>🗄️ Archive</button>
@@ -1039,7 +1041,7 @@ export function Habits() {
   );
 }
 
-/* ---------- Calendar ---------- */
+const HAB_COLS = ['name', 'cat', 'wcat', 'from', 'to', 'Duration', 'Timer', 'rec', 'days', 'share', 'Archive'];
 
 /* ---------- Calendar ---------- */
 
