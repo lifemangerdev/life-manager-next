@@ -1503,20 +1503,31 @@ export function LinkText({ text }: { text: any }) {
 export const untick = (v: any): CheckItem[] => checkItems(v).map(({ d, x, ...y }) => y);
 /** A checklist shown in a list; with `onSet` its boxes can be ticked right there. */
 /** What's folded away in this browser: a checklist (`<key>`) or one of its items' sub-items (`<key>:<i>`). */
-const FOLD_KEY = 'lifemgr-chk-folded';
-function useFolded(key?: string) {
+const FOLD_KEY = 'lifemgr-chk-folded', FOLD_EV = 'lifemgr-chk-fold';
+const readFolded = (): string[] => { try { const v = JSON.parse(localStorage.getItem(FOLD_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+const writeFolded = (all: string[]) => {
+  try { localStorage.setItem(FOLD_KEY, JSON.stringify(all.slice(-1000))); } catch {}
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(FOLD_EV));
+};
+/** The folded keys, kept up to date when any list (or a Collapse all) changes them. */
+export function useFolded(key?: string | boolean) {
   const [folded, setFolded] = useState<string[]>([]);
-  useEffect(() => { if (!key) return; try { setFolded(JSON.parse(localStorage.getItem(FOLD_KEY) || '[]')); } catch {} }, [key]);
+  useEffect(() => {
+    if (!key) return;
+    const on = () => setFolded(readFolded());
+    on();
+    window.addEventListener(FOLD_EV, on);
+    return () => window.removeEventListener(FOLD_EV, on);
+  }, [key]);
   const is = (k: string) => !!key && folded.includes(k);
-  const flip = (k: string) => {
-    let all: string[] = [];
-    try { all = JSON.parse(localStorage.getItem(FOLD_KEY) || '[]'); } catch {}
-    all = all.includes(k) ? all.filter((x) => x !== k) : [...all, k].slice(-500);
-    try { localStorage.setItem(FOLD_KEY, JSON.stringify(all)); } catch {}
-    setFolded(all);
-  };
-  return { is, flip };
+  const flip = (k: string) => { const all = readFolded(); writeFolded(all.includes(k) ? all.filter((x) => x !== k) : [...all, k]); };
+  return { is, flip, folded };
 }
+/** ⊟ Collapse all: folds these checklists; ⊞ Expand all opens them and their items' sub-items. */
+export const foldAll = (keys: string[], fold: boolean) => {
+  const all = readFolded().filter((x) => !keys.some((k) => x === k || x.startsWith(k + ':')));
+  writeFolded(fold ? [...all, ...keys] : all);
+};
 
 /** `fold` (e.g. a schedule activity's id): the list, and each item's sub-items, can be collapsed (▸) and opened again (▾), remembered in this browser. */
 export function ChecklistView({ v, onSet, reset, miss, fold }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean; miss?: boolean; fold?: string }) {

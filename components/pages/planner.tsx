@@ -18,7 +18,7 @@ import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, 
 import { inertBox, linkHtml } from '@/lib/links';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { AttImg, checkItems, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
+import { AttImg, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -1623,6 +1623,17 @@ function usePastDay(k: 'sch' | 'schi', date: string) {
   };
 }
 
+/** ⊟ Collapse all / ⊞ Expand all: every listed activity's sub-activities at once, like the sidebar's sections. */
+function FoldAllSubs({ rows }: { rows: any[] }) {
+  const folds = useFolded(true);
+  const keys = rows.filter((r: any) => checkItems(r.sub).length).map((r: any) => `sub-${r.id}`);
+  if (!keys.length) return null;
+  const anyOpen = keys.some((k) => !folds.is(k));
+  return anyOpen
+    ? <button type="button" className="fclear" onClick={() => foldAll(keys, true)} title="Hide every activity's sub-activities">⊟ {tr('Collapse all')}</button>
+    : <button type="button" className="fclear" onClick={() => foldAll(keys, false)} title="Show every activity's sub-activities">⊞ {tr('Expand all')}</button>;
+}
+
 /** ↺ Unticks every activity and sub-activity in a schedule; asks once, as there's no undo. */
 function ResetSubs({ k }: { k: 'sch' | 'schi' }) {
   const { list, patch } = useStore();
@@ -1656,7 +1667,7 @@ export function ScheduleWeek() {
           {S.prof?.useIdeal ? <p className="card" role="status" style={{ padding: '10px 14px', borderLeft: '4px solid var(--rd)', margin: '0 0 10px' }}>⏸️ <b>Current schedule is off</b> — the Ideal schedule is on, so reminders and Now / Next follow it. Turn it off on the Ideal Schedule page to use this one again.</p> : null}
           <Hint>How your week actually runs. Pick how often an activity repeats (for weekly, tick its days). The Overview page shows what’s on today. Tick “Also a habit?” to track it in Habits too — photo, repeat, days, start date, start / end time and category stay the same in both.</Hint>
           <PrintBtn label="Print schedule" onClick={() => printSchedule(list, 'sch', 'Current schedule')} />
-          {past.asOf ? null : <div style={{ margin: '0 0 10px' }}><ResetSubs k="sch" /></div>}
+          <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><FoldAllSubs rows={dv.rows} />{past.asOf ? null : <ResetSubs k="sch" />}</div>
           {dv.tabs}
           {/* keyed by view so the add form starts on that view's repeat */}
           <Crud key={dv.view} k="sch" asOf={past.asOf} doneTick={past.doneTick || schTick} line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
@@ -1808,7 +1819,7 @@ export function ScheduleIdeal() {
         </div>
         {mode === 'day' ? <DayTimeline k="schi" only={biz === '*' ? undefined : mine} /> : <>
         {dv.tabs}
-        {past.asOf ? null : <div style={{ margin: '0 0 10px' }}><ResetSubs k="schi" /></div>}
+        <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><FoldAllSubs rows={inTab} />{past.asOf ? null : <ResetSubs k="schi" />}</div>
         <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{dv.view ? ` · ${dv.label.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
         {/* keyed by view (and tab) so the add form starts on that view's repeat and that tab's business */}
         <Crud
