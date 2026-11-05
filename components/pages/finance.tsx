@@ -23,6 +23,7 @@ import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Emp
 import { LinkText, AttImg, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
+import { budPrice } from '@/lib/budprice';
 
 /* ---------- Earning goal: a monthly target broken down per week, day and working hour (hours from the Ideal Schedule) ---------- */
 
@@ -222,7 +223,7 @@ export function FinOverview() {
 /** The budget an expense counts against: the one picked on the expense, or (for older expenses) the one for its category. */
 /** The total of an item for Both with a work quantity: personal + work × its price; null when that doesn't apply. */
 export const bothLim = (r: any) => {
-  const price = +r.cur || +r.ideal;
+  const price = budPrice(r);
   return r.share === 'Both' && +r.qtyWork && price ? ((+r.qty || 0) + +r.qtyWork) * price : null;
 };
 /** What a budget item comes to in a month: as it is if monthly, weekly × 4, daily × 30, quarterly ÷ 3, yearly ÷ 12, 5-yearly ÷ 60. A one-time cost isn't monthly, so it's 0. */
@@ -234,7 +235,7 @@ export const monthlyCost = (b: any) => {
 };
 /** A variable cost grows with active customers: qty is per customer, so the total is qty × price × customers (a Both item's personal qty isn't multiplied). Null when it doesn't apply or customers aren't set. */
 export const variableLim = (r: any, customers: number) => {
-  const price = +r.cur || +r.ideal;
+  const price = budPrice(r);
   if (r.ctype !== 'Variable cost' || !customers || !price || !['Work', 'Both'].includes(r.share)) return null;
   const perCustomer = r.share === 'Both' && +r.qtyWork ? +r.qtyWork : +r.qty || 1;
   const own = r.share === 'Both' && +r.qtyWork ? (+r.qty || 0) * price : 0;
@@ -653,7 +654,7 @@ export function Expenses() {
         if (b.nw && el.nw && !el.nw.value) el.nw.value = b.nw;
         // and its price per piece (the budget's ideal price — or older budgets' price per piece — else its amount ÷ its qty), so Qty × price works out the total —
         // only while the expense's price and amount are still empty
-        const unit = +b.cur || +b.ideal || +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
+        const unit = budPrice(b) || +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
         if (unit && !el.amt.value && !el.unit.value) setFieldValue(el.unit, String(unit));
         const ms = [].concat(b.merch || []);
         if (ms.length === 1 && !el.merch.value) setFieldValue(el.merch, ms[0]);
@@ -1312,7 +1313,7 @@ export function Budget() {
     if (r.twin && src?.twin && String(src.twin) !== String(r.id)) { patch('bud', r.id, { twin: src.twin }); r = { ...r, twin: src.twin }; }
     if (!r.twin && !twinsOf(r).length) return;
     const shared = (from: any) => Object.fromEntries(TWIN_KEYS.map((k) => [k, from[k] ?? '']));
-    const total = (x: any, s: any) => (+x.qty && (+s.cur || +s.ideal) ? { lim: String(+x.qty * (+s.cur || +s.ideal)) } : {});
+    const total = (x: any, s: any) => (+x.qty && budPrice(s) ? { lim: String(+x.qty * budPrice(s)) } : {});
     // just linked (or moved to another item): it takes that item's details; otherwise its details go to the others
     const joined = r.twin && String(r.twin) !== String(before?.twin || '');
     const from = joined ? list('bud').find((x: any) => String(x.id) === twinRoot(r)) : r;
@@ -1333,11 +1334,19 @@ export function Budget() {
     setKey('bud', list('bud').map((r: any) => { if (!inBiz(r, id)) return r; const lim = variableLim(r, count(r)); return lim === null || lim === +r.lim ? r : { ...r, lim }; }));
   };
   // what it comes to at the current price: for all its quantity, and customers on a variable cost
-  const totalCurrent = (r: any) => (+r.cur ? variableLim(r, customersOf(r)) ?? bothLim(r) ?? (+r.qty || 1) * +r.cur : 0);
+  const totalCurrent = (r: any) => (budPrice(r) ? variableLim(r, customersOf(r)) ?? bothLim(r) ?? (+r.qty || 1) * budPrice(r) : 0);
   const bothTotal = (r: any) => {
     const lim = variableLim(r, customersOf(r)) ?? bothLim(r);
     if (lim !== null && lim !== +r.lim) patch('bud', r.id, { lim });
   };
+  // items saved with no current price had no total: it's now worked out from halfway between their minimum and ideal
+  useEffect(() => {
+    list('bud').forEach((r: any) => {
+      if (+r.cur || +r.lim || !budPrice(r)) return;
+      const lim = variableLim(r, customersOf(r)) ?? bothLim(r) ?? Math.round((+r.qty || 1) * budPrice(r) * 100) / 100;
+      if (lim) patch('bud', r.id, { lim });
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const habGoneFor = (r: any) => { if (r.hab) patch('hab', r.hab, { isBud: false }); };
   // pairs linked before the question existed open with it ticked
   // (and budgets marked for a business before "Related to" existed open as Work, so editing keeps their business)
@@ -1360,7 +1369,7 @@ export function Budget() {
       ...(b.baseUnit ? [['📏 Base unit', unitText(b.baseQty, b.baseUnit)] as [string, ReactNode]] : []),
       ...(b.buyUnit ? [['🛒 Purchase unit', buyUnitText(b)] as [string, ReactNode]] : []),
       ...(+b.qty > 1 || (b.share === 'Both' && +b.qtyWork) ? [['🔢 Qty', b.share === 'Both' && +b.qtyWork ? `👤 ${+b.qty || 0} + 💼 ${+b.qtyWork}` : b.qty] as [string, ReactNode]] : []),
-      ...(variableLim(b, customersOf(b)) !== null ? [['👥 Per customer', money((+b.cur || +b.ideal) * (b.share === 'Both' && +b.qtyWork ? +b.qtyWork : +b.qty || 1))] as [string, ReactNode], ['👥 Active customers', customersOf(b)] as [string, ReactNode]] : []),
+      ...(variableLim(b, customersOf(b)) !== null ? [['👥 Per customer', money(budPrice(b) * (b.share === 'Both' && +b.qtyWork ? +b.qtyWork : +b.qty || 1))] as [string, ReactNode], ['👥 Active customers', customersOf(b)] as [string, ReactNode]] : []),
       ...(costPerUse(b) ? [[`♻️ Per use (${String(b.use).toLowerCase()})`, fmAmt(costPerUse(b))] as [string, ReactNode]] : []),
       ...(b.rec === 'Weekly' && [].concat(b.days || []).length > 1 && +b.lim ? [['🛒 Each day', money(amountPerDay(b))] as [string, ReactNode]] : []),
     ];

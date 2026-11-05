@@ -36,6 +36,7 @@ export type Field = {
   now?: boolean; // time field that starts at the current time
   img?: boolean; // file field that only takes photos
   hide?: boolean; // not asked in the form (set by code), still stored and shown in the table
+  mulAvg?: [string, string]; // with `mul`: when its price is blank, the average of these two (or whichever is set) is the price
   mul?: [string, string, string?]; // [qty, price, fallback price]: worked out as qty × price (or the fallback when the price is blank; qty blank = 1) and locked while a price is entered; typed in when there's none
   filter?: boolean; // always offered in the filter bar, even before the rows differ on it
   ranges?: [string, number, number][]; // a number filtered by range: [label, from (inclusive), to (exclusive)]
@@ -589,7 +590,7 @@ export const C: Record<string, Collection> = {
       f('idealName', 'Ideal version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-1000XM5' }), f('ideal', 'Ideal price (best product)', '🎯', 'number', { m: true, opt: true }), f('minName', 'Minimum version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Boat Rockerz 450' }), f('min', 'Minimum price (need basis, cheapest)', '🔻', 'number', { m: true, opt: true }),
       // what you're buying it at now / ready to pay; the total is worked out from it (from the ideal price when it's blank)
       f('curName', 'Current version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-CH720N' }), f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true }),
-      f('lim', 'Total amount', '💵', 'number', { m: true, hide: true, mul: ['qty', 'cur'] }),
+      f('lim', 'Total amount', '💵', 'number', { m: true, hide: true, mul: ['qty', 'cur'], mulAvg: ['min', 'ideal'] }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'], tick: true }),
       f('brands', 'Brands', '🏷️', 'chips', { opt: true, quiet: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
       f('direct', 'Bought from the brand directly', '🏷️', 'checkbox', { mini: true }),

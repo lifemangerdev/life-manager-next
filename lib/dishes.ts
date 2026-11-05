@@ -1,4 +1,5 @@
 /* Dishes (Diet › Dishes): the one list behind the Food logger and the Meal planner. A name typed in either joins it. */
+import { budPrice } from './budprice';
 const key = (s: any) => String(s ?? '').trim().toLowerCase();
 /** Words for not eating, which belong in a plan but aren't dishes. */
 export const notADish = (name: any) => /^(fast|fasting|vrat|upvas|upwas|skip|skipped|no meal|nothing|none|-+)$/i.test(String(name ?? '').trim());
@@ -25,7 +26,7 @@ export const seedDishes = (raw: any, now: number) => newDishes([...(Array.isArra
 
 /** A budget item's price for one of its base units (e.g. ₹ per g): what it costs now (else its ideal, else its minimum) over how many base units that buys. */
 export function basePrice(b: any): number | null {
-  const price = +b?.cur || +b?.ideal || +b?.min, base = +b?.baseQty;
+  const price = budPrice(b), base = +b?.baseQty;
   return price && base ? price / base : null;
 }
 /** What a dish costs to make from its ingredients' amounts and their budget prices; `missing`: ingredients that can't be counted yet. */
