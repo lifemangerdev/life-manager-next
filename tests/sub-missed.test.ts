@@ -1,0 +1,20 @@
+import { readFileSync } from 'fs';
+import { describe, expect, it } from 'vitest';
+import { untick } from '@/components/Crud';
+import { ticksToClear } from '@/components/pages/planner';
+import { C } from '@/lib/config';
+
+describe('a schedule sub-activity can be marked missed', () => {
+  it('the ideal and current schedule sub-activities offer ✕', () => {
+    expect(C.sch.f.find((f) => f.n === 'sub')?.miss).toBe(true);
+    expect(C.schi.f.find((f) => f.n === 'sub')?.miss).toBe(true);
+  });
+  it('a new day clears a missed mark', () => {
+    const r = { id: 1, rec: 'Daily', sub: [{ t: 'Stretch', x: 1 }] };
+    expect(ticksToClear([r])).toHaveLength(1);
+    expect(untick(r.sub)).toEqual([{ t: 'Stretch' }]);
+  });
+  it('the list shows a ✕ button per item', () => {
+    expect(readFileSync('components/Crud.tsx', 'utf8')).toMatch(/className=\{'chk-miss'/);
+  });
+});

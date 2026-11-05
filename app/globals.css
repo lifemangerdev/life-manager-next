@@ -590,3 +590,4 @@ table.freeze thead th.selcol,table.freeze thead th.tname{z-index:4}
 
 /* sharing a view */
 .share-val{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:var(--bg);border-radius:8px;word-break:break-all}
+.chk-miss{background:none;border:1px solid var(--bd);border-radius:4px;color:var(--mu);font-size:11px;line-height:1;padding:2px 5px;cursor:pointer;flex:none}.chk-miss.on{background:var(--rd);border-color:var(--rd);color:#fff}.chk-view li.missed span{text-decoration:line-through;color:var(--rd)}

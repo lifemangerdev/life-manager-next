@@ -1564,7 +1564,7 @@ function useSchTick(k: 'sch' | 'schi') {
 }
 
 /** Ticks that a new day clears; a one-off activity's stays, as it isn't coming round again. */
-export const ticksToClear = (rows: any[]) => rows.filter((r: any) => r.rec !== 'Once' && (r.done || r.missed || checkItems(r.sub).some((x) => x.d)));
+export const ticksToClear = (rows: any[]) => rows.filter((r: any) => r.rec !== 'Once' && (r.done || r.missed || checkItems(r.sub).some((x) => x.d || x.x)));
 
 /**
  * Each new day, the Current and Ideal Schedule's activities and sub-activities start unticked (habits and sub-habits already do:
@@ -1592,7 +1592,7 @@ export function DailyTicksReset() {
 function ResetSubs({ k }: { k: 'sch' | 'schi' }) {
   const { list, patch } = useStore();
   const [asking, setAsking] = useState(false);
-  const ticked = list(k).filter((r: any) => r.done || r.missed || checkItems(r.sub).some((x) => x.d));
+  const ticked = list(k).filter((r: any) => r.done || r.missed || checkItems(r.sub).some((x) => x.d || x.x));
   if (!ticked.length) return null;
   if (!asking) return <button type="button" className="fclear" onClick={() => setAsking(true)}>↺ Reset ticks ({ticked.length})</button>;
   return (

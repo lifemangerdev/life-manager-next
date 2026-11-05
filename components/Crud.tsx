@@ -1146,7 +1146,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
 
 /* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's Sub ---------- */
 
-type CheckItem = { t: string; d?: boolean; s?: 1; p?: any; g?: string; m?: number; b?: string }; // text, done, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
+type CheckItem = { t: string; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string }; // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
 /** A stored checklist; notes saved as plain text before become one unticked item per line. */
 export const checkItems = (v: any): CheckItem[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
@@ -1160,12 +1160,21 @@ export const fromBudget = (x: CheckItem, buds: any[]): CheckItem => {
 /** Tick or untick item i: a main item takes its sub-items with it; ticking a parent's last sub-item ticks the parent. */
 const tick = (items: CheckItem[], i: number, d: boolean) => {
   const n = items.map((x) => ({ ...x }));
-  n[i].d = d;
-  if (!n[i].s) for (let j = i + 1; j < n.length && n[j].s; j++) n[j].d = d;
+  const set = (j: number) => { n[j].d = d; if (d) delete n[j].x; };
+  set(i);
+  if (!n[i].s) for (let j = i + 1; j < n.length && n[j].s; j++) set(j);
   else {
     let p = i; while (p > 0 && n[p].s) p--;
     if (!n[p].s) { let all = true; for (let j = p + 1; j < n.length && n[j].s; j++) all = all && !!n[j].d; n[p].d = all; }
   }
+  return n;
+};
+/** ✕ Mark item i missed (it wasn't done, so its tick goes), or clear that; a main item takes its sub-items with it. */
+const missItem = (items: CheckItem[], i: number, on: boolean) => {
+  const n = items.map((x) => ({ ...x }));
+  const set = (j: number) => { if (on) { n[j].x = 1; n[j].d = false; } else delete n[j].x; };
+  set(i);
+  if (!n[i].s) for (let j = i + 1; j < n.length && n[j].s; j++) set(j);
   return n;
 };
 
@@ -1457,20 +1466,21 @@ export function LinkText({ text }: { text: any }) {
   return <>{splitLinks(String(text ?? '')).map((p, i) => (p.href ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="lk" onClick={(e) => e.stopPropagation()}>{p.text}</a> : <Fragment key={i}>{p.text}</Fragment>))}</>;
 }
 /** The same items with nothing ticked. */
-export const untick = (v: any): CheckItem[] => checkItems(v).map(({ d, ...x }) => x);
+export const untick = (v: any): CheckItem[] => checkItems(v).map(({ d, x, ...y }) => y);
 /** A checklist shown in a list; with `onSet` its boxes can be ticked right there. */
-export function ChecklistView({ v, onSet, reset }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean }) {
+export function ChecklistView({ v, onSet, reset, miss }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean; miss?: boolean }) {
   const { list } = useStore();
   const items = checkItems(v);
   if (!items.length) return null;
   const buds = items.some((x) => x.b) ? list('bud') : [];
-  const done = items.filter((x) => x.d).length;
+  const done = items.filter((x) => x.d).length, missedN = items.filter((x) => x.x).length;
   const mins = items.reduce((a, x) => a + (+x.m! || 0), 0);
   return (
-    <ul className="chk-view" title={`${done} of ${items.length} done${mins ? ` · ${fmtMinsShort(mins)} in all` : ''}`}>
+    <ul className="chk-view" title={`${done} of ${items.length} done${missedN ? `, ${missedN} missed` : ''}${mins ? ` · ${fmtMinsShort(mins)} in all` : ''}`}>
       {items.map((x, i) => (
-        <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '')}>
+        <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '') + (x.x ? ' missed' : '')}>
           <label><input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />{fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}<span className="chk-t"><LinkText text={fromBudget(x, buds).t} /></span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
+          {miss && onSet ? <button type="button" className={'chk-miss' + (x.x ? ' on' : '')} aria-pressed={!!x.x} title={x.x ? 'Missed, click to clear' : 'Mark missed'} aria-label={`${x.t}: ${x.x ? 'missed, clear' : 'mark missed'}`} onClick={() => onSet(missItem(items, i, !x.x))}>✕</button> : null}
           {/* right on the list: add / remove an item's photo and pick who it's delegated to, without opening the form */}
           {onSet ? (
             <span className="chk-tools">
@@ -1481,7 +1491,7 @@ export function ChecklistView({ v, onSet, reset }: { v: any; onSet?: (items: Che
         </li>
       ))}
       {mins ? <li className="chk-total mu">⏱️ {fmtMinsShort(mins)} in all</li> : null}
-      {reset && onSet && done ? <li><button type="button" className="fclear chk-reset" title="Untick all of these" onClick={() => onSet(untick(items))}>↺ Reset</button></li> : null}
+      {reset && onSet && (done || missedN) ? <li><button type="button" className="fclear chk-reset" title="Untick all of these" onClick={() => onSet(untick(items))}>↺ Reset</button></li> : null}
     </ul>
   );
 }
@@ -1504,7 +1514,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   const v = fieldVal(f, r);
   if (f.onlyIf && !f.onlyIf(r)) return <>—</>;
   if (f.copy && v) return <span className="linkout">{String(v)} <CopyBtn text={String(v)} label={`Copy ${f.l.toLowerCase()}`} /></span>;
-  if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} reset={f.reset} />;
+  if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} reset={f.reset} miss={f.miss} />;
   // several picked (Which business: Owala's Kitchen, Wayane)
   if (f.t === 'ref' && Array.isArray(v)) return v.length ? <>{v.map((x) => refLabel(f, list, x)).filter(Boolean).join(', ') || '—'}</> : <>—</>;
   if (f.t === 'ref') {
