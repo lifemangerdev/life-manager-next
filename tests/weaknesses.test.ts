@@ -13,3 +13,7 @@ it('a word ticked or tagged as a weakness shows in Lists › Weaknesses', () => 
 it('a contact’s designation offers ＋ Create for a new one', () => {
   expect(C.con.f.find((f) => f.n === 'desig')!.create).toBe('designation');
 });
+
+it('a contact can be Other: neither personal nor professional', () => {
+  expect(C.con.f.find((f) => f.n === 'side')!.o).toEqual(['Personal', 'Professional', 'Both', 'Other']);
+});

@@ -713,7 +713,8 @@ export const C: Record<string, Collection> = {
     f: [
       // personal, or a business's (Work) — e.g. a supplier of Owala's Kitchen
       // asked first: personal, professional or both — a professional one belongs to a business (e.g. a supplier of Owala's Kitchen)
-      f('name', 'Name', '👤'), f('side', 'Personal or professional?', '🧭', 'select', { o: ['Personal', 'Professional', 'Both'], filter: true }),
+      f('name', 'Name', '👤'), // Other: neither (a helpline, a delivery person…): it's listed with personal contacts, with no relation asked
+      f('side', 'Personal or professional?', '🧭', 'select', { o: ['Personal', 'Professional', 'Both', 'Other'], filter: true }),
       // one of your businesses (its id: the contact shows in that business's tab) or one of your jobs ("wk:<id>")
       { ...BIZ_F, l: 'Which work', many: true, ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
       // "Add in budget?": someone you pay for work gets a budget item; staff with a designation use the designation as the budget item instead of their name

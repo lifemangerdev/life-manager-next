@@ -680,6 +680,7 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
       if (side) changes.side = side;
       // personal only: no business or professional relations; professional only: no personal relations
       if (side === 'Personal') { changes.biz = ''; changes.prel = []; }
+      if (side === 'Other') { changes.biz = ''; changes.prel = []; changes.rel = []; }
       if (side === 'Professional') changes.rel = [];
       if (biz) changes.biz = biz === '-' ? '' : biz;
       if (gender) changes.gender = gender === '-' ? '' : gender;
@@ -715,12 +716,12 @@ function BulkContacts({ rows, onDone }: { rows: any[]; onDone: (after: any[]) =>
         <Popup title={`✏️ Edit ${n} contact${n === 1 ? '' : 's'}`} onClose={close}>
           <p className="mu" style={{ marginTop: 0 }}>Only what you pick here changes — everything else on these contacts stays as it is.</p>
           <label>🧭 Personal or professional?
-            <select value={side} onChange={(e) => { setSide(e.target.value); if (e.target.value === 'Personal') setBiz(''); }}>
+            <select value={side} onChange={(e) => { setSide(e.target.value); if (e.target.value === 'Personal' || e.target.value === 'Other') setBiz(''); }}>
               <option value="">— Don’t change —</option>
-              {['Personal', 'Professional', 'Both'].map((x) => <option key={x} value={x}>{x}</option>)}
+              {['Personal', 'Professional', 'Both', 'Other'].map((x) => <option key={x} value={x}>{x}</option>)}
             </select>
           </label>
-          {side !== 'Personal' ? (
+          {side !== 'Personal' && side !== 'Other' ? (
             <label>🏢 Which work
               <select value={biz} onChange={(e) => setBiz(e.target.value)}>
                 <option value="">— Don’t change —</option>
