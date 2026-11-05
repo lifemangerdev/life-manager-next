@@ -9,3 +9,7 @@ it('a word ticked or tagged as a weakness shows in Lists › Weaknesses', () => 
   expect(isWeakness({ tags: ['economics'] })).toBe(false);
   expect(NAV.find((n: any) => n.k === 'lists')!.subs.some((s: any) => s.k === 'weak')).toBe(true);
 });
+
+it('a contact’s designation offers ＋ Create for a new one', () => {
+  expect(C.con.f.find((f) => f.n === 'desig')!.create).toBe('designation');
+});

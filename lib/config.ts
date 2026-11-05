@@ -680,7 +680,7 @@ export const C: Record<string, Collection> = {
     sort: 'start',
   },
   // the company is picked from Lists › Vendors (a new name is added there when the job is saved)
-  wk: { f: [f('company', 'Company', '🏢', 'combo', { ph: 'Search your vendors, or type a new company', from: [['ven', 'name', '🏪 Vendor'], ['wk', 'company']], logoFrom: ['ven', 'name', 'logo'] }), f('role', 'Role', '💼', 'combo', { ph: 'Search or type a role', from: DESIG_FROM }), f('etype', 'Employment type', '🧾', 'select', { o: ['Full-time', 'Part-time', 'Contract', 'Internship', 'Freelance'] }), f('start', 'Start date', '📆', 'date', { blank: true }), f('end', 'End date', '🏁', 'date', { blank: true }), f('sal', 'Monthly salary', '💰', 'number', { m: true, opt: true }), f('loc', 'Location', '📍', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'start' },
+  wk: { f: [f('company', 'Company', '🏢', 'combo', { ph: 'Search your vendors, or type a new company', from: [['ven', 'name', '🏪 Vendor'], ['wk', 'company']], logoFrom: ['ven', 'name', 'logo'] }), f('role', 'Role', '💼', 'combo', { ph: 'Search or type a role', from: DESIG_FROM, create: 'role' }), f('etype', 'Employment type', '🧾', 'select', { o: ['Full-time', 'Part-time', 'Contract', 'Internship', 'Freelance'] }), f('start', 'Start date', '📆', 'date', { blank: true }), f('end', 'End date', '🏁', 'date', { blank: true }), f('sal', 'Monthly salary', '💰', 'number', { m: true, opt: true }), f('loc', 'Location', '📍', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'start' },
   prj: { f: [f('title', 'Project', '📁'), f('team', 'Client / Team', '👥', 'text', { opt: true }), f('status', 'Status', '🔖', 'select', { o: ['Not started', 'In progress', 'On hold', 'Done'] }), f('pri', 'Priority', '🚩', 'select', { o: ['High', 'Medium', 'Low'] }), f('due', 'Deadline', '⏳', 'date', { blank: true }), f('notes', 'Notes', '🗒️')], sort: 'due', asc: true },
   tt: {
     f: [
@@ -751,7 +751,7 @@ export const C: Record<string, Collection> = {
       f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),
       f('edu', 'School / college', '🏫', 'links', { sec: 'Other info', last: 3, opt: true, noCol: true, ph: 'Search your institutes, or type a new one', links: [['edu', 'name', '🏫 Institute', 'photo']], linkNew: 'edu' }),
       f('skills', 'Skills', '🛠️', 'links', { sec: 'Other info', last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']], linkNew: 'sk' }),
-      f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM }),
+      f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM, create: 'designation' }),
       // where they work or what they're connected with, from Lists › Vendors (a new name adds a vendor)
       f('org', 'Organisation (works in / related to)', '🏢', 'links', { opt: true, links: [['ven', 'name', '🏪 Vendor', 'logo']], linkNew: 'ven', ph: 'Search your vendors, or type a new name' }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
