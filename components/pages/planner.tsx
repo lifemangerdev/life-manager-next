@@ -1498,7 +1498,7 @@ const addDays = (d: string, n: number) => { const x = new Date(d + 'T12:00'); x.
 function scheduleDays(): [string, string, string][] {
   const t = today(), dow = (new Date(t + 'T12:00').getDay() + 6) % 7; // Mon = 0 … Sun = 6
   const next = (want: number) => addDays(t, (want - dow + 7) % 7);
-  return [['today', '☀️ Today', t], ['tomorrow', '🌅 Tomorrow', addDays(t, 1)], ['sat', '🎉 Saturday', next(5)], ['sun', '🛋️ Sunday', next(6)]];
+  return [['yesterday', '⏪ Yesterday', addDays(t, -1)], ['today', '☀️ Today', t], ['tomorrow', '🌅 Tomorrow', addDays(t, 1)], ['sat', '🎉 Saturday', next(5)], ['sun', '🛋️ Sunday', next(6)]];
 }
 function useScheduleDays(k: string) {
   const { list } = useStore();
@@ -1513,7 +1513,7 @@ function useScheduleDays(k: string) {
     <div className="sub" role="tablist" aria-label="Day">
       {days.map(([v, l, d]) => (
         <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)} title={fmtDate(d)}>
-          {l}{v === 'sat' || v === 'sun' ? ` · ${short(d)}` : ''} ({due(d).length})
+          {l}{v === 'sat' || v === 'sun' || v === 'yesterday' ? ` · ${short(d)}` : ''} ({due(d).length})
         </button>
       ))}
       <button role="tab" aria-selected={view === ''} className={view === '' ? 'on' : ''} onClick={() => setView('')}>All ({rows.length})</button>
@@ -1564,6 +1564,14 @@ function useSchTick(k: 'sch' | 'schi') {
   };
 }
 
+/** A day's ticks kept on the activity (`ticks[date]`) when the new day clears them, so ⏪ Yesterday can show and change them; the last 7 days are kept. */
+export type DayTicks = { done?: boolean; missed?: boolean; sub?: { t: string; d?: boolean; x?: 1 }[] };
+export const keepTicks = (r: any, day: string, t: DayTicks) => {
+  const all = { ...(r.ticks || {}), [day]: t };
+  return Object.fromEntries(Object.entries(all).sort(([a], [b]) => b.localeCompare(a)).slice(0, 7));
+};
+export const ticksOf = (r: any): DayTicks => ({ done: !!r.done, missed: !!r.missed, sub: checkItems(r.sub).map(({ t, d, x }) => ({ t, ...(d ? { d: true } : {}), ...(x ? { x: 1 as const } : {}) })) });
+
 /** Ticks that a new day clears; a one-off activity's stays, as it isn't coming round again. */
 export const ticksToClear = (rows: any[]) => rows.filter((r: any) => r.rec !== 'Once' && (r.done || r.missed || checkItems(r.sub).some((x) => x.d || x.x)));
 
@@ -1579,7 +1587,9 @@ export function DailyTicksReset() {
     const check = () => {
       const c = latest.current, day = today();
       if (c.S.schTickDay === day) return;
-      if (c.S.schTickDay) (['sch', 'schi'] as const).forEach((k) => ticksToClear(c.list(k)).forEach((r: any) => c.patch(k, r.id, { sub: untick(r.sub), done: false, missed: false })));
+      // the day the ticks belong to is kept on each activity before they're cleared
+      const was = c.S.schTickDay;
+      if (was) (['sch', 'schi'] as const).forEach((k) => ticksToClear(c.list(k)).forEach((r: any) => c.patch(k, r.id, { ticks: keepTicks(r, was, ticksOf(r)), sub: untick(r.sub), done: false, missed: false })));
       c.setKey('schTickDay', day);
     };
     check();
@@ -1587,6 +1597,52 @@ export function DailyTicksReset() {
     return () => clearInterval(i);
   }, []);
   return null;
+}
+
+/** ⏪ Yesterday: the activities that were on that day, with the ticks they had then (kept when the day reset), to change. */
+function PastDayTicks({ k, date, rows }: { k: 'sch' | 'schi'; date: string; rows: any[] }) {
+  const { patch } = useStore();
+  if (!rows.length) return <Empty>Nothing was on your schedule on {fmtDate(date)}.</Empty>;
+  const sorted = [...rows].sort((a, b) => String(a.from || '').localeCompare(String(b.from || '')));
+  // the steps as they are now, with that day's ticks matched by the step's text
+  const dayOf = (r: any) => {
+    const t: DayTicks = r.ticks?.[date] || {};
+    const was = new Map((t.sub || []).map((x) => [x.t, x]));
+    return { done: !!t.done, missed: !!t.missed, sub: checkItems(r.sub).map(({ t: s, s: lvl }) => ({ t: s, s: lvl, d: !!was.get(s)?.d, x: !!was.get(s)?.x })) };
+  };
+  const save = (r: any, d: { done: boolean; missed: boolean; sub: { t: string; d: boolean; x: boolean }[] }) =>
+    patch(k, r.id, { ticks: keepTicks(r, date, { done: d.done, missed: d.missed, sub: d.sub.filter((x) => x.d || x.x).map((x) => ({ t: x.t, ...(x.d ? { d: true } : {}), ...(x.x ? { x: 1 as const } : {}) })) }), edited: new Date().toISOString() });
+  return (
+    <div className="card" style={{ padding: 0 }}>
+      <p className="mu" style={{ margin: 0, padding: '10px 14px', borderBottom: '1px solid var(--bd)' }}>⏪ {fmtDate(date)} — what you ticked that day. Changes here don’t touch today’s ticks.</p>
+      {sorted.map((r: any) => {
+        const d = dayOf(r), steps = d.sub.length;
+        const allDone = steps ? d.sub.every((x) => x.d) : d.done;
+        const setAll = (v: boolean) => save(r, { done: v, missed: false, sub: d.sub.map((x) => ({ ...x, d: v, x: false })) });
+        return (
+          <div key={r.id} style={{ padding: '10px 14px', borderBottom: '1px solid var(--bd)' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <label style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, cursor: 'pointer' }}>
+                <input type="checkbox" checked={allDone} onChange={(e) => setAll(e.target.checked)} aria-label={`Done: ${r.title}`} />
+                <span style={{ textDecoration: allDone ? 'line-through' : undefined, opacity: d.missed ? 0.6 : 1 }}><b>{r.title}</b>{r.from ? <small className="mu"> · {fmtTime(r.from)}{r.to ? `–${fmtTime(r.to)}` : ''}</small> : null}</span>
+              </label>
+              <button type="button" className={'fclear' + (d.missed ? ' on' : '')} aria-pressed={d.missed} onClick={() => save(r, { done: false, missed: !d.missed, sub: d.sub.map((x) => ({ ...x, d: false })) })}>{d.missed ? '✕ Missed' : 'Mark missed'}</button>
+            </div>
+            {steps ? (
+              <div style={{ display: 'grid', gap: 4, margin: '6px 0 0 26px' }}>
+                {d.sub.map((x, i) => (
+                  <label key={i} style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: x.s ? 22 : 0, cursor: 'pointer' }}>
+                    <input type="checkbox" checked={x.d} onChange={(e) => save(r, { done: false, missed: false, sub: d.sub.map((y, j) => (j === i || (!x.s && j > i && d.sub.slice(i + 1, j + 1).every((z) => z.s)) ? { ...y, d: e.target.checked, x: false } : y)) })} />
+                    <span style={{ textDecoration: x.d ? 'line-through' : undefined }}>{x.t}</span>
+                  </label>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 /** ↺ Unticks every activity and sub-activity in a schedule; asks once, as there's no undo. */
@@ -1624,7 +1680,7 @@ export function ScheduleWeek() {
           <div style={{ margin: '0 0 10px' }}><ResetSubs k="sch" /></div>
           {dv.tabs}
           {/* keyed by view so the add form starts on that view's repeat */}
-          <Crud key={dv.view} k="sch" doneTick={schTick} line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
+          {dv.view === 'yesterday' ? <PastDayTicks k="sch" date={dv.date} rows={dv.rows} /> : <Crud key={dv.view} k="sch" doneTick={schTick} line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />}
         </>
       }
     />
@@ -1775,7 +1831,7 @@ export function ScheduleIdeal() {
         <div style={{ margin: '0 0 10px' }}><ResetSubs k="schi" /></div>
         <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{dv.view ? ` · ${dv.label.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
         {/* keyed by view (and tab) so the add form starts on that view's repeat and that tab's business */}
-        <Crud
+        {dv.view === 'yesterday' ? <PastDayTicks k="schi" date={dv.date} rows={inTab} /> : <Crud
           key={`${biz}-${dv.view}`}
           k="schi"
           doneTick={schTick}
@@ -1799,7 +1855,7 @@ export function ScheduleIdeal() {
           onAdded={(r) => { workIfBiz(r); sameSteps(r); idealToAlbum(r); ideal.idealHabit(r); }}
           onEdited={(_, r) => { workIfBiz(r); sameSteps(r); ideal.idealEdited(r); idealToAlbum(r); ideal.idealHabit(r); }}
           onDeleted={ideal.idealGone}
-        />
+        />}
         </>}
       </>
     );
