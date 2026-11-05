@@ -14,8 +14,10 @@ describe('a schedule sub-activity can be marked missed', () => {
     expect(ticksToClear([r])).toHaveLength(1);
     expect(untick(r.sub)).toEqual([{ t: 'Stretch' }]);
   });
-  it('the list shows a ✕ button per item', () => {
-    expect(readFileSync('components/Crud.tsx', 'utf8')).toMatch(/className=\{'chk-miss'/);
+  it('the box cycles like a habit’s, with no separate ✕ button', () => {
+    const src = readFileSync('components/Crud.tsx', 'utf8');
+    expect(src).toMatch(/'chk-cyc'/);
+    expect(src).not.toMatch(/'chk-miss'/);
   });
 });
 

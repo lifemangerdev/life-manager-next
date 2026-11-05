@@ -15,22 +15,30 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => stor
 vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => 'all' }));
 
 for (const [name, k, item] of [['ScheduleWeek', 'sch', 'Stretch'], ['ScheduleIdeal', 'schi', 'Read']] as const) {
-  it(`${name}: ✕ marks a sub-activity missed, and clicking again clears it`, async () => {
+  it(`${name}: each click on a sub-activity’s box: ✓ done → ✕ missed → blank`, async () => {
     (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
     const mod: any = await import('@/components/pages/planner');
     const el = document.createElement('div'); document.body.append(el);
     const root = createRoot(el);
     const draw = async () => { await act(async () => { root.render(h(mod[name])); }); };
     await draw();
-    const btn = () => el.querySelector(`button.chk-miss[aria-label^="${item}:"]`) as HTMLElement;
-    expect(btn()).toBeTruthy();
+    const btn = () => el.querySelector(`button.chk-cyc[aria-label^="${item}:"]`) as HTMLElement;
+    expect(el.querySelector('.chk-miss')).toBeNull();
+    await act(async () => { btn().click(); });
+    await draw();
+    expect(rows[k][0].sub[0].d).toBe(true);
+    expect(btn().textContent).toBe('✓');
     await act(async () => { btn().click(); });
     await draw();
     expect(rows[k][0].sub[0].x).toBe(1);
+    expect(rows[k][0].sub[0].d).toBe(false);
+    expect(btn().textContent).toBe('✕');
     expect(el.querySelector('li.missed')).toBeTruthy();
     await act(async () => { btn().click(); });
     await draw();
     expect(rows[k][0].sub[0].x).toBeUndefined();
+    expect(rows[k][0].sub[0].d).toBeFalsy();
+    expect(btn().textContent).toBe('');
     await act(async () => { root.unmount(); });
   });
 }
