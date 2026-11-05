@@ -1146,15 +1146,19 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
 
 /* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's Sub ---------- */
 
-type CheckItem = { t: string; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string }; // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
+type CheckItem = { t: string; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[] }; // b: the budget item(s) it's linked to // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
 /** A stored checklist; notes saved as plain text before become one unticked item per line. */
 export const checkItems = (v: any): CheckItem[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
   : typeof v === 'string' ? v.split('\n').map((t) => t.trim()).filter(Boolean).map((t) => ({ t }))
   : [];
 /** An item linked to a budget item (`b`) takes its name and photo from it, so they stay the same; if that's deleted, the name it had stays. */
+/** The budget items a checklist item is linked to (older items hold one id). */
+export const budIdsOf = (x: CheckItem): string[] => ([] as any[]).concat(x.b ?? []).map(String).filter(Boolean);
+/** Linked to one budget item, an item is that item (its name and photo); linked to several, it keeps its own name and shows them beside it. */
 export const fromBudget = (x: CheckItem, buds: any[]): CheckItem => {
-  const r = x.b ? buds.find((y: any) => String(y.id) === String(x.b)) : null;
+  const ids = budIdsOf(x);
+  const r = ids.length === 1 ? buds.find((y: any) => String(y.id) === ids[0]) : null;
   return r ? { ...x, t: String(r.name || x.t), p: r.photo || undefined } : x;
 };
 /** Tick or untick item i: a main item takes its sub-items with it; ticking a parent's last sub-item ticks the parent. */
@@ -1416,9 +1420,9 @@ function ChecklistInput({ name, initial, budLink }: { name: string; initial: any
             rows={1}
             ref={(el) => { boxes.current[i] = el; }}
             value={fromBudget(x, buds).t}
-            readOnly={!!x.b}
-            title={x.b ? 'Name and photo come from the linked budget item' : undefined}
-            onChange={(e) => { if (x.b) return; set(i, { t: e.target.value }); fit(e.target); }}
+            readOnly={budIdsOf(x).length === 1}
+            title={budIdsOf(x).length === 1 ? 'Name and photo come from the linked budget item (link another to name it yourself)' : undefined}
+            onChange={(e) => { if (budIdsOf(x).length === 1) return; set(i, { t: e.target.value }); fit(e.target); }}
             placeholder={x.s ? 'Sub-item' : i ? 'Item' : 'First item'}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
@@ -1431,9 +1435,25 @@ function ChecklistInput({ name, initial, budLink }: { name: string; initial: any
           />
           {/* ⏱️ how long it takes, in minutes */}
           <input type="text" inputMode="decimal" className="chk-min" value={x.m ?? ''} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value)) set(i, { m: e.target.value === '' ? undefined : (e.target.value as any) }); }} placeholder="min" title="Duration (minutes)" aria-label={`Minutes for ${x.t || 'item'}`} />
-          {x.b ? (fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null) : <CheckPhoto p={x.p} onSet={(p) => set(i, { p })} />}
-          {/* 💰 the same thing as a budget item (e.g. Socks): its name and photo */}
-          {budLink ? <SearchPick className={'chk-deleg' + (x.b ? ' set' : '')} opts={budOpts(x.b)} value={x.b || ''} none="💰 Budget" label={`Link ${x.t || 'item'} to a budget item`} onPick={(id) => { const r = buds.find((y: any) => String(y.id) === id); set(i, id && r ? { b: id, t: String(r.name), p: undefined } : { b: undefined }); }} /> : null}
+          {budIdsOf(x).length === 1 ? (fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null) : <CheckPhoto p={x.p} onSet={(p) => set(i, { p })} />}
+          {/* 💰 budget items it uses: one (e.g. Socks) gives it that item's name and photo; several (e.g. Toothbrush, Toothpaste) keep its own name */}
+          {budLink ? (
+            <span className="chk-buds">
+              {budIdsOf(x).map((id) => { const r = buds.find((y: any) => String(y.id) === id); return (
+                <span key={id} className="tag withpic">{r?.photo ? <AttImg att={r.photo} alt="" className="logo" /> : '💰 '}{r?.name || 'Deleted budget'}
+                  <button type="button" aria-label={`Unlink ${r?.name || 'budget item'}`} title="Unlink" onClick={() => { const rest = budIdsOf(x).filter((y) => y !== id); set(i, { b: rest.length ? (rest.length === 1 ? rest[0] : rest) : undefined }); }}>×</button>
+                </span>
+              ); })}
+              <SearchPick className="chk-deleg" opts={budOpts().filter((o) => !budIdsOf(x).includes(o.v))} value="" none={budIdsOf(x).length ? '＋ 💰 Budget' : '💰 Budget'} label={`Link ${x.t || 'item'} to a budget item`}
+                onPick={(id) => {
+                  const r = buds.find((y: any) => String(y.id) === id);
+                  if (!id || !r) return;
+                  const ids = [...budIdsOf(x), id];
+                  // the first link names the item; a second one leaves it named as it was
+                  set(i, ids.length === 1 ? { b: id, t: String(r.name), p: undefined } : { b: ids, t: x.t.trim() ? x.t : fromBudget(x, buds).t });
+                }} />
+            </span>
+          ) : null}
           {/* 🤝 delegated to a contact or a vendor, like a task */}
           <DelegPick v={x.g} label={x.t} onSet={(g) => set(i, { g })} />
           <button type="button" className="x" title="Move up (Alt + ↑)" aria-label={`Move ${x.t || 'item'} up`} onClick={() => move(i, -1)}>↑</button>
@@ -1472,7 +1492,7 @@ export function ChecklistView({ v, onSet, reset, miss }: { v: any; onSet?: (item
   const { list } = useStore();
   const items = checkItems(v);
   if (!items.length) return null;
-  const buds = items.some((x) => x.b) ? list('bud') : [];
+  const buds = items.some((x) => budIdsOf(x).length) ? list('bud') : [];
   const done = items.filter((x) => x.d).length, missedN = items.filter((x) => x.x).length;
   const mins = items.reduce((a, x) => a + (+x.m! || 0), 0);
   return (
@@ -1482,11 +1502,11 @@ export function ChecklistView({ v, onSet, reset, miss }: { v: any; onSet?: (item
           <label>{miss && onSet ? (
             // like a habit's tick box, each click: blank → ✓ done → ✕ missed → blank
             <button type="button" className={'chk-cyc' + (x.d ? ' on' : x.x ? ' miss' : '')} title={x.d ? 'Done, click to mark missed' : x.x ? 'Missed, click to clear' : 'Click to mark done'} aria-label={`${x.t}: ${x.d ? 'done' : x.x ? 'missed' : 'not done'}`} onClick={(e) => { e.preventDefault(); onSet(x.d ? missItem(items, i, true) : x.x ? missItem(items, i, false) : tick(items, i, true)); }}>{x.d ? '✓' : x.x ? '✕' : ''}</button>
-          ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />}{fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}<span className="chk-t"><LinkText text={fromBudget(x, buds).t} /></span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
+          ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />}{fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}<span className="chk-t"><LinkText text={fromBudget(x, buds).t} /></span>{budIdsOf(x).length > 1 ? budIdsOf(x).map((id) => { const r = buds.find((y: any) => String(y.id) === id); return r ? <span key={id} className="tag withpic chk-bud" title="Budget item">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : '💰 '}{r.name}</span> : null; }) : null}{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
           {/* right on the list: add / remove an item's photo and pick who it's delegated to, without opening the form */}
           {onSet ? (
             <span className="chk-tools">
-              {x.b ? null : <CheckPhoto p={x.p} onSet={(p) => onSet(items.map((y, j) => (j === i ? { ...y, p } : y)))} />}
+              {budIdsOf(x).length === 1 ? null : <CheckPhoto p={x.p} onSet={(p) => onSet(items.map((y, j) => (j === i ? { ...y, p } : y)))} />}
               <DelegPick v={x.g} label={x.t} onSet={(g) => onSet(items.map((y, j) => (j === i ? { ...y, g } : y)))} />
             </span>
           ) : null}
