@@ -43,3 +43,23 @@ it('copies a note as plain text, lines and all', async () => {
   expect(el.querySelector('.note [aria-label="Copy note"]')!.className).toContain('ok');
   await act(async () => { root.unmount(); });
 });
+
+it('a card leaves off the side of the tab it’s in', async () => {
+  rows.note = [{ id: 1, title: 'Plan', share: 'Work', biz: ['7'], html: '' }, { id: 2, title: 'Both ways', share: 'Both', html: '' }, { id: 3, title: 'Home', share: 'Personal', html: '' }];
+  const { Notes } = await import('@/components/pages/notes');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(Notes)); });
+  const card = (t: string) => [...el.querySelectorAll('.note')].find((c) => c.querySelector('h4')!.textContent!.includes(t))?.textContent || '';
+  const tab = async (re: RegExp) => { await act(async () => { ([...el.querySelectorAll('button')].find((b) => re.test(b.textContent || '')) as HTMLElement).click(); }); };
+  await tab(/💼 Work/);
+  expect(card('Plan')).not.toContain('💼 Work');
+  expect(card('Plan')).toContain('Owala’s Kitchen');
+  expect(card('Both ways')).toContain('👥 Both');
+  await tab(/👤 Personal/);
+  expect(card('Home')).not.toContain('👤 Personal');
+  await tab(/🗂️ All/);
+  expect(card('Plan')).toContain('💼 Work');
+  expect(card('Home')).toContain('👤 Personal');
+  await act(async () => { root.unmount(); });
+});

@@ -1,4 +1,5 @@
 'use client';
+import { useScope } from '@/lib/scope';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { linkHtml } from '@/lib/links';
 import { attDB, useStore } from '@/lib/store';
@@ -168,9 +169,13 @@ function NoteList({ which }: { which: Which }) {
   const at = (n: any) => n.edited || n.created || '';
   const bizName = (n: any) => bizIds(n).map((id) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}).replace('💼 ', '') : list('biz').find((b: any) => String(b.id) === id)?.name)).filter(Boolean).join(', ');
   // 👤 Personal, 💼 Work or both, and which job or business
+  // the side is left off where it goes without saying: 💼 Work in the Work tab (or Work mode), 👤 Personal in Personal
+  const scope = useScope();
+  const here = which !== '*' ? which : scope;
   const whose = (n: any) => {
-    const side = n.share === 'Both' ? '👥 Both' : n.share === 'Work' ? '💼 Work' : '👤 Personal';
-    return <><span className="tag">{side}</span>{bizName(n) ? <span className="tag">🏢 {bizName(n)}</span> : null}</>;
+    const sideKey = n.share === 'Both' ? 'both' : n.share === 'Work' ? 'work' : 'life';
+    const side = sideKey === 'both' ? '👥 Both' : sideKey === 'work' ? '💼 Work' : '👤 Personal';
+    return <>{sideKey === here ? null : <span className="tag">{side}</span>}{bizName(n) ? <span className="tag">🏢 {bizName(n)}</span> : null}</>;
   };
   const print = (n: any) => printRich(n.title || 'Untitled', [n.folder ? `📁 ${n.folder}` : '', ...(n.tags || []).map((t: string) => '#' + t), n.edited ? `Edited ${fmtStamp(n.edited)}` : createdIso(n) ? `Created ${fmtStamp(createdIso(n))}` : ''].filter(Boolean).join(' · '), cleanHtml(n.html || ''));
   const rows = all
