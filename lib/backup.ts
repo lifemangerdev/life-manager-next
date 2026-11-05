@@ -72,15 +72,18 @@ async function saveBackup(data: any, photos: boolean, auto: boolean, at: string)
 
 /** Save a backup in your account, then delete those older than KEEP_DAYS. */
 export async function takeBackup(S: any, b: BakSettings, auto: boolean) {
-  let data = await buildBackup(S, b.photos), photos = b.photos;
+  let data: any, photos = b.photos;
   const at = new Date().toISOString();
   try {
+    data = await buildBackup(S, photos);
     await saveBackup(data, photos, auto, at);
   } catch (err) {
     if (!photos) throw err;
-    // too big with every photo: your data is what matters most, so that's still saved (photos stay in your account anyway)
-    data = await buildBackup(S, false);
+    // too big with every photo, or the photos couldn't all be read: your data is what matters most, so that's still saved
+    // (photos stay in your account anyway)
+    console.error('Backup with photos failed, saving it without them.', err);
     photos = false;
+    data = await buildBackup(S, false);
     await saveBackup(data, photos, auto, at);
   }
   // the backup is saved by now: tidying up old ones failing doesn't undo that, and it's tried again at the next check
@@ -105,5 +108,15 @@ export async function applyBackup(o: any, replaceAll: (data: any) => void, keep:
   if (photos) { await photoDB.clear(); for (const x of photos) await photoDB.put(x); }
   if (atts) { await attDB.clear(); for (const x of atts) await attDB.put(x); }
 }
+
+/** Why a backup failed, in a few words, for the warning in Settings › Backups. */
+export const backupError = (e: any) => {
+  const m = String(e?.message || e?.error_description || e?.details || e || '').trim();
+  if (/unlock/i.test(m)) return 'your encrypted data is locked — unlock it in Settings, then it will back up';
+  if (/statement timeout|canceling statement|timed? ?out|57014/i.test(m)) return 'the server took too long (the backup is very large)';
+  if (/payload|too large|413/i.test(m)) return 'the backup is too large to save';
+  if (/fetch|network|offline/i.test(m)) return 'no internet connection';
+  return m.slice(0, 160) || 'unknown error';
+};
 
 export const fmtSize = (n: number) => (n < 1024 ? `${n} B` : n < 1048576 ? `${Math.round(n / 1024)} KB` : `${(n / 1048576).toFixed(1)} MB`);

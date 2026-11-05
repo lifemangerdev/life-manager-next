@@ -10,7 +10,7 @@ import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
 import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
-import { readBackup, applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, KEEP_DAYS, takeBackup } from '@/lib/backup';
+import { readBackup, applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, KEEP_DAYS, takeBackup, backupError } from '@/lib/backup';
 import { WeatherLocation } from '../Weather';
 import { NavCtx } from './home';
 import { VaultSettings } from '../Vault';
@@ -359,7 +359,7 @@ function Backups({ onNote }: { onNote: (s: string) => void }) {
   const now = async () => {
     setBusy('Backing up…');
     try { const at = await takeBackup(S, b, false); set({ last: at, err: '' }); onNote('Backup saved ✓'); }
-    catch (e) { console.error(e); onNote(b.photos ? 'Backup failed. With photos included it may be too large: try without photos.' : 'Backup failed. Check your internet connection.'); }
+    catch (e) { console.error(e); onNote(`Backup failed: ${backupError(e)}.`); }
     setBusy(''); load();
   };
   const download = async (id: string, at: string) => {

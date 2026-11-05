@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef } from 'react';
 import { useStore } from '@/lib/store';
-import { BAK_KEY, backupDue, bakSettings, pruneBackups, takeBackup } from '@/lib/backup';
+import { BAK_KEY, backupDue, backupError, bakSettings, pruneBackups, takeBackup } from '@/lib/backup';
 
 /** Takes the scheduled backup (Settings › Backups) when one is due, and deletes those over a week old: checked when the app opens and every hour. */
 let running = false;
@@ -22,7 +22,7 @@ export function AutoBackup() {
       } catch (e: any) {
         console.error('Automatic backup failed.', e);
         // tried again at the next check; Settings › Backups shows what went wrong
-        setKey(BAK_KEY, { ...b, err: `The last automatic backup failed (${new Date().toLocaleString('en-IN')}). It’s tried again every hour.` });
+        setKey(BAK_KEY, { ...b, err: `The last automatic backup failed (${new Date().toLocaleString('en-IN')}): ${backupError(e)}. It’s tried again every hour.` });
       } finally {
         running = false;
       }
