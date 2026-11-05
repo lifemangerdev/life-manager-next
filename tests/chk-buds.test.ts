@@ -8,8 +8,10 @@ describe('a sub-activity linked to budget items', () => {
     expect(budIdsOf({ t: 'x', b: ['1', '2'] })).toEqual(['1', '2']);
     expect(budIdsOf({ t: 'x' })).toEqual([]);
   });
-  it('is the budget item when linked to one, and keeps its own name when linked to several', () => {
+  it('is the budget item when linked to one, named after them until you name it yourself', () => {
     expect(fromBudget({ t: 'old', b: '1' }, buds)).toMatchObject({ t: 'Toothbrush', p: 'p1' });
-    expect(fromBudget({ t: 'Brush teeth', b: ['1', '2'] }, buds).t).toBe('Brush teeth');
+    expect(fromBudget({ t: '', b: ['1', '2'] }, buds).t).toBe('Toothbrush + Toothpaste');
+    expect(fromBudget({ t: 'Brush teeth', own: 1, b: ['1', '2'] }, buds).t).toBe('Brush teeth');
+    expect(fromBudget({ t: 'Morning brush', own: 1, b: '1' }, buds)).toMatchObject({ t: 'Morning brush', p: 'p1' });
   });
 });
