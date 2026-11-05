@@ -247,7 +247,7 @@ export const buyUnitText = (b: any) => {
   const own = unitText(b.buyQty, b.buyUnit);
   return b.share === 'Both' && +b.buyQtyWork && +b.buyQtyWork !== +b.buyQty ? `👤 ${own} · 💼 ${unitText(b.buyQtyWork, b.buyUnit)}` : own;
 };
-export const lookOf = (b: any) => (b ? [b.material, b.color, buyUnitText(b)].filter(Boolean).map((x) => ` (${x})`).join('') : '');
+export const lookOf = (b: any) => (b ? [b.material, [].concat(b.color || []).join(', '), buyUnitText(b)].filter(Boolean).map((x) => ` (${x})`).join('') : '');
 export const budgetOf = (r: any, buds: any[]) =>
   r.bud !== undefined ? buds.find((b) => String(b.id) === String(r.bud)) : catBudget(r.cat, buds);
 

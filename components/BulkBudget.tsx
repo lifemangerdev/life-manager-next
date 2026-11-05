@@ -14,6 +14,7 @@ export function bulkChanges(v: Record<string, string>) {
     if (t === KEEP) return;
     if (k === 'stock') out.stock = t === 'In stock';
     else if (k === 'merch' || k === 'season') out[k] = t === CLEAR ? [] : [t];
+    else if (k === 'color') out.color = t === CLEAR ? [] : [...new Set(t.split(',').map((c) => c.trim()).filter(Boolean))];
     else if (k === 'sub') return;
     else out[k] = t === CLEAR ? '' : t;
   });
@@ -40,7 +41,7 @@ export function BulkBudget({ rows, onDone }: { rows: any[]; onDone: (pairs: [any
   const work = rows.some((r) => r.share === 'Work'), personal = rows.some((r) => r.share !== 'Work');
   const cats = [...(work ? list(BIZ_CATS_KEY) : []), ...(personal ? list(FIN_CATS_KEY) : [])].filter((c, i, a) => a.findIndex((x) => x.name === c.name) === i);
   const subs: string[] = cats.find((c) => c.name === v.cat)?.subs || [];
-  const known = (k: string) => [...new Set(list('bud').map((b: any) => String(b[k] || '').trim()).filter(Boolean))].sort();
+  const known = (k: string) => [...new Set(list('bud').flatMap((b: any) => [].concat(b[k] || []).map((x) => String(x).trim())).filter(Boolean))].sort();
   const ch = bulkChanges(v), n = Object.keys(ch).length;
   const save = () => {
     const now = new Date().toISOString();
@@ -73,7 +74,7 @@ export function BulkBudget({ rows, onDone }: { rows: any[]; onDone: (pairs: [any
             {select('cat', '🏷️ Category', cats.map((c) => c.name))}
             {subs.length && v.cat !== CLEAR ? select('sub', '🗂️ Sub-category', subs, false) : null}
             {text('material', '🧵 Material type', 'Don’t change')}
-            {text('color', '🎨 Colour', 'Don’t change')}
+            {text('color', '🎨 Colours (comma-separated)', 'Don’t change, or e.g. Black, White')}
             {FIELDS.map(([k, l, o]) => select(k, l, o, k !== 'rec' && k !== 'stock'))}
           </div>
           <div className="modal-act">
