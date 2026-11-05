@@ -1783,6 +1783,8 @@ const exportCell = (f: Field, r: any, list: (k: string) => any[]): string | numb
 /** Whether a row's values pass one dropdown: "is" the picked value, or with `not`, anything else. */
 export const passesPick = (vals: string[], picked: string, not: boolean, any?: string) => (not ? !vals.includes(picked) : vals.includes(picked) || (!!any && vals.includes(any)));
 const NOT = '__not_';
+// a category with sub-categories (`split`) filters by each in turn: its sub-category's filter is kept under this key
+const SUBK = '__sub';
 const filterCount = (flt: Record<string, string>) => Object.entries(flt).filter(([k, v]) => v && !k.startsWith(NOT)).length;
 
 // the filters' Name box: how it matches is kept with the "is not"s, so it isn't counted as a filter of its own
@@ -1799,7 +1801,10 @@ export function applyFilters(fields: Field[], rows: any[], flt: Record<string, s
   const nameText = nameF ? (flt.__name || '').trim() : '';
   const d = mainDate(fields);
   return rows.filter((r) => {
-    for (const f of pickFields(fields)) if (flt[f.n] && !passesPick(valuesOf(f, r, list), flt[f.n], !!flt[NOT + f.n], f.any)) return false;
+    for (const f of pickFields(fields)) {
+      if (flt[f.n] && !passesPick(valuesOf(f, r, list), flt[f.n], !!flt[NOT + f.n], f.any)) return false;
+      if (f.split && flt[f.n + SUBK] && !passesPick(valuesOf(f, r, list), flt[f.n + SUBK], !!flt[NOT + f.n + SUBK])) return false;
+    }
     if (d && (flt.__from || flt.__to)) {
       const at = String(r[d.n] || '');
       const inside = (!flt.__from || at >= flt.__from) && (!flt.__to || at <= flt.__to);
@@ -1855,14 +1860,22 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF }: { f
         const x = list(f.ref!).find((y: any) => String(y.id) === v);
         return x ? (f.rl ? f.rl(x) : v) : v;
       };
-      const opts = vals.map((v) => [v, label(v)]);
+      let opts = vals.map((v) => [v, label(v)]);
+      // a category with sub-categories: its own dropdown lists the main ones, and a second one their subs
+      let subs: string[][] | null = null;
+      if (f.split) {
+        const main = flt[f.n] && !flt[NOT + f.n] ? flt[f.n] : '';
+        subs = opts.filter(([v]) => v.includes(' › ') && (!main || v.startsWith(main + ' › '))).map(([v, l]) => [v, main ? (f.vic?.(list, v) ? `${f.vic(list, v)} ` : '') + v.split(' › ').slice(1).join(' › ') : l]);
+        opts = opts.filter(([v]) => !v.includes(' › ') || v === flt[f.n]);
+      }
       if (f.t !== 'checkbox' && !f.ranges && !(f.filter && (f.t === 'select' || (f.t === 'multi' && f.o)))) opts.sort((a, b) => a[1].localeCompare(b[1]));
       // "Unassigned" always comes last
       opts.sort((a, b) => Number(a[0] === UNASSIGNED) - Number(b[0] === UNASSIGNED));
-      return { f, opts };
+      subs?.sort((a, b) => a[1].localeCompare(b[1]));
+      return { f, opts, subs };
     })
     // a dropdown only helps when rows differ on that field (keep it if it's in use)
-    .filter(({ f, opts }) => opts.length > 1 || flt[f.n] || f.t === 'checkbox' || (f.filter && opts.length > 0));
+    .filter(({ f, opts, subs }) => opts.length > 1 || flt[f.n] || f.t === 'checkbox' || (f.filter && opts.length > 0) || (subs?.length ?? 0) > 1 || !!flt[f.n + SUBK]);
   return (
     <div className="ffilters" role="search">
       {nameF ? (
@@ -1873,14 +1886,25 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF }: { f
           <input type="search" value={flt.__name || ''} onChange={(e) => set('__name', e.target.value)} aria-label={`Filter by ${nameF.l}`} />
         </span></div>
       ) : null}
-      {picks.map(({ f, opts }) => (
-        <div key={f.n} className="fone"><small>{f.ic ? f.ic + ' ' : ''}{f.l}</small><span className={'fpick' + (flt[f.n] ? ' on' : '') + (flt[f.n] && flt[NOT + f.n] ? ' not' : '')}>
+      {picks.map(({ f, opts, subs }) => (
+        <Fragment key={f.n}>
+        <div className="fone"><small>{f.ic ? f.ic + ' ' : ''}{f.l}</small><span className={'fpick' + (flt[f.n] ? ' on' : '') + (flt[f.n] && flt[NOT + f.n] ? ' not' : '')}>
           {isNot(f.n, f.l)}
-          <select value={flt[f.n] || ''} onChange={(e) => pick(f.n, e.target.value)} aria-label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : ''}>
+          <select value={flt[f.n] || ''} onChange={(e) => (f.split ? setFlt({ ...flt, [f.n]: e.target.value, [f.n + SUBK]: '' }) : pick(f.n, e.target.value))} aria-label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : ''}>
             <option value="">All</option>
             {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
         </span></div>
+        {subs && (subs.length || flt[f.n + SUBK]) ? (
+          <div className="fone"><small>🗂️ {f.split}</small><span className={'fpick' + (flt[f.n + SUBK] ? ' on' : '') + (flt[f.n + SUBK] && flt[NOT + f.n + SUBK] ? ' not' : '')}>
+            {isNot(f.n + SUBK, f.split!)}
+            <select value={flt[f.n + SUBK] || ''} onChange={(e) => pick(f.n + SUBK, e.target.value)} aria-label={`Filter by ${f.split}`} className={flt[f.n + SUBK] ? 'set' : ''}>
+              <option value="">All</option>
+              {subs.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+            </select>
+          </span></div>
+        ) : null}
+        </Fragment>
       ))}
       {done ? (
         <div className="fone"><small>☑️ Status</small><span className={'fpick' + (flt.__done ? ' on' : '') + (flt.__done && flt[NOT + '__done'] ? ' not' : '')}>
