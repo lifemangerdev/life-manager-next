@@ -772,7 +772,7 @@ function IncomeSide({ side }: { side: Side }) {
 /** 🏦 Keeps bank balances in step with money in and expenses (lib/bankflow). */
 function useBankFlow() {
   const { list, patch } = useStore();
-  return (k: 'inc' | 'exp', before: any, after: any) => applyBankDeltas(bankDeltas(k, before, after), list('bank'), patch);
+  return (k: 'inc' | 'exp' | 'rfd', before: any, after: any) => applyBankDeltas(bankDeltas(k, before, after), list('bank'), patch);
 }
 
 /** Savings goals with progress, plus what's actually being saved each month (money in − money out). */
@@ -1693,13 +1693,15 @@ function MoneyOutSide({ side }: { side: Side }) {
   const [kind, setKind] = useState<OutKind | 'All'>('All');
   const [q, setQ] = useState('');
   const debts = list('debt');
-  const every = moneyOut({ exp: list('exp'), inc: list('inc'), debt: debts, inv: list('inv'), con: list('con') }, (id) => debts.find((d: any) => String(d.id) === String(id)))
+  const every = moneyOut({ exp: list('exp'), rfd: list('rfd'), debt: debts, inv: list('inv'), con: list('con') }, (id) => debts.find((d: any) => String(d.id) === String(id)))
     .filter((r) => onSide(r, side) && inOutPeriod(r.date, period));
-  const kinds = OUT_KINDS.filter((k) => every.some((r) => r.kind === k));
+  const toBank = useBankFlow();
+  // ↩️ Refund given always has its tab: refunds are added there
+  const kinds = OUT_KINDS.filter((k) => k === 'Refund given' || every.some((r) => r.kind === k));
   const needle = q.trim().toLowerCase();
   const rows = every.filter((r) => (kind === 'All' || r.kind === kind) && (!needle || `${r.name} ${r.to} ${r.cat || ''}`.toLowerCase().includes(needle)));
   const total = (rs: OutRow[]) => rs.reduce((a, r) => a + r.amt, 0);
-  const byKind: [string, number, number][] = kinds.map((k) => { const rs = every.filter((r) => r.kind === k); return [`${OUT_ICON[k]} ${k}`, total(rs), rs.length] as [string, number, number]; }).sort((a, b) => b[1] - a[1]);
+  const byKind: [string, number, number][] = kinds.filter((k) => every.some((r) => r.kind === k)).map((k) => { const rs = every.filter((r) => r.kind === k); return [`${OUT_ICON[k]} ${k}`, total(rs), rs.length] as [string, number, number]; }).sort((a, b) => b[1] - a[1]);
   const periodPick = (
     <div className="vtog" role="group" aria-label="Period">
       {OUT_PERIODS.map((p) => <button key={p} type="button" className={period === p ? 'on' : ''} aria-pressed={period === p} onClick={() => setPeriod(p)}>{p}</button>)}
@@ -1713,7 +1715,7 @@ function MoneyOutSide({ side }: { side: Side }) {
           {periodPick}
           <Stats>
             <Stat l={`Money out · ${period.toLowerCase()}`} v={money(total(every))} c="var(--rd)" />
-            {kinds.map((k) => <Stat key={k} l={`${OUT_ICON[k]} ${k}`} v={money(total(every.filter((r) => r.kind === k)))} />)}
+            {kinds.filter((k) => every.some((r) => r.kind === k)).map((k) => <Stat key={k} l={`${OUT_ICON[k]} ${k}`} v={money(total(every.filter((r) => r.kind === k)))} />)}
           </Stats>
           <h4 style={{ margin: '16px 0 8px' }}>By type</h4>
           <HBars rows={byKind} total={total(every)} wrap />
@@ -1721,12 +1723,12 @@ function MoneyOutSide({ side }: { side: Side }) {
       }
       main={
         <>
-          <Hint>Everything that left your pocket, in one place: expenses, refunds given, debt repayments, donations, money lent and investments. Each is added and edited where it’s kept — Open takes you there.</Hint>
+          <Hint>Everything that left your pocket, in one place: expenses, refunds given, debt repayments, donations, money lent and investments. Add a refund you give a customer on the ↩️ Refund given tab; the rest are added where they’re kept, and Open takes you there.</Hint>
           <div className="cn" style={{ flexWrap: 'wrap', gap: 8 }}>
             {periodPick}
             <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search name or paid to" aria-label="Search money out" style={{ maxWidth: 240 }} />
           </div>
-          {kinds.length > 1 ? (
+          {(
             <div className="sub" role="tablist" aria-label="Type">
               {(['All', ...kinds] as const).map((k) => (
                 <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>
@@ -1734,8 +1736,11 @@ function MoneyOutSide({ side }: { side: Side }) {
                 </button>
               ))}
             </div>
-          ) : null}
-          {rows.length ? (
+          )}
+          {kind === 'Refund given' ? (
+            <Crud key={side} k="rfd" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} empty="No refunds given yet." addLabel="Add refund given" editable confirmDelete="refund"
+              onAdded={(r) => toBank('rfd', null, r)} onEdited={(b, r) => toBank('rfd', b, r)} onDeleted={(r) => toBank('rfd', r, null)} />
+          ) : rows.length ? (
             <div className="tw">
               <table>
                 <thead><tr><th>Date</th><th>Type</th><th>What</th><th>Paid to</th><th style={{ textAlign: 'right' }}>Amount<div className="thtot">Total: {money(total(rows))}</div></th><th /></tr></thead>
@@ -1747,7 +1752,7 @@ function MoneyOutSide({ side }: { side: Side }) {
                       <td>{r.name}{r.cat && r.kind !== 'Investment' ? <span className="mu"> · {r.cat}</span> : null}</td>
                       <td>{r.to || '—'}</td>
                       <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(r.amt)}</td>
-                      <td><button type="button" className="fclear" title={`Open ${OUT_PAGE[r.kind][2]}`} onClick={() => nav(OUT_PAGE[r.kind][0], OUT_PAGE[r.kind][1])}>Open</button></td>
+                      <td><button type="button" className="fclear" title={`Open ${OUT_PAGE[r.kind][2]}`} onClick={() => (r.kind === 'Refund given' ? setKind('Refund given') : nav(OUT_PAGE[r.kind][0], OUT_PAGE[r.kind][1]))}>Open</button></td>
                     </tr>
                   ))}
                 </tbody>

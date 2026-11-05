@@ -36,16 +36,16 @@ const inRange = (from: string, to: string) => (r: any) => (!from || String(r.dat
 const expAmt = (e: any) => (e?.share === 'Group' ? myShare(e) : +e?.amt || 0);
 
 /** Profit & loss for a period: revenue less cost of goods (gross profit), less running costs, plus other income. */
-export function profitAndLoss(exps: any[], incs: any[], budgetOf: (e: any) => any, from = '', to = '', catOf: (e: any) => string = (e) => e.cat) {
-  const E = exps.filter(inRange(from, to)), I = incs.filter(inRange(from, to));
+export function profitAndLoss(exps: any[], incs: any[], budgetOf: (e: any) => any, from = '', to = '', catOf: (e: any) => string = (e) => e.cat, rfds: any[] = []) {
+  const E = exps.filter(inRange(from, to)), I = incs.filter(inRange(from, to)), R = rfds.filter(inRange(from, to));
   const head = (e: any) => expHead(e, budgetOf(e));
   let revenue = sum(I.filter((r) => incHead(r) === 'Revenue').map((r) => +r.amt || 0));
   const cogsRows = E.filter((e) => head(e) === 'Cost of goods sold'), opexRows = E.filter((e) => head(e) === 'Operating expense');
   const cogs = sum(cogsRows.map(expAmt));
   let opex = sum(opexRows.map(expAmt));
   const other = sum(I.filter((r) => incHead(r) === 'Other income').map((r) => +r.amt || 0));
-  // ↩️ refunds given back (on the sale) come off revenue, refunds got back off running costs
-  const refundsGiven = sum(I.filter((r) => incHead(r) === 'Revenue').map((r) => +r.refunded || 0));
+  // ↩️ refunds given back (Money Out) come off revenue, refunds got back off running costs
+  const refundsGiven = sum(R.map((r) => +r.amt || 0));
   const refundsIn = sum(I.filter((r) => incHead(r) === 'Refund received').map((r) => +r.amt || 0));
   const sales = revenue;
   revenue = Math.round((sales - refundsGiven) * 100) / 100;
@@ -59,11 +59,11 @@ export function profitAndLoss(exps: any[], incs: any[], budgetOf: (e: any) => an
 }
 
 /** Where cash came from and went in a period: running the business or home, investing, and financing. */
-export function cashFlow(exps: any[], incs: any[], budgetOf: (e: any) => any, from = '', to = '') {
+export function cashFlow(exps: any[], incs: any[], budgetOf: (e: any) => any, from = '', to = '', rfds: any[] = []) {
   const E = exps.filter(inRange(from, to)), I = incs.filter(inRange(from, to));
   const out = (h: string) => sum(E.filter((e) => expHead(e, budgetOf(e)) === h).map(expAmt));
   const inn = (h: string) => sum(I.filter((r) => incHead(r) === h).map((r) => +r.amt || 0));
-  const refunded = sum(I.filter((r) => incHead(r) === 'Revenue').map((r) => +r.refunded || 0));
+  const refunded = sum(rfds.filter(inRange(from, to)).map((r) => +r.amt || 0));
   const operating = Math.round((inn('Revenue') - refunded + inn('Other income') + inn('Refund received') - out('Cost of goods sold') - out('Operating expense')) * 100) / 100;
   const investing = Math.round((inn('Asset sale') + inn('Loan recovered') - out('Asset purchase') - out('Investment made')) * 100) / 100;
   const financing = Math.round((inn('Loan received') + inn('Capital introduced') - out('Loan repayment') - out('Owner’s drawings')) * 100) / 100;

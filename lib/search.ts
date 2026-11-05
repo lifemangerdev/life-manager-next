@@ -11,7 +11,7 @@ const SOURCES: [string, string, string][] = [
   ['word', 'study', 'word'], ['wsub', 'study', 'subj'], ['edu', 'study', 'edu'], ['sk', 'study', 'sk'], ['plc', 'lists', 'plc'], ['sw', 'lists', 'sw'], ['pw', 'lists', 'pw'], ['idea', 'lists', 'idea'], ['bag', 'lists', 'bag'], ['pcat', 'lists', 'area'], ['qt', 'lists', 'qt'], ['ven', 'lists', 'ven'],
   ['bk', 'study', 'bk'], ['video', 'study', 'video'], ['crs', 'study', 'crs'], ['mus', 'study', 'mus'], ['mv', 'study', 'mv'], ['dcm', 'study', 'dcm'],
   ['con', 'rel', 'contacts'], ['nm', 'rel', 'notmet'],
-  ['exp', 'fin', 'exp'], ['inc', 'fin', 'inc'], ['bank', 'fin', 'banks'], ['bud', 'fin', 'budget'], ['sav', 'fin', 'sav'], ['debt', 'fin', 'debt'], ['inv', 'fin', 'invest'],
+  ['exp', 'fin', 'exp'], ['inc', 'fin', 'inc'], ['rfd', 'fin', 'out'], ['bank', 'fin', 'banks'], ['bud', 'fin', 'budget'], ['sav', 'fin', 'sav'], ['debt', 'fin', 'debt'], ['inv', 'fin', 'invest'],
   ['wk', 'work', 'wk'], ['frl', 'work', 'frl'], ['biz', 'work', 'biz'],
   ['wp', 'health', 'x'], ['muscle', 'health', 'x'], ['exer', 'health', 'x'], ['meal', 'diet', 'x'], ['dish', 'diet', 'x'], ['cdoc', 'docs', 'x'],
   ['adh', 'docs', 'x'], ['pan', 'docs', 'x'], ['vid', 'docs', 'x'], ['bcert', 'docs', 'x'], ['dlc', 'docs', 'x'], ['psp', 'docs', 'x'], ['msh', 'docs', 'x'],
