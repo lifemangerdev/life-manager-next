@@ -11,6 +11,7 @@ import { createVault, hasPlain, isSealed, mapSections, openRows, rewrapVault, SE
 import { REPEAT_KEYS, upgrade, withRepeat, withTodoStatus } from './upgrade';
 import { emailPhone, phoneEmail, supabase, supabaseConfigured } from './supabase';
 import { Preloader } from '@/components/Preloader';
+import { doneFile, dropSnapshot, isOffline, pendingFile, pendingFiles, queueFile, readSnapshot, storedUserId, writeSnapshot } from './offline';
 
 
 // Data used to live in this browser (localStorage + IndexedDB); the first sign-in copies it up to Supabase once.
@@ -18,6 +19,7 @@ const LOCAL_KEY = 'lifemgr';
 const MOVED_KEY = 'lifemgr-moved-to-supabase';
 const SAVE_DELAY = 800;
 const PULL_EVERY = 10000; // how often an open app checks for changes from other devices
+const OFFLINE_MSG = '📴 Offline: your changes are kept on this device and will sync when you’re back online.';
 
 const blank = () => ({ [FIN_CATS_KEY]: seedFinCats(), [PROD_CATS_KEY]: seedProdCats() });
 
@@ -113,10 +115,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return data ? { value: data.value, at: data.updated_at } : null;
     },
   }), []);
+  /** 📴 Keeps a copy on this device (lib/offline): the data, what each section was when last saved, and what isn't saved yet. */
+  const persistT = useRef<any>(null);
+  const persist = useCallback(() => {
+    clearTimeout(persistT.current);
+    persistT.current = setTimeout(async () => {
+      const id = uid, s = latest.current;
+      if (!id || !s) return;
+      try {
+        // passwords and ID numbers only ever stored encrypted (locked with readable values: skipped until unlocked)
+        const S = await sealForStorage(s);
+        const baseVals = await sealForStorage({ ...Object.fromEntries([...bases.current].map(([k, b]) => [k, b.value])), vault: s.vault });
+        if (id !== uid) return;
+        await writeSnapshot(id, { S, bases: [...bases.current].map(([k, b]) => [k, { value: baseVals[k], at: b.at }]), dirty: [...dirty.current], at: new Date().toISOString() });
+      } catch { /* next change */ }
+    }, 400);
+  }, []);
   const showSection = useCallback((k: string, value: any) => {
     latest.current = { ...latest.current, [k]: value };
     setS((prev: any) => (prev ? { ...prev, [k]: value } : prev));
-  }, []);
+    persist();
+  }, [persist]);
 
   /** Sends every changed section to Supabase; on failure they stay queued and are retried. True when all saved. */
   const flush = useCallback(async (): Promise<boolean> => {
@@ -155,9 +174,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.from('user_data').delete().eq('user_id', uid).in('key', gone);
         if (error) gone.forEach((k) => failed.add(k)); else gone.forEach((k) => bases.current.delete(k));
       }
+      persist();
       if (failed.size) {
         failed.forEach((k) => dirty.current.add(k));
-        setSaveError('Changes not saved yet: retrying…');
+        persist();
+        setSaveError(isOffline() ? OFFLINE_MSG : 'Changes not saved yet: retrying…');
         timer.current = setTimeout(flush, 5000);
         return false;
       }
@@ -166,7 +187,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     })();
     flushing.current = run;
     try { return await run; } finally { flushing.current = null; }
-  }, [sectionDb, showSection]);
+  }, [sectionDb, showSection, persist]);
 
   /** Picks up what's been saved elsewhere, so this tab doesn't keep working from an old copy. */
   const pull = useCallback(async () => {
@@ -187,12 +208,28 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     } catch { /* offline: next time */ }
   }, [showSection]);
 
+  /** 📴 Opens the copy kept on this device, when Supabase can't be reached. False when there isn't one. */
+  const openOffline = useCallback(async (id: string) => {
+    const snap = await readSnapshot(id);
+    if (!snap?.S || userRef.current !== id) return false;
+    latest.current = snap.S;
+    bases.current = new Map(snap.bases);
+    snap.dirty.forEach((k) => dirty.current.add(k));
+    setS(snap.S);
+    setAuthenticated(true);
+    setSaveError(OFFLINE_MSG);
+    return true;
+  }, []);
+
   const load = useCallback(async (id: string) => {
     try {
       setLoadError('');
       setS(null);
       const { data, error } = await supabase.from('user_data').select('key, value, updated_at');
-      if (error) { console.error('Could not load from Supabase.', error); setLoadError('Could not load your data. Check your internet connection.'); return; }
+      if (error) {
+        if (isOffline(error) && (await openOffline(id))) return;
+        console.error('Could not load from Supabase.', error); setLoadError('Could not load your data. Check your internet connection.'); return;
+      }
       if (userRef.current !== id) return; // signed out (or in as someone else) meanwhile
       let raw: any = Object.fromEntries(data.map((r) => [r.key, r.value]));
       const saved = Object.fromEntries(data.map((r) => [r.key, JSON.stringify(r.value)]));
@@ -206,6 +243,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (loginPhone && (s.me?.phone !== loginPhone || s.me?.cc !== '+91')) s.me = { ...(s.me || {}), phone: loginPhone, cc: '+91' };
       // sections the upgrade changed (or that are new, like the starter categories) are saved back
       Object.keys(s).forEach((k) => { if (JSON.stringify(s[k]) !== saved[k]) dirty.current.add(k); });
+      // 📴 changes made offline and not saved before the app was closed: saved now, merged with what's on the server
+      const snap = moving ? null : await readSnapshot(id);
+      if (userRef.current !== id) return;
+      if (snap?.dirty?.length) {
+        const was = new Map(snap.bases);
+        snap.dirty.forEach((k) => {
+          if (snap.S[k] === undefined) delete s[k]; else s[k] = snap.S[k];
+          const b = was.get(k);
+          if (b) bases.current.set(k, b); else bases.current.delete(k);
+          dirty.current.add(k);
+        });
+      }
       latest.current = s;
       if (moving) {
         if (!(await flush())) { setLoadError('Could not copy this browser’s data to your account. Try again.'); return; }
@@ -213,11 +262,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       } else timer.current = setTimeout(flush, SAVE_DELAY);
       setS(s);
       setAuthenticated(true);
+      persist();
+      sendPendingFiles();
     } catch (err) {
+      if (isOffline(err) && (await openOffline(id))) return;
       console.error('Could not load from Supabase.', err);
       setLoadError('Could not load your data. Check your internet connection.');
     }
-  }, [flush]);
+  }, [flush, openOffline, persist]);
 
   useEffect(() => {
     if (!supabaseConfigured) {
@@ -226,7 +278,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return;
     }
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
-      const id = session?.user.id || null;
+      let id = session?.user.id || null;
+      // 📴 offline, Supabase can't refresh an expired login and reports nobody; the session it keeps here still says who it is
+      if (!id && _event === 'INITIAL_SESSION' && typeof navigator !== 'undefined' && navigator.onLine === false) id = storedUserId((supabase.auth as any).storageKey) || null;
       if (id === userRef.current) { setAuthReady(true); return; } // token refreshes etc.
       userRef.current = id;
       uid = id || '';
@@ -259,8 +313,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const i = setInterval(() => { if (document.visibilityState === 'visible') pull(); }, PULL_EVERY);
     // straight away when another device saves; the check above is there if this connection drops
     let soon: any;
+    // 📴 back online: what was kept on this device goes up, and what changed elsewhere comes down
+    const online = () => { sendPendingFiles(); flush().then((ok) => { if (ok && !dirty.current.size) setSaveError(''); pull(); }); };
+    const offline = () => setSaveError(OFFLINE_MSG);
+    window.addEventListener('online', online);
+    window.addEventListener('offline', offline);
     const live = supabase.channel('user_data').on('postgres_changes', { event: '*', schema: 'public', table: 'user_data' }, () => { clearTimeout(soon); soon = setTimeout(pull, 300); }).subscribe();
-    return () => { document.removeEventListener('visibilitychange', now); window.removeEventListener('focus', pull); window.removeEventListener('pagehide', save); clearInterval(i); clearTimeout(soon); supabase.removeChannel(live); };
+    return () => { document.removeEventListener('visibilitychange', now); window.removeEventListener('focus', pull); window.removeEventListener('pagehide', save); clearInterval(i); clearTimeout(soon); supabase.removeChannel(live); window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
   }, [flush, pull]);
 
   const login = useCallback(async (phone: string, password: string) => {
@@ -275,7 +334,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return '';
   }, []);
   const logout = useCallback(async () => {
-    await flush();
+    // the copy on this device goes too, unless changes in it couldn't be saved (they'd be lost)
+    if ((await flush()) && uid) await dropSnapshot(uid);
     await supabase.auth.signOut();
   }, [flush]);
 
@@ -287,9 +347,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       latest.current = next;
       clearTimeout(timer.current);
       timer.current = setTimeout(flush, SAVE_DELAY);
+      persist();
       return next;
     });
-  }, [flush]);
+  }, [flush, persist]);
 
   const add = useCallback((k: string, row: any) => commit((s) => ({ ...s, [k]: [...(s[k] || []), withFinishDate(k, undefined, row, today())] })), [commit]);
   const del = useCallback(
@@ -408,11 +469,31 @@ function files(store: 'p' | 'att' | 'bak') {
       return data.map((r) => r.value);
     },
     get: async (id: string | number) => {
+      // 📴 added or removed offline and not uploaded yet
+      const waiting = await pendingFile(store, id);
+      if (waiting && waiting.uid === uid) return waiting.op === 'put' ? waiting.x : undefined;
       const { data, error } = await supabase.from('user_files').select('value').eq('store', store).eq('id', String(id)).maybeSingle();
       if (error) throw error;
       return data ? data.value : undefined;
     },
     put: async (x: any) => {
+      // 📴 offline: it waits on this device and is uploaded when back online (sendPendingFiles)
+      if (isOffline()) { await queueFile({ uid, store, id: String(x.id), op: 'put', x }); return; }
+      try { await upload(x); } catch (err) { if (!isOffline(err)) throw err; await queueFile({ uid, store, id: String(x.id), op: 'put', x }); }
+    },
+    remove: async (id: string | number) => {
+      if (isOffline()) { await queueFile({ uid, store, id: String(id), op: 'remove' }); return; }
+      try { await removeNow(id); } catch (err) { if (!isOffline(err)) throw err; await queueFile({ uid, store, id: String(id), op: 'remove' }); }
+    },
+    clear: async () => {
+      const { error } = await supabase.from('user_files').delete().eq('store', store);
+      if (error) throw error;
+    },
+    upload: (x: any) => upload(x),
+    removeNow: (id: string | number) => removeNow(id),
+  };
+  async function upload(x: any) {
+    {
       // a thumbnail-only copy (see thumbs) is merged onto the stored photo, so its full image is never lost
       if (x._lite) {
         const { _lite, ...rest } = x;
@@ -426,16 +507,28 @@ function files(store: 'p' | 'att' | 'bak') {
       }
       const { error } = await supabase.from('user_files').upsert({ user_id: uid, store, id: String(x.id), value: x, updated_at: new Date().toISOString() });
       if (error) throw error;
-    },
-    remove: async (id: string | number) => {
-      const { error } = await supabase.from('user_files').delete().eq('store', store).eq('id', String(id));
-      if (error) throw error;
-    },
-    clear: async () => {
-      const { error } = await supabase.from('user_files').delete().eq('store', store);
-      if (error) throw error;
-    },
-  };
+    }
+  }
+  async function removeNow(id: string | number) {
+    const { error } = await supabase.from('user_files').delete().eq('store', store).eq('id', String(id));
+    if (error) throw error;
+  }
+}
+
+/** 📴 Uploads (and removes) the photos and attachments changed while offline; any that still can't go wait for next time. */
+let sending = false;
+export async function sendPendingFiles() {
+  if (sending || !uid || isOffline()) return;
+  sending = true;
+  try {
+    for (const p of (await pendingFiles()).filter((x) => x.uid === uid)) {
+      try {
+        const f = files(p.store as 'p' | 'att' | 'bak');
+        if (p.op === 'put') await f.upload(p.x); else await f.removeNow(p.id);
+        await doneFile(p);
+      } catch (err) { if (isOffline(err)) break; console.error('Could not upload a file saved offline.', err); }
+    }
+  } finally { sending = false; }
 }
 
 export const photoDB = {

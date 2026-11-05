@@ -319,6 +319,12 @@ function ScopeSwitch({ mini }: { mini: boolean }) {
 function AppShell() {
   const { S, saveError, readOnly } = useStore();
   const scope = useScope();
+  // 📴 every page's code is fetched once the app is up (and kept by public/sw.js), so pages not opened yet still work offline
+  useEffect(() => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    const t = setTimeout(() => Object.values(LOADERS).forEach((l) => l().catch(() => {})), 8000);
+    return () => clearTimeout(t);
+  }, []);
   useEffect(() => {
     if (readOnly) return;
     const urlScope = parseRouteScope(location.pathname);
