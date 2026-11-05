@@ -1236,7 +1236,18 @@ export function Quotes() {
       </div>
     ),
   };
-  return <Crud k="qt" empty="No quotes yet — add one that stayed with you." editable confirmDelete="quote" ownView={quoteView} onAdded={toPerson} onEdited={(_, r) => toPerson(r)} />;
+  // ⭐ Favourites: a tab over every view (Quote, table, cards…); a quote added there starts as a favourite
+  const [fav, setFav] = useState(false);
+  const qs = list('qt');
+  return (
+    <>
+      <div className="sub" role="tablist" aria-label="Quotes">
+        <button role="tab" aria-selected={!fav} className={!fav ? 'on' : ''} onClick={() => setFav(false)}>💬 All ({qs.length})</button>
+        <button role="tab" aria-selected={fav} className={fav ? 'on' : ''} onClick={() => setFav(true)}>⭐ Favourites ({qs.filter((q: any) => q.fav).length})</button>
+      </div>
+      <Crud key={fav ? 'fav' : 'all'} k="qt" empty={fav ? 'No favourite quotes yet — tick ⭐ Favourite? on one.' : 'No quotes yet — add one that stayed with you.'} editable confirmDelete="quote" ownView={quoteView} filter={fav ? (q) => !!q.fav : undefined} defaults={fav ? { fav: 'on' } : undefined} onAdded={toPerson} onEdited={(_, r) => toPerson(r)} />
+    </>
+  );
 }
 
 /** Lists › Bags: storage bags, where each is kept and what's inside (search finds a bag by an item in it). */
