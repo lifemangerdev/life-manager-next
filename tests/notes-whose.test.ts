@@ -63,3 +63,20 @@ it('a card leaves off the side of the tab it’s in', async () => {
   expect(card('Home')).toContain('👤 Personal');
   await act(async () => { root.unmount(); });
 });
+
+it('editing from a note open full page stays full page, and comes back to the note', async () => {
+  localStorage.clear();
+  rows.note = [{ id: 1, title: 'Trip', share: 'Personal', html: '<p>Pack</p>' }];
+  const { Notes } = await import('@/components/pages/notes');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(Notes)); });
+  await act(async () => { (el.querySelector('.note') as HTMLElement).click(); });
+  await act(async () => { ([...document.querySelectorAll('button')].find((b) => /✏️ Edit/.test(b.textContent || '')) as HTMLElement).click(); });
+  expect(document.querySelector('.modal-bg')!.className).toContain('full');
+  expect(document.getElementById('note-edit-title')!.textContent).toContain('Edit note');
+  await act(async () => { (document.querySelector('[aria-label="Close"]') as HTMLElement).click(); });
+  expect(document.getElementById('note-edit-title')).toBeNull();
+  expect(document.body.textContent).toContain('Pack');
+  await act(async () => { root.unmount(); });
+});

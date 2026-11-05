@@ -159,6 +159,9 @@ function NoteList({ which }: { which: Which }) {
   const [pendingDel, setPendingDel] = useState<any>(null);
   const [viewId, setViewId] = useState<number | null>(null);
   const [full, fullBtn] = useFullEditor();
+  // ✏️ Edit from a note open full page keeps the whole screen, and comes back to the note after
+  const [editFull, setEditFull] = useState<number | null>(null);
+  const doneEditing = () => { const back = editFull; setEditing(null); setEditFull(null); if (back !== null) setViewId(back); };
   // cards or a table, remembered in this browser
   const [mode, setModeState] = useState<'gallery' | 'table'>('gallery');
   useEffect(() => { try { if (localStorage.getItem('lifemgr-notes-view') === 'table') setModeState('table'); } catch {} }, []);
@@ -292,7 +295,7 @@ function NoteList({ which }: { which: Which }) {
             <Stamps r={view} />
           </>}
           onClose={() => setViewId(null)}
-          onEdit={() => { setEditing(view); setViewId(null); }}
+          onEdit={() => { setEditing(view); setEditFull(view.id); setViewId(null); }}
           onPrint={() => print(view)}
           onPrev={vi > 0 ? () => setViewId(rows[vi - 1].id) : undefined}
           onNext={vi < rows.length - 1 ? () => setViewId(rows[vi + 1].id) : undefined}
@@ -302,14 +305,14 @@ function NoteList({ which }: { which: Which }) {
         </FullView>
       ) : null}
       {editing ? (
-        <div className={'modal-bg' + (full ? ' full' : '')}>
+        <div className={'modal-bg' + (full || editFull !== null ? ' full' : '')}>
           <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="note-edit-title">
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <h3 id="note-edit-title" style={{ marginRight: 'auto' }}>✏️ Edit note</h3>
-              {fullBtn}
-              <button type="button" className="x" aria-label="Close" onClick={() => setEditing(null)}>✕</button>
+              {editFull !== null ? <button type="button" className="fclear" onClick={() => setEditFull(null)} title="Back to a pop-up">🗗 Exit full page</button> : fullBtn}
+              <button type="button" className="x" aria-label="Close" onClick={doneEditing}>✕</button>
             </div>
-            <NoteForm key={editing.id} note={editing} folders={folders} onDone={() => setEditing(null)} />
+            <NoteForm key={editing.id} note={editing} folders={folders} onDone={doneEditing} />
           </div>
         </div>
       ) : null}
