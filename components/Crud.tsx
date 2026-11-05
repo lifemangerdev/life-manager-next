@@ -1926,6 +1926,7 @@ export function Crud({
   totalTiles,
   bulk,
   rowAct,
+  asOf,
 }: {
   k: string;
   empty?: string;
@@ -1986,6 +1987,8 @@ export function Crud({
   bulk?: (rows: any[], clear: () => void) => ReactNode;
   /** one more button beside a row's ✏️ and ✕ */
   rowAct?: (r: any) => ReactNode;
+  /** shows rows as they were on a past day (e.g. a schedule's ⏪ Yesterday): `view` gives a row's look that day, and ticks changed in the list go to `save`, not the row; edit and duplicate use the row as it is now */
+  asOf?: { view: (r: any) => any; save: (r: any, changes: Record<string, any>) => void };
   /** columns left out of the table view only (still in the form, filters, list and gallery) */
   tableHide?: string[];
   totalTiles?: (rows: any[]) => [string, ReactNode][]; // the totals above cards and lists, instead of one per field
@@ -2117,6 +2120,7 @@ export function Crud({
     startEdit(copy);
   };
   const startEdit = (r: any) => {
+    r = nowRow(r);
     setErr('');
     setEdit(prepEdit ? prepEdit(r) : r);
   };
@@ -2124,7 +2128,8 @@ export function Crud({
   controller?.({ edit: startEdit, remove: (r: any) => setPendingDel(r), add: (defs?: Record<string, string>) => { setErr(''); setAddDefs(defs || null); setAdding(true); } });
   // 🗂️ All · 👤 Personal · 💼 Work (the switch at the top) leaves out the other side's rows
   const scope = useScope();
-  const base = list(k).filter(filter || (() => true)).filter((r: any) => inScope(c, r, scope));
+  const base = list(k).filter(filter || (() => true)).filter((r: any) => inScope(c, r, scope)).map((r: any) => (asOf ? asOf.view(r) : r));
+  const nowRow = (r: any) => (asOf ? list(k).find((x: any) => x.id === r.id) || r : r);
   // table or gallery, remembered per list in this browser; lists with their own cards start as a gallery
   const viewKey = `lifemgr-view-${k}`;
   // `only`: this list is always shown its own way, whatever view was last picked
@@ -2233,6 +2238,7 @@ export function Crud({
   const tblAfter = (n: string | undefined) => (tblOrdered ? (n === undefined ? [] : tblOrdered.after.get(n) || []) : extrasAfter(n));
   /** A yes-no switch or inline status changed from the list counts as an edit, so the list's onEdited hook (e.g. syncing linked rows) runs. */
   const flip = (r: any, f: Field, v: any) => {
+    if (asOf) return asOf.save(r, { [f.n]: v });
     const after = { ...r, [f.n]: v, edited: new Date().toISOString() };
     patch(k, r.id, after);
     onEdited?.(r, after);
@@ -2596,7 +2602,7 @@ export function Crud({
                   <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} />
                 </div>
                 <span className="ract">
-                  {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
+                  {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
                   {rowAct?.(r)}{readOnly ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
                 </span>
               </div>{subRows?.(r) ? <div className="subrows" style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</div> : null}</Fragment>
@@ -2619,7 +2625,7 @@ export function Crud({
               <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} />
               <Stamps r={r} />
               <div className="cact">
-                {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
+                {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
                 {rowAct?.(r)}{readOnly ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
               </div>
             </div>
@@ -2683,7 +2689,7 @@ export function Crud({
                   {tblAfter(undefined).map((x) => <td key={x.l}>{x.cell(r) ?? '—'}</td>)}
                   <td className="mu tstamp">{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}{r.edited ? <><br /><span title="Last edited">✏️ {fmtStamp(r.edited)}</span></> : null}</td>
                   <td className="ract" style={{ whiteSpace: 'nowrap' }}>
-                    {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(r)}>⧉</button> : null}{editable && !editInName ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
+                    {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !editInName ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
                     {rowAct?.(r)}{readOnly ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
                   </td>
                 </tr>{subRows?.(r) ? <tr className="subrows"><td colSpan={99} style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</td></tr> : null}</Fragment>
