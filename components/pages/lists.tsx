@@ -620,6 +620,24 @@ export function Words() {
   );
 }
 
+/** 💪 A word that names a weakness of yours: ticked "Is it a weakness of mine?", or tagged "weakness". */
+export const isWeakness = (w: any) => !!w?.weak || ([] as any[]).concat(w?.tags || []).some((t) => /^weakness(es)?$/i.test(String(t).trim()));
+
+/** Lists › 💪 Weaknesses: the words marked as a weakness in Study › Words; one added here is a word marked so. */
+export function Weaknesses() {
+  const { list } = useStore();
+  const [open, setOpen] = useState<any>(null);
+  return (
+    <>
+      <Hint>Words you’ve marked as a weakness of yours in Study › Words (ticked “Is it a weakness of mine?”, or tagged “weakness”). A word added here goes to Words too, already marked.</Hint>
+      <Crud k="word" filter={isWeakness} defaults={{ weak: 'on' }} editable photoInTitle confirmDelete="word" onOpen={setOpen} addLabel="Add weakness"
+        empty="No weaknesses yet — mark a word as a weakness of yours in Study › Words, or add one here."
+        extra={[{ l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> }]} />
+      {open ? <WordSheet key={open.id} w={list('word').find((x: any) => x.id === open.id) || open} onClose={() => setOpen(null)} onOpen={setOpen} /> : null}
+    </>
+  );
+}
+
 /** 🎓 Study › Subjects: what your words are filed under, how many are in each, and those words a click away. Renaming or deleting one changes its words too. */
 export function Subjects() {
   const { list, setKey } = useStore();

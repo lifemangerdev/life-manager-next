@@ -1,0 +1,11 @@
+import { expect, it } from 'vitest';
+import { C, NAV } from '@/lib/config';
+import { isWeakness } from '@/components/pages/lists';
+
+it('a word ticked or tagged as a weakness shows in Lists › Weaknesses', () => {
+  expect(C.word.f.some((f) => f.n === 'weak' && f.t === 'checkbox')).toBe(true);
+  expect(isWeakness({ weak: 'on' })).toBe(true);
+  expect(isWeakness({ tags: ['Weakness'] })).toBe(true);
+  expect(isWeakness({ tags: ['economics'] })).toBe(false);
+  expect(NAV.find((n: any) => n.k === 'lists')!.subs.some((s: any) => s.k === 'weak')).toBe(true);
+});
