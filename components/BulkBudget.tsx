@@ -14,7 +14,7 @@ export function bulkChanges(v: Record<string, string>) {
     if (t === KEEP) return;
     if (k === 'stock') out.stock = t === 'In stock';
     else if (k === 'merch' || k === 'season') out[k] = t === CLEAR ? [] : [t];
-    else if (k === 'color') out.color = t === CLEAR ? [] : [...new Set(t.split(',').map((c) => c.trim()).filter(Boolean))];
+    else if (k === 'color' || k === 'material') out[k] = t === CLEAR ? [] : t.split(',').map((c) => c.trim()).filter((c, i, a) => c && a.findIndex((x) => x.toLowerCase() === c.toLowerCase()) === i);
     else if (k === 'sub') return;
     else out[k] = t === CLEAR ? '' : t;
   });
@@ -73,7 +73,7 @@ export function BulkBudget({ rows, onDone }: { rows: any[]; onDone: (pairs: [any
           <div className="bulk-grid">
             {select('cat', '🏷️ Category', cats.map((c) => c.name))}
             {subs.length && v.cat !== CLEAR ? select('sub', '🗂️ Sub-category', subs, false) : null}
-            {text('material', '🧵 Material type', 'Don’t change')}
+            {text('material', '🧵 Material types (comma-separated)', 'Don’t change, or e.g. Cotton, Steel')}
             {text('color', '🎨 Colours (comma-separated)', 'Don’t change, or e.g. Black, White')}
             {FIELDS.map(([k, l, o]) => select(k, l, o, k !== 'rec' && k !== 'stock'))}
           </div>

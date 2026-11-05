@@ -248,7 +248,7 @@ export const buyUnitText = (b: any) => {
   const own = unitText(b.buyQty, b.buyUnit);
   return b.share === 'Both' && +b.buyQtyWork && +b.buyQtyWork !== +b.buyQty ? `👤 ${own} · 💼 ${unitText(b.buyQtyWork, b.buyUnit)}` : own;
 };
-export const lookOf = (b: any) => (b ? [b.material, [].concat(b.color || []).join(', '), buyUnitText(b)].filter(Boolean).map((x) => ` (${x})`).join('') : '');
+export const lookOf = (b: any) => (b ? [[].concat(b.material || []).join(', '), [].concat(b.color || []).join(', '), buyUnitText(b)].filter(Boolean).map((x) => ` (${x})`).join('') : '');
 export const budgetOf = (r: any, buds: any[]) =>
   r.bud !== undefined ? buds.find((b) => String(b.id) === String(r.bud)) : catBudget(r.cat, buds);
 
@@ -1537,7 +1537,9 @@ export function Budget() {
         if (name === 'twin') {
           const src = list('bud').find((x: any) => String(x.id) === el.twin.value);
           if (!src) return;
-          ['name', 'ideal', 'min', 'cur', 'material', 'color'].forEach((n) => { const x = el[n]; if (x instanceof HTMLInputElement && src[n] != null) setFieldValue(x, String(src[n])); });
+          ['name', 'ideal', 'min', 'cur'].forEach((n) => { const x = el[n]; if (x instanceof HTMLInputElement && src[n] != null) setFieldValue(x, String(src[n])); });
+          // material and colour can each be several
+          (['material', 'color'] as const).forEach((n) => { if (src[n] != null) setChipValues(form, n, [].concat(src[n] || []).map(String).filter(Boolean)); });
           ['rec', 'kind', 'nw'].forEach((n) => { const x = el[n]; if (x instanceof HTMLSelectElement && src[n]) { x.value = src[n]; x.dispatchEvent(new Event('change', { bubbles: true })); } });
           return;
         }

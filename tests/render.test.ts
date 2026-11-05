@@ -706,6 +706,7 @@ describe('names with material and colour', () => {
   it('follow the name, skipping what is not set', async () => {
     const { lookOf } = await import('@/components/pages/finance');
     expect(lookOf({ material: 'Steel', color: 'Black' })).toBe(' (Steel) (Black)');
+    expect(lookOf({ material: ['Steel', 'Wood'], color: ['Black', 'White'] })).toBe(' (Steel, Wood) (Black, White)');
     expect(lookOf({ color: 'Black' })).toBe(' (Black)');
     expect(lookOf({})).toBe('');
     expect(lookOf(undefined)).toBe('');
@@ -777,8 +778,9 @@ describe('budget bulk edit', () => {
   it('changes only what was picked', async () => {
     const { bulkChanges } = await import('@/components/BulkBudget');
     expect(bulkChanges({})).toEqual({});
-    expect(bulkChanges({ ctype: 'Fixed cost', material: ' Steel ', color: '' })).toEqual({ ctype: 'Fixed cost', material: 'Steel' });
-    expect(bulkChanges({ material: '-' })).toEqual({ material: '' });
+    expect(bulkChanges({ ctype: 'Fixed cost', material: ' Steel ', color: '' })).toEqual({ ctype: 'Fixed cost', material: ['Steel'] });
+    expect(bulkChanges({ material: 'Steel, Wood,steel' })).toEqual({ material: ['Steel', 'Wood'] });
+    expect(bulkChanges({ material: '-' })).toEqual({ material: [] });
   });
   it('joins category and sub-category, and clears dates the new repeat no longer uses', async () => {
     const { bulkChanges } = await import('@/components/BulkBudget');
