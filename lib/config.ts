@@ -81,6 +81,7 @@ export type Field = {
   create?: string; // 'combo': a name that isn't suggested yet is offered as "＋ Create <create> “…”" (e.g. a new merchant)
   noCreate?: boolean; // chips: only configured suggestions may be selected; typing a new value is not allowed
   addNew?: string; // 'ref': a "＋ Add a new …" choice that creates the row (named as typed) in the referenced list and picks it
+  addNewWith?: Record<string, any>; // 'ref' with addNew: more starting values for the row it creates (e.g. a debt you owe)
   logoFrom?: [string, string, string]; // [collection, name field, photo field]: show that row's photo next to a matching 'combo' value or 'chips' name
   web?: boolean; // a web address: typed without https:// is fine, it's added on save
   link?: { tpl: string; from: RegExp }; // social handle: stored as the username (pasted links are trimmed to it), shown as a link built from `tpl`
@@ -473,7 +474,7 @@ export const C: Record<string, Collection> = {
       f('nw', 'Need or want?', '⚖️', 'select', { o: ['Need', 'Want'], none: '—', hideWhen: ['share', ['Work']] }),
       f('bud', 'Budget', '🎯', 'ref', { ref: 'bud', rl: (r) => r.name || r.cat, none: 'No budget', hide: true }),
       // who it was paid to: a vendor / shop or a contact, in one box (a contact's name links the expense to them, for their ledger)
-      f('debt', 'Towards debt', '🤝', 'ref', { ref: 'debt', rl: (r) => r.name, linkIf: (r) => !r.direction || r.direction === 'Owed', none: '— (not a repayment)', opt: true, noCol: true }),
+      f('debt', 'Towards debt', '🤝', 'ref', { ref: 'debt', rl: (r) => r.name, linkIf: (r) => !r.direction || r.direction === 'Owed', none: '— (not a repayment)', opt: true, addNew: 'debt', addNewWith: { direction: 'Owed' }, noCol: true }),
       // 🏷️ the brand of what was bought (Colgate), and 🏪 whoever you paid: a shop or app (Blinkit, the local shop) or a person (a
       // contact); paying the brand itself (its own site or store) ticks "Paid the brand directly", which makes the brand who you paid
       f('brand', 'Brand', '🏷️', 'combo', { opt: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['exp', 'brand'], ['bud', 'brands']], logoFrom: ['ven', 'name', 'logo'], filter: true, create: 'brand', quiet: true }),

@@ -28,3 +28,11 @@ describe('software', () => {
     expect(C.sw.f.find((f) => f.n === 'acurl')?.showWhen).toEqual(['plat', ['Web application']]);
   });
 });
+
+describe('expenses', () => {
+  it('Towards debt can create a debt you owe', () => {
+    const d = C.exp.f.find((f) => f.n === 'debt')!;
+    expect(d.addNew).toBe('debt');
+    expect(d.addNewWith).toEqual({ direction: 'Owed' });
+  });
+});

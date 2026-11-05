@@ -788,9 +788,9 @@ function RefAdd({ f, initial }: { f: Field; initial: string }) {
   const create = () => {
     const n = name.trim();
     if (!n) return;
-    const have = list(f.ref!).find((r: any) => String(r[nameF] || '').trim().toLowerCase() === n.toLowerCase());
+    const have = list(f.ref!).filter((r: any) => !f.linkIf || f.linkIf(r)).find((r: any) => String(r[nameF] || '').trim().toLowerCase() === n.toLowerCase());
     const id = have ? have.id : Date.now();
-    if (!have) add(f.ref!, { id, [nameF]: n, created: new Date().toISOString() });
+    if (!have) add(f.ref!, { id, ...f.addNewWith, [nameF]: n, created: new Date().toISOString() });
     setNaming(false); setName('');
     pick(String(id));
   };
@@ -799,7 +799,7 @@ function RefAdd({ f, initial }: { f: Field; initial: string }) {
       <select ref={sel} name={f.n} defaultValue={initial} onChange={(e) => { if (e.target.value === '__new') { e.target.value = ''; setNaming(true); } }}>
         <option value="">{f.none || '—'}</option>
         {refExtras(f, list).map(([x, l]) => <option key={x} value={x}>{l}</option>)}
-        {list(f.ref!).map((r: any) => <option key={r.id} value={String(r.id)}>{f.rl ? f.rl(r) : r.id}</option>)}
+        {list(f.ref!).filter((r: any) => !f.linkIf || f.linkIf(r)).map((r: any) => <option key={r.id} value={String(r.id)}>{f.rl ? f.rl(r) : r.id}</option>)}
         <option value="__new">＋ Add a new {f.addNew}…</option>
       </select>
       {naming ? (
