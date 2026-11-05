@@ -1392,8 +1392,9 @@ export function Budget() {
         {sw ? <div className="bc-line">💻 {sw.name} subscription</div> : null}
         {twinsOf(b).length ? <div className="bc-line">🔗 Also for {twinsOf(b).map((x: any) => (x.share === 'Work' || x.share === 'Both' ? bizIds(x).map((id) => list('biz').find((z: any) => String(z.id) === id)?.name).filter(Boolean).join(', ') || 'Work' : 'Personal')).join(', ')}</div> : null}
         {[].concat(b.docs || []).length ? <div className="bc-line">📄 {linkedItems(C.bud.f.find((x) => x.n === 'docs')!, b.docs, list).map((x) => x.name).join(', ')}</div> : null}
-        {[].concat(b.merch || []).length || inBags(b).length || [].concat(b.tags || []).length ? (
+        {[].concat(b.brands || []).length || [].concat(b.merch || []).length || inBags(b).length || [].concat(b.tags || []).length ? (
           <div className="bc-tags">
+            {[].concat(b.brands || []).map((m: string) => { const logo = venLogo(m); return <span key={'b' + m} className="tag withpic" title="Brand">{logo ? <AttImg att={logo} alt="" className="logo" /> : '🏷️ '}{m}</span>; })}
             {[].concat(b.merch || []).map((m: string) => { const logo = venLogo(m); return <span key={m} className="tag withpic">{logo ? <AttImg att={logo} alt="" className="logo" /> : '🏪 '}{m}</span>; })}
             {inBags(b).map((g: any) => <span key={g.id} className="tag withpic" title="Kept in this bag">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : '👜 '}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>)}
             {[].concat(b.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}
