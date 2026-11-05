@@ -1742,6 +1742,7 @@ function MoneyOutSide({ side }: { side: Side }) {
           )}
           {kind === 'Refund given' ? (
             <Crud key={side} k="rfd" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} empty="No refunds given yet." addLabel="Add refund given" editable confirmDelete="refund"
+              fieldTotals={{ amt: (shown) => money(sumOf(shown, 'amt')) }}
               onAdded={(r) => toBank('rfd', null, r)} onEdited={(b, r) => toBank('rfd', b, r)} onDeleted={(r) => toBank('rfd', r, null)} />
           ) : rows.length ? (
             <div className="tw">
