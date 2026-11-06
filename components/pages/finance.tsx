@@ -10,7 +10,7 @@ import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/
 import { NavCtx } from './home';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
-import { BIZ_CATS_KEY, bizIds, C, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
+import { BIZ_CATS_KEY, bizIds, C, PRODCAT_KEY, PRODUCT_CATS, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
 import { useBizAreas } from '../useBizAreas';
@@ -658,6 +658,8 @@ export function Expenses() {
         setSplitValue(el.cat, b.cat);
         // the budget's need / want is the starting answer for its expenses
         if (b.nw && el.nw && !el.nw.value) el.nw.value = b.nw;
+        // and its product category (e.g. Stationery)
+        if (b.pcatg && el.pcatg && !el.pcatg.value) setFieldValue(el.pcatg, b.pcatg);
         // and its price per piece (the budget's ideal price — or older budgets' price per piece — else its amount ÷ its qty), so Qty × price works out the total —
         // only while the expense's price and amount are still empty
         const unit = budPrice(b) || +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
@@ -1739,7 +1741,29 @@ export function Categories() {
         card={(c) => card(c, true, biz.linked(!!biz.workTwin(c.name), 'Business areas'))} />
     </>
   );
-  return <Tabbed label="👤 Personal" main={personal} more={[['💼 Business', business]]} />;
+  return <Tabbed label="👤 Personal" main={personal} more={[['💼 Business', business], ['🛍️ Product categories', <ProductCategories key="prod" />]]} />;
+}
+
+/** Finance › Categories › 🛍️ Product categories: what kind of thing a purchase is (Stationery, Electronics…), shared by personal and work. */
+function ProductCategories() {
+  const { list, setKey } = useStore();
+  const rows = list(PRODCAT_KEY);
+  const usedIn = (name: string) => ['bud', 'exp'].reduce((n, k) => n + list(k).filter((r: any) => String(r.pcatg || '').trim().toLowerCase() === name.trim().toLowerCase()).length, 0);
+  // renaming one renames it on every budget item and expense
+  const renamed = (before: any, after: any) => {
+    const from = String(before.name || '').trim(), to = String(after.name || '').trim();
+    if (!from || from.toLowerCase() === to.toLowerCase()) return;
+    ['bud', 'exp'].forEach((k) => setKey(k, list(k).map((r: any) => (String(r.pcatg || '').trim().toLowerCase() === from.toLowerCase() ? { ...r, pcatg: to } : r))));
+  };
+  const addCommon = () => { let id = Date.now(); const have = new Set(rows.map((r: any) => String(r.name).toLowerCase())); setKey(PRODCAT_KEY, [...rows, ...PRODUCT_CATS.filter((n) => !have.has(n.toLowerCase())).map((name) => ({ id: id++, name, created: new Date().toISOString() }))]); };
+  return (
+    <>
+      <Hint>What kind of thing a purchase is, e.g. ✏️ Stationery or 💻 Electronics — the same list for personal and work. Budget items and expenses ask it; a new one typed there joins this list. Renaming one renames it everywhere.</Hint>
+      {rows.length < PRODUCT_CATS.length ? <p style={{ margin: '0 0 10px' }}><button type="button" className="fclear" onClick={addCommon}>＋ Add the common ones ({PRODUCT_CATS.slice(0, 4).join(', ')}…)</button></p> : null}
+      <Crud k={PRODCAT_KEY} empty="No product categories yet — add one, or the common ones above." editable confirmDelete="product category" onEdited={renamed}
+        extra={[{ l: 'Used in', ic: '🔢', cell: (c) => { const n = usedIn(String(c.name || '')); return n ? `${n} item${n === 1 ? '' : 's'}` : <span className="mu">Not used yet</span>; } }]} />
+    </>
+  );
 }
 
 export const Debt = () => <SideTabs page={DebtSide} />;

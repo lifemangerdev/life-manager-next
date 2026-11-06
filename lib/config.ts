@@ -397,6 +397,11 @@ const REPEAT_F: Field[] = [
 ];
 // what a workout day / exercise works on (pick one, or type your own)
 export const VIA = ['Equipment', 'Bodyweight'];
+/** 🛍️ Product categories (Finance › Categories): what kind of thing an expense or budget item is, the same for personal and work. */
+export const PRODCAT_KEY = 'prodcat';
+export const PRODUCT_CATS = ['Stationery', 'Electronics', 'Groceries', 'Clothing', 'Footwear', 'Accessories', 'Personal care', 'Medicines', 'Kitchenware', 'Appliances', 'Furniture', 'Home decor', 'Cleaning supplies', 'Books', 'Toys', 'Sports & fitness', 'Jewellery', 'Software & apps', 'Tools & hardware', 'Gifts'];
+export const prodCatIcon = (l: (k: string) => any[], v: any) => l(PRODCAT_KEY).find((c: any) => String(c.name || '').trim().toLowerCase() === String(v || '').trim().toLowerCase())?.icon || '';
+const PRODCAT_F = f('pcatg', 'Product category', '🛍️', 'combo', { opt: true, o: PRODUCT_CATS, from: [[PRODCAT_KEY, 'name', '🛍️ Product category'], ['bud', 'pcatg'], ['exp', 'pcatg']], filter: true, ph: 'e.g. Stationery, Electronics' });
 /** 💧 250 → "250 ml", 1500 → "1.5 L". */
 export const fmtWater = (ml: number) => (!ml ? '—' : ml >= 1000 ? `${Math.round(ml / 100) / 10} L` : `${Math.round(ml)} ml`);
 export const WATER_GOAL = 3000; // ml a day, until you set your own
@@ -480,7 +485,7 @@ export const C: Record<string, Collection> = {
       f('dish', 'Dish', '🍲', 'ref', { ref: 'dish', rl: (r) => r.name, none: '—', hide: true, noCol: true, noShow: true }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
-      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Amount per qty', '💲', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true, mul: ['qty', 'unit'] }),
+      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), PRODCAT_F, f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Amount per qty', '💲', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true, mul: ['qty', 'unit'] }),
       f('budgetLink', 'Budget link', '🎯', 'select', { o: ['Linked with budget', 'Not linked with budget'], filter: true, hide: true, derive: (r, list) => {
         const budgets = list ? list('bud') : [];
         const explicit = r.bud !== undefined && r.bud !== '' && budgets.some((b) => String(b.id) === String(r.bud));
@@ -578,6 +583,7 @@ export const C: Record<string, Collection> = {
       // related to both: a category for each side, personal here and work below
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]), labelWhen: ['share', ['Both'], 'Category for personal'] }),
       f('catWork', 'Category for work', '💼', 'select', { opts: (l) => catOptions(bizCatList(l)), vic: (l, v) => catIcon(bizCatList(l), v), split: 'Sub-category', opt: true, showWhen: ['share', ['Both']] }),
+      PRODCAT_F,
       // the part of life it's for: the same categories as tasks and habits (Settings)
       // not asked for a work budget (it belongs to a business)
       f('area', 'Area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),
@@ -658,6 +664,7 @@ export const C: Record<string, Collection> = {
   /* ---------- Health ---------- */
   // Diet › Dishes: what the Food logger and Meal planner pick from; what one's typed there joins it
   dish: { f: [f('name', 'Dish', '🍲'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('cuisine', 'Cuisine type', '🌍', 'combo', { opt: true, o: ['Indian', 'North Indian', 'South Indian', 'Gujarati', 'Punjabi', 'Bengali', 'Chinese', 'Italian', 'Mexican', 'Thai', 'Japanese', 'Continental', 'Middle Eastern', 'American'], from: [['dish', 'cuisine']], filter: true, ph: 'Search or type a cuisine' }), f('mtype', 'Meal time type', '🍽️', 'multi', { o: MEAL_TYPES, opt: true, filter: true }), f('dkind', 'Meal type', '🍛', 'select', { o: ['Sabzi', 'Curry', 'Snack', 'Beverage', 'Bread', 'Other', 'Sweet', 'Rice'], none: '—', opt: true, filter: true }), f('ingr', 'Ingredients', '🧺', 'links', { opt: true, links: [['bud', 'name', '🧺 Budget', 'photo']], linkIf: isFoodBudget, amounts: (b) => b.baseUnit || '', ph: 'Search food items in your budget' }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', noScope: true },
+  prodcat: { f: [f('name', 'Product category', '🛍️', 'text', { ph: 'e.g. Stationery' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. ✏️' }), f('notes', 'Notes', '🗒️', 'text', { opt: true, quiet: true })], sort: 'name', asc: true, unique: 'name', noScope: true },
   // 💧 Diet › Water: how much you drank, to stay hydrated (goal: S.waterGoal ml a day)
   water: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕒', 'time', { now: true, opt: true }), f('ml', 'How much (ml)', '💧', 'number', { ph: 'e.g. 250 for a glass, 1000 for a litre', fmt: (v) => fmtWater(+v) }), f('notes', 'Notes', '🗒️', 'text', { opt: true, quiet: true })], sort: 'date', noScope: true },
   meal: { f: [f('date', 'Date', '📅', 'date', { yesterday: true }), f('meal', 'Meal time type', '🍽️', 'select', { o: MEAL_TYPES }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure' }), f('food', 'Meal', '🥗', 'chips', { opt: true, from: [['dish', 'name', '🍲 Dish'], ['meal', 'food']], logoFrom: ['dish', 'name', 'photo'], ph: 'Search your dishes, or type a new one' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true })], sort: 'date', name: 'food' },

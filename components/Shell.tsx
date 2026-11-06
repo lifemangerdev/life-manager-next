@@ -15,6 +15,7 @@ import { Crud, findInList, PasswordInput } from './Crud';
 import { usePastePhotos } from './ui';
 import { NativeAlarms } from './NativeAlarms';
 import { MuscleWords } from './MuscleWords';
+import { ProdCatSync } from './ProdCatSync';
 import { Reminders } from './Reminders';
 import { WorkShareSync } from './WorkShare';
 import { VendorSidesSync } from './VendorSidesSync';
@@ -439,6 +440,7 @@ function AppShell() {
         <Reminders />
         <NativeAlarms />
         <MuscleWords />
+        <ProdCatSync />
         <AskClaude />
         <QuickCapture go={go} />
         <WorkShareSync />

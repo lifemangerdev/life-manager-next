@@ -33,7 +33,7 @@ const LABELS: Record<string, string> = {
   idea: 'Ideas', bag: 'Bags / storage', qt: 'Quotes', ven: 'Vendors', bk: 'Books', video: 'Videos', crs: 'Courses', mus: 'Music', mv: 'Movies', dcm: 'Documentaries', pod: 'Podcasts',
   con: 'Contacts', nm: 'People not met yet', exp: 'Expenses (amt = amount, date, cat = category)', inc: 'Money in / income', rfd: 'Refunds', bank: 'Bank accounts', bud: 'Budget items',
   sav: 'Savings goals', debt: 'Debts / loans', inv: 'Investments', wk: 'Jobs', frl: 'Freelance clients', biz: 'Businesses', wp: 'Workout plan', muscle: 'Muscles', exer: 'Physical exercises',
-  yoga: 'Yoga poses', meal: 'Meals eaten', water: 'Water drunk (ml; goal: waterGoal setting, default 3000 ml a day)', dish: 'Dishes', cdoc: 'Documents', wt: 'Weight log', ht: 'Height log', prof: 'Profile & settings', me: 'About me', fcat: 'Expense categories',
+  yoga: 'Yoga poses', meal: 'Meals eaten', water: 'Water drunk (ml; goal: waterGoal setting, default 3000 ml a day)', dish: 'Dishes', cdoc: 'Documents', wt: 'Weight log', ht: 'Height log', prof: 'Profile & settings', me: 'About me', fcat: 'Expense categories', prodcat: 'Product categories (pcatg on budget items and expenses)',
   bcat: 'Business categories', pcat: 'Life areas', shop: 'Shopping list', med: 'Medicines', chk: 'Health checkups',
 };
 
