@@ -213,7 +213,7 @@ const DAY_NAMES: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 
 /** "4 sets × 5 reps · 60 s rest · 20 min" for one exercise of the plan. */
 const exDetail = (r: any) => [
   +r.sets && +r.reps ? `${+r.sets} sets × ${+r.reps} reps` : +r.sets ? `${+r.sets} sets` : +r.reps ? `${+r.reps} reps` : '',
-  +r.rest ? `${+r.rest} s rest` : '', +r.dur ? fmtMins(r.dur) : '',
+  +r.rest ? `${+r.rest} s rest` : '', +r.dur ? fmtMins(r.dur) : '', r.via === 'Bodyweight' ? '🤸 Bodyweight' : r.via === 'Equipment' ? '🏋️ Equipment' : '',
 ].filter(Boolean).join(' · ');
 
 const WP_DAYS = 'wpDays'; // { Mon: ['Chest', 'Triceps'], … }: each day's muscle targets
@@ -305,7 +305,7 @@ function useExercisesFromPlan() {
       const n = String(r.ex || '').trim();
       if (!n || have.has(n.toLowerCase())) return;
       have.add(n.toLowerCase());
-      add('exer', { id: id++, name: n, mus: r.mus || '', ...(r.photo ? { photo: r.photo } : {}), created: new Date().toISOString() });
+      add('exer', { id: id++, name: n, mus: r.mus || '', via: r.via || '', ...(r.photo ? { photo: r.photo } : {}), created: new Date().toISOString() });
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 }
@@ -515,15 +515,22 @@ export function Workout() {
   // like Habits: 📅 the week to follow, and 🛠️ the list to manage (the week's ＋ / ✏️ / ✕ open the list's pop-ups either way)
   const [ptab, setPtab] = useState<'today' | 'week' | 'manage' | 'an'>('today');
   useExercisesFromPlan();
-  const { add } = useStore();
+  const { add, patch } = useStore();
   // picking an exercise fills in its muscle; a new one joins Exercises
   const fillExercise = (form: HTMLFormElement, name: string) => {
     if (name !== 'ex') return;
     const el = form.elements as any, x = list('exer').find((y: any) => same(y.name, el.namedItem('ex')?.value));
     const box = el.namedItem('mus');
     if (x?.mus && box && !box.value) setFieldValue(box, x.mus);
+    // and how it's done (equipment or bodyweight)
+    const via = el.namedItem('via');
+    if (x?.via && via && !via.value) { via.value = x.via; via.dispatchEvent(new Event('change', { bubbles: true })); }
   };
-  const toExercises = (r: any) => { if (String(r.ex || '').trim() && !list('exer').some((y: any) => same(y.name, r.ex))) add('exer', { id: Date.now() + 30, name: String(r.ex).trim(), mus: r.mus || '', created: new Date().toISOString() }); };
+  const toExercises = (r: any) => {
+    const x = list('exer').find((y: any) => same(y.name, r.ex));
+    if (x && r.via && !x.via) patch('exer', x.id, { via: r.via });
+    if (String(r.ex || '').trim() && !x) add('exer', { id: Date.now() + 30, name: String(r.ex).trim(), mus: r.mus || '', via: r.via || '', created: new Date().toISOString() });
+  };
   return (
         <>
           <div className="sub" role="tablist" aria-label="Workout plan">
