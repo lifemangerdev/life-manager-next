@@ -347,7 +347,7 @@ function PickExercise({ day, mus }: { day: string; mus?: string }) {
  * The week as you'd write it down: each day with its muscle targets (set right here), and under each target the
  * exercises for it; ＋ adds one for that day and muscle.
  */
-/** `only`: just that day (☀️ Today), with the every-day warm-up and cool-down. */
+/** `only`: just that day (☀️ Today), with the every-day warm-up and cool-down — to follow, so it has no ＋ Add exercise. */
 function WeekPlan({ onAdd, onEdit, onDelete, only }: { onAdd: (day: string, mus: string) => void; onEdit: (r: any) => void; onDelete: (r: any) => void; only?: string }) {
   const { S, list, setKey, patch, del, add } = useStore();
   const nav = useContext(NavCtx);
@@ -423,8 +423,8 @@ function WeekPlan({ onAdd, onEdit, onDelete, only }: { onAdd: (day: string, mus:
         </p>
       ))}
       <div className="wplan-day wplan-daily">
-        <div className="wplan-h"><b>🔥 Warm-up (every day)</b><button type="button" className="fclear" onClick={() => onAdd(EVERY_DAY, '')}>＋ Add exercise</button><PickExercise day={EVERY_DAY} /></div>
-        {daily.length ? exercises(daily) : <p className="mu" style={{ margin: 0, fontSize: 13 }}>Add what you do to start each workout, once here.</p>}
+        <div className="wplan-h"><b>🔥 Warm-up (every day)</b>{only ? null : <><button type="button" className="fclear" onClick={() => onAdd(EVERY_DAY, '')}>＋ Add exercise</button><PickExercise day={EVERY_DAY} /></>}</div>
+        {daily.length ? exercises(daily) : <p className="mu" style={{ margin: 0, fontSize: 13 }}>{only ? 'No warm-up planned.' : 'Add what you do to start each workout, once here.'}</p>}
       </div>
       <div className="wplan">
         {(only ? [only] : weekDays()).map((d) => {
@@ -450,7 +450,7 @@ function WeekPlan({ onAdd, onEdit, onDelete, only }: { onAdd: (day: string, mus:
                 const mine = ex.filter((r: any) => inMuscle(t, r.mus));
                 return (
                   <div key={t} className="wplan-mus">
-                    <div className="wplan-mh">{hasPic(t) ? <span className="withpic"><MusclePhoto name={t} /><b>{t}</b></span> : <><span>💪 <b>{t}</b></span><MusclePhoto name={t} /></>}<button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button><PickExercise day={d} mus={t} /></div>
+                    <div className="wplan-mh">{hasPic(t) ? <span className="withpic"><MusclePhoto name={t} /><b>{t}</b></span> : <><span>💪 <b>{t}</b></span><MusclePhoto name={t} /></>}{only ? null : <><button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button><PickExercise day={d} mus={t} /></>}</div>
                     {mine.length ? exercises(mine) : <p className="mu" style={{ margin: '2px 0 0 20px', fontSize: 13 }}>No exercises yet.</p>}
                   </div>
                 );
@@ -461,8 +461,8 @@ function WeekPlan({ onAdd, onEdit, onDelete, only }: { onAdd: (day: string, mus:
         })}
       </div>
       <div className="wplan-day wplan-daily wplan-cool">
-        <div className="wplan-h"><b>🧊 Cool-down (every day)</b><button type="button" className="fclear" onClick={() => onAdd(COOL_DOWN, '')}>＋ Add exercise</button><PickExercise day={COOL_DOWN} /></div>
-        {cooling.length ? exercises(cooling) : <p className="mu" style={{ margin: 0, fontSize: 13 }}>Add what you do to finish each workout, once here.</p>}
+        <div className="wplan-h"><b>🧊 Cool-down (every day)</b>{only ? null : <><button type="button" className="fclear" onClick={() => onAdd(COOL_DOWN, '')}>＋ Add exercise</button><PickExercise day={COOL_DOWN} /></>}</div>
+        {cooling.length ? exercises(cooling) : <p className="mu" style={{ margin: 0, fontSize: 13 }}>{only ? 'No cool-down planned.' : 'Add what you do to finish each workout, once here.'}</p>}
       </div>
     </Card>
   );
