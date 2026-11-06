@@ -2,7 +2,7 @@
 import { FormEvent, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
-import { BIZ_CATS_KEY, C } from '@/lib/config';
+import { BIZ_CATS_KEY, C, fmtWater } from '@/lib/config';
 import { findInList, linkName } from './Crud';
 import { linkDetails } from './pages/lists';
 import { FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
@@ -10,12 +10,12 @@ import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { nameOf } from '@/lib/search';
 import { similarTo } from '@/lib/similar';
 import { guessCategory } from '@/lib/guesscat';
-import { Capture, CaptureKind, parseCapture, timeEntry } from '@/lib/capture';
+import { Capture, CaptureKind, parseCapture, timeEntry, waterMl } from '@/lib/capture';
 import { fmtDate, fmtMins, money, today } from '@/lib/util';
 import { RUN_KEY, startTimerFor } from './pages/timer';
 
-const KINDS: [CaptureKind, string][] = [['todo', '✅ Task'], ['exp', '💸 Expense'], ['inc', '💰 Money in'], ['note', '📝 Note'], ['idea', '💡 Idea'], ['con', '👤 Contact'], ['tt', '⏱️ Time'], ['bk', '📖 Book'], ['mv', '🎬 Movie'], ['mus', '🎵 Music'], ['dcm', '📽️ Documentary'], ['crs', '🎓 Course'], ['video', '▶️ Video'], ['word', '🔤 Word'], ['ven', '🏪 Vendor']];
-const OPEN: Record<CaptureKind, [string, string, string]> = { todo: ['Todo', 'todo', 'x'], exp: ['Expenses', 'fin', 'exp'], inc: ['Money In', 'fin', 'inc'], note: ['Notes', 'notes', 'x'], idea: ['Ideas', 'lists', 'idea'], con: ['Contacts', 'rel', 'contacts'], tt: ['Time tracker', 'timer', 'x'], bk: ['Books', 'study', 'bk'], mv: ['Movies', 'study', 'mv'], mus: ['Music', 'study', 'mus'], dcm: ['Documentaries', 'study', 'dcm'], crs: ['Courses', 'study', 'crs'], video: ['Videos', 'study', 'video'], word: ['Words', 'study', 'word'], ven: ['Vendors', 'lists', 'ven'] };
+const KINDS: [CaptureKind, string][] = [['todo', '✅ Task'], ['exp', '💸 Expense'], ['inc', '💰 Money in'], ['note', '📝 Note'], ['idea', '💡 Idea'], ['con', '👤 Contact'], ['tt', '⏱️ Time'], ['bk', '📖 Book'], ['mv', '🎬 Movie'], ['mus', '🎵 Music'], ['dcm', '📽️ Documentary'], ['crs', '🎓 Course'], ['video', '▶️ Video'], ['word', '🔤 Word'], ['ven', '🏪 Vendor'], ['water', '💧 Water']];
+const OPEN: Record<CaptureKind, [string, string, string]> = { todo: ['Todo', 'todo', 'x'], exp: ['Expenses', 'fin', 'exp'], inc: ['Money In', 'fin', 'inc'], note: ['Notes', 'notes', 'x'], idea: ['Ideas', 'lists', 'idea'], con: ['Contacts', 'rel', 'contacts'], tt: ['Time tracker', 'timer', 'x'], bk: ['Books', 'study', 'bk'], mv: ['Movies', 'study', 'mv'], mus: ['Music', 'study', 'mus'], dcm: ['Documentaries', 'study', 'dcm'], crs: ['Courses', 'study', 'crs'], video: ['Videos', 'study', 'video'], word: ['Words', 'study', 'word'], ven: ['Vendors', 'lists', 'ven'], water: ['Water', 'diet', 'x'] };
 const RESOURCE = (k: CaptureKind) => ['bk', 'mv', 'mus', 'dcm', 'crs', 'video'].includes(k);
 /** A title and a link from what was typed; "https://…" alone has no title yet. */
 const titleAndLink = (raw: string) => { const url = raw.match(/https?:\/\/\S+/i)?.[0] || ''; return { title: raw.replace(url, ' ').replace(/\s+/g, ' ').trim(), url }; };
@@ -66,16 +66,18 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
 
   const p: Capture = parseCapture(text, today());
   const k = kind || p.kind;
+  // 💧 how much water, also when the type was switched to Water by hand (a plain number is ml)
+  const ml = p.kind === 'water' ? p.ml : k === 'water' ? waterMl(text) || Math.round(+(text.match(/(\d+(?:\.\d+)?)/)?.[1] || 0)) : 0;
   const work = scope === 'work';
   const dupe = k === 'con' && p.phone ? list('con').find((c: any) => String(c.phone || '').replace(/\D/g, '').slice(-10) === p.phone) : null;
   const wordIs = p.raw.trim();
   // names kept exactly as typed, and only one of each
   const named = k === 'word' || k === 'ven';
   const nameDupe = named && wordIs ? list(k).some((w: any) => String((k === 'word' ? w.word : w.name) || '').trim().toLowerCase() === wordIs.toLowerCase()) : false;
-  const problem = !text.trim() ? '' : named ? (!wordIs ? `Add a ${k === 'word' ? 'word' : 'name'}.` : nameDupe ? `“${wordIs}” is already in ${OPEN[k][0]}.` : '') : (k === 'exp' || k === 'inc') && !p.amt ? 'Add an amount, e.g. 499.' : k === 'con' && !p.text ? 'Add a name.' : dupe ? `${dupe.name} already has this number.` : RESOURCE(k) ? (p.raw ? '' : 'Add a title or a link.') : !p.text && k !== 'inc' ? 'Add a few words.' : k === 'tt' && !p.mins && p.date !== today() ? 'Add how long, e.g. 45 min.' : '';
+  const problem = !text.trim() ? '' : k === 'water' ? (ml > 0 ? '' : 'Add how much, e.g. 500 ml, 1 L or 2 glasses.') : named ? (!wordIs ? `Add a ${k === 'word' ? 'word' : 'name'}.` : nameDupe ? `“${wordIs}” is already in ${OPEN[k][0]}.` : '') : (k === 'exp' || k === 'inc') && !p.amt ? 'Add an amount, e.g. 499.' : k === 'con' && !p.text ? 'Add a name.' : dupe ? `${dupe.name} already has this number.` : RESOURCE(k) ? (p.raw ? '' : 'Add a title or a link.') : !p.text && k !== 'inc' ? 'Add a few words.' : k === 'tt' && !p.mins && p.date !== today() ? 'Add how long, e.g. 45 min.' : '';
 
   // 🔎 already saved and looking alike, so it isn't added twice. Money and time entries repeat by nature, so they aren't checked.
-  const listKey = ({ exp: '', inc: '', tt: '' } as Record<string, string>)[k] ?? k;
+  const listKey = ({ exp: '', inc: '', tt: '', water: '' } as Record<string, string>)[k] ?? k;
   const typed = useDeferredValue(RESOURCE(k) || named ? titleAndLink(p.raw).title : p.text);
   const rowsHere = listKey ? list(listKey) : NONE;
   const alike = useMemo(() => similarTo(typed, rowsHere, (r: any) => nameOf(listKey, r)), [typed, rowsHere, listKey]);
@@ -94,6 +96,7 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
     else if (k === 'note') add('note', { id, created, title: p.text.length <= 60 ? p.text : '', html: p.text.length <= 60 ? '' : `<p>${esc(p.text)}</p>`, folder: '', tags: [], pin: false, share, biz: [] });
     else if (k === 'word') add('word', { id, created, word: wordIs, status: 'Not started', area: guessArea(wordIs, prodCatNames(list(PROD_CATS_KEY)), list('word')), subj: guessSubjects(wordIs, list('wsub').map((x: any) => String(x.name || '')), list('word')) });
     else if (k === 'ven') add('ven', { id, created, share, name: wordIs, vcat: '', web: '', phone: '', addr: '', notes: '', logo: null });
+    else if (k === 'water') { const n = new Date(); add('water', { id, created, date: p.date, time: `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`, ml }); }
     else if (k === 'idea') add('idea', { id, created, date: p.date, title: p.text, status: 'New' });
     else if (RESOURCE(k)) {
       const { title, url } = titleAndLink(p.raw);
@@ -124,6 +127,7 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
     ? [p.amt ? money(p.amt) : '', p.text, p.merch && p.merch !== p.text ? `${k === 'exp' ? 'to' : 'from'} ${p.merch}` : '', fmtDate(p.date), p.pay]
     : k === 'todo' ? [p.text, p.dated ? `Due ${fmtDate(p.date)}` : '', p.time] : k === 'con' ? [p.text, p.phone ? `+91 ${p.phone}` : 'no number']
     : RESOURCE(k) || named ? [p.raw]
+    : k === 'water' ? [ml ? `💧 ${fmtWater(ml)}` : '', fmtDate(p.date)]
     : k === 'tt' ? (p.mins ? [p.text, fmtMins(p.mins), fmtDate(p.date), p.from && `${p.from} – ${p.to}`] : [`▶ Start the timer on ${p.text || '…'}`]) : [p.text];
 
   return (

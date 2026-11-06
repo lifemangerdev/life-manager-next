@@ -396,6 +396,9 @@ const REPEAT_F: Field[] = [
 ];
 // what a workout day / exercise works on (pick one, or type your own)
 export const VIA = ['Equipment', 'Bodyweight'];
+/** 💧 250 → "250 ml", 1500 → "1.5 L". */
+export const fmtWater = (ml: number) => (!ml ? '—' : ml >= 1000 ? `${Math.round(ml / 100) / 10} L` : `${Math.round(ml)} ml`);
+export const WATER_GOAL = 3000; // ml a day, until you set your own
 // worked out, not asked: whether an exercise or yoga pose is in the workout plan (the green ✓), to filter by
 const IN_PLAN_F = f('inPlan', 'In your workout plan?', '📅', 'checkbox', { derive: (r, l) => !!l?.('wp').some((x: any) => String(x.ex ?? '').trim().toLowerCase() === String(r.name ?? '').trim().toLowerCase()), yn: ['✓ In your plan', 'Not in your plan'], noCol: true, noShow: true, filter: true });
 export const EX_TYPES = ['Physical exercise', 'Yoga', 'Other'];
@@ -652,6 +655,8 @@ export const C: Record<string, Collection> = {
   /* ---------- Health ---------- */
   // Diet › Dishes: what the Food logger and Meal planner pick from; what one's typed there joins it
   dish: { f: [f('name', 'Dish', '🍲'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('cuisine', 'Cuisine type', '🌍', 'combo', { opt: true, o: ['Indian', 'North Indian', 'South Indian', 'Gujarati', 'Punjabi', 'Bengali', 'Chinese', 'Italian', 'Mexican', 'Thai', 'Japanese', 'Continental', 'Middle Eastern', 'American'], from: [['dish', 'cuisine']], filter: true, ph: 'Search or type a cuisine' }), f('mtype', 'Meal time type', '🍽️', 'multi', { o: MEAL_TYPES, opt: true, filter: true }), f('dkind', 'Meal type', '🍛', 'select', { o: ['Sabzi', 'Curry', 'Snack', 'Beverage', 'Bread', 'Other', 'Sweet', 'Rice'], none: '—', opt: true, filter: true }), f('ingr', 'Ingredients', '🧺', 'links', { opt: true, links: [['bud', 'name', '🧺 Budget', 'photo']], linkIf: isFoodBudget, amounts: (b) => b.baseUnit || '', ph: 'Search food items in your budget' }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', noScope: true },
+  // 💧 Diet › Water: how much you drank, to stay hydrated (goal: S.waterGoal ml a day)
+  water: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕒', 'time', { now: true, opt: true }), f('ml', 'How much (ml)', '💧', 'number', { ph: 'e.g. 250 for a glass, 1000 for a litre', fmt: (v) => fmtWater(+v) }), f('notes', 'Notes', '🗒️')], sort: 'date', noScope: true },
   meal: { f: [f('date', 'Date', '📅', 'date', { yesterday: true }), f('meal', 'Meal time type', '🍽️', 'select', { o: MEAL_TYPES }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure' }), f('food', 'Meal', '🥗', 'chips', { opt: true, from: [['dish', 'name', '🍲 Dish'], ['meal', 'food']], logoFrom: ['dish', 'name', 'photo'], ph: 'Search your dishes, or type a new one' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true })], sort: 'date', name: 'food' },
   // sets, reps and duration are separate boxes (they used to share one "Sets × reps / duration" text box, `det`)
   // the muscles you train: a name, a photo and notes (Physical › Muscles lists each one's exercises)

@@ -3,15 +3,29 @@
  * Simple rules, on this device: "paid airtel 499", "got salary 50000", "call Rahul tomorrow at 5pm", "idea: …", "Asha 9876543210", "gym 45 min", "coding 9am to 11am", "track: reading" (starts the timer), "word: frugal", "vendor: Amul", "book: …", "movie: …", "music: …", "documentary: …", "course: …", "video: …".
  * It's only a suggestion: the box shows what it understood, and the type can be changed before saving.
  */
-export type CaptureKind = 'exp' | 'inc' | 'todo' | 'note' | 'idea' | 'con' | 'tt' | 'bk' | 'mv' | 'mus' | 'dcm' | 'crs' | 'video' | 'word' | 'ven';
-export type Capture = { kind: CaptureKind; text: string; date: string; dated: boolean; time: string; amt: number; merch: string; pay: string; phone: string; mins: number; from: string; to: string; raw: string };
+export type CaptureKind = 'exp' | 'inc' | 'todo' | 'note' | 'idea' | 'con' | 'tt' | 'bk' | 'mv' | 'mus' | 'dcm' | 'crs' | 'video' | 'word' | 'ven' | 'water';
+export type Capture = { kind: CaptureKind; text: string; date: string; dated: boolean; time: string; amt: number; merch: string; pay: string; phone: string; mins: number; from: string; to: string; raw: string; ml: number };
+
+/** 💧 How much water a line says: "500 ml", "1.5 l", "2 litres", "2 glasses" (250 ml each), "a bottle" (1 L); 0 when none. */
+export function waterMl(s: string): number {
+  const n = (x: string) => (/^(a|an|one)$/i.test(x) ? 1 : parseFloat(x));
+  const m = s.match(/(\d+(?:\.\d+)?)\s*(ml|millilit(?:re|er)s?)\b/i);
+  if (m) return Math.round(+m[1]);
+  const l = s.match(/(\d+(?:\.\d+)?)\s*(l|ltrs?|lit(?:re|er)s?)\b/i);
+  if (l) return Math.round(+l[1] * 1000);
+  const g = s.match(/\b(\d+(?:\.\d+)?|a|an|one)\s*(glass(?:es)?|cups?)\b/i);
+  if (g) return Math.round(n(g[1]) * 250);
+  const b = s.match(/\b(\d+(?:\.\d+)?|a|an|one)\s*(bottles?)\b/i);
+  if (b) return Math.round(n(b[1]) * 1000);
+  return 0;
+}
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/^[\s,:;.\-–]+|[\s,:;\-–]+$/g, '').trim();
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-const PREFIX: [RegExp, CaptureKind][] = [[/^(vendor|brand)\s*[:\-]\s*/i, 'ven'], [/^word\s*[:\-]\s*/i, 'word'], [/^(note|notes)\s*[:\-]\s*/i, 'note'], [/^idea\s*[:\-]\s*/i, 'idea'], [/^(todo|task)\s*[:\-]\s*/i, 'todo'], [/^(contact)\s*[:\-]\s*/i, 'con'], [/^(expense)\s*[:\-]\s*/i, 'exp'], [/^(income)\s*[:\-]\s*/i, 'inc'], [/^(time|track|timer)\s*[:\-]\s*/i, 'tt'], [/^books?\s*[:\-]\s*/i, 'bk'], [/^movies?\s*[:\-]\s*/i, 'mv'], [/^(music|songs?)\s*[:\-]\s*/i, 'mus'], [/^(documentar(y|ies)|docu)\s*[:\-]\s*/i, 'dcm'], [/^courses?\s*[:\-]\s*/i, 'crs'], [/^videos?\s*[:\-]\s*/i, 'video']];
+const PREFIX: [RegExp, CaptureKind][] = [[/^water\s*[:\-]\s*/i, 'water'], [/^(vendor|brand)\s*[:\-]\s*/i, 'ven'], [/^word\s*[:\-]\s*/i, 'word'], [/^(note|notes)\s*[:\-]\s*/i, 'note'], [/^idea\s*[:\-]\s*/i, 'idea'], [/^(todo|task)\s*[:\-]\s*/i, 'todo'], [/^(contact)\s*[:\-]\s*/i, 'con'], [/^(expense)\s*[:\-]\s*/i, 'exp'], [/^(income)\s*[:\-]\s*/i, 'inc'], [/^(time|track|timer)\s*[:\-]\s*/i, 'tt'], [/^books?\s*[:\-]\s*/i, 'bk'], [/^movies?\s*[:\-]\s*/i, 'mv'], [/^(music|songs?)\s*[:\-]\s*/i, 'mus'], [/^(documentar(y|ies)|docu)\s*[:\-]\s*/i, 'dcm'], [/^courses?\s*[:\-]\s*/i, 'crs'], [/^videos?\s*[:\-]\s*/i, 'video']];
 const PAY: [RegExp, string][] = [[/\b(?:by|in|via|with|through)?\s*cash\b/i, 'Cash'], [/\b(?:by|in|via|with|through)?\s*(?:upi|gpay|phonepe|paytm)\b/i, 'UPI'], [/\b(?:by|in|via|with|through)?\s*credit card\b/i, 'Credit card'], [/\b(?:by|in|via|with|through)?\s*(?:debit )?card\b/i, 'Debit card']];
 
 const clock = (mins: number) => { const m = ((mins % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -33,6 +47,14 @@ export function parseCapture(raw: string, today: string): Capture {
   const typed = /^https?:/i.test(s.trim()) ? s.trim() : cap(s.trim());
   // a pasted link says what it is
   const linkKind: CaptureKind | null = /open\.spotify\.com|music\.youtube\.|soundcloud\.com/i.test(s) ? 'mus' : /youtube\.com|youtu\.be|vimeo\.com|instagram\.com\/(reel|p)\//i.test(s) ? 'video' : /udemy\.com|coursera\.org|skillshare\.com/i.test(s) ? 'crs' : null;
+
+  // 💧 water: "water 500ml", "drank 2 glasses", "1.5 l water", or "water: 750" (a plain number is ml)
+  const mlSaid = waterMl(s);
+  if (forced === 'water' || (mlSaid && /\b(water|drank|drink|drunk|hydrat\w*|glass(?:es)?|bottles?)\b/i.test(s))) {
+    const ml = mlSaid || Math.round(+(s.match(/(\d+(?:\.\d+)?)/)?.[1] || 0));
+    const rel = s.match(/\b(yesterday)\b/i);
+    return { kind: 'water', text: 'Water', date: rel ? addDays(today, -1) : today, dated: !!rel, time: '', amt: 0, merch: '', pay: '', phone: '', mins: 0, from: '', to: '', raw: typed, ml };
+  }
 
   // a phone number: a contact (unless it's clearly something else)
   let phone = '';
@@ -103,5 +125,5 @@ export function parseCapture(raw: string, today: string): Capture {
     text = cap(text || merch);
     merch = cap(merch);
   } else text = cap(tidy(text));
-  return { kind, text, date, dated, time, amt: kind === 'exp' || kind === 'inc' ? amt : 0, merch, pay, phone, mins: kind === 'tt' ? mins : 0, from: kind === 'tt' ? from : '', to: kind === 'tt' ? to : '', raw: typed };
+  return { kind, text, date, dated, time, amt: kind === 'exp' || kind === 'inc' ? amt : 0, merch, pay, phone, mins: kind === 'tt' ? mins : 0, from: kind === 'tt' ? from : '', to: kind === 'tt' ? to : '', raw: typed, ml: 0 };
 }
