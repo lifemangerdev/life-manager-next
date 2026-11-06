@@ -300,7 +300,8 @@ function useExercisesFromPlan() {
   const rows = list('wp');
   useEffect(() => {
     let id = Date.now();
-    const have = new Set(list('exer').map((x: any) => String(x.name).trim().toLowerCase()));
+    // yoga poses stay in Yoga; anything else in the plan joins Physical exercises
+    const have = new Set([...list('exer'), ...list('yoga')].map((x: any) => String(x.name).trim().toLowerCase()));
     rows.forEach((r: any) => {
       const n = String(r.ex || '').trim();
       if (!n || have.has(n.toLowerCase())) return;
@@ -330,9 +331,18 @@ function Exercises() {
   );
 }
 
-/** Physical › 🧘 Yoga: your poses and breathing practices — Sanskrit name, type, level, how long you hold it, what it works, benefits and when to avoid it. */
+/** Physical › 🏋️ Exercises: the kinds of exercise you do, each its own list: 🧘 Yoga and 💪 Physical exercises. */
+function AllExercises() {
+  const { list } = useStore();
+  return <Tabbed label={`🧘 Yoga (${list('yoga').length})`} main={<Yoga />} more={[[`💪 Physical exercises (${list('exer').length})`, <Exercises key="phys" />]]} />;
+}
+
+/** Exercises › 🧘 Yoga: your poses and breathing practices — Sanskrit name, type, level, how long you hold it, what it works, benefits and when to avoid it. */
 function Yoga() {
-  return <Crud k="yoga" empty="No yoga poses yet. Add the ones you practise, e.g. Downward dog, Tree pose, Anulom Vilom." editable photoInTitle duplicable confirmDelete="pose" titleSuffix={(r) => (r.sa ? <span className="mu" style={{ fontWeight: 400 }}> ({r.sa})</span> : null)} />;
+  const { list } = useStore();
+  const days = (x: any) => list('wp').filter((r: any) => same(r.ex, x.name)).map((r: any) => r.day);
+  return <Crud k="yoga" empty="No yoga poses yet. Add the ones you practise, e.g. Downward dog, Tree pose, Anulom Vilom." editable photoInTitle duplicable confirmDelete="pose"
+    titleSuffix={(r) => <>{r.sa ? <span className="mu" style={{ fontWeight: 400 }}> ({r.sa})</span> : null}{days(r).length ? <span className="inplan" title={`In your workout plan (${days(r).join(', ')})`} aria-label="In your workout plan">✓</span> : null}</>} />;
 }
 
 /** Puts an exercise you've already got on a day, in one pick: for a muscle, its own and those of the muscles under it. */
@@ -340,12 +350,17 @@ function PickExercise({ day, mus }: { day: string; mus?: string }) {
   const { list, add } = useStore();
   const family = mus ? muscleFamily(list('muscle'), mus) : null;
   const onIt = list('wp').filter((r: any) => r.day === day);
-  const can = list('exer').filter((x: any) => (!family || !String(x.mus || '').trim() || family.has(String(x.mus).trim().toLowerCase())) && !onIt.some((r: any) => same(r.ex, x.name))).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+  // physical exercises by their muscle, yoga poses by what they work / stretch
+  const fits = (ms: string[]) => !family || !ms.length || ms.some((m) => family.has(m.toLowerCase()));
+  const can = [
+    ...list('exer').filter((x: any) => fits([String(x.mus || '').trim()].filter(Boolean))),
+    ...list('yoga').filter((x: any) => fits([].concat(x.focus || []).map((m: any) => String(m).trim()).filter(Boolean))).map((x: any) => ({ ...x, yoga: true })),
+  ].filter((x: any) => !onIt.some((r: any) => same(r.ex, x.name))).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
   if (!can.length) return null;
   return (
-    <SearchPick className="wplan-pick" value="" none="Pick existing…" label={`Pick an exercise for ${day}${mus ? `, ${mus}` : ''}`} opts={can.map((x: any) => ({ v: String(x.id), l: String(x.name), img: x.photo }))} onPick={(id) => {
-      const x = can.find((y: any) => String(y.id) === id);
-      if (x) add('wp', { id: Date.now(), day, ex: x.name, mus: x.mus || mus || '', created: new Date().toISOString() });
+    <SearchPick className="wplan-pick" value="" none="Pick existing…" label={`Pick an exercise for ${day}${mus ? `, ${mus}` : ''}`} opts={can.map((x: any) => ({ v: `${x.yoga ? 'y' : 'e'}${x.id}`, l: String(x.name), img: x.photo, hint: x.yoga ? '🧘 Yoga' : undefined }))} onPick={(id) => {
+      const x = can.find((y: any) => `${y.yoga ? 'y' : 'e'}${y.id}` === id);
+      if (x) add('wp', { id: Date.now(), day, ex: x.name, mus: x.mus || mus || '', ...(x.yoga ? {} : { via: x.via || '' }), created: new Date().toISOString() });
     }} />
   );
 }
@@ -388,7 +403,7 @@ function WeekPlan({ onAdd, onEdit, onDelete, only }: { onAdd: (day: string, mus:
     const o = ordered(ex);
     return (
       <ul>
-        {o.map((r: any, i: number) => { const pic = r.photo || list('exer').find((x: any) => same(x.name, r.ex))?.photo; return (
+        {o.map((r: any, i: number) => { const pic = r.photo || [...list('exer'), ...list('yoga')].find((x: any) => same(x.name, r.ex))?.photo; return (
           <li key={r.id} className={'wplan-ex' + (pic ? ' withpic' : '') + (only ? ' ticks' + (markOf(r) === 'd' ? ' done' : markOf(r) === 'x' ? ' missed' : '') : '')}>
             {only ? <ThreeTick t={tick} r={r} name={r.ex} /> : null}
             {pic ? <AttImg att={pic} alt="" className="wplan-thumb" /> : null}
@@ -521,7 +536,7 @@ function MuscleHeatmap() {
 
 /** 🏃 Physical: the workout plan and the body log, a tab each. */
 export function Physical() {
-  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />], ['💪 Muscles', <Muscles key="muscles" />], ['🔥 Muscle balance', <MuscleHeatmap key="heat" />], ['🏋️ Exercises', <Exercises key="exer" />], ['🧘 Yoga', <Yoga key="yoga" />]]} />;
+  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />], ['💪 Muscles', <Muscles key="muscles" />], ['🔥 Muscle balance', <MuscleHeatmap key="heat" />], ['🏋️ Exercises', <AllExercises key="exer" />]]} />;
 }
 
 export function Workout() {
@@ -547,7 +562,7 @@ export function Workout() {
   const toExercises = (r: any) => {
     const x = list('exer').find((y: any) => same(y.name, r.ex));
     if (x && r.via && !x.via) patch('exer', x.id, { via: r.via });
-    if (String(r.ex || '').trim() && !x) add('exer', { id: Date.now() + 30, name: String(r.ex).trim(), mus: r.mus || '', via: r.via || '', created: new Date().toISOString() });
+    if (String(r.ex || '').trim() && !x && !list('yoga').some((y: any) => same(y.name, r.ex))) add('exer', { id: Date.now() + 30, name: String(r.ex).trim(), mus: r.mus || '', via: r.via || '', created: new Date().toISOString() });
   };
   return (
         <>
