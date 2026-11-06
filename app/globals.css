@@ -607,3 +607,5 @@ table.freeze thead th.selcol,table.freeze thead th.tname{z-index:4}
 .wplan-day,.wplan-daily{min-width:0;overflow-wrap:anywhere}
 @media(hover:hover){.wplan-acts{opacity:.35}.wplan-ex:hover .wplan-acts,.wplan-acts:focus-within{opacity:1}}
 .inplan{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:6px;border-radius:50%;background:#2e9d4f;color:#fff;font-size:11px;font-weight:700;vertical-align:1px;flex:none}
+/* workout plan: a divider between a day's muscles (and before its other exercises) */
+.wplan-mus+.wplan-mus{border-top:1px dashed var(--bd);margin-top:10px;padding-top:10px}
