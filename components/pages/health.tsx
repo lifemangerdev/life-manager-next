@@ -513,7 +513,7 @@ export function Workout() {
   const planApi = useRef<{ add: (defaults?: Record<string, string>) => void; edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const all = list('wp'), days = new Set(all.map((r: any) => r.day)).size;
   // like Habits: 📅 the week to follow, and 🛠️ the list to manage (the week's ＋ / ✏️ / ✕ open the list's pop-ups either way)
-  const [ptab, setPtab] = useState<'today' | 'week' | 'manage'>('today');
+  const [ptab, setPtab] = useState<'today' | 'week' | 'manage' | 'an'>('today');
   useExercisesFromPlan();
   const { add } = useStore();
   // picking an exercise fills in its muscle; a new one joins Exercises
@@ -525,29 +525,23 @@ export function Workout() {
   };
   const toExercises = (r: any) => { if (String(r.ex || '').trim() && !list('exer').some((y: any) => same(y.name, r.ex))) add('exer', { id: Date.now() + 30, name: String(r.ex).trim(), mus: r.mus || '', created: new Date().toISOString() }); };
   return (
-    <Tabbed
-      label="Workout Plan"
-      analytics={
-        <Stats>
-          <Stat l={`Today (${td})`} v={plan.length ? plan.map((r: any) => r.ex).join(', ') : 'Rest day'} s={(Array.isArray(S[WP_DAYS]?.[td]) ? S[WP_DAYS][td] : [...new Set(plan.map((r: any) => r.mus).filter(Boolean))]).join(' + ') || undefined} />
-          <Stat l="Planned this week" v={`${all.length} exercise${all.length === 1 ? '' : 's'}`} s={`over ${days} day${days === 1 ? '' : 's'}`} />
-        </Stats>
-      }
-      main={
         <>
           <div className="sub" role="tablist" aria-label="Workout plan">
             <button role="tab" aria-selected={ptab === 'today'} className={ptab === 'today' ? 'on' : ''} onClick={() => setPtab('today')}>☀️ Today ({plan.length})</button>
             <button role="tab" aria-selected={ptab === 'week'} className={ptab === 'week' ? 'on' : ''} onClick={() => setPtab('week')}>📅 Workout plan</button>
             <button role="tab" aria-selected={ptab === 'manage'} className={ptab === 'manage' ? 'on' : ''} onClick={() => setPtab('manage')}>🛠️ Manage plan ({all.length})</button>
+            <button role="tab" aria-selected={ptab === 'an'} className={ptab === 'an' ? 'on' : ''} onClick={() => setPtab('an')}>📊 Analytics</button>
           </div>
-          {ptab !== 'manage' ? <WeekPlan key={ptab} only={ptab === 'today' ? td : undefined} onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} /> : null}
+          {ptab === 'an' ? <Stats>
+            <Stat l={`Today (${td})`} v={plan.length ? plan.map((r: any) => r.ex).join(', ') : 'Rest day'} s={(Array.isArray(S[WP_DAYS]?.[td]) ? S[WP_DAYS][td] : [...new Set(plan.map((r: any) => r.mus).filter(Boolean))]).join(' + ') || undefined} />
+            <Stat l="Planned this week" v={`${all.length} exercise${all.length === 1 ? '' : 's'}`} s={`over ${days} day${days === 1 ? '' : 's'}`} />
+          </Stats> : null}
+          {ptab === 'today' || ptab === 'week' ? <WeekPlan key={ptab} only={ptab === 'today' ? td : undefined} onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} /> : null}
           {/* the same exercises as the week, as a list to manage; on the week tab it stays hidden, there for its pop-ups */}
           <div className={ptab !== 'manage' ? 'crud-popups-only' : undefined}>
           <Crud k="wp" empty="Build your weekly plan." editable photoInTitle confirmDelete="exercise" onChange={fillExercise} onAdded={toExercises} onEdited={(_, r) => toExercises(r)} controller={(api) => (planApi.current = api)} />
           </div>
         </>
-      }
-    />
   );
 }
 
