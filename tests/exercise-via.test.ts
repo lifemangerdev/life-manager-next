@@ -20,3 +20,13 @@ describe('the Exercises filter', () => {
     expect(ids('No')).toEqual([2]);
   });
 });
+
+describe('a plan exercise asks its type', () => {
+  it('Physical exercise, Yoga or Other, before the exercise; Via only for physical ones', async () => {
+    const { EX_TYPES } = await import('@/lib/config');
+    expect(EX_TYPES).toEqual(['Physical exercise', 'Yoga', 'Other']);
+    const names = C.wp.f.map((x) => x.n);
+    expect(names.indexOf('etype')).toBe(names.indexOf('ex') - 1);
+    expect(C.wp.f.find((x) => x.n === 'via')!.hideWhen).toEqual(['etype', ['Yoga', 'Other']]);
+  });
+});

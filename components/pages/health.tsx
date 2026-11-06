@@ -213,7 +213,7 @@ const DAY_NAMES: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 
 /** "4 sets × 5 reps · 60 s rest · 20 min" for one exercise of the plan. */
 const exDetail = (r: any) => [
   +r.sets && +r.reps ? `${+r.sets} sets × ${+r.reps} reps` : +r.sets ? `${+r.sets} sets` : +r.reps ? `${+r.reps} reps` : '',
-  +r.rest ? `${+r.rest} s rest` : '', +r.dur ? fmtMins(r.dur) : '', r.via === 'Bodyweight' ? '🤸 Bodyweight' : r.via === 'Equipment' ? '🏋️ Equipment' : '',
+  +r.rest ? `${+r.rest} s rest` : '', +r.dur ? fmtMins(r.dur) : '', r.etype === 'Yoga' ? '🧘 Yoga' : r.etype === 'Other' ? '✳️ Other' : r.via === 'Bodyweight' ? '🤸 Bodyweight' : r.via === 'Equipment' ? '🏋️ Equipment' : '',
 ].filter(Boolean).join(' · ');
 
 const WP_DAYS = 'wpDays'; // { Mon: ['Chest', 'Triceps'], … }: each day's muscle targets
@@ -304,7 +304,7 @@ function useExercisesFromPlan() {
     const have = new Set([...list('exer'), ...list('yoga')].map((x: any) => String(x.name).trim().toLowerCase()));
     rows.forEach((r: any) => {
       const n = String(r.ex || '').trim();
-      if (!n || have.has(n.toLowerCase())) return;
+      if (!n || have.has(n.toLowerCase()) || r.etype === 'Yoga' || r.etype === 'Other') return;
       have.add(n.toLowerCase());
       add('exer', { id: id++, name: n, mus: r.mus || '', via: r.via || '', ...(r.photo ? { photo: r.photo } : {}), created: new Date().toISOString() });
     });
@@ -360,7 +360,7 @@ function PickExercise({ day, mus }: { day: string; mus?: string }) {
   return (
     <SearchPick className="wplan-pick" value="" none="Pick existing…" label={`Pick an exercise for ${day}${mus ? `, ${mus}` : ''}`} opts={can.map((x: any) => ({ v: `${x.yoga ? 'y' : 'e'}${x.id}`, l: String(x.name), img: x.photo, hint: x.yoga ? '🧘 Yoga' : undefined }))} onPick={(id) => {
       const x = can.find((y: any) => `${y.yoga ? 'y' : 'e'}${y.id}` === id);
-      if (x) add('wp', { id: Date.now(), day, ex: x.name, mus: x.mus || mus || '', ...(x.yoga ? {} : { via: x.via || '' }), created: new Date().toISOString() });
+      if (x) add('wp', { id: Date.now(), day, ex: x.name, mus: x.mus || mus || '', etype: x.yoga ? 'Yoga' : 'Physical exercise', ...(x.yoga ? {} : { via: x.via || '' }), created: new Date().toISOString() });
     }} />
   );
 }
@@ -558,11 +558,22 @@ export function Workout() {
     // and how it's done (equipment or bodyweight)
     const via = el.namedItem('via');
     if (x?.via && via && !via.value) { via.value = x.via; via.dispatchEvent(new Event('change', { bubbles: true })); }
+    // its type: a saved yoga pose is Yoga, a saved physical exercise is Physical exercise
+    const y = list('yoga').find((z: any) => same(z.name, el.namedItem('ex')?.value));
+    const type = el.namedItem('etype');
+    if (type && (x || y)) { type.value = y && !x ? 'Yoga' : 'Physical exercise'; type.dispatchEvent(new Event('change', { bubbles: true })); }
   };
+  // a new name joins the list for its type: 🧘 Yoga or 💪 Physical exercises (Other stays in the plan only)
   const toExercises = (r: any) => {
+    const name = String(r.ex || '').trim();
+    if (!name || r.etype === 'Other') return;
+    if (r.etype === 'Yoga') {
+      if (!list('yoga').some((y: any) => same(y.name, name))) add('yoga', { id: Date.now() + 31, name, focus: r.mus ? [r.mus] : [], created: new Date().toISOString() });
+      return;
+    }
     const x = list('exer').find((y: any) => same(y.name, r.ex));
     if (x && r.via && !x.via) patch('exer', x.id, { via: r.via });
-    if (String(r.ex || '').trim() && !x && !list('yoga').some((y: any) => same(y.name, r.ex))) add('exer', { id: Date.now() + 30, name: String(r.ex).trim(), mus: r.mus || '', via: r.via || '', created: new Date().toISOString() });
+    if (!x && !list('yoga').some((y: any) => same(y.name, r.ex))) add('exer', { id: Date.now() + 30, name: String(r.ex).trim(), mus: r.mus || '', via: r.via || '', created: new Date().toISOString() });
   };
   return (
         <>

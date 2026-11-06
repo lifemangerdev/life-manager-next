@@ -398,6 +398,7 @@ const REPEAT_F: Field[] = [
 export const VIA = ['Equipment', 'Bodyweight'];
 // worked out, not asked: whether an exercise or yoga pose is in the workout plan (the green ✓), to filter by
 const IN_PLAN_F = f('inPlan', 'In your workout plan?', '📅', 'checkbox', { derive: (r, l) => !!l?.('wp').some((x: any) => String(x.ex ?? '').trim().toLowerCase() === String(r.name ?? '').trim().toLowerCase()), yn: ['✓ In your plan', 'Not in your plan'], noCol: true, noShow: true, filter: true });
+export const EX_TYPES = ['Physical exercise', 'Yoga', 'Other'];
 export const YOGA_TYPES = ['Standing', 'Seated', 'Balancing', 'Forward bend', 'Backbend', 'Twist', 'Inversion', 'Lying down', 'Restorative', 'Breathing (pranayama)', 'Meditation', 'Flow (e.g. Sun salutation)'];
 const VIA_F = f('via', 'Via', '🧰', 'select', { o: VIA, none: '—', opt: true, filter: true, inline: true });
 export const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Legs', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core / Abs', 'Full body', 'Upper body', 'Lower body', 'Push', 'Pull', 'Cardio', 'Mobility / Stretching', 'Rest'];
@@ -670,7 +671,9 @@ export const C: Record<string, Collection> = {
   wp: { f: [
     f('day', 'Day', '📆', 'select', { o: [...DAYS, EVERY_DAY, COOL_DOWN] }),
     f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest', needWhen: (fd) => ![EVERY_DAY, COOL_DOWN].includes(String(fd.get('day'))) }),
-    f('ex', 'Exercise', '🏋️', 'combo', { from: [['exer', 'name', '💪 Physical exercise'], ['yoga', 'name', '🧘 Yoga'], ['wp', 'ex']], logoFrom: ['exer', 'name', 'photo'], ph: 'e.g. Flat bench press, Tree pose' }), VIA_F, f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), SETS_F, REPS_F,
+    // what kind of exercise: a physical (gym / bodyweight) one, a yoga pose, or something else (e.g. a run, a sport)
+    f('etype', 'Exercise type', '🧩', 'select', { o: EX_TYPES, filter: true, inline: true }),
+    f('ex', 'Exercise', '🏋️', 'combo', { from: [['exer', 'name', '💪 Physical exercise'], ['yoga', 'name', '🧘 Yoga'], ['wp', 'ex']], logoFrom: ['exer', 'name', 'photo'], ph: 'e.g. Flat bench press, Tree pose' }), { ...VIA_F, hideWhen: ['etype', ['Yoga', 'Other']] }, f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), SETS_F, REPS_F,
     f('rest', 'Rest between sets', '⏸️', 'number', { opt: true, ph: 'Seconds, e.g. 60', fmt: (v) => (+v ? `${+v} s` : '—') }),
     f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 20', fmt: fmtMins }), f('notes', 'Notes', '🗒️'),
   ], sort: 'day', asc: true, name: 'ex' },
