@@ -8,6 +8,7 @@ import { NavCtx } from './pages/home';
 import { activeSched, habArchived, occursOn } from './pages/planner';
 import { ALARM_SOUND_NAMES, C, rowScope } from '@/lib/config';
 import { stopTimer } from './pages/timer';
+import { speak, spokenFor } from '@/lib/speak';
 
 const LEAD = 2; // minutes before the start time, unless Settings › Reminders says otherwise
 const FIRED_KEY = 'lifemgr-reminded';
@@ -187,6 +188,8 @@ export function Reminders() {
         const at = x.from || x.dueT;
         if (x.due === day && at && x.text && x.status !== 'Completed') soon(at, x.text, x.from ? x.to : undefined, 'todo', 'x', undefined, rowScope(C.todo, x) === 'work');
       });
+      // 📅 calendar events today, at their time
+      listRef.current('ev').forEach((x: any) => { if (x.date === day && x.time && x.title) soon(x.time, x.title, undefined, 'cal', 'x'); });
       // a time entry added before it ended (start + duration, or start – end, today) whose time is now up
       listRef.current('tt').forEach((x: any) => {
         if (x.date !== day || !x.start) return;
@@ -219,6 +222,8 @@ export function Reminders() {
         } catch {}
       });
       setPops((cur) => [...cur, ...fresh]);
+      // 🗣️ read out too, once, a moment after the alarm starts (Settings › Reminders can turn it off)
+      if (profRef.current.remSpeak !== 'off') setTimeout(() => speak(fresh.map((p) => spokenFor(p, lead, fmtTime)).join(' ')), 1200);
     };
     check();
     const i = setInterval(check, 15000);

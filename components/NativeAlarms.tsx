@@ -49,6 +49,7 @@ export function upcomingAlarms(list: (k: string) => any[], S: any, now = new Dat
       list(sk).forEach((x: any) => { if (x.from && x.title && occursOn(x, day)) put(day, x.from, x.to, x.title); });
       list('hab').forEach((x: any) => { if (x.from && x.name && occursOn(x, day) && !habArchived(x, list('hab'))) put(day, x.from, x.to, x.name); });
       list('todo').forEach((x: any) => { const t = x.from || x.dueT; if (x.due === day && t && x.text && x.status !== 'Completed') put(day, t, x.from ? x.to : undefined, x.text); });
+      list('ev').forEach((x: any) => { if (x.date === day && x.time && x.title) put(day, x.time, undefined, x.title); });
     }
   }
   // the running timer's planned time is over (rings even with reminders off, like an alarm you set yourself)
