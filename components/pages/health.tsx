@@ -4,7 +4,7 @@ import { NavCtx } from './home';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
-import { AttImg, chipValues, Crud, LinkText, SearchPick, setFieldValue } from '../Crud';
+import { AttImg, chipValues, Crud, LinkText, SearchPick, setFieldValue, ThreeTick } from '../Crud';
 import { MUSCLES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
@@ -369,12 +369,23 @@ function WeekPlan({ onAdd, onEdit, onDelete, only }: { onAdd: (day: string, mus:
     [o[i], o[j]] = [o[j], o[i]];
     o.forEach((r, k) => { if (r.ord !== k) patch('wp', r.id, { ord: k }); });
   };
+  // ☀️ Today: each exercise is ticked like a schedule activity (blank → ✓ done → ✕ missed → blank), kept per date so every day starts blank
+  const day = ld(new Date());
+  const markOf = (r: any): string => r.log?.[day] || '';
+  const setMark = (r: any, v: string) => {
+    const log = { ...(r.log || {}) };
+    if (v) log[day] = v; else delete log[day];
+    // the last 90 days are kept
+    patch('wp', r.id, { log: Object.fromEntries(Object.entries(log).sort(([a], [b]) => b.localeCompare(a)).slice(0, 90)) });
+  };
+  const tick = { get: (r: any) => markOf(r) === 'd', set: (r: any, v: boolean) => setMark(r, v ? 'd' : ''), missed: (r: any) => markOf(r) === 'x', setMissed: (r: any, v: boolean) => setMark(r, v ? 'x' : '') };
   const exercises = (ex: any[]) => {
     const o = ordered(ex);
     return (
       <ul>
         {o.map((r: any, i: number) => { const pic = r.photo || list('exer').find((x: any) => same(x.name, r.ex))?.photo; return (
-          <li key={r.id} className={'wplan-ex' + (pic ? ' withpic' : '')}>
+          <li key={r.id} className={'wplan-ex' + (pic ? ' withpic' : '') + (only ? ' ticks' + (markOf(r) === 'd' ? ' done' : markOf(r) === 'x' ? ' missed' : '') : '')}>
+            {only ? <ThreeTick t={tick} r={r} name={r.ex} /> : null}
             {pic ? <AttImg att={pic} alt="" className="wplan-thumb" /> : null}
             <span className="wplan-ext">
               <b>{r.ex}</b>

@@ -1485,7 +1485,7 @@ function ChecklistInput({ name, initial, budLink }: { name: string; initial: any
 }
 
 /** Each click, as on a habit: blank → ✓ done → ✕ missed → blank. */
-function ThreeTick({ t, r, name }: { t: { get: (row: any) => boolean; set: (row: any, done: boolean) => void; missed?: (row: any) => boolean; setMissed?: (row: any, missed: boolean) => void }; r: any; name: string }) {
+export function ThreeTick({ t, r, name }: { t: { get: (row: any) => boolean; set: (row: any, done: boolean) => void; missed?: (row: any) => boolean; setMissed?: (row: any, missed: boolean) => void }; r: any; name: string }) {
   const done = t.get(r), miss = !done && !!t.missed?.(r);
   return (
     <button type="button" className={`hk ${done ? 'on' : miss ? 'miss' : ''}`} title={done ? 'Done, click to mark missed' : miss ? 'Missed, click to clear' : 'Click to mark done'} aria-label={`${name}: ${done ? 'done' : miss ? 'missed' : 'not done'}`}

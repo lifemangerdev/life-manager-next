@@ -609,3 +609,6 @@ table.freeze thead th.selcol,table.freeze thead th.tname{z-index:4}
 .inplan{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;margin-left:6px;border-radius:50%;background:#2e9d4f;color:#fff;font-size:11px;font-weight:700;vertical-align:1px;flex:none}
 /* workout plan: a divider between a day's muscles (and before its other exercises) */
 .wplan-mus+.wplan-mus{border-top:1px dashed var(--bd);margin-top:10px;padding-top:10px}
+/* ☀️ Today's exercises: ticked like schedule activities */
+.wplan-ex.ticks::before{content:none}.wplan-ex.ticks{align-items:center}.wplan-ex.ticks>.hk{flex:none}
+.wplan-ex.done .wplan-ext b{text-decoration:line-through;opacity:.7}.wplan-ex.missed .wplan-ext{opacity:.55}.wplan-ex.missed .wplan-ext b{text-decoration:line-through;text-decoration-color:var(--rd)}
