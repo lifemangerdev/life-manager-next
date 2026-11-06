@@ -5,7 +5,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { fmtTime, ld } from '@/lib/util';
 import { NavCtx } from './pages/home';
-import { activeSched, habArchived, occursOn } from './pages/planner';
+import { habArchived, occursOn, remOn } from './pages/planner';
 import { ALARM_SOUND_NAMES, C, rowScope } from '@/lib/config';
 import { stopTimer } from './pages/timer';
 import { firstName, speak, spokenFor, stopSpeaking, withName } from '@/lib/speak';
@@ -175,8 +175,8 @@ export function Reminders() {
         if (!due.has(key)) due.set(key, { key, name, from, to, tab, sub, sound, work });
       };
       // the schedule in use (the ideal one when "Ideal schedule on?" is ticked, else the current one), and habits
-      const sk = activeSched(profRef.current);
-      ([[sk, 'title', 'sched', sk === 'schi' ? 'ideal' : 'week'], ['hab', 'name', 'habits', 'x']] as const).forEach(([k, nf, tab, sub]) =>
+      // each one on or off in Settings › Reminders
+      ([['sch', 'title', 'sched', 'week'], ['schi', 'title', 'sched', 'ideal'], ['hab', 'name', 'habits', 'x']] as const).filter(([k]) => remOn(profRef.current, k)).forEach(([k, nf, tab, sub]) =>
         listRef.current(k).forEach((x: any) => {
           if (!x.from || !x[nf] || !occursOn(x, day)) return;
           if (k === 'hab' && habArchived(x, listRef.current('hab'))) return; // paused
@@ -184,7 +184,7 @@ export function Reminders() {
         })
       );
       // tasks due today that aren't done, at their start time (else their due time)
-      listRef.current('todo').forEach((x: any) => {
+      if (remOn(profRef.current, 'todo')) listRef.current('todo').forEach((x: any) => {
         const at = x.from || x.dueT;
         if (x.due === day && at && x.text && x.status !== 'Completed') soon(at, x.text, x.from ? x.to : undefined, 'todo', 'x', undefined, rowScope(C.todo, x) === 'work');
       });

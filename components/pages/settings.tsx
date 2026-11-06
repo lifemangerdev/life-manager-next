@@ -19,6 +19,7 @@ import { MIN_PASSWORD } from '@/lib/store';
 import { DARK_FROM, DARK_TO } from '@/lib/dnd';
 import { previewSound, SOUNDS } from '../Reminders';
 import { firstName, speak, withName } from '@/lib/speak';
+import { remOn, REM_KEYS } from './planner';
 import { APP_LANGS } from '@/lib/i18n';
 
 const TIME_ZONES = (() => {
@@ -800,6 +801,18 @@ export function Settings() {
             <small className="mu">A pop-up and a pop sound that repeats until you dismiss it, a few minutes before an activity in Current or Ideal Schedule, a habit or a task due today starts (only items with a start time, on the days they’re due). Keep this app open in a tab to get them. The timer’s “For how long?” alarm rings even with this off.</small>
           </span>
         </label>
+        {/* 🔔 each kind on or off */}
+        {p.reminders !== 'off' ? (
+          <div className="rem-kinds" role="group" aria-label="Which reminders">
+            {([['schi', '✨ Ideal schedule'], ['sch', '🗓️ Current schedule'], ['hab', '🔁 Habits'], ['todo', '✅ To-dos & goals']] as const).map(([k, l]) => (
+              <label key={k} className="toggle">
+                <input type="checkbox" role="switch" checked={remOn(p, k)} onChange={(e) => setKey('prof', { ...p, [REM_KEYS[k]]: e.target.checked ? 'on' : 'off' })} />
+                <span className="sw" aria-hidden="true" />
+                <span>{l}</span>
+              </label>
+            ))}
+          </div>
+        ) : null}
         <label className="toggle">
           <input type="checkbox" role="switch" checked={p.dnd === 'on'} onChange={(e) => setKey('prof', { ...p, dnd: e.target.checked ? 'on' : 'off' })} />
           <span className="sw" aria-hidden="true" />

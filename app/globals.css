@@ -637,3 +637,4 @@ table.freeze thead th.selcol,table.freeze thead th.tname{z-index:4}
 .notes-tools{display:flex;gap:4px}.notes-tools button{font:inherit;font-size:12px;padding:2px 8px;border:1px solid var(--bd);border-radius:6px;background:var(--sf);color:var(--mu);cursor:pointer}.notes-tools button:hover{color:var(--tx);border-color:var(--ac)}
 .rich{display:block}.rich ul,.rich ol{margin:2px 0;padding-left:20px}.rich li{margin:1px 0}.rich-p{display:block}
 .rich ul ul{list-style:circle}.rich ul ul ul{list-style:square}.rich ol ol{list-style:lower-alpha}.rich ol ol ol{list-style:lower-roman}.rich li>ul,.rich li>ol{margin:1px 0}
+.rem-kinds{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 16px;margin:8px 0 12px 8px;padding-left:12px;border-left:2px solid var(--bd)}

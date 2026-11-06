@@ -4,7 +4,7 @@ import { Capacitor } from '@capacitor/core';
 import { useStore } from '@/lib/store';
 import { dndOn } from '@/lib/dnd';
 import { fmtTime, ld } from '@/lib/util';
-import { activeSched, habArchived, occursOn } from './pages/planner';
+import { habArchived, occursOn, remOn } from './pages/planner';
 
 /*
  * 📱 Android app: reminders are handed to Android ahead of time (its alarm clock), so they ring at the right minute even
@@ -45,10 +45,9 @@ export function upcomingAlarms(list: (k: string) => any[], S: any, now = new Dat
     for (let n = 0; n <= DAYS_AHEAD; n++) {
       const d = new Date(now); d.setDate(d.getDate() + n);
       const day = ld(d);
-      const sk = activeSched(prof);
-      list(sk).forEach((x: any) => { if (x.from && x.title && occursOn(x, day)) put(day, x.from, x.to, x.title); });
-      list('hab').forEach((x: any) => { if (x.from && x.name && occursOn(x, day) && !habArchived(x, list('hab'))) put(day, x.from, x.to, x.name); });
-      list('todo').forEach((x: any) => { const t = x.from || x.dueT; if (x.due === day && t && x.text && x.status !== 'Completed') put(day, t, x.from ? x.to : undefined, x.text); });
+      (['sch', 'schi'] as const).filter((k) => remOn(prof, k)).forEach((k) => list(k).forEach((x: any) => { if (x.from && x.title && occursOn(x, day)) put(day, x.from, x.to, x.title); }));
+      if (remOn(prof, 'hab')) list('hab').forEach((x: any) => { if (x.from && x.name && occursOn(x, day) && !habArchived(x, list('hab'))) put(day, x.from, x.to, x.name); });
+      if (remOn(prof, 'todo')) list('todo').forEach((x: any) => { const t = x.from || x.dueT; if (x.due === day && t && x.text && x.status !== 'Completed') put(day, t, x.from ? x.to : undefined, x.text); });
       list('ev').forEach((x: any) => { if (x.date === day && x.time && x.title) put(day, x.time, undefined, x.title); });
     }
   }

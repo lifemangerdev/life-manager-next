@@ -1239,6 +1239,18 @@ export function Calendar() {
 
 /** Which schedule is in use: the ideal one when "Ideal schedule on?" is ticked (Ideal Schedule page), else the current one. */
 export const activeSched = (prof: any): 'sch' | 'schi' => (prof?.useIdeal ? 'schi' : 'sch');
+/**
+ * 🔔 Which reminders are on (Settings › Reminders): each of the two schedules, habits, and to-dos & goals. Until a schedule's
+ * switch is set, only the schedule in use reminds (the ideal one when "Ideal schedule on?" is ticked, else the current one).
+ */
+export type RemKind = 'sch' | 'schi' | 'hab' | 'todo';
+export const REM_KEYS: Record<RemKind, string> = { sch: 'remSch', schi: 'remSchi', hab: 'remHab', todo: 'remTodo' };
+export const remOn = (prof: any, k: RemKind) => {
+  const v = prof?.[REM_KEYS[k]];
+  if (v === 'on') return true;
+  if (v === 'off') return false;
+  return k === 'sch' || k === 'schi' ? activeSched(prof) === k : true;
+};
 
 export function scheduleItems(list: (k: string) => any[], prof?: any) {
   const t = today(), td = todayName();
