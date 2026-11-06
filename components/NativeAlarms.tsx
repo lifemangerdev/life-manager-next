@@ -17,7 +17,7 @@ const CHANNEL = 'lifemgr-alarms';
 const DAYS_AHEAD = 2, MAX = 60; // Android allows a few hundred; the nearest ones are what matter
 const LEAD = 2;
 
-export type Alarm = { key: string; at: number; title: string; body: string };
+export type Alarm = { key: string; at: number; title: string; body: string; name?: string; start?: number; go?: [string, string] }; // name, start (when it starts) and go (the page it's on) are for the next-reminder chip
 
 /** A stable notification id (Android wants a 32-bit number) for a reminder. */
 export const alarmId = (key: string) => {
@@ -33,29 +33,29 @@ export function upcomingAlarms(list: (k: string) => any[], S: any, now = new Dat
   const raw = prof.remLead;
   const lead = raw === undefined || raw === '' || Number.isNaN(+raw) ? LEAD : Math.max(0, Math.min(120, Math.round(+raw)));
   const at = (day: string, hhmm: string) => { const [h, m] = String(hhmm).split(':').map(Number); if (Number.isNaN(h)) return NaN; const d = new Date(`${day}T00:00`); d.setHours(h, m || 0, 0, 0); return d.getTime(); };
-  const put = (day: string, from: string, to: string | undefined, name: string) => {
+  const put = (day: string, from: string, to: string | undefined, name: string, go: [string, string]) => {
     const start = at(day, from);
     if (Number.isNaN(start)) return;
     const when = start - lead * 60000;
     if (when <= now.getTime() || dndOn(prof, new Date(when))) return;
     const key = `${day}|${from}|${String(name).trim().toLowerCase()}`;
-    if (!out.has(key)) out.set(key, { key, at: when, title: `⏰ ${name}`, body: `Starts at ${fmtTime(from)}${to ? ' ~ ' + fmtTime(to) : ''}` });
+    if (!out.has(key)) out.set(key, { key, at: when, title: `⏰ ${name}`, body: `Starts at ${fmtTime(from)}${to ? ' ~ ' + fmtTime(to) : ''}`, name, start, go });
   };
   if (prof.reminders !== 'off') {
     for (let n = 0; n <= DAYS_AHEAD; n++) {
       const d = new Date(now); d.setDate(d.getDate() + n);
       const day = ld(d);
-      (['sch', 'schi'] as const).filter((k) => remOn(prof, k)).forEach((k) => list(k).forEach((x: any) => { if (x.from && x.title && occursOn(x, day)) put(day, x.from, x.to, x.title); }));
-      if (remOn(prof, 'hab')) list('hab').forEach((x: any) => { if (x.from && x.name && occursOn(x, day) && !habArchived(x, list('hab'))) put(day, x.from, x.to, x.name); });
-      if (remOn(prof, 'todo')) list('todo').forEach((x: any) => { const t = x.from || x.dueT; if (x.due === day && t && x.text && x.status !== 'Completed') put(day, t, x.from ? x.to : undefined, x.text); });
-      list('ev').forEach((x: any) => { if (x.date === day && x.time && x.title) put(day, x.time, undefined, x.title); });
+      (['sch', 'schi'] as const).filter((k) => remOn(prof, k)).forEach((k) => list(k).forEach((x: any) => { if (x.from && x.title && occursOn(x, day)) put(day, x.from, x.to, x.title, ['sched', k === 'schi' ? 'ideal' : 'week']); }));
+      if (remOn(prof, 'hab')) list('hab').forEach((x: any) => { if (x.from && x.name && occursOn(x, day) && !habArchived(x, list('hab'))) put(day, x.from, x.to, x.name, ['habits', 'x']); });
+      if (remOn(prof, 'todo')) list('todo').forEach((x: any) => { const t = x.from || x.dueT; if (x.due === day && t && x.text && x.status !== 'Completed') put(day, t, x.from ? x.to : undefined, x.text, ['todo', 'x']); });
+      list('ev').forEach((x: any) => { if (x.date === day && x.time && x.title) put(day, x.time, undefined, x.title, ['cal', 'x']); });
     }
   }
   // the running timer's planned time is over (rings even with reminders off, like an alarm you set yourself)
   const run = S.ttRun;
   if (run && +run.plan > 0) {
     const when = new Date(run.start).getTime() + +run.plan * 60000;
-    if (when > now.getTime()) out.set(`up|${run.start}|${run.plan}`, { key: `up|${run.start}|${run.plan}`, at: when, title: `⏱️ Time's up: ${run.task || 'Timer'}`, body: 'The time you planned for it is over.' });
+    if (when > now.getTime()) out.set(`up|${run.start}|${run.plan}`, { key: `up|${run.start}|${run.plan}`, at: when, title: `⏱️ Time's up: ${run.task || 'Timer'}`, body: 'The time you planned for it is over.', name: `Time's up: ${run.task || 'Timer'}`, start: when, go: ['timer', 'x'] });
   }
   return [...out.values()].sort((a, b) => a.at - b.at).slice(0, MAX);
 }
@@ -116,4 +116,24 @@ export function NativeAlarms() {
     return () => clearTimeout(t);
   }, [S, tick]);
   return null;
+}
+
+/** ⏰ The next reminder, at the top of every page: what, when it starts and how soon; a click opens where it is. */
+export function NextReminder({ go }: { go: (tab: string, sub: string) => void }) {
+  const { S, list } = useStore();
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(i); }, []);
+  const next = upcomingAlarms(list, S, new Date(now))[0];
+  if (!next) return null;
+  const start = next.start ?? next.at, mins = Math.max(0, Math.round((start - now) / 60000));
+  const soon = mins < 60 ? `in ${mins} min` : mins < 24 * 60 ? `in ${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} min` : ''}` : 'tomorrow';
+  const d = new Date(start), today = new Date(now).toDateString() === d.toDateString();
+  const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return (
+    <button type="button" className={'nextrem' + (mins <= 15 ? ' soon' : '')} onClick={() => next.go && go(next.go[0], next.go[1])} title="Your next reminder — click to open it">
+      <span aria-hidden="true">{next.title.startsWith('⏱️') ? '⏱️' : '⏰'}</span>
+      <span className="mu">Next:</span> <b>{next.name || next.title.replace(/^\S+\s/, '')}</b>
+      <span className="mu">· {today ? '' : 'Tomorrow '}{fmtTime(hhmm)} · {soon}</span>
+    </button>
+  );
 }
