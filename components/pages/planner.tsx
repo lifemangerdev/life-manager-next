@@ -1021,6 +1021,8 @@ export function Habits() {
             onDeleted={(r) => { link.habGone(r); budgetsUnlink(r); }}
             prepEdit={prepHab}
             parentField="parent"
+            // a sub-habit is added with ↳＋ Sub-habit on its main habit, not by picking one in the form
+            formHide={['parent']}
             inheritFromParent={['share', 'biz', 'rec', 'days', 'start', 'from', 'to', 'todSet', 'minDur', 'cat', 'work', 'wcat']}
             childLabel="sub-habit"
             // the table shows only these, in this order (Added / edited is always last)

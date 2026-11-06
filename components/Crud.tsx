@@ -2469,7 +2469,7 @@ export function Crud({
     const inherited = Object.fromEntries((inheritFromParent || []).map((name) => [name, r[name]]).filter(([, value]) => value !== undefined && value !== null && value !== ''));
     setAddDefs({ ...inherited, [parentField]: String(r.id) });
     setAdding(true);
-  }}>↳＋</button> : null);
+  }}>↳＋{childLabel ? <span className="subbtn-l"> {childLabel[0].toUpperCase() + childLabel.slice(1)}</span> : null}</button> : null);
   const hasFilters = base.length > 1 || (base.length > 0 && c.f.some((f) => f.filter));
   const activeFilterCount = filterCount({ ...flt, __q: '' });
   // drag to reorder (Default order only): the whole list is renumbered so rows hidden by filters keep their place

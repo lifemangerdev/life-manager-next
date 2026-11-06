@@ -631,3 +631,4 @@ table.freeze thead th.selcol,table.freeze thead th.tname{z-index:4}
 .wrow{display:flex;flex-wrap:wrap;gap:4px;margin:4px 0}
 .wline{display:flex;gap:10px;align-items:center}
 @media (prefers-reduced-motion:reduce){.wglass-wave,.wglass-bubble{animation:none}}
+.subbtn-l{font-size:12px;font-weight:600;white-space:nowrap}
