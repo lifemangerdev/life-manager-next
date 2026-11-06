@@ -13,7 +13,7 @@ import { t } from '@/lib/i18n';
 import { Preloader } from './Preloader';
 import { Crud, findInList, PasswordInput } from './Crud';
 import { usePastePhotos } from './ui';
-import { NativeAlarms, NextReminder } from './NativeAlarms';
+import { NativeAlarms } from './NativeAlarms';
 import { MuscleWords } from './MuscleWords';
 import { ProdCatSync } from './ProdCatSync';
 import { Reminders } from './Reminders';
@@ -515,7 +515,6 @@ function AppShell() {
       <main>
         {readOnly ? <p role="status" className="card" style={{ padding: '8px 12px' }}>👁️ View only: this is someone’s Work side, shared with you. It updates when they make changes.</p> : null}
         {saveError ? <p role="status" className="card" style={{ color: 'var(--rd)', padding: '8px 12px' }}>⚠️ {saveError}</p> : null}
-        {readOnly ? null : <NextReminder go={go} />}
         <NowNext onOpen={() => go('sched', S.prof?.useIdeal ? 'ideal' : 'week')} />
         <Clock />
         <RenewalAlert />

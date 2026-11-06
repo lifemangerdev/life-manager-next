@@ -118,22 +118,3 @@ export function NativeAlarms() {
   return null;
 }
 
-/** ⏰ The next reminder, at the top of every page: what, when it starts and how soon; a click opens where it is. */
-export function NextReminder({ go }: { go: (tab: string, sub: string) => void }) {
-  const { S, list } = useStore();
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const i = setInterval(() => setNow(Date.now()), 30000); return () => clearInterval(i); }, []);
-  const next = upcomingAlarms(list, S, new Date(now))[0];
-  if (!next) return null;
-  const start = next.start ?? next.at, mins = Math.max(0, Math.round((start - now) / 60000));
-  const soon = mins < 60 ? `in ${mins} min` : mins < 24 * 60 ? `in ${Math.floor(mins / 60)} h${mins % 60 ? ` ${mins % 60} min` : ''}` : 'tomorrow';
-  const d = new Date(start), today = new Date(now).toDateString() === d.toDateString();
-  const hhmm = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
-  return (
-    <button type="button" className={'nextrem' + (mins <= 15 ? ' soon' : '')} onClick={() => next.go && go(next.go[0], next.go[1])} title="Your next reminder — click to open it">
-      <span aria-hidden="true">{next.title.startsWith('⏱️') ? '⏱️' : '⏰'}</span>
-      <span className="mu">Next:</span> <b>{next.name || next.title.replace(/^\S+\s/, '')}</b>
-      <span className="mu">· {today ? '' : 'Tomorrow '}{fmtTime(hhmm)} · {soon}</span>
-    </button>
-  );
-}

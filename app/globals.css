@@ -649,6 +649,3 @@ fieldset.fsect>legend{font-weight:700;font-size:14px;padding:0 6px;color:var(--t
 /* 🗂️ a category as a page */
 .catpage-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}.catpage-h h2{margin:0;font-size:22px}
 .catpage-sec{margin:18px 0 0}.catpage-sec>h3{margin:0 0 8px;font-size:16px}
-/* ⏰ the next reminder, at the top of each page */
-.nextrem{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;max-width:100%;margin:0 0 8px;padding:6px 12px;border:1px solid var(--bd);border-radius:999px;background:var(--sf);color:var(--tx);font:inherit;font-size:13px;cursor:pointer;text-align:left}
-.nextrem:hover{border-color:var(--ac)}.nextrem b{font-weight:600}.nextrem.soon{border-color:var(--ac);background:var(--acs)}

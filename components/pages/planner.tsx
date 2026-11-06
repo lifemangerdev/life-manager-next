@@ -2,6 +2,7 @@
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { bizIds, C, delegName, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, TIMES_OF_DAY, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
 import { useScope } from '@/lib/scope';
+import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
 import { workoutOn } from '@/lib/workout';
 import { foodsOf } from '@/lib/dishes';
@@ -1300,11 +1301,18 @@ export function NowNext({ onOpen }: { onOpen: () => void }) {
   const span = (x: { t: string; e?: string }) => fmtTime(x.t) + (x.e ? ` – ${fmtTime(x.e)}` : '');
   const active = activeSched(S.prof);
   const scheduleName = active === 'schi' ? tr('Ideal schedule') : tr('Current schedule');
+  // 🔔 up next rings a reminder: reminders are on for this schedule, and its time isn't in do-not-disturb hours
+  const rings = (x: { t: string }) => {
+    const p = S.prof || {}, lead = p.remLead === undefined || p.remLead === '' || Number.isNaN(+p.remLead) ? 2 : +p.remLead;
+    if (p.reminders === 'off' || !remOn(p, active)) return false;
+    const [h, m] = x.t.split(':').map(Number), at = new Date(); at.setHours(h, m - lead, 0, 0);
+    return !dndOn(p, at);
+  };
   return (
     <button ref={ref} className="nownext" onClick={onOpen} title={`Open ${scheduleName}`}>
       <span><b>{active === 'schi' ? '✨' : '🗓️'} {scheduleName}:</b></span>
       <span><b>▶ {tr('Now')}:</b> {now.length ? now.map((x) => `${x.i} ${x.n} (${span(x)})`).join(', ') : <span className="mu">{tr('Nothing scheduled')}</span>}</span>
-      <span><b>⏭ {tr('Up next')}:</b> {next ? `${next.i} ${next.n} · ${span(next)}` : <span className="mu">{tr('Nothing more today')}</span>}</span>
+      <span><b>⏭ {tr('Up next')}:</b> {next ? <>{rings(next) ? <span title="A reminder will ring for it" aria-label="Reminder set">🔔 </span> : null}{`${next.i} ${next.n} · ${span(next)}`}</> : <span className="mu">{tr('Nothing more today')}</span>}</span>
       <span aria-hidden="true">→</span>
     </button>
   );
