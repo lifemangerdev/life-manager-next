@@ -2074,6 +2074,7 @@ export function Crud({
   noAdd,
   duplicable,
   dupReset,
+  dupSameName,
   photoInTitle,
   freeze,
   controller,
@@ -2131,6 +2132,7 @@ export function Crud({
   noAdd?: boolean; // no ＋ Add button (e.g. a list of finished items under the main one)
   duplicable?: boolean; // a ⧉ button that copies a row and opens the copy for editing
   dupReset?: Record<string, any>; // what a copy starts afresh with rather than taking from the original (its history, its links)
+  dupSameName?: boolean; // a copy keeps the name as it is, without " (copy)" (e.g. an expense bought again)
   photoInTitle?: boolean; // table: the photo as a thumbnail left of the name, not its own column
   freeze?: boolean; // table: the tick box and name columns stay put while scrolling sideways (like frozen columns in a spreadsheet)
   formHide?: string[]; // fields this view doesn't ask in its form (kept, with their default or current value)
@@ -2279,9 +2281,10 @@ export function Crud({
     const id = Date.now();
     const copy: any = { ...r, ...dupReset, id, created: new Date().toISOString() };
     delete copy.edited;
-    if (nameF && typeof r[nameF.n] === 'string' && r[nameF.n]) copy[nameF.n] = `${r[nameF.n]} (copy)`;
+    if (!dupSameName && nameF && typeof r[nameF.n] === 'string' && r[nameF.n]) copy[nameF.n] = `${r[nameF.n]} (copy)`;
     for (const f of c.f) {
       const a = r[f.n];
+      if (dupReset && f.n in dupReset) continue; // started afresh (e.g. an expense's receipt)
       if (f.t !== 'file' || !a || a.url) continue;
       const stored = await attDB.get(a.id).catch(() => null);
       if (!stored) { copy[f.n] = null; continue; }

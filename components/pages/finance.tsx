@@ -586,6 +586,10 @@ export function Expenses() {
     <Crud
       key={biz || 'personal'}
       k="exp"
+      // ⧉ duplicate: the same expense again, dated today; its receipt isn't copied
+      duplicable
+      dupSameName
+      dupReset={{ date: today(), time: '', att: null }}
       // the tick box and Expense name stay put while the table scrolls sideways (the name is the first column)
       freeze
       tableOrder={['desc', '*']}
