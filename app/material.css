@@ -222,3 +222,20 @@ img[data-zoom]{cursor:zoom-in}.chk-pic img[data-zoom]{cursor:pointer}
 .ccard h4.note-t{padding-right:0;font-size:14px;line-height:1.35;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
 /* its buttons sit along the bottom, so the title has the card's whole width */
 .ccard.note{display:flex;flex-direction:column;gap:6px}.ccard.note .cact{position:static;order:99;align-self:flex-end;margin-top:auto;background:none;padding:0}
+
+/* ---------- Sidebar in the theme colour, with white text (dark mode: the theme's own text-on-colour, so it stays readable) ---------- */
+:root{--tx-root:var(--tx);--mu-root:var(--mu);--bd-root:var(--bd);--acs-root:var(--acs);--ac-root:var(--ac);--bg-root:var(--bg);--hover-root:var(--hover,rgba(0,0,0,.06))}
+nav{background:var(--ac-root)!important;color:var(--acx,#fff);border-right:0;
+  --tx:var(--acx,#fff);--mu:color-mix(in srgb,var(--acx,#fff) 78%,transparent);--bd:color-mix(in srgb,var(--acx,#fff) 26%,transparent);
+  --acs:color-mix(in srgb,var(--acx,#fff) 22%,transparent);--ac:var(--acx,#fff);--bg:color-mix(in srgb,var(--acx,#fff) 12%,transparent);--hover:color-mix(in srgb,var(--acx,#fff) 14%,transparent)}
+nav button,nav .g,nav .nk,nav .nsub,nav h1,nav .ncoll button,nav .ntog{color:var(--tx)}
+nav .g,nav .nsub,nav .ncoll button{color:var(--mu)}
+nav button.on,nav .nk.on{background:var(--acs);color:var(--tx)}
+nav .nsearch input{color:var(--tx);border-color:var(--bd)}nav .nsearch input::placeholder{color:var(--mu)}
+nav input,nav select{color:var(--tx);background:var(--bg);border-color:var(--bd)}
+nav select option{color:var(--tx-root);background:var(--bg-root)}
+/* the search results list keeps the page's own colours */
+nav .nsearch-list{--tx:var(--tx-root);--mu:var(--mu-root);--bd:var(--bd-root);--acs:var(--acs-root);--ac:var(--ac-root);--bg:var(--bg-root);--hover:var(--hover-root);color:var(--tx-root)}
+nav .nsearch-list button{color:var(--tx-root)}
+/* the All / Personal / Work switch in the coloured sidebar: the picked one is a light chip with the theme colour's text */
+nav .scope button.on{background:var(--acx,#fff);color:var(--ac-root);box-shadow:none}
