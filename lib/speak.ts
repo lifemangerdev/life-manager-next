@@ -11,6 +11,14 @@ export const spokenFor = (p: { name: string; from?: string; up?: boolean }, lead
   : lead ? `${p.name}, starts at ${time(p.from)}, in ${lead} minute${lead === 1 ? '' : 's'}.`
   : `${p.name}, starting now.`;
 
+/** Stops anything being said. */
+export async function stopSpeaking() {
+  try {
+    if (Capacitor.isNativePlatform()) { const { TextToSpeech } = await import('@capacitor-community/text-to-speech'); await TextToSpeech.stop(); return; }
+    window.speechSynthesis?.cancel();
+  } catch { /* nothing to stop */ }
+}
+
 /** Says it once; any speaking already going on is cut short. Fails quietly where there's no voice. */
 export async function speak(text: string) {
   if (!text.trim()) return;

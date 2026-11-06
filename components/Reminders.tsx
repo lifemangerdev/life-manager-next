@@ -8,7 +8,7 @@ import { NavCtx } from './pages/home';
 import { activeSched, habArchived, occursOn } from './pages/planner';
 import { ALARM_SOUND_NAMES, C, rowScope } from '@/lib/config';
 import { stopTimer } from './pages/timer';
-import { speak, spokenFor } from '@/lib/speak';
+import { speak, spokenFor, stopSpeaking } from '@/lib/speak';
 
 const LEAD = 2; // minutes before the start time, unless Settings › Reminders says otherwise
 const FIRED_KEY = 'lifemgr-reminded';
@@ -222,8 +222,6 @@ export function Reminders() {
         } catch {}
       });
       setPops((cur) => [...cur, ...fresh]);
-      // 🗣️ read out too, once, a moment after the alarm starts (Settings › Reminders can turn it off)
-      if (profRef.current.remSpeak !== 'off') setTimeout(() => speak(fresh.map((p) => spokenFor(p, lead, fmtTime)).join(' ')), 1200);
     };
     check();
     const i = setInterval(check, 15000);
@@ -232,6 +230,15 @@ export function Reminders() {
 
   // the alarm sounds while any reminder is open, until its pop-up is clicked
   const ringing = pops.length > 0, timeUp = pops.some((p) => p.up);
+  // 🗣️ and is read out, again and again like the sound, until they're all dismissed (Settings › Reminders can turn it off)
+  const said = pops.map((p) => spokenFor(p, lead, fmtTime)).join(' ');
+  const speaking = ringing && prof.remSpeak !== 'off';
+  useEffect(() => {
+    if (!speaking) return;
+    const first = setTimeout(() => speak(said), 1200);
+    const again = setInterval(() => speak(said), 9000);
+    return () => { clearTimeout(first); clearInterval(again); stopSpeaking(); };
+  }, [speaking, said]);
   useEffect(() => {
     if (!ringing) return;
     startRing(ringSound(pops, prof), prof.alarmVol ?? 100);
