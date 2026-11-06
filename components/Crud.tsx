@@ -2,6 +2,7 @@
 import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
 import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
+import { blocksOf, boldParts, isFormatted, nextMarker, toggleList } from '@/lib/richtext';
 import { colourCss } from '@/lib/colours';
 import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocache';
 import { useScope } from '@/lib/scope';
@@ -1058,23 +1059,74 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
 }
 
 /** Notes: grows as you type; Enter saves the form like any other box, Shift + Enter starts a new line. */
+/** A notes / description box: grows as you type; • List, 1. List and **bold** from the little toolbar (or typed); in a list, Enter starts the next item. */
 function NotesInput({ name, def, ph }: { name: string; def: string; ph?: string }) {
+  const box = useRef<HTMLTextAreaElement>(null);
   const grow = (el: HTMLTextAreaElement) => { el.style.height = 'auto'; el.style.height = el.scrollHeight + 2 + 'px'; };
+  // changes made here go through the box's own value, as typing would, so the form sees them
+  const put = (text: string, a: number, b: number) => {
+    const el = box.current;
+    if (!el) return;
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(el, text);
+    el.dispatchEvent(new Event('input', { bubbles: true }));
+    el.focus(); el.setSelectionRange(a, b); grow(el);
+  };
+  const list = (kind: 'ul' | 'ol') => { const el = box.current; if (!el) return; const r = toggleList(el.value, el.selectionStart, el.selectionEnd, kind); put(r.text, r.start, r.end); };
+  const bold = () => {
+    const el = box.current;
+    if (!el) return;
+    const { value: v, selectionStart: a, selectionEnd: b } = el;
+    const sel = v.slice(a, b) || 'bold text';
+    put(v.slice(0, a) + `**${sel}**` + v.slice(b), a + 2, a + 2 + sel.length);
+  };
   return (
-    <textarea
-      name={name}
-      defaultValue={def}
-      placeholder={ph || 'Shift + Enter for a new line'}
-      rows={1}
-      className="notes-in"
-      ref={(el) => { if (el) grow(el); }}
-      onInput={(e) => grow(e.currentTarget)}
-      onKeyDown={(e) => {
-        if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
-        e.preventDefault();
-        e.currentTarget.form?.requestSubmit();
-      }}
-    />
+    <span className="notes-wrap">
+      <span className="notes-tools" role="toolbar" aria-label={`Format ${name}`}>
+        <button type="button" title="Bullet list" onMouseDown={(e) => e.preventDefault()} onClick={() => list('ul')}>• List</button>
+        <button type="button" title="Numbered list" onMouseDown={(e) => e.preventDefault()} onClick={() => list('ol')}>1. List</button>
+        <button type="button" title="Bold (wraps the selected text in **)" onMouseDown={(e) => e.preventDefault()} onClick={bold}><b>B</b></button>
+      </span>
+      <textarea
+        ref={(el) => { (box as any).current = el; if (el) grow(el); }}
+        name={name}
+        defaultValue={def}
+        placeholder={ph || 'Shift + Enter for a new line · “- ” for a bullet, “1. ” for a numbered list'}
+        rows={1}
+        className="notes-in"
+        onInput={(e) => grow(e.currentTarget)}
+        onKeyDown={(e) => {
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
+          const el = e.currentTarget, v = el.value, at = el.selectionStart;
+          const lineStart = v.lastIndexOf('\n', at - 1) + 1, line = v.slice(lineStart, at);
+          const marker = nextMarker(line);
+          // in a list: Enter starts the next item, and Enter on an empty item ends the list
+          if (marker && !e.shiftKey) {
+            e.preventDefault();
+            if (!line.replace(/^\s*([-•*]|\d+[.)])\s*/, '').trim()) { put(v.slice(0, lineStart) + v.slice(at), lineStart, lineStart); return; }
+            put(v.slice(0, at) + '\n' + marker + v.slice(el.selectionEnd), at + 1 + marker.length, at + 1 + marker.length);
+            return;
+          }
+          if (e.shiftKey) return;
+          e.preventDefault();
+          el.form?.requestSubmit();
+        }}
+      />
+    </span>
+  );
+}
+
+/** Notes shown with their lists and bold (see lib/richtext); plain text as it is. */
+export function RichText({ text, className, style }: { text: any; className?: string; style?: React.CSSProperties }) {
+  const t = String(text ?? '');
+  if (!isFormatted(t)) return <span className={className} style={{ whiteSpace: 'pre-line', ...style }}><LinkText text={t} /></span>;
+  const inline = (s: string) => boldParts(s).map(([x, b], i) => (b ? <b key={i}><LinkText text={x} /></b> : <LinkText key={i} text={x} />));
+  return (
+    <span className={'rich' + (className ? ' ' + className : '')} style={style}>
+      {blocksOf(t).map((b, i) => (b.t === 'p'
+        ? (b.text.trim() ? <span key={i} className="rich-p">{inline(b.text)}</span> : null)
+        : b.t === 'ul' ? <ul key={i}>{b.items.map((x, j) => <li key={j}>{inline(x)}</li>)}</ul>
+        : <ol key={i} start={b.start}>{b.items.map((x, j) => <li key={j}>{inline(x)}</li>)}</ol>))}
+    </span>
   );
 }
 
@@ -1624,7 +1676,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   }
   if (f.maps && v) return <span>{v} <a href={gmapsLink(String(v))} target="_blank" rel="noopener noreferrer" title="Open in Google Maps" style={{ whiteSpace: 'nowrap' }}>🗺️ Map</a></span>;
   if (f.link && v) return <LinkOut url={f.link.tpl.replace('{v}', encodeURIComponent(v))}>@{v}</LinkOut>;
-  if (f.para && v) return <span style={{ whiteSpace: 'pre-line' }}><LinkText text={v} /></span>;
+  if ((f.para || f.n === 'notes') && v) return <RichText text={v} />;
   if (f.t === 'tags') return <>{[].concat(v || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}</>;
   if (f.t === 'chips' && f.logoFrom) {
     // each name with its logo (e.g. a budget's merchants from Vendors), when there is one
@@ -2394,7 +2446,7 @@ export function Crud({
         {extrasAfter(undefined).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
       </dl>
       {c.f.some((f) => f.mini) ? <div className="minis">{c.f.filter((f) => f.mini).map((f) => <Cell key={f.n} f={f} r={r} onSet={(v) => flip(r, f, v)} />)}</div> : null}
-      {r.notes ? <p style={{ margin: 0, fontSize: 13, whiteSpace: 'pre-line' }}><LinkText text={r.notes} /></p> : null}
+      {r.notes ? <p style={{ margin: 0, fontSize: 13 }}><RichText text={r.notes} /></p> : null}
     </>
     );
   };
@@ -2716,7 +2768,7 @@ export function Crud({
                     .map((f) => (
                       <span key={f.n} className={'line-m' + (f.para ? ' line-para' : '')} title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></>}</span>
                     ))}</>}
-                  {r.notes ? <span className="line-n" style={{ whiteSpace: 'pre-line' }}><LinkText text={r.notes} /></span> : null}
+                  {r.notes ? <RichText className="line-n" text={r.notes} /> : null}
                   <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} />
                 </div>
                 <span className="ract">

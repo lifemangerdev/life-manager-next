@@ -20,7 +20,7 @@ import { SalesForecast } from '../SalesForecast';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { sizeText, cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, FullView, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
-import { LinkText, AttImg, Swatch, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
+import { LinkText, AttImg, RichText, Swatch, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 import { budPrice } from '@/lib/budprice';
@@ -1438,7 +1438,7 @@ export function Budget() {
             {[].concat(b.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}
           </div>
         ) : null}
-        {b.notes ? <p className="bc-notes">{b.notes}</p> : null}
+        {b.notes ? <p className="bc-notes"><RichText text={b.notes} /></p> : null}
         <div className="bc-foot">
           <YNToggle tick on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
         </div>
