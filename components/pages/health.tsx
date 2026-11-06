@@ -496,11 +496,28 @@ function PickExercise({ day, mus }: { day: string; mus?: string }) {
  * The week as you'd write it down: each day with its muscle targets (set right here), and under each target the
  * exercises for it; ＋ adds one for that day and muscle.
  */
+/** Today's choice of plan: '' (everything), 'Equipment' (the gym) or 'Bodyweight' — kept for today only. */
+const WP_VIA = 'wpVia';
+const todayVia = (S: any) => (S[WP_VIA]?.date === today() ? String(S[WP_VIA].via || '') : '');
+/** ☀️ Which version of today's workout: all of it, the gym one, or the bodyweight one (e.g. when the gym isn't available). */
+function PlanVia() {
+  const { S, setKey } = useStore();
+  const v = todayVia(S);
+  const opt = (val: string, label: string) => <button type="button" className={v === val ? 'on' : ''} aria-pressed={v === val} onClick={() => setKey(WP_VIA, { date: today(), via: val })}>{label}</button>;
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap', margin: '0 0 10px' }}>
+      <span className="mu">Today I’m following:</span>
+      <div className="vtog" role="group" aria-label="Which workout today">{opt('', '🗂️ All')}{opt('Equipment', '🏋️ Gym (equipment)')}{opt('Bodyweight', '🤸 Bodyweight')}</div>
+    </div>
+  );
+}
+
 /** `only`: just that day (☀️ Today), with the every-day warm-up and cool-down — to follow, so it has no ＋ Add exercise. */
-function WeekPlan({ onAdd, onEdit, onDelete, only }: { onAdd: (day: string, mus: string) => void; onEdit: (r: any) => void; onDelete: (r: any) => void; only?: string }) {
+function WeekPlan({ onAdd, onEdit, onDelete, only, via }: { onAdd: (day: string, mus: string) => void; onEdit: (r: any) => void; onDelete: (r: any) => void; only?: string; via?: string }) {
   const { S, list, setKey, patch, del, add } = useStore();
   const nav = useContext(NavCtx);
-  const rows = list('wp');
+  // ☀️ Today can follow the gym (equipment) or the bodyweight version of the day; exercises with no Via are in both
+  const rows = list('wp').filter((r: any) => !via || !r.via || r.via === via || r.etype === 'Yoga' || r.etype === 'Other');
   const td = todayName();
   const saved = S[WP_DAYS] || {};
   // a day's targets: the ones set for it, else the muscles its exercises name (plans made before targets were per day)
@@ -717,7 +734,8 @@ export function Workout() {
             <Stat l={`Today (${td})`} v={plan.length ? plan.map((r: any) => r.ex).join(', ') : 'Rest day'} s={(Array.isArray(S[WP_DAYS]?.[td]) ? S[WP_DAYS][td] : [...new Set(plan.map((r: any) => r.mus).filter(Boolean))]).join(' + ') || undefined} />
             <Stat l="Planned this week" v={`${all.length} exercise${all.length === 1 ? '' : 's'}`} s={`over ${days} day${days === 1 ? '' : 's'}`} />
           </Stats> : null}
-          {ptab === 'today' || ptab === 'week' ? <WeekPlan key={ptab} only={ptab === 'today' ? td : undefined} onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} /> : null}
+          {ptab === 'today' ? <PlanVia /> : null}
+          {ptab === 'today' || ptab === 'week' ? <WeekPlan key={ptab} only={ptab === 'today' ? td : undefined} via={ptab === 'today' ? todayVia(S) : undefined} onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} /> : null}
           {/* the same exercises as the week, as a list to manage; on the week tab it stays hidden, there for its pop-ups */}
           <div className={ptab !== 'manage' ? 'crud-popups-only' : undefined}>
           <Crud k="wp" empty="Build your weekly plan." editable photoInTitle confirmDelete="exercise" onChange={fillExercise} onAdded={toExercises} onEdited={(_, r) => toExercises(r)} controller={(api) => (planApi.current = api)} />
