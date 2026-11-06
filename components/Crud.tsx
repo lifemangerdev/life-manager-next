@@ -2771,7 +2771,7 @@ export function Crud({
                   ) : null}
                   {tblF.map((f, fi) => (
                     // the name column has room to wrap (and the sub-item arrow beside it); long text wraps; short values stay on one line
-                    <td key={f.n} className={fi === 0 ? 'tname' : f.para ? 'twrap tnotes tpara' : f.n === 'notes' ? 'twrap tnotes' : f.wide || f.t === 'tags' || f.t === 'chips' || f.t === 'multi' ? 'twrap' : undefined} style={fi === 0 && ind(r) ? { paddingLeft: 10 + ind(r) * 24 } : undefined}>
+                    <td key={f.n} className={fi === 0 ? 'tname' : f.para ? 'twrap tnotes tpara' : f.n === 'notes' ? 'twrap tnotes' : f.wide || f.t === 'tags' || f.t === 'chips' || f.t === 'multi' || f.t === 'links' ? 'twrap' : undefined} style={fi === 0 && ind(r) ? { paddingLeft: 10 + ind(r) * 24 } : undefined}>
                       <span className={fi === 0 ? 'tname-in' : undefined}>
                         {fi === 0 && ind(r) ? <span className="subarrow" aria-hidden="true">↳</span> : null}
                         {photoInTitle && f === titleF && photoF ? (
