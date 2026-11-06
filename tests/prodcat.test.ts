@@ -6,7 +6,7 @@ describe('🛍️ product categories', () => {
   it('are asked on budget items and expenses, right after the category', () => {
     for (const k of ['bud', 'exp']) {
       const f = C[k].f.find((x) => x.n === 'pcatg')!;
-      expect(f).toMatchObject({ l: 'Product category', t: 'combo', opt: true, filter: true });
+      expect(f).toMatchObject({ l: 'Product category', t: 'combo', opt: true, filter: true, create: 'product category' });
       expect(f.o).toEqual(PRODUCT_CATS);
     }
     const exp = C.exp.f.map((x) => x.n);
