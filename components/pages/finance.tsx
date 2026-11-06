@@ -24,6 +24,7 @@ import { LinkText, AttImg, RichText, Swatch, chipValues, copyAtt, Crud, Hint, li
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 import { budPrice } from '@/lib/budprice';
+import { fromBudget as fromBudgetPlace } from '@/lib/placeitems';
 
 /* ---------- Earning goal: a monthly target broken down per week, day and working hour (hours from the Ideal Schedule) ---------- */
 
@@ -1380,6 +1381,8 @@ export function Budget() {
     if (g) patch('bag', g.id, { ...same, edited: now });
     else add('bag', { id, btype: 'Storage box', ...same, bud: r.id, created: now });
   };
+  // 📍 a budget item's place and that place's What's here stay the same
+  const placeSync = (before: any, after: any) => fromBudgetPlace(before, after, list('plc')).forEach(([id, items]) => patch('plc', id, { items }));
   const bagGone = (r: any) => { const g = bagOf(r); if (g) patch('bag', g.id, { bud: '' }); };
   // a merchant's logo, from Vendors
   const venLogo = (m: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === String(m).trim().toLowerCase())?.logo;
@@ -1591,9 +1594,9 @@ export function Budget() {
         {archived ? null : <BulkBudget rows={rows} onDone={(pairs) => { pairs.forEach(([b, r]) => { bothTotal(r); syncStock(r); habSync(r); twinSync(b, r); }); clear(); }} />}
         </>
       )}
-      onAdded={(r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
-      onEdited={(b, r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
-      onDeleted={(r) => { habGoneFor(r); bagGone(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
+      onAdded={(r) => { placeSync(null, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
+      onEdited={(b, r) => { placeSync(b, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
+      onDeleted={(r) => { placeSync(r, null); habGoneFor(r); bagGone(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
       prepEdit={prepBud}
     />
     {archived || mode !== '' ? null : <ArchivedFold n={buds.filter((b: any) => b.arch && inBudTab(b, biz)).length} id="bud">{budList(mode, biz, true)}</ArchivedFold>}

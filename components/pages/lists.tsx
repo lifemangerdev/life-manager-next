@@ -20,6 +20,7 @@ import { Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
 import { inertBox } from '@/lib/links';
 import { cleanHtml, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
+import { fromPlace } from '@/lib/placeitems';
 
 type Extra = { l: string; ic?: string; cell: (row: any) => ReactNode };
 
@@ -1102,6 +1103,8 @@ export function Places() {
   const { list, patch } = useStore();
   // city / state / country (for the filters) are worked out from the location after saving
   const locate = async (r: any, before?: any) => {
+    // 📦 the budget items picked in What's here take this place (and ones taken out lose it)
+    fromPlace(before, r, list('bud')).forEach(([id, plc]) => patch('bud', id, { plc }));
     if (!r.loc || (before && before.loc === r.loc && r.city)) return;
     const g = await regionOfPlace(r.loc);
     if (g) patch('plc', r.id, g);
