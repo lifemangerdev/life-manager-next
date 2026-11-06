@@ -71,7 +71,8 @@ export function needsToday(list: List, today: string, keep: (k: string, r: any) 
   list('todo').forEach((t) => {
     if (t.status === 'Completed' || t.done || !t.due || t.due > today || !keep('todo', t)) return;
     const days = daysBetween(today, t.due);
-    out.push({ key: `todo-${t.id}`, kind: 'task', k: 'todo', id: t.id, ic: '✅', title: t.text || 'Task', detail: days < 0 ? `Overdue, due ${inDays(days)}` : t.dueT ? `Due today at ${t.dueT}` : 'Due today', date: t.due, days, go: ['todo', 'x'] });
+    // a task's icon isn't ✅: it isn't done yet
+    out.push({ key: `todo-${t.id}`, kind: 'task', k: 'todo', id: t.id, ic: days < 0 ? '⏰' : '📋', title: t.text || 'Task', detail: days < 0 ? `Overdue, due ${inDays(days)}` : t.dueT ? `Due today at ${t.dueT}` : 'Due today', date: t.due, days, go: ['todo', 'x'] });
   });
   list('bud').forEach((b) => {
     if (b.sw || b.arch || !keep('bud', b)) return;
