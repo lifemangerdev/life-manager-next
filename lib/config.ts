@@ -643,7 +643,9 @@ export const C: Record<string, Collection> = {
   // sets, reps and duration are separate boxes (they used to share one "Sets × reps / duration" text box, `det`)
   // the muscles you train: a name, a photo and notes (Physical › Muscles lists each one's exercises)
   // 🧰 how an exercise is done: with equipment or with your own bodyweight
-  exer: { f: [f('name', 'Exercise', '🏋️'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest' }), VIA_F, f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name' },
+  exer: { f: [f('name', 'Exercise', '🏋️'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest' }), VIA_F, f('notes', 'Notes', '🗒️'),
+    // worked out, not asked: whether it's in the workout plan (the green ✓), to filter by
+    f('inPlan', 'In your workout plan?', '📅', 'checkbox', { derive: (r, l) => !!l?.('wp').some((x: any) => String(x.ex ?? '').trim().toLowerCase() === String(r.name ?? '').trim().toLowerCase()), yn: ['✓ In your plan', 'Not in your plan'], noCol: true, noShow: true, filter: true })], sort: 'name', asc: true, unique: 'name' },
   muscle: { f: [f('name', 'Muscle', '💪'), f('parent', 'Part of', '↳', 'ref', { ref: 'muscle', rl: (r) => r.name, none: '— (a main muscle)', opt: true, noCol: true, noShow: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   // one exercise of the plan: its day, which of that day's muscle targets it works (the targets themselves are set per
   // day, in `wpDays`), then sets × reps, rest between sets and / or a duration

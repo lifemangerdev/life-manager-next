@@ -9,3 +9,14 @@ describe('an exercise asks how it is done', () => {
     expect(wp.indexOf('via')).toBe(wp.indexOf('ex') + 1);
   });
 });
+
+describe('the Exercises filter', () => {
+  it('tells exercises in the workout plan from the rest', async () => {
+    const { applyFilters } = await import('@/components/Crud');
+    const rows = [{ id: 1, name: 'Push-up' }, { id: 2, name: 'Plank' }];
+    const list = (k: string) => (k === 'wp' ? [{ ex: 'push-up ' }] : []);
+    const ids = (v: string) => applyFilters(C.exer.f, rows, { inPlan: v }, list, false).map((r: any) => r.id);
+    expect(ids('Yes')).toEqual([1]);
+    expect(ids('No')).toEqual([2]);
+  });
+});
