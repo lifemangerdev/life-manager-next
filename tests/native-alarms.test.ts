@@ -1,0 +1,23 @@
+import { describe, expect, it } from 'vitest';
+import { alarmId, upcomingAlarms } from '@/components/NativeAlarms';
+
+describe('phone reminders handed to Android', () => {
+  const now = new Date('2026-11-06T08:00:00');
+  const data: Record<string, any[]> = {
+    sch: [{ id: 1, title: 'Gym', from: '09:00', to: '10:00', rec: 'Daily' }, { id: 2, title: 'Early', from: '07:00', rec: 'Daily' }],
+    hab: [], todo: [{ id: 3, text: 'Call bank', due: '2026-11-06', dueT: '11:30', status: 'Open' }],
+  };
+  const list = (k: string) => data[k] || [];
+  it('lists what starts later, a few minutes early, nearest first', () => {
+    const a = upcomingAlarms(list, { prof: { remLead: 5 } }, now);
+    expect(a[0]).toMatchObject({ title: '⏰ Gym', at: new Date('2026-11-06T08:55:00').getTime() });
+    expect(a.some((x) => x.title === '⏰ Call bank')).toBe(true);
+    // what already started today is left out, tomorrow's is in
+    expect(a.filter((x) => x.title === '⏰ Early').map((x) => new Date(x.at).getDate())).toEqual([7, 8]);
+  });
+  it('none when reminders are off, but the timer still rings', () => {
+    const a = upcomingAlarms(list, { prof: { reminders: 'off' }, ttRun: { start: '2026-11-06T07:50:00', plan: 30, task: 'Read' } }, now);
+    expect(a.map((x) => x.title)).toEqual(["⏱️ Time's up: Read"]);
+  });
+  it('gives each reminder a stable id', () => { expect(alarmId('x')).toBe(alarmId('x')); expect(alarmId('x')).not.toBe(alarmId('y')); });
+});

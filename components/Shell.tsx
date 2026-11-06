@@ -13,6 +13,7 @@ import { t } from '@/lib/i18n';
 import { Preloader } from './Preloader';
 import { Crud, findInList, PasswordInput } from './Crud';
 import { usePastePhotos } from './ui';
+import { NativeAlarms } from './NativeAlarms';
 import { Reminders } from './Reminders';
 import { WorkShareSync } from './WorkShare';
 import { VendorSidesSync } from './VendorSidesSync';
@@ -435,6 +436,7 @@ function AppShell() {
         <ProductivityAlbumBackfill />
         <AutoBackup />
         <Reminders />
+        <NativeAlarms />
         <AskClaude />
         <QuickCapture go={go} />
         <WorkShareSync />
