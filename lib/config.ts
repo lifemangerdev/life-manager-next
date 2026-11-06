@@ -101,7 +101,7 @@ export type Field = {
   inline?: boolean; // 'select' that can be changed straight from the list, without opening the form
 };
 
-export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string; noScope?: boolean }; // noScope: the Life / Work switch leaves this list alone // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
+export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string; noScope?: boolean; sections?: [string, string[]][] }; // sections: the form in titled boxes, each [title, field names] ('§ …' a sub-heading, '__pics' the More photos box); fields left out go at the end of the last box // noScope: the Life / Work switch leaves this list alone // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
 
 const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<Field> = {}): Field => ({ n, l, ic, t, ...x });
 
@@ -630,6 +630,15 @@ export const C: Record<string, Collection> = {
       f('bagKept', 'Storage kept at', '📍', 'combo', { opt: true, noCol: true, noShow: true, from: [['bag', 'kept']], ph: 'e.g. Bedroom cupboard', showWhen: ['isBag', ['on']] }),
       f('inside', "What's inside", '📦', 'links', { opt: true, noCol: true, ph: 'Search your budget items', links: [['bud', 'name', '🎯 Budget item', 'photo']], showWhen: ['isBag', ['on']] }),
       f('notes', 'Description', '🗒️'),
+    ],
+    // the form in three boxes: what it is, what it costs, and the rest
+    sections: [
+      ['📝 Main', ['share', 'biz', 'photo', 'name', 'important', 'urgent',
+        '§ 📦 Product info', 'kind', 'material', 'color', 'brands', 'direct', 'merch',
+        '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'wt', 'wtU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork',
+        '§ 🏷️ Categories', 'cat', 'catWork', 'pcatg', 'area', 'work', 'nw', 'season', 'gender']],
+      ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork', 'minName', 'min', 'curName', 'cur', 'idealName', 'ideal', 'lim']],
+      ['🗂️ Others', ['__pics', 'notes', 'isHab', 'twin', 'plc', 'sw', 'stock', 'tags', 'docs', 'isBag', 'bagKept', 'inside', 'arch']],
     ],
   },
   debt: {

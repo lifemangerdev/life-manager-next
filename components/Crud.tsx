@@ -2683,7 +2683,8 @@ export function Crud({
     const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2 } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
     return (
       <form key={ed ? 'edit' + ed.id : 'new' + formN} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => { const n = (e as CustomEvent<string>).detail; autoCalc(el, n); applyHideWhen(el); applyPull(el, n); changeRef.current?.(el, n); }); autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
-        {[...c.f.filter((f) => f.askFirst), ...c.f.filter((f) => !f.askFirst)].map((f) => withSec(f, (() => {
+        {(() => {
+          const one = (f: Field) => (() => {
           // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange
           // worked out from other fields, never typed in
           if (f.derive) return null;
@@ -2708,9 +2709,28 @@ export function Crud({
             f.t === 'checklist' ? <div key={f.n} data-f={f.n} className="mf fchk">{body}</div>
             : <label key={f.n} data-f={f.n} className={f.t === 'phone' ? 'fphone' : f.wide || f.para ? 'fnotes fwide' : f.n === 'notes' || f.maps ? 'fnotes' : f.t === 'file' ? 'ffile' : f.full ? 'ffull' : undefined}>{body}</label>
           );
-        })()))}
-        {hasPics ? (ed ? <MorePics current={ed.pics} /> : <div className="fm"><MorePics /></div>) : null}
-        {moreCount >= 3 && !ed ? <button type="button" className="fclear fm-tog" onClick={(e) => e.currentTarget.form?.classList.toggle('fm-open')}><span className="fm-a">＋ More details ({moreCount})</span><span className="fm-b">− Fewer details</span></button> : null}
+        })();
+          const pics = hasPics ? (ed ? <MorePics key="__pics" current={ed.pics} /> : <MorePics key="__pics" />) : null;
+          // 🗂️ in titled boxes (the list's `sections`), every field in place; fields not listed join the last box
+          if (c.sections) {
+            const byName = new Map(c.f.map((f) => [f.n, f]));
+            const listed = new Set(c.sections.flatMap(([, ns]) => ns));
+            const rest = c.f.filter((f) => !listed.has(f.n)).map((f) => f.n);
+            return c.sections.map(([title, ns], si) => (
+              <fieldset key={title} className="fsect">
+                <legend>{title}</legend>
+                {[...ns, ...(si === c.sections!.length - 1 ? rest : [])].map((n) => n === '__pics' ? pics
+                  : n.startsWith('§ ') ? <div key={n} className="fsect-sub">{n.slice(2)}</div>
+                  : byName.has(n) ? <Fragment key={n}>{one(byName.get(n)!)}</Fragment> : null)}
+              </fieldset>
+            ));
+          }
+          return <>
+            {[...c.f.filter((f) => f.askFirst), ...c.f.filter((f) => !f.askFirst)].map((f) => withSec(f, one(f)))}
+            {hasPics ? (ed ? pics : <div className="fm">{pics}</div>) : null}
+          </>;
+        })()}
+        {moreCount >= 3 && !ed && !c.sections ? <button type="button" className="fclear fm-tog" onClick={(e) => e.currentTarget.form?.classList.toggle('fm-open')}><span className="fm-a">＋ More details ({moreCount})</span><span className="fm-b">− Fewer details</span></button> : null}
         <div className="modal-act" style={{ flexBasis: '100%' }}>
           {ed ? <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff', marginRight: 'auto' }} onClick={() => setPendingDel(ed)}>Delete</button> : null}
           <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={requestClose}>{t('Cancel')}</button>
