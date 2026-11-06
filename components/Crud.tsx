@@ -1355,6 +1355,9 @@ function DelegPick({ v, label, onSet }: { v?: string; label: string; onSet: (g: 
   const opts: PickOpt[] = [
     ...list('con').map((c: any) => ({ v: String(c.id), l: c.name, img: c.photo, hint: '👤 Contact' })),
     ...list('ven').map((x: any) => ({ v: `ven:${x.id}`, l: `🏪 ${x.name}`, img: x.logo, hint: 'Vendor' })),
+    // 🤖 in the age of AI: an app or AI tool, or a device (phone, smart speaker, robot vacuum…) can do it
+    ...list('sw').filter((x: any) => x.name).map((x: any) => ({ v: `sw:${x.id}`, l: `💻 ${x.name}`, img: x.photo, hint: 'Software / app' })),
+    ...list('bud').filter((x: any) => x.name && !x.arch && x.kind !== 'Service').map((x: any) => ({ v: `bud:${x.id}`, l: `📦 ${x.name}`, img: x.photo, hint: 'Device / item' })),
   ];
   return <SearchPick className={'chk-deleg' + (v ? ' set' : '')} opts={opts} value={v || ''} onPick={(g) => onSet(g || undefined)} none="🤝 Me" label={`Delegate ${label || 'item'}`} />;
 }

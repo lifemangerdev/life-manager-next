@@ -40,7 +40,7 @@ export function BulkTodo({ rows, onDone }: { rows: any[]; onDone: (after: any[])
     </label>
   );
   const yesNo: [string, string][] = [['Yes', 'Yes'], ['No', 'No']];
-  const people: [string, string][] = [...list('con').map((c: any) => String(c.id)), ...list('ven').map((x: any) => `ven:${x.id}`)].map((id) => [id, delegName(list, id)] as [string, string]).filter(([, t]) => t).sort((a, b) => a[1].localeCompare(b[1]));
+  const people: [string, string][] = [...list('con').map((c: any) => String(c.id)), ...list('ven').map((x: any) => `ven:${x.id}`), ...list('sw').map((x: any) => `sw:${x.id}`), ...list('bud').filter((x: any) => !x.arch && x.kind !== 'Service').map((x: any) => `bud:${x.id}`)].map((id) => [id, delegName(list, id)] as [string, string]).filter(([, t]) => t).sort((a, b) => a[1].localeCompare(b[1]));
   return (
     <>
       <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setOpen(true)}>✏️ Edit {rows.length}</button>

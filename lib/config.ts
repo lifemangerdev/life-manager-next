@@ -422,12 +422,21 @@ const RELATED_F = f('rel', 'Related to', '🔗', 'chips', {
 // a task or habit handed to someone in Contacts (their contact pop-up lists it)
 // a contact (Relationships) by id, or a vendor as "ven:<id>"
 const DELEG_F = f('deleg', 'Delegated to', '🤝', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '— (me)', opt: true, search: true,
-  refExtra: (l) => l('ven').map((v: any) => [`ven:${v.id}`, `🏪 ${v.name}`] as [string, string]) });
-/** Who a task / habit is delegated to: a contact's name, or 🏪 a vendor's ('' when nobody). */
+  refExtra: (l) => delegExtras(l) });
+/** Besides contacts, a task can go to 🏪 a vendor, 💻 an app or AI tool (Software), or 📦 a device you own (a budget item that's goods). */
+export const delegExtras = (l: (k: string) => any[]): [string, string][] => [
+  ...l('ven').map((v: any) => [`ven:${v.id}`, `🏪 ${v.name}`] as [string, string]),
+  ...l('sw').filter((x: any) => x.name).map((x: any) => [`sw:${x.id}`, `💻 ${x.name}`] as [string, string]),
+  ...l('bud').filter((x: any) => x.name && !x.arch && x.kind !== 'Service').map((x: any) => [`bud:${x.id}`, `📦 ${x.name}`] as [string, string]),
+];
+/** Who a task / habit / sub-activity is delegated to: a contact's name, or 🏪 a vendor's, 💻 an app's or 📦 a device's ('' when nobody). */
 export function delegName(list: (k: string) => any[], v: any) {
   if (!v) return '';
   const s = String(v);
   if (s.startsWith('ven:')) { const x = list('ven').find((y: any) => `ven:${y.id}` === s); return x ? `🏪 ${x.name}` : ''; }
+  // 🤖 an app or AI tool (Software), or a device you own (a budget item, e.g. a robot vacuum or a smart speaker)
+  if (s.startsWith('sw:')) { const x = list('sw').find((y: any) => `sw:${y.id}` === s); return x ? `💻 ${x.name}` : ''; }
+  if (s.startsWith('bud:')) { const x = list('bud').find((y: any) => `bud:${y.id}` === s); return x ? `📦 ${x.name}` : ''; }
   return list('con').find((c: any) => String(c.id) === s)?.name || '';
 }
 // link a current-schedule activity or habit to an ideal-schedule activity: times are copied in, category and photo follow it
