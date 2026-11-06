@@ -503,6 +503,8 @@ export function Workout() {
   const plan = list('wp').filter((r: any) => onDay(r, td));
   const planApi = useRef<{ add: (defaults?: Record<string, string>) => void; edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const all = list('wp'), days = new Set(all.map((r: any) => r.day)).size;
+  // like Habits: 📅 the week to follow, and 🛠️ the list to manage (the week's ＋ / ✏️ / ✕ open the list's pop-ups either way)
+  const [ptab, setPtab] = useState<'week' | 'manage'>('week');
   useExercisesFromPlan();
   const { add } = useStore();
   // picking an exercise fills in its muscle; a new one joins Exercises
@@ -524,10 +526,15 @@ export function Workout() {
       }
       main={
         <>
-          <WeekPlan onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} />
-          <h3 className="mu">Weekly plan</h3>
-          {/* the same exercises as the week card above, as a table; the card's ＋ / ✏️ / ✕ open this list's pop-ups */}
+          <div className="sub" role="tablist" aria-label="Workout plan">
+            <button role="tab" aria-selected={ptab === 'week'} className={ptab === 'week' ? 'on' : ''} onClick={() => setPtab('week')}>📅 Workout plan</button>
+            <button role="tab" aria-selected={ptab === 'manage'} className={ptab === 'manage' ? 'on' : ''} onClick={() => setPtab('manage')}>🛠️ Manage plan ({all.length})</button>
+          </div>
+          {ptab === 'week' ? <WeekPlan onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} /> : null}
+          {/* the same exercises as the week, as a list to manage; on the week tab it stays hidden, there for its pop-ups */}
+          <div className={ptab === 'week' ? 'crud-popups-only' : undefined}>
           <Crud k="wp" empty="Build your weekly plan." editable photoInTitle confirmDelete="exercise" onChange={fillExercise} onAdded={toExercises} onEdited={(_, r) => toExercises(r)} controller={(api) => (planApi.current = api)} />
+          </div>
         </>
       }
     />
