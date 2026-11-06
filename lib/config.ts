@@ -396,6 +396,7 @@ const REPEAT_F: Field[] = [
 ];
 // what a workout day / exercise works on (pick one, or type your own)
 export const VIA = ['Equipment', 'Bodyweight'];
+export const YOGA_TYPES = ['Standing', 'Seated', 'Balancing', 'Forward bend', 'Backbend', 'Twist', 'Inversion', 'Lying down', 'Restorative', 'Breathing (pranayama)', 'Meditation', 'Flow (e.g. Sun salutation)'];
 const VIA_F = f('via', 'Via', '🧰', 'select', { o: VIA, none: '—', opt: true, filter: true, inline: true });
 export const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Legs', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core / Abs', 'Full body', 'Upper body', 'Lower body', 'Push', 'Pull', 'Cardio', 'Mobility / Stretching', 'Rest'];
 // a workout exercise's sets and reps per set
@@ -642,6 +643,21 @@ export const C: Record<string, Collection> = {
   meal: { f: [f('date', 'Date', '📅', 'date', { yesterday: true }), f('meal', 'Meal time type', '🍽️', 'select', { o: MEAL_TYPES }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure' }), f('food', 'Meal', '🥗', 'chips', { opt: true, from: [['dish', 'name', '🍲 Dish'], ['meal', 'food']], logoFrom: ['dish', 'name', 'photo'], ph: 'Search your dishes, or type a new one' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true })], sort: 'date', name: 'food' },
   // sets, reps and duration are separate boxes (they used to share one "Sets × reps / duration" text box, `det`)
   // the muscles you train: a name, a photo and notes (Physical › Muscles lists each one's exercises)
+  // 🧘 Physical › Yoga: your poses (asanas) and breathing practices, each with how it's done and what it's for
+  yoga: { f: [
+    f('name', 'Pose', '🧘', 'text', { ph: 'e.g. Downward dog' }), f('sa', 'Sanskrit name', '🕉️', 'text', { opt: true, ph: 'e.g. Adho Mukha Svanasana' }),
+    f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+    f('ptype', 'Type', '🧩', 'select', { o: YOGA_TYPES, none: '—', opt: true, filter: true }),
+    f('level', 'Level', '📶', 'select', { o: ['Beginner', 'Intermediate', 'Advanced'], none: '—', opt: true, filter: true, inline: true }),
+    f('hold', 'Hold for', '⏱️', 'number', { opt: true, ph: 'Seconds, e.g. 30', fmt: (v) => (+v ? (+v >= 60 ? `${Math.floor(+v / 60)} min${+v % 60 ? ` ${+v % 60} s` : ''}` : `${+v} s`) : '—') }),
+    f('breaths', 'Or breaths', '🌬️', 'number', { opt: true, ph: 'e.g. 5' }),
+    f('sides', 'Each side?', '↔️', 'checkbox', { yn: ['Each side', 'Once'] }),
+    f('focus', 'Works / stretches', '💪', 'chips', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['yoga', 'focus']], filter: true, ph: 'e.g. Hamstrings, Back' }),
+    f('benefits', 'Benefits', '✨', 'text', { para: true, opt: true, ph: 'e.g. Calms the mind, stretches the spine' }),
+    f('steps', 'How to do it', '🪜', 'text', { para: true, opt: true, ph: 'One step per line' }),
+    f('caution', 'Avoid if', '⚠️', 'text', { opt: true, ph: 'e.g. Wrist injury, high blood pressure' }),
+    f('notes', 'Notes', '🗒️'),
+  ], sort: 'name', asc: true, unique: 'name' },
   // 🧰 how an exercise is done: with equipment or with your own bodyweight
   exer: { f: [f('name', 'Exercise', '🏋️'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest' }), VIA_F, f('notes', 'Notes', '🗒️'),
     // worked out, not asked: whether it's in the workout plan (the green ✓), to filter by

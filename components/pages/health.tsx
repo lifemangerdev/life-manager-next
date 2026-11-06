@@ -330,6 +330,11 @@ function Exercises() {
   );
 }
 
+/** Physical › 🧘 Yoga: your poses and breathing practices — Sanskrit name, type, level, how long you hold it, what it works, benefits and when to avoid it. */
+function Yoga() {
+  return <Crud k="yoga" empty="No yoga poses yet. Add the ones you practise, e.g. Downward dog, Tree pose, Anulom Vilom." editable photoInTitle duplicable confirmDelete="pose" titleSuffix={(r) => (r.sa ? <span className="mu" style={{ fontWeight: 400 }}> ({r.sa})</span> : null)} />;
+}
+
 /** Puts an exercise you've already got on a day, in one pick: for a muscle, its own and those of the muscles under it. */
 function PickExercise({ day, mus }: { day: string; mus?: string }) {
   const { list, add } = useStore();
@@ -516,7 +521,7 @@ function MuscleHeatmap() {
 
 /** 🏃 Physical: the workout plan and the body log, a tab each. */
 export function Physical() {
-  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />], ['💪 Muscles', <Muscles key="muscles" />], ['🔥 Muscle balance', <MuscleHeatmap key="heat" />], ['🏋️ Exercises', <Exercises key="exer" />]]} />;
+  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />], ['💪 Muscles', <Muscles key="muscles" />], ['🔥 Muscle balance', <MuscleHeatmap key="heat" />], ['🏋️ Exercises', <Exercises key="exer" />], ['🧘 Yoga', <Yoga key="yoga" />]]} />;
 }
 
 export function Workout() {
