@@ -42,7 +42,8 @@ export function useNotMet() {
   };
 }
 
-function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore }: { bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
+const FLAG = '__flag';
+function StatusList({ k, label, statuses, empty, tabs, flagTab, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore }: { flagTab?: [string, string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -70,17 +71,19 @@ function StatusList({ k, label, statuses, empty, tabs, allFirst, onChange, extra
         {tabs.map(([s, l]) => (
           <button key={s} className={tab === s ? 'on' : ''} onClick={() => setTab(s)}>{l} ({count(s)})</button>
         ))}
+        {/* `flagTab` [field, label]: a tab of the rows with that box ticked, whatever their status (e.g. ⭐ Frequently visited) */}
+        {flagTab ? <button className={tab === FLAG ? 'on' : ''} onClick={() => setTab(FLAG)}>{flagTab[1]} ({rows.filter((r: any) => !!r[flagTab[0]]).length})</button> : null}
         {allFirst ? null : all}
       </div>
       {/* keyed by tab so the add form starts on that tab's status */}
       <Crud
         key={tab}
         k={k}
-        empty={tab ? `Nothing in “${tabs.find((t) => t[0] === tab)![1]}” yet.` : empty}
-        filter={archivable ? (r) => !r.arch && (!tab || r.status === tab) : tab ? (r) => r.status === tab : undefined}
+        empty={tab ? `Nothing in “${tab === FLAG ? flagTab![1] : tabs.find((t) => t[0] === tab)![1]}” yet.` : empty}
+        filter={(r) => (!archivable || !r.arch) && (!tab || (tab === FLAG ? !!r[flagTab![0]] : r.status === tab))}
         bulk={archivable ? archBulk(false) : undefined}
         rowAct={archivable ? archOne(false) : undefined}
-        defaults={tab ? { status: tab } : undefined}
+        defaults={tab === FLAG ? { [flagTab![0]]: 'on' } : tab ? { status: tab } : undefined}
         editable
         confirmDelete={label.toLowerCase().replace(/s$/, '')}
         onChange={onChange}
@@ -1114,7 +1117,7 @@ export function Places() {
   }];
   return (
     <>
-      <StatusList k="plc" label="Places" statuses={['Want to visit', 'Visited']} empty="No places yet." tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} allFirst extra={extra} afterSave={locate} onOpen={setOpen} />
+      <StatusList k="plc" label="Places" statuses={['Want to visit', 'Visited']} empty="No places yet." tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} flagTab={['freq', '⭐ Frequently visited']} allFirst extra={extra} afterSave={locate} onOpen={setOpen} />
       {open ? (
         <Popup title={<>📍 {open.title} · Time spent here</>} onClose={() => setOpen(null)}>
           <TimeSpent rows={timeAtPlace(list, open.id)} empty={`No time logged at ${open.title} yet. In the Time Tracker, pick it as the Place on an entry.`} />
