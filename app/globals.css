@@ -650,3 +650,4 @@ fieldset.fsect>legend{font-weight:700;font-size:14px;padding:0 6px;color:var(--t
 .catpage-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}.catpage-h h2{margin:0;font-size:22px}
 .catpage-sec{margin:18px 0 0}.catpage-sec>h3{margin:0 0 8px;font-size:16px}
 .imp-box{margin-top:12px;padding:12px 14px;border:1px solid var(--bd);border-radius:12px;background:var(--acs)}
+.cast-ways{margin:0;padding-left:20px;display:grid;gap:8px}

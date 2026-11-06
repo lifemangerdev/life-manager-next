@@ -14,6 +14,7 @@ import { Preloader } from './Preloader';
 import { Crud, findInList, PasswordInput } from './Crud';
 import { usePastePhotos } from './ui';
 import { NativeAlarms } from './NativeAlarms';
+import { CastButton } from './CastButton';
 import { MuscleWords } from './MuscleWords';
 import { ProdCatSync } from './ProdCatSync';
 import { Reminders } from './Reminders';
@@ -524,6 +525,7 @@ function AppShell() {
           <h2>{item.i} {t(item.t)}{item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}</h2>
           <button type="button" className="fclear" title="Print this page as it's set up now: its tab, view, filters and sort" onClick={() => { if (pageBody.current) printView(pageBody.current, `${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`); }}>🖨️ Print</button>
           {readOnly ? null : <ShareView root={pageBody} page={pageKey} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />}
+          <CastButton />
           <ExportMenu root={pageBody} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />
           {/* the sidebar's search, one tap away on a phone too */}
           <button type="button" className="fclear hd-search" title="Search everything (Ctrl/⌘ K)" onClick={() => { setDrawer(true); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })), 0); }}>🔎 Search</button>
