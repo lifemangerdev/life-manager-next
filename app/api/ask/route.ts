@@ -1,9 +1,11 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
+import { aggregate, overview, searchRows, sectionsFrom } from '@/lib/askdata';
 
 /**
- * ✨ Ask Claude: answers a question about the signed-in user's own Life Manager data (sent by the app with the question,
- * passwords and card / ID numbers already removed). Only signed-in users can call it (their Supabase session is checked).
+ * ✨ Ask Claude: answers a question about the signed-in user's own Life Manager data. The data is read here with their
+ * login (not uploaded: it can be far bigger than a request), and Claude looks up what it needs (lib/askdata) — passwords,
+ * card / ID numbers and photos are never shown to it. Only signed-in users can call it (their Supabase session is checked).
  * Needs ANTHROPIC_API_KEY in the deployment's environment.
  */
 export const maxDuration = 120;
@@ -14,12 +16,43 @@ const CORS = {
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
   'Access-Control-Allow-Headers': 'Content-Type, Authorization',
 };
-const MAX_TURNS = 60, MAX_TURN_CHARS = 20000, MAX_DATA_CHARS = 4_000_000;
+const MAX_TURNS = 60, MAX_TURN_CHARS = 20000, MAX_STEPS = 12;
 const json = (body: unknown, status = 200) => Response.json(body, { status, headers: CORS });
 
 const SYSTEM = `You are the assistant inside Life Manager, a personal app where the user keeps their tasks, habits, schedules, goals, budgets and expenses, contacts, journal, notes, words, lists and more.
 
-Answer the user's questions using only the data in <user_data> below — it is everything they have added or edited in the app, as JSON grouped by list. If the answer isn't in their data, say so plainly and, if useful, say which part of the app they could fill in; don't invent records, numbers or dates. You may calculate, compare, summarise and point out patterns from the data. Money amounts are in the user's currency (see the profile settings, "currency"; default Indian rupees). Dates are YYYY-MM-DD. Keep answers short and practical, in plain language, with short lists or small tables when they help.`;
+Answer the user's questions from their own data. <data_overview> lists every section of it: what it is, how many rows, its fields and one example row. The data itself is too big to show at once, so look up what a question needs with the tools: search_rows to read matching rows (filter by words and by date), aggregate to count or total a list (e.g. expenses by category for a month), and search_rows on a settings section to read it. Use as few lookups as you need; ask for only the fields you need when a list is long.
+
+If the answer isn't in their data, say so plainly and, if useful, say which part of the app they could fill in; don't invent records, numbers or dates. Money amounts are in the user's currency (profile setting "cur"; default Indian rupees). Dates are YYYY-MM-DD. Keep answers short and practical, in plain language, with short lists or small tables when they help.`;
+
+const TOOLS: Anthropic.Beta.BetaTool[] = [
+  {
+    name: 'search_rows',
+    description: 'Read rows of one section of the user\'s data. Every word in `query` must appear somewhere in a row (case-insensitive); leave it out to read rows in order. `from`/`to` (YYYY-MM-DD) keep rows whose `date_field` (default "date") is in range. `fields` returns only those fields. Results are paged with `offset`/`limit` (max 500). On a settings section (not a list) it returns the settings.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        section: { type: 'string', description: 'Section key from the overview, e.g. "exp", "word", "todo"' },
+        query: { type: 'string' }, fields: { type: 'array', items: { type: 'string' } },
+        from: { type: 'string' }, to: { type: 'string' }, date_field: { type: 'string' },
+        offset: { type: 'integer' }, limit: { type: 'integer' },
+      },
+      required: ['section'],
+    },
+  },
+  {
+    name: 'aggregate',
+    description: 'Count rows of a list, and optionally sum a number field, optionally grouped by a field (e.g. section "exp", sum_field "amt", group_by "cat", from/to for a month). Same `query` and date filters as search_rows.',
+    input_schema: {
+      type: 'object',
+      properties: {
+        section: { type: 'string' }, query: { type: 'string' }, group_by: { type: 'string' }, sum_field: { type: 'string' },
+        from: { type: 'string' }, to: { type: 'string' }, date_field: { type: 'string' },
+      },
+      required: ['section'],
+    },
+  },
+];
 
 export function OPTIONS() {
   return new Response(null, { status: 204, headers: CORS });
@@ -35,32 +68,55 @@ export async function POST(req: Request) {
   const { data: who, error: authErr } = await createClient(url, anon).auth.getUser(token);
   if (authErr || !who?.user) return json({ error: 'Please log in again.' }, 401);
 
-  let body: { messages?: Anthropic.Beta.BetaMessageParam[]; data?: string; today?: string };
+  let body: { messages?: Anthropic.Beta.BetaMessageParam[]; today?: string };
   try { body = await req.json(); } catch { return json({ error: 'Bad request.' }, 400); }
   const messages = (body.messages || []).filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim());
   // every call is paid for: nobody signed in can send an endless chat or an oversized question
-  if (messages.length > MAX_TURNS || messages.some((m) => String(m.content).length > MAX_TURN_CHARS) || String(body.data || '').length > MAX_DATA_CHARS) return json({ error: 'That’s too long. Start a new chat, or ask something shorter.' }, 413);
+  if (messages.length > MAX_TURNS || messages.some((m) => String(m.content).length > MAX_TURN_CHARS)) return json({ error: 'That’s too long. Start a new chat, or ask something shorter.' }, 413);
   if (!messages.length || messages[messages.length - 1].role !== 'user') return json({ error: 'Ask a question.' }, 400);
 
+  // the user's data, read here with their own login (row-level security: only their rows), not uploaded with the question
+  const db = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
+  const { data: rows, error: dbErr } = await db.from('user_data').select('key, value');
+  if (dbErr) return json({ error: 'Couldn’t read your data. Try again.' }, 502);
+  const S = sectionsFrom(rows || []);
+  const run = (name: string, input: any) => (name === 'search_rows' ? searchRows(S, input) : name === 'aggregate' ? aggregate(S, input) : { error: `Unknown tool ${name}` });
+
   const client = new Anthropic();
+  const convo: Anthropic.Beta.BetaMessageParam[] = [...messages];
   try {
-    const response = await client.beta.messages.create({
-      model: 'claude-opus-5-5',
-      max_tokens: 16000,
-      output_config: { effort: 'low' },
-      // a declined request is re-run on another model automatically
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      system: [
-        { type: 'text', text: SYSTEM },
-        // the user's data, cached so follow-up questions in the same chat cost less
-        { type: 'text', text: `<user_data today="${String(body.today || '').slice(0, 10)}">\n${String(body.data || '{}')}\n</user_data>`, cache_control: { type: 'ephemeral' } },
-      ],
-      messages,
-    });
-    if (response.stop_reason === 'refusal') return json({ answer: 'Sorry — I can’t help with that one.' });
-    const answer = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text').map((b) => b.text).join('\n').trim();
-    return json({ answer: answer || 'I couldn’t come up with an answer — try asking another way.' });
+    for (let step = 0; step < MAX_STEPS; step++) {
+      const response = await client.beta.messages.create({
+        model: 'claude-opus-5-5',
+        max_tokens: 16000,
+        output_config: { effort: 'low' },
+        // a declined request is re-run on another model automatically
+        betas: ['server-side-fallback-2026-07-01'],
+        fallbacks: 'default',
+        tools: TOOLS,
+        system: [
+          { type: 'text', text: SYSTEM },
+          // the overview, cached so the lookups and follow-up questions cost less
+          { type: 'text', text: `<data_overview today="${String(body.today || '').slice(0, 10)}">\n${overview(S)}\n</data_overview>`, cache_control: { type: 'ephemeral' } },
+        ],
+        messages: convo,
+      });
+      if (response.stop_reason === 'refusal') return json({ answer: 'Sorry — I can’t help with that one.' });
+      const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text').map((b) => b.text).join('\n').trim();
+      const calls = response.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use');
+      if (response.stop_reason !== 'tool_use' || !calls.length) {
+        if (response.stop_reason === 'pause_turn') { convo.push({ role: 'assistant', content: response.content }); continue; }
+        return json({ answer: text || 'I couldn’t come up with an answer — try asking another way.' });
+      }
+      convo.push({ role: 'assistant', content: response.content });
+      // every lookup's result goes back in one message
+      convo.push({ role: 'user', content: calls.map((c) => {
+        let out: any;
+        try { out = run(c.name, c.input); } catch (err) { out = { error: String(err) }; }
+        return { type: 'tool_result' as const, tool_use_id: c.id, content: JSON.stringify(out), ...(out?.error ? { is_error: true } : {}) };
+      }) });
+    }
+    return json({ answer: 'That needed more looking up than I can do in one go — try asking about a smaller part.' });
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return json({ error: 'Claude is busy right now — try again in a minute.' }, 429);
     if (e instanceof Anthropic.AuthenticationError) return json({ error: 'Ask Claude’s API key isn’t valid — check ANTHROPIC_API_KEY.' }, 500);

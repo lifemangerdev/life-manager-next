@@ -1,36 +1,12 @@
 'use client';
 import { FormEvent, useEffect, useRef, useState } from 'react';
-import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { today } from '@/lib/util';
 
 /* ---------- ✨ Ask Claude: questions answered from your own Life Manager data ---------- */
 
-// never sent: secrets and ID numbers, and big binary fields (photos, files)
-const SECRET = new Set(['pw', 'cvv', 'card', 'acc', 'no', 'pin', 'gmapsKey', 'password', 'otp', 'vault']);
-const BINARY = new Set(['photo', 'logo', 'att', 'cert', 'data', 'th', 'cover', 'img']);
-const plain = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
-const clean = (v: any): any => {
-  if (Array.isArray(v)) return v.map(clean);
-  if (!v || typeof v !== 'object') return v;
-  const out: Record<string, any> = {};
-  for (const [k, x] of Object.entries(v)) {
-    if (SECRET.has(k) || BINARY.has(k) || x === '' || x == null || (Array.isArray(x) && !x.length)) continue;
-    out[k === 'html' ? 'text' : k] = k === 'html' && typeof x === 'string' ? plain(x) : clean(x);
-  }
-  return out;
-};
-
-/** Everything the user has added or edited, minus secrets and files, as compact JSON. */
-const snapshot = (S: any) => {
-  const out: Record<string, any> = {};
-  for (const [k, v] of Object.entries(S || {})) {
-    if (k.startsWith('_') || k === 'ttRun') continue;
-    const c = clean(v);
-    if (c && (!Array.isArray(c) || c.length) && (typeof c !== 'object' || Object.keys(c).length)) out[k] = c;
-  }
-  return JSON.stringify(out);
-};
+// your data isn't uploaded with the question: the website reads it with your login and Claude looks up what it needs
+// (passwords, card / ID numbers and photos are never shown to it — see lib/askdata)
 
 // the website answers; the Android app (its own static copy) asks the website
 const ENDPOINT = () => ((window as any).Capacitor?.isNativePlatform?.() ? 'https://life-manager-next.vercel.app/api/ask' : '/api/ask');
@@ -38,7 +14,6 @@ const ENDPOINT = () => ((window as any).Capacitor?.isNativePlatform?.() ? 'https
 type Msg = { role: 'user' | 'assistant'; content: string };
 
 export function AskClaude() {
-  const { S } = useStore();
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [q, setQ] = useState('');
@@ -81,7 +56,7 @@ export function AskClaude() {
       const r = await fetch(ENDPOINT(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` },
-        body: JSON.stringify({ messages: next, data: snapshot(S), today: today() }),
+        body: JSON.stringify({ messages: next, today: today() }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.answer) throw new Error(d.error || `Something went wrong (${r.status}).`);
