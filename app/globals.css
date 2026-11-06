@@ -600,3 +600,4 @@ table.freeze thead th.selcol,table.freeze thead th.tname{z-index:4}
 .tw td.twrap .tag{white-space:normal;overflow-wrap:anywhere}.ccard{min-width:0;overflow-wrap:anywhere}.ccard .tag{max-width:100%;white-space:normal}.cgrid{min-width:0}
 /* a list kept only for its add / edit pop-ups (e.g. Workout plan's week view): its own rows and buttons are hidden */
 .crud-popups-only>*:not(.modal-bg){display:none!important}
+.mus-ic{width:18px;height:18px;border-radius:50%;object-fit:cover;margin-right:4px;vertical-align:-4px;flex:none}

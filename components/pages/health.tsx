@@ -221,6 +221,12 @@ const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String
 const MUS_PHOTOS = 'musPhotos'; // muscle photos from before the Muscles tab: moved into the muscles list when it opens
 
 /** A muscle's photo next to its heading (from the Muscles tab's list): 🖼️ adds one, clicking it changes it, × removes it. */
+/** A muscle's own photo (Physical › Muscles) as a small round icon, or 💪 when it has none. */
+function MusIcon({ name }: { name: string }) {
+  const { list } = useStore();
+  const p = list('muscle').find((m: any) => same(m.name, name))?.photo;
+  return p ? <AttImg att={p} alt="" className="logo mus-ic" /> : <>💪 </>;
+}
 function MusclePhoto({ name }: { name: string }) {
   const { list, add, patch } = useStore();
   const file = useRef<HTMLInputElement>(null);
@@ -393,6 +399,8 @@ function WeekPlan({ onAdd, onEdit, onDelete, only }: { onAdd: (day: string, mus:
   // 🔁 done daily, like a warm-up: saved once, and shown once above the week
   const daily = rows.filter((r: any) => r.day === EVERY_DAY);
   const cooling = rows.filter((r: any) => r.day === COOL_DOWN);
+  // a muscle with its own photo shows it in place of 💪
+  const hasPic = (name: string) => !!list('muscle').find((m: any) => same(m.name, name))?.photo;
   const repeats = repeatedExercises(rows);
   const [merging, setMerging] = useState('');
   const makeDaily = (g: { name: string; rows: any[] }) => {
@@ -429,7 +437,7 @@ function WeekPlan({ onAdd, onEdit, onDelete, only }: { onAdd: (day: string, mus:
               <div className="wplan-h">
                 <b>{DAY_NAMES[d]}</b>
                 {targets.map((t) => (
-                  <span key={t} className="tag">💪 {t}<button type="button" aria-label={`Remove ${t} from ${DAY_NAMES[d]}`} onClick={() => setTargets(d, targets.filter((x) => x !== t))}>×</button></span>
+                  <span key={t} className="tag withpic"><MusIcon name={t} />{t}<button type="button" aria-label={`Remove ${t} from ${DAY_NAMES[d]}`} onClick={() => setTargets(d, targets.filter((x) => x !== t))}>×</button></span>
                 ))}
                 {!targets.length && !ex.length ? <span className="mu">Rest day</span> : null}
                 {adding === d ? (
@@ -442,7 +450,7 @@ function WeekPlan({ onAdd, onEdit, onDelete, only }: { onAdd: (day: string, mus:
                 const mine = ex.filter((r: any) => inMuscle(t, r.mus));
                 return (
                   <div key={t} className="wplan-mus">
-                    <div className="wplan-mh"><span>💪 <b>{t}</b></span><MusclePhoto name={t} /><button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button><PickExercise day={d} mus={t} /></div>
+                    <div className="wplan-mh">{hasPic(t) ? <span className="withpic"><MusclePhoto name={t} /><b>{t}</b></span> : <><span>💪 <b>{t}</b></span><MusclePhoto name={t} /></>}<button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button><PickExercise day={d} mus={t} /></div>
                     {mine.length ? exercises(mine) : <p className="mu" style={{ margin: '2px 0 0 20px', fontSize: 13 }}>No exercises yet.</p>}
                   </div>
                 );
