@@ -10,7 +10,8 @@ import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
 import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
-import { readBackup, applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, KEEP_DAYS, takeBackup, backupError } from '@/lib/backup';
+import { readBackup, applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, KEEP_DAYS, takeBackup, backupError, backupSummary, mergeBackup } from '@/lib/backup';
+import { sectionLabel } from '@/lib/askdata';
 import { WeatherLocation } from '../Weather';
 import { NavCtx } from './home';
 import { VaultSettings } from '../Vault';
@@ -623,16 +624,31 @@ export function Settings() {
     setNote('Backup downloaded ✓');
   };
 
+  // 📥 a file picked to import: what's in it is shown first, then it's added to your data or replaces it
+  const [pending, setPending] = useState<{ o: any; name: string; sum: ReturnType<typeof backupSummary> } | null>(null);
+  const [sure, setSure] = useState(false);
   const importData = async (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
+    e.target.value = '';
     if (!file) return;
     try {
-      await applyBackup(JSON.parse(await file.text()), replaceAll, S[BAK_KEY]);
-      setNote(`Data imported ✓ (${file.name})`);
+      const o = JSON.parse(await file.text());
+      setPending({ o, name: file.name, sum: backupSummary(o, S) }); setSure(false);
     } catch {
-      setNote('Import failed: not a valid backup file.');
+      setNote('Import failed: not a valid backup file (an exported .json from this app).');
     }
-    e.target.value = '';
+  };
+  const addIn = async () => {
+    if (!pending) return;
+    try { const n = await mergeBackup(pending.o, S, setKey); setNote(`Added ${n.toLocaleString('en-IN')} item${n === 1 ? '' : 's'} from ${pending.name} ✓ (nothing of yours was changed)`); }
+    catch { setNote('Import failed: not a valid backup file.'); }
+    setPending(null);
+  };
+  const replaceIn = async () => {
+    if (!pending) return;
+    try { await applyBackup(pending.o, replaceAll, S[BAK_KEY]); setNote(`Data replaced with ${pending.name} ✓`); }
+    catch { setNote('Import failed: not a valid backup file.'); }
+    setPending(null);
   };
 
   return (
@@ -915,8 +931,27 @@ export function Settings() {
         </p>
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap', alignItems: 'flex-end' }}>
           <button className="btn" onClick={exportData}>⬇ Export data</button>
-          <label style={{ flex: 'none', minWidth: 0 }}>📥 Import data (.json)<input type="file" accept=".json,application/json" onChange={importData} /></label>
+          <label className="btn" style={{ flex: 'none', minWidth: 0, cursor: 'pointer' }}>📥 Import data (.json)<input type="file" accept=".json,application/json" onChange={importData} hidden /></label>
         </div>
+        {pending ? (
+          <div className="imp-box" role="region" aria-label="Import a file">
+            <b>📄 {pending.name}</b>
+            <p className="mu" style={{ margin: '4px 0 8px' }}>
+              {pending.sum.lists.length ? pending.sum.lists.slice(0, 12).map((x) => `${sectionLabel(x.k)} ${x.rows.toLocaleString('en-IN')}`).join(' · ') : 'No lists in it.'}
+              {pending.sum.lists.length > 12 ? ` · and ${pending.sum.lists.length - 12} more` : ''}{pending.sum.photos ? ` · 🖼️ ${pending.sum.photos} photos` : ''}
+            </p>
+            <p style={{ margin: '0 0 10px' }}>{(() => { const n = pending.sum.lists.reduce((a, x) => a + x.fresh, 0); return n ? <><b>{n.toLocaleString('en-IN')}</b> item{n === 1 ? '' : 's'} in it aren’t in your data yet.</> : 'Everything in it is already in your data.'; })()}</p>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <button type="button" className="btn" onClick={addIn}>➕ Add to my data</button>
+              {sure ? <>
+                <span style={{ color: 'var(--rd)', alignSelf: 'center' }}>Everything now in your account is replaced by the file — sure?</span>
+                <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={replaceIn}>Yes, replace everything</button>
+              </> : <button type="button" className="fclear" onClick={() => setSure(true)}>♻️ Replace everything with it</button>}
+              <button type="button" className="fclear" onClick={() => setPending(null)}>Cancel</button>
+            </div>
+            <small className="mu">➕ Add only puts in what you don’t have (nothing of yours is changed or removed). ♻️ Replace makes your data exactly the file.</small>
+          </div>
+        ) : null}
       </Card>
     </>
       }

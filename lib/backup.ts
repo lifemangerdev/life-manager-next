@@ -109,6 +109,48 @@ export async function applyBackup(o: any, replaceAll: (data: any) => void, keep:
   if (atts) { await attDB.clear(); for (const x of atts) await attDB.put(x); }
 }
 
+/** What an export / backup file holds: each list with how many rows (and how many of those aren't in `current` yet). */
+export function backupSummary(o: any, current: any) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('not a backup');
+  const lists = Object.entries(o).filter(([k, v]) => !k.startsWith('__') && k !== BAK_KEY && Array.isArray(v) && v.length) as [string, any[]][];
+  return {
+    lists: lists.map(([k, rows]) => {
+      const have = new Set([].concat(current?.[k] || []).map((r: any) => String(r?.id)));
+      return { k, rows: rows.length, fresh: rows.filter((r) => r && r.id != null && !have.has(String(r.id))).length };
+    }).sort((a, b) => b.rows - a.rows),
+    settings: Object.keys(o).filter((k) => !k.startsWith('__') && k !== BAK_KEY && !Array.isArray(o[k])).length,
+    photos: Array.isArray(o.__photos) ? o.__photos.length : 0,
+  };
+}
+
+/**
+ * ➕ Adds a file's rows to what's here, without changing or removing anything: a row whose id isn't in a list yet is added;
+ * settings and other single values are only filled in where there are none. Photos and files in it are kept too.
+ * Returns how many rows were added.
+ */
+export async function mergeBackup(o: any, current: any, setKey: (k: string, v: any) => void) {
+  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('not a backup');
+  let added = 0;
+  for (const [k, v] of Object.entries(o)) {
+    if (k.startsWith('__') || k === BAK_KEY || k === 'vault') continue;
+    const here = current?.[k];
+    if (Array.isArray(v)) {
+      const have = new Set([].concat(here || []).map((r: any) => String(r?.id)));
+      const fresh = v.filter((r: any) => r && r.id != null && !have.has(String(r.id)));
+      if (fresh.length) { setKey(k, [...[].concat(here || []), ...fresh]); added += fresh.length; }
+    } else if (here === undefined || here === null || here === '') setKey(k, v);
+    else if (v && typeof v === 'object' && here && typeof here === 'object' && !Array.isArray(here)) {
+      const missing = Object.fromEntries(Object.entries(v).filter(([f]) => here[f] === undefined || here[f] === ''));
+      if (Object.keys(missing).length) setKey(k, { ...here, ...missing });
+    }
+  }
+  const photos = Array.isArray(o.__photos) ? o.__photos.filter((x: any) => x && x.id && (String(x.data).startsWith('data:image/') || /^https?:\/\//.test(String(x.url)))) : [];
+  const atts = Array.isArray(o.__att) ? o.__att.filter((x: any) => x && x.id && /^data:(image\/|application\/pdf|audio\/)/.test(String(x.data))) : [];
+  for (const x of photos) await photoDB.put(x);
+  for (const x of atts) await attDB.put(x);
+  return added;
+}
+
 /** Why a backup failed, in a few words, for the warning in Settings › Backups. */
 export const backupError = (e: any) => {
   const m = String(e?.message || e?.error_description || e?.details || e || '').trim();

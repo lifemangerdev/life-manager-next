@@ -37,6 +37,9 @@ const LABELS: Record<string, string> = {
   bcat: 'Business categories', pcat: 'Life areas', shop: 'Shopping list', med: 'Medicines', chk: 'Health checkups',
 };
 
+/** A list's name, e.g. exp → "Expenses (amt = amount…)" shortened to "Expenses". */
+export const sectionLabel = (k: string) => (LABELS[k] ? LABELS[k].replace(/\s*\(.*$/, '').replace(/\s+—.*$/, '') : k);
+
 export type Sections = Record<string, any>;
 
 /** The sections worth showing, cleaned. */
