@@ -598,6 +598,10 @@ export const C: Record<string, Collection> = {
       f('merch', 'Where you buy it', '🏪', 'chips', { opt: true, hideWhen: ['direct', ['on']], ph: 'Shops or apps, e.g. Blinkit, Zomato, the local shop', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office', filter: true }),
       f('docs', 'Documents', '📄', 'links', { opt: true, noCol: true, ph: 'Search your docs (Aadhaar, PAN, passport…)', links: DOC_LINKS }),
+      // 👜 a storage (bag, box, cupboard…): it's also in Lists › Bags, with what's kept in it
+      f('isBag', 'Is it a storage? (bag, box, cupboard…)', '👜', 'checkbox', { noCol: true }),
+      f('bagKept', 'Storage kept at', '📍', 'combo', { opt: true, noCol: true, noShow: true, from: [['bag', 'kept']], ph: 'e.g. Bedroom cupboard', showWhen: ['isBag', ['on']] }),
+      f('inside', "What's inside", '📦', 'links', { opt: true, noCol: true, ph: 'Search your budget items', links: [['bud', 'name', '🎯 Budget item', 'photo']], showWhen: ['isBag', ['on']] }),
       f('notes', 'Description', '🗒️'),
     ],
   },
@@ -910,7 +914,7 @@ export const C: Record<string, Collection> = {
       f('people', 'People from here', '👥', 'links', { opt: true, links: [['con', 'name', '👤 Contact', 'photo']], linkNew: 'con', ph: 'Search contacts, or type a new name' }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️'),
     ], sort: 'name', asc: true },
-  bag: { f: [f('name', 'Bag', '👜'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('btype', 'Type', '🧳', 'select', { o: ['Backpack', 'Suitcase', 'Duffel', 'Handbag', 'Tote', 'Laptop bag', 'Pouch', 'Storage box', 'Other'], filter: true }), f('color', 'Colour', '🎨', 'text', { opt: true }), f('kept', 'Kept at', '📍', 'combo', { opt: true, from: [['bag', 'kept']], ph: 'e.g. Bedroom cupboard, under the bed', filter: true }), f('inside', "What's inside", '📦', 'links', { opt: true, ph: 'Search your budget items', links: [['bud', 'name', '🎯 Budget item', 'photo']] }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
+  bag: { f: [f('name', 'Bag', '👜'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('btype', 'Type', '🧳', 'select', { o: ['Backpack', 'Suitcase', 'Duffel', 'Handbag', 'Tote', 'Laptop bag', 'Pouch', 'Storage box', 'Other'], filter: true }), f('color', 'Colour', '🎨', 'text', { opt: true }), f('kept', 'Kept at', '📍', 'combo', { opt: true, from: [['bag', 'kept']], ph: 'e.g. Bedroom cupboard, under the bed', filter: true }), f('inside', "What's inside", '📦', 'links', { opt: true, ph: 'Search your budget items', links: [['bud', 'name', '🎯 Budget item', 'photo']] }), f('bud', 'Budget item', '🎯', 'ref', { ref: 'bud', rl: (r) => r.name, rimg: 'photo', none: '— Not in your budget', opt: true, noCol: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   // personal, or which job or business; then its area: a life area, a business area, or both
   idea: { f: [
     f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),

@@ -1286,6 +1286,7 @@ export function Budget() {
     return { s, p, cls: p > 100 ? 'o' : p > 80 ? 'w' : '', label: budgetPeriod(b)[1] };
   };
   // the bags this budget item is packed in (a bag's What's inside links "bud:<id>")
+  const bagOf = (b: any) => list('bag').find((g: any) => g.bud && String(g.bud) === String(b.id));
   const inBags = (b: any) => list('bag').filter((g: any) => [].concat(g.inside || []).includes(`bud:${b.id}` as never));
   // a budget linked to a habit repeats like it (its days, and Qty = times per period)
   // …and the two share a life area and photo: the one saved last passes its own to the other (each keeps its own copy of the photo)
@@ -1356,7 +1357,28 @@ export function Budget() {
   const habGoneFor = (r: any) => { if (r.hab) patch('hab', r.hab, { isBud: false }); };
   // pairs linked before the question existed open with it ticked
   // (and budgets marked for a business before "Related to" existed open as Work, so editing keeps their business)
-  const prepBud = (r: any) => { let x = r.hab && r.isHab === undefined ? { ...r, isHab: true } : r; if (bizIds(x).length && !x.share) x = { ...x, share: 'Work' }; return x; };
+  const prepBud = (r: any) => {
+    let x = r.hab && r.isHab === undefined ? { ...r, isHab: true } : r;
+    if (bizIds(x).length && !x.share) x = { ...x, share: 'Work' };
+    // a storage's contents and place are the ones in Lists › Bags
+    const g = bagOf(x);
+    if (g) x = { ...x, isBag: true, inside: [].concat(g.inside || []), bagKept: g.kept || '' };
+    return x;
+  };
+  // 👜 "Is it a storage?": ticked, the item is also a storage in Lists › Bags (made the first time), with its name, photo,
+  // place and what's inside; unticked, the two are unlinked (the storage stays)
+  const bagSync = async (r: any) => {
+    const g = bagOf(r), now = new Date().toISOString();
+    if (!r.isBag) { if (g) patch('bag', g.id, { bud: '', edited: now }); return; }
+    const id = g ? g.id : Date.now() + 5;
+    const photo = await copyAtt(r.photo, `bag-${id}-photo`, g?.photo);
+    // an item can't be kept inside itself
+    const inside = [].concat(r.inside || []).filter((x: string) => x !== `bud:${r.id}`);
+    const same = { name: r.name || 'Untitled storage', inside, kept: r.bagKept || '', photo, ...(r.color && !g?.color ? { color: [].concat(r.color).join(', ') } : {}) };
+    if (g) patch('bag', g.id, { ...same, edited: now });
+    else add('bag', { id, btype: 'Storage box', ...same, bud: r.id, created: now });
+  };
+  const bagGone = (r: any) => { const g = bagOf(r); if (g) patch('bag', g.id, { bud: '' }); };
   // a merchant's logo, from Vendors
   const venLogo = (m: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === String(m).trim().toLowerCase())?.logo;
   const card = (b: any) => {
@@ -1406,6 +1428,7 @@ export function Budget() {
         <CostBreakdown b={b} />
         {sw ? <div className="bc-line">💻 {sw.name} subscription</div> : null}
         {twinsOf(b).length ? <div className="bc-line">🔗 Also for {twinsOf(b).map((x: any) => (x.share === 'Work' || x.share === 'Both' ? bizIds(x).map((id) => list('biz').find((z: any) => String(z.id) === id)?.name).filter(Boolean).join(', ') || 'Work' : 'Personal')).join(', ')}</div> : null}
+        {bagOf(b) ? <div className="bc-line">👜 Storage{bagOf(b).kept ? ` · ${bagOf(b).kept}` : ''}: {[].concat(bagOf(b).inside || []).length ? [].concat(bagOf(b).inside || []).map((key: string) => list('bud').find((x: any) => `bud:${x.id}` === key)?.name).filter(Boolean).join(', ') : <span className="mu">nothing inside yet</span>}</div> : null}
         {[].concat(b.docs || []).length ? <div className="bc-line">📄 {linkedItems(C.bud.f.find((x) => x.n === 'docs')!, b.docs, list).map((x) => x.name).join(', ')}</div> : null}
         {[].concat(b.brands || []).length || [].concat(b.merch || []).length || inBags(b).length || [].concat(b.tags || []).length ? (
           <div className="bc-tags">
@@ -1565,9 +1588,9 @@ export function Budget() {
         {archived ? null : <BulkBudget rows={rows} onDone={(pairs) => { pairs.forEach(([b, r]) => { bothTotal(r); syncStock(r); habSync(r); twinSync(b, r); }); clear(); }} />}
         </>
       )}
-      onAdded={(r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
-      onEdited={(b, r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
-      onDeleted={(r) => { habGoneFor(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
+      onAdded={(r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
+      onEdited={(b, r) => { bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
+      onDeleted={(r) => { habGoneFor(r); bagGone(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
       prepEdit={prepBud}
     />
     {archived || mode !== '' ? null : <ArchivedFold n={buds.filter((b: any) => b.arch && inBudTab(b, biz)).length} id="bud">{budList(mode, biz, true)}</ArchivedFold>}

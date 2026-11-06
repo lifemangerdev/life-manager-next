@@ -1270,13 +1270,19 @@ export function Quotes() {
 
 /** Lists › Bags: storage bags, where each is kept and what's inside (search finds a bag by an item in it). */
 export function Bags() {
-  const { list } = useStore();
+  const { list, patch } = useStore();
+  // 👜 a storage that's a budget item keeps that item's "Is it a storage?", place and contents the same as its own
+  const toBudget = (before: any, g: any) => {
+    if (before?.bud && String(before.bud) !== String(g?.bud || '') && list('bud').some((x: any) => String(x.id) === String(before.bud))) patch('bud', before.bud, { isBag: false });
+    if (g?.bud && list('bud').some((x: any) => String(x.id) === String(g.bud))) patch('bud', g.bud, { isBag: true, inside: [].concat(g.inside || []), bagKept: g.kept || '' });
+  };
   // the quantity of the budget items packed in the bags on screen (a blank Qty counts as 1)
   const qtyIn = (rows: any[]) => rows.reduce((a: number, g: any) => a + [].concat(g.inside || []).reduce((n: number, key: string) => {
     const b = list('bud').find((x: any) => `bud:${x.id}` === key);
     return n + (b ? +b.qty || 1 : 0);
   }, 0), 0);
-  return <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" fieldTotals={{ inside: (rows) => `${qtyIn(rows)} qty` }} />;
+  return <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" fieldTotals={{ inside: (rows) => `${qtyIn(rows)} qty` }}
+    onAdded={(g) => toBudget(null, g)} onEdited={(b, g) => toBudget(b, g)} onDeleted={(g) => toBudget(g, null)} />;
 }
 /** 🏫 Your schools, colleges and universities; each one's people are linked both ways with Contacts. */
 /** What a place takes from its institute: being your school or college, you've been there. */
