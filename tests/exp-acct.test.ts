@@ -28,12 +28,14 @@ it('the accounting head fills itself in from the rest, until you pick one', asyn
   const desc = form.querySelector('[name="desc"]') as HTMLInputElement;
   await act(async () => { setIn.call(desc, 'Flour'); desc.dispatchEvent(new Event('input', { bubbles: true })); desc.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 10)); });
   expect(acct.value).toBe('Cost of goods sold');
-  const debt = form.querySelector('[name="debt"]') as HTMLSelectElement;
-  await act(async () => { setSel.call(debt, '9'); debt.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 10)); });
+  // Towards debt is a searchable pick (its value in a hidden box): picking one tells the form like the other pickers do
+  const debt = form.querySelector('[name="debt"]') as HTMLInputElement;
+  const pickDebt = (v: string) => { setIn.call(debt, v); debt.dispatchEvent(new Event('input', { bubbles: true })); debt.dispatchEvent(new CustomEvent('chips:changed', { bubbles: true, detail: 'debt' })); };
+  await act(async () => { pickDebt('9'); await new Promise((r) => setTimeout(r, 10)); });
   expect(acct.value).toBe('Loan repayment');
   // picked by hand: it stays
   await act(async () => { setSel.call(acct, 'Asset purchase'); acct.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 10)); });
-  await act(async () => { setSel.call(debt, ''); debt.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 10)); });
+  await act(async () => { pickDebt(''); await new Promise((r) => setTimeout(r, 10)); });
   expect(acct.value).toBe('Asset purchase');
   await act(async () => { root.unmount(); });
 });

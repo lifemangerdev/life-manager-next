@@ -780,15 +780,28 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
 }
 
 /** A 'ref' dropdown with "＋ Add a new …": type a name and it's added to the referenced list (e.g. Places) and picked. */
+/** A searchable pick of another list's rows (type to filter), with "＋ Add a new …" for one that isn't there yet. */
 function RefAdd({ f, initial }: { f: Field; initial: string }) {
   const { list, add } = useStore();
+  const [v, setV] = useState(initial);
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
-  const sel = useRef<HTMLSelectElement>(null);
+  const box = useRef<HTMLInputElement>(null);
   // the referenced list's name field (e.g. a place's title)
   const nameF = (C[f.ref!]?.f || []).find((x) => !x.t || x.t === 'text' || x.t === 'combo')?.n || 'name';
-  // uncontrolled, so values set from outside (e.g. copied from a linked ideal activity) stay put
-  const pick = (val: string) => setTimeout(() => { const el = sel.current; if (!el) return; el.value = val; el.dispatchEvent(new Event('change', { bubbles: true })); }, 0);
+  // a value set from outside (e.g. copied from a linked ideal activity) shows here too
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const on = () => setV(el.value);
+    el.addEventListener('input', on);
+    return () => el.removeEventListener('input', on);
+  }, []);
+  const pick = (x: string) => {
+    if (x === '__new') { setNaming(true); return; }
+    setV(x);
+    requestAnimationFrame(() => box.current?.dispatchEvent(new CustomEvent('chips:changed', { bubbles: true, detail: f.n })));
+  };
   const create = () => {
     const n = name.trim();
     if (!n) return;
@@ -798,14 +811,11 @@ function RefAdd({ f, initial }: { f: Field; initial: string }) {
     setNaming(false); setName('');
     pick(String(id));
   };
+  const opts: PickOpt[] = [...refOpts(f, list), { v: '__new', l: `＋ Add a new ${f.addNew}…` }];
   return (
     <>
-      <select ref={sel} name={f.n} defaultValue={initial} onChange={(e) => { if (e.target.value === '__new') { e.target.value = ''; setNaming(true); } }}>
-        <option value="">{f.none || '—'}</option>
-        {refExtras(f, list).map(([x, l]) => <option key={x} value={x}>{l}</option>)}
-        {list(f.ref!).filter((r: any) => !f.linkIf || f.linkIf(r)).map((r: any) => <option key={r.id} value={String(r.id)}>{f.rl ? f.rl(r) : r.id}</option>)}
-        <option value="__new">＋ Add a new {f.addNew}…</option>
-      </select>
+      <SearchPick opts={opts} value={v} onPick={pick} none={f.none || '—'} label={f.l} />
+      <input ref={box} type="hidden" name={f.n} value={v} />
       {naming ? (
         <span className="refadd">
           <input autoFocus value={name} placeholder={`New ${f.addNew}'s name`} onChange={(e) => setName(e.target.value)}
@@ -2276,7 +2286,8 @@ export function Crud({
     const el = form.elements as any;
     c.f.filter((f) => f.pull).forEach((f) => {
       const src = list(f.ref!).find((r: any) => String(r.id) === el[f.n]?.value);
-      if (src && name === f.n) f.pull!.fill.forEach((n) => { if (el[n] && src[n] != null) el[n].value = src[n]; });
+      // a searchable picker keeps its value in a hidden box, which is told about the change like typing would
+      if (src && name === f.n) f.pull!.fill.forEach((n) => { const x = el[n]; if (!x || src[n] == null) return; if (x instanceof HTMLInputElement) setFieldValue(x, String(src[n])); else x.value = src[n]; });
       f.pull!.lock.forEach((n) => {
         const wrap = form.querySelector(`[data-f="${n}"]`) as HTMLElement | null;
         if (!wrap) return;
