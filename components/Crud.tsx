@@ -1157,6 +1157,14 @@ export function linkedItems(f: Field, v: any, list: (k: string) => any[]) {
 function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
   const { list, add } = useStore();
   const [vals, setVals] = useState<string[]>(initial);
+  // values set from elsewhere (setChipValues, e.g. an exercise's equipment copied in when it's picked)
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    const on = (e: Event) => setVals([...new Set((e as CustomEvent<string[]>).detail)]);
+    el?.addEventListener('chips:set', on);
+    return () => el?.removeEventListener('chips:set', on);
+  }, []);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -1179,7 +1187,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
   };
   const newLabel = nl ? nl[2].replace(/^\S+ /, '').toLowerCase() : '';
   return (
-    <div className="chips sug">
+    <div className="chips sug" ref={box} data-chips={f.n}>
       {linkedItems(f, vals, list).map((x) => (
         <span key={x.key} className="tag withpic">
           {x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}{x.name}

@@ -30,3 +30,15 @@ describe('a plan exercise asks its type', () => {
     expect(C.wp.f.find((x) => x.n === 'via')!.hideWhen).toEqual(['etype', ['Yoga', 'Other']]);
   });
 });
+
+describe('equipment from the budget', () => {
+  it('Equipment asks which, from your budget items, on the plan and on Physical exercises', () => {
+    for (const k of ['exer', 'wp']) {
+      const f = C[k].f.find((x) => x.n === 'equip')!;
+      expect(f).toMatchObject({ t: 'links', opt: true, showWhen: ['via', ['Equipment']] });
+      expect(f.links?.[0][0]).toBe('bud');
+      const names = C[k].f.map((x) => x.n);
+      expect(names.indexOf('equip')).toBe(names.indexOf('via') + 1);
+    }
+  });
+});

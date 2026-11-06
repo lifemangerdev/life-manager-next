@@ -410,6 +410,8 @@ const IN_PLAN_F = f('inPlan', 'In your workout plan?', '📅', 'checkbox', { der
 export const EX_TYPES = ['Physical exercise', 'Yoga', 'Other'];
 export const YOGA_TYPES = ['Standing', 'Seated', 'Balancing', 'Forward bend', 'Backbend', 'Twist', 'Inversion', 'Lying down', 'Restorative', 'Breathing (pranayama)', 'Meditation', 'Flow (e.g. Sun salutation)'];
 const VIA_F = f('via', 'Via', '🧰', 'select', { o: VIA, none: '—', opt: true, filter: true, inline: true });
+// 🏋️ with equipment: which, picked from your budget items (e.g. Dumbbells, Yoga mat)
+const EQUIP_F = f('equip', 'Which equipment', '🏋️', 'links', { opt: true, showWhen: ['via', ['Equipment']], ph: 'Search your budget items, e.g. Dumbbells', links: [['bud', 'name', '🎯 Budget item', 'photo']] });
 export const MUSCLES = ['Chest', 'Back', 'Shoulders', 'Biceps', 'Triceps', 'Forearms', 'Legs', 'Quads', 'Hamstrings', 'Glutes', 'Calves', 'Core / Abs', 'Full body', 'Upper body', 'Lower body', 'Push', 'Pull', 'Cardio', 'Mobility / Stretching', 'Rest'];
 // a workout exercise's sets and reps per set
 const SETS_F = f('sets', 'Sets', '🔁', 'number', { opt: true, ph: 'e.g. 3' });
@@ -696,7 +698,7 @@ export const C: Record<string, Collection> = {
     IN_PLAN_F,
   ], sort: 'name', asc: true, unique: 'name' },
   // 🧰 how an exercise is done: with equipment or with your own bodyweight
-  exer: { f: [f('name', 'Exercise', '🏋️'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest' }), VIA_F, f('notes', 'Notes', '🗒️'),
+  exer: { f: [f('name', 'Exercise', '🏋️'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest' }), VIA_F, EQUIP_F, f('notes', 'Notes', '🗒️'),
     IN_PLAN_F], sort: 'name', asc: true, unique: 'name' },
   muscle: { f: [f('name', 'Muscle', '💪'), f('parent', 'Part of', '↳', 'ref', { ref: 'muscle', rl: (r) => r.name, none: '— (a main muscle)', opt: true, noCol: true, noShow: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   // one exercise of the plan: its day, which of that day's muscle targets it works (the targets themselves are set per
@@ -706,7 +708,7 @@ export const C: Record<string, Collection> = {
     f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest', needWhen: (fd) => ![EVERY_DAY, COOL_DOWN].includes(String(fd.get('day'))) }),
     // what kind of exercise: a physical (gym / bodyweight) one, a yoga pose, or something else (e.g. a run, a sport)
     f('etype', 'Exercise type', '🧩', 'select', { o: EX_TYPES, filter: true, inline: true }),
-    f('ex', 'Exercise', '🏋️', 'combo', { from: [['exer', 'name', '💪 Physical exercise'], ['yoga', 'name', '🧘 Yoga'], ['wp', 'ex']], logoFrom: ['exer', 'name', 'photo'], ph: 'e.g. Flat bench press, Tree pose' }), { ...VIA_F, hideWhen: ['etype', ['Yoga', 'Other']] }, f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), SETS_F, REPS_F,
+    f('ex', 'Exercise', '🏋️', 'combo', { from: [['exer', 'name', '💪 Physical exercise'], ['yoga', 'name', '🧘 Yoga'], ['wp', 'ex']], logoFrom: ['exer', 'name', 'photo'], ph: 'e.g. Flat bench press, Tree pose' }), { ...VIA_F, hideWhen: ['etype', ['Yoga', 'Other']] }, { ...EQUIP_F, hideWhen: ['etype', ['Yoga', 'Other']] }, f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), SETS_F, REPS_F,
     f('rest', 'Rest between sets', '⏸️', 'number', { opt: true, ph: 'Seconds, e.g. 60', fmt: (v) => (+v ? `${+v} s` : '—') }),
     f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 20', fmt: fmtMins }), f('notes', 'Notes', '🗒️'),
   ], sort: 'day', asc: true, name: 'ex' },

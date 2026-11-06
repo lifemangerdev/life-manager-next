@@ -4,7 +4,7 @@ import { NavCtx } from './home';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
-import { AttImg, chipValues, Crud, LinkText, SearchPick, setFieldValue, ThreeTick } from '../Crud';
+import { AttImg, chipValues, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
 import { fmtWater, MUSCLES, WATER_GOAL } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
@@ -335,9 +335,12 @@ function WaterLine() {
 
 const DAY_NAMES: Record<string, string> = { Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday', Sun: 'Sunday' };
 /** "4 sets × 5 reps · 60 s rest · 20 min" for one exercise of the plan. */
-const exDetail = (r: any) => [
+/** The budget items an exercise is done with, by name ("Dumbbells, Bench"). */
+const equipNames = (r: any, list?: (k: string) => any[]) => (list ? ([] as any[]).concat(r?.equip || []).map((k) => list('bud').find((b: any) => `bud:${b.id}` === String(k).split('@')[0])?.name).filter(Boolean).join(', ') : '');
+/** "4 sets × 5 reps · 60 s rest · 🏋️ Dumbbells" for one exercise (with `list`, the equipment by name). */
+const exDetail = (r: any, list?: (k: string) => any[]) => [
   +r.sets && +r.reps ? `${+r.sets} sets × ${+r.reps} reps` : +r.sets ? `${+r.sets} sets` : +r.reps ? `${+r.reps} reps` : '',
-  +r.rest ? `${+r.rest} s rest` : '', +r.dur ? fmtMins(r.dur) : '', r.etype === 'Yoga' ? '🧘 Yoga' : r.etype === 'Other' ? '✳️ Other' : r.via === 'Bodyweight' ? '🤸 Bodyweight' : r.via === 'Equipment' ? '🏋️ Equipment' : '',
+  +r.rest ? `${+r.rest} s rest` : '', +r.dur ? fmtMins(r.dur) : '', r.etype === 'Yoga' ? '🧘 Yoga' : r.etype === 'Other' ? '✳️ Other' : r.via === 'Bodyweight' ? '🤸 Bodyweight' : r.via === 'Equipment' ? `🏋️ ${equipNames(r, list) || 'Equipment'}` : '',
 ].filter(Boolean).join(' · ');
 
 const WP_DAYS = 'wpDays'; // { Mon: ['Chest', 'Triceps'], … }: each day's muscle targets
@@ -412,7 +415,7 @@ function Muscles() {
       k="muscle" empty="No muscles yet. Add one, or give a day in your plan a muscle target." editable photoInTitle confirmDelete="muscle" parentField="parent" childLabel="sub-muscle"
       onEdited={renamed}
       extra={[{ l: 'Exercises', ic: '🏋️', cell: (m) => { const ex = exSorted(m); return ex.length ? (
-        <ul className="mus-ex">{ex.map((r: any) => <li key={r.id}><span className="tag">{r.day}</span> <b>{r.ex}</b>{exDetail(r) ? <span className="mu"> ({exDetail(r)})</span> : null}</li>)}</ul>
+        <ul className="mus-ex">{ex.map((r: any) => <li key={r.id}><span className="tag">{r.day}</span> <b>{r.ex}</b>{exDetail(r, list) ? <span className="mu"> ({exDetail(r, list)})</span> : null}</li>)}</ul>
       ) : <span className="mu">None in your plan yet</span>; } }]}
     />
   );
@@ -449,7 +452,7 @@ function Exercises() {
       // ✓ green beside the name of an exercise that's in your workout plan
       titleSuffix={(x) => (inPlan(x).length ? <span className="inplan" title={`In your workout plan (${inPlan(x).map((r: any) => r.day).join(', ')})`} aria-label="In your workout plan">✓</span> : null)}
       extra={[{ l: 'In your plan', ic: '📅', cell: (x) => { const ex = inPlan(x); return ex.length ? (
-        <ul className="mus-ex">{ex.map((r: any) => <li key={r.id}><span className="tag">{r.day}</span>{exDetail(r) ? <span className="mu"> {exDetail(r)}</span> : null}</li>)}</ul>
+        <ul className="mus-ex">{ex.map((r: any) => <li key={r.id}><span className="tag">{r.day}</span>{exDetail(r, list) ? <span className="mu"> {exDetail(r, list)}</span> : null}</li>)}</ul>
       ) : <span className="mu">Not in your plan yet</span>; } }]}
     />
   );
@@ -484,7 +487,7 @@ function PickExercise({ day, mus }: { day: string; mus?: string }) {
   return (
     <SearchPick className="wplan-pick" value="" none="Pick existing…" label={`Pick an exercise for ${day}${mus ? `, ${mus}` : ''}`} opts={can.map((x: any) => ({ v: `${x.yoga ? 'y' : 'e'}${x.id}`, l: String(x.name), img: x.photo, hint: x.yoga ? '🧘 Yoga' : undefined }))} onPick={(id) => {
       const x = can.find((y: any) => `${y.yoga ? 'y' : 'e'}${y.id}` === id);
-      if (x) add('wp', { id: Date.now(), day, ex: x.name, mus: x.mus || mus || '', etype: x.yoga ? 'Yoga' : 'Physical exercise', ...(x.yoga ? {} : { via: x.via || '' }), created: new Date().toISOString() });
+      if (x) add('wp', { id: Date.now(), day, ex: x.name, mus: x.mus || mus || '', etype: x.yoga ? 'Yoga' : 'Physical exercise', ...(x.yoga ? {} : { via: x.via || '', equip: [].concat(x.equip || []) }), created: new Date().toISOString() });
     }} />
   );
 }
@@ -533,7 +536,7 @@ function WeekPlan({ onAdd, onEdit, onDelete, only }: { onAdd: (day: string, mus:
             {pic ? <AttImg att={pic} alt="" className="wplan-thumb" /> : null}
             <span className="wplan-ext">
               <b>{r.ex}</b>
-              {exDetail(r) ? <span className="mu"> — {exDetail(r)}</span> : null}
+              {exDetail(r, list) ? <span className="mu"> — {exDetail(r, list)}</span> : null}
               {r.notes ? <div className="mu" style={{ fontSize: 12, whiteSpace: 'pre-line' }}><LinkText text={r.notes} /></div> : null}
             </span>
             <span className="wplan-acts">
@@ -682,6 +685,8 @@ export function Workout() {
     // and how it's done (equipment or bodyweight)
     const via = el.namedItem('via');
     if (x?.via && via && !via.value) { via.value = x.via; via.dispatchEvent(new Event('change', { bubbles: true })); }
+    // and its equipment, when it has some
+    if ([].concat(x?.equip || []).length && !chipValues(form, 'equip').length) setChipValues(form, 'equip', [].concat(x.equip).map(String));
     // its type: a saved yoga pose is Yoga, a saved physical exercise is Physical exercise
     const y = list('yoga').find((z: any) => same(z.name, el.namedItem('ex')?.value));
     const type = el.namedItem('etype');
@@ -696,8 +701,9 @@ export function Workout() {
       return;
     }
     const x = list('exer').find((y: any) => same(y.name, r.ex));
-    if (x && r.via && !x.via) patch('exer', x.id, { via: r.via });
-    if (!x && !list('yoga').some((y: any) => same(y.name, r.ex))) add('exer', { id: Date.now() + 30, name: String(r.ex).trim(), mus: r.mus || '', via: r.via || '', created: new Date().toISOString() });
+    if (x && r.via && !x.via) patch('exer', x.id, { via: r.via, ...([].concat(r.equip || []).length && ![].concat(x.equip || []).length ? { equip: r.equip } : {}) });
+    else if (x && [].concat(r.equip || []).length && ![].concat(x.equip || []).length) patch('exer', x.id, { equip: r.equip });
+    if (!x && !list('yoga').some((y: any) => same(y.name, r.ex))) add('exer', { id: Date.now() + 30, name: String(r.ex).trim(), mus: r.mus || '', via: r.via || '', equip: [].concat(r.equip || []), created: new Date().toISOString() });
   };
   return (
         <>
