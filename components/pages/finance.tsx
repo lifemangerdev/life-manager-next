@@ -24,6 +24,7 @@ import { LinkText, AttImg, RichText, Swatch, chipValues, copyAtt, Crud, Hint, li
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 import { budPrice } from '@/lib/budprice';
+import { BulkExpense } from '../BulkExpense';
 import { CategoryPage, financeGroups, openBtn, productGroups } from '../CategoryPage';
 import { fromBudget as fromBudgetPlace } from '@/lib/placeitems';
 
@@ -618,6 +619,8 @@ export function Expenses() {
       onFormReset={() => setLinked(null)}
       onAdded={(r) => { payee(direct(r)); keepAcct(r); linkDish(r); toBank('exp', null, r); }}
       onEdited={(b, r) => { payee(direct(r)); keepAcct(r); linkDish(r); toBank('exp', b, r); }}
+      // ✏️ change the ticked expenses together (business, date, category, product category, paid to, place, bank account)
+      bulk={(rows, clear) => <BulkExpense rows={rows} onDone={(pairs) => { pairs.forEach(([b, r]) => { payee(direct(r)); keepAcct(r); toBank('exp', b, r); }); clear(); }} />}
       onDeleted={(r) => toBank('exp', r, null)}
       prepEdit={(r) => {
         let row = r.bud === undefined ? { ...r, bud: String(budgetOf(r, list('bud'))?.id ?? '') } : r;
