@@ -239,3 +239,8 @@ nav .nsearch-list{--tx:var(--tx-root);--mu:var(--mu-root);--bd:var(--bd-root);--
 nav .nsearch-list button{color:var(--tx-root)}
 /* the All / Personal / Work switch in the coloured sidebar: the picked one is a light chip with the theme colour's text */
 nav .scope button.on{background:var(--acx,#fff);color:var(--ac-root);box-shadow:none}
+
+/* ---------- Table headers a little darker than the rows (like a spreadsheet's header row) ---------- */
+:root{--th-bg:color-mix(in srgb,var(--ac) 15%,var(--sf));--th-bd:color-mix(in srgb,var(--ac) 28%,var(--sf))}
+thead th,.tw thead th{background:var(--th-bg)!important;color:var(--tx);border-bottom:1px solid var(--th-bd);box-shadow:inset 0 -1px 0 var(--th-bd)}
+thead th:first-child{border-top-left-radius:8px}thead th:last-child{border-top-right-radius:8px}
