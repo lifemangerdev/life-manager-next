@@ -730,7 +730,8 @@ export function Habits() {
   const t = today();
 
   // the tracker and the list of habits are two tabs of this page; the list shows active or archived habits
-  const [htab, setHtab] = useState<'track' | 'manage'>('track');
+  // one row of tabs: 📈 Tracker · 🎯 Manage · 📊 Analytics
+  const [htab, setHtab] = useState<'track' | 'manage' | 'an'>('track');
   const [showArch, setShowArch] = useState(false);
   // Manage habits is split by how often a habit repeats; a sub-habit goes with its main habit
   const [recTab, setRecTab] = useState('All');
@@ -961,21 +962,19 @@ export function Habits() {
     </div>
   );
   return (
-    <Tabbed
-      label="Tracker"
-      analytics={
-        <Stats>
-          <Stat l="Done today" v={`${hs.filter((h: any) => hDone(h, t)).length} / ${hs.length}`} />
-          <Stat l="Best current streak" v={`${Math.max(0, ...hs.map(hStreak))} days`} />
-          <Stat l="Last 30 days" v={`${rate}%`} />
-        </Stats>
-      }
-      main={
         <>
           <div className="sub" role="tablist" aria-label="Habits">
-            <button role="tab" aria-selected={htab === 'track'} className={htab === 'track' ? 'on' : ''} onClick={() => setHtab('track')}>📈 Habit tracker</button>
-            <button role="tab" aria-selected={htab === 'manage'} className={htab === 'manage' ? 'on' : ''} onClick={() => setHtab('manage')}>🎯 Manage habits ({every.length})</button>
+            <button role="tab" aria-selected={htab === 'track'} className={htab === 'track' ? 'on' : ''} onClick={() => setHtab('track')}>📈 Tracker</button>
+            <button role="tab" aria-selected={htab === 'manage'} className={htab === 'manage' ? 'on' : ''} onClick={() => setHtab('manage')}>🎯 Manage ({every.length})</button>
+            <button role="tab" aria-selected={htab === 'an'} className={htab === 'an' ? 'on' : ''} onClick={() => setHtab('an')}>📊 Analytics</button>
           </div>
+          {htab === 'an' ? (
+            <Stats>
+              <Stat l="Done today" v={`${hs.filter((h: any) => hDone(h, t)).length} / ${hs.length}`} />
+              <Stat l="Best current streak" v={`${Math.max(0, ...hs.map(hStreak))} days`} />
+              <Stat l="Last 30 days" v={`${rate}%`} />
+            </Stats>
+          ) : null}
           {htab === 'track' ? <>
           {/* not asked in 💼 Work */}
           {scope === 'work' ? null : topHabits}
@@ -1038,8 +1037,6 @@ export function Habits() {
           />
           ) : null}
         </>
-      }
-    />
   );
 }
 

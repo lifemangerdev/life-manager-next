@@ -15,7 +15,7 @@ it('copies a habit with its settings but not its history or links', async () => 
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Habits)); });
   const click = async (re: RegExp) => { await act(async () => { ([...el.querySelectorAll('button')].find((b) => re.test(b.textContent || '')) as HTMLElement).click(); }); };
-  await click(/Manage habits/);
+  await click(/🎯 Manage/);
   await click(/^⧉$/);
   await click(/⧉ Duplicate/);
   await act(async () => { await new Promise((r) => setTimeout(r, 20)); });
