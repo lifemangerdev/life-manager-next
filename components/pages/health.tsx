@@ -37,6 +37,7 @@ export function DietGoals() {
         <div><dt>🚫 Foods to avoid</dt><dd>{avoid.join(', ') || '—'}</dd></div>
         <div><dt>🔥 Daily calorie goal</dt><dd>{goal} kcal</dd></div>
         <div><dt>👟 Daily step goal</dt><dd>{S.stepGoal || 10000} steps</dd></div>
+        <div><dt>💧 Daily water target</dt><dd>{fmtWater(+S.waterGoal || WATER_GOAL)}</dd></div>
         {MACROS.map(([, l, i, g]) => <div key={g}><dt>{i} {l}</dt><dd>{macros[g] ? `${macros[g]} g` : '—'}</dd></div>)}
       </dl>
       <button type="button" className="btn" onClick={() => setEditing(true)}>✏️ Edit</button>
@@ -51,6 +52,8 @@ export function DietGoals() {
             setKey('dtype', String(fd.get('dtype') || ''));
             setKey('macros', Object.fromEntries(MACROS.map(([, , , g]) => [g, +(fd.get(g) as string) || 0])));
             setKey('stepGoal', +(fd.get('stepGoal') as string) || 10000);
+            // 💧 asked in litres; kept in ml (the water logger works from it)
+            setKey('waterGoal', Math.round((+(fd.get('waterGoal') as string) || WATER_GOAL / 1000) * 1000));
             setKey('allergens', splitList(fd.get('allergens')));
             setKey('avoidFoods', splitList(fd.get('avoid')));
             setEditing(false);
@@ -67,6 +70,7 @@ export function DietGoals() {
           <label>🚫 Foods to avoid<input name="avoid" defaultValue={[].concat(S.avoidFoods || []).join(', ')} placeholder="e.g. Sugar, Deep-fried food" /></label>
           <label>🔥 Daily calorie goal<input type="number" name="g" defaultValue={goal} /></label>
           <label>👟 Daily step goal<input type="number" name="stepGoal" min={0} step={500} defaultValue={S.stepGoal || 10000} /></label>
+          <label>💧 Daily water target (litres)<input type="number" name="waterGoal" min={0.5} max={10} step={0.25} defaultValue={(+S.waterGoal || WATER_GOAL) / 1000} /></label>
           <fieldset className="macro-goals">
             <legend>🧮 Daily macros (grams)</legend>
             {MACROS.map(([, l, i, g]) => (
@@ -191,8 +195,56 @@ function useWaterToday() {
   return { drank, goal, left: Math.max(0, goal - drank), pct: Math.min(100, (drank / goal) * 100) };
 }
 
+/** 💧 A glass that fills to how much of today's target you've drunk, with a gentle wave on top. */
+function WaterGlass({ pct, size = 150, label }: { pct: number; size?: number; label?: React.ReactNode }) {
+  const p = Math.max(0, Math.min(100, pct));
+  // the glass: wider at the top; the water rises from the bottom (y 112) to the rim (y 12)
+  const top = 112 - p;
+  return (
+    <div className="wglass" style={{ width: size, height: size * 1.25 }} role="img" aria-label={`${Math.round(p)}% of today's water target`}>
+      <svg viewBox="0 0 100 125" width="100%" height="100%">
+        <defs>
+          <clipPath id={`wg-${size}`}><path d="M14 10 L86 10 L76 114 Q75 118 71 118 L29 118 Q25 118 24 114 Z" /></clipPath>
+          <linearGradient id={`wgf-${size}`} x1="0" x2="0" y1="0" y2="1"><stop offset="0" stopColor="#6cc4f5" /><stop offset="1" stopColor="#1f7fd1" /></linearGradient>
+        </defs>
+        <g clipPath={`url(#wg-${size})`}>
+          <rect x="0" y="0" width="100" height="125" className="wglass-air" />
+          {p > 0 ? <g className="wglass-water" style={{ transform: `translateY(${top}px)` }}>
+            <path className="wglass-wave" d="M-100 6 Q-87.5 0 -75 6 T-50 6 T-25 6 T0 6 T25 6 T50 6 T75 6 T100 6 T125 6 T150 6 T175 6 T200 6 V140 H-100 Z" fill={`url(#wgf-${size})`} />
+          </g> : null}
+          {/* bubbles */}
+          {p > 8 ? [[34, 0.2], [58, 1.1], [46, 2]].map(([x, d]) => <circle key={x} className="wglass-bubble" cx={x} cy={112} r="1.8" style={{ animationDelay: `${d}s` }} />) : null}
+        </g>
+        <path d="M14 10 L86 10 L76 114 Q75 118 71 118 L29 118 Q25 118 24 114 Z" className="wglass-edge" />
+        {/* the shine down the side of the glass */}
+        <path d="M22 18 L30 104" className="wglass-shine" />
+      </svg>
+      {label ? <div className="wglass-label">{label}</div> : null}
+    </div>
+  );
+}
+
+/** A row of small glasses, one for each 250 ml of the target, filled as you drink. */
+function GlassRow({ drank, goal }: { drank: number; goal: number }) {
+  const n = Math.max(1, Math.min(24, Math.round(goal / 250)));
+  return (
+    <div className="wrow" aria-label={`${Math.min(n, Math.floor(drank / 250))} of ${n} glasses`}>
+      {Array.from({ length: n }, (_, i) => {
+        const fill = Math.max(0, Math.min(1, (drank - i * 250) / 250));
+        return (
+          <svg key={i} viewBox="0 0 20 26" width="20" height="26" className="wrow-g">
+            <clipPath id={`wr-${i}`}><path d="M2 2 H18 L16 24 H4 Z" /></clipPath>
+            <rect x="0" y={2 + 22 * (1 - fill)} width="20" height="24" clipPath={`url(#wr-${i})`} fill="#3a9be6" />
+            <path d="M2 2 H18 L16 24 H4 Z" fill="none" className="wglass-edge" strokeWidth="1.4" />
+          </svg>
+        );
+      })}
+    </div>
+  );
+}
+
 /** Diet › 💧 Water: one tap for a glass, half a litre or a litre (or any amount), today's total against your goal, and every drink logged. */
-function WaterLogger() {
+export function WaterLogger() {
   const { S, add, setKey } = useStore();
   const w = useWaterToday();
   const [amount, setAmount] = useState('');
@@ -206,7 +258,10 @@ function WaterLogger() {
   return (
     <>
       <Card title={<>💧 Today · {fmtWater(w.drank)} / {fmtWater(w.goal)}{done ? <span className="tag" style={{ marginLeft: 8 }}>🎉 Goal reached</span> : null}</>}>
-        <Bar pct={w.pct} />
+        <div className="wtop">
+          <WaterGlass pct={w.pct} label={<><b>{fmtWater(w.drank)}</b><small>of {fmtWater(w.goal)} · {Math.round(w.pct)}%</small></>} />
+          <div style={{ flex: 1, minWidth: 200 }}>
+            <GlassRow drank={w.drank} goal={w.goal} />
         <p className="mu" style={{ margin: '6px 0 10px' }}>{done ? 'You’re hydrated for today — keep sipping through the day.' : `${fmtWater(w.left)} to go, about ${Math.ceil(w.left / 250)} glass${Math.ceil(w.left / 250) === 1 ? '' : 'es'}.`}</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
           <button type="button" className="btn" onClick={() => log(250)}>🥛 + Glass (250 ml)</button>
@@ -217,6 +272,8 @@ function WaterLogger() {
             <button type="submit" className="fclear" disabled={!(+amount > 0)}>＋ Add</button>
           </form>
         </div>
+          </div>
+        </div>
         <p className="mu" style={{ margin: '10px 0 0', fontSize: 13 }}>
           🎯 Daily goal: {goalEdit ? (
             <form style={{ display: 'inline-flex', gap: 6 }} onSubmit={(e) => { e.preventDefault(); const v = +(new FormData(e.currentTarget).get('g') as string); setKey('waterGoal', v > 0 ? Math.round(v) : WATER_GOAL); setGoalEdit(false); }}>
@@ -224,7 +281,7 @@ function WaterLogger() {
               <button type="submit" className="fclear">Save</button>
             </form>
           ) : <>{fmtWater(w.goal)} <button type="button" className="fclear" onClick={() => setGoalEdit(true)}>✏️ Change</button></>}
-          {' '}· Quick capture works too: “water 500ml”, “drank 2 glasses”.
+          {' '}· also set in 🥗 Diet type · Quick capture works too: “water 500ml”, “drank 2 glasses”.
         </p>
       </Card>
       <Crud k="water" empty="Nothing logged yet — tap a glass above." editable confirmDelete="drink" defaults={{ date: today() }} />
@@ -266,9 +323,12 @@ function WaterLine() {
   const w = useWaterToday();
   const glass = () => { const n = new Date(); add('water', { id: Date.now(), created: n.toISOString(), date: today(), time: `${String(n.getHours()).padStart(2, '0')}:${String(n.getMinutes()).padStart(2, '0')}`, ml: 250 }); };
   return (
-    <div className="macro" style={{ margin: '10px 0' }}>
-      <div className="row"><span>💧 Water</span><span className="mu">{fmtWater(w.drank)} / {fmtWater(w.goal)} <button type="button" className="fclear" onClick={glass}>🥛 + Glass</button></span></div>
-      <Bar pct={w.pct} />
+    <div className="macro wline" style={{ margin: '10px 0' }}>
+      <WaterGlass pct={w.pct} size={44} />
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div className="row"><span>💧 Water</span><span className="mu">{fmtWater(w.drank)} / {fmtWater(w.goal)} <button type="button" className="fclear" onClick={glass}>🥛 + Glass</button></span></div>
+        <GlassRow drank={w.drank} goal={w.goal} />
+      </div>
     </div>
   );
 }
