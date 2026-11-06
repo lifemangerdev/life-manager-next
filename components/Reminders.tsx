@@ -79,11 +79,11 @@ const soundOf = (id?: string) => SOUNDS.find((x) => x.id === id) || SOUNDS.find(
 let ring: AudioBufferSourceNode | null = null;
 // its loudness, so it can be turned down while a reminder is read out (and back up after)
 let ringGain: GainNode | null = null, ringVol = 1;
-/** 🔉 the alarm quieter (to a fifth) while the voice speaks, so the words are clear. */
+/** 🔇 the alarm silent while the voice speaks, so the words are clear; it comes back once they've been said. */
 export function duckRing(on: boolean) {
   const a = ctx;
   if (!ringGain || !a) return;
-  ringGain.gain.setTargetAtTime(on ? ringVol * 0.2 : ringVol, a.currentTime, 0.12);
+  ringGain.gain.setTargetAtTime(on ? 0 : ringVol, a.currentTime, 0.08);
 }
 function startRing(id?: string, vol = 100) {
   const a = audio();
@@ -244,7 +244,7 @@ export function Reminders() {
   const speaking = ringing && prof.remSpeak !== 'off';
   useEffect(() => {
     if (!speaking) return;
-    // the alarm goes quieter while it speaks, and back up after
+    // the alarm goes silent while it speaks, and back on after
     const say = async () => { duckRing(true); try { await speak(said); } finally { duckRing(false); } };
     const first = setTimeout(say, 1200);
     const again = setInterval(say, 9000);
