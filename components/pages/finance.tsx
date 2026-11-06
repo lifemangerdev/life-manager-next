@@ -586,6 +586,9 @@ export function Expenses() {
     <Crud
       key={biz || 'personal'}
       k="exp"
+      // the tick box and Expense name stay put while the table scrolls sideways (the name is the first column)
+      freeze
+      tableOrder={['desc', '*']}
       // the total of what's shown, following search and filters as they change
       fieldTotals={{ amt: (shown) => money(sumOf(shown, 'amt')) }}
       titleSuffix={(r) => (lookOf(budgetOf(r, list('bud'))) ? <Look b={budgetOf(r, list('bud'))} /> : null)}
