@@ -646,3 +646,6 @@ fieldset.fsect>legend{font-weight:700;font-size:14px;padding:0 6px;color:var(--t
 .modal.wide form fieldset.fsect .mpics,.modal.wide form fieldset.fsect .morepics{grid-column:1/-1}
 /* Pricing: each version's name and its price on one row */
 .modal.wide form fieldset.fsect [data-f="minName"],.modal.wide form fieldset.fsect [data-f="curName"],.modal.wide form fieldset.fsect [data-f="idealName"]{grid-column:1/span 2}
+/* 🗂️ a category as a page */
+.catpage-h{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:0 0 12px}.catpage-h h2{margin:0;font-size:22px}
+.catpage-sec{margin:18px 0 0}.catpage-sec>h3{margin:0 0 8px;font-size:16px}

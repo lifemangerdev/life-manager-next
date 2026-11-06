@@ -21,6 +21,7 @@ import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerForCourse, timeAtPlace, Tim
 import { inertBox } from '@/lib/links';
 import { cleanHtml, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
 import { fromPlace } from '@/lib/placeitems';
+import { CategoryPage, lifeAreaGroups, openBtn, workAreaGroups } from '../CategoryPage';
 
 type Extra = { l: string; ic?: string; cell: (row: any) => ReactNode };
 
@@ -1139,6 +1140,8 @@ if (typeof window !== 'undefined') {
 
 export function LifeAreas() {
   const { S, list, setKey } = useStore();
+  // ↗ a life area (or business area) open as its own page: everything filed under it
+  const [open, setOpen] = useState<{ c: any; work: boolean } | null>(null);
   const biz = useBizAreas();
   // what's gone into each life area: time tracked under it, and money spent on it — expenses in its twin finance category
   // (Work ↔ Work) or linked to a budget with it as Life area (each expense counted once)
@@ -1188,6 +1191,7 @@ export function LifeAreas() {
       <p className="mu" style={{ fontSize: 12 }}>Time: Time Tracker entries filed under each area. Money: expenses in its linked finance category, or linked to a budget with it as Area.</p>
     </>
   );
+  if (open) return <CategoryPage cat={open.c} kind={open.work ? '🧩 Business area' : '🧭 Life area'} groups={open.work ? workAreaGroups() : lifeAreaGroups()} onBack={() => setOpen(null)} />;
   return (
     <Tabbed
       label="👤 Personal"
@@ -1195,7 +1199,7 @@ export function LifeAreas() {
       more={[['💼 Business', (
         <Fragment key="biz">
           <Hint>What a work task, habit, schedule activity or time entry is about, shared by all your businesses. ↳＋ adds a sub-area, e.g. Kitchen › Prep. One with the same name as a finance category for business stays the same in both.</Hint>
-          <Crud k={WORK_CATS_KEY} empty="No business areas — add one." editable reorderable confirmDelete="business area" parentField="parent" childLabel="sub-area"
+          <Crud k={WORK_CATS_KEY} empty="No business areas — add one." editable reorderable confirmDelete="business area" parentField="parent" childLabel="sub-area" onOpen={(c) => setOpen({ c, work: true })} rowAct={openBtn((c) => setOpen({ c, work: true }))}
             onAdded={biz.onWorkAdded} onEdited={biz.onWorkEdited} onDeleted={biz.onWorkDeleted}
             extra={[{ l: 'Linked', ic: '🔗', cell: (c) => biz.linked(!c.parent && !!biz.finTwin(c.name), 'Finance categories for business') }]} />
         </Fragment>
@@ -1208,6 +1212,8 @@ export function LifeAreas() {
       </Hint>
       <Crud
         k={PROD_CATS_KEY}
+        onOpen={(c) => setOpen({ c, work: false })}
+        rowAct={openBtn((c) => setOpen({ c, work: false }))}
         // the Work area is what opens Business areas on a form, so it isn't listed as a personal one
         filter={(c) => c.name !== 'Work'}
         empty="No areas — add one."
@@ -1289,7 +1295,7 @@ export function Bags() {
     const b = list('bud').find((x: any) => `bud:${x.id}` === key);
     return n + (b ? +b.qty || 1 : 0);
   }, 0), 0);
-  return <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" fieldTotals={{ inside: (rows) => `${qtyIn(rows)} qty` }}
+  return <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" fieldTotals={{ name: (rows) => `${rows.length} bag${rows.length === 1 ? '' : 's'} · ${qtyIn(rows)} qty`, inside: (rows) => `${qtyIn(rows)} qty` }}
     onAdded={(g) => toBudget(null, g)} onEdited={(b, g) => toBudget(b, g)} onDeleted={(g) => toBudget(g, null)} />;
 }
 /** 🏫 Your schools, colleges and universities; each one's people are linked both ways with Contacts. */

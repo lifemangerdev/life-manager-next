@@ -1071,6 +1071,8 @@ export const NAV: NavItem[] = [
  */
 export type Scope = 'all' | 'life' | 'work';
 const lifeArea = (f: Field) => (f.n === 'cat' || f.n === 'area') && (f.opts === PROD_OPTS || f.vic === PROD_VIC);
+/** The lists with a life-area field, and which field it is (e.g. todo → cat, word → area). */
+export const lifeAreaFields = (): [string, string][] => Object.entries(C).flatMap(([k, c]) => c.f.filter(lifeArea).map((f) => [k, f.n] as [string, string]));
 /** Whether a list's rows can be told apart as Life or Work. */
 export const hasScope = (c: Collection) => !c.noScope && c.f.some((f) => ['side', 'biz', 'share', 'work'].includes(f.n) || lifeArea(f));
 /** Which side a row is on: 'both' for a contact who's personal and professional. */

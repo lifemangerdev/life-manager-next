@@ -24,6 +24,7 @@ import { LinkText, AttImg, RichText, Swatch, chipValues, copyAtt, Crud, Hint, li
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 import { budPrice } from '@/lib/budprice';
+import { CategoryPage, financeGroups, openBtn, productGroups } from '../CategoryPage';
 import { fromBudget as fromBudgetPlace } from '@/lib/placeitems';
 
 /* ---------- Earning goal: a monthly target broken down per week, day and working hour (hours from the Ideal Schedule) ---------- */
@@ -1634,7 +1635,8 @@ export function nextSubs(subs: string[], from: string | null, to: string | null)
 }
 
 /** Categories with their sub-categories indented under them, each with its own actions. */
-function CatTree({ rows, act, onSubs, uses }: {
+function CatTree({ rows, act, onSubs, uses, onOpen }: {
+  onOpen?: (c: any) => void;
   rows: any[]; act: { edit: (r: any) => void; remove: (r: any) => void; add: (d?: Record<string, string>) => void; picked: (r: any) => boolean; toggle: (r: any) => void };
   onSubs: (c: any, subs: string[], renamed?: [string, string]) => void; uses: (value: string) => number;
 }) {
@@ -1650,6 +1652,7 @@ function CatTree({ rows, act, onSubs, uses }: {
             <input type="checkbox" className="selck" aria-label={`Select ${c.name}`} checked={act.picked(c)} onChange={() => act.toggle(c)} />
             <span><b>{c.icon ? `${c.icon} ` : ''}{c.name}</b> <small className="mu">{uses(c.name)} expense{uses(c.name) === 1 ? '' : 's'}</small></span>
             <button type="button" className="x" title="Add a sub-category" aria-label={`Add a sub-category to ${c.name}`} onClick={() => { const v = window.prompt(`New sub-category of ${c.name}`); if (v !== null) change(c, null, v); }}>↳＋</button>
+            {onOpen ? <button type="button" className="x" title="Open its page: everything filed under it" aria-label={`Open ${c.name}`} onClick={() => onOpen(c)}>↗</button> : null}
             <button type="button" className="x" title="Edit" aria-label={`Edit ${c.name}`} onClick={() => act.edit(c)}>✏️</button>
             <button type="button" className="x" title="Delete" aria-label={`Delete ${c.name}`} onClick={() => act.remove(c)}>✕</button>
           </div>
@@ -1671,6 +1674,8 @@ function CatTree({ rows, act, onSubs, uses }: {
 
 export function Categories() {
   const { S, list, setKey, add, patch } = useStore();
+  // ↗ a category open as its own page: its expenses, budget items and vendors
+  const [openCat, setOpenCat] = useState<{ c: any; work: boolean } | null>(null);
   const biz = useBizAreas();
   const isWork = (r: any) => r.share === 'Work' || bizIds(r).length > 0;
   const used = (name: string, work = false) => list('exp').filter((r: any) => topCat(r.cat) === name && isWork(r) === work).length;
@@ -1710,7 +1715,7 @@ export function Categories() {
           syncTwin(t.list, t.setKey, 'fin', c, after, S.ttRun);
         })}
         ownView={{ label: 'Indented', ic: '↳', only: true, render: (rows, act) => (
-          <CatTree rows={rows} act={act} uses={(v) => usedIn(v, false)} onSubs={(c, subs, moved) => {
+          <CatTree rows={rows} act={act} uses={(v) => usedIn(v, false)} onOpen={(c) => setOpenCat({ c, work: false })} onSubs={(c, subs, moved) => {
             patch(FIN_CATS_KEY, c.id, { subs, edited: new Date().toISOString() });
             if (moved) { const t = catTxn(list, setKey); renameFinUses(t.list, t.setKey, `${c.name}${SUB_SEP}${moved[0]}`, `${c.name}${SUB_SEP}${moved[1]}`); }
           }} />
@@ -1733,7 +1738,7 @@ export function Categories() {
       <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category"
         bulk={bulkEmoji((c, icon) => { const after = { ...c, icon, edited: new Date().toISOString() }; patch(BIZ_CATS_KEY, c.id, after); biz.onFinEdited(c, after); })}
         ownView={{ label: 'Indented', ic: '↳', only: true, render: (rows, act) => (
-          <CatTree rows={rows} act={act} uses={(v) => usedIn(v, true)} onSubs={(c, subs) => {
+          <CatTree rows={rows} act={act} uses={(v) => usedIn(v, true)} onOpen={(c) => setOpenCat({ c, work: true })} onSubs={(c, subs) => {
             const after = { ...c, subs, edited: new Date().toISOString() };
             patch(BIZ_CATS_KEY, c.id, after);
             biz.onFinEdited(c, after);
@@ -1744,12 +1749,14 @@ export function Categories() {
         card={(c) => card(c, true, biz.linked(!!biz.workTwin(c.name), 'Business areas'))} />
     </>
   );
+  if (openCat) return <CategoryPage cat={openCat.c} kind={openCat.work ? '💼 Business category' : '🏷️ Finance category'} groups={financeGroups()} onBack={() => setOpenCat(null)} />;
   return <Tabbed label="👤 Personal" main={personal} more={[['💼 Business', business], ['🛍️ Product categories', <ProductCategories key="prod" />]]} />;
 }
 
 /** Finance › Categories › 🛍️ Product categories: what kind of thing a purchase is (Stationery, Electronics…), shared by personal and work. */
 function ProductCategories() {
   const { list, setKey } = useStore();
+  const [open, setOpen] = useState<any>(null);
   const rows = list(PRODCAT_KEY);
   const usedIn = (name: string) => ['bud', 'exp'].reduce((n, k) => n + list(k).filter((r: any) => String(r.pcatg || '').trim().toLowerCase() === name.trim().toLowerCase()).length, 0);
   // renaming one renames it on every budget item and expense
@@ -1759,11 +1766,12 @@ function ProductCategories() {
     ['bud', 'exp'].forEach((k) => setKey(k, list(k).map((r: any) => (String(r.pcatg || '').trim().toLowerCase() === from.toLowerCase() ? { ...r, pcatg: to } : r))));
   };
   const addCommon = () => { let id = Date.now(); const have = new Set(rows.map((r: any) => String(r.name).toLowerCase())); setKey(PRODCAT_KEY, [...rows, ...PRODUCT_CATS.filter((n) => !have.has(n.toLowerCase())).map((name) => ({ id: id++, name, created: new Date().toISOString() }))]); };
+  if (open) return <CategoryPage cat={open} kind="🛍️ Product category" groups={productGroups()} onBack={() => setOpen(null)} />;
   return (
     <>
       <Hint>What kind of thing a purchase is, e.g. ✏️ Stationery or 💻 Electronics — the same list for personal and work. Budget items and expenses ask it; a new one typed there joins this list. Renaming one renames it everywhere.</Hint>
       {rows.length < PRODUCT_CATS.length ? <p style={{ margin: '0 0 10px' }}><button type="button" className="fclear" onClick={addCommon}>＋ Add the common ones ({PRODUCT_CATS.slice(0, 4).join(', ')}…)</button></p> : null}
-      <Crud k={PRODCAT_KEY} empty="No product categories yet — add one, or the common ones above." editable confirmDelete="product category" onEdited={renamed}
+      <Crud k={PRODCAT_KEY} empty="No product categories yet — add one, or the common ones above." editable confirmDelete="product category" onEdited={renamed} onOpen={setOpen} rowAct={openBtn(setOpen)}
         extra={[{ l: 'Used in', ic: '🔢', cell: (c) => { const n = usedIn(String(c.name || '')); return n ? `${n} item${n === 1 ? '' : 's'}` : <span className="mu">Not used yet</span>; } }]} />
     </>
   );
