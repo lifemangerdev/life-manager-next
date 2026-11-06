@@ -130,7 +130,7 @@ export function ListsOverview() {
   const inStock = list('sw').filter((x: any) => x.stock).length;
   // newest items across every list
   const LISTS: [string, string, string, string][] = [
-    ['bk', '📖', 'Books', 'title'], ['mv', '🎬', 'Movies', 'title'], ['mus', '🎵', 'Music', 'title'], ['word', '🔤', 'Words', 'word'], ['dcm', '📽️', 'Documentaries', 'title'], ['crs', '🎓', 'Courses', 'title'], ['video', '▶️', 'Videos', 'title'],
+    ['bk', '📖', 'Books', 'title'], ['mv', '🎬', 'Movies', 'title'], ['mus', '🎵', 'Music', 'title'], ['word', '🔤', 'Words', 'word'], ['dcm', '📽️', 'Documentaries', 'title'], ['crs', '🎓', 'Courses', 'title'], ['video', '▶️', 'Videos', 'title'], ['pod', '🎙️', 'Podcasts', 'title'],
     ['plc', '📍', 'Places', 'title'], ['edu', '🏫', 'Institutes', 'name'], ['sw', '💻', 'Software', 'name'], ['pw', '🔑', 'Passwords', 'site'],
     ['idea', '💡', 'Ideas', 'title'], ['bag', '👜', 'Bags', 'name'], ['qt', '💬', 'Quotes', 'quote'], ['ven', '🏪', 'Vendors', 'name'], ['sk', '🛠️', 'Skills', 'title'],
   ];
@@ -153,6 +153,7 @@ export function ListsOverview() {
         <HomeCard go="study:crs" icon="🎓" title="Courses" rows={[['Completed', of('crs', 'Completed')], ['In progress', n('crs', 'In progress')], ['Want to take', n('crs', 'Want to take')]]} />
         <HomeCard go="study:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
         <HomeCard go="study:dcm" icon="📽️" title="Documentaries" rows={[['Watched', of('dcm', 'Watched')], ['To watch', n('dcm', 'To watch')]]} />
+        <HomeCard go="study:pod" icon="🎙️" title="Podcasts" rows={[['Listened', of('pod', 'Listened')], ['Listening', n('pod', 'Listening')], ['To listen', n('pod', 'To listen')]]} />
         <HomeCard go="lists:plc" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
         <HomeCard go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
         <HomeCard go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
@@ -1096,6 +1097,7 @@ export const Videos = () => (
   </>
 );
 export const Documentaries = () => <StatusList k="dcm" label="Documentaries" statuses={WATCH} empty="No documentaries yet." tabs={WATCH_TABS} person={['Director', 'dir']} />;
+export const Podcasts = () => <StatusList k="pod" label="Podcasts" statuses={['To listen', 'Listening', 'Listened']} empty="No podcasts yet." tabs={[['To listen', '🎧 To listen'], ['Listening', '▶️ Listening'], ['Listened', '✅ Listened']]} person={['Host', 'host']} />;
 export function Places() {
   const { list, patch } = useStore();
   // city / state / country (for the filters) are worked out from the location after saving

@@ -168,7 +168,7 @@ describe('Learning resources', () => {
   it('are pages in Study under a heading, with no tab of their own', async () => {
     const { NAV } = await import('@/lib/config');
     const study = NAV.find((n: any) => n.k === 'study')!.subs as any[];
-    expect(study.filter((x) => x.g === 'Learning resources').map((x) => x.k)).toEqual(['bk', 'video', 'crs', 'mus', 'mv', 'dcm']);
+    expect(study.filter((x) => x.g === 'Learning resources').map((x) => x.k)).toEqual(['bk', 'video', 'crs', 'mus', 'mv', 'dcm', 'pod']);
     expect(NAV.some((n: any) => n.k === 'learn')).toBe(false);
   });
 });

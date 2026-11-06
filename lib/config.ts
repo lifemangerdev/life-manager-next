@@ -261,7 +261,7 @@ export const MOVIE_GENRES = [
 ];
 // language suggestions for contacts, profile, books, movies, documentaries, music and words (anything else can be typed in)
 export const LANGUAGES = ['English', 'Hindi', 'Bengali', 'Marathi', 'Telugu', 'Tamil', 'Gujarati', 'Urdu', 'Kannada', 'Odia', 'Malayalam', 'Punjabi', 'Assamese', 'Sanskrit', 'Arabic', 'French', 'German', 'Spanish', 'Japanese', 'Mandarin', 'Korean', 'Russian', 'Portuguese', 'Italian', 'Turkish', 'Persian'];
-const LANG_FROM: [string, string][] = [['mv', 'lang'], ['bk', 'lang'], ['dcm', 'lang'], ['mus', 'lang'], ['word', 'lang'], ['crs', 'lang'], ['video', 'lang']];
+const LANG_FROM: [string, string][] = [['pod', 'lang'], ['mv', 'lang'], ['bk', 'lang'], ['dcm', 'lang'], ['mus', 'lang'], ['word', 'lang'], ['crs', 'lang'], ['video', 'lang']];
 const LANG_F = (x: Partial<Field> = {}) => f('lang', 'Language', '🗣️', 'combo', { opt: true, o: LANGUAGES, from: LANG_FROM, ph: 'Search or type a language', ...x });
 
 // people you know of but haven't met (Relationships › Not Met): authors, directors, artists… picked from book / movie / music forms
@@ -273,6 +273,7 @@ export const NOT_MET_ROLES = ['Author', 'Director', 'Actor', 'Musician / Artist'
 export const LEARNING_RESOURCES: [string, string, string, string][] = [
   ['bk', 'title', '📖 Book', 'photo'], ['crs', 'title', '🎓 Course', 'photo'], ['mv', 'title', '🎬 Movie', 'photo'],
   ['dcm', 'title', '📽️ Documentary', 'photo'], ['mus', 'title', '🎵 Music', 'photo'], ['video', 'title', '▶️ Video', 'photo'],
+  ['pod', 'title', '🎙️ Podcast', 'photo'],
 ];
 // an emoji for each relation (Family › Parents uses Parents')
 const REL_IC: Record<string, string> = { Family: '👨‍👩‍👧', Parents: '👪', Brother: '👦', Sister: '👧', Mama: '🧔', Mami: '👩', Grandparent: '👴', Friend: '🧑‍🤝‍🧑', 'Co-worker': '💼', Girlfriend: '💖', Boyfriend: '💙', Acquaintance: '👋' };
@@ -415,7 +416,7 @@ const RELATED_F = f('rel', 'Related to', '🔗', 'chips', {
   opt: true, ph: 'Search people, books, budgets, documents…',
   from: [
     ['con', 'name', '👤 Contact'], ['bk', 'title', '📖 Book'], ['mv', 'title', '🎬 Movie'], ['mus', 'title', '🎵 Music'], ['word', 'word', '🔤 Word'],
-    ['dcm', 'title', '📽️ Documentary'], ['crs', 'title', '🎓 Course'], ['video', 'title', '▶️ Video'],
+    ['dcm', 'title', '📽️ Documentary'], ['crs', 'title', '🎓 Course'], ['video', 'title', '▶️ Video'], ['pod', 'title', '🎙️ Podcast'],
     ['sw', 'name', '💻 Software'], ['sk', 'title', '🛠️ Skill'], ['pw', 'site', '🔑 Password'], ['idea', 'title', '💡 Idea'], ['ven', 'name', '🏪 Vendor'],
     ['wk', 'company', '💼 Job'], ['frl', 'client', '🤝 Client'], ['biz', 'name', '🏢 Business'], ['cdoc', 'title', '📄 Document'], ['bud', 'name', '🎯 Budget'],
   ],
@@ -907,6 +908,12 @@ export const C: Record<string, Collection> = {
     sort: 'title', asc: true,
   },
   dcm: { f: [f('title', 'Documentary title', '📽️'), f('photo', 'Poster', '🖼️', 'file', { img: true, opt: true }), f('topic', 'Topic', '🔎', 'text', { opt: true }), f('dir', 'Director', '🎥', 'combo', { ...NOT_MET_PICK, ph: 'Search Not Met people or type a name' }), LANG_F(), f('status', 'Status', '🔖', 'select', { o: WATCH }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+  // 🎙️ Learning resources › Podcasts: shows (or single episodes) to listen to, and what you got from them
+  pod: { f: [f('title', 'Podcast', '🎙️', 'text', { ph: 'Show or episode, or paste a link' }), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }),
+    f('host', 'Host', '🎤', 'combo', { ...NOT_MET_PICK, ph: 'Search Not Met people or type a name' }),
+    f('plat', 'Where you listen', '📱', 'combo', { opt: true, o: ['Spotify', 'YouTube', 'Apple Podcasts', 'JioSaavn', 'Google Podcasts', 'Amazon Music', 'Audible'], from: [['pod', 'plat']], filter: true, ph: 'e.g. Spotify' }),
+    f('url', 'Link', '🔗', 'url', { opt: true }), f('topic', 'Topic', '🔎', 'text', { opt: true, ph: 'e.g. Business, Health' }), LANG_F(),
+    f('status', 'Status', '🔖', 'select', { o: ['To listen', 'Listening', 'Listened'] }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
   // Physical logger: height once a year, weight once a week
   ht: { f: [f('date', 'Measured on', '📅', 'date'), f('h', 'Height', '📏', 'number', { ph: 'cm, e.g. 172', fmt: (v) => (+v ? `${+v} cm` : '—') }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date' },
   wt: { f: [f('date', 'Weighed on', '📅', 'date'), f('w', 'Weight', '⚖️', 'number', { ph: 'kg, e.g. 68.5', fmt: (v) => (+v ? `${+v} kg` : '—') }), f('wa', 'Waist circumference', '📐', 'number', { opt: true, ph: 'cm at the navel, e.g. 82', fmt: (v) => (+v ? `${+v} cm` : '—') }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date' },
@@ -993,7 +1000,7 @@ C.nm = {
   f: C.con.f.filter((x) => !['followEvery', 'followOn', 'edu', 'side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'spouse', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'
       ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true }),
-          f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title']], ph: 'Search your books, movies, songs… or type a title' })]
+          f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title'], ['pod', 'title']], ph: 'Search your books, movies, songs, podcasts… or type a title' })]
       : [x]
   ),
   sort: 'name',
@@ -1012,7 +1019,7 @@ export const NAV: NavItem[] = [
   { k: 'health', t: 'Physical', i: '🏃', scope: 'life', subs: [{ k: 'x', t: 'Physical' }] },
   { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
   { k: 'study', t: 'Study', i: '📚', subs: [{ k: 'word', t: 'Words' }, { k: 'subj', t: 'Subjects' }, { k: 'sk', t: 'Skills' }, { k: 'edu', t: 'Educational Institutes' },
-    { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' }] },
+    { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' }, { k: 'pod', t: 'Podcasts', g: 'Learning resources' }] },
   { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'contacts', t: 'Contacts' }, { k: 'team', t: 'Team', scope: 'work' }, { k: 'designations', t: 'Designations', scope: 'work' }, { k: 'notmet', t: 'Not Met' }, { k: 'settings', t: 'Settings' }], hrAfter: true },
   // goals: the long view (what you're aiming for over years), above Todo's day-to-day
   { k: 'goals', t: 'Goals', i: '🏔️', group: 'Productivity', subs: [{ k: 'x', t: 'Goals' }] },

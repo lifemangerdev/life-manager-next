@@ -30,7 +30,7 @@ export const clean = (v: any): any => {
 const LABELS: Record<string, string> = {
   todo: 'Tasks (to-dos)', hab: 'Habits (log: date → done)', sch: 'Current schedule (daily activities)', schi: 'Ideal schedule', ev: 'Calendar events', tt: 'Time tracker entries',
   goal: 'Goals', jr: 'Journal entries', note: 'Notes', word: 'Words / vocabulary', wsub: 'Word subjects', edu: 'Education', sk: 'Skills', plc: 'Places', sw: 'Software / apps',
-  idea: 'Ideas', bag: 'Bags / storage', qt: 'Quotes', ven: 'Vendors', bk: 'Books', video: 'Videos', crs: 'Courses', mus: 'Music', mv: 'Movies', dcm: 'Documentaries',
+  idea: 'Ideas', bag: 'Bags / storage', qt: 'Quotes', ven: 'Vendors', bk: 'Books', video: 'Videos', crs: 'Courses', mus: 'Music', mv: 'Movies', dcm: 'Documentaries', pod: 'Podcasts',
   con: 'Contacts', nm: 'People not met yet', exp: 'Expenses (amt = amount, date, cat = category)', inc: 'Money in / income', rfd: 'Refunds', bank: 'Bank accounts', bud: 'Budget items',
   sav: 'Savings goals', debt: 'Debts / loans', inv: 'Investments', wk: 'Jobs', frl: 'Freelance clients', biz: 'Businesses', wp: 'Workout plan', muscle: 'Muscles', exer: 'Physical exercises',
   yoga: 'Yoga poses', meal: 'Meals eaten', water: 'Water drunk (ml; goal: waterGoal setting, default 3000 ml a day)', dish: 'Dishes', cdoc: 'Documents', wt: 'Weight log', ht: 'Height log', prof: 'Profile & settings', me: 'About me', fcat: 'Expense categories',

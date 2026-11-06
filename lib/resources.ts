@@ -9,7 +9,7 @@ export function withFinishDate(k: string, before: any, after: any, today: string
   if (!now && was && after.doneOn) return { ...after, doneOn: '' };
   return after;
 }
-const SECTIONS: [string, string][] = [['bk', '📖 Books'], ['video', '▶️ Videos'], ['crs', '🎓 Courses'], ['mus', '🎵 Music'], ['dcm', '📽️ Documentaries'], ['mv', '🎬 Movies']];
+const SECTIONS: [string, string][] = [['bk', '📖 Books'], ['video', '▶️ Videos'], ['crs', '🎓 Courses'], ['mus', '🎵 Music'], ['dcm', '📽️ Documentaries'], ['mv', '🎬 Movies'], ['pod', '🎙️ Podcasts']];
 /** What was finished on a date, by kind. */
 export const finishedOn = (date: string, list: (k: string) => any[]) => SECTIONS.map(([k, label]) => ({
   k, label, names: list(k).filter((r: any) => (k === 'mus' ? String(r.created || '').slice(0, 10) : String(r.doneOn || '')) === date).map((r: any) => String(r.title || 'Untitled')),
