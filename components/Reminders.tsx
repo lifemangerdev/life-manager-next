@@ -7,7 +7,7 @@ import { fmtTime, ld } from '@/lib/util';
 import { NavCtx } from './pages/home';
 import { habArchived, occursOn, remOn } from './pages/planner';
 import { ALARM_SOUND_NAMES, C, rowScope } from '@/lib/config';
-import { stopTimer } from './pages/timer';
+import { schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer } from './pages/timer';
 import { firstName, speak, spokenFor, stopSpeaking, withName } from '@/lib/speak';
 
 const LEAD = 2; // minutes before the start time, unless Settings › Reminders says otherwise
@@ -16,7 +16,7 @@ const RUN_KEY = 'ttRun'; // the running timer (Time Tracker)
 
 // `up`: the timer's planned duration is over (rather than something starting soon)
 // `tt`: a time entry (added with a start and a duration) whose duration is over, rather than the running timer
-type Pop = { key: string; name: string; from: string; to?: string; tab: string; sub: string; up?: boolean; tt?: number; sound?: string; work?: boolean }; // work: rings with the 💼 work sound
+type Pop = { key: string; name: string; from: string; to?: string; tab: string; sub: string; up?: boolean; tt?: number; sound?: string; work?: boolean; src?: [string, any] }; // work: rings with the 💼 work sound; src: [list, row] it's for, to time it
 // an activity's "Reminder sound" (its label) → the sound's id
 const soundId = (label?: string) => ALARM_SOUND_NAMES.find(([, l]) => l === label)?.[0];
 const toM = (hhmm: string) => { const [h, m] = String(hhmm || '').split(':').map(Number); return Number.isNaN(h) ? -1 : h * 60 + (m || 0); };
@@ -176,12 +176,12 @@ export function Reminders() {
       const quiet = dndOn(profRef.current, now);
       if (quiet) setPops((cur) => (cur.some((p) => !p.up) ? cur.filter((p) => p.up) : cur));
       const due = new Map<string, Pop>();
-      const soon = (from: string, name: string, to: string | undefined, tab: string, sub: string, sound?: string, work?: boolean) => {
+      const soon = (from: string, name: string, to: string | undefined, tab: string, sub: string, sound?: string, work?: boolean, src?: [string, any]) => {
         const [h, m] = String(from).split(':').map(Number);
         const until = h * 60 + m - nowM;
         if (!on || quiet || until < 0 || until > lead) return;
         const key = `${from}|${String(name).trim().toLowerCase()}`;
-        if (!due.has(key)) due.set(key, { key, name, from, to, tab, sub, sound, work });
+        if (!due.has(key)) due.set(key, { key, name, from, to, tab, sub, sound, work, src });
       };
       // the schedule in use (the ideal one when "Ideal schedule on?" is ticked, else the current one), and habits
       // each one on or off in Settings › Reminders
@@ -189,16 +189,16 @@ export function Reminders() {
         listRef.current(k).forEach((x: any) => {
           if (!x.from || !x[nf] || !occursOn(x, day)) return;
           if (k === 'hab' && habArchived(x, listRef.current('hab'))) return; // paused
-          soon(x.from, x[nf], x.to, tab, sub, soundId(x.sound), rowScope(C[k], x) === 'work');
+          soon(x.from, x[nf], x.to, tab, sub, soundId(x.sound), rowScope(C[k], x) === 'work', [k, x]);
         })
       );
       // tasks due today that aren't done, at their start time (else their due time)
       if (remOn(profRef.current, 'todo')) listRef.current('todo').forEach((x: any) => {
         const at = x.from || x.dueT;
-        if (x.due === day && at && x.text && x.status !== 'Completed') soon(at, x.text, x.from ? x.to : undefined, 'todo', 'x', undefined, rowScope(C.todo, x) === 'work');
+        if (x.due === day && at && x.text && x.status !== 'Completed') soon(at, x.text, x.from ? x.to : undefined, 'todo', 'x', undefined, rowScope(C.todo, x) === 'work', ['todo', x]);
       });
       // 📅 calendar events today, at their time
-      listRef.current('ev').forEach((x: any) => { if (x.date === day && x.time && x.title) soon(x.time, x.title, undefined, 'cal', 'x'); });
+      listRef.current('ev').forEach((x: any) => { if (x.date === day && x.time && x.title) soon(x.time, x.title, undefined, 'cal', 'x', undefined, undefined, ['ev', x]); });
       // a time entry added before it ended (start + duration, or start – end, today) whose time is now up
       listRef.current('tt').forEach((x: any) => {
         if (x.date !== day || !x.start) return;
@@ -262,6 +262,14 @@ export function Reminders() {
   const run = S[RUN_KEY];
   const live = (p: Pop) => !p.tt && !!run && p.key.startsWith(`up|${run.start}|`);
   const entry = (p: Pop) => (p.tt ? list('tt').find((x: any) => x.id === p.tt) : null);
+  // ▶ the timer on what the reminder is for: a habit or task as itself, a schedule activity linked to its row, anything else by name
+  const startFor = (p: Pop) => {
+    const [k, x] = p.src || ['', null];
+    if (k === 'hab' && x) return startTimerForHabit(x, run, add, setKey);
+    if (k === 'todo' && x) return startTimerForTodo(x, run, add, setKey);
+    if ((k === 'sch' || k === 'schi') && x) return startTimerFor(p.name, x.cat || 'Other', schLink(k, x), run, add, setKey);
+    startTimerFor(p.name, x?.cat || 'Other', '', run, add, setKey);
+  };
   // a time entry ends where it was planned to (its duration is already logged); extending moves its end and rings again then
   const stopIt = (p: Pop) => { if (live(p)) stopTimer(run, add, setKey); close(p.key); };
   const another = (p: Pop) => { if (live(p)) stopTimer(run, add, setKey); close(p.key); nav('timer', 'x'); };
@@ -305,7 +313,8 @@ export function Reminders() {
             <span className="mu">{p.up ? 'The time you planned for it is over' : `${fmtTime(p.from)}${p.to ? ' ~ ' + fmtTime(p.to) : ''}`}</span>
           </div>
           <div className="rmd-act">
-            <button type="button" className="lk" onClick={(e) => { e.stopPropagation(); nav(p.tab, p.sub); close(p.key); }}>Open</button>
+            {/* ▶ start timing it straight away (a running timer is saved first); the pop-up, alarm and voice stop */}
+            <button type="button" className="btn rmd-start" onClick={(e) => { e.stopPropagation(); startFor(p); close(p.key); }}>▶ Start timer</button>
             <button type="button" className="x" aria-label="Dismiss" onClick={(e) => { e.stopPropagation(); close(p.key); }}>✕</button>
           </div>
         </div>
