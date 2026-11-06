@@ -341,7 +341,8 @@ function PickExercise({ day, mus }: { day: string; mus?: string }) {
  * The week as you'd write it down: each day with its muscle targets (set right here), and under each target the
  * exercises for it; ＋ adds one for that day and muscle.
  */
-function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: string) => void; onEdit: (r: any) => void; onDelete: (r: any) => void }) {
+/** `only`: just that day (☀️ Today), with the every-day warm-up and cool-down. */
+function WeekPlan({ onAdd, onEdit, onDelete, only }: { onAdd: (day: string, mus: string) => void; onEdit: (r: any) => void; onDelete: (r: any) => void; only?: string }) {
   const { S, list, setKey, patch, del, add } = useStore();
   const nav = useContext(NavCtx);
   const rows = list('wp');
@@ -404,9 +405,9 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
     setMerging('');
   };
   return (
-    <Card title="📅 Week at a glance">
+    <Card title={only ? `☀️ Today · ${DAY_NAMES[only] || only}` : '📅 Week at a glance'}>
       <datalist id="wp-muscles">{MUSCLES.map((m) => <option key={m} value={m} />)}</datalist>
-      {repeats.map((g) => (
+      {(only ? [] : repeats).map((g) => (
         <p key={g.name} className="wplan-repeat" role="status">
           🔁 <b>{g.name}</b> is on {g.days} days.{' '}
           {merging === g.name ? <>Keep one, with {g.rows[0].day}’s details, and delete the other {g.rows.length - 1}? <button type="button" className="fclear" onClick={() => makeDaily(g)}>Yes, make it every day</button> <button type="button" className="fclear" onClick={() => setMerging('')}>Cancel</button></>
@@ -418,7 +419,7 @@ function WeekPlan({ onAdd, onEdit, onDelete }: { onAdd: (day: string, mus: strin
         {daily.length ? exercises(daily) : <p className="mu" style={{ margin: 0, fontSize: 13 }}>Add what you do to start each workout, once here.</p>}
       </div>
       <div className="wplan">
-        {weekDays().map((d) => {
+        {(only ? [only] : weekDays()).map((d) => {
           const ex = rows.filter((r: any) => r.day === d);
           const targets = targetsOf(d);
           const other = ex.filter((r: any) => !targets.some((t) => inMuscle(t, r.mus)));
@@ -504,7 +505,7 @@ export function Workout() {
   const planApi = useRef<{ add: (defaults?: Record<string, string>) => void; edit: (r: any) => void; remove: (r: any) => void } | null>(null);
   const all = list('wp'), days = new Set(all.map((r: any) => r.day)).size;
   // like Habits: 📅 the week to follow, and 🛠️ the list to manage (the week's ＋ / ✏️ / ✕ open the list's pop-ups either way)
-  const [ptab, setPtab] = useState<'week' | 'manage'>('week');
+  const [ptab, setPtab] = useState<'today' | 'week' | 'manage'>('today');
   useExercisesFromPlan();
   const { add } = useStore();
   // picking an exercise fills in its muscle; a new one joins Exercises
@@ -527,12 +528,13 @@ export function Workout() {
       main={
         <>
           <div className="sub" role="tablist" aria-label="Workout plan">
+            <button role="tab" aria-selected={ptab === 'today'} className={ptab === 'today' ? 'on' : ''} onClick={() => setPtab('today')}>☀️ Today ({plan.length})</button>
             <button role="tab" aria-selected={ptab === 'week'} className={ptab === 'week' ? 'on' : ''} onClick={() => setPtab('week')}>📅 Workout plan</button>
             <button role="tab" aria-selected={ptab === 'manage'} className={ptab === 'manage' ? 'on' : ''} onClick={() => setPtab('manage')}>🛠️ Manage plan ({all.length})</button>
           </div>
-          {ptab === 'week' ? <WeekPlan onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} /> : null}
+          {ptab !== 'manage' ? <WeekPlan key={ptab} only={ptab === 'today' ? td : undefined} onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} /> : null}
           {/* the same exercises as the week, as a list to manage; on the week tab it stays hidden, there for its pop-ups */}
-          <div className={ptab === 'week' ? 'crud-popups-only' : undefined}>
+          <div className={ptab !== 'manage' ? 'crud-popups-only' : undefined}>
           <Crud k="wp" empty="Build your weekly plan." editable photoInTitle confirmDelete="exercise" onChange={fillExercise} onAdded={toExercises} onEdited={(_, r) => toExercises(r)} controller={(api) => (planApi.current = api)} />
           </div>
         </>
