@@ -2,7 +2,7 @@
 import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
 import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
-import { blocksOf, boldParts, isFormatted, nextMarker, toggleList } from '@/lib/richtext';
+import { blocksOf, boldParts, indentLines, inList, isFormatted, ListNode, nextMarker, toggleList } from '@/lib/richtext';
 import { colourCss } from '@/lib/colours';
 import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocache';
 import { useScope } from '@/lib/scope';
@@ -1071,6 +1071,7 @@ function NotesInput({ name, def, ph }: { name: string; def: string; ph?: string 
     el.dispatchEvent(new Event('input', { bubbles: true }));
     el.focus(); el.setSelectionRange(a, b); grow(el);
   };
+  const indent = (dir: 1 | -1) => { const el = box.current; if (!el) return false; const r = indentLines(el.value, el.selectionStart, el.selectionEnd, dir); if (r.changed) put(r.text, r.start, r.end); return r.changed; };
   const list = (kind: 'ul' | 'ol') => { const el = box.current; if (!el) return; const r = toggleList(el.value, el.selectionStart, el.selectionEnd, kind); put(r.text, r.start, r.end); };
   const bold = () => {
     const el = box.current;
@@ -1085,6 +1086,8 @@ function NotesInput({ name, def, ph }: { name: string; def: string; ph?: string 
         <button type="button" title="Bullet list" onMouseDown={(e) => e.preventDefault()} onClick={() => list('ul')}>• List</button>
         <button type="button" title="Numbered list" onMouseDown={(e) => e.preventDefault()} onClick={() => list('ol')}>1. List</button>
         <button type="button" title="Bold (wraps the selected text in **)" onMouseDown={(e) => e.preventDefault()} onClick={bold}><b>B</b></button>
+        <button type="button" title="Indent the list item (Tab)" aria-label="Indent" onMouseDown={(e) => e.preventDefault()} onClick={() => indent(1)}>⇥</button>
+        <button type="button" title="Move the list item back out (Shift + Tab)" aria-label="Outdent" onMouseDown={(e) => e.preventDefault()} onClick={() => indent(-1)}>⇤</button>
       </span>
       <textarea
         ref={(el) => { (box as any).current = el; if (el) grow(el); }}
@@ -1095,6 +1098,8 @@ function NotesInput({ name, def, ph }: { name: string; def: string; ph?: string 
         className="notes-in"
         onInput={(e) => grow(e.currentTarget)}
         onKeyDown={(e) => {
+          // in a list, Tab / Shift + Tab indent and outdent (elsewhere Tab moves on to the next field as usual)
+          if (e.key === 'Tab' && inList(e.currentTarget.value, e.currentTarget.selectionStart)) { e.preventDefault(); indent(e.shiftKey ? -1 : 1); return; }
           if (e.key !== 'Enter' || e.nativeEvent.isComposing) return;
           const el = e.currentTarget, v = el.value, at = el.selectionStart;
           const lineStart = v.lastIndexOf('\n', at - 1) + 1, line = v.slice(lineStart, at);
@@ -1120,12 +1125,14 @@ export function RichText({ text, className, style }: { text: any; className?: st
   const t = String(text ?? '');
   if (!isFormatted(t)) return <span className={className} style={{ whiteSpace: 'pre-line', ...style }}><LinkText text={t} /></span>;
   const inline = (s: string) => boldParts(s).map(([x, b], i) => (b ? <b key={i}><LinkText text={x} /></b> : <LinkText key={i} text={x} />));
+  // a list, with any lists indented under its items
+  const listOf = (n: ListNode, key: any): ReactNode => {
+    const items = n.items.map((x, j) => <li key={j}>{inline(x.text)}{x.kids.map((k, m) => listOf(k, m))}</li>);
+    return n.t === 'ul' ? <ul key={key}>{items}</ul> : <ol key={key} start={n.start}>{items}</ol>;
+  };
   return (
     <span className={'rich' + (className ? ' ' + className : '')} style={style}>
-      {blocksOf(t).map((b, i) => (b.t === 'p'
-        ? (b.text.trim() ? <span key={i} className="rich-p">{inline(b.text)}</span> : null)
-        : b.t === 'ul' ? <ul key={i}>{b.items.map((x, j) => <li key={j}>{inline(x)}</li>)}</ul>
-        : <ol key={i} start={b.start}>{b.items.map((x, j) => <li key={j}>{inline(x)}</li>)}</ol>))}
+      {blocksOf(t).map((b, i) => (b.t === 'p' ? (b.text.trim() ? <span key={i} className="rich-p">{inline(b.text)}</span> : null) : listOf(b, i)))}
     </span>
   );
 }
