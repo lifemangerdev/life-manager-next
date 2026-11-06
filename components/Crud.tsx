@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
-import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, workDefaults } from '@/lib/config';
+import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, monthlyLabel, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
 import { blocksOf, boldParts, indentLines, inList, isFormatted, ListNode, nextMarker, toggleList } from '@/lib/richtext';
 import { colourCss } from '@/lib/colours';
@@ -1671,6 +1671,8 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   const { list } = useStore();
   const v = fieldVal(f, r);
   if (f.onlyIf && !f.onlyIf(r)) return <>—</>;
+  // 🔁 a monthly one on a weekday of the month says which: "Monthly · 4th Sunday of the month"
+  if (f.n === 'rec' && monthlyLabel(r)) return <>Monthly · {monthlyLabel(r)}</>;
   if (f.copy && v) return <span className="linkout">{String(v)} <CopyBtn text={String(v)} label={`Copy ${f.l.toLowerCase()}`} /></span>;
   // a schedule activity's sub-activities can be folded away
   if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} reset={f.reset} miss={f.miss} fold={f.miss && r?.id != null ? `${f.n}-${r.id}` : undefined} />;

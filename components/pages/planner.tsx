@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { bizIds, C, delegName, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, TIMES_OF_DAY, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
+import { bizIds, C, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, TIMES_OF_DAY, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
@@ -500,7 +500,8 @@ export function occursOn(x: any, d: string) {
     case 'Once': return !!x.start && d === x.start;
     case 'Daily': return true;
     case 'Weekly': return days.length ? days.includes(dn) : st ? (st.getDay() === dt.getDay()) : true;
-    case 'Monthly': return sameDay();
+    // 📆 on a weekday of the month (e.g. the 4th Sunday), else the same date each month
+    case 'Monthly': return x.mby === MONTH_WD ? isNthWeekday(dt, x.mnth, x.mwd) : sameDay();
     case 'Quarterly': return months % 3 === 0 && sameDay();
     case 'Yearly': return months % 12 === 0 && sameDay();
     case 'Every 5 years': return months % 60 === 0 && sameDay();
@@ -523,7 +524,7 @@ const perWeek = (x: any) => {
 };
 
 // properties an activity and its linked habit share; changing them on either side updates the other
-const ROLLED = ['rec', 'days', 'start', 'from', 'to', 'cat', 'ideal'];
+const ROLLED = ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'cat', 'ideal'];
 
 /**
  * Keeps a current-schedule activity and its habit in step. The habit holds the link (`hab.sch` = activity id).
@@ -1038,7 +1039,7 @@ export function Habits() {
             parentField="parent"
             // a sub-habit is added with ↳＋ Sub-habit on its main habit, not by picking one in the form
             formHide={['parent']}
-            inheritFromParent={['share', 'biz', 'rec', 'days', 'start', 'from', 'to', 'todSet', 'minDur', 'cat', 'work', 'wcat']}
+            inheritFromParent={['share', 'biz', 'rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'todSet', 'minDur', 'cat', 'work', 'wcat']}
             childLabel="sub-habit"
             // the table shows only these, in this order (Added / edited is always last)
             tableOrder={HAB_COLS}

@@ -389,9 +389,22 @@ export const WCAT_F = f('wcat', 'Business area', '🧩', 'select', { opts: wcatV
 
 // how often a schedule activity or habit repeats; shared (rolled up) between an activity and its linked habit
 export const REPEAT = ['Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
+export const MONTH_WD = 'A weekday of the month', NTH = ['1st', '2nd', '3rd', '4th', 'Last'];
+/** Whether a date is the nth weekday of its month, e.g. the 4th Sunday or the last Friday. */
+export function isNthWeekday(d: Date, nth: string, day: string) {
+  if (!nth || !day || DAYS[(d.getDay() + 6) % 7] !== day) return false;
+  if (nth === 'Last') return d.getDate() + 7 > new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return Math.ceil(d.getDate() / 7) === NTH.indexOf(nth) + 1;
+}
+/** "4th Sunday of the month", for showing how a monthly one repeats. */
+export const monthlyLabel = (r: any) => (r?.rec === 'Monthly' && r?.mby === MONTH_WD && r?.mnth && r?.mwd ? `${r.mnth} ${r.mwd} of the month` : '');
 const REPEAT_F: Field[] = [
   f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
   f('rec', 'Repeats', '🔁', 'select', { o: REPEAT }),
+  // 📆 monthly on a weekday of the month, e.g. the 4th Sunday (else the same date each month, from Starts on)
+  f('mby', 'Monthly on', '📆', 'select', { o: [MONTH_WD], none: 'Same date each month', opt: true, noCol: true, showWhen: ['rec', ['Monthly']] }),
+  f('mnth', 'Which', '#️⃣', 'select', { o: NTH, opt: true, noCol: true, inline: true, showWhen: ['mby', [MONTH_WD]] }),
+  f('mwd', 'Day', '📆', 'select', { o: DAYS, opt: true, noCol: true, inline: true, showWhen: ['mby', [MONTH_WD]] }),
   f('days', 'Days (for weekly)', '📆', 'multi', { o: DAYS, opt: true, hideWhen: ['rec', ['Daily', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years']] }),
   f('start', 'Starts on (sets the day for monthly / quarterly / yearly)', '📅', 'date', { blank: true, hideWhen: ['rec', ['Daily']], noCol: true }),
 ];
