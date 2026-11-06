@@ -505,8 +505,11 @@ describe('a sub-activity linked to a budget item', () => {
 describe('workout exercises', () => {
   it('have their own tab, and the plan picks from them', async () => {
     const { C } = await import('@/lib/config');
-    const { Workout } = await import('@/components/pages/health');
-    expect(renderToString(h(Workout))).toContain('Exercises (');
+    const { Physical, Workout } = await import('@/components/pages/health');
+    // the 5th tab of Physical, after Muscle balance (not inside the Workout plan tab)
+    const html = renderToString(h(Physical));
+    expect(html.indexOf('Exercises')).toBeGreaterThan(html.indexOf('Muscle balance'));
+    expect(renderToString(h(Workout))).not.toContain('Exercises (');
     expect(C.exer.unique).toBe('name');
     expect((C.wp.f.find((x: any) => x.n === 'ex') as any).from[0][0]).toBe('exer');
   });
