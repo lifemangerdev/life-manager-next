@@ -28,7 +28,7 @@ export function bulkChanges(v: Record<string, string>) {
 const opts = (n: string) => (C.bud.f.find((f) => f.n === n)?.o || []) as string[];
 const FIELDS: [string, string, string[]][] = [
   ['ctype', '📐 Cost type', opts('ctype')], ['cdir', '🧭 Direct / Indirect', opts('cdir')], ['rec', '🔁 Payment recurring', opts('rec')], ['use', '♻️ Usage recurring', opts('use')],
-  ['nw', '⚖️ Need / Want', opts('nw')], ['kind', '📦 Service / Goods', opts('kind')], ['stock', '📦 Stock', ['In stock', 'Out of stock']], ['season', '🌦️ Season', opts('season')],
+  ['nw', '⚖️ Need / Want', opts('nw')], ['kind', '📦 Service / Goods', opts('kind')], ['stock', '📦 Stock', ['In stock', 'Out of stock']], ['season', '🌦️ Season', opts('season')], ['gender', '🚻 For which gender', opts('gender')],
 ];
 
 /** ✏️ Change the ticked budget items together. */

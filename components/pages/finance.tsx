@@ -1418,6 +1418,7 @@ export function Budget() {
           {b.ctype ? <span className="tag">{b.ctype}</span> : null}
           {b.cdir ? <span className="tag">{b.cdir}</span> : null}
           {b.kind ? <span className="tag">{b.kind}</span> : null}
+          {b.gender ? <span className="tag" title="For which gender">{({ Male: '👨', Female: '👩', Unisex: '🚻', 'N/A': '➖', Other: '⚧' } as Record<string, string>)[b.gender] || '🚻'} {b.gender}</span> : null}
           {b.use ? <span className="tag">Used {String(b.use).toLowerCase()}</span> : null}
         </div>
         <div className="bc-money">
