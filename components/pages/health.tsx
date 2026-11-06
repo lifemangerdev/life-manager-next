@@ -321,6 +321,8 @@ function Exercises() {
     <Crud
       k="exer" empty="No exercises yet. Add one, or put one in your plan." editable photoInTitle confirmDelete="exercise"
       onEdited={renamed}
+      // ✓ green beside the name of an exercise that's in your workout plan
+      titleSuffix={(x) => (inPlan(x).length ? <span className="inplan" title={`In your workout plan (${inPlan(x).map((r: any) => r.day).join(', ')})`} aria-label="In your workout plan">✓</span> : null)}
       extra={[{ l: 'In your plan', ic: '📅', cell: (x) => { const ex = inPlan(x); return ex.length ? (
         <ul className="mus-ex">{ex.map((r: any) => <li key={r.id}><span className="tag">{r.day}</span>{exDetail(r) ? <span className="mu"> {exDetail(r)}</span> : null}</li>)}</ul>
       ) : <span className="mu">Not in your plan yet</span>; } }]}
