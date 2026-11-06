@@ -433,7 +433,7 @@ function WeekPlan({ onAdd, onEdit, onDelete, only }: { onAdd: (day: string, mus:
           const other = ex.filter((r: any) => !targets.some((t) => inMuscle(t, r.mus)));
           const addTarget = (v: string) => { v = v.trim(); if (v && !targets.some((t) => same(t, v))) setTargets(d, [...targets, v]); setAdding(null); };
           return (
-            <div key={d} className={'wplan-day' + (d === td ? ' today' : '')}>
+            <div key={d} className={'wplan-day' + (d === td ? ' wp-today' : '')}>
               <div className="wplan-h">
                 <b>{DAY_NAMES[d]}</b>
                 {targets.map((t) => (
