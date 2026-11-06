@@ -24,14 +24,16 @@ export async function stopSpeaking() {
   } catch { /* nothing to stop */ }
 }
 
-/** Says it once; any speaking already going on is cut short. Fails quietly where there's no voice. */
-export async function speak(text: string) {
+/** Says it once, and finishes when it's been said; any speaking already going on is cut short. Fails quietly where there's no voice. */
+export async function speak(text: string): Promise<void> {
   if (!text.trim()) return;
+  // never waits longer than it could take to say (in case the end isn't reported)
+  const most = new Promise<void>((r) => setTimeout(r, 1500 + text.length * 90));
   try {
     if (Capacitor.isNativePlatform()) {
       const { TextToSpeech } = await import('@capacitor-community/text-to-speech');
       await TextToSpeech.stop().catch(() => {});
-      await TextToSpeech.speak({ text, lang: 'en-IN', rate: 1, pitch: 1, volume: 1, category: 'playback' });
+      await Promise.race([TextToSpeech.speak({ text, lang: 'en-IN', rate: 1, pitch: 1, volume: 1, category: 'playback' }), most]);
       return;
     }
     const s = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
@@ -39,6 +41,8 @@ export async function speak(text: string) {
     s.cancel();
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-IN';
+    const done = new Promise<void>((r) => { u.onend = () => r(); u.onerror = () => r(); });
     s.speak(u);
+    await Promise.race([done, most]);
   } catch { /* no voice here */ }
 }

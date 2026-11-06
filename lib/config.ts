@@ -401,7 +401,7 @@ export const VIA = ['Equipment', 'Bodyweight'];
 export const PRODCAT_KEY = 'prodcat';
 export const PRODUCT_CATS = ['Stationery', 'Electronics', 'Groceries', 'Clothing', 'Footwear', 'Accessories', 'Personal care', 'Medicines', 'Kitchenware', 'Appliances', 'Furniture', 'Home decor', 'Cleaning supplies', 'Books', 'Toys', 'Sports & fitness', 'Jewellery', 'Software & apps', 'Tools & hardware', 'Gifts'];
 export const prodCatIcon = (l: (k: string) => any[], v: any) => l(PRODCAT_KEY).find((c: any) => String(c.name || '').trim().toLowerCase() === String(v || '').trim().toLowerCase())?.icon || '';
-const PRODCAT_F = f('pcatg', 'Product category', '🛍️', 'combo', { opt: true, create: 'product category', o: PRODUCT_CATS, from: [[PRODCAT_KEY, 'name', '🛍️ Product category'], ['bud', 'pcatg'], ['exp', 'pcatg']], filter: true, ph: 'e.g. Stationery, Electronics' });
+const PRODCAT_F = f('pcatg', 'Product category', '🛍️', 'chips', { opt: true, o: PRODUCT_CATS, from: [[PRODCAT_KEY, 'name', '🛍️ Product category'], ['bud', 'pcatg'], ['exp', 'pcatg']], filter: true, ph: 'e.g. Stationery, Electronics' });
 /** 💧 250 → "250 ml", 1500 → "1.5 L". */
 export const fmtWater = (ml: number) => (!ml ? '—' : ml >= 1000 ? `${Math.round(ml / 100) / 10} L` : `${Math.round(ml)} ml`);
 export const WATER_GOAL = 3000; // ml a day, until you set your own

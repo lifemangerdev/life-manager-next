@@ -77,11 +77,20 @@ const soundOf = (id?: string) => SOUNDS.find((x) => x.id === id) || SOUNDS.find(
  * background tab — until stopRing(). `vol` 0–100.
  */
 let ring: AudioBufferSourceNode | null = null;
+// its loudness, so it can be turned down while a reminder is read out (and back up after)
+let ringGain: GainNode | null = null, ringVol = 1;
+/** 🔉 the alarm quieter (to a fifth) while the voice speaks, so the words are clear. */
+export function duckRing(on: boolean) {
+  const a = ctx;
+  if (!ringGain || !a) return;
+  ringGain.gain.setTargetAtTime(on ? ringVol * 0.2 : ringVol, a.currentTime, 0.12);
+}
 function startRing(id?: string, vol = 100) {
   const a = audio();
   if (!a || ring) return;
   const g = a.createGain();
   g.gain.value = Math.max(0, Math.min(1, vol / 100));
+  ringGain = g; ringVol = g.gain.value;
   ring = a.createBufferSource();
   ring.buffer = soundOf(id).make(a);
   ring.loop = true;
@@ -91,7 +100,7 @@ function startRing(id?: string, vol = 100) {
 }
 function stopRing() {
   try { ring?.stop(); } catch {}
-  ring = null;
+  ring = null; ringGain = null;
 }
 
 /** ▶ Preview a sound for a few seconds (Settings). */
@@ -235,9 +244,11 @@ export function Reminders() {
   const speaking = ringing && prof.remSpeak !== 'off';
   useEffect(() => {
     if (!speaking) return;
-    const first = setTimeout(() => speak(said), 1200);
-    const again = setInterval(() => speak(said), 9000);
-    return () => { clearTimeout(first); clearInterval(again); stopSpeaking(); };
+    // the alarm goes quieter while it speaks, and back up after
+    const say = async () => { duckRing(true); try { await speak(said); } finally { duckRing(false); } };
+    const first = setTimeout(say, 1200);
+    const again = setInterval(say, 9000);
+    return () => { clearTimeout(first); clearInterval(again); stopSpeaking(); duckRing(false); };
   }, [speaking, said]);
   useEffect(() => {
     if (!ringing) return;

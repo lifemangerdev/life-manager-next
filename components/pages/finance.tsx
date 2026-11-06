@@ -661,7 +661,7 @@ export function Expenses() {
         // the budget's need / want is the starting answer for its expenses
         if (b.nw && el.nw && !el.nw.value) el.nw.value = b.nw;
         // and its product category (e.g. Stationery)
-        if (b.pcatg && el.pcatg && !el.pcatg.value) setFieldValue(el.pcatg, b.pcatg);
+        if ([].concat(b.pcatg || []).length && !chipValues(form, 'pcatg').length) setChipValues(form, 'pcatg', [].concat(b.pcatg || []).map(String));
         // and its price per piece (the budget's ideal price — or older budgets' price per piece — else its amount ÷ its qty), so Qty × price works out the total —
         // only while the expense's price and amount are still empty
         const unit = budPrice(b) || +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
@@ -1758,12 +1758,13 @@ function ProductCategories() {
   const { list, setKey } = useStore();
   const [open, setOpen] = useState<any>(null);
   const rows = list(PRODCAT_KEY);
-  const usedIn = (name: string) => ['bud', 'exp'].reduce((n, k) => n + list(k).filter((r: any) => String(r.pcatg || '').trim().toLowerCase() === name.trim().toLowerCase()).length, 0);
+  const has = (r: any, name: string) => ([] as any[]).concat(r.pcatg ?? []).some((x) => String(x || '').trim().toLowerCase() === name.trim().toLowerCase());
+  const usedIn = (name: string) => ['bud', 'exp'].reduce((n, k) => n + list(k).filter((r: any) => has(r, name)).length, 0);
   // renaming one renames it on every budget item and expense
   const renamed = (before: any, after: any) => {
     const from = String(before.name || '').trim(), to = String(after.name || '').trim();
     if (!from || from.toLowerCase() === to.toLowerCase()) return;
-    ['bud', 'exp'].forEach((k) => setKey(k, list(k).map((r: any) => (String(r.pcatg || '').trim().toLowerCase() === from.toLowerCase() ? { ...r, pcatg: to } : r))));
+    ['bud', 'exp'].forEach((k) => setKey(k, list(k).map((r: any) => (has(r, from) ? { ...r, pcatg: ([] as any[]).concat(r.pcatg ?? []).map((x) => (String(x || '').trim().toLowerCase() === from.toLowerCase() ? to : x)) } : r))));
   };
   const addCommon = () => { let id = Date.now(); const have = new Set(rows.map((r: any) => String(r.name).toLowerCase())); setKey(PRODCAT_KEY, [...rows, ...PRODUCT_CATS.filter((n) => !have.has(n.toLowerCase())).map((name) => ({ id: id++, name, created: new Date().toISOString() }))]); };
   if (open) return <CategoryPage cat={open} kind="🛍️ Product category" groups={productGroups()} onBack={() => setOpen(null)} />;
