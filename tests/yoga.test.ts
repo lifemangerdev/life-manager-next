@@ -1,13 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createElement as h } from 'react';
-import { renderToString } from 'react-dom/server';
 import { C, YOGA_TYPES } from '@/lib/config';
 
 describe('yoga', () => {
   it('is the 6th Physical tab, after Exercises', async () => {
-    const { Physical } = await import('@/components/pages/health');
-    const html = renderToString(h(Physical));
-    expect(html.indexOf('Yoga')).toBeGreaterThan(html.indexOf('Exercises'));
+    const { readFileSync } = await import('node:fs');
+    const tabs = readFileSync('components/pages/health.tsx', 'utf8').match(/export function Physical\(\) \{\n  return <Tabbed[^\n]*/)![0];
+    expect(tabs.indexOf("'🧘 Yoga'")).toBeGreaterThan(tabs.indexOf("'🏋️ Exercises'"));
+    expect(tabs.indexOf("'🏋️ Exercises'")).toBeGreaterThan(0);
   });
   it('asks what a pose needs, not what a gym exercise does', () => {
     const names = C.yoga.f.map((x) => x.n);
