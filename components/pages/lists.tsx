@@ -1295,7 +1295,7 @@ export function Bags() {
     const b = list('bud').find((x: any) => `bud:${x.id}` === key);
     return n + (b ? +b.qty || 1 : 0);
   }, 0), 0);
-  return <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" fieldTotals={{ name: (rows) => `${rows.length} bag${rows.length === 1 ? '' : 's'} · ${qtyIn(rows)} qty`, inside: (rows) => `${qtyIn(rows)} qty` }}
+  return <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" titlePrefix={(g) => (g.icon ? <span className="bag-ic">{g.icon} </span> : null)} fieldTotals={{ name: (rows) => `${rows.length} bag${rows.length === 1 ? '' : 's'} · ${qtyIn(rows)} qty`, inside: (rows) => `${qtyIn(rows)} qty` }}
     onAdded={(g) => toBudget(null, g)} onEdited={(b, g) => toBudget(b, g)} onDeleted={(g) => toBudget(g, null)} />;
 }
 /** 🏫 Your schools, colleges and universities; each one's people are linked both ways with Contacts. */

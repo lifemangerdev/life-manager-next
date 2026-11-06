@@ -1441,7 +1441,7 @@ export function Budget() {
           <div className="bc-tags">
             {[].concat(b.brands || []).map((m: string) => { const logo = venLogo(m); return <span key={'b' + m} className="tag withpic" title="Brand">{logo ? <AttImg att={logo} alt="" className="logo" /> : '🏷️ '}{m}</span>; })}
             {[].concat(b.merch || []).map((m: string) => { const logo = venLogo(m); return <span key={m} className="tag withpic">{logo ? <AttImg att={logo} alt="" className="logo" /> : '🏪 '}{m}</span>; })}
-            {inBags(b).map((g: any) => <span key={g.id} className="tag withpic" title="Kept in this bag">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : '👜 '}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>)}
+            {inBags(b).map((g: any) => <span key={g.id} className="tag withpic" title="Kept in this bag">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : `${g.icon || '👜'} `}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>)}
             {[].concat(b.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>)}
           </div>
         ) : null}
@@ -1545,7 +1545,7 @@ export function Budget() {
         // Important / Urgent as small badges in the table, like Todo
         { l: 'Flags', ic: '🚩', after: 'nw', cell: (r) => (r.important || r.urgent ? <span className="flags">{r.important ? <span className="tag" title="Important">📌</span> : null}{r.urgent ? <span className="tag" title="Urgent">🚨</span> : null}</span> : null) },
         // the bags (Lists › Bags) this item is kept in
-        { l: 'In bag', ic: '👜', after: 'merch', cell: (r) => inBags(r).length ? inBags(r).map((g: any) => <span key={g.id} className="tag withpic">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : '👜 '}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>) : null },
+        { l: 'In bag', ic: '👜', after: 'merch', cell: (r) => inBags(r).length ? inBags(r).map((g: any) => <span key={g.id} className="tag withpic">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : `${g.icon || '👜'} `}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>) : null },
         ...(mode === 'today' ? [{ l: "Today's cost", ic: '🛒', after: 'lim', cell: (r: any) => money(amountPerDay(r)), total: (rows: any[]) => `Total ${money(rows.reduce((a, r) => a + amountPerDay(r), 0))}` }] : []),
         { l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' },
       ]}
