@@ -80,6 +80,14 @@ const authMessage = (msg: string) =>
   : /fetch/i.test(msg) ? 'Could not reach the server. Check your internet connection.'
   : msg;
 
+/** Tabs of this app in the same browser tell each other when they've saved, so they update at once. */
+let tabsCh: BroadcastChannel | null | undefined;
+const tabsChannel = () => {
+  if (tabsCh !== undefined) return tabsCh;
+  try { tabsCh = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lifemgr-sync') : null; } catch { tabsCh = null; }
+  return tabsCh;
+};
+
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [S, setS] = useState<any>(null);
   const [authenticated, setAuthenticated] = useState(false);
@@ -96,6 +104,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // what each section was when last read or saved here, so a save can tell if it's changed elsewhere
   const bases = useRef(new Map<string, Base>());
   const flushing = useRef<Promise<boolean> | null>(null);
+  // the sections being sent right now: a check for changes leaves only these alone (not every section)
+  const sendingNow = useRef(new Set<string>());
   const sectionDb: SectionDb = useMemo(() => ({
     update: async (key, value, at) => {
       const now = new Date().toISOString();
@@ -152,6 +162,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       held.forEach((k) => dirty.current.add(k));
       const sending = keys.filter((k) => !held.includes(k));
       const gone = sending.filter((k) => s[k] === undefined);
+      sendingNow.current = new Set(sending);
       const failed = new Set<string>();
       const saveOne = async (k: string) => {
         try {
@@ -186,25 +197,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return true;
     })();
     flushing.current = run;
-    try { return await run; } finally { flushing.current = null; }
+    try { return await run; } finally {
+      flushing.current = null; sendingNow.current = new Set();
+      // other tabs of this app in this browser check straight away (other devices hear through Supabase)
+      try { tabsChannel()?.postMessage('saved'); } catch {}
+    }
   }, [sectionDb, showSection, persist]);
 
   /** Picks up what's been saved elsewhere, so this tab doesn't keep working from an old copy. */
   const pull = useCallback(async () => {
-    if (!uid || !latest.current || flushing.current) return;
+    if (!uid || !latest.current) return;
+    // a section changed here, or being sent right now, is left alone: its save merges what changed elsewhere
+    const busy = (k: string) => dirty.current.has(k) || sendingNow.current.has(k);
     try {
       const { data, error } = await supabase.from('user_data').select('key, updated_at');
       if (error || !data) return;
-      const changed = data.filter((r) => bases.current.get(r.key)?.at !== r.updated_at && !dirty.current.has(r.key)).map((r) => r.key);
+      const changed = data.filter((r) => bases.current.get(r.key)?.at !== r.updated_at && !busy(r.key)).map((r) => r.key);
       if (!changed.length) return;
-      const { data: rows } = await supabase.from('user_data').select('key, value, updated_at').in('key', changed);
-      for (const r of rows || []) {
-        if (dirty.current.has(r.key)) continue;
-        const value = vaultKey ? await openRows(vaultKey, r.key, r.value) : r.value;
-        if (dirty.current.has(r.key) || flushing.current) continue; // changed here while reading: the save merges them
-        bases.current.set(r.key, { value, at: r.updated_at });
-        showSection(r.key, value);
-      }
+      // each section on its own, small ones first: a large one (e.g. 60,000 words) never holds up a small one (e.g. the timer)
+      const size = (k: string) => (Array.isArray(latest.current?.[k]) ? latest.current[k].length : 0);
+      await Promise.all(changed.sort((a, b) => size(a) - size(b)).map(async (k) => {
+        const was = bases.current.get(k)?.at;
+        try {
+          const { data: r, error: e } = await supabase.from('user_data').select('key, value, updated_at').eq('key', k).maybeSingle();
+          if (e || !r || busy(k)) return;
+          const value = vaultKey ? await openRows(vaultKey, k, r.value) : r.value;
+          // changed here while reading (or saved meanwhile, which is newer): the save merges them
+          if (busy(k) || bases.current.get(k)?.at !== was) return;
+          bases.current.set(k, { value, at: r.updated_at });
+          showSection(k, value);
+        } catch { /* this one next time */ }
+      }));
     } catch { /* offline: next time */ }
   }, [showSection]);
 
@@ -318,8 +341,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const offline = () => setSaveError(OFFLINE_MSG);
     window.addEventListener('online', online);
     window.addEventListener('offline', offline);
+    const tabs = tabsChannel();
+    const fromTab = () => { clearTimeout(soon); soon = setTimeout(pull, 150); };
+    tabs?.addEventListener('message', fromTab);
     const live = supabase.channel('user_data').on('postgres_changes', { event: '*', schema: 'public', table: 'user_data' }, () => { clearTimeout(soon); soon = setTimeout(pull, 300); }).subscribe();
-    return () => { document.removeEventListener('visibilitychange', now); window.removeEventListener('focus', pull); window.removeEventListener('pagehide', save); clearInterval(i); clearTimeout(soon); supabase.removeChannel(live); window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
+    return () => { document.removeEventListener('visibilitychange', now); window.removeEventListener('focus', pull); window.removeEventListener('pagehide', save); clearInterval(i); clearTimeout(soon); supabase.removeChannel(live); tabs?.removeEventListener('message', fromTab); window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
   }, [flush, pull]);
 
   const login = useCallback(async (phone: string, password: string) => {
