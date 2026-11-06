@@ -10,3 +10,13 @@ describe('reminders read out loud', () => {
   });
   it("says the timer's time is up", () => expect(spokenFor({ name: 'Reading', from: '', up: true }, 2, t)).toBe("Time's up: Reading."));
 });
+
+describe('reminders say your name', () => {
+  it('starts with your first name, when it is set', async () => {
+    const { firstName, withName } = await import('@/lib/speak');
+    expect(firstName({ name: 'Dev Garg' })).toBe('Dev');
+    expect(firstName({})).toBe('');
+    expect(withName('Gym, starting now.', 'Dev')).toBe('Dev, Gym, starting now.');
+    expect(withName('Gym, starting now.', '')).toBe('Gym, starting now.');
+  });
+});

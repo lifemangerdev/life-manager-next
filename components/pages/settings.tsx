@@ -18,7 +18,7 @@ import { WorkShareSettings } from '../WorkShare';
 import { MIN_PASSWORD } from '@/lib/store';
 import { DARK_FROM, DARK_TO } from '@/lib/dnd';
 import { previewSound, SOUNDS } from '../Reminders';
-import { speak } from '@/lib/speak';
+import { firstName, speak, withName } from '@/lib/speak';
 import { APP_LANGS } from '@/lib/i18n';
 
 const TIME_ZONES = (() => {
@@ -825,8 +825,8 @@ export function Settings() {
         {/* 🗣️ reminders read out loud as well as the sound */}
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
           <input type="checkbox" style={{ width: 'auto' }} checked={p.remSpeak !== 'off'} onChange={(e) => setKey('prof', { ...p, remSpeak: e.target.checked ? '' : 'off' })} />
-          🗣️ Read reminders out loud (e.g. “Gym, starts at 9:00 AM”)
-          <button type="button" className="fclear" onClick={() => speak('Gym, starts at 9:00 AM, in 2 minutes.')}>▶ Hear it</button>
+          🗣️ Read reminders out loud, with your name (e.g. “{firstName(S.me) || 'Your name'}, Gym, starts at 9:00 AM”)
+          <button type="button" className="fclear" onClick={() => speak(withName('Gym, starts at 9:00 AM, in 2 minutes.', firstName(S.me)))}>▶ Hear it</button>
         </label>
         {/* 🔊 the alarm's sound and loudness (reminders and the timer's time's-up) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>

@@ -4,6 +4,11 @@
  */
 import { Capacitor } from '@capacitor/core';
 
+/** Your first name, to start what's said with (About me › name). */
+export const firstName = (me: any) => String(me?.name || '').trim().split(/\s+/)[0] || '';
+/** What's said: "Dev, Gym, starts at 9:00 AM, in 2 minutes." (your name first when it's set). */
+export const withName = (text: string, name: string) => (name ? `${name}, ${text}` : text);
+
 /** What's said for a reminder. */
 export const spokenFor = (p: { name: string; from?: string; up?: boolean }, lead: number, time: (hhmm: string) => string) =>
   p.up ? `Time's up: ${p.name}.`

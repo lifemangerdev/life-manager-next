@@ -27,7 +27,7 @@ describe('Ask Claude reads your data in pieces', () => {
     expect(o.length).toBeLessThan(3000);
   });
   it('searches by words and dates, and pages long results', () => {
-    expect(searchRows(S, { section: 'exp', query: 'diet', from: '2026-11-01' }).rows).toEqual([{ id: 1, desc: 'Flour', amt: 120, cat: 'Diet', date: '2026-11-02' }]);
+    expect((searchRows(S, { section: 'exp', query: 'diet', from: '2026-11-01' }) as any).rows).toEqual([{ id: 1, desc: 'Flour', amt: 120, cat: 'Diet', date: '2026-11-02' }]);
     const p = searchRows(S, { section: 'word', limit: 500 }) as any;
     expect(p.matched).toBe(5000);
     expect(p.returned).toBe(500);

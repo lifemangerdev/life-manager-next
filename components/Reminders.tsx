@@ -8,7 +8,7 @@ import { NavCtx } from './pages/home';
 import { activeSched, habArchived, occursOn } from './pages/planner';
 import { ALARM_SOUND_NAMES, C, rowScope } from '@/lib/config';
 import { stopTimer } from './pages/timer';
-import { speak, spokenFor, stopSpeaking } from '@/lib/speak';
+import { firstName, speak, spokenFor, stopSpeaking, withName } from '@/lib/speak';
 
 const LEAD = 2; // minutes before the start time, unless Settings › Reminders says otherwise
 const FIRED_KEY = 'lifemgr-reminded';
@@ -231,7 +231,7 @@ export function Reminders() {
   // the alarm sounds while any reminder is open, until its pop-up is clicked
   const ringing = pops.length > 0, timeUp = pops.some((p) => p.up);
   // 🗣️ and is read out, again and again like the sound, until they're all dismissed (Settings › Reminders can turn it off)
-  const said = pops.map((p) => spokenFor(p, lead, fmtTime)).join(' ');
+  const said = withName(pops.map((p) => spokenFor(p, lead, fmtTime)).join(' '), firstName(S.me));
   const speaking = ringing && prof.remSpeak !== 'off';
   useEffect(() => {
     if (!speaking) return;
