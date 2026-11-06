@@ -710,7 +710,17 @@ export function Habits() {
   const divider = (text: string) => <div className="hdiv" role="separator"><span>{text}</span></div>;
   // the rows to show, each with the divider above it (if any): the "No …" habits last, and in 💼 Work the others by time of day.
   // A habit done at several times is listed under each; a sub-habit goes with its main habit.
-  const trackerRows = (rows: any[]) => {
+  // ▾ / ▸ a main habit's sub-habits fold away (remembered in this browser, like a schedule's sub-activities)
+  const folds = useFolded(true);
+  const hasKids = new Set(all.filter((h: any) => h.parent).map((h: any) => String(h.parent)));
+  const foldKey = (h: any) => `hab-${h.id}`;
+  const folded = (h: any) => { let p = h.parent ? all.find((x: any) => String(x.id) === String(h.parent)) : null; const seen = new Set<string>(); while (p && !seen.has(String(p.id))) { if (folds.is(foldKey(p))) return true; seen.add(String(p.id)); p = p.parent ? all.find((x: any) => String(x.id) === String(p.parent)) : null; } return false; };
+  const mainsWithSubs = hs.filter((h: any) => hasKids.has(String(h.id)));
+  const foldAllBtn = mainsWithSubs.length ? (mainsWithSubs.some((h: any) => !folds.is(foldKey(h)))
+    ? <button type="button" className="fclear" onClick={() => foldAll(mainsWithSubs.map(foldKey), true)} title="Hide every habit's sub-habits">⊟ {tr('Collapse all')}</button>
+    : <button type="button" className="fclear" onClick={() => foldAll(mainsWithSubs.map(foldKey), false)} title="Show every habit's sub-habits">⊞ {tr('Expand all')}</button>) : null;
+  const trackerRows = (all0: any[]) => {
+    const rows = all0.filter((h: any) => !folded(h));
     const noAt = rows.findIndex((h: any) => noTop.has(h.id));
     const main = noAt < 0 ? rows : rows.slice(0, noAt), no = noAt < 0 ? [] : rows.slice(noAt);
     const out: { h: any; key: string; head: string }[] = [];
@@ -800,7 +810,11 @@ export function Habits() {
   const acts = (h: any) => <span className="hacts">{play(h)}</span>;
   const habitName = (h: any) => (
     <>
-      <span className="withpic" style={hDepth.get(h.id) ? { paddingLeft: hDepth.get(h.id)! * 22 } : undefined}>{hDepth.get(h.id) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{h.photo ? <AttImg att={h.photo} alt="" className="logo" /> : null}{h.icon ? h.icon + ' ' : ''}{h.name}</span>
+      <span className="withpic" style={hDepth.get(h.id) ? { paddingLeft: hDepth.get(h.id)! * 22 } : undefined}>{hasKids.has(String(h.id)) ? (
+        <button type="button" className="chk-fold hab-fold" aria-expanded={!folds.is(foldKey(h))} title={folds.is(foldKey(h)) ? 'Show its sub-habits' : 'Hide its sub-habits'} onClick={(e) => { e.stopPropagation(); folds.flip(foldKey(h)); }}>
+          {folds.is(foldKey(h)) ? '▸' : '▾'}{folds.is(foldKey(h)) ? <span className="mu"> {all.filter((x: any) => String(x.parent) === String(h.id)).length}</span> : null}
+        </button>
+      ) : null}{hDepth.get(h.id) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{h.photo ? <AttImg att={h.photo} alt="" className="logo" /> : null}{h.icon ? h.icon + ' ' : ''}{h.name}</span>
       {/* a work habit shows its work category (e.g. 🍳 Kitchen › Prep) rather than just "Work" */}
       {h.cat === 'Work' && workName(list, h.work) ? <span className="tag" style={{ marginLeft: 6 }} title="Business or job">{workName(list, h.work)}</span> : null}
       {h.cat === 'Work' && h.wcat ? <span className="tag" style={{ marginLeft: 6 }} title="Business area">{wcatIcon(list, h.wcat) ? `${wcatIcon(list, h.wcat)} ` : '🧩 '}{h.wcat}</span>
@@ -978,6 +992,7 @@ export function Habits() {
           {htab === 'track' ? <>
           {/* not asked in 💼 Work */}
           {scope === 'work' ? null : topHabits}
+          {foldAllBtn ? <div style={{ margin: '0 0 8px' }}>{foldAllBtn}</div> : null}
           <div className="cn">
             <button onClick={() => move(-1)} aria-label="Previous">‹</button>
             <b>{title}</b>
