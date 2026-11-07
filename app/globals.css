@@ -688,3 +688,4 @@ tr.brk>td{border-top:2px solid var(--mu)!important}.lines .line.brk{border-top:2
 
 /* Vision and Goals: dragging a goal shows where it will land */
 .goal-drop-ph{border:2px dashed var(--ac);border-radius:12px;min-height:56px;margin:6px 0;display:flex;align-items:center;justify-content:center;color:var(--ac);font-size:12px;background:color-mix(in srgb,var(--ac) 8%,transparent)}.goal-drop-ph.in-list{min-height:32px;border-radius:8px}.goal-group.drop-into{outline:2px solid color-mix(in srgb,var(--ac) 40%,transparent)}
+.tcat-drop-ph{list-style:none;border:2px dashed var(--ac);border-radius:8px;min-height:30px;margin:4px 0;display:flex;align-items:center;justify-content:center;color:var(--ac);font-size:12px;background:color-mix(in srgb,var(--ac) 8%,transparent)}.tcat.drop-into{outline:2px solid color-mix(in srgb,var(--ac) 40%,transparent)}

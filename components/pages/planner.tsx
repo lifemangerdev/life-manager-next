@@ -366,23 +366,56 @@ export const todoCatLabel = (list: (k: string) => any[], r: any) =>
 
 function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false, onMove }: { groups: TaskGroup[]; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void; grid?: string; listMode?: boolean; onMove?: (row: any, group: TaskGroup) => void }) {
   const { patch, list } = useStore();
-  const [dragTask, setDragTask] = useState<number | string | null>(null);
+  const [dragTask, setDragTaskState] = useState<number | string | null>(null);
+  // where a dragged task would land: in this card, before the task at this place (a dashed placeholder shows it)
+  const [dropAt, setDropAt] = useState<{ group: string; index: number } | null>(null);
+  const setDragTask = (v: number | string | null) => { setDragTaskState(v); if (v === null) setDropAt(null); };
   const t = today();
+  // a card's tasks: by subcategory, then in the order they were dragged into, then by due date
+  const ordered = (g: TaskGroup) => g.rows.slice().sort((a: any, b: any) => (g.subOf ? (g.subOf(a) || '~').localeCompare(g.subOf(b) || '~') : 0) || (a.ord ?? 1e9) - (b.ord ?? 1e9) || String(a.due || '9999').localeCompare(String(b.due || '9999')));
+  // over a task: the placeholder goes above it (top half) or below it (bottom half)
+  const overTask = (e: React.DragEvent, g: TaskGroup, i: number) => {
+    if (dragTask === null) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const at = e.clientY > box.top + box.height / 2 ? i + 1 : i;
+    if (dropAt?.group !== g.key || dropAt.index !== at) setDropAt({ group: g.key, index: at });
+  };
+  // the dashed placeholder (not where the task already is)
+  const placeholder = (g: TaskGroup, rows: any[], i: number) => {
+    if (dragTask === null || dropAt?.group !== g.key || dropAt.index !== i) return null;
+    const from = rows.findIndex((r: any) => String(r.id) === String(dragTask));
+    if (from >= 0 && (i === from || i === from + 1)) return null;
+    return <li key={'ph' + i} className="tcat-drop-ph" aria-hidden="true">Drop here</li>;
+  };
+  const drop = (g: TaskGroup) => {
+    const id = String(dragTask ?? '');
+    const row = groups.flatMap((group) => group.rows).find((item: any) => String(item.id) === id);
+    if (row) {
+      const rows = ordered(g), from = rows.findIndex((r: any) => String(r.id) === id);
+      const at = dropAt?.group === g.key ? dropAt.index : rows.length;
+      // from another card: it takes this card's horizon / status / area first
+      if (from < 0 && onMove) onMove(row, g);
+      const rest = rows.filter((r: any) => String(r.id) !== id);
+      rest.splice(from >= 0 && from < at ? at - 1 : at, 0, row);
+      rest.forEach((r: any, i: number) => { if (r.ord !== i) patch('todo', r.id, { ord: i, edited: new Date().toISOString() }); });
+    }
+    setDragTask(null);
+  };
   return (
     <div className={grid}>
       {groups.map((g) => (
         <div
           key={g.key}
-          className={'card tcat' + (g.cls ? ' ' + g.cls : '') + (listMode ? ' tcat-list-mode' : '')}
-          onDragOver={(e) => { if (dragTask !== null) e.preventDefault(); }}
-          onDrop={(e) => {
-            if (!onMove) return;
+          className={'card tcat' + (g.cls ? ' ' + g.cls : '') + (listMode ? ' tcat-list-mode' : '') + (dropAt?.group === g.key ? ' drop-into' : '')}
+          onDragOver={(e) => {
+            if (dragTask === null) return;
             e.preventDefault();
-            const id = String(dragTask ?? e.dataTransfer.getData('text/plain'));
-            const row = groups.flatMap((group) => group.rows).find((item: any) => String(item.id) === id);
-            if (row) onMove(row, g);
-            setDragTask(null);
+            // over the card but not a task: at its end
+            if (!(e.target as HTMLElement).closest('.tcat-list > li') && (dropAt?.group !== g.key || dropAt.index !== g.rows.length)) setDropAt({ group: g.key, index: g.rows.length });
           }}
+          onDrop={(e) => { e.preventDefault(); drop(g); }}
         >
           <div className="tcat-h">
             <b>{g.title}</b>
@@ -390,29 +423,19 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
             <button type="button" className="x" title="Add a task here" aria-label="Add a task here" onClick={() => onAdd(g.defaults)}>＋</button>
           </div>
           {g.hint ? <small className="mu" style={{ marginTop: -4 }}>{g.hint}</small> : null}
-          {g.rows.length ? (
+          {g.rows.length || dropAt?.group === g.key ? (
             <ul className="tcat-list">
               {/* split by subcategory (e.g. the Work card by job / business), each under a small divider */}
-              {g.rows.slice().sort((a: any, b: any) => (g.subOf ? (g.subOf(a) || '~').localeCompare(g.subOf(b) || '~') : 0) || String(a.due || '9999').localeCompare(String(b.due || '9999'))).map((r: any, i: number, all: any[]) => [
+              {ordered(g).map((r: any, i: number, all: any[]) => [
                 g.subOf && (i === 0 || g.subOf(all[i - 1]) !== g.subOf(r)) ? <li key={'d' + r.id} className="tcat-div" role="separator"><span>{g.subOf(r) || 'No subcategory'}</span></li> : null,
+                placeholder(g, all, i),
                 <li
                   key={r.id}
                   className={(r.parent ? 'sub' : '') + (String(dragTask) === String(r.id) ? ' dragging' : '')}
                   draggable
                   onDragStart={(e) => { setDragTask(r.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(r.id)); }}
                   onDragEnd={() => setDragTask(null)}
-                  onDragOver={(e) => { if (dragTask !== null) e.preventDefault(); }}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    if (onMove) e.stopPropagation();
-                    const id = dragTask ?? e.dataTransfer.getData('text/plain');
-                    if (id && g.rows.some((row: any) => String(row.id) === String(r.id))) patch('todo', Number(id), { ord: i, edited: new Date().toISOString() });
-                    else if (id && onMove) {
-                      const row = groups.flatMap((group) => group.rows).find((item: any) => String(item.id) === String(id));
-                      if (row) onMove(row, g);
-                    }
-                    setDragTask(null);
-                  }}
+                  onDragOver={(e) => overTask(e, g, i)}
                 >
                   <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
                   <button type="button" className="tcat-t" onClick={() => onEdit(r)} title="Edit">
@@ -423,6 +446,7 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
                   <button type="button" className="x" title="Archive task" aria-label={`Archive ${r.text || 'Untitled task'}`} onClick={() => patch('todo', r.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
                 </li>,
               ])}
+              {placeholder(g, ordered(g), g.rows.length)}
             </ul>
           ) : <p className="mu" style={{ margin: '4px 0 0', fontSize: 13 }}>Nothing here.</p>}
         </div>
