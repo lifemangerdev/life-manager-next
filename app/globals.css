@@ -700,3 +700,13 @@ body.sorting,body.sorting *{cursor:grabbing!important;-webkit-user-select:none;u
 .goals-ov{display:grid;gap:12px}.ov-sec{padding:12px 14px}.ov-h{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}.ov-h h3{margin:0;font-size:16px}
 .ov-list{list-style:none;margin:0;padding:0;display:grid;gap:2px}.ov-list li{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:6px 4px;border-bottom:1px solid var(--bd)}.ov-list li:last-child{border-bottom:0}
 .ov-list input{width:auto;margin:0}.ov-t{font-weight:500;overflow-wrap:anywhere}.ov-list small{font-size:12px}.ov-list .tag{margin-left:auto;font-size:11px}.ov-more{margin-top:6px}
+
+/* Vision and Goals (Goals, Todo, Vision): a card's ✏️ edit / 🗄️ archive / other small buttons show only when it's hovered
+   (or focused, for the keyboard); on a touch screen, with nothing to hover, they always show */
+@media(hover:hover){
+  .gt-page .goal-group-card .x,.gt-page .goal-list-row .x,.gt-page .tcat-list>li .x,.gt-page .ccard .cact,.gt-page .line .ract,.gt-page tr .ract,.gt-page .stmt.show>.x,.gt-page .goal-tasks .x{opacity:0;transition:opacity .15s}
+  .gt-page .goal-group-card:hover .x,.gt-page .goal-group-card:focus-within .x,.gt-page .goal-list-row:hover .x,.gt-page .goal-list-row:focus-within .x,
+  .gt-page .tcat-list>li:hover .x,.gt-page .tcat-list>li:focus-within .x,.gt-page .ccard:hover .cact,.gt-page .ccard:focus-within .cact,
+  .gt-page .line:hover .ract,.gt-page .line:focus-within .ract,.gt-page tr:hover .ract,.gt-page tr:focus-within .ract,
+  .gt-page .stmt.show:hover>.x,.gt-page .stmt.show:focus-within>.x,.gt-page .goal-tasks li:hover .x,.gt-page .goal-tasks li:focus-within .x{opacity:1}
+}

@@ -505,7 +505,8 @@ export function Goals() {
     />
   );
   return (
-    <>
+    // gt-page: its cards' ✏️ / 🗄️ buttons show on hover (see globals.css)
+    <div className="gt-page">
       <div className="sub goals-main-level" role="tablist" aria-label="Vision and Goals">
         <button type="button" role="tab" aria-selected={goalLevel === 'all'} className={goalLevel === 'all' ? 'on' : ''} onClick={() => setGoalLevel('all')}>🗂️ All</button>
         <button type="button" role="tab" aria-selected={goalLevel === 'goals'} className={goalLevel === 'goals' ? 'on' : ''} onClick={() => setGoalLevel('goals')}>🏔️ Goals</button>
@@ -522,6 +523,6 @@ export function Goals() {
         : goalLevel === 'todo'
           ? <Todo />
           : (appScope !== 'all' ? <StatementCard side={appScope} /> : <Tabbed label="👤 Personal" before={[['🗂️ All', <StatementCard key="all" side="*" />]]} main={<StatementCard side="life" />} more={[['💼 Work', <StatementCard key="work" side="work" />]]} />)}
-    </>
+    </div>
   );
 }
