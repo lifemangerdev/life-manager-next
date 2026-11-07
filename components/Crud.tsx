@@ -139,7 +139,7 @@ export async function readMorePics(fd: FormData, old: any[] | undefined, idBase:
 export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, groupExtra, none, mark, onOpen, img, onMove, badge, onReorder, subOf, subsOf, subLabel }: {
   k: string; rows: any[]; groupOf: (r: any) => string | string[]; groupLabel?: (g: string) => ReactNode; none: string;
   /** a 📌 / ⭐ to mark a row (marked ones first); without it, none */
-  mark?: { field: string; on: string; off: string; word: string }; onOpen: (r: any) => void; img: (r: any) => ReactNode;
+  mark?: { field: string; on: string; off: string; word: string; done?: string }; onOpen: (r: any) => void; img: (r: any) => ReactNode;
   groupExtra?: (g: string) => ReactNode; extraGroups?: string[];
   /** ✋ with it, a row can be dragged (held on a phone) into another group, which it then joins (e.g. a budget item's business area);
    *  with sub-cards, dropped in one the group is "Group › Sub" */
@@ -179,7 +179,7 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
   const list = (key: string, items: any[]) => <>
     {items.map((r, i) => [ph(key, items.map((x) => String(x.id)), i), (
       <div key={r.id} className={'role-p' + (mark && r[mark.field] ? ' starred' : '') + (onMove ? ' sortable' : '') + (sort.dragging === String(r.id) ? ' dragging' : '')} {...(onMove ? sort.item(String(r.id), key, i) : {})}>
-        {mark ? <button type="button" className="x role-star" aria-pressed={!!r[mark.field]} aria-label={`${r[mark.field] ? 'Un' + mark.word.toLowerCase() : mark.word} ${nameOfRow(r)}`} title={r[mark.field] ? `${mark.word}ned` : mark.word} onClick={() => patch(k, r.id, { [mark.field]: !r[mark.field], edited: new Date().toISOString() })}>{r[mark.field] ? mark.on : mark.off}</button> : null}
+        {mark ? <button type="button" className="x role-star" aria-pressed={!!r[mark.field]} aria-label={`${r[mark.field] ? 'Un' + mark.word.toLowerCase() : mark.word} ${nameOfRow(r)}`} title={r[mark.field] ? mark.done || `${mark.word}ned` : mark.word} onClick={() => patch(k, r.id, { [mark.field]: !r[mark.field], edited: new Date().toISOString() })}>{r[mark.field] ? mark.on : mark.off}</button> : null}
         <button type="button" className="role-n withpic" onClick={() => onOpen(r)} title="Open">{img(r)}<span>{nameOfRow(r)}</span></button>{badge?.(r)}{onMove ? sort.pickBtn(String(r.id), nameOfRow(r)) : null}
       </div>
     )])}

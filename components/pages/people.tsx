@@ -928,7 +928,7 @@ export function TeamByRole({ rows, onOpen }: { rows: any[]; onOpen: (r: any) => 
   };
   return <Fragment>
     <GroupedCards k="con" rows={rows} extraGroups={Object.keys(roleData).filter((name) => roleData[name]?.star)} groupOf={(c) => String(c.desig || '').trim()} groupLabel={(g) => <>💼 {g}</>} none="No designation"
-      mark={{ field: 'star', on: '⭐', off: '☆', word: 'Star' }} onOpen={onOpen}
+      mark={{ field: 'star', on: '⭐', off: '☆', word: 'Star', done: 'Starred' }} onOpen={onOpen}
       groupExtra={(role) => {
         const data = roleData[role] || {};
         return <div className="role-extra">

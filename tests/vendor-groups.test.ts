@@ -20,7 +20,7 @@ const patch = vi.fn();
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('vendors by category, pinned ones first, pinned right there', async () => {
+it('vendors by category, preferred (⭐) ones first, starred right there', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Vendors } = await import('@/components/pages/lists');
   const el = document.createElement('div'); document.body.append(el);
@@ -28,13 +28,13 @@ it('vendors by category, pinned ones first, pinned right there', async () => {
   await act(async () => { root.render(h(Vendors)); });
   await act(async () => { ([...el.querySelectorAll('.vtog button')].find((b) => /By category/.test(b.textContent || '')) as HTMLElement).click(); });
   const groups = [...el.querySelectorAll('.role-c')].map((g) => [g.querySelector('h4')!.textContent, [...g.querySelectorAll('.role-n')].map((n) => n.lastElementChild!.textContent)]);
-  expect(groups).toEqual([['🍔 Food 2 · 📌 1', ['Zepto', 'BigBasket']], ['💻 Tech 1', ['Croma']], ['No category 1', ['Local shop']]]);
+  expect(groups).toEqual([['🍔 Food 2 · ⭐ 1', ['Zepto', 'BigBasket']], ['💻 Tech 1', ['Croma']], ['No category 1', ['Local shop']]]);
   patch.mockClear();
-  await act(async () => { (el.querySelector('[aria-label="Pin Croma"]') as HTMLElement).click(); });
-  expect(patch.mock.calls.filter((c) => 'pin' in c[2]).map((c) => [c[0], c[1], c[2].pin])).toEqual([['ven', 3, true]]);
-  // by budget item: a vendor under every item they sell, pinned first
+  await act(async () => { (el.querySelector('[aria-label="Mark preferred Croma"]') as HTMLElement).click(); });
+  expect(patch.mock.calls.filter((c) => 'pref' in c[2]).map((c) => [c[0], c[1], c[2].pref])).toEqual([['ven', 3, true]]);
+  // by budget item: a vendor under every item they sell, preferred first (Zepto was pinned 📌 before, so it counts)
   await act(async () => { ([...el.querySelectorAll('.vtog button')].find((b) => /By item/.test(b.textContent || '')) as HTMLElement).click(); });
   const items = [...el.querySelectorAll('.role-c')].map((g) => [g.querySelector('h4')!.textContent, [...g.querySelectorAll('.role-n')].map((n) => n.lastElementChild!.textContent)]);
-  expect(items).toEqual([['🎯 Headphones 1', ['Croma']], ['🎯 Jute bag 1', ['Local shop']], ['🎯 Rice 2 · 📌 1', ['Zepto', 'BigBasket']]]);
+  expect(items).toEqual([['🎯 Headphones 1', ['Croma']], ['🎯 Jute bag 1', ['Local shop']], ['🎯 Rice 2 · ⭐ 1', ['Zepto', 'BigBasket']]]);
   await act(async () => { root.unmount(); });
 });

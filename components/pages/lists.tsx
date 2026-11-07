@@ -1680,11 +1680,12 @@ function VendorGroups({ rows, onOpen, by }: { rows: any[]; onOpen: (r: any) => v
   };
   const vic = C.ven.f.find((f) => f.n === 'vcat')?.vic;
   return (
-    <GroupedCards k="ven" rows={rows}
+    // ⭐ preferred vendors come first in each card (ones pinned 📌 before count as preferred)
+    <GroupedCards k="ven" rows={rows.map((v) => (v.pref === undefined && v.pin ? { ...v, pref: true } : v))}
       groupOf={by === 'cat' ? (v) => topCat(v.vcat) : itemsOf}
       none={by === 'cat' ? 'No category' : 'Not in any budget item'}
       groupLabel={by === 'cat' ? (g) => { const ic = vic?.(list, g); return <>{ic ? `${ic} ` : '🏷️ '}{g}</>; } : (g) => <>🎯 {g}</>}
-      mark={{ field: 'pin', on: '📌', off: '📍', word: 'Pin' }} onOpen={onOpen}
+      mark={{ field: 'pref', on: '⭐', off: '☆', word: 'Mark preferred', done: 'Preferred' }} onOpen={onOpen}
       img={(v) => (v.logo ? <AttImg att={v.logo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏪</span>)} />
   );
 }
@@ -1735,7 +1736,7 @@ export function Vendors() {
             onAdded={swVendor}
             onEdited={(_, v) => swVendor(v)}
             onOpen={open}
-            // a card per main category, or per budget item they sell; 📌 pinned vendors come first
+            // a card per main category, or per budget item they sell; ⭐ preferred vendors come first
             ownView={[
               { label: 'By category', ic: '🏷️', render: (rows, act) => <VendorGroups rows={rows} onOpen={act.edit} by="cat" /> },
               { label: 'By item', ic: '🎯', render: (rows, act) => <VendorGroups rows={rows} onOpen={act.edit} by="item" /> },
