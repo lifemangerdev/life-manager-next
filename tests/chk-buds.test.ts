@@ -40,3 +40,16 @@ describe('a sub-activity linked to a dish or the meal plan', () => {
     expect(fromBudget({ t: '', b: 'mplan:dinner' }, all).t).toBe('Dinner (meal plan)');
   });
 });
+
+describe('photos of linked dishes and meals', () => {
+  it('a meal of the plan finds its dish anywhere in it; several links show the first photo', async () => {
+    const { linkables, fromBudget } = await import('@/components/Crud');
+    const { DAYS } = await import('@/lib/util');
+    const day = DAYS[(new Date().getDay() + 6) % 7];
+    const data: Record<string, any> = { dish: [{ id: 1, name: 'Tea' }, { id: 3, name: 'Poha', photo: 'poha.jpg' }], mealPlan: { [day]: { breakfast: 'Tea\nPoha (1 plate)' } }, bud: [{ id: 9, name: 'Plate' }] };
+    const all = linkables((k) => data[k] || []);
+    expect(fromBudget({ t: '', b: 'mplan:breakfast' }, all).p).toBe('poha.jpg');
+    expect(fromBudget({ t: '', b: ['9', 'dish:3'] }, all).p).toBe('poha.jpg');
+    expect(fromBudget({ t: '', b: ['9', 'dish:3'], p: 'mine.jpg' }, all).p).toBe('mine.jpg');
+  });
+});

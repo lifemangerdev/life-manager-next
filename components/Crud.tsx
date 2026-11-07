@@ -1249,7 +1249,10 @@ export const linkables = (list: (k: string) => any[]): any[] => [
   ...MEAL_SLOTS.map(([slot, label]) => {
     const plan: any = list('mealPlan'), day = DAYS[(new Date().getDay() + 6) % 7];
     const food = String(plan?.[day]?.[slot] || '').split('\n').map((x) => x.trim()).filter(Boolean);
-    const dish = food.length ? list('dish').find((d: any) => String(d.name || '').trim().toLowerCase() === food[0].toLowerCase()) : null;
+    // the photo of a dish in it: the first planned food that is (or names) a dish with a photo, e.g. "Poha (1 plate)" → Poha
+    const low = (v: any) => String(v || '').trim().toLowerCase();
+    const dishes = list('dish').filter((d: any) => d.name && d.photo);
+    const dish = food.map((f) => dishes.find((d: any) => low(d.name) === low(f)) || dishes.find((d: any) => low(f).includes(low(d.name)))).find(Boolean);
     return { id: `mplan:${slot}`, name: food.length ? food.join(', ') : `${label} (meal plan)`, photo: dish?.photo, cat: `🍽️ ${label} · meal plan` };
   }),
 ];
@@ -1264,7 +1267,8 @@ export const fromBudget = (x: CheckItem, buds: any[]): CheckItem => {
   const rs = ids.map((id) => buds.find((y: any) => String(y.id) === id)).filter(Boolean);
   const one = ids.length === 1 ? rs[0] : null;
   const t = x.own && x.t.trim() ? x.t : one ? String(one.name || x.t) : rs.length ? rs.map((r: any) => String(r.name)).join(' + ') : x.t;
-  return { ...x, t, p: one?.photo || (one ? undefined : x.p) };
+  // one link: its photo; several: your own photo if you gave one, else the first of them that has a photo
+  return { ...x, t, p: one ? one.photo : x.p || rs.find((r: any) => r.photo)?.photo };
 };
 /** Tick or untick item i: a main item takes its sub-items with it; ticking a parent's last sub-item ticks the parent. */
 const tick = (items: CheckItem[], i: number, d: boolean) => {
