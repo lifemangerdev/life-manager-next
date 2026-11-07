@@ -1073,7 +1073,7 @@ export const NAV: NavItem[] = [
   // 🗂️ All Contacts = My Contacts + Figures (people you haven't met: authors, musicians…)
   { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'all', t: 'All Contacts' }, { k: 'contacts', t: 'My Contacts' }, { k: 'notmet', t: 'Figures' }, { k: 'team', t: 'Team', scope: 'work' }, { k: 'designations', t: 'Designations', scope: 'work' }, { k: 'settings', t: 'Settings' }], hrAfter: true },
   // goals: the long view (what you're aiming for over years), above Todo's day-to-day
-  { k: 'goals', t: 'Goals', i: '🏔️', group: 'Productivity', subs: [{ k: 'x', t: 'Goals' }] },
+  { k: 'goals', t: 'Goals and Todo', i: '🏔️', group: 'Productivity', subs: [{ k: 'x', t: 'Goals and Todo' }] },
   { k: 'habits', t: 'Habit Tracker', i: '🔁', subs: [{ k: 'x', t: 'Tracker' }] },
   { k: 'jr', t: 'Journal', i: '📓', subs: [{ k: 'x', t: 'Journal' }] },
   // time: what's on when, and where it went
