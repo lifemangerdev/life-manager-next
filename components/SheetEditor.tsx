@@ -31,6 +31,15 @@ export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet
     if (v === '') delete cells[key]; else cells[key] = v;
     return { ...cur, cells };
   });
+  // 🎨 the cell's fill, text colour and bold
+  const fmtAt = (s.fmt || {})[at] || {};
+  const setFmt = (key: string, ch: Partial<{ bg: string; fg: string; b: boolean }> | null) => setS((cur) => {
+    const fmt = { ...(cur.fmt || {}) };
+    const next = ch === null ? {} : { ...(fmt[key] || {}), ...ch };
+    (Object.keys(next) as (keyof typeof next)[]).forEach((k) => { if (!next[k]) delete next[k]; });
+    if (Object.keys(next).length) fmt[key] = next; else delete fmt[key];
+    return { ...cur, fmt };
+  });
   const go = (r: number, c: number) => {
     const rr = Math.max(0, Math.min(s.rows - 1, r)), cc = Math.max(0, Math.min(s.cols - 1, c));
     setSel({ r: rr, c: cc });
@@ -86,6 +95,11 @@ export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet
           onChange={(e) => setCell(at, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); go(sel.r + 1, sel.c); } }} />
       </div>
       <div className="sheet-tools">
+        {/* the cell you're on: its fill, text colour and bold */}
+        <label className="sheet-color" title={`Fill colour of ${at}`}>🎨<input type="color" aria-label={`Fill colour of ${at}`} value={fmtAt.bg || '#ffffff'} onChange={(e) => setFmt(at, { bg: e.target.value })} /></label>
+        <label className="sheet-color" title={`Text colour of ${at}`}><b style={{ color: fmtAt.fg || 'inherit' }}>A</b><input type="color" aria-label={`Text colour of ${at}`} value={fmtAt.fg || '#000000'} onChange={(e) => setFmt(at, { fg: e.target.value })} /></label>
+        <button type="button" className={'fclear' + (fmtAt.b ? ' on' : '')} aria-pressed={!!fmtAt.b} title={`Bold ${at}`} onClick={() => setFmt(at, { b: !fmtAt.b })}><b>B</b></button>
+        {fmtAt.bg || fmtAt.fg || fmtAt.b ? <button type="button" className="fclear" title={`Clear ${at}'s colours`} onClick={() => setFmt(at, null)}>⨯ Colours</button> : null}
         <button type="button" className="fclear" onClick={() => resize(1, 0)}>＋ Row</button>
         <button type="button" className="fclear" onClick={() => resize(0, 1)}>＋ Column</button>
         <button type="button" className="fclear" onClick={() => shrink(1, 0)} disabled={s.rows <= 1}>− Row</button>
@@ -107,8 +121,9 @@ export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet
                   const key = cellName(r, c), here = r === sel.r && c === sel.c, v = vals[key];
                   const raw = s.cells[key] ?? '';
                   return (
-                    <td key={c} className={(here ? 'on ' : '') + (typeof v === 'number' ? 'num' : '') + (typeof v === 'string' && v.startsWith('#') ? ' err' : '')}>
+                    <td key={c} className={(here ? 'on ' : '') + (typeof v === 'number' ? 'num' : '') + (typeof v === 'string' && v.startsWith('#') ? ' err' : '')} style={(s.fmt || {})[key]?.bg ? { background: (s.fmt || {})[key]!.bg } : undefined}>
                       <input
+                        style={(s.fmt || {})[key]?.fg || (s.fmt || {})[key]?.b ? { color: (s.fmt || {})[key]?.fg, fontWeight: (s.fmt || {})[key]?.b ? 700 : undefined } : undefined}
                         ref={(el) => { if (el) boxes.current.set(key, el); else boxes.current.delete(key); }}
                         aria-label={key}
                         value={here ? raw : String(showValue(v ?? (raw.startsWith('=') ? '' : raw)))}

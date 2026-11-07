@@ -102,3 +102,17 @@ it('By category / By business area cards show 🟢 in stock or 🔴 out of stock
   await act(async () => { dot('Oil can').click(); });
   expect(patch).toHaveBeenCalledWith('bud', 41, expect.objectContaining({ stock: true }));
 });
+
+it('the grouped Budget cards show each item’s purchase quantity', async () => {
+  await new Promise((r) => setTimeout(r, 100));
+  rows.bud.push({ id: 50, name: 'Atta', share: 'Personal', cat: 'Staples', qty: 2, buyQty: 5, buyUnit: 'kg' }, { id: 51, name: 'Soap', share: 'Personal', cat: 'Staples', qty: 3 });
+  const { Budget } = await import('@/components/pages/finance');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Budget)); });
+  const click = async (re: RegExp, sel = 'button') => { const b = [...el.querySelectorAll(sel)].find((x) => re.test(x.textContent || '')) as HTMLElement; await act(async () => { b.click(); }); };
+  await click(/👤 Personal/, '.sub button');
+  await click(/By category/);
+  const row = (t: string) => [...el.querySelectorAll('.role-p')].find((x) => (x.textContent || '').includes(t))!;
+  expect(row('Atta').querySelector('.buy-qty')?.textContent).toBe('🛒 2 × 5 kg');
+  expect(row('Soap').querySelector('.buy-qty')?.textContent).toBe('🛒 3');
+});

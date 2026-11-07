@@ -188,7 +188,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
   };
   const sheetHtml = (n: any) => {
     const sh = n.sheet || blankSheet(), v = evaluate(sh), esc = (x: any) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
-    return `<table>${Array.from({ length: sh.rows }, (_, r) => `<tr>${Array.from({ length: sh.cols }, (_, c) => `<td>${esc(showValue(v[cellName(r, c)] ?? ''))}</td>`).join('')}</tr>`).join('')}</table>`;
+    return `<table>${Array.from({ length: sh.rows }, (_, r) => `<tr>${Array.from({ length: sh.cols }, (_, c) => `<td${(() => { const f = (sh.fmt || {})[cellName(r, c)]; return f ? ` style="${f.bg ? `background:${esc(f.bg)};` : ''}${f.fg ? `color:${esc(f.fg)};` : ''}${f.b ? 'font-weight:700;' : ''}"` : ''; })()}>${esc(showValue(v[cellName(r, c)] ?? ''))}</td>`).join('')}</tr>`).join('')}</table>`;
   };
   const print = (n: any) => printRich(n.title || 'Untitled', [n.folder ? `📁 ${n.folder}` : '', ...(n.tags || []).map((t: string) => '#' + t), n.edited ? `Edited ${fmtStamp(n.edited)}` : createdIso(n) ? `Created ${fmtStamp(createdIso(n))}` : ''].filter(Boolean).join(' · '), n.kind === 'sheet' ? sheetHtml(n) : cleanHtml(n.html || ''));
   const rows = all

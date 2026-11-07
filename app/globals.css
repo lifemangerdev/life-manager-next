@@ -765,3 +765,5 @@ table.sheet td input:focus{outline:none}
 [data-picked="1"]{outline:2px solid var(--ac);outline-offset:1px;border-radius:8px;background:color-mix(in srgb,var(--ac) 8%,transparent)}
 .sort-many{position:absolute;top:-8px;right:-8px;background:var(--ac);color:#fff;border-radius:999px;font:700 11px/1 system-ui,sans-serif;padding:4px 7px;box-shadow:0 2px 6px rgba(0,0,0,.2)}
 .sort-bar{position:sticky;top:6px;z-index:5;display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0 0 8px;padding:6px 12px;border-radius:999px;background:var(--sf);border:1px solid var(--ac);box-shadow:0 4px 14px rgba(0,0,0,.12);font-size:13px}.sort-bar .fclear{margin-left:auto}
+.buy-qty{font-size:11px;color:var(--mu);white-space:nowrap;margin-left:auto;padding:0 4px}.buy-qty+.stock-dot{margin-left:0}
+.sheet-color{display:inline-flex;align-items:center;gap:3px;font-size:13px;cursor:pointer;border:1px solid var(--bd);border-radius:8px;padding:2px 4px}.sheet-color input{width:22px;height:18px;padding:0;border:0;background:none}
