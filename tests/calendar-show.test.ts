@@ -24,14 +24,14 @@ it('the calendar shows events and goals by default, and the switches show or hid
   await act(async () => { createRoot(el).render(h(Calendar)); });
   const toggles = [...el.querySelectorAll('.cal-tog')];
   expect(toggles.map((b) => [b.textContent?.replace('✓ ', ''), b.getAttribute('aria-pressed')])).toEqual([
-    ['📅 Events', 'true'], ['🏔️ Goals', 'true'], ['☐ Todo', 'false'], ['🍽️ Meal plan', 'false'], ['🏋️ Workout plan', 'false'], ['🔁 Habits', 'false'],
+    ['📅 Events', 'true'], ['🏔️ Goals', 'true'], ['🎊 Festivals & holidays', 'true'], ['☐ Todo', 'false'], ['🍽️ Meal plan', 'false'], ['🏋️ Workout plan', 'false'], ['🔁 Habits', 'false'],
   ]);
   const week = () => el.querySelector('.wk')!.textContent || '';
   expect(week()).toContain('Wedding');
   expect(week()).toContain('Run 10k');
   expect(week()).not.toContain('Pay rent');
   expect(week()).not.toContain('Meditate');
-  await act(async () => { (toggles[2] as HTMLElement).click(); (toggles[5] as HTMLElement).click(); });
+  await act(async () => { (toggles[3] as HTMLElement).click(); (toggles[6] as HTMLElement).click(); });
   expect(week()).toContain('Pay rent');
   expect(week()).toContain('Meditate');
   expect(JSON.parse(localStorage.getItem('lifemgr-cal-show')!)).toMatchObject({ todo: true, hab: true });

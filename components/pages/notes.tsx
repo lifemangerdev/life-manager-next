@@ -149,7 +149,10 @@ export function Notes() {
 }
 
 /** Free-form notes: pinned first, then most recently changed; search, folder and tag filters. */
-function NoteList({ which }: { which: Which }) {
+function NoteList({ which: tabWhich }: { which: Which }) {
+  // 🗂️ All follows the switch at the top: in 💼 Work mode no personal notes, in 👤 Personal no work ones
+  const appScope = useScope();
+  const which: Which = tabWhich === '*' && appScope !== 'all' ? appScope : tabWhich;
   const { list, del, patch } = useStore();
   const [q, setQ] = useState('');
   const [folder, setFolder] = useState('');
@@ -173,8 +176,7 @@ function NoteList({ which }: { which: Which }) {
   const bizName = (n: any) => bizIds(n).map((id) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}).replace('💼 ', '') : list('biz').find((b: any) => String(b.id) === id)?.name)).filter(Boolean).join(', ');
   // 👤 Personal, 💼 Work or both, and which job or business
   // the side is left off where it goes without saying: 💼 Work in the Work tab (or Work mode), 👤 Personal in Personal
-  const scope = useScope();
-  const here = which !== '*' ? which : scope;
+  const here = which !== '*' ? which : appScope;
   const whose = (n: any) => {
     const sideKey = n.share === 'Both' ? 'both' : n.share === 'Work' ? 'work' : 'life';
     const side = sideKey === 'both' ? '👥 Both' : sideKey === 'work' ? '💼 Work' : '👤 Personal';

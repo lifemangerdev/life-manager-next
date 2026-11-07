@@ -1268,8 +1268,8 @@ const KINDS: Record<string, [string, string]> = {
   bday: ['Birthday', 'var(--s6)'], anniv: ['Marriage anniversary', 'var(--s7)'], death: ['Death anniversary', 'var(--s8)'], meal: ['Planned meal', 'var(--ac)'], wp: ['Workout', 'var(--mu)'],
   goal: ['Goal', 'var(--s3)'], hab: ['Habit', 'var(--s5)'],
 };
-/** 📅 What the calendar can show, each switched on or off (remembered in this browser); events and goals start on. */
-const CAL_SHOW: [string, string, boolean][] = [['ev', '📅 Events', true], ['goal', '🏔️ Goals', true], ['todo', '☐ Todo', false], ['meal', '🍽️ Meal plan', false], ['wp', '🏋️ Workout plan', false], ['hab', '🔁 Habits', false]];
+/** 📅 What the calendar can show, each switched on or off (remembered in this browser); events, goals and festivals start on. */
+const CAL_SHOW: [string, string, boolean][] = [['ev', '📅 Events', true], ['goal', '🏔️ Goals', true], ['fest', '🎊 Festivals & holidays', true], ['todo', '☐ Todo', false], ['meal', '🍽️ Meal plan', false], ['wp', '🏋️ Workout plan', false], ['hab', '🔁 Habits', false]];
 const CAL_SHOW_KEY = 'lifemgr-cal-show';
 type CalItem = { k: keyof typeof KINDS; t: string };
 
