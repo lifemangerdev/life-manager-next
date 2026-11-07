@@ -374,6 +374,7 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid' }: { groups: Task
                     {r.text || 'Untitled task'}
                     <small className="mu">{[r.due ? (r.due < t ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : '', todoLeft(r) ? `⌛ ${todoLeft(r)}` : '', r.status && r.status !== 'Not started' ? r.status : ''].filter(Boolean).join(' · ')}</small>
                   </button>
+                  <button type="button" className="x tcat-edit" title="Edit task" aria-label={`Edit ${r.text || 'Untitled task'}`} onClick={() => onEdit(r)}>✏️</button>
                 </li>,
               ])}
             </ul>

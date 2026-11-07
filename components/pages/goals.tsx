@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { bizIds, jobLabel, onSide, Side, sideDefaults, wcatIcon, wcatValues } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
@@ -93,6 +93,7 @@ function GoalTasks({ rows }: { rows: any[] }) {
  */
 export function Goals() {
   const { list, patch } = useStore();
+  const goalApi = useRef<{ edit: (row: any) => void } | null>(null);
   const all = list('goal');
   const tasksFor = (g: any) => list('todo').filter((t: any) => String(t.goal) === String(g.id));
   const t0 = today();
@@ -253,7 +254,10 @@ export function Goals() {
                       }
                       setDragGoal(null);
                     }}
-                  >{card(g)}</article>
+                  >
+                    <button type="button" className="x goal-card-edit" title="Edit goal" aria-label={`Edit ${safeText(g.title)}`} onClick={() => goalApi.current?.edit(g)}>✏️</button>
+                    {card(g)}
+                  </article>
                 )) : <div className="goal-group-empty">No goals</div>}
               </section>
             ))}
@@ -284,6 +288,7 @@ export function Goals() {
         // the table shows just these, in this order, then created / edited
         tableOrder={['title', 'why', 'status', 'area', 'wcat', 'steps', 'horizon', 'start', 'by']}
         tableHide={['share', 'biz', 'photo', 'measure', 'notes']}
+        controller={(api) => (goalApi.current = api)}
       subRows={(g) => (tasksFor(g).length ? <GoalTasks rows={tasksFor(g)} /> : null)}
       />
       <div className="done-sec">
