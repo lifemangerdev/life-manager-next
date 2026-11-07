@@ -32,8 +32,8 @@ it('pointing at a slice or its legend row shows its name, amount and share', asy
   await act(async () => { root.unmount(); });
 });
 
-it('a budget’s form asks the photo right after its name', async () => {
+it('a budget’s form asks the photo right by its name (its Main box: photo, then name)', async () => {
   const { C } = await import('@/lib/config');
-  const names = C.bud.f.map((f) => f.n);
-  expect(names.indexOf('photo')).toBe(names.indexOf('name') + 1);
+  const main = C.bud.sections![0][1];
+  expect(main.indexOf('name')).toBe(main.indexOf('photo') + 1);
 });

@@ -359,7 +359,8 @@ function CountBars({ data, fmt = String, title, colors, onPick }: { data: Record
 }
 
 export function Pie({ title, data, mode = 'pie', fmt = String, onPick, colors }: { title: string; data: Record<string, number>; mode?: ChartMode; fmt?: (v: number) => string; onPick?: (label: string) => void; colors?: Record<string, string> }) {
-  const { list } = useStore();
+  // (a chart drawn outside the app's data, e.g. on its own, just has no custom colours)
+  const list = useStore()?.list ?? ((): any[] => []);
   const cleanKey = (key: string) => String(key || '')
     .replace(/^[^\p{L}\p{N}]+\s*/u, '')
     .replace(/\s*\([^)]*\)\s*$/, '')

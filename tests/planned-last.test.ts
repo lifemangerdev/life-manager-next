@@ -8,6 +8,8 @@ import { today } from '@/lib/util';
 const rows: Record<string, any[]> = { exp: [{ id: 1, date: today(), desc: 'Tea', amt: 50, share: 'Personal' }] };
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+// (All mode shows these charts once, by side: they're checked on the Personal side)
+vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => 'life' }));
 
 it('Planned vs unplanned is the last chart in expense analytics', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });

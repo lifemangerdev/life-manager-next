@@ -15,6 +15,8 @@ const rows: Record<string, any[]> = {
 };
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+// (All mode shows these charts once, by side: they're checked on the Personal side)
+vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => 'life' }));
 
 for (const mode of ['pie', 'bar']) it(`clicking a ${mode === 'pie' ? 'slice' : 'bar'} lists its expenses`, async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });

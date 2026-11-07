@@ -88,13 +88,15 @@ it('expense analytics has a sub-category chart, and the curve a Week option', as
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const store: any = { S: { prof: {}, me: {} }, list: (k: string) => (k === 'exp' ? [{ id: 1, date: '2026-11-02', amt: 100, cat: 'Food › Snacks' }, { id: 2, date: '2026-11-02', amt: 50, cat: 'Food' }] : []), add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
   vi.doMock('@/lib/store', async (o: any) => ({ ...(await o()), useStore: () => store }));
+  // (All mode shows the category charts once, by side: checked on the Personal side)
+  vi.doMock('@/lib/scope', async (o: any) => ({ ...(await o()), useScope: () => 'life' }));
   vi.resetModules();
   const { ExpenseAnalytics } = await import('@/components/pages/finance');
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
   await act(async () => { root.render(h(ExpenseAnalytics, { biz: '*' })); });
   const sub = [...el.querySelectorAll('.card')].find((c) => /By sub-category/.test(c.textContent || ''))!.textContent!;
-  expect(sub).toContain('Food › Snacks');
+  expect(sub).toContain('Snacks (Food)'); // a sub-category is named first, its category after
   expect(sub).toContain('Food (general)');
   expect([...el.querySelectorAll('.txcv .vtog button')].map((b) => b.textContent)).toContain('Week');
   await act(async () => { root.unmount(); });

@@ -13,6 +13,8 @@ const rows: Record<string, any[]> = {
 const add = vi.fn();
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+// (All mode shows these charts once, by side: they're checked on the Personal side)
+vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => 'life' }));
 
 it('expenses and budgets ask the brand and who it was bought through, up front', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });

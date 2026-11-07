@@ -267,8 +267,9 @@ describe('expense form', () => {
     expect(by('merch').from[0][0]).toBe('ven');
     expect(by('merch').from.map((x: any) => x[0])).toEqual(expect.arrayContaining(['biz', 'wk', 'con']));
     expect(by('notes')).toMatchObject({ l: 'Notes / description', opt: true });
-    expect(by('unit')).toBeUndefined();
-    expect(by('amt').mul).toBeUndefined();
+    // Qty × Amount per qty works out the total (brought back on 2026-11-04)
+    expect(by('unit')).toMatchObject({ l: 'Amount per qty', opt: true });
+    expect(by('amt').mul).toEqual(['qty', 'unit']);
   });
 });
 describe('expense sub-category analytics', () => {
