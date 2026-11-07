@@ -8,10 +8,10 @@ const body = DM_Sans({ subsets: ['latin'], variable: '--lp-body' });
 
 export const metadata: Metadata = {
   title: 'Life Manager: your whole life and work, in one connected app',
-  description: 'Money, people, tasks, habits, health, documents and your business in one app, where everything links together. Switch between Personal and Work in one tap.',
+  description: 'Money, people, goals, tasks, habits, health, learning, documents and your business in one app, where everything links together. Switch between Personal and Work in one tap.',
   openGraph: {
     title: 'Life Manager: your whole life and work, in one connected app',
-    description: 'Money, people, tasks, habits, health, documents and your business in one app, where everything links together.',
+    description: 'Money, people, goals, tasks, habits, health, learning, documents and your business in one app, where everything links together.',
     images: ['/icon-512.png'],
   },
 };
@@ -24,12 +24,15 @@ const LINKS: [string, string, string][] = [
 ];
 
 const AREAS: { t: string; b: string; items: string[] }[] = [
-  { t: 'Money', b: 'See where it goes and what’s coming, not just what you spent.', items: ['Expenses and money in', 'Budgets with a minimum-to-ideal price range', 'Bank accounts, savings and investments', 'Debts and earning goals'] },
-  { t: 'People', b: 'Remember who everyone is, how you met and how they’re connected.', items: ['Contacts with relations and closeness', 'A family tree drawn from your links', 'Birthdays coming up', 'Import from Google Contacts'] },
-  { t: 'Time', b: 'Plan the week you want, then compare it with the one you lived.', items: ['Todo with a priority matrix', 'Habits with your top three up front', 'Current and ideal schedules', 'Time tracker, calendar and reminders'] },
-  { t: 'Health', b: 'Keep what you eat and how you train next to everything else.', items: ['Diet log', 'Workout plans by muscle', 'Physical logger'] },
+  { t: 'Money', b: 'See where it goes and what’s coming, not just what you spent.', items: ['Expenses and money in, by vendor and product', 'Budgets with price ranges, and variations by colour or material', 'Banks with net banking links, savings and investments', 'Debts, earning goals and statements'] },
+  { t: 'People', b: 'Remember who everyone is, how you met and how they’re connected.', items: ['Your contacts, and figures you follow: authors, musicians, creators', 'A family tree drawn from your links', 'Social media buttons, birthdays and follow-ups', 'Import from Google Contacts'] },
+  { t: 'Goals', b: 'Write down where you’re headed, then break it into goals and tasks.', items: ['Your vision and mission, personal and for each business', 'Goals by time horizon, area, status or priority', 'Drag cards from one column to another, on a phone too', 'Sub-tasks, and todos linked to their goal'] },
+  { t: 'Time', b: 'Plan the week you want, then compare it with the one you lived.', items: ['Todo by time horizon, area, status or the Eisenhower matrix', 'Habits that know their days, with sub-habits', 'Current and ideal schedules, with sunrise and sunset', 'A calendar where you choose what shows: events, festivals, goals, meals, habits'] },
+  { t: 'Health', b: 'Keep what you eat and how you train next to everything else.', items: ['A food log that fills in calories and macros from your dishes', 'A meal planner with photos of each dish', 'Workout plans, yoga and water', 'Physical logger'] },
+  { t: 'Learning', b: 'Everything you read, watch and learn, on one shelf.', items: ['Books, courses and podcasts', 'Movies, documentaries and favourite music', 'Videos and shorts', 'Words of the day and subjects'] },
   { t: 'Work', b: 'Run a job, freelance clients and businesses without mixing them up.', items: ['A tab per business', 'Its own expenses, team and vendors', 'Finance and work categories', 'Customers, leads and staff'] },
-  { t: 'Records', b: 'Find the thing you need when someone asks for it.', items: ['Aadhaar, PAN, passport and licence', 'Notes, journal and photos', 'Software, logins and vendors', 'Books, courses, ideas and skills'] },
+  { t: 'Records', b: 'Find the thing you need when someone asks for it.', items: ['Aadhaar, PAN, passport and licence', 'Notes with voice notes', 'A journal with photos, numbered days and @ links to anything', 'Software, logins, ideas, places and quotes'] },
+  { t: 'Reminders', b: 'Hear what’s next, even with the app closed.', items: ['Alarms for your schedule, habits and tasks', 'Read out loud on your phone', 'Start a timer straight from a reminder', 'A time’s-up alarm for the timer'] },
 ];
 
 const BENEFITS: [string, string][] = [
@@ -37,6 +40,8 @@ const BENEFITS: [string, string][] = [
   ['Stop switching apps', 'Your spending, your people and your plans sit together, so you can see how they affect each other.'],
   ['Keep work separate', 'Business expenses and contacts stay out of your personal view, and the other way round.'],
   ['Know what’s next', 'Overview pulls today’s tasks, schedule and numbers together, for any period from today to ten years.'],
+  ['Made for your phone too', 'Hold and drag cards, hear reminders read out, and get alarms like a clock app, in the Android app as well as the browser.'],
+  ['Take it with you', 'Print any page, or save it as Excel, CSV, PDF or a picture, with what you’ve filtered and ticked.'],
 ];
 
 export default function Landing() {
@@ -51,7 +56,7 @@ export default function Landing() {
         <div>
           <p className={s.kicker}>One app for life and work</p>
           <h1 className={s.h1}>Everything you keep track of, <em>finally connected.</em></h1>
-          <p className={s.lead}>Money, people, tasks, habits, health, documents and your business. Life Manager keeps them in one place and links them together, so nothing lives in six different apps.</p>
+          <p className={s.lead}>Money, people, goals, tasks, habits, health, learning, documents and your business. Life Manager keeps them in one place and links them together, so nothing lives in ten different apps.</p>
           <div className={s.cta}>
             <a href="/" className={s.primary}>Create your account</a>
             <a href="#inside" className={s.ghost}>See what’s inside</a>

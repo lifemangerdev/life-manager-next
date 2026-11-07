@@ -15,6 +15,12 @@ export const ICONS: Record<string, ReactNode> = {
   Health: <><path d="M20 35S4 26 4 14a8.5 8.5 0 0 1 16-4 8.5 8.5 0 0 1 16 4c0 12-16 21-16 21z" fill={MINT} /><path d="M9 19h6l3-6 4 11 3-5h6" stroke={GREEN} /></>,
   Work: <><rect x="4" y="13" width="32" height="22" rx="4" fill={MINT} /><path d="M14 13V9a3 3 0 0 1 3-3h6a3 3 0 0 1 3 3v4" /><path d="M4 22c10 5 22 5 32 0" /><rect x="17" y="21" width="6" height="6" rx="1.5" fill={SUN} /></>,
   Records: <><path d="M4 11a3 3 0 0 1 3-3h9l4 5h13a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3z" fill={MINT} /><path d="M12 21h16M12 27h10" stroke={GREEN} /></>,
+  // a mountain with a flag at the top
+  Goals: <><path d="M3 35L15 14l6 9 4-6 12 18z" fill={MINT} /><path d="M15 14l3 5-3 2-3-2z" fill={PAPER} /><path d="M25 17V5" /><path d="M25 5h9l-3 3 3 3h-9" fill={SUN} /></>,
+  // an open book
+  Learning: <><path d="M20 10c-4-3-10-4-16-3v24c6-1 12 0 16 3 4-3 10-4 16-3V7c-6-1-12 0-16 3z" fill={MINT} /><path d="M20 10v24" /><path d="M8 14h7M8 19h7M25 14h7" stroke={GREEN} /></>,
+  // a bell, ringing
+  Reminders: <><path d="M10 27V18a10 10 0 0 1 20 0v9l3 4H7z" fill={SUN} /><path d="M17 34a3 3 0 0 0 6 0" /><path d="M20 5v3" /><path d="M4 12a12 12 0 0 1 4-7M36 12a12 12 0 0 0-4-7" stroke={GREEN} /></>,
 };
 export const AreaIcon = ({ name, className }: { name: string; className?: string }) => <Art w={40} h={40} className={className}>{ICONS[name]}</Art>;
 
