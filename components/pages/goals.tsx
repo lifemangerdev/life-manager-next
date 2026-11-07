@@ -108,6 +108,13 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
     .filter((r: any) => !r.arch && r.status !== 'Completed' && (side === '*' || [side, 'both'].includes(rowScope(C.todo, r))))
     .sort((a: any, b: any) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || (a.ord ?? 1e9) - (b.ord ?? 1e9));
   const MAX = 12;
+  // 🔖 a status chip to change right there (Completed moves it off this list)
+  const chip = (k: 'goal' | 'todo', r: any, name: string) => (
+    <select className={'tag goal-status-chip s-' + String(r.status || 'Not started').toLowerCase().replace(/\s+/g, '-')} value={r.status || 'Not started'} aria-label={`Status for ${name}`} title="Change status"
+      onChange={(e) => patch(k, r.id, { status: e.target.value, ...(k === 'todo' ? { done: e.target.value === 'Completed' } : {}), edited: new Date().toISOString() })}>
+      {GOAL_STATUSES.map((v) => <option key={v} value={v}>{v === 'Completed' ? '🏆 ' : v === 'In progress' ? '▶️ ' : '🔖 '}{v}</option>)}
+    </select>
+  );
   const more = (n: number, level: 'goals' | 'todo', noun: string) => (n > MAX ? <button type="button" className="fclear ov-more" onClick={() => open(level)}>+{n - MAX} more {noun} →</button> : null);
   return (
     <div className="goals-ov">
@@ -123,7 +130,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
               <li key={g.id}>
                 <span className="ov-t">{safeText(g.title) || 'Untitled goal'}</span>
                 <small className="mu">{[g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.wcat || '', g.horizon, g.by ? `🎯 ${fmtDate(g.by)}${g.by < t0 ? ' (passed)' : ''}` : ''].filter(Boolean).join(' · ')}</small>
-                <span className="tag">{g.status || 'Not started'}</span>
+                {chip('goal', g, safeText(g.title) || 'goal')}
               </li>
             ))}
           </ul>
@@ -139,6 +146,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
                 <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
                 <span className="ov-t">{r.text || 'Untitled task'}</span>
                 <small className="mu">{[todoCatLabel(list, r), r.due ? (r.due < t0 ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : ''].filter(Boolean).join(' · ')}</small>
+                {chip('todo', r, r.text || 'task')}
               </li>
             ))}
           </ul>

@@ -82,3 +82,19 @@ it('Vision and Goals: 📊 Analytics is a top-level tab (goals and tasks), not o
   expect(el.textContent).toContain('Tasks created');
   localStorage.removeItem('lifemgr-goal-level');
 });
+
+it('Vision and Goals › All: each goal and task has a status chip that changes it', async () => {
+  localStorage.setItem('lifemgr-goal-level', 'all');
+  store.patch = vi.fn();
+  const { Goals } = await import('@/components/pages/goals');
+  const { el } = await mount(Goals);
+  const sel = (name: string) => el.querySelector(`.ov-list select[aria-label="Status for ${name}"]`) as HTMLSelectElement;
+  expect(sel('Run a marathon')).toBeTruthy();
+  expect(sel('Buy milk')).toBeTruthy();
+  expect([...sel('Buy milk').options].map((o) => o.value)).toEqual(['Not started', 'In progress', 'Completed']);
+  await act(async () => { sel('Buy milk').value = 'In progress'; sel('Buy milk').dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(store.patch).toHaveBeenCalledWith('todo', 1, expect.objectContaining({ status: 'In progress', done: false }));
+  await act(async () => { sel('Run a marathon').value = 'Completed'; sel('Run a marathon').dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(store.patch).toHaveBeenCalledWith('goal', 1, expect.objectContaining({ status: 'Completed' }));
+  localStorage.removeItem('lifemgr-goal-level');
+});
