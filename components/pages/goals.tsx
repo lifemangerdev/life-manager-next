@@ -218,7 +218,11 @@ export function Goals() {
       : view === 'area'
         ? side === 'work'
           ? workAreaValues.map((value) => ({ value, label: `${wcatIcon(list, value) ? wcatIcon(list, value) + ' ' : ''}${value}`, rows: openSideGoals.filter((g) => goalArea(all, g) === value) }))
-          : [...new Set([...prodCatNames(list(PROD_CATS_KEY)), ...sideGoals.map((g) => g.area)])].filter(Boolean).map((value) => ({ value, label: prodLabel(list(PROD_CATS_KEY), value), rows: openSideGoals.filter((g) => g.area === value) }))
+          : [
+              ...[...new Set([...prodCatNames(list(PROD_CATS_KEY)), ...sideGoals.map((g) => g.area)])].filter(Boolean).map((value) => ({ value, label: prodLabel(list(PROD_CATS_KEY), value), rows: openSideGoals.filter((g) => g.area === value) })),
+              // goals with no area yet: shown too, to drag into an area
+              ...(openSideGoals.some((g) => !g.area) ? [{ value: NO_WAREA, label: 'No area', rows: openSideGoals.filter((g) => !g.area) }] : []),
+            ]
         : view === 'status'
           ? GOAL_STATUSES.filter((value) => value !== 'Completed').map((value) => ({ value, label: value, rows: openSideGoals.filter((g) => (g.status || 'Not started') === value) }))
           : view === 'related'

@@ -31,9 +31,13 @@ export function usePointerSort(onDrop: (id: string, group: string, index: number
     'data-sort-id': id,
     'data-sort-group': group,
     'data-sort-index': index,
+    // the browser's own dragging of a card's photo or text would cancel this one (so a card with a picture wouldn't drop)
+    onDragStart: (e: React.DragEvent) => e.preventDefault(),
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
       if (e.button !== 0 || (e.target as HTMLElement).closest('button, a, input, select, textarea, label, [contenteditable="true"]')) return;
       const el = e.currentTarget, x0 = e.clientX, y0 = e.clientY, touch = e.pointerType !== 'mouse';
+      // with a mouse: no text selection or image drag starting from the press
+      if (!touch) e.preventDefault();
       let started = false, ghost: HTMLElement | null = null, dx = 0, dy = 0, timer: ReturnType<typeof setTimeout> | undefined, scroller: ReturnType<typeof setInterval> | undefined, lastY = y0;
       const begin = (x: number, y: number) => {
         started = true;

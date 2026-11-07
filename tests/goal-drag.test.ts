@@ -53,3 +53,30 @@ it('a goal dragged above another shows a placeholder there, and lands there', as
   const order = rows.goal.slice().sort((a, b) => a.ord - b.ord).map((g) => g.title);
   expect(order).toEqual(['Charlie', 'Alpha', 'Bravo']);
 });
+
+it('By area: a goal with a photo drops into another (empty) area, and its photo doesn’t start the browser’s own drag', async () => {
+  rows.goal.push({ id: 9, title: 'Learn guitar', share: 'Personal', area: 'Health', photo: { id: 'p9', url: 'https://example.com/g.jpg', name: 'g.jpg' }, status: 'Not started' });
+  rows.pcat = [{ id: 1, name: 'Health', icon: '💪' }, { id: 2, name: 'Hobbies', icon: '🎸' }];
+  localStorage.removeItem('lifemgr-goal-level');
+  // (the click that ends a drag is swallowed for a moment; the last test's drag has just ended)
+  await new Promise((r) => setTimeout(r, 100));
+  const { Goals } = await import('@/components/pages/goals');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Goals)); });
+  const click = async (re: RegExp, sel = 'button') => { await act(async () => { ([...el.querySelectorAll(sel)].find((b) => re.test(b.textContent || '')) as HTMLElement).click(); }); };
+  await click(/By area/, '[aria-label="Goals view"] button');
+  await click(/Gallery/, '[aria-label="View"] button');
+  const group = (t: string) => [...el.querySelectorAll('.goal-group')].find((g) => (g.querySelector('h3')?.textContent || '').includes(t))!;
+  const guitar = [...el.querySelectorAll('.goal-group-card')].find((c) => (c.textContent || '').includes('Learn guitar'))!;
+  const img = guitar.querySelector('img');
+  if (img) {
+    const native = new Event('dragstart', { bubbles: true, cancelable: true });
+    img.dispatchEvent(native);
+    expect(native.defaultPrevented).toBe(true);
+  }
+  // over the empty Hobbies group
+  await pointerDrag(act, img || guitar, () => group('Hobbies').querySelector('.goal-group-empty, .goal-drop-ph') || group('Hobbies'), 5);
+  expect(group('Hobbies').querySelector('.goal-drop-ph')).toBeTruthy();
+  await pointerUp(act);
+  expect(rows.goal.find((g) => g.id === 9)!.area).toBe('Hobbies');
+});

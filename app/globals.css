@@ -694,3 +694,4 @@ tr.brk>td{border-top:2px solid var(--mu)!important}.lines .line.brk{border-top:2
 .sortable{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;cursor:grab}.sortable.dragging{opacity:.35}
 .sort-ghost{opacity:.9;box-shadow:0 10px 28px rgba(0,0,0,.25);transform:rotate(1.5deg);list-style:none;background:var(--sf);border-radius:12px}
 body.sorting,body.sorting *{cursor:grabbing!important;-webkit-user-select:none;user-select:none}
+.sortable img{-webkit-user-drag:none;user-drag:none}
