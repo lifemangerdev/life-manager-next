@@ -235,7 +235,22 @@ export function Goals() {
                 }}
               >
                 <div className="goal-group-head"><h3>{group.label}</h3><span>{group.rows.length}</span></div>
-                {group.rows.length ? group.rows.map((g: any, index: number) => (
+                {group.rows.length ? group.rows.map((g: any, index: number) => groupMode === 'list' ? (
+                  <div
+                    className={'goal-list-row' + (String(dragGoal) === String(g.id) ? ' dragging' : '')}
+                    key={g.id}
+                    draggable
+                    onDragStart={(e) => { setDragGoal(g.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(g.id)); }}
+                    onDragEnd={() => setDragGoal(null)}
+                  >
+                    <span className="goal-list-status">{g.status === 'Completed' ? '🏆' : '🏔️'}</span>
+                    <button type="button" className="goal-list-title" onClick={() => goalApi.current?.edit(g)}>
+                      <span>{safeText(g.title) || 'Untitled goal'}</span>
+                      <small>{[g.horizon, g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.status || 'Not started'].filter(Boolean).join(' · ')}</small>
+                    </button>
+                    <button type="button" className="x" title="Edit goal" aria-label={`Edit ${safeText(g.title)}`} onClick={() => goalApi.current?.edit(g)}>✏️</button>
+                  </div>
+                ) : (
                   <article
                     className={'card goal-group-card' + (String(dragGoal) === String(g.id) ? ' dragging' : '')}
                     key={g.id}

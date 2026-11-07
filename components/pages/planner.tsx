@@ -233,7 +233,7 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
                     {list('todo').filter(inTab).filter((r: any) => r.status !== 'Completed').map((r: any) => <tr key={r.id}><td><button type="button" className="link" onClick={() => todoApi.current?.edit(r)}>{r.text || 'Untitled task'}</button></td><td>{r.status || 'Not started'}</td><td>{r.due ? fmtDate(r.due) : '—'}</td><td>{r.cat || '—'}</td></tr>)}
                   </tbody></table>
                 </div>
-              ) : tview === 'cat' ? <TodoByCategory which={which} only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated which={which} only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
+              ) : tview === 'cat' ? <TodoByCategory which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
             </>
           ) : null}
           {tview === 'mx' ? <TodoMatrix only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
@@ -336,14 +336,14 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
 
 /** A card of open tasks (category or matrix quadrant): tick to complete, click to edit, ＋ to add one with `defaults`. */
 type TaskGroup = { key: string; title: ReactNode; hint?: string; rows: any[]; defaults: Record<string, string>; cls?: string; subOf?: (r: any) => string };
-function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid' }: { groups: TaskGroup[]; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void; grid?: string }) {
+function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false }: { groups: TaskGroup[]; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void; grid?: string; listMode?: boolean }) {
   const { patch } = useStore();
   const [dragTask, setDragTask] = useState<number | string | null>(null);
   const t = today();
   return (
     <div className={grid}>
       {groups.map((g) => (
-        <div key={g.key} className={'card tcat' + (g.cls ? ' ' + g.cls : '')}>
+        <div key={g.key} className={'card tcat' + (g.cls ? ' ' + g.cls : '') + (listMode ? ' tcat-list-mode' : '')}>
           <div className="tcat-h">
             <b>{g.title}</b>
             <span className="mu">{g.rows.length}</span>
@@ -386,7 +386,7 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid' }: { groups: Task
 }
 
 /** Todo › By category: a card per category that has open tasks. */
-function TodoByCategory({ which, only, onAdd, onEdit }: { which: '*' | 'life' | 'work'; only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
+function TodoByCategory({ which, display, only, onAdd, onEdit }: { which: '*' | 'life' | 'work'; display: string; only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list } = useStore();
   const open = list('todo').filter((r: any) => only(r) && r.status !== 'Completed');
   const personalAreaNames = new Set(prodCatNames(list(PROD_CATS_KEY)));
@@ -412,12 +412,12 @@ function TodoByCategory({ which, only, onAdd, onEdit }: { which: '*' | 'life' | 
     <>
       <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd({})}>＋ Add task</button></div>
       {!open.length ? <Empty>No open tasks. ＋ Add task to start one.</Empty> : null}
-      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} />
+      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} listMode={display === 'list'} />
     </>
   );
 }
 
-function TodoByStatus({ only, onAdd, onEdit }: { only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
+function TodoByStatus({ which, display, only, onAdd, onEdit }: { which: '*' | 'life' | 'work'; display: string; only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list } = useStore();
   const rows = list('todo').filter(only);
   const groups: TaskGroup[] = TODO_STATUS.map((status) => ({
@@ -429,12 +429,12 @@ function TodoByStatus({ only, onAdd, onEdit }: { only: (r: any) => boolean; onAd
   return (
     <>
       <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd({})}>＋ Add task</button></div>
-      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} />
+      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} listMode={display === 'list'} />
     </>
   );
 }
 
-function TodoByRelated({ which, only, onAdd, onEdit }: { which: '*' | 'life' | 'work'; only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
+function TodoByRelated({ which, display, only, onAdd, onEdit }: { which: '*' | 'life' | 'work'; display: string; only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list } = useStore();
   const rows = list('todo').filter(only);
   const groups: TaskGroup[] = (which === 'work' ? [
@@ -453,7 +453,7 @@ function TodoByRelated({ which, only, onAdd, onEdit }: { which: '*' | 'life' | '
   return (
     <>
       <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd({})}>＋ Add task</button></div>
-      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} />
+      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} listMode={display === 'list'} />
     </>
   );
 }
