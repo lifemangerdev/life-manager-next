@@ -861,6 +861,7 @@ export const C: Record<string, Collection> = {
   goal: {
     f: [
       f('title', 'Name', '🏔️', 'text', { wide: true, ph: 'What you want to achieve or finish' }),
+      f('kind', 'Type', '🏷️', 'select', { o: ['Todo', 'Goal', 'Unassigned'], none: 'Unassigned', opt: false, filter: true }),
       // like a budget: personal, work, or both; a work one says which of your businesses or jobs ("wk:<id>" for a job)
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
       { ...BIZ_F, l: 'Which job or business', many: true, noCol: false, filter: true, none: '—', showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
