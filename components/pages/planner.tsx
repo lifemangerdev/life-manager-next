@@ -2422,7 +2422,7 @@ function JournalEntries() {
     const extra = (eaten.length ? `<h2>🍽️ What I ate</h2><ul>${eaten.map((x: any) => `<li>${x.time ? `${esc2(fmtTime(x.time))} ` : ''}<b>${esc2(x.meal)}</b> ${esc2(foodsOf(x).join(', '))}</li>`).join('')}</ul>` : '')
       + (m.in || m.out ? `<h2>💰 Money</h2><table>${rows.filter(([, v]) => v).map(([l, v]) => `<tr><th style="width:170px">${l}</th><td>${esc2(money(v))}</td></tr>`).join('')}</table>` : '')
       + (learned.length ? `<h2>📚 Learning completed</h2><ul>${learned.map((x) => `<li><b>${esc2(x.label)}</b> ${esc2(x.names.join(', '))}</li>`).join('')}</ul>` : '');
-    printRich(`📓 ${no(r)} · ${fmtDate(r.date)}`, new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' }), `${r.html ? cleanHtml(r.html) : plainToHtml(r.text)}${extra}`);
+    printRich(`📓 ${fmtDate(r.date)} · ${no(r)}`, new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' }), `${r.html ? cleanHtml(r.html) : plainToHtml(r.text)}${extra}`);
   };
   const [editing, setEditing] = useState<any>(null);
   const [pendingDel, setPendingDel] = useState<any>(null);
@@ -2433,7 +2433,7 @@ function JournalEntries() {
     del('jr', r.id);
   };
   const rows = list('jr').slice().sort((a: any, b: any) => b.date.localeCompare(a.date) || b.id - a.id);
-  // each entry's number, the first day's #1: "#9 · 7 Nov 2026"
+  // each entry's number, the first day's #1: "7 Nov 2026 · #9"
   const no = (r: any) => `#${rows.length - rows.findIndex((x: any) => x.id === r.id)}`;
   const pick = useSelection(rows.map((r: any) => r.id));
   // table, gallery or the full entries (list); remembered in this browser
@@ -2464,7 +2464,7 @@ function JournalEntries() {
               {rows.map((r: any) => (
                 <tr key={r.id} className={pick.has(r.id) ? 'picked' : ''} style={{ cursor: 'pointer' }} onClick={() => setViewId(r.id)} title="Open full page">
                   <td className="selcol" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
-                  <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}><span className="jr-no">{no(r)}</span> {fmtDate(r.date)}<div className="mu" style={{ fontWeight: 400, fontSize: 12 }}>{new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short' })}</div></td>
+                  <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{fmtDate(r.date)} <span className="jr-no">{no(r)}</span><div className="mu" style={{ fontWeight: 400, fontSize: 12 }}>{new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short' })}</div></td>
                   <td>{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : '—'}</td>
                   <td className="mu" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere', minWidth: 280, maxWidth: 420 }}>{snippet(r, 140) || '—'}</td>
                   <td>{(r.html && typedWord(r.html)?.word) || (r.date < today() ? <span className="jr-missed">❌ Missed</span> : '—')}</td>
@@ -2486,7 +2486,7 @@ function JournalEntries() {
             <div key={r.id} className={'card ccard open jcard' + (pick.has(r.id) ? ' picked' : '')} onClick={(e) => { if (!(e.target as HTMLElement).closest('button, input, a')) setViewId(r.id); }} title="Open full page">
               <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />
               {r.photo ? <AttImg att={r.photo} alt="" className="cph" /> : <div className="cph">📓</div>}
-              <h4><span className="jr-no">{no(r)}</span> {fmtDate(r.date)} <span className="mu" style={{ fontWeight: 400, fontSize: 13 }}>· {new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })}</span></h4>
+              <h4>{fmtDate(r.date)} <span className="jr-no">{no(r)}</span> <span className="mu" style={{ fontWeight: 400, fontSize: 13 }}>· {new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })}</span></h4>
               {r.html && typedWord(r.html) ? <span className="tag" style={{ alignSelf: 'flex-start' }}>📖 {typedWord(r.html)!.word}</span> : null}
               <p className="mu" style={{ margin: 0, fontSize: 13 }}>{snippet(r, 180) || '—'}</p>
               <Stamps r={r} />
@@ -2505,7 +2505,7 @@ function JournalEntries() {
             <div className={'j' + (pick.has(r.id) ? ' picked' : '')} key={r.id}>
               <div className="jh">
                 <input type="checkbox" className="selck" aria-label={`Select ${fmtDate(r.date)}`} checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} style={{ marginRight: 8 }} />
-                <button type="button" className="lk" style={{ fontWeight: 700, marginRight: 'auto' }} title="Open full page" onClick={() => setViewId(r.id)}><span className="jr-no">{no(r)}</span> {fmtDate(r.date)} <span className="mu" style={{ fontWeight: 400 }}>· {new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })}</span></button>
+                <button type="button" className="lk" style={{ fontWeight: 700, marginRight: 'auto' }} title="Open full page" onClick={() => setViewId(r.id)}>{fmtDate(r.date)} <span className="jr-no">{no(r)}</span> <span className="mu" style={{ fontWeight: 400 }}>· {new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })}</span></button>
                 <span className="ract">
                   <button className="x" title="Print" aria-label={`Print ${fmtDate(r.date)}`} onClick={() => printEntry(r)}>🖨️</button>
                   <button className="x" title="Full page view" onClick={() => setViewId(r.id)}>⛶</button>
@@ -2529,7 +2529,7 @@ function JournalEntries() {
       )}
       {view ? (
         <FullView
-          title={`📓 ${no(view)} · ${fmtDate(view.date)}`}
+          title={`📓 ${fmtDate(view.date)} · ${no(view)}`}
           meta={<>{new Date(view.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })} · <Stamps r={view} /></>}
           onClose={() => setViewId(null)}
           onEdit={() => { setEditing(view); setViewId(null); }}
