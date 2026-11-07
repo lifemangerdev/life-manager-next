@@ -60,7 +60,7 @@ const many = (mod: string, names: string[]) => Object.fromEntries(names.map((n) 
 const { Business, Freelance, Jobs } = many('work', ['Business', 'Freelance', 'Jobs']);
 const { Education, Bags, Books, LifeAreas, Quotes, Clothing, Courses, Videos, Documentaries, Podcasts, Ideas, ListsOverview, Movies, Music, Words, Subjects, Passwords, Places, Skills, Software, Vendors, Weaknesses } = many('lists', ['Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'Courses', 'Videos', 'Documentaries', 'Podcasts', 'Ideas', 'ListsOverview', 'Movies', 'Music', 'Words', 'Subjects', 'Passwords', 'Places', 'Skills', 'Software', 'Vendors', 'Weaknesses']);
 const { Goals } = many('goals', ['Goals']);
-const { Contacts, Team, Designations, NotMet } = many('people', ['Contacts', 'Team', 'Designations', 'NotMet']);
+const { AllContacts, Contacts, Team, Designations, NotMet } = many('people', ['AllContacts', 'Contacts', 'Team', 'Designations', 'NotMet']);
 const { Photos } = many('photos', ['Photos']);
 const { Notes } = many('notes', ['Notes']);
 const { Docs } = many('docs', ['Docs']);
@@ -74,7 +74,7 @@ const PAGES: Record<string, ComponentType> = {
   'fin:overview': FinOverview, 'fin:stmt': Statements, 'fin:exp': Expenses, 'fin:inc': Income, 'fin:out': MoneyOut, 'fin:banks': Banks, 'fin:sav': Savings, 'fin:budget': Budget, 'fin:cats': Categories, 'fin:debt': Debt, 'fin:invest': Invest, 'fin:goal': EarningGoal,
   'diet:x': Diet, 'health:x': Physical,
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
-  'rel:contacts': Contacts, 'rel:team': Team, 'rel:designations': Designations, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
+  'rel:all': AllContacts, 'rel:contacts': Contacts, 'rel:team': Team, 'rel:designations': Designations, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
   'goals:x': Goals, 'todo:x': Todo, 'habits:x': Habits, 'cal:x': Calendar, 'sched:week': ScheduleWeek, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
   'lists:ov': ListsOverview, 'lists:weak': Weaknesses, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'study:bk': Books, 'study:mv': Movies, 'study:pod': Podcasts, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:bag': Bags, 'lists:qt': Quotes, 'lists:ven': Vendors,
   'notes:x': Notes,

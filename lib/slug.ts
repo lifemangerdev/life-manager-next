@@ -16,6 +16,9 @@ export function routePath(tab: string, sub: string, scope?: 'all' | 'life' | 'wo
 
 // addresses from before a page was renamed still open it
 const OLD_NAMES: Record<string, string> = { habits: 'habit-tracker' };
+// and tabs: Relationships › Contacts is now My Contacts, Not Met is Figures
+const OLD_SUBS: Record<string, string> = { 'relationships/contacts': 'my-contacts', 'relationships/not-met': 'figures' };
+const subSlug = (page: string, sub: string) => OLD_SUBS[`${page}/${sub}`] || sub;
 
 /** The page an address means; null when it isn't one. */
 export function parseRoute(path: string): { tab: string; sub: string } | null {
@@ -30,7 +33,7 @@ export function parseRoute(path: string): { tab: string; sub: string } | null {
   if (n && !rest.length) {
     if (!b) parsed = { tab: n.k, sub: n.subs[0].k };
     else {
-      const s = n.subs.find((x) => slugify(x.t) === b);
+      const s = n.subs.find((x) => slugify(x.t) === subSlug(a, b));
       if (s) parsed = { tab: n.k, sub: s.k };
     }
   }
@@ -42,7 +45,7 @@ export function parseRoute(path: string): { tab: string; sub: string } | null {
   const legacyNav = NAV.find((x) => slugify(x.t) === (OLD_NAMES[legacyNamed] || legacyNamed));
   if (!legacyNav || legacyRest.length) return null;
   if (!legacySub) return { tab: legacyNav.k, sub: legacyNav.subs[0].k };
-  const legacyItem = legacyNav.subs.find((x) => slugify(x.t) === legacySub);
+  const legacyItem = legacyNav.subs.find((x) => slugify(x.t) === subSlug(slugify(legacyNav.t), legacySub));
   return legacyItem ? { tab: legacyNav.k, sub: legacyItem.k } : null;
 }
 

@@ -199,6 +199,53 @@ export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: ()
 }
 
 /** People you know of but haven't met — authors, directors, artists… — with what of theirs is in your lists. */
+/**
+ * 🗂️ All Contacts: your own contacts and the figures you haven't met (authors, musicians…) in one list, A–Z. Each opens
+ * where it lives (My Contacts or Figures), to see or edit it.
+ */
+export function AllContacts() {
+  const list = useScopedList();
+  const [q, setQ] = useState('');
+  const [kind, setKind] = useState<'' | 'con' | 'nm'>('');
+  const rel = (r: any) => [].concat(r.rel || r.prel || []).filter(Boolean).join(', ');
+  const all = [
+    ...list('con').filter((r: any) => !r.arch).map((r: any) => ({ k: 'con' as const, r, go: 'rel/contacts', tag: '👤 My contact', about: [rel(r), [r.cc, r.phone].filter(Boolean).join(' ')].filter(Boolean).join(' · ') })),
+    ...list('nm').map((r: any) => ({ k: 'nm' as const, r, go: 'rel/notmet', tag: '⭐ Figure', about: [].concat(r.roles || []).join(', ') })),
+  ].filter((x) => String(x.r.name || '').trim());
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = all
+    .filter((x) => (!kind || x.k === kind) && words.every((w) => `${x.r.name} ${x.r.nick || ''} ${x.about}`.toLowerCase().includes(w)))
+    .sort((a, b) => String(a.r.name).localeCompare(String(b.r.name)));
+  const n = (k: 'con' | 'nm') => all.filter((x) => x.k === k).length;
+  return (
+    <>
+      <div className="lbar" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <input type="search" placeholder="Search everyone…" aria-label="Search all contacts" value={q} onChange={(e) => setQ(e.target.value)} style={{ flex: '1 1 200px', maxWidth: 360 }} />
+        <div className="sub" role="group" aria-label="Show" style={{ margin: 0 }}>
+          {([['', `All (${all.length})`], ['con', `👤 My contacts (${n('con')})`], ['nm', `⭐ Figures (${n('nm')})`]] as const).map(([k, l]) => (
+            <button key={k} type="button" className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>
+          ))}
+        </div>
+      </div>
+      {shown.length ? (
+        <div className="card lines allc">
+          {shown.map((x) => (
+            // opens it on its own tab (the same as an @link in a journal entry)
+            <a key={x.k + x.r.id} className="line allc-row" href="#" data-m={`${x.k}:${x.r.id}`} data-go={x.go} data-n={x.r.name}>
+              {x.r.photo ? <AttImg att={x.r.photo} alt="" className="logo" /> : <Avatar r={x.r} className="logo-ic" />}
+              <span className="line-t">{x.r.name}</span>
+              <span className={'tag ' + (x.k === 'nm' ? 'allc-fig' : 'allc-mine')}>{x.tag}</span>
+              {x.about ? <span className="mu allc-about">{x.about}</span> : null}
+            </a>
+          ))}
+        </div>
+      ) : (
+        <Empty>{all.length ? 'No one matches.' : 'Add people in My Contacts, and authors, musicians and others in Figures.'}</Empty>
+      )}
+    </>
+  );
+}
+
 export function NotMet() {
   const { list, setKey, patch } = useStore();
   const people = list('nm');
