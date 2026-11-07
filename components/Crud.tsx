@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
-import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, monthlyLabel, workDefaults } from '@/lib/config';
+import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
 import { blocksOf, boldParts, indentLines, inList, isFormatted, ListNode, nextMarker, toggleList } from '@/lib/richtext';
 import { colourCss } from '@/lib/colours';
@@ -1235,6 +1235,15 @@ export const checkItems = (v: any): CheckItem[] =>
   : [];
 /** An item linked to a budget item (`b`) takes its name and photo from it, so they stay the same; if that's deleted, the name it had stays. */
 /** The budget items a checklist item is linked to (older items hold one id). */
+/**
+ * 🔗 What a sub-activity can be linked to: budget items (kept by their id, as before) and, as "<list>:<id>", your music,
+ * words, movies, documentaries, podcasts, videos, books and courses — each with its name and photo.
+ */
+export const linkables = (list: (k: string) => any[]): any[] => [
+  ...list('bud').map((b: any) => ({ id: String(b.id), name: b.name, photo: b.photo, cat: b.cat, arch: b.arch })),
+  ...([...LEARNING_RESOURCES, ['word', 'word', '🔤 Word', 'photo']] as [string, string, string, string][]).flatMap(([k, nf, label, pf]) =>
+    list(k).filter((r: any) => r[nf]).map((r: any) => ({ id: `${k}:${r.id}`, name: String(r[nf]), photo: r[pf], cat: label, arch: r.arch }))),
+];
 export const budIdsOf = (x: CheckItem): string[] => ([] as any[]).concat(x.b ?? []).map(String).filter(Boolean);
 /**
  * An item linked to budget items is named after them (one: its name and photo, which stay in step with it; several: their names
@@ -1435,7 +1444,7 @@ export const fmtMinsShort = (m: number) => (m < 60 ? `${trimMins(m)}m` : `${Math
 
 function ChecklistInput({ name, initial, budLink }: { name: string; initial: any; budLink?: boolean }) {
   const { list } = useStore();
-  const buds = budLink ? list('bud') : [];
+  const buds = budLink ? linkables(list) : [];
   const budOpts = (cur?: string) => buds.filter((b: any) => b.name && (!b.arch || String(b.id) === cur)).map((b: any) => ({ v: String(b.id), l: b.name, img: b.photo, hint: b.cat }));
   const blank = (s?: boolean): CheckItem => (s ? { t: '', s: 1 } : { t: '' });
   const [items, setItems] = useState<CheckItem[]>(() => { const x = checkItems(initial); return x.length ? x : [blank()]; });
@@ -1511,7 +1520,7 @@ function ChecklistInput({ name, initial, budLink }: { name: string; initial: any
             rows={1}
             ref={(el) => { boxes.current[i] = el; }}
             value={fromBudget(x, buds).t}
-            title={budIdsOf(x).length && !x.own ? 'Named after its budget items: type to give it your own name (clear it to go back)' : undefined}
+            title={budIdsOf(x).length && !x.own ? 'Named after what it’s linked to: type to give it your own name (clear it to go back)' : undefined}
             // with budget items linked, typing gives it a name of its own; clearing it goes back to theirs
             onChange={(e) => { set(i, budIdsOf(x).length ? { t: e.target.value, own: e.target.value.trim() ? 1 : undefined } : { t: e.target.value }); fit(e.target); }}
             placeholder={x.s ? 'Sub-item' : i ? 'Item' : 'First item'}
@@ -1533,11 +1542,11 @@ function ChecklistInput({ name, initial, budLink }: { name: string; initial: any
           {budLink ? (
             <span className="chk-buds">
               {budIdsOf(x).map((id) => { const r = buds.find((y: any) => String(y.id) === id); return (
-                <span key={id} className="tag withpic">{r?.photo ? <AttImg att={r.photo} alt="" className="logo" /> : '💰 '}{r?.name || 'Deleted budget'}
-                  <button type="button" aria-label={`Unlink ${r?.name || 'budget item'}`} title="Unlink" onClick={() => { const rest = budIdsOf(x).filter((y) => y !== id); set(i, { b: rest.length ? (rest.length === 1 ? rest[0] : rest) : undefined }); }}>×</button>
+                <span key={id} className="tag withpic">{r?.photo ? <AttImg att={r.photo} alt="" className="logo" /> : '🔗 '}{r?.name || 'Deleted item'}
+                  <button type="button" aria-label={`Unlink ${r?.name || 'linked item'}`} title="Unlink" onClick={() => { const rest = budIdsOf(x).filter((y) => y !== id); set(i, { b: rest.length ? (rest.length === 1 ? rest[0] : rest) : undefined }); }}>×</button>
                 </span>
               ); })}
-              <SearchPick className="chk-deleg" opts={budOpts().filter((o) => !budIdsOf(x).includes(o.v))} value="" none={budIdsOf(x).length ? '＋ 💰 Budget' : '💰 Budget'} label={`Link ${x.t || 'item'} to a budget item`}
+              <SearchPick className="chk-deleg" opts={budOpts().filter((o) => !budIdsOf(x).includes(o.v))} value="" none={budIdsOf(x).length ? '＋ 🔗 Link' : '🔗 Link'} label={`Link ${x.t || 'item'} to a budget item, song, word, movie, book…`}
                 onPick={(id) => {
                   const r = buds.find((y: any) => String(y.id) === id);
                   if (!id || !r) return;
@@ -1615,7 +1624,7 @@ export function ChecklistView({ v, onSet, reset, miss, fold }: { v: any; onSet?:
   const items = checkItems(v);
   const folds = useFolded(fold);
   if (!items.length) return null;
-  const buds = items.some((x) => budIdsOf(x).length) ? list('bud') : [];
+  const buds = items.some((x) => budIdsOf(x).length) ? linkables(list) : [];
   const done = items.filter((x) => x.d).length, missedN = items.filter((x) => x.x).length;
   const mins = items.reduce((a, x) => a + (+x.m! || 0), 0);
   const summary = `${done} of ${items.length} done${missedN ? `, ${missedN} missed` : ''}${mins ? ` · ${fmtMinsShort(mins)} in all` : ''}`;

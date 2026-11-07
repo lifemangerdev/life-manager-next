@@ -15,3 +15,14 @@ describe('a sub-activity linked to budget items', () => {
     expect(fromBudget({ t: 'Morning brush', own: 1, b: '1' }, buds)).toMatchObject({ t: 'Morning brush', p: 'p1' });
   });
 });
+
+describe('a sub-activity linked to music, books, words…', () => {
+  it('can be linked to learning resources and words as well as the budget, with their name and photo', async () => {
+    const { linkables, fromBudget } = await import('@/components/Crud');
+    const data: Record<string, any[]> = { bud: [{ id: 1, name: 'Toothbrush' }], mus: [{ id: 5, title: 'Morning raga', photo: 'cover1' }], bk: [{ id: 6, title: 'Atomic Habits' }], word: [{ id: 7, word: 'Serendipity' }] };
+    const all = linkables((k) => data[k] || []);
+    expect(all.map((x) => x.id)).toEqual(expect.arrayContaining(['1', 'mus:5', 'bk:6', 'word:7']));
+    expect(fromBudget({ t: '', b: 'mus:5' }, all)).toMatchObject({ t: 'Morning raga', p: 'cover1' });
+    expect(fromBudget({ t: '', b: ['1', 'bk:6'] }, all).t).toBe('Toothbrush + Atomic Habits');
+  });
+});
