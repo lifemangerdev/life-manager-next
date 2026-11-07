@@ -21,15 +21,15 @@ const sections = async (k: string) => {
 it('the add goal form is in three sections: Main, Time & priority, Others', async () => {
   const s = await sections('goal');
   expect(Object.keys(s)).toEqual(['📝 Main', '⏱️ Time & priority', '🗂️ Others']);
-  for (const n of ['title', 'kind', 'status', 'steps', 'area']) expect(s['📝 Main']).toContain(n);
-  for (const n of ['start', 'by', 'important', 'urgent']) expect(s['⏱️ Time & priority']).toContain(n);
+  for (const n of ['title', 'kind', 'steps', 'area']) expect(s['📝 Main']).toContain(n);
+  for (const n of ['status', 'start', 'by', 'important', 'urgent']) expect(s['⏱️ Time & priority']).toContain(n);
   for (const n of ['notes', 'pics']) expect(s['🗂️ Others']).toContain(n);
 });
 
 it('the add task form too, with notes', async () => {
   const s = await sections('todo');
   expect(Object.keys(s)).toEqual(['📝 Main', '⏱️ Time & priority', '🗂️ Others']);
-  for (const n of ['text', 'status', 'cat']) expect(s['📝 Main']).toContain(n);
-  for (const n of ['due', 'important', 'urgent']) expect(s['⏱️ Time & priority']).toContain(n);
+  for (const n of ['text', 'cat']) expect(s['📝 Main']).toContain(n);
+  for (const n of ['status', 'due', 'important', 'urgent']) expect(s['⏱️ Time & priority']).toContain(n);
   for (const n of ['notes', 'pics']) expect(s['🗂️ Others']).toContain(n);
 });
