@@ -117,7 +117,8 @@ function FoodLogger() {
   };
   // a dish only takes the meal's figures when it's the only one in it
   const toDishes = (r: any) => { const foods = foodsOf(r); addDishes(foods, foods.length === 1 ? r : {}); };
-  return <Crud k="meal" empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={toDishes} onEdited={(_, r) => toDishes(r)} />;
+  // each day apart; the macros are worked out for Today's totals, not shown on each meal
+  return <Crud k="meal" dayBreak="date" hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={toDishes} onEdited={(_, r) => toDishes(r)} />;
 }
 
 /** 🍲 The dishes you eat. Renaming one follows through to the Food logger and Meal planner. */

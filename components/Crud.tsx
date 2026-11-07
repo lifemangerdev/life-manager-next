@@ -2152,6 +2152,7 @@ export function Crud({
   controller,
   sortFields,
   hideCols,
+  dayBreak,
   formHide,
   onEdited,
   onDeleted,
@@ -2211,6 +2212,7 @@ export function Crud({
   freeze?: boolean; // table: the tick box and name columns stay put while scrolling sideways (like frozen columns in a spreadsheet)
   formHide?: string[]; // fields this view doesn't ask in its form (kept, with their default or current value)
   hideCols?: string[]; // fields this view leaves off its table and cards (e.g. weekly days on a daily tab)
+  dayBreak?: string; // a line between rows whose value of this field (e.g. the date) differs: each day apart
   sortFields?: string[]; // extra "By <field>" sort options, e.g. ['pay', 'type']
   /** hands the page this list's edit / delete actions, so its own views (e.g. the habit tracker) can use them */
   controller?: (api: { edit: (row: any) => void; remove: (row: any) => void; add: (defaults?: Record<string, string>) => void }) => void;
@@ -2665,6 +2667,8 @@ export function Crud({
     ...(nowLine ? [{ key: 'now', field: nowLine, min: nowMin, label: nowLabel, cls: '' }] : []),
     ...(timeMarks ? timeMarks.marks.map((m) => ({ key: m.key, field: timeMarks.field, min: minsOfTime(m.at), label: m.label, cls: m.cls || '' })) : []),
   ].filter((m) => m.min >= 0).map((m) => { const i = rows.findIndex((r: any) => minsOfTime(r[m.field]) > m.min); return { ...m, at: i < 0 ? rows.length : i }; });
+  // a new day (or whatever dayBreak names) starts here: a line above it
+  const brk = (i: number) => !!dayBreak && i > 0 && String(paged[i]?.[dayBreak] ?? '') !== String(paged[i - 1]?.[dayBreak] ?? '');
   const withNow = (els: ReactNode[], mark: (m: { key: string; label: string; cls: string }) => ReactNode) => {
     const out = [...els];
     // from the last place back, so the earlier places don't move; at one place, the earlier time first
@@ -2887,10 +2891,10 @@ export function Crud({
       ) : view === 'list' && rows.length ? (
         // one line per row: the name (struck through when done), then the other filled-in fields in small type
         <div className="card lines">
-          {withNow(paged.map((r: any) => {
+          {withNow(paged.map((r: any, ri: number) => {
             const done = lineDone ? lineDone.get(r) : !!(c.done && r.done);
             return (
-              <Fragment key={r.id}><div className={'line' + (done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')} style={ind(r) ? { paddingLeft: 16 + ind(r) * 30 } : undefined} {...dragProps(r)}
+              <Fragment key={r.id}><div className={'line' + (brk(ri) ? ' brk' : '') + (done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')} style={ind(r) ? { paddingLeft: 16 + ind(r) * 30 } : undefined} {...dragProps(r)}
                 onClick={onOpen ? (e) => { if (!(e.target as HTMLElement).closest('button, a, input, select, label, textarea')) onOpen(r); } : undefined}>
                 {handle}
                 {doneTick?.missed ? <ThreeTick t={doneTick} r={r} name={nameOf(r)} /> : doneTick
@@ -2958,8 +2962,8 @@ export function Crud({
               </tr>
             </thead>
             <tbody>
-              {withNow(paged.map((r: any) => (
-                <Fragment key={r.id}><tr className={(r.done ? 'done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r)} style={edit?.id === r.id ? { background: 'var(--acs)' } : undefined} {...dragProps(r)}>
+              {withNow(paged.map((r: any, ri: number) => (
+                <Fragment key={r.id}><tr className={(brk(ri) ? 'brk ' : '') + (r.done ? 'done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r)} style={edit?.id === r.id ? { background: 'var(--acs)' } : undefined} {...dragProps(r)}>
                   <td className="selcol">{handle}<input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
                   {doneTick?.missed ? <td><ThreeTick t={doneTick} r={r} name={nameOf(r)} /></td> : doneTick ? <td><input type="checkbox" className="done-ck" style={{ width: 'auto' }} aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} /></td> : null}
                   {!doneTick && c.done ? (
