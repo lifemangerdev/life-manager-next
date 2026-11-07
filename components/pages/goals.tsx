@@ -121,6 +121,7 @@ export function Goals() {
   const [mode, setMode] = useChartMode('goals');
   const [view, setView] = useState<'all' | 'horizon' | 'area' | 'status' | 'related'>('all');
   const [groupMode, setGroupMode] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
+  const [dragGoal, setDragGoal] = useState<number | string | null>(null);
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-view-goal');
@@ -202,7 +203,24 @@ export function Goals() {
             {groups.map((group) => (
               <section className="goal-group" key={group.value}>
                 <div className="goal-group-head"><h3>{group.label}</h3><span>{group.rows.length}</span></div>
-                {group.rows.length ? group.rows.map((g: any) => <article className="card goal-group-card" key={g.id}>{card(g)}</article>) : <div className="goal-group-empty">No goals</div>}
+                {group.rows.length ? group.rows.map((g: any, index: number) => (
+                  <article
+                    className={'card goal-group-card' + (String(dragGoal) === String(g.id) ? ' dragging' : '')}
+                    key={g.id}
+                    draggable={groupMode === 'gallery'}
+                    onDragStart={(e) => { setDragGoal(g.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(g.id)); }}
+                    onDragEnd={() => setDragGoal(null)}
+                    onDragOver={(e) => { if (dragGoal !== null) e.preventDefault(); }}
+                    onDrop={(e) => {
+                      e.preventDefault();
+                      const source = all.find((row: any) => String(row.id) === String(dragGoal ?? e.dataTransfer.getData('text/plain')));
+                      if (source && group.rows.some((row: any) => String(row.id) === String(g.id))) {
+                        patch('goal', source.id, { ord: index, edited: new Date().toISOString() });
+                      }
+                      setDragGoal(null);
+                    }}
+                  >{card(g)}</article>
+                )) : <div className="goal-group-empty">No goals</div>}
               </section>
             ))}
           </div>

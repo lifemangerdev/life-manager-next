@@ -606,7 +606,7 @@ function ShortcutsCard() {
 
 export function Settings() {
   const [modePick, setModePick] = useState<string | null>(null);
-  const { S, setKey, replaceAll, logout } = useStore();
+  const { S, setKey, replaceAll, logout, syncedAt } = useStore();
   const canInstall = useInstall().show;
   const [note, setNote] = useState('');
   const p = S.prof || {};
@@ -661,6 +661,11 @@ export function Settings() {
             <Card title="📲 Install app">
               <p className="mu" style={{ marginTop: 0 }}>Install Life Manager on this device to open it from your Home Screen, Dock or Start menu in its own window, like any other app.</p>
               <InstallButton className="btn" />
+            </Card>
+          ) : null}
+          {syncedAt ? (
+            <Card title="Data sync">
+              <p className="mu">Last updated: {new Date(syncedAt).toLocaleString()}</p>
             </Card>
           ) : null}
           <Card title="Appearance">

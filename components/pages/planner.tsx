@@ -338,6 +338,7 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
 type TaskGroup = { key: string; title: ReactNode; hint?: string; rows: any[]; defaults: Record<string, string>; cls?: string; subOf?: (r: any) => string };
 function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid' }: { groups: TaskGroup[]; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void; grid?: string }) {
   const { patch } = useStore();
+  const [dragTask, setDragTask] = useState<number | string | null>(null);
   const t = today();
   return (
     <div className={grid}>
@@ -354,7 +355,20 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid' }: { groups: Task
               {/* split by subcategory (e.g. the Work card by job / business), each under a small divider */}
               {g.rows.slice().sort((a: any, b: any) => (g.subOf ? (g.subOf(a) || '~').localeCompare(g.subOf(b) || '~') : 0) || String(a.due || '9999').localeCompare(String(b.due || '9999'))).map((r: any, i: number, all: any[]) => [
                 g.subOf && (i === 0 || g.subOf(all[i - 1]) !== g.subOf(r)) ? <li key={'d' + r.id} className="tcat-div" role="separator"><span>{g.subOf(r) || 'No subcategory'}</span></li> : null,
-                <li key={r.id} className={r.parent ? 'sub' : undefined}>
+                <li
+                  key={r.id}
+                  className={(r.parent ? 'sub' : '') + (String(dragTask) === String(r.id) ? ' dragging' : '')}
+                  draggable
+                  onDragStart={(e) => { setDragTask(r.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(r.id)); }}
+                  onDragEnd={() => setDragTask(null)}
+                  onDragOver={(e) => { if (dragTask !== null) e.preventDefault(); }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    const id = dragTask ?? e.dataTransfer.getData('text/plain');
+                    if (id && g.rows.some((row: any) => String(row.id) === String(r.id))) patch('todo', Number(id), { ord: i, edited: new Date().toISOString() });
+                    setDragTask(null);
+                  }}
+                >
                   <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
                   <button type="button" className="tcat-t" onClick={() => onEdit(r)} title="Edit">
                     {r.text || 'Untitled task'}

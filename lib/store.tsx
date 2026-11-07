@@ -37,6 +37,7 @@ type Ctx = {
   login: (phone: string, password: string) => Promise<string>;
   signup: (phone: string, password: string) => Promise<string>;
   logout: () => Promise<void>;
+  syncedAt: string;
   /** set while changes haven't reached Supabase (they keep retrying) */
   saveError: string;
   /** the 10-digit number used to log in */
@@ -94,6 +95,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
+  const [syncedAt, setSyncedAt] = useState('');
   const [vaultOpen, setVaultOpen] = useState(false);
   const dirty = useRef(new Set<string>()); // sections changed since the last save
   const latest = useRef<any>(null);
@@ -103,6 +105,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   // what each section was when last read or saved here, so a save can tell if it's changed elsewhere
   const bases = useRef(new Map<string, Base>());
+  const refreshSyncedAt = () => {
+    const newest = [...bases.current.values()].map((base) => base.at).filter(Boolean).sort().at(-1) || '';
+    setSyncedAt(newest);
+  };
   const flushing = useRef<Promise<boolean> | null>(null);
   // the sections being sent right now: a check for changes leaves only these alone (not every section)
   const sendingNow = useRef(new Set<string>());
@@ -173,6 +179,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             open: async (v) => (vaultKey ? openRows(vaultKey, k, v) : v),
           });
           bases.current.set(k, next);
+          refreshSyncedAt();
         } catch (err) {
           console.error('Could not save to Supabase.', k, err);
           failed.add(k);
@@ -467,7 +474,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   setWeekStart(S.prof && S.prof.wstart);
   const list = (k: string) => S[k] || [];
   return (
-    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, logout, saveError, loginPhone, add, del, patch, setKey, replaceAll, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
+    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, logout, syncedAt, saveError, loginPhone, add, del, patch, setKey, replaceAll, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
       {children}
     </StoreCtx.Provider>
   );
