@@ -38,11 +38,31 @@ it('in Personal mode, Todo’s All (By time horizon) leaves work tasks out', asy
 });
 
 it('in Personal mode, Goals’ All (By time horizon) leaves work goals out', async () => {
+  localStorage.setItem('lifemgr-goal-level', 'goals');
   const { Goals } = await import('@/components/pages/goals');
   const { el, click } = await mount(Goals);
-  await click(/🗂️ All/);
+  // Goals' own All (not the page's top-level All)
+  await click(/🗂️ All/, 'main .sub:not(.goals-main-level) button, .sub:not(.goals-main-level) button');
   await click(/By time horizon/, '[aria-label="Goals view"] button');
   const text = [...el.querySelectorAll('.goal-group')].map((x) => x.textContent).join(' ');
   expect(text).toContain('Run a marathon');
   expect(text).not.toContain('Double revenue');
+});
+
+it('Vision and Goals › All: vision, goals and tasks once each, with no views of their own (Personal mode: no work ones)', async () => {
+  localStorage.setItem('lifemgr-goal-level', 'all');
+  const { Goals } = await import('@/components/pages/goals');
+  const { el, click } = await mount(Goals);
+  expect(el.querySelector('[aria-label="Vision and Goals"] [aria-selected="true"]')?.textContent).toContain('All');
+  const text = el.textContent || '';
+  const times = (t: string) => text.split(t).length - 1;
+  expect(times('Run a marathon')).toBe(1);
+  expect(times('Buy milk')).toBe(1);
+  expect(text).not.toMatch(/Double revenue|Send invoice/);
+  expect(el.querySelector('[aria-label="Goals view"], [aria-label="Todo view"]')).toBeNull();
+  for (const h of ['🌟 Vision', '🏔️ Goals', '✅ Todo']) expect([...el.querySelectorAll('.ov-h h3')].map((x) => x.textContent).join('|')).toContain(h);
+  // a section's Open → goes to its tab
+  await click(/Open →/, '.ov-sec:nth-child(3) .ov-h button');
+  expect(el.querySelector('[aria-label="Vision and Goals"] [aria-selected="true"]')?.textContent).toContain('Todo');
+  localStorage.removeItem('lifemgr-goal-level');
 });

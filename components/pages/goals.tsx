@@ -1,6 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { bizIds, jobLabel, onSide, Side, sideDefaults, wcatIcon, wcatValues } from '@/lib/config';
+import { bizIds, C, jobLabel, onSide, rowScope, Side, sideDefaults, wcatIcon, wcatValues } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
@@ -8,7 +8,7 @@ import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, checkItems, ChecklistView, Crud, Hint, KanbanView, LinkText, safeText } from '../Crud';
-import { Todo } from './planner';
+import { Todo, todoCatLabel } from './planner';
 import { placeIn, usePointerSort } from '../PointerSort';
 
 /** Sub tasks ticked off, as "3 / 5". */
@@ -94,6 +94,61 @@ function GoalTasks({ rows }: { rows: any[] }) {
  * Goals: anything you're aiming for or working to finish, from a lifetime dream to a piece of work with a deadline. Each can have
  * a time horizon, dates, sub tasks and a status; one can sit under another, and tasks link to it under Todo.
  */
+/**
+ * 🗂️ All: the vision, open goals and open tasks on one page, each in short (no views of their own, so nothing shows
+ * twice); each section opens its own tab. Follows the Personal / Work switch at the top.
+ */
+function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') => void }) {
+  const { list, patch } = useStore();
+  const scope = useScope();
+  const side: Side = scope === 'all' ? '*' : scope;
+  const t0 = today();
+  const goals = list('goal').filter((g: any) => onSide(g, side) && !g.arch && g.status !== 'Completed').sort((a: any, b: any) => (a.ord ?? 1e9) - (b.ord ?? 1e9));
+  const tasks = list('todo')
+    .filter((r: any) => !r.arch && r.status !== 'Completed' && (side === '*' || [side, 'both'].includes(rowScope(C.todo, r))))
+    .sort((a: any, b: any) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || (a.ord ?? 1e9) - (b.ord ?? 1e9));
+  const MAX = 12;
+  const more = (n: number, level: 'goals' | 'todo', noun: string) => (n > MAX ? <button type="button" className="fclear ov-more" onClick={() => open(level)}>+{n - MAX} more {noun} →</button> : null);
+  return (
+    <div className="goals-ov">
+      <section className="card ov-sec">
+        <div className="ov-h"><h3>🌟 Vision</h3><button type="button" className="fclear" onClick={() => open('vision')}>Open →</button></div>
+        <StatementCard side={side} />
+      </section>
+      <section className="card ov-sec">
+        <div className="ov-h"><h3>🏔️ Goals <span className="mu">({goals.length})</span></h3><button type="button" className="fclear" onClick={() => open('goals')}>Open →</button></div>
+        {goals.length ? (
+          <ul className="ov-list">
+            {goals.slice(0, MAX).map((g: any) => (
+              <li key={g.id}>
+                <span className="ov-t">{safeText(g.title) || 'Untitled goal'}</span>
+                <small className="mu">{[g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.wcat || '', g.horizon, g.by ? `🎯 ${fmtDate(g.by)}${g.by < t0 ? ' (passed)' : ''}` : ''].filter(Boolean).join(' · ')}</small>
+                <span className="tag">{g.status || 'Not started'}</span>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mu">No open goals.</p>}
+        {more(goals.length, 'goals', 'goals')}
+      </section>
+      <section className="card ov-sec">
+        <div className="ov-h"><h3>✅ Todo <span className="mu">({tasks.length})</span></h3><button type="button" className="fclear" onClick={() => open('todo')}>Open →</button></div>
+        {tasks.length ? (
+          <ul className="ov-list">
+            {tasks.slice(0, MAX).map((r: any) => (
+              <li key={r.id}>
+                <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
+                <span className="ov-t">{r.text || 'Untitled task'}</span>
+                <small className="mu">{[todoCatLabel(list, r), r.due ? (r.due < t0 ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : ''].filter(Boolean).join(' · ')}</small>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mu">Nothing to do 🎉</p>}
+        {more(tasks.length, 'todo', 'tasks')}
+      </section>
+    </div>
+  );
+}
+
 export function Goals() {
   const { list, patch } = useStore();
   const goalApi = useRef<{ edit: (row: any) => void } | null>(null);
@@ -152,9 +207,9 @@ export function Goals() {
     placeIn(target.rows, source, index).forEach((row: any, i: number) => { if (row.ord !== i) patch('goal', row.id, { ord: i, edited: new Date().toISOString() }); });
   });
   // 🏔️ Goals, ✅ Todo or 🌟 Vision (remembered in this browser); there's no tab of them all at once, which showed every list and view twice
-  const [goalLevel, setGoalLevelState] = useState<'goals' | 'todo' | 'vision'>('goals');
-  useEffect(() => { try { const v = localStorage.getItem('lifemgr-goal-level'); if (v === 'goals' || v === 'todo' || v === 'vision') setGoalLevelState(v); } catch {} }, []);
-  const setGoalLevel = (v: 'goals' | 'todo' | 'vision') => { setGoalLevelState(v); try { localStorage.setItem('lifemgr-goal-level', v); } catch {} };
+  const [goalLevel, setGoalLevelState] = useState<'all' | 'goals' | 'todo' | 'vision'>('goals');
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-goal-level'); if (v === 'all' || v === 'goals' || v === 'todo' || v === 'vision') setGoalLevelState(v); } catch {} }, []);
+  const setGoalLevel = (v: 'all' | 'goals' | 'todo' | 'vision') => { setGoalLevelState(v); try { localStorage.setItem('lifemgr-goal-level', v); } catch {} };
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-goals-view');
@@ -439,11 +494,14 @@ export function Goals() {
   return (
     <>
       <div className="sub goals-main-level" role="tablist" aria-label="Vision and Goals">
+        <button type="button" role="tab" aria-selected={goalLevel === 'all'} className={goalLevel === 'all' ? 'on' : ''} onClick={() => setGoalLevel('all')}>🗂️ All</button>
         <button type="button" role="tab" aria-selected={goalLevel === 'goals'} className={goalLevel === 'goals' ? 'on' : ''} onClick={() => setGoalLevel('goals')}>🏔️ Goals</button>
         <button type="button" role="tab" aria-selected={goalLevel === 'todo'} className={goalLevel === 'todo' ? 'on' : ''} onClick={() => setGoalLevel('todo')}>✅ Todo</button>
         <button type="button" role="tab" aria-selected={goalLevel === 'vision'} className={goalLevel === 'vision' ? 'on' : ''} onClick={() => setGoalLevel('vision')}>🌟 Vision</button>
       </div>
-      {goalLevel === 'goals'
+      {goalLevel === 'all'
+        ? <GoalsOverview open={setGoalLevel} />
+        : goalLevel === 'goals'
         ? goalsPage
         : goalLevel === 'todo'
           ? <Todo />
