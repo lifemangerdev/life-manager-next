@@ -113,9 +113,9 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
   const setShowDone = (v: boolean) => { setShowDoneState(v); try { localStorage.setItem('lifemgr-todo-done', v ? '1' : '0'); } catch {} };
   const doneN = list('todo').filter((r: any) => inTab(r) && r.status === 'Completed').length;
   // 📋 the task list, or 🧩 a grid of categories (remembered in this browser); the grid uses the list's add / edit forms
-  const [tview, setTviewState] = useState<'list' | 'cat' | 'mx'>('list');
-  useEffect(() => { try { const v = localStorage.getItem('lifemgr-todo-view'); if (v === 'cat' || v === 'mx') setTviewState(v); } catch {} }, []);
-  const setTview = (v: 'list' | 'cat' | 'mx') => { setTviewState(v); try { localStorage.setItem('lifemgr-todo-view', v); } catch {} };
+  const [tview, setTviewState] = useState<'list' | 'cat' | 'status' | 'related' | 'mx'>('list');
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-todo-view'); if (['cat', 'status', 'related', 'mx'].includes(v)) setTviewState(v as typeof tview); } catch {} }, []);
+  const setTview = (v: typeof tview) => { setTviewState(v); try { localStorage.setItem('lifemgr-todo-view', v); } catch {} };
   const todoApi = useRef<{ edit: (r: any) => void; add: (d?: Record<string, string>) => void } | null>(null);
   const tlink = useTodoSchLink();
   // ticking a task's box completes it (status Completed); unticking puts it back to Not started
@@ -193,12 +193,16 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
       main={
         <>
           <PrintBtn label="Print today’s todo" onClick={() => printTodo(list)} />
-          <div className="vtog" role="group" aria-label="Todo view" style={{ marginBottom: 10 }}>
-            <button type="button" className={tview === 'list' ? 'on' : ''} aria-pressed={tview === 'list'} onClick={() => setTview('list')}>📋 Tasks</button>
-            <button type="button" className={tview === 'cat' ? 'on' : ''} aria-pressed={tview === 'cat'} onClick={() => setTview('cat')}>🧩 By category</button>
-            <button type="button" className={tview === 'mx' ? 'on' : ''} aria-pressed={tview === 'mx'} onClick={() => setTview('mx')} title="Eisenhower matrix: important × urgent">⊞ Matrix</button>
+          <div className="sub" role="tablist" aria-label="Todo view">
+            <button type="button" role="tab" aria-selected={tview === 'list'} className={tview === 'list' ? 'on' : ''} onClick={() => setTview('list')}>🗂️ All</button>
+            <button type="button" role="tab" aria-selected={tview === 'cat'} className={tview === 'cat' ? 'on' : ''} onClick={() => setTview('cat')}>🧩 By area</button>
+            <button type="button" role="tab" aria-selected={tview === 'status'} className={tview === 'status' ? 'on' : ''} onClick={() => setTview('status')}>🔖 By status</button>
+            <button type="button" role="tab" aria-selected={tview === 'related'} className={tview === 'related' ? 'on' : ''} onClick={() => setTview('related')}>👥 By related to *</button>
+            <button type="button" role="tab" aria-selected={tview === 'mx'} className={tview === 'mx' ? 'on' : ''} onClick={() => setTview('mx')} title="Eisenhower matrix: important × urgent">⊞ Matrix</button>
           </div>
           {tview === 'cat' ? <TodoByCategory only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
+          {tview === 'status' ? <TodoByStatus only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
+          {tview === 'related' ? <TodoByRelated only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
           {tview === 'mx' ? <TodoMatrix only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
           {/* open tasks (in the grid view: only their pop-ups); completed ones move to their own section underneath */}
           <div className={'todo-tbl' + (tview !== 'list' ? ' only-modals' : '')}>
@@ -339,11 +343,49 @@ function TodoByCategory({ only, onAdd, onEdit }: { only: (r: any) => boolean; on
   const groups: TaskGroup[] = [
     ...names.map((c) => ({ key: c, title: prodLabel(cats, c), rows: open.filter((r: any) => r.cat === c), defaults: { cat: c }, ...(c === 'Work' ? { subOf: (r: any) => workName(list, r.work) } : {}) })),
     { key: '', title: '❔ No category', rows: open.filter((r: any) => !r.cat || !names.includes(r.cat)), defaults: {} },
-  ].filter((g) => g.rows.length); // only categories with open tasks
+  ];
   return (
     <>
       <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd({})}>＋ Add task</button></div>
       {!open.length ? <Empty>No open tasks. ＋ Add task to start one.</Empty> : null}
+      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} />
+    </>
+  );
+}
+
+function TodoByStatus({ only, onAdd, onEdit }: { only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
+  const { list } = useStore();
+  const rows = list('todo').filter(only);
+  const groups: TaskGroup[] = TODO_STATUS.map((status) => ({
+    key: status,
+    title: `${status === 'Completed' ? '✅' : status === 'In progress' ? '🔄' : '○'} ${status}`,
+    rows: rows.filter((r: any) => (r.status || 'Not started') === status),
+    defaults: { status },
+  }));
+  return (
+    <>
+      <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd({})}>＋ Add task</button></div>
+      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} />
+    </>
+  );
+}
+
+function TodoByRelated({ only, onAdd, onEdit }: { only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
+  const { list } = useStore();
+  const rows = list('todo').filter(only);
+  const groups: TaskGroup[] = [
+    ['Personal', '👤 Personal'],
+    ['Work', '💼 Work'],
+    ['Both', '👥 Both'],
+  ].map(([value, title]) => ({
+    key: value,
+    title,
+    rows: rows.filter((r: any) => (r.share || 'Personal') === value),
+    defaults: { share: value },
+  }));
+  return (
+    <>
+      <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd({})}>＋ Add task</button></div>
       <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} />
     </>
   );
