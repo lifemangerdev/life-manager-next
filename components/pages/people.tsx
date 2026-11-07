@@ -306,7 +306,7 @@ export function NotMet() {
   people.forEach((p: any) => [].concat(p.roles || []).forEach((r: string) => (roles[r] = (roles[r] || 0) + 1)));
   return (
     <Tabbed
-      label="Not Met"
+      label="⭐ Figures"
       analytics={
         <Stats>
           <Stat l="🌟 People" v={people.length} />
