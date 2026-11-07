@@ -2355,13 +2355,23 @@ export function DayMoney({ date }: { date: string }) {
   const isToday = date === today();
   if (!m.in && !m.out && !isToday) return null;
   const line = (l: string, v: number, lvl = 0) => <li key={l} className={lvl ? `lvl${lvl}` : 'main'}><span>{l}</span><b>{money(v)}</b></li>;
+  // under a line, what it was: "Milk ₹60", "Salary · from Asha ₹50,000"
+  const cons = list('con');
+  const nameOf = (r: any, kind: 'exp' | 'inc' | 'debt' | 'inv') => {
+    if (kind === 'exp') return [r.desc || r.cat || 'Expense', r.merch].filter(Boolean).join(' · ');
+    if (kind === 'inc') { const who = cons.find((c: any) => String(c.id) === String(r.con))?.name; return [r.type || 'Money in', who ? `from ${who}` : '', r.notes].filter(Boolean).join(' · '); }
+    return r.name || (kind === 'inv' ? 'Investment' : 'Debt');
+  };
+  const items = (rows: any[], kind: 'exp' | 'inc' | 'debt' | 'inv', lvl: number, n = kind === 'debt' ? 'bal' : kind === 'inv' ? 'cost' : 'amt') =>
+    rows.map((r: any) => <li key={`${kind}${r.id}${lvl}`} className={`lvl${lvl} jr-item`}><span>{nameOf(r, kind)}</span><span>{money(+r[n] || 0)}</span></li>);
+  const R = m.rows;
   return (
     <div className="jr-ate jr-money">
       <h4>💰 Money today <small className="mu" style={{ fontWeight: 400 }}>from Finance</small></h4>
       <ul>
-        {line('Money in', m.in)}{line('Earning', m.earning, 1)}{line('Got', m.got, 1)}{line('Debt taken', m.taken, 1)}
-        {line('Money out', m.out)}{line('Spent', m.spent, 1)}{line('Needs', m.needs, 2)}{line('Wants', m.wants, 2)}
-        {line('Donated', m.donated, 1)}{line('Debt cleared', m.cleared, 1)}{line('Debt gave', m.lent, 1)}{line('Invested', m.invested, 1)}
+        {line('Money in', m.in)}{line('Earning', m.earning, 1)}{items(R.earning, 'inc', 2)}{line('Got', m.got, 1)}{items(R.got, 'inc', 2)}{line('Debt taken', m.taken, 1)}{items(R.taken, 'inc', 2)}
+        {line('Money out', m.out)}{line('Spent', m.spent, 1)}{items(R.spentOther, 'exp', 2)}{line('Needs', m.needs, 2)}{items(R.needs, 'exp', 3)}{line('Wants', m.wants, 2)}{items(R.wants, 'exp', 3)}
+        {line('Donated', m.donated, 1)}{items(R.donated, 'exp', 2)}{line('Debt cleared', m.cleared, 1)}{items(R.cleared, 'exp', 2)}{line('Debt gave', m.lent, 1)}{items(R.lent, 'debt', 2)}{line('Invested', m.invested, 1)}{items(R.invested, 'inv', 2)}
         {isToday ? <>{line('Total bank balance', m.bank)}{line('Total debt', m.debt)}</> : null}
       </ul>
     </div>

@@ -15,13 +15,17 @@ export function dayMoney(date: string, l: Lists, needOrWant: (r: any) => string)
   const cleared = exp.filter((r) => r.debt || /\b(emi|loan|debt|repay\w*)\b/i.test(about(r)));
   const donated = exp.filter((r) => /donat|charit/i.test(about(r)) && !cleared.includes(r));
   const spent = exp.filter((r) => !cleared.includes(r) && !donated.includes(r));
-  const lent = sum(l.debt.filter((r) => r.direction === 'Lent' && dayOf(r) === date), 'bal');
-  const invested = sum(l.inv.filter((r) => dayOf(r) === date), 'cost');
+  const lentRows = l.debt.filter((r) => r.direction === 'Lent' && dayOf(r) === date), invRows = l.inv.filter((r) => dayOf(r) === date);
+  const lent = sum(lentRows, 'bal');
+  const invested = sum(invRows, 'cost');
+  const needRows = spent.filter((r) => needOrWant(r) === 'Need'), wantRows = spent.filter((r) => needOrWant(r) === 'Want');
   const out = sum(exp) + lent + invested;
   return {
     in: sum(inc), earning: sum(earning), got: sum(got), taken: sum(taken),
-    out, spent: sum(spent), needs: sum(spent.filter((r) => needOrWant(r) === 'Need')), wants: sum(spent.filter((r) => needOrWant(r) === 'Want')),
+    out, spent: sum(spent), needs: sum(needRows), wants: sum(wantRows),
     donated: sum(donated), cleared: sum(cleared), lent, invested,
+    // the entries behind each line, to name them under it
+    rows: { earning, got, taken, needs: needRows, wants: wantRows, spentOther: spent.filter((r) => !needRows.includes(r) && !wantRows.includes(r)), donated, cleared, lent: lentRows, invested: invRows },
     bank: sum(l.bank, 'bal'), debt: sum(l.debt.filter((r) => !r.direction || r.direction === 'Owed'), 'bal'),
   };
 }

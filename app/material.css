@@ -247,3 +247,5 @@ thead th:first-child{border-top-left-radius:8px}thead th:last-child{border-top-r
 /* the meal planner's day names (Mon … Sun) shaded like its header row; today's a little stronger */
 .mealplan tbody th{background:var(--th-bg);color:var(--tx);font-weight:600;border-right:1px solid var(--th-bd)}
 .mealplan tbody tr.on th{background:color-mix(in srgb,var(--ac) 28%,var(--sf))}
+
+.jr-money li.lvl3{padding-left:48px}.jr-money li.jr-item{font-size:12px;color:var(--mu);font-style:italic}.jr-money li.jr-item span:first-child{overflow-wrap:anywhere}
