@@ -114,7 +114,7 @@ export function Goals() {
     );
   };
   const [mode, setMode] = useChartMode('goals');
-  const [view, setView] = useState<'all' | 'horizon' | 'area' | 'status'>('all');
+  const [view, setView] = useState<'all' | 'horizon' | 'area' | 'status' | 'related'>('all');
   // Group filters for the Goals views.
   const [tenure, setTenure] = useState('');
   const [area, setArea] = useState('');
@@ -146,6 +146,12 @@ export function Goals() {
           : [...new Set([...prodCatNames(list(PROD_CATS_KEY)), ...sideGoals.map((g) => g.area)])].filter(Boolean).map((value) => ({ value, label: prodLabel(list(PROD_CATS_KEY), value), rows: sideGoals.filter((g) => g.area === value) }))
         : view === 'status'
           ? GOAL_STATUSES.map((value) => ({ value, label: value, rows: sideGoals.filter((g) => (g.status || 'Not started') === value) }))
+          : view === 'related'
+            ? ['Personal', 'Work', 'Both'].map((value) => ({
+              value,
+              label: value === 'Personal' ? '👤 Personal' : value === 'Work' ? '💼 Work' : '👥 Both',
+              rows: sideGoals.filter((g) => (g.share || 'Personal') === value),
+            }))
           : [];
     return (
       <>
@@ -156,6 +162,7 @@ export function Goals() {
           <button type="button" role="tab" aria-selected={view === 'horizon'} className={view === 'horizon' ? 'on' : ''} onClick={() => setView('horizon')}>🔭 By time horizon</button>
           <button type="button" role="tab" aria-selected={view === 'area'} className={view === 'area' ? 'on' : ''} onClick={() => setView('area')}>🧩 By area</button>
           <button type="button" role="tab" aria-selected={view === 'status'} className={view === 'status' ? 'on' : ''} onClick={() => setView('status')}>🔖 By status</button>
+          <button type="button" role="tab" aria-selected={view === 'related'} className={view === 'related' ? 'on' : ''} onClick={() => setView('related')}>👥 By related to *</button>
         </div>
         <span hidden>{TENURES.map(([, label]) => label).join(' ')}</span>
         {view !== 'all' ? (
