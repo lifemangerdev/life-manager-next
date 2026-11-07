@@ -143,12 +143,17 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
     nav('timer', 'x');
   };
   const tracked = (task: any) => list('tt').filter((row: any) => String(row.todoId) === String(task.id));
+  const linkedBudgetPhoto = (task: any) => {
+    const links = [].concat(task.rel || []);
+    const link = links.find((value: string) => String(value).startsWith('bud:'));
+    return link ? list('bud').find((budget: any) => `bud:${budget.id}` === String(link))?.photo : undefined;
+  };
   const todoCard = (task: any) => {
     const entries = tracked(task);
     const running = String(S[RUN_KEY]?.todoId || '') === String(task.id);
     return (
       <>
-        {task.photo ? <AttImg att={task.photo} alt={task.text || ''} className="cph fit" /> : null}
+        {task.photo || linkedBudgetPhoto(task) ? <AttImg att={task.photo || linkedBudgetPhoto(task)} alt={task.text || ''} className="cph fit" /> : null}
         <h4><input type="checkbox" className="done-ck" style={{ width: 'auto', marginRight: 6, verticalAlign: 'middle' }} aria-label={`Completed: ${task.text || 'task'}`} title="Mark completed" checked={task.status === 'Completed'} onChange={(e) => tick.set(task, e.target.checked)} />{task.text || 'Untitled task'}</h4>
         {task.plc || task.from || task.to || task.why ? <div style={{ fontSize: 13 }}><TodoLine r={{ ...task, due: '' }} /></div> : null}
         <div className="mu" style={{ fontSize: 13 }}>
@@ -171,6 +176,7 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
     <div className="todo-tbl">
       <Crud
         k="todo"
+        picOf={(r) => r.photo || linkedBudgetPhoto(r)}
         bulk={todoBulk}
         photoInTitle
         ownView={{
@@ -235,6 +241,7 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
           <div className={'todo-tbl' + (tview !== 'list' ? ' only-modals' : '')}>
           <Crud
             k="todo"
+            picOf={(r) => r.photo || linkedBudgetPhoto(r)}
         bulk={todoBulk}
             reorderable
             photoInTitle
@@ -281,6 +288,7 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
             {showDone ? (
               <Crud
             k="todo"
+            picOf={(r) => r.photo || linkedBudgetPhoto(r)}
         bulk={todoBulk}
             reorderable
             photoInTitle

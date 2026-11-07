@@ -865,6 +865,7 @@ export const C: Record<string, Collection> = {
       { ...BIZ_F, l: 'Which job or business', many: true, noCol: false, filter: true, none: '—', showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
       f('parent', 'Part of', '↳', 'ref', { ref: 'goal', rl: (r) => `🏔️ ${r.title}`, none: '— (on its own)', opt: true, noCol: true, noShow: true }),
       f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true }),
+      RELATED_F,
       // a work goal uses your business areas instead of a life area
       f('area', 'Area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),
       { ...WCAT_F, showWhen: ['share', ['Work', 'Both']] as [string, string[]] },

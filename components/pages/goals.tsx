@@ -96,12 +96,17 @@ export function Goals() {
   const all = list('goal');
   const tasksFor = (g: any) => list('todo').filter((t: any) => String(t.goal) === String(g.id));
   const t0 = today();
+  const linkedBudgetPhoto = (row: any) => {
+    const links = [].concat(row.rel || []);
+    const link = links.find((value: string) => String(value).startsWith('bud:'));
+    return link ? list('bud').find((budget: any) => `bud:${budget.id}` === String(link))?.photo : undefined;
+  };
   const card = (g: any) => {
     const done = g.status === 'Completed';
     const forWork = bizIds(g).map((id) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : list('biz').find((b: any) => String(b.id) === id)?.name)).filter(Boolean);
     return (
       <>
-        {g.photo ? <AttImg att={g.photo} alt={safeText(g.title)} className="cph fit" /> : <div className="cph">🏔️</div>}
+        {g.photo || linkedBudgetPhoto(g) ? <AttImg att={g.photo || linkedBudgetPhoto(g)} alt={safeText(g.title)} className="cph fit" /> : <div className="cph">🏔️</div>}
         <h4>{done ? '🏆 ' : ''}{safeText(g.title)}</h4>
         <div className="mu" style={{ fontSize: 13 }}>
           {[forWork.length ? `🏢 ${forWork.join(', ')}` : '', g.horizon, g.start ? `▶️ ${fmtDate(g.start)}` : '', g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.by ? `🎯 ${fmtDate(g.by)}${!done && g.by < t0 ? ' (passed)' : ''}` : '', g.status || 'Not started'].filter(Boolean).join(' · ')}
@@ -208,6 +213,7 @@ export function Goals() {
       <Crud
         key={`${side}-${view}-${tenure}-${selectedArea}-${status}`}
         k="goal"
+        picOf={(g) => g.photo || linkedBudgetPhoto(g)}
         reorderable
         filter={filtered}
         empty="No goals yet — add what you want to achieve."
