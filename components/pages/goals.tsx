@@ -7,7 +7,7 @@ import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/state
 import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
-import { AttImg, checkItems, ChecklistView, Crud, FoldAllBar, FoldBtn, Hint, KanbanView, LinkText, safeText, statusCls, useFolded } from '../Crud';
+import { AttImg, checkItems, ChecklistView, Crud, FoldAllBar, FoldBtn, Hint, LinkText, safeText, statusCls, useFolded } from '../Crud';
 import { Todo, TodoAnalytics, todoCatLabel } from './planner';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 
@@ -203,7 +203,7 @@ export function Goals() {
   };
   const [mode, setMode] = useChartMode('goals');
   const [view, setView] = useState<'all' | 'horizon' | 'area' | 'status' | 'related' | 'business' | 'priority'>('all');
-  const [groupMode, setGroupMode] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
+  const [groupMode, setGroupMode] = useState<'table' | 'gallery' | 'list'>('gallery');
   const [showDone, setShowDone] = useState(false);
   // ✋ drag a goal (hold it on a phone) above or below another, or into another group: a placeholder shows where it lands.
   // Each group shown says what it holds and how a goal joins it (its horizon, area, status…), by `${side}|${value}`.
@@ -233,12 +233,12 @@ export function Goals() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-view-goal');
-      if (saved === 'table' || saved === 'gallery' || saved === 'list' || saved === 'own' || saved === 'own1') setGroupMode(saved === 'own' || saved === 'own1' ? 'kanban' : saved);
+      if (saved === 'table' || saved === 'gallery' || saved === 'list' || saved === 'own' || saved === 'own1') setGroupMode(saved === 'own' || saved === 'own1' ? 'gallery' : saved); // (Kanban, now By status, opens as Gallery)
     } catch {}
   }, []);
   const setGroupModePersisted = (mode: typeof groupMode) => {
     setGroupMode(mode);
-    try { localStorage.setItem('lifemgr-view-goal', mode === 'kanban' ? 'own' : mode); } catch {}
+    try { localStorage.setItem('lifemgr-view-goal', mode); } catch {}
   };
   // Group filters for the Goals views.
   const [tenure, setTenure] = useState('');
@@ -365,11 +365,8 @@ export function Goals() {
               <button type="button" className={groupMode === 'table' ? 'on' : ''} aria-pressed={groupMode === 'table'} onClick={() => setGroupModePersisted('table')}>☰ Table</button>
               <button type="button" className={groupMode === 'gallery' ? 'on' : ''} aria-pressed={groupMode === 'gallery'} onClick={() => setGroupModePersisted('gallery')}>▦ Gallery</button>
               <button type="button" className={groupMode === 'list' ? 'on' : ''} aria-pressed={groupMode === 'list'} onClick={() => setGroupModePersisted('list')}>¶ List</button>
-              <button type="button" className={groupMode === 'kanban' ? 'on' : ''} aria-pressed={groupMode === 'kanban'} onClick={() => setGroupModePersisted('kanban')}>▥ Kanban</button>
             </div>
-            {groupMode === 'kanban' ? (
-              <KanbanView rows={sideGoals.filter((g) => view === 'related' || view === 'business' || view === 'status' || view === 'area' || view === 'horizon' || view === 'priority')} statuses={GOAL_STATUSES} name={(g) => safeText(g.title) || 'Untitled goal'} act={{ edit: () => {}, remove: () => {}, add: () => {} }} setStatus={(g, value) => patch('goal', g.id, { status: value, edited: new Date().toISOString() })} renderCard={(g) => card(g)} />
-            ) : groupMode === 'table' ? (
+            {groupMode === 'table' ? (
               <div className="card tw">
                 <table><thead><tr><th>Goal</th><th>Status</th><th>Horizon</th><th>Area</th></tr></thead><tbody>
                   {groups.flatMap((group) => group.rows.map((g: any) => <tr key={group.value + ':' + g.id}><td>{safeText(g.title)}</td><td><select className={'tag ' + statusCls(g.status)} value={g.status || 'Not started'} aria-label={`Status for ${safeText(g.title)}`} onChange={(e) => patch('goal', g.id, { status: e.target.value, edited: new Date().toISOString() })}>{GOAL_STATUSES.map((value) => <option key={value}>{value}</option>)}</select></td><td>{g.horizon || '—'}</td><td>{g.area || '—'}</td></tr>))}
@@ -434,10 +431,6 @@ export function Goals() {
         empty="No goals yet — add what you want to achieve."
         editable
         photoInTitle
-        ownView={{
-          label: 'Kanban', ic: '▥',
-          render: (rows, act) => <KanbanView rows={rows} statuses={GOAL_STATUSES} name={(g) => safeText(g.title) || 'Untitled goal'} act={act} setStatus={(g, value) => patch('goal', g.id, { status: value, edited: new Date().toISOString() })} renderCard={(g) => card(g)} />
-        }}
         confirmDelete="goal"
         parentField="parent"
         childLabel="sub-goal"

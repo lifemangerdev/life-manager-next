@@ -20,7 +20,7 @@ import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
 import { AddPopup, ArchivedFold, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { AttImg, FoldAllBar, FoldBtn, MorePics, PicStrip, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, KanbanView, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
+import { AttImg, FoldAllBar, FoldBtn, MorePics, PicStrip, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -113,17 +113,17 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
   const doneN = list('todo').filter((r: any) => inTab(r) && !r.arch && r.status === 'Completed').length;
   // 📋 the task list, or 🧩 a grid of categories (remembered in this browser); the grid uses the list's add / edit forms
   const [tview, setTviewState] = useState<'list' | 'horizon' | 'cat' | 'status' | 'related' | 'priority'>('list');
-  const [todoDisplay, setTodoDisplay] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
+  const [todoDisplay, setTodoDisplay] = useState<'table' | 'gallery' | 'list'>('gallery');
   useEffect(() => { try { const v = localStorage.getItem('lifemgr-todo-view'); if (['list', 'horizon', 'cat', 'status', 'related', 'priority'].includes(v || '')) setTviewState(v as typeof tview); } catch {} }, []);
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-view-todo');
-      if (saved === 'table' || saved === 'gallery' || saved === 'list' || saved === 'own') setTodoDisplay(saved === 'own' ? 'kanban' : saved);
+      if (saved === 'table' || saved === 'gallery' || saved === 'list' || saved === 'own') setTodoDisplay(saved === 'own' ? 'gallery' : saved); // (Kanban, now By status, opens as Gallery)
     } catch {}
   }, []);
   const setTodoDisplayPersisted = (mode: typeof todoDisplay) => {
     setTodoDisplay(mode);
-    try { localStorage.setItem('lifemgr-view-todo', mode === 'kanban' ? 'own' : mode); } catch {}
+    try { localStorage.setItem('lifemgr-view-todo', mode); } catch {}
   };
   const setTview = (v: typeof tview) => { setTviewState(v); try { localStorage.setItem('lifemgr-todo-view', v); } catch {} };
   const todoApi = useRef<{ edit: (r: any) => void; add: (d?: Record<string, string>) => void; duplicate: (r: any) => void } | null>(null);
@@ -178,10 +178,6 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
         picOf={(r) => r.photo || linkedBudgetPhoto(r)}
         bulk={todoBulk}
         photoInTitle
-        ownView={{
-          label: 'Kanban', ic: '▥',
-          render: (rows, act) => <KanbanView rows={rows} statuses={TODO_STATUS} name={(r) => r.text || 'Untitled task'} act={act} setStatus={(r, value) => patch('todo', r.id, { status: value, done: value === 'Completed', edited: new Date().toISOString() })} renderCard={(r) => todoCard(r)} />
-        }}
         line={todoLine}
         doneTick={tick}
         onAdded={tlink.fromTodo}
@@ -220,11 +216,8 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
                 <button type="button" className={todoDisplay === 'table' ? 'on' : ''} aria-pressed={todoDisplay === 'table'} onClick={() => setTodoDisplayPersisted('table')}>☰ Table</button>
                 <button type="button" className={todoDisplay === 'gallery' ? 'on' : ''} aria-pressed={todoDisplay === 'gallery'} onClick={() => setTodoDisplayPersisted('gallery')}>▦ Gallery</button>
                 <button type="button" className={todoDisplay === 'list' ? 'on' : ''} aria-pressed={todoDisplay === 'list'} onClick={() => setTodoDisplayPersisted('list')}>¶ List</button>
-                <button type="button" className={todoDisplay === 'kanban' ? 'on' : ''} aria-pressed={todoDisplay === 'kanban'} onClick={() => setTodoDisplayPersisted('kanban')}>▥ Kanban</button>
               </div>
-              {todoDisplay === 'kanban' ? (
-                <KanbanView rows={list('todo').filter(inTab).filter((r: any) => !r.arch && r.status !== 'Completed')} statuses={TODO_STATUS} name={(r) => r.text || 'Untitled task'} act={{ edit: (r) => todoApi.current?.edit(r), remove: () => {}, add: (d) => todoApi.current?.add(d) }} setStatus={(r, value) => patch('todo', r.id, { status: value, done: value === 'Completed', edited: new Date().toISOString() })} renderCard={(r) => todoCard(r)} />
-              ) : todoDisplay === 'table' ? (
+              {todoDisplay === 'table' ? (
                 <div className="card tw">
                   <table><thead><tr><th>Task</th><th>Status</th><th>Due</th><th>Life area</th></tr></thead><tbody>
                     {list('todo').filter(inTab).filter((r: any) => !r.arch && r.status !== 'Completed').map((r: any) => <tr key={r.id}><td><button type="button" className="link" onClick={() => todoApi.current?.edit(r)}>{r.text || 'Untitled task'}</button></td><td><span className={'tag ' + statusCls(r.status)}>{r.status || 'Not started'}</span></td><td>{r.due ? fmtDate(r.due) : '—'}</td><td>{r.cat || '—'}</td></tr>)}
@@ -244,10 +237,6 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
             duplicable
             dupReset={{ arch: false }}
             photoInTitle
-            ownView={{
-              label: 'Kanban', ic: '▥',
-              render: (rows, act) => <KanbanView rows={rows} statuses={TODO_STATUS} name={(r) => r.text || 'Untitled task'} act={act} setStatus={(r, value) => patch('todo', r.id, { status: value, done: value === 'Completed', edited: new Date().toISOString() })} renderCard={(r) => todoCard(r)} />
-            }}
             line={todoLine}
             doneTick={tick}
             onAdded={tlink.fromTodo}
@@ -292,10 +281,6 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
         bulk={todoBulk}
             reorderable
             photoInTitle
-            ownView={{
-              label: 'Kanban', ic: '▥',
-              render: (rows, act) => <KanbanView rows={rows} statuses={TODO_STATUS} name={(r) => r.text || 'Untitled task'} act={act} setStatus={(r, value) => patch('todo', r.id, { status: value, done: value === 'Completed', edited: new Date().toISOString() })} renderCard={(r) => todoCard(r)} />
-            }}
             line={todoLine}
             doneTick={tick}
             onAdded={tlink.fromTodo}

@@ -98,3 +98,8 @@ it('By status is always one row of three: Not started, In progress, Completed (T
   await act(async () => { ptr('pointermove', window, 20, 20); ptr('pointermove', window, 30, 30); ptr('pointerup', window, 30, 30); });
   expect(patch).toHaveBeenCalledWith('todo', 1, expect.objectContaining({ status: 'In progress', done: false }));
 });
+
+it('Goals and Todo have no Kanban view (By status does that)', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const f of ['components/pages/goals.tsx', 'components/pages/planner.tsx']) expect(readFileSync(f, 'utf8')).not.toMatch(/Kanban/);
+});
