@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import { habDueOn, habSchedule } from '@/components/pages/planner';
 
@@ -23,5 +24,34 @@ describe('a sub-habit is due when its main habit is', () => {
     expect(habDueOn(all[3], SAT, all)).toBe(true);
     expect(habDueOn(all[3], SUN, all)).toBe(false);
     expect(habDueOn(all[0], SUN, all)).toBe(true);
+  });
+});
+
+// the habit tracker itself, on a Saturday
+import { createElement as h, act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { vi } from 'vitest';
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => (k === 'hab' ? habs : []), add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+const habs = [
+  { id: 10, name: 'Sunday', rec: 'Weekly', days: ['Sun'] },
+  { id: 11, name: 'Vehicle cleaning', parent: 10, rec: 'Daily' },
+  { id: 12, name: 'Drink water', rec: 'Daily' },
+];
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+vi.mock('@/lib/util', async (o) => ({ ...(await o<any>()), today: () => '2026-11-07' }));
+
+describe('the habit tracker on a Saturday', () => {
+  it('doesn’t list a Sunday habit’s sub-habit as due (day view, today’s button)', async () => {
+    (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+    (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    localStorage.setItem('lifemgr-hab-view', 'day');
+    const { Habits } = await import('@/components/pages/planner');
+    const el = document.createElement('div'); document.body.append(el);
+    await act(async () => { createRoot(el).render(h(Habits)); });
+    const dayCards = [...el.querySelectorAll('.hday-c')].filter((c) => !c.classList.contains('off')).map((c) => c.textContent || '');
+    expect(dayCards.join('|')).toContain('Drink water');
+    expect(dayCards.join('|')).not.toContain('Vehicle cleaning');
+    const btn = [...el.querySelectorAll('.htop-today')].find((b) => (b.getAttribute('aria-label') || '').startsWith('Vehicle cleaning'));
+    if (btn) expect(btn.textContent).toContain('Not due today');
   });
 });
