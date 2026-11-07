@@ -177,7 +177,7 @@ export function Goals() {
         : view === 'status'
           ? GOAL_STATUSES.map((value) => ({ value, label: value, rows: sideGoals.filter((g) => (g.status || 'Not started') === value) }))
           : view === 'related'
-            ? ['Personal', 'Work', 'Both'].map((value) => ({
+            ? (side === 'work' ? ['Work', 'Both'] : ['Personal', 'Work', 'Both']).map((value) => ({
               value,
               label: value === 'Personal' ? '👤 Personal' : value === 'Work' ? '💼 Work' : '👥 Both',
               rows: sideGoals.filter((g) => (g.share || 'Personal') === value),

@@ -233,7 +233,7 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
                     {list('todo').filter(inTab).filter((r: any) => r.status !== 'Completed').map((r: any) => <tr key={r.id}><td><button type="button" className="link" onClick={() => todoApi.current?.edit(r)}>{r.text || 'Untitled task'}</button></td><td>{r.status || 'Not started'}</td><td>{r.due ? fmtDate(r.due) : '—'}</td><td>{r.cat || '—'}</td></tr>)}
                   </tbody></table>
                 </div>
-              ) : tview === 'cat' ? <TodoByCategory which={which} only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
+              ) : tview === 'cat' ? <TodoByCategory which={which} only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated which={which} only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
             </>
           ) : null}
           {tview === 'mx' ? <TodoMatrix only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
@@ -434,14 +434,17 @@ function TodoByStatus({ only, onAdd, onEdit }: { only: (r: any) => boolean; onAd
   );
 }
 
-function TodoByRelated({ only, onAdd, onEdit }: { only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
+function TodoByRelated({ which, only, onAdd, onEdit }: { which: '*' | 'life' | 'work'; only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list } = useStore();
   const rows = list('todo').filter(only);
-  const groups: TaskGroup[] = [
+  const groups: TaskGroup[] = (which === 'work' ? [
+    ['Work', '💼 Work'],
+    ['Both', '👥 Both'],
+  ] : [
     ['Personal', '👤 Personal'],
     ['Work', '💼 Work'],
     ['Both', '👥 Both'],
-  ].map(([value, title]) => ({
+  ]).map(([value, title]) => ({
     key: value,
     title,
     rows: rows.filter((r: any) => (r.share || 'Personal') === value),
