@@ -82,7 +82,13 @@ export function usePointerSort(onDrop: (id: string, group: string, index: number
         if (card && zone && zone.contains(card)) {
           const b = card.getBoundingClientRect(), i = +(card.dataset.sortIndex || 0);
           setAt({ group: card.dataset.sortGroup || '', index: y > b.top + b.height / 2 ? i + 1 : i });
-        } else if (zone) setAt({ group: zone.dataset.sortZone || '', index: +(zone.dataset.sortCount || 0) });
+        } else if (zone) {
+          // between cards (the gaps, a heading): before the first card lower down, so the placeholder doesn't jump to the end
+          const group = zone.dataset.sortZone || '';
+          const cards = [...zone.querySelectorAll('[data-sort-id]')].filter((c) => (c as HTMLElement).dataset.sortGroup === group) as HTMLElement[];
+          const next = cards.find((c) => { const b = c.getBoundingClientRect(); return y < b.top + b.height / 2; });
+          setAt({ group, index: next ? +(next.dataset.sortIndex || 0) : +(zone.dataset.sortCount || 0) });
+        }
         else setAt(null);
       };
       const move = (ev: PointerEvent) => {

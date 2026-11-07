@@ -61,3 +61,21 @@ it('Ctrl / ⌘-click picks a card too, and several budget items move to a catego
   // in the order they're shown (a card's items are A–Z)
   expect(moved).toEqual([['Bread', 'Fun'], ['Milk', 'Fun']]);
 });
+
+it('within one card: dropped in a gap between cards it lands there (not at the end), and the card keeps that order', async () => {
+  await new Promise((r) => setTimeout(r, 100));
+  const { GroupedCards } = await import('@/components/Crud');
+  const order: any[] = [];
+  const items = [{ id: 7, name: 'Bread', cat: 'Food' }, { id: 8, name: 'Milk', cat: 'Food' }, { id: 9, name: 'Rice', cat: 'Food' }];
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(GroupedCards as any, { k: 'bud', rows: items, none: 'None', groupOf: (r: any) => r.cat, onOpen() {}, img: () => null, onMove() {}, onReorder: (rs: any[]) => order.push(rs.map((r) => r.name)) })); });
+  const item = (t: string) => [...el.querySelectorAll('.role-p')].find((x) => (x.textContent || '').includes(t)) as HTMLElement;
+  const food = el.querySelector('.role-c')!;
+  // over the card's heading / a gap, above every item (jsdom puts them all at y 0): before the first one
+  (document as any).elementFromPoint = () => food.querySelector('h4');
+  await act(async () => { ptr('pointerdown', item('Rice'), 0, 0); });
+  await act(async () => { ptr('pointermove', window, 20, -1); ptr('pointermove', window, 30, -1); });
+  expect(food.querySelector('.goal-drop-ph')?.nextElementSibling?.textContent).toContain('Bread');
+  await act(async () => { ptr('pointerup', window, 30, -1); });
+  expect(order.pop()).toEqual(['Rice', 'Bread', 'Milk']);
+});

@@ -8,7 +8,7 @@ import { colourCss } from '@/lib/colours';
 import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocache';
 import { useScope } from '@/lib/scope';
 import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays, daysAgo } from '@/lib/util';
-import { usePointerSort } from './PointerSort';
+import { placeManyIn, usePointerSort } from './PointerSort';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { isMapsLink, parseMapsLink } from '@/lib/geo';
 import { nameKey, uniqByName } from '@/lib/categories';
@@ -136,7 +136,7 @@ export async function readMorePics(fd: FormData, old: any[] | undefined, idBase:
  * Rows as a card per group (a team's designations, vendors' categories): each row can be marked (⭐ starred, 📌 pinned) to
  * come first in its group, right there; a row can be in several groups (`groupOf` gives a list), and one in none goes in `none`, last.
  */
-export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, groupExtra, none, mark, onOpen, img, onMove, badge }: {
+export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, groupExtra, none, mark, onOpen, img, onMove, badge, onReorder }: {
   k: string; rows: any[]; groupOf: (r: any) => string | string[]; groupLabel?: (g: string) => ReactNode; none: string;
   /** a 📌 / ⭐ to mark a row (marked ones first); without it, none */
   mark?: { field: string; on: string; off: string; word: string }; onOpen: (r: any) => void; img: (r: any) => ReactNode;
@@ -145,11 +145,19 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
   onMove?: (row: any, group: string) => void;
   /** something small after a row's name (e.g. a budget item's 🟢 in stock / 🔴 out of stock) */
   badge?: (row: any) => ReactNode;
+  /** ✋ dragged within its own group: the group's rows in their new order (to save, e.g. as `ord`); its rows then go by `ord` */
+  onReorder?: (rows: any[]) => void;
 }) {
   const { patch } = useStore();
   const folds = useFolded(true);
-  // every picked one goes (or just the one dragged)
-  const sort = usePointerSort((_id, grp, _i, ids) => ids.forEach((id) => { const r = rows.find((x) => String(x.id) === id); if (r && onMove && !g(r).includes(grp)) onMove(r, grp); }));
+  // every picked one goes (or just the one dragged); within its own group, it's put where it was dropped
+  const sort = usePointerSort((_id, grp, index, ids) => {
+    const moved = ids.map((id) => rows.find((x) => String(x.id) === id)).filter(Boolean) as any[];
+    moved.forEach((r) => { if (onMove && !g(r).includes(grp)) onMove(r, grp); });
+    if (onReorder) onReorder(placeManyIn(itemsOf(grp), moved, index));
+  });
+  const byOrder = (a: any, b: any) => (onReorder ? (a.ord ?? 1e9) - (b.ord ?? 1e9) : 0);
+  const itemsOf = (grp: string) => rows.filter((r) => g(r).includes(grp)).sort((a, b) => (mark ? Number(!!b[mark.field]) - Number(!!a[mark.field]) : 0) || byOrder(a, b) || nameOfRow(a).localeCompare(nameOfRow(b)));
   const ph = (grp: string, ids: string[], i: number) => (onMove && sort.showsAt(grp, i, ids) ? <div key={'ph' + i} data-sort-ph className="goal-drop-ph in-list" aria-hidden="true">Drop here</div> : null);
   const g = (r: any): string[] => { const v = ([] as string[]).concat(groupOf(r) || []).filter(Boolean); return v.length ? v : [none]; };
   const groups = [...new Set([...rows.flatMap(g), ...extraGroups])].sort((a, b) => Number(a === none) - Number(b === none) || a.localeCompare(b));
@@ -159,7 +167,7 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
     {onMove ? sort.pickBar : null}
     <div className="roles">
       {groups.map((grp) => {
-        const items = rows.filter((r) => g(r).includes(grp)).sort((a, b) => (mark ? Number(!!b[mark.field]) - Number(!!a[mark.field]) : 0) || nameOfRow(a).localeCompare(nameOfRow(b)));
+        const items = itemsOf(grp);
         const marked = mark ? items.filter((r) => r[mark.field]).length : 0;
         return (
           <section key={grp} className={'card role-c' + (onMove && sort.dragging && sort.at?.group === grp ? ' drop-into' : '')} {...(onMove ? sort.zone(grp, items.length) : {})}>

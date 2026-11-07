@@ -1498,6 +1498,8 @@ export function Budget() {
     // the category an item is filed by here: in a business's tab, an item for Both goes by its 💼 Category for work
     const catField = (r: any) => (biz && biz !== '*' && r.share === 'Both' ? 'catWork' : 'cat');
     // 🟢 in stock / 🔴 out of stock, after an item's name in the By category / By business area cards; a tap switches it
+    // ✋ dragged within its card: the card's items keep that order
+    const reorderBud = (inOrder: any[]) => inOrder.forEach((r: any, i: number) => { if (r.ord !== i) patch('bud', r.id, { ord: i, edited: new Date().toISOString() }); });
     const stockDot = (r: any) => (
       <button type="button" className={'stock-dot' + (r.stock ? ' in' : ' out')} title={`${r.stock ? 'In stock' : 'Out of stock'}: tap to change`} aria-label={`${r.name || 'Item'}: ${r.stock ? 'in stock' : 'out of stock'}`} aria-pressed={!!r.stock}
         onClick={(e) => { e.stopPropagation(); patch('bud', r.id, { stock: !r.stock, edited: new Date().toISOString() }); }}>{r.stock ? '🟢' : '🔴'}</button>
@@ -1524,7 +1526,7 @@ export function Budget() {
             groupLabel={(g) => `${catIcon(bothCats(list), g) || '🏷️'} ${g}`}
             onOpen={act.edit}
             onMove={(r, g) => patch('bud', r.id, { [catField(r)]: g === 'No category' ? '' : g, edited: new Date().toISOString() })}
-            img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={stockDot} />
+            img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={stockDot} onReorder={reorderBud} />
         ) },
         ...(biz && biz !== '*' ? [{ label: 'By business area', ic: '🧩', render: (rows: any[], act: any) => (
         <GroupedCards k="bud" rows={rows} none="No business area"
@@ -1534,7 +1536,7 @@ export function Budget() {
           onOpen={act.edit}
           // ✋ dragged into another area's card, an item takes that business area (No business area clears it)
           onMove={(r, g) => patch('bud', r.id, { wcat: g === 'No business area' ? '' : g, edited: new Date().toISOString() })}
-          img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={stockDot} />
+          img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={stockDot} onReorder={reorderBud} />
       ) }] : []),
       ]}
       parentField="varOf"
