@@ -2119,6 +2119,7 @@ export function Crud({
   editInName,
   exportable,
   nowLine,
+  timeMarks,
   reorderable,
   subRows,
   parentField,
@@ -2178,6 +2179,8 @@ export function Crud({
   exportable?: string;
   /** a time field (e.g. 'from'): a "Now" line between the rows before and after the current time, while sorted by time */
   nowLine?: string;
+  /** more lines like Now, between the rows at their times (e.g. 🌅 Sunrise, 🌇 Sunset): `field` is the rows' time field */
+  timeMarks?: { field: string; marks: { key: string; at: string; label: string; cls?: string }[] };
   /** rows can be dragged into your own order (saved as `ord`), used while sorted by Default order */
   reorderable?: boolean;
   subRows?: (row: any) => ReactNode; // shown indented under a row in the list and table views (a gallery's own card shows its own)
@@ -2603,9 +2606,18 @@ export function Crud({
     return () => clearInterval(i);
   }, [nowLine]);
   const minsOfTime = (v: any) => { const m = String(v || '').match(/^(\d{1,2}):(\d{2})/); return m ? +m[1] * 60 + +m[2] : -1; };
-  const nowAt = nowLine && sortBy === 'default' ? (() => { const i = rows.findIndex((r: any) => minsOfTime(r[nowLine]) > nowMin); return i < 0 ? rows.length : i; })() : -1;
   const nowLabel = `${t('Now')} · ${fmtTime(`${String(Math.floor(nowMin / 60)).padStart(2, '0')}:${String(nowMin % 60).padStart(2, '0')}`)}`;
-  const withNow = (els: ReactNode[], mark: ReactNode) => (nowAt < 0 ? els : [...els.slice(0, nowAt), mark, ...els.slice(nowAt)]);
+  // the lines between the rows (default time order only): Now, and any `timeMarks`, each before the first row starting after it
+  const marks = sortBy !== 'default' ? [] : [
+    ...(nowLine ? [{ key: 'now', field: nowLine, min: nowMin, label: nowLabel, cls: '' }] : []),
+    ...(timeMarks ? timeMarks.marks.map((m) => ({ key: m.key, field: timeMarks.field, min: minsOfTime(m.at), label: m.label, cls: m.cls || '' })) : []),
+  ].filter((m) => m.min >= 0).map((m) => { const i = rows.findIndex((r: any) => minsOfTime(r[m.field]) > m.min); return { ...m, at: i < 0 ? rows.length : i }; });
+  const withNow = (els: ReactNode[], mark: (m: { key: string; label: string; cls: string }) => ReactNode) => {
+    const out = [...els];
+    // from the last place back, so the earlier places don't move; at one place, the earlier time first
+    [...marks].sort((a, b) => b.at - a.at || b.min - a.min).forEach((m) => { if (m.at <= out.length) out.splice(Math.min(m.at, out.length), 0, mark(m)); });
+    return out;
+  };
   // ticked rows for bulk delete (only those still shown count)
   const pick = useSelection(rows.map((r: any) => r.id));
   // ⬇️ Export (the page header): the ticked rows, or every row shown (filters and sort apply): fields in form order, then
@@ -2840,7 +2852,7 @@ export function Crud({
                 </span>
               </div>{subRows?.(r) ? <div className="subrows" style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</div> : null}</Fragment>
             );
-          }), <div key="now" className="nowline" role="separator"><span>{nowLabel}</span></div>)}
+          }), (m) => <div key={m.key} className={'nowline' + (m.cls ? ' ' + m.cls : '')} role="separator"><span>{m.label}</span></div>)}
         </div>
       ) : view === 'gallery' && rows.length ? (
         <div className={'cgrid' + (pick.some ? ' selmode' : '')} data-k={k}>
@@ -2926,7 +2938,7 @@ export function Crud({
                     {rowAct?.(r)}{readOnly ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
                   </td>
                 </tr>{subRows?.(r) ? <tr className="subrows"><td colSpan={99} style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</td></tr> : null}</Fragment>
-              )), <tr key="now" className="nowrow"><td colSpan={99}><span>{nowLabel}</span></td></tr>)}
+              )), (m) => <tr key={m.key} className={'nowrow' + (m.cls ? ' ' + m.cls : '')}><td colSpan={99}><span>{m.label}</span></td></tr>)}
             </tbody>
           </table>
         ) : (

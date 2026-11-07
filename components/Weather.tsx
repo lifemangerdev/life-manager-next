@@ -157,3 +157,16 @@ export function SunLine({ loc, day, onSettings }: { loc?: Loc; day?: string; onS
   if (!t) return null;
   return <p className="sunline"><span>🌅 Sunrise <b>{clockOf(t.rise)}</b></span><span>🌇 Sunset <b>{clockOf(t.set)}</b></span><span className="mu">{daylight(t)} of daylight</span></p>;
 }
+
+/** 🌅 / 🌇 as lines between a schedule's activities (like Now), for a day at the weather place; undefined when it isn't set. */
+export function useSunMarks(day: string, field = 'from') {
+  const { S } = useStore();
+  const l: Loc | undefined = S[LOC_KEY];
+  const t = l ? sunTimes(day || today(), l.lat, l.lon) : null;
+  if (!t) return undefined;
+  const hhmm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  return { field, marks: [
+    { key: 'sunrise', at: hhmm(t.rise), label: `🌅 Sunrise · ${clockOf(t.rise)}`, cls: 'sunrow' },
+    { key: 'sunset', at: hhmm(t.set), label: `🌇 Sunset · ${clockOf(t.set)}`, cls: 'sunrow' },
+  ] };
+}

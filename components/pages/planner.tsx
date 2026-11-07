@@ -23,7 +23,7 @@ import { AttImg, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, c
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
-import { SunLine } from '../Weather';
+import { SunLine, useSunMarks } from '../Weather';
 
 const PrintBtn = ({ onClick, label }: { onClick: () => void; label: string }) => (
   <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><button type="button" className="fclear" onClick={onClick}>🖨️ {label}</button></div>
@@ -1695,6 +1695,7 @@ export function ScheduleWeek() {
   const tlink = useTodoSchLink();
   const dv = useScheduleDays('sch');
   const past = usePastDay('sch', dv.date);
+  const sunMarks = useSunMarks(dv.date || today());
   return (
     <Tabbed
       label="Current schedule"
@@ -1706,10 +1707,9 @@ export function ScheduleWeek() {
           <PrintBtn label="Print schedule" onClick={() => printSchedule(list, 'sch', 'Current schedule')} />
           <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><FoldAllSubs rows={dv.rows} />{past.asOf ? null : <ResetSubs k="sch" />}</div>
           {dv.tabs}
-          {/* 🌅 sunrise and sunset on the day you're looking at */}
-          <SunLine day={dv.date || today()} onSettings={() => navTo('set', 'x')} />
           {/* keyed by view so the add form starts on that view's repeat */}
-          <Crud key={dv.view} k="sch" asOf={past.asOf} doneTick={past.doneTick || schTick} line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
+          {/* 🌅 sunrise and 🌇 sunset as lines between the activities, like Now */}
+          <Crud key={dv.view} k="sch" timeMarks={sunMarks} asOf={past.asOf} doneTick={past.doneTick || schTick} line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
         </>
       }
     />
@@ -1832,6 +1832,7 @@ export function ScheduleIdeal() {
   const ideal = useIdealLink();
   const dv = useScheduleDays('schi');
   const past = usePastDay('schi', dv.date);
+  const sunMarks = useSunMarks(dv.date || today());
   // list (table / gallery, with repeat tabs) or the 24-hour day view; remembered in this browser
   const [mode, setModeState] = useState<'list' | 'day'>('list');
   useEffect(() => { try { if (localStorage.getItem('lifemgr-schi-mode') === 'day') setModeState('day'); } catch {} }, []);
@@ -1857,8 +1858,8 @@ export function ScheduleIdeal() {
           </div>
           <button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule', false)}>🖨️ Print ideal schedule</button>
         </div>
-        {/* 🌅 sunrise and sunset on the day you're looking at (the Day view is today), in both views */}
-        <SunLine day={mode === 'day' ? today() : dv.date || today()} onSettings={() => navTo('set', 'x')} />
+        {/* 🌅 sunrise and sunset: a line over the Day view (today); in the list they're lines between the activities */}
+        {mode === 'day' ? <SunLine day={today()} onSettings={() => navTo('set', 'x')} /> : null}
         {mode === 'day' ? <DayTimeline k="schi" only={biz === '*' ? undefined : mine} /> : <>
         {dv.tabs}
         <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><FoldAllSubs rows={inTab} />{past.asOf ? null : <ResetSubs k="schi" />}</div>
@@ -1867,6 +1868,7 @@ export function ScheduleIdeal() {
         <Crud
           key={`${biz}-${dv.view}`}
           k="schi"
+          timeMarks={sunMarks}
           asOf={past.asOf}
           doneTick={past.doneTick || schTick}
           line={schLine}
