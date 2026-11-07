@@ -415,12 +415,12 @@ describe('the Physical page', () => {
   });
 });
 describe('a schedule activity', () => {
-  it('is done by its own tick, or by all its sub-activities', async () => {
+  it('is done by its own tick only, apart from its sub-activities', async () => {
     const { schDone } = await import('@/components/pages/planner');
     expect(schDone({ done: true })).toBe(true);
     expect(schDone({})).toBe(false);
-    expect(schDone({ sub: [{ t: 'a', d: true }, { t: 'b' }], done: true })).toBe(false);
-    expect(schDone({ sub: [{ t: 'a', d: true }] })).toBe(true);
+    expect(schDone({ sub: [{ t: 'a', d: true }, { t: 'b' }], done: true })).toBe(true);
+    expect(schDone({ sub: [{ t: 'a', d: true }] })).toBe(false);
   });
 });
 describe('dish meal type', () => {

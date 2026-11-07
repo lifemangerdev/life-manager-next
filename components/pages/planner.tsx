@@ -1587,16 +1587,16 @@ function useSameSteps(k: 'sch' | 'schi') {
   };
 }
 
-/** ✓ A schedule activity's own tick: it goes with its sub-activities, and with any it's done once they all are. */
-export const schDone = (r: any) => { const items = checkItems(r.sub); return items.length ? items.every((x) => x.d) : !!r.done; };
+/** ✓ A schedule activity's own tick: its own, apart from its sub-activities (ticking one doesn't tick or clear the others). */
+export const schDone = (r: any) => !!r.done;
 function useSchTick(k: 'sch' | 'schi') {
   const { patch } = useStore();
   return {
     get: schDone,
-    set: (r: any, v: boolean) => patch(k, r.id, { done: v, sub: v ? checkItems(r.sub).map((x) => ({ ...x, d: true })) : untick(r.sub), missed: false, edited: new Date().toISOString() }),
+    // the activity alone: its sub-activities keep their own ticks
+    set: (r: any, v: boolean) => patch(k, r.id, { done: v, missed: false, edited: new Date().toISOString() }),
     missed: (r: any) => !!r.missed,
-    // missed takes the ticks off, as it wasn't done; cleared leaves it blank
-    setMissed: (r: any, missed: boolean) => patch(k, r.id, { missed, done: false, sub: untick(r.sub), edited: new Date().toISOString() }),
+    setMissed: (r: any, missed: boolean) => patch(k, r.id, { missed, done: false, edited: new Date().toISOString() }),
   };
 }
 
@@ -1652,9 +1652,9 @@ function usePastDay(k: 'sch' | 'schi', date: string) {
     asOf: { view, save },
     doneTick: {
       get: schDone,
-      set: (r: any, v: boolean) => save(r, { done: v, missed: false, sub: v ? checkItems(r.sub).map((x) => ({ ...x, d: true })) : untick(r.sub) }),
+      set: (r: any, v: boolean) => save(r, { done: v, missed: false }),
       missed: (r: any) => !!r.missed,
-      setMissed: (r: any, missed: boolean) => save(r, { missed, done: false, sub: untick(r.sub) }),
+      setMissed: (r: any, missed: boolean) => save(r, { missed, done: false }),
     },
   };
 }
