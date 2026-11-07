@@ -121,7 +121,7 @@ export function Goals() {
     );
   };
   const [mode, setMode] = useChartMode('goals');
-  const [view, setView] = useState<'all' | 'horizon' | 'area' | 'status' | 'related'>('all');
+  const [view, setView] = useState<'all' | 'horizon' | 'area' | 'status' | 'related' | 'business'>('all');
   const [groupMode, setGroupMode] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
   const [showDone, setShowDone] = useState(false);
   const [dragGoal, setDragGoal] = useState<number | string | null>(null);
@@ -129,7 +129,7 @@ export function Goals() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-goals-view');
-      if (['all', 'horizon', 'area', 'status', 'related'].includes(saved || '')) setView(saved as typeof view);
+      if (['all', 'horizon', 'area', 'status', 'related', 'business'].includes(saved || '')) setView(saved as typeof view);
     } catch {}
   }, []);
   const setGoalView = (value: typeof view) => {
@@ -195,6 +195,24 @@ export function Goals() {
               label: value === 'Personal' ? '👤 Personal' : value === 'Work' ? '💼 Work' : '👥 Both',
               rows: openSideGoals.filter((g) => (g.share || 'Personal') === value),
             }))
+          : view === 'business' && side === 'work'
+            ? [
+                ...list('biz').map((business: any) => ({
+                  value: String(business.id),
+                  label: `🏢 ${business.name}`,
+                  rows: openSideGoals.filter((g) => bizIds(g).includes(String(business.id))),
+                })),
+                ...list('wk').map((job: any) => ({
+                  value: `wk:${job.id}`,
+                  label: jobLabel(job),
+                  rows: openSideGoals.filter((g) => bizIds(g).includes(`wk:${job.id}`)),
+                })),
+                ...(openSideGoals.some((g) => !bizIds(g).length) ? [{
+                  value: NO_WAREA,
+                  label: 'No business or job selected',
+                  rows: openSideGoals.filter((g) => !bizIds(g).length),
+                }] : []),
+              ]
           : [];
     const moveToGroup = (source: any, group: { value: string }) => {
       const changes: any = { edited: new Date().toISOString() };
@@ -202,6 +220,7 @@ export function Goals() {
       else if (view === 'status') changes.status = group.value;
       else if (view === 'area') changes[side === 'work' ? 'wcat' : 'area'] = group.value === NO_WAREA ? '' : group.value;
       else if (view === 'related') changes.share = group.value;
+      else if (view === 'business') changes.biz = group.value === NO_WAREA ? [] : [group.value];
       patch('goal', source.id, changes);
     };
     return (
@@ -219,6 +238,7 @@ export function Goals() {
           <button type="button" role="tab" aria-selected={view === 'area'} className={view === 'area' ? 'on' : ''} onClick={() => setGoalView('area')}>🧩 By area</button>
           <button type="button" role="tab" aria-selected={view === 'status'} className={view === 'status' ? 'on' : ''} onClick={() => setGoalView('status')}>🔖 By status</button>
           <button type="button" role="tab" aria-selected={view === 'related'} className={view === 'related' ? 'on' : ''} onClick={() => setGoalView('related')}>{side === 'work' ? '👥 By related to which business/job' : '👥 By related to'}</button>
+          {side === 'work' ? <button type="button" role="tab" aria-selected={view === 'business'} className={view === 'business' ? 'on' : ''} onClick={() => setGoalView('business')}>🏢 Which job or business (optional)</button> : null}
         </div>
         <span hidden>{TENURES.map(([, label]) => label).join(' ')}</span>
         {view !== 'all' ? (
@@ -230,7 +250,7 @@ export function Goals() {
               <button type="button" className={groupMode === 'kanban' ? 'on' : ''} aria-pressed={groupMode === 'kanban'} onClick={() => setGroupModePersisted('kanban')}>▥ Kanban</button>
             </div>
             {groupMode === 'kanban' ? (
-              <KanbanView rows={sideGoals.filter((g) => view === 'related' || view === 'status' || view === 'area' || view === 'horizon')} statuses={GOAL_STATUSES} name={(g) => safeText(g.title) || 'Untitled goal'} act={{ edit: () => {}, remove: () => {}, add: () => {} }} setStatus={(g, value) => patch('goal', g.id, { status: value, edited: new Date().toISOString() })} renderCard={(g) => card(g)} />
+              <KanbanView rows={sideGoals.filter((g) => view === 'related' || view === 'business' || view === 'status' || view === 'area' || view === 'horizon')} statuses={GOAL_STATUSES} name={(g) => safeText(g.title) || 'Untitled goal'} act={{ edit: () => {}, remove: () => {}, add: () => {} }} setStatus={(g, value) => patch('goal', g.id, { status: value, edited: new Date().toISOString() })} renderCard={(g) => card(g)} />
             ) : groupMode === 'table' ? (
               <div className="card tw">
                 <table><thead><tr><th>Goal</th><th>Status</th><th>Horizon</th><th>Area</th></tr></thead><tbody>
