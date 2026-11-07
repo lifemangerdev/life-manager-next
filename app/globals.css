@@ -685,3 +685,6 @@ tr.brk>td{border-top:2px solid var(--mu)!important}.lines .line.brk{border-top:2
 .socials{display:inline-flex;gap:4px;vertical-align:middle;flex-wrap:wrap}.allc-row .socials{margin-left:auto}.allc-row .allc-about+.socials{margin-left:8px}.social{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;color:#fff!important;font:700 10px/1 system-ui,sans-serif;text-decoration:none!important}.social:hover{filter:brightness(1.15)}
 .allc-row{cursor:pointer}
 .todo-cat{margin-left:6px;font-size:11px}
+
+/* Vision and Goals: dragging a goal shows where it will land */
+.goal-drop-ph{border:2px dashed var(--ac);border-radius:12px;min-height:56px;margin:6px 0;display:flex;align-items:center;justify-content:center;color:var(--ac);font-size:12px;background:color-mix(in srgb,var(--ac) 8%,transparent)}.goal-drop-ph.in-list{min-height:32px;border-radius:8px}.goal-group.drop-into{outline:2px solid color-mix(in srgb,var(--ac) 40%,transparent)}

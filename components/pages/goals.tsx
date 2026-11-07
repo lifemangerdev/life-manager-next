@@ -140,7 +140,10 @@ export function Goals() {
   const [view, setView] = useState<'all' | 'horizon' | 'area' | 'status' | 'related' | 'business'>('all');
   const [groupMode, setGroupMode] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
   const [showDone, setShowDone] = useState(false);
-  const [dragGoal, setDragGoal] = useState<number | string | null>(null);
+  const [dragGoal, setDragGoalState] = useState<number | string | null>(null);
+  // where a dragged goal would land: in this group, before the card at this place (a dashed placeholder shows it)
+  const [dropAt, setDropAt] = useState<{ group: string; index: number } | null>(null);
+  const setDragGoal = (v: number | string | null) => { setDragGoalState(v); if (v === null) setDropAt(null); };
   // 🏔️ Goals, ✅ Todo or 🌟 Vision (remembered in this browser); there's no tab of them all at once, which showed every list and view twice
   const [goalLevel, setGoalLevelState] = useState<'goals' | 'todo' | 'vision'>('goals');
   useEffect(() => { try { const v = localStorage.getItem('lifemgr-goal-level'); if (v === 'goals' || v === 'todo' || v === 'vision') setGoalLevelState(v); } catch {} }, []);
@@ -200,7 +203,7 @@ export function Goals() {
     const selectedArea = view === 'area' && areaTabs.some(([v]) => v === area) ? area : '';
     const filtered = (g: any) => view === 'all' ? inArea(g, side) : false;
     const openSideGoals = sideGoals.filter((g: any) => !g.arch && g.status !== 'Completed');
-    const groups = view === 'horizon'
+    const groupsBy = view === 'horizon'
       ? [...TENURES.map(([value, label]) => ({ value, label, rows: openSideGoals.filter((g) => !g.arch && g.horizon === value) })), ...(openSideGoals.some((g) => !g.arch && !g.horizon) ? [{ value: NO_WAREA, label: 'Not set', rows: openSideGoals.filter((g) => !g.arch && !g.horizon) }] : [])]
       : view === 'area'
         ? side === 'work'
@@ -233,6 +236,25 @@ export function Goals() {
                 }] : []),
               ]
           : [];
+    // each group in the order its goals were dragged into
+    const byOrd = (a: any, b: any) => (a.ord ?? 1e9) - (b.ord ?? 1e9);
+    const groups = groupsBy.map((g: any) => ({ ...g, rows: g.rows.slice().sort(byOrd) }));
+    // over a card: the placeholder goes above it (top half) or below it (bottom half)
+    const overCard = (e: React.DragEvent, group: { value: string }, index: number) => {
+      if (dragGoal === null) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const box = (e.currentTarget as HTMLElement).getBoundingClientRect();
+      const at = e.clientY > box.top + box.height / 2 ? index + 1 : index;
+      if (dropAt?.group !== group.value || dropAt.index !== at) setDropAt({ group: group.value, index: at });
+    };
+    // the dashed placeholder, where the dragged goal would land (not where it already is)
+    const placeholder = (group: { value: string; rows: any[] }, index: number) => {
+      if (dragGoal === null || dropAt?.group !== group.value || dropAt.index !== index) return null;
+      const from = group.rows.findIndex((row: any) => String(row.id) === String(dragGoal));
+      if (from >= 0 && (index === from || index === from + 1)) return null;
+      return <div key={'ph' + index} className={'goal-drop-ph' + (groupMode === 'list' ? ' in-list' : '')} aria-hidden="true">Drop here</div>;
+    };
     const moveToGroup = (source: any, group: { value: string }) => {
       const changes: any = { edited: new Date().toISOString() };
       if (view === 'horizon') changes.horizon = group.value === NO_WAREA ? '' : group.value;
@@ -279,25 +301,39 @@ export function Goals() {
           <div className={`goal-group-grid${groupMode === 'list' ? ' grouped-list' : ''}`}>
             {groups.map((group) => (
               <section
-                className="goal-group"
+                className={'goal-group' + (dropAt?.group === group.value ? ' drop-into' : '')}
                 key={group.value}
-                onDragOver={(e) => { if (dragGoal !== null) e.preventDefault(); }}
+                onDragOver={(e) => {
+                  if (dragGoal === null) return;
+                  e.preventDefault();
+                  // over the group but not a card: at its end
+                  if (!(e.target as HTMLElement).closest('.goal-group-card, .goal-list-row, .goal-drop-ph') && (dropAt?.group !== group.value || dropAt.index !== group.rows.length)) setDropAt({ group: group.value, index: group.rows.length });
+                }}
                 onDrop={(e) => {
                   e.preventDefault();
                   const sourceId = String(dragGoal ?? e.dataTransfer.getData('text/plain'));
                   const source = all.find((row: any) => String(row.id) === sourceId);
-                  if (source) moveToGroup(source, group);
+                  if (source) {
+                    const at = dropAt?.group === group.value ? dropAt.index : group.rows.length;
+                    const from = group.rows.findIndex((row: any) => String(row.id) === sourceId);
+                    if (from < 0) moveToGroup(source, group);
+                    // its place among the group's goals: everyone renumbered in the new order
+                    const rest = group.rows.filter((row: any) => String(row.id) !== sourceId);
+                    rest.splice(from >= 0 && from < at ? at - 1 : at, 0, source);
+                    rest.forEach((row: any, i: number) => { if (row.ord !== i) patch('goal', row.id, { ord: i, edited: new Date().toISOString() }); });
+                  }
                   setDragGoal(null);
                 }}
               >
                 <div className="goal-group-head"><h3>{group.label}</h3><span>{group.rows.length}</span></div>
-                {group.rows.length ? group.rows.map((g: any, index: number) => groupMode === 'list' ? (
+                {group.rows.length ? group.rows.flatMap((g: any, index: number) => [placeholder(group, index), groupMode === 'list' ? (
                   <div
                     className={'goal-list-row' + (String(dragGoal) === String(g.id) ? ' dragging' : '')}
                     key={g.id}
                     draggable
                     onDragStart={(e) => { setDragGoal(g.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(g.id)); }}
                     onDragEnd={() => setDragGoal(null)}
+                    onDragOver={(e) => overCard(e, group, index)}
                   >
                     <span className="goal-list-status">{g.status === 'Completed' ? '🏆' : '🏔️'}</span>
                     <button type="button" className="goal-list-title" onClick={() => goalApi.current?.edit(g)}>
@@ -314,24 +350,13 @@ export function Goals() {
                     draggable={groupMode === 'gallery'}
                     onDragStart={(e) => { setDragGoal(g.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(g.id)); }}
                     onDragEnd={() => setDragGoal(null)}
-                    onDragOver={(e) => { if (dragGoal !== null) e.preventDefault(); }}
-                    onDrop={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      const source = all.find((row: any) => String(row.id) === String(dragGoal ?? e.dataTransfer.getData('text/plain')));
-                      if (source && group.rows.some((row: any) => String(row.id) === String(g.id))) {
-                        patch('goal', source.id, { ord: index, edited: new Date().toISOString() });
-                      } else if (source) {
-                        moveToGroup(source, group);
-                      }
-                      setDragGoal(null);
-                    }}
+                    onDragOver={(e) => overCard(e, group, index)}
                   >
                     <button type="button" className="x goal-card-edit" title="Edit goal" aria-label={`Edit ${safeText(g.title)}`} onClick={() => goalApi.current?.edit(g)}>✏️</button>
                     <button type="button" className="x" title="Archive goal" aria-label={`Archive ${safeText(g.title)}`} onClick={() => patch('goal', g.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
                     {card(g)}
                   </article>
-                )) : <div className="goal-group-empty">No goals</div>}
+                )]).concat(placeholder(group, group.rows.length)) : dropAt?.group === group.value ? placeholder(group, 0) : <div className="goal-group-empty">No goals</div>}
               </section>
             ))}
           </div>
