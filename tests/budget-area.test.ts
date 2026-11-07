@@ -68,3 +68,20 @@ it('every Budget tab has a By category view: a card per category, and dragging m
   await act(async () => { ptr('pointerup', window, 30, 30); });
   expect(patch).toHaveBeenCalledWith('bud', 21, expect.objectContaining({ cat: 'Food' }));
 });
+
+it('By category: an item for Both goes by its 💼 Category for work in a business’s tab, by its own category in Personal', async () => {
+  await new Promise((r) => setTimeout(r, 100));
+  rows.bud.push({ id: 30, name: 'Wifi with router', share: 'Both', biz: ['1'], cat: 'Bills', catWork: 'Utility', lim: 1200, rec: 'Monthly' });
+  const { Budget } = await import('@/components/pages/finance');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Budget)); });
+  const click = async (re: RegExp, sel = 'button') => { const b = [...el.querySelectorAll(sel)].find((x) => re.test(x.textContent || '')) as HTMLElement; expect(b).toBeTruthy(); await act(async () => { b.click(); }); };
+  const card = (t: string) => [...el.querySelectorAll('.role-c')].find((c) => (c.querySelector('h4')?.textContent || '').includes(t));
+  await click(/Owala's Kitchen/, '.sub button');
+  await click(/By category/);
+  expect(card('Utility')?.textContent).toContain('Wifi with router');
+  expect(card('No category')?.textContent || '').not.toContain('Wifi with router');
+  await click(/👤 Personal/, '.sub button');
+  await click(/By category/);
+  expect(card('Bills')?.textContent).toContain('Wifi with router');
+});

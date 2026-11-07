@@ -1495,6 +1495,8 @@ export function Budget() {
   // biz: one business's budgets (its own tab), or '*' for everything (All); without it, personal ones only (the main, Buy ASAP and Buy today tabs)
   const inBudTab = (r: any, biz?: string) => budgetInTab(r, biz, scope);
   const budList = (mode: '' | 'asap' | 'today' = '', biz?: string, archived = false): ReactNode => {
+    // the category an item is filed by here: in a business's tab, an item for Both goes by its 💼 Category for work
+    const catField = (r: any) => (biz && biz !== '*' && r.share === 'Both' ? 'catWork' : 'cat');
     const asap = mode === 'asap';
     return (
     <>
@@ -1502,6 +1504,7 @@ export function Budget() {
     {mode === '' && biz && biz !== '*' && !archived ? <CustomerBar key={biz} value={+list('biz').find((b: any) => String(b.id) === biz)?.customers || 0} variable={buds.filter((b: any) => !b.arch && b.ctype === 'Variable cost' && inBiz(b, biz)).length} onSave={(n) => setCustomers(biz, n)} /> : null}
     {/* ⬆️ import a report into this tab: the main list of a business, or your personal one */}
     {mode === '' && biz !== '*' && !archived ? <div style={{ margin: '0 0 8px' }}><BudgetImport biz={biz || ''} bizName={list('biz').find((b: any) => String(b.id) === biz)?.name || 'Personal'} onDone={addVendors} /></div> : null}
+    {/* which category a card goes by: an item for Both in a business's tab, its 💼 Category for work */}
     <Crud
       key={`${mode}-${biz || 'personal'}-${archived}`}
       k="bud"
@@ -1509,12 +1512,13 @@ export function Budget() {
       // 🧩 in a business's or job's tab: its items as a card per business area (Lists › Areas), like Goals' By area
       ownView={[
         // 🏷️ in every tab: a card per category (its sub-categories with it); dragged into another card, an item takes that category
+        // (an item for Both has a 💼 Category for work too: a business's tab goes by that one, Personal and All by its own)
         { label: 'By category', ic: '🏷️', render: (rows, act) => (
           <GroupedCards k="bud" rows={rows} none="No category"
-            groupOf={(r) => topCat(r.cat)}
+            groupOf={(r) => topCat(catField(r) === 'catWork' ? r.catWork : r.cat || r.catWork)}
             groupLabel={(g) => `${catIcon(bothCats(list), g) || '🏷️'} ${g}`}
             onOpen={act.edit}
-            onMove={(r, g) => patch('bud', r.id, { cat: g === 'No category' ? '' : g, edited: new Date().toISOString() })}
+            onMove={(r, g) => patch('bud', r.id, { [catField(r)]: g === 'No category' ? '' : g, edited: new Date().toISOString() })}
             img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} />
         ) },
         ...(biz && biz !== '*' ? [{ label: 'By business area', ic: '🧩', render: (rows: any[], act: any) => (
