@@ -728,3 +728,13 @@ body.sorting,body.sorting *{cursor:grabbing!important;-webkit-user-select:none;u
 .pull-hidden{display:none!important}
 fieldset.fsect:not(:has([data-f]:not(.pull-hidden))){display:none}
 .subbtn-ic{border:1px solid var(--ac)!important;border-radius:999px;padding:1px 8px!important;color:var(--ac)}
+
+/* 📇 Goals / Todo grouped cards: text uses the card's full width and wraps; the ✏️ ⧉ 🗄️ buttons float over the top-right
+   corner on hover (mouse), or get their own row on a touch screen */
+.tcat-list li{flex-wrap:wrap;position:relative}.tcat-t{flex:1 1 0;overflow-wrap:anywhere;word-break:break-word;white-space:normal}.tcat-t small{white-space:normal}
+.goal-group-card h4,.goal-group-card .mu,.goal-group-card p{overflow-wrap:anywhere;white-space:normal}.goal-group-card h4{padding-right:0!important}
+.card-acts{display:flex;gap:2px;justify-content:flex-end;flex-basis:100%}.goal-group-card>.card-acts{margin:-4px -4px 4px 0}
+@media(hover:hover){
+  .card-acts{position:absolute;top:2px;right:2px;flex-basis:auto;margin:0!important;background:var(--sf);border:1px solid var(--bd);border-radius:999px;padding:1px 4px;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:2;opacity:0;pointer-events:none;transition:opacity .15s}
+  .tcat-list li:hover>.card-acts,.tcat-list li:focus-within>.card-acts,.goal-group-card:hover>.card-acts,.goal-group-card:focus-within>.card-acts{opacity:1;pointer-events:auto}
+}

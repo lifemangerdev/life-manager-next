@@ -398,9 +398,12 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
                     {r.text || 'Untitled task'}
                     <small className="mu">{[listMode ? todoCatLabel(list, r) : '', r.due ? (r.due < t ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : '', todoLeft(r) ? `⌛ ${todoLeft(r)}` : '', r.status && r.status !== 'Not started' ? r.status : ''].filter(Boolean).join(' · ')}</small>
                   </button>
-                  <button type="button" className="x tcat-edit" title="Edit task" aria-label={`Edit ${r.text || 'Untitled task'}`} onClick={() => onEdit(r)}>✏️</button>
-                  {dup ? <button type="button" className="x" title="Duplicate task" aria-label={`Duplicate ${r.text || 'Untitled task'}`} onClick={() => dup(r)}>⧉</button> : null}
-                  <button type="button" className="x" title="Archive task" aria-label={`Archive ${r.text || 'Untitled task'}`} onClick={() => patch('todo', r.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
+                  {/* the buttons float over a corner (shown on hover), so the task's text has the card's full width */}
+                  <span className="card-acts">
+                    <button type="button" className="x tcat-edit" title="Edit task" aria-label={`Edit ${r.text || 'Untitled task'}`} onClick={() => onEdit(r)}>✏️</button>
+                    {dup ? <button type="button" className="x" title="Duplicate task" aria-label={`Duplicate ${r.text || 'Untitled task'}`} onClick={() => dup(r)}>⧉</button> : null}
+                    <button type="button" className="x" title="Archive task" aria-label={`Archive ${r.text || 'Untitled task'}`} onClick={() => patch('todo', r.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
+                  </span>
                 </li>,
               ])}
               {placeholder(g, ordered(g), g.rows.length)}

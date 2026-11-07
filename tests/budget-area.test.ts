@@ -13,7 +13,8 @@ const rows: Record<string, any[]> = {
     { id: 12, name: 'Aprons', share: 'Work', biz: '1', lim: 500, rec: 'Yearly' },
   ],
 };
-const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+const patch = vi.fn();
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('a business’s Budget tab has a By business area view: a card per area, and one for items with none', async () => {
@@ -30,4 +31,15 @@ it('a business’s Budget tab has a By business area view: a card per area, and 
   expect(card('Kitchen')?.textContent).toContain('Gas cylinder');
   expect(card('Marketing')?.textContent).toContain('Instagram ads');
   expect(card('No business area')?.textContent).toContain('Aprons');
+  // no 📌 here
+  expect(el.querySelector('.role-c .role-star')).toBeNull();
+  // ✋ dragged from Kitchen into Marketing, an item takes that business area
+  const ptr = (type: string, target: EventTarget, x: number, y: number) => { const e = new Event(type, { bubbles: true, cancelable: true }); Object.assign(e, { clientX: x, clientY: y, button: 0, pointerType: 'mouse' }); target.dispatchEvent(e); };
+  const item = [...card('Kitchen')!.querySelectorAll('.role-p')].find((x) => (x.textContent || '').includes('Gas cylinder'))!;
+  (document as any).elementFromPoint = () => card('Marketing')!.querySelector('h4');
+  await act(async () => { ptr('pointerdown', item, 0, 0); });
+  await act(async () => { ptr('pointermove', window, 20, 20); });
+  await act(async () => { ptr('pointermove', window, 30, 30); });
+  await act(async () => { ptr('pointerup', window, 30, 30); });
+  expect(patch).toHaveBeenCalledWith('bud', 10, expect.objectContaining({ wcat: 'Marketing' }));
 });

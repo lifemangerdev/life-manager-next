@@ -1512,8 +1512,9 @@ export function Budget() {
           groupOf={(r) => String(r.wcat || '').split(SUB_SEP)[0]}
           groupLabel={(g) => `${wcatIcon(list, g) ? wcatIcon(list, g) + ' ' : '🧩 '}${g}`}
           extraGroups={[...new Set(wcatValues(list).map((v: string) => v.split(SUB_SEP)[0]))].filter(Boolean) as string[]}
-          mark={{ field: 'important', on: '📌', off: '📍', word: 'Pin' }}
           onOpen={act.edit}
+          // ✋ dragged into another area's card, an item takes that business area (No business area clears it)
+          onMove={(r, g) => patch('bud', r.id, { wcat: g === 'No business area' ? '' : g, edited: new Date().toISOString() })}
           img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} />
       ) } : undefined}
       parentField="varOf"
