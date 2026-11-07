@@ -115,8 +115,8 @@ it('the grouped Budget cards show each item’s purchase quantity', async () => 
   await click(/👤 Personal/, '.sub button');
   await click(/By category/);
   const row = (t: string) => [...el.querySelectorAll('.role-p')].find((x) => (x.textContent || '').includes(t))!;
-  expect(row('Atta').querySelector('.buy-qty')?.textContent).toBe('🛒 2 × 5 kg');
-  expect(row('Soap').querySelector('.buy-qty')?.textContent).toBe('🛒 3');
+  expect(row('Atta').querySelector('.buy-qty')?.textContent).toBe('* 2 × 5 kg');
+  expect(row('Soap').querySelector('.buy-qty')?.textContent).toBe('* 3');
 });
 
 it('By category: a sub-card per sub-category inside its card (empty ones too), and dropping into one sets it', async () => {

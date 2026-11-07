@@ -1503,11 +1503,11 @@ export function Budget() {
     // 🟢 in stock / 🔴 out of stock, after an item's name in the By category / By business area cards; a tap switches it
     // ✋ dragged within its card: the card's items keep that order
     const reorderBud = (inOrder: any[]) => inOrder.forEach((r: any, i: number) => { if (r.ord !== i) patch('bud', r.id, { ord: i, edited: new Date().toISOString() }); });
-    // 🛒 how much is bought: "2 × 5 kg" (qty × purchase unit value and unit), or just the qty
+    // * how much is bought: "* 2 × 5 kg" (qty × purchase unit value and unit), or just the qty
     const buyQtyChip = (r: any) => {
       const q = +r.qty || 0, bq = +r.buyQty || 0, unit = String(r.buyUnit || '').trim();
       const txt = bq || unit ? `${q > 1 ? `${q} × ` : ''}${bq || ''}${unit ? ` ${unit}` : ''}`.trim() : q ? `${q}` : '';
-      return txt ? <span className="buy-qty" title="Purchase quantity">🛒 {txt}</span> : null;
+      return txt ? <span className="buy-qty" title="Purchase quantity">* {txt}</span> : null;
     };
     const stockDot = (r: any) => (
       <button type="button" className={'stock-dot' + (r.stock ? ' in' : ' out')} title={`${r.stock ? 'In stock' : 'Out of stock'}: tap to change`} aria-label={`${r.name || 'Item'}: ${r.stock ? 'in stock' : 'out of stock'}`} aria-pressed={!!r.stock}
