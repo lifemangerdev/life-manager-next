@@ -3,7 +3,7 @@ import { debtName } from '@/lib/debts';
 import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
-import { bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues } from '@/lib/config';
+import { bizCatList, bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues } from '@/lib/config';
 import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
 import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
@@ -1497,6 +1497,9 @@ export function Budget() {
   const budList = (mode: '' | 'asap' | 'today' = '', biz?: string, archived = false): ReactNode => {
     // the category an item is filed by here: in a business's tab, an item for Both goes by its 💼 Category for work
     const catField = (r: any) => (biz && biz !== '*' && r.share === 'Both' ? 'catWork' : 'cat');
+    // in a business's tab only business categories make a card: an item still filed under a personal one (🍽️ Diet) is under No category, to drag into a work one
+    const bizTab = !!biz && biz !== '*', workCats = new Set(bizCatList(list).map((c: any) => c.name));
+    const catValue = (r: any) => { const v = catField(r) === 'catWork' ? r.catWork : r.cat || r.catWork; return !bizTab || workCats.has(topCat(v)) ? v : ''; };
     // 🟢 in stock / 🔴 out of stock, after an item's name in the By category / By business area cards; a tap switches it
     // ✋ dragged within its card: the card's items keep that order
     const reorderBud = (inOrder: any[]) => inOrder.forEach((r: any, i: number) => { if (r.ord !== i) patch('bud', r.id, { ord: i, edited: new Date().toISOString() }); });
@@ -1528,10 +1531,10 @@ export function Budget() {
         // (an item for Both has a 💼 Category for work too: a business's tab goes by that one, Personal and All by its own)
         { label: 'By category', ic: '🏷️', render: (rows, act) => (
           <GroupedCards k="bud" rows={rows} none="No category"
-            groupOf={(r) => topCat(catField(r) === 'catWork' ? r.catWork : r.cat || r.catWork)}
+            groupOf={(r) => topCat(catValue(r))}
             // 🗂️ a sub-card per sub-category (empty ones too, to drop into)
-            subOf={(r) => String((catField(r) === 'catWork' ? r.catWork : r.cat || r.catWork) || '').split(SUB_SEP)[1] || ''}
-            subsOf={(g) => [].concat(bothCats(list).find((c: any) => c.name === g)?.subs || [])}
+            subOf={(r) => String(catValue(r) || '').split(SUB_SEP)[1] || ''}
+            subsOf={(g) => [].concat((bizTab ? bizCatList(list) : bothCats(list)).find((c: any) => c.name === g)?.subs || [])}
             subLabel={(sub, g) => { const ic = catIcon(bothCats(list), `${g}${SUB_SEP}${sub}`); return `${ic && ic !== catIcon(bothCats(list), g) ? ic + ' ' : ''}${sub}`; }}
             groupLabel={(g) => `${catIcon(bothCats(list), g) || '🏷️'} ${g}`}
             onOpen={act.edit}

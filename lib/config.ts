@@ -190,7 +190,7 @@ export const relCatIcon = (l: (k: string) => any[], value: string) => {
   return '';
 };
 // until they're set up in Settings › Business, the starting set
-const bizCatList = (l: (k: string) => any[]) => (l(BIZ_CATS_KEY).length ? uniqByName(l(BIZ_CATS_KEY)) : DEFAULT_BIZ_CATS.map(([name, icon], i) => ({ id: i + 1, name, icon, subs: [] })));
+export const bizCatList = (l: (k: string) => any[]) => (l(BIZ_CATS_KEY).length ? uniqByName(l(BIZ_CATS_KEY)) : DEFAULT_BIZ_CATS.map(([name, icon], i) => ({ id: i + 1, name, icon, subs: [] })));
 /** For something related to both: personal and business categories together; one in both lists has the sub-categories of each. */
 export const bothCats = (l: (k: string) => any[]) => {
   const out = new Map<string, any>();

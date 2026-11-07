@@ -71,6 +71,8 @@ it('every Budget tab has a By category view: a card per category, and dragging m
 
 it('By category: an item for Both goes by its 💼 Category for work in a business’s tab, by its own category in Personal', async () => {
   await new Promise((r) => setTimeout(r, 100));
+  // (Utility is one of the business's categories)
+  rows.bcat = [{ id: 1, name: 'Utility', icon: '💡', subs: [] }];
   rows.bud.push({ id: 30, name: 'Wifi with router', share: 'Both', biz: ['1'], cat: 'Bills', catWork: 'Utility', lim: 1200, rec: 'Monthly' });
   const { Budget } = await import('@/components/pages/finance');
   const el = document.createElement('div'); document.body.append(el);
@@ -141,4 +143,21 @@ it('By category: a sub-card per sub-category inside its card (empty ones too), a
   await act(async () => { ptr('pointerdown', spices, 0, 0); });
   await act(async () => { ptr('pointermove', window, 20, 20); ptr('pointermove', window, 30, 30); ptr('pointerup', window, 30, 30); });
   expect(patch).toHaveBeenCalledWith('bud', 61, expect.objectContaining({ cat: 'Food › Snacks' }));
+});
+
+it('in a business’s tab, By category shows business categories only: an item under a personal one (Diet) is under No category', async () => {
+  await new Promise((r) => setTimeout(r, 100));
+  rows.bcat = [{ id: 1, name: 'Utility', icon: '💡', subs: [] }, { id: 2, name: 'Raw material', icon: '🧺', subs: [] }];
+  rows.bud.push({ id: 70, name: 'Protein bars', share: 'Work', biz: '1', cat: 'Diet' }, { id: 71, name: 'Flour sacks', share: 'Work', biz: '1', cat: 'Raw material' });
+  const { Budget } = await import('@/components/pages/finance');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Budget)); });
+  const click = async (re: RegExp, sel = 'button') => { const b = [...el.querySelectorAll(sel)].find((x) => re.test(x.textContent || '')) as HTMLElement; await act(async () => { b.click(); }); };
+  await click(/Owala's Kitchen/, '.sub button');
+  await click(/By category/);
+  const heads = [...el.querySelectorAll('.role-c h4')].map((x) => x.textContent || '');
+  expect(heads.join('|')).not.toMatch(/Diet/);
+  const card = (t: string) => [...el.querySelectorAll('.role-c')].find((c) => (c.querySelector('h4')?.textContent || '').includes(t));
+  expect(card('No category')?.textContent).toContain('Protein bars');
+  expect(card('Raw material')?.textContent).toContain('Flour sacks');
 });
