@@ -194,7 +194,7 @@ export function Goals() {
     );
   };
   const [mode, setMode] = useChartMode('goals');
-  const [view, setView] = useState<'all' | 'horizon' | 'area' | 'status' | 'related' | 'business'>('all');
+  const [view, setView] = useState<'all' | 'horizon' | 'area' | 'status' | 'related' | 'business' | 'priority'>('all');
   const [groupMode, setGroupMode] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
   const [showDone, setShowDone] = useState(false);
   // ✋ drag a goal (hold it on a phone) above or below another, or into another group: a placeholder shows where it lands.
@@ -213,7 +213,7 @@ export function Goals() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-goals-view');
-      if (['all', 'horizon', 'area', 'status', 'related', 'business'].includes(saved || '')) setView(saved as typeof view);
+      if (['all', 'horizon', 'area', 'status', 'related', 'business', 'priority'].includes(saved || '')) setView(saved as typeof view);
     } catch {}
   }, []);
   const setGoalView = (value: typeof view) => {
@@ -286,6 +286,10 @@ export function Goals() {
               label: value === 'Personal' ? '👤 Personal' : value === 'Work' ? '💼 Work' : '👥 Both',
               rows: openSideGoals.filter((g) => (g.share || 'Personal') === value),
             }))
+          : view === 'priority'
+            // ⊞ the Eisenhower matrix: important × urgent
+            ? ([['do', '🔥 Do first · Important · Urgent', true, true], ['plan', '📅 Schedule · Important · Not urgent', true, false], ['deleg', '🤝 Delegate · Urgent · Not important', false, true], ['drop', '🗑️ Eliminate · Not important · Not urgent', false, false]] as [string, string, boolean, boolean][])
+                .map(([value, label, imp, urg]) => ({ value, label, rows: openSideGoals.filter((g) => !!g.important === imp && !!g.urgent === urg) }))
           : view === 'business' && side === 'work'
             ? [
                 ...list('biz').map((business: any) => ({
@@ -316,6 +320,7 @@ export function Goals() {
       if (view === 'horizon') changes.horizon = group.value === NO_WAREA ? '' : group.value;
       else if (view === 'status') changes.status = group.value;
       else if (view === 'area') changes[side === 'work' ? 'wcat' : 'area'] = group.value === NO_WAREA ? '' : group.value;
+      else if (view === 'priority') { changes.important = group.value === 'do' || group.value === 'plan'; changes.urgent = group.value === 'do' || group.value === 'deleg'; }
       else if (view === 'related') changes.share = group.value;
       else if (view === 'business') changes.biz = group.value === NO_WAREA ? [] : [group.value];
       patch('goal', source.id, changes);
@@ -334,6 +339,7 @@ export function Goals() {
           <button type="button" role="tab" aria-selected={view === 'area'} className={view === 'area' ? 'on' : ''} onClick={() => setGoalView('area')}>🧩 By area</button>
           <button type="button" role="tab" aria-selected={view === 'status'} className={view === 'status' ? 'on' : ''} onClick={() => setGoalView('status')}>🔖 By status</button>
           <button type="button" role="tab" aria-selected={view === 'related'} className={view === 'related' ? 'on' : ''} onClick={() => setGoalView('related')}>{side === 'work' ? '👥 By related to which business/job' : '👥 By related to'}</button>
+          <button type="button" role="tab" aria-selected={view === 'priority'} className={view === 'priority' ? 'on' : ''} onClick={() => setGoalView('priority')} title="Eisenhower matrix: important × urgent">⊞ By priority</button>
           {side === 'work' ? <button type="button" role="tab" aria-selected={view === 'business'} className={view === 'business' ? 'on' : ''} onClick={() => setGoalView('business')}>🏢 Which job or business (optional)</button> : null}
         </div>
         <span hidden>{TENURES.map(([, label]) => label).join(' ')}</span>
@@ -346,7 +352,7 @@ export function Goals() {
               <button type="button" className={groupMode === 'kanban' ? 'on' : ''} aria-pressed={groupMode === 'kanban'} onClick={() => setGroupModePersisted('kanban')}>▥ Kanban</button>
             </div>
             {groupMode === 'kanban' ? (
-              <KanbanView rows={sideGoals.filter((g) => view === 'related' || view === 'business' || view === 'status' || view === 'area' || view === 'horizon')} statuses={GOAL_STATUSES} name={(g) => safeText(g.title) || 'Untitled goal'} act={{ edit: () => {}, remove: () => {}, add: () => {} }} setStatus={(g, value) => patch('goal', g.id, { status: value, edited: new Date().toISOString() })} renderCard={(g) => card(g)} />
+              <KanbanView rows={sideGoals.filter((g) => view === 'related' || view === 'business' || view === 'status' || view === 'area' || view === 'horizon' || view === 'priority')} statuses={GOAL_STATUSES} name={(g) => safeText(g.title) || 'Untitled goal'} act={{ edit: () => {}, remove: () => {}, add: () => {} }} setStatus={(g, value) => patch('goal', g.id, { status: value, edited: new Date().toISOString() })} renderCard={(g) => card(g)} />
             ) : groupMode === 'table' ? (
               <div className="card tw">
                 <table><thead><tr><th>Goal</th><th>Status</th><th>Horizon</th><th>Area</th></tr></thead><tbody>

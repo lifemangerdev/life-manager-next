@@ -110,9 +110,9 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
   const setShowDone = (v: boolean) => { setShowDoneState(v); try { localStorage.setItem('lifemgr-todo-done', v ? '1' : '0'); } catch {} };
   const doneN = list('todo').filter((r: any) => inTab(r) && !r.arch && r.status === 'Completed').length;
   // 📋 the task list, or 🧩 a grid of categories (remembered in this browser); the grid uses the list's add / edit forms
-  const [tview, setTviewState] = useState<'list' | 'horizon' | 'cat' | 'status' | 'related'>('list');
+  const [tview, setTviewState] = useState<'list' | 'horizon' | 'cat' | 'status' | 'related' | 'priority'>('list');
   const [todoDisplay, setTodoDisplay] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
-  useEffect(() => { try { const v = localStorage.getItem('lifemgr-todo-view'); if (['list', 'horizon', 'cat', 'status', 'related'].includes(v || '')) setTviewState(v as typeof tview); } catch {} }, []);
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-todo-view'); if (['list', 'horizon', 'cat', 'status', 'related', 'priority'].includes(v || '')) setTviewState(v as typeof tview); } catch {} }, []);
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-view-todo');
@@ -209,8 +209,9 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
             <button type="button" role="tab" aria-selected={tview === 'cat'} className={tview === 'cat' ? 'on' : ''} onClick={() => setTview('cat')}>🧩 By area</button>
             <button type="button" role="tab" aria-selected={tview === 'status'} className={tview === 'status' ? 'on' : ''} onClick={() => setTview('status')}>🔖 By status</button>
             <button type="button" role="tab" aria-selected={tview === 'related'} className={tview === 'related' ? 'on' : ''} onClick={() => setTview('related')}>{which === 'work' ? '👥 By related to which business/job' : '👥 By related to'}</button>
+            <button type="button" role="tab" aria-selected={tview === 'priority'} className={tview === 'priority' ? 'on' : ''} onClick={() => setTview('priority')} title="Eisenhower matrix: important × urgent">⊞ By priority</button>
           </div>
-          {['horizon', 'cat', 'status', 'related'].includes(tview) ? (
+          {['horizon', 'cat', 'status', 'related', 'priority'].includes(tview) ? (
             <>
               <div className="vtog" role="group" aria-label="View">
                 <button type="button" className={todoDisplay === 'table' ? 'on' : ''} aria-pressed={todoDisplay === 'table'} onClick={() => setTodoDisplayPersisted('table')}>☰ Table</button>
@@ -226,7 +227,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
                     {list('todo').filter(inTab).filter((r: any) => !r.arch && r.status !== 'Completed').map((r: any) => <tr key={r.id}><td><button type="button" className="link" onClick={() => todoApi.current?.edit(r)}>{r.text || 'Untitled task'}</button></td><td>{r.status || 'Not started'}</td><td>{r.due ? fmtDate(r.due) : '—'}</td><td>{r.cat || '—'}</td></tr>)}
                   </tbody></table>
                 </div>
-              ) : tview === 'horizon' ? <TodoByHorizon which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'cat' ? <TodoByCategory which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
+              ) : tview === 'priority' ? <TodoMatrix only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'horizon' ? <TodoByHorizon which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'cat' ? <TodoByCategory which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
             </>
           ) : null}
           {/* open tasks (in the grid view: only their pop-ups); completed ones move to their own section underneath */}
@@ -490,8 +491,8 @@ function TodoByRelated({ which, display, only, onAdd, onEdit }: { which: '*' | '
 }
 
 /** Todo › Matrix: open tasks by their Important / Urgent tags (the Eisenhower matrix). */
-function TodoMatrix({ only, onAdd, onEdit }: { only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
-  const { list } = useStore();
+function TodoMatrix({ only, display = 'gallery', onAdd, onEdit }: { only: (r: any) => boolean; display?: string; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
+  const { list, patch } = useStore();
   const open = list('todo').filter((r: any) => only(r) && !r.arch && r.status !== 'Completed');
   const q = (imp: boolean, urg: boolean) => open.filter((r: any) => !!r.important === imp && !!r.urgent === urg);
   const yes = 'on'; // what a ticked box submits
@@ -504,7 +505,8 @@ function TodoMatrix({ only, onAdd, onEdit }: { only: (r: any) => boolean; onAdd:
   return (
     <>
       <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd({})}>＋ Add task</button></div>
-      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} grid="tmx-grid" />
+      {/* dragged into another box, a task takes its Important / Urgent */}
+      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} grid="tmx-grid" listMode={display === 'list'} onMove={(row, g) => patch('todo', row.id, { important: !!g.defaults.important, urgent: !!g.defaults.urgent, edited: new Date().toISOString() })} />
     </>
   );
 }
