@@ -27,6 +27,7 @@ export function VoiceRecorder({ onDone }: { onDone: (c: VoiceClip) => void }) {
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: true });
       const type = mimeType(), r = new MediaRecorder(stream.current, type ? { mimeType: type } : undefined), parts: Blob[] = [];
       r.ondataavailable = (e) => { if (e.data.size) parts.push(e.data); };
+      r.onerror = (ev: any) => { setErr(`Recording failed (${ev?.error?.name || 'error'}). Try again.`); };
       r.onstop = async () => {
         const length = Math.max(1, Math.round((Date.now() - started.current) / 1000));
         release(); setSecs(null);
@@ -36,7 +37,8 @@ export function VoiceRecorder({ onDone }: { onDone: (c: VoiceClip) => void }) {
       };
       rec.current = r;
       started.current = Date.now();
-      r.start();
+      // in pieces each second: some phones' web views hand back nothing when asked only at the end
+      r.start(1000);
       setSecs(0);
       timer.current = setInterval(() => {
         const s = Math.round((Date.now() - started.current) / 1000);
@@ -45,7 +47,14 @@ export function VoiceRecorder({ onDone }: { onDone: (c: VoiceClip) => void }) {
       }, 500);
     } catch (e: any) {
       release();
-      setErr(e?.name === 'NotAllowedError' ? 'Allow the microphone for this app, then try again.' : 'Couldn’t start recording. Check your microphone.');
+      const why: Record<string, string> = {
+        NotAllowedError: 'The microphone is blocked. Allow it for this app (phone Settings › Apps › Life Manager › Permissions, or the 🔒 by the address), then try again.',
+        SecurityError: 'The microphone is blocked here. Allow it in this browser’s site settings, then try again.',
+        NotFoundError: 'No microphone found on this device.',
+        NotReadableError: 'The microphone is busy in another app (a call or recorder?). Close it and try again.',
+        AbortError: 'The microphone stopped before recording. Try again.',
+      };
+      setErr(why[e?.name] || `Couldn’t start recording (${e?.name || 'error'}${e?.message ? `: ${e.message}` : ''}).`);
     }
   };
   return (
