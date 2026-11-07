@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { bizIds, jobLabel, onSide, Side, sideDefaults, wcatIcon, wcatValues } from '@/lib/config';
 import { useStore } from '@/lib/store';
+import { useScope } from '@/lib/scope';
 import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
 import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
@@ -183,7 +184,10 @@ export function Goals() {
   const wOn = wTabs.some(([v]) => v === warea) ? warea : '';
   const inArea = (g: any, side: Side) => onSide(g, side) && (side !== 'work' || !wOn || goalArea(all, g) === wOn);
   const count = (rows: any[], key: (g: any) => string) => rows.reduce((a: Record<string, number>, g: any) => { const k = key(g); a[k] = (a[k] || 0) + 1; return a; }, {});
-  const body = (side: Side) => {
+  // 🗂️ All follows the switch at the top: in 👤 Personal it's your personal goals (no work ones), in 💼 Work the work ones
+  const appScope = useScope();
+  const body = (tabSide: Side) => {
+    const side: Side = tabSide === '*' && appScope !== 'all' ? appScope : tabSide;
     const sideGoals = all.filter((g: any) => onSide(g, side));
     const doneGoals = sideGoals.filter((g: any) => !g.arch && g.status === 'Completed').length;
     const lifeAreas = [...new Set([...prodCatNames(list(PROD_CATS_KEY)), ...sideGoals.map((g: any) => g.area)])].filter(Boolean);

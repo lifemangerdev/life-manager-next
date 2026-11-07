@@ -112,11 +112,16 @@ function PersonalTodo() {
   );
 }
 
-function TodoTab({ which, area = '', part = 'tasks' }: { which: '*' | 'life' | 'work'; area?: string; part?: 'tasks' | 'today' }) {
+function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 'life' | 'work'; area?: string; part?: 'tasks' | 'today' }) {
   const { S, list, add, setKey, patch } = useStore();
+  // 🗂️ All follows the switch at the top: in 👤 Personal no work tasks (in its grouped views too), in 💼 Work only work ones
+  const appScope = useScope();
+  const which: '*' | 'life' | 'work' = tabWhich === '*' && appScope !== 'all' ? appScope : tabWhich;
   const inTab = (r: any) => {
     if (which === '*') return true;
     const top = todoTop(list('todo'), r);
+    // (All in Personal or Work mode: a task for both counts, as the lists do)
+    if (tabWhich === '*') return [which, 'both'].includes(rowScope(C.todo, top));
     if (rowScope(C.todo, top) !== which) return false;
     return !area || (top.cat || NO_AREA) === area;
   };
