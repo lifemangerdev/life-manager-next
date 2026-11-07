@@ -1608,6 +1608,7 @@ export function Vendors() {
           <Crud
             key={`${biz || 'personal'}-${archived}`}
             k="ven"
+            stampFilters
             filter={(v) => !!v.arch === archived && venIn(v, biz)}
             noAdd={archived}
             bulk={(rows, clear) => archBtn('ven', rows, clear, archived)}

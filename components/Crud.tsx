@@ -1930,6 +1930,13 @@ export function applyFilters(fields: Field[], rows: any[], flt: Record<string, s
       if (flt[f.n] && !passesPick(valuesOf(f, r, list), flt[f.n], !!flt[NOT + f.n], f.any)) return false;
       if (f.split && flt[f.n + SUBK] && !passesPick(valuesOf(f, r, list), flt[f.n + SUBK], !!flt[NOT + f.n + SUBK])) return false;
     }
+    // 🆕 added on / ✏️ edited on (from – to), on lists that offer them
+    for (const [key, at] of [['__c', stampDay(createdIso(r))], ['__e', stampDay(r.edited || createdIso(r))]] as const) {
+      const from = flt[key + 'f'], to = flt[key + 't'];
+      if (!from && !to) continue;
+      const inside = !!at && (!from || at >= from) && (!to || at <= to);
+      if (inside === !!flt[NOT + key]) return false;
+    }
     if (d && (flt.__from || flt.__to)) {
       const at = String(r[d.n] || '');
       const inside = (!flt.__from || at >= flt.__from) && (!flt.__to || at <= flt.__to);
@@ -1955,7 +1962,9 @@ export function applyFilters(fields: Field[], rows: any[], flt: Record<string, s
 }
 
 /** Search box, one dropdown per field with choices, a date range and open/done, built from the list's own fields. */
-function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF }: { fields: Field[]; rows: any[]; flt: Record<string, string>; setFlt: (f: Record<string, string>) => void; shown: number; done: boolean; total?: ReactNode; nameF?: Field }) {
+/** The day (this device's) of a created / edited stamp, YYYY-MM-DD. */
+const stampDay = (iso: any) => { if (!iso) return ''; const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF, stamps }: { fields: Field[]; rows: any[]; flt: Record<string, string>; setFlt: (f: Record<string, string>) => void; shown: number; done: boolean; total?: ReactNode; nameF?: Field; stamps?: boolean }) {
   const { list } = useStore();
   const set = (key: string, v: string) => setFlt({ ...flt, [key]: v });
   const d = mainDate(fields);
@@ -2049,6 +2058,14 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF }: { f
           <input type="date" value={flt.__to || ''} onChange={(e) => set('__to', e.target.value)} aria-label={`${d.l} to`} title={`${d.l} to`} />
         </span></div>
       ) : null}
+      {stamps ? ([['__c', '🆕 Added on'], ['__e', '✏️ Edited on']] as const).map(([key, l]) => (
+        <div key={key} className="fone fwide"><small>{l}</small><span className={'fpick fdate' + (flt[key + 'f'] || flt[key + 't'] ? ' on' : '') + ((flt[key + 'f'] || flt[key + 't']) && flt[NOT + key] ? ' not' : '')}>
+          {isNot(key, l, 'in', 'not in')}
+          <input type="date" value={flt[key + 'f'] || ''} onChange={(e) => set(key + 'f', e.target.value)} aria-label={`${l} from`} title={`${l} from`} />
+          <span className="mu">to</span>
+          <input type="date" value={flt[key + 't'] || ''} onChange={(e) => set(key + 't', e.target.value)} aria-label={`${l} to`} title={`${l} to`} />
+        </span></div>
+      )) : null}
       <div className="ffoot">
         <span className="mu fcount">{active ? `Showing ${shown} of ${rows.length}` : `${rows.length} ${t('items')}`}{total ? <> · {total}</> : null}</span>
         <button type="button" className="fclear" onClick={() => setFlt({})} disabled={!active} title="Clear search and all filters">✕ {t('Clear filters')}</button>
@@ -2097,6 +2114,7 @@ export function Crud({
   doneTick,
   titleSuffix,
   titlePrefix,
+  stampFilters,
   picOf,
   editInName,
   exportable,
@@ -2189,6 +2207,8 @@ export function Crud({
   titleSuffix?: (row: any) => ReactNode;
   /** shown right before a row's name (List, Table, Gallery), e.g. a bag's emoji */
   titlePrefix?: (row: any) => ReactNode;
+  /** the filters also offer 🆕 Added on and ✏️ Edited on, each a from – to date range */
+  stampFilters?: boolean;
   picOf?: (row: any) => any; // for a list without a photo of its own: a picture to show by each row's name (e.g. an expense's budget item's photo)
   doneTick?: { get: (row: any) => boolean; set: (row: any, done: boolean) => void; missed?: (row: any) => boolean; setMissed?: (row: any, missed: boolean) => void };
   ownView?: OwnView | OwnView[];
@@ -2780,7 +2800,7 @@ export function Crud({
           </div>
         ) : null}
       </div>
-      {hasFilters && filtersOpen ? <FilterBar fields={hideCols ? c.f.filter((f) => !hideCols.includes(f.n)) : c.f} rows={base} flt={flt} setFlt={setFlt} nameF={nameF} shown={rows.length} done={!!c.done} total={moneyF ? <b className="ftotal">Total {moneyF.l.toLowerCase()}: {money(rows.reduce((a: number, r: any) => a + (+r[moneyF.n] || 0), 0))}</b> : null} /> : null}
+      {hasFilters && filtersOpen ? <FilterBar fields={hideCols ? c.f.filter((f) => !hideCols.includes(f.n)) : c.f} rows={base} flt={flt} setFlt={setFlt} nameF={nameF} stamps={stampFilters} shown={rows.length} done={!!c.done} total={moneyF ? <b className="ftotal">Total {moneyF.l.toLowerCase()}: {money(rows.reduce((a: number, r: any) => a + (+r[moneyF.n] || 0), 0))}</b> : null} /> : null}
       <SelBar n={pick.ids.length} total={rows.length} noun={noun} onAll={pick.all} onClear={pick.clear} onDelete={removeMany} extra={bulk && pick.some ? bulk(rows.filter((r: any) => pick.has(r.id)), pick.clear) : null} />
       {/* gallery and list have no column headings, so their totals go in a line above */}
       {fieldTotals && view !== 'table' && rows.length ? (
