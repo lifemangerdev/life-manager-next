@@ -1,7 +1,7 @@
 'use client';
 import { ChangeEvent, FormEvent, Fragment, useContext, useEffect, useRef, useState } from 'react';
-import { catTxn, renameCat, SUB_SEP } from '@/lib/categories';
-import { BIZ_CATS_KEY, bizIds, COUNTRY_CODES, CURRENCIES, DEFAULT_BIZ_CATS, Field, FONTS, LANGUAGES, MONTH_NAMES, REL_CATS_KEY, relPath, relSideOf, THEMES, WORK_CATS_KEY } from '@/lib/config';
+import { SUB_SEP } from '@/lib/categories';
+import { COUNTRY_CODES, CURRENCIES, Field, FONTS, LANGUAGES, MONTH_NAMES, REL_CATS_KEY, relPath, relSideOf, THEMES } from '@/lib/config';
 import { backupDB, useStore } from '@/lib/store';
 import { seasonGaps, seasonList, seasonOf } from '@/lib/seasons';
 import { phoneEmail, supabase } from '@/lib/supabase';
@@ -486,7 +486,7 @@ function ChangePassword() {
 
 /** Settings › 🏢 Business: your businesses (Work › Business), and which get their own tab in Expenses, Budget and Contacts. */
 function BusinessSettings() {
-  const { list, patch, add, setKey } = useStore();
+  const { list, patch } = useStore();
   const nav = useContext(NavCtx);
   const bizs = list('biz');
   const closed = (b: any) => ['Closed', 'Sold'].includes(b.status);

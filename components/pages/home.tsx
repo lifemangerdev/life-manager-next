@@ -8,8 +8,8 @@ import { useBody } from './health';
 import { Weather } from '../Weather';
 import { useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { NeedsToday, WeeklyReview } from './today';
-import { cm, daysUntilAnnual, ld, money, sumOf, today, todayName, weekStartOf, ym, fmtDate, fmtTime } from '@/lib/util';
-import { activeHabits, hDone, dayItems, habDueOn, occursOn, openJournalEntry } from './planner';
+import { daysUntilAnnual, ld, money, sumOf, today, todayName, weekStartOf, fmtDate, fmtTime } from '@/lib/util';
+import { activeHabits, hDone, dayItems, habDueOn, openJournalEntry } from './planner';
 
 export const NavCtx = createContext<(tab: string, sub: string) => void>(() => {});
 
@@ -137,7 +137,7 @@ export function Home() {
   const { S, list } = useStore();
   const { photos } = usePhotos();
   const nav = useContext(NavCtx);
-  const t = today(), m = cm();
+  const t = today();
   // 📅 the period the cards cover (remembered in this browser): money, calories, meals, workouts, tasks, habits, events,
   // journal entries, words and time tracked in it; snapshots (net worth, weight, job, documents) stay as they are
   const [per, setPerState] = useState<Period>('month');

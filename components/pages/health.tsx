@@ -3,7 +3,7 @@ import { FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import { NavCtx } from './home';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
-import { AddPopup, Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
+import { Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, chipValues, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
 import { fmtWater, MUSCLES, WATER_GOAL } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
@@ -971,7 +971,7 @@ function Steps() {
 }
 
 export function PhysicalLogger() {
-  const { hs, ws, h, w, bmi, whtrOf } = useBody();
+  const { ws, h, w, bmi, whtrOf } = useBody();
   const waists = ws.filter((x: any) => x.wa), lastWaist = waists[0], whtr = whtrOf(lastWaist);
   const waistChange = waists[1] ? lastWaist.wa - waists[1].wa : 0;
   const whtrCell = (r: any) => { const v = whtrOf(r); if (!v) return null; const [l, c] = whtrLabel(v); return <span>{v.toFixed(2)} <span className={'sl-' + c}>{l}</span></span>; };

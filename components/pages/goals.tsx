@@ -251,7 +251,7 @@ export function Goals() {
   const [area, setArea] = useState('');
   const [status, setStatus] = useState('');
   // 💼 Work splits by business area; only areas that have goals get a tab
-  const [warea, setWarea] = useState('');
+  const [warea] = useState('');
   const workGoals = all.filter((g: any) => onSide(g, 'work'));
   const areaCount = (a: string) => workGoals.filter((g: any) => goalArea(all, g) === a).length;
   const personalAreaNames = new Set(prodCatNames(list(PROD_CATS_KEY)));

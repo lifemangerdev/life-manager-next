@@ -4,7 +4,6 @@ import { DOC_LINKS, onSide, Side, sideDefaults } from '@/lib/config';
 import { Tabbed } from '../ui';
 import { useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
-import { syncBackLinks } from '@/lib/backlinks';
 import { Crud } from '../Crud';
 import { PassportPhotos } from './photos';
 

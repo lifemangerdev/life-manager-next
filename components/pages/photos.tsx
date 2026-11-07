@@ -221,6 +221,8 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
     return () => document.removeEventListener('paste', onPaste, true);
   }, [album, askDel, fixedAlbum, open, pastePhotos]);
 
+  // hooks must run before the early return below
+  const curSrc = useFullSrc(open && photos ? photos.find((x) => x.id === open && (!fixedAlbum || x.album === fixedAlbum)) || null : null);
   if (photos === null) return <Empty>Loading photos…</Empty>;
 
   const pool = fixedAlbum ? photos.filter((x) => x.album === fixedAlbum) : photos;
@@ -231,7 +233,6 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
     .filter((x) => !tag || (x.tags || []).includes(tag))
     .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
   const cur = open ? pool.find((x) => x.id === open) : null;
-  const curSrc = useFullSrc(cur);
 
   const upload = async (e: FormEvent<HTMLFormElement>, done: () => void) => {
     e.preventDefault();

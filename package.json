@@ -12,7 +12,8 @@
     "build:mobile": "mv app/api .api-set-aside && MOBILE=1 next build; s=$?; mv .api-set-aside app/api; exit $s",
     "android:sync": "npm run build:mobile && rm -rf out/download && cap sync android",
     "android:open": "cap open android",
-    "android:apk": "npm run android:sync && cd android && ./gradlew clean assembleDebug"
+    "android:apk": "npm run android:sync && cd android && ./gradlew clean assembleDebug",
+    "lint": "eslint ."
   },
   "dependencies": {
     "@anthropic-ai/sdk": "1.3.0",
@@ -37,9 +38,12 @@
     "@types/node": "^22.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "jsdom": "^30.1.3",
     "supabase": "^2.122.0",
     "typescript": "^5.6.0",
+    "typescript-eslint": "^8.72.1",
     "vitest": "^3.2.7"
   },
   "allowScripts": {

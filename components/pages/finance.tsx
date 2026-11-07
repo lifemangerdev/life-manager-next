@@ -1120,14 +1120,6 @@ function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolea
   const budgets = every.filter((b) => BUD_FILTERS.every(([k, , val]) => !flt[k] || val(b, list) === flt[k]));
   const choices = BUD_FILTERS.map(([k, l, val]) => [k, l, [...new Set(every.map((b) => val(b, list)))].sort()] as const).filter(([k, , o]) => o.length > 1 || flt[k]);
   const total = budgets.reduce((a, b) => a + (+b.lim || 0), 0);
-  const group = (key: (budget: any) => string) => {
-    const totals: Record<string, number> = {};
-    budgets.forEach((budget) => {
-      const label = key(budget) || 'Not set';
-      totals[label] = (totals[label] || 0) + (+budget.lim || 0);
-    });
-    return totals;
-  };
   const byBrand: Record<string, number> = {};
   budgets.forEach((b) => {
     const brands = [...new Set([].concat(b.brands || []).map((m: any) => String(m).trim()).filter(Boolean))];

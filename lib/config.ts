@@ -276,8 +276,6 @@ export const LEARNING_RESOURCES: [string, string, string, string][] = [
   ['dcm', 'title', '📽️ Documentary', 'photo'], ['mus', 'title', '🎵 Music', 'photo'], ['video', 'title', '▶️ Video', 'photo'],
   ['pod', 'title', '🎙️ Podcast', 'photo'],
 ];
-// an emoji for each relation (Family › Parents uses Parents')
-const REL_IC: Record<string, string> = { Family: '👨‍👩‍👧', Parents: '👪', Brother: '👦', Sister: '👧', Mama: '🧔', Mami: '👩', Grandparent: '👴', Friend: '🧑‍🤝‍🧑', 'Co-worker': '💼', Girlfriend: '💖', Boyfriend: '💙', Acquaintance: '👋' };
 // a business or job of yours can also be a vendor or a software you use personally
 const OWN_WORK: [string, string, string][] = [['biz', 'name', '🏢 Business'], ['wk', 'company', '💼 Job']];
 // the same as the Meal planner's headings

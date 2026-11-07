@@ -13,7 +13,7 @@ const say = async () => 'View only.';
 /** 💼 Someone's Work side, from a link and a secret code: read-only, and it picks up their changes. */
 export function WorkAccess() {
   const [S, setS] = useState<any>(null);
-  const [at, setAt] = useState('');
+  const [, setAt] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const fetchIt = async (code: string): Promise<'ok' | 'gone' | 'code'> => {

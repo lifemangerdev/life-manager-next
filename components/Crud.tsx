@@ -1355,7 +1355,7 @@ function CheckPhoto({ p, onSet }: { p?: any; onSet: (p: any) => void }) {
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState<string | null>(null);
   const [bad, setBad] = useState(false);
-  const useLink = () => {
+  const applyLink = () => {
     const text = link || '';
     if (!text.trim()) { setLink(null); setBad(false); return; }
     const att = checkPhotoLink(text);
@@ -1395,9 +1395,9 @@ function CheckPhoto({ p, onSet }: { p?: any; onSet: (p: any) => void }) {
           <input
             type="url" autoFocus className={'chk-link' + (bad ? ' bad' : '')} value={link} placeholder="Paste photo link, then Enter"
             aria-label="Photo link" title={bad ? 'The link must start with http:// or https://' : 'Photo link'} aria-invalid={bad}
-            onChange={(e) => { setLink(e.target.value); setBad(false); }} onBlur={useLink}
+            onChange={(e) => { setLink(e.target.value); setBad(false); }} onBlur={applyLink}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') { e.preventDefault(); useLink(); }
+              if (e.key === 'Enter') { e.preventDefault(); applyLink(); }
               else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setLink(null); setBad(false); }
             }}
           />
