@@ -27,3 +27,16 @@ describe('a sub-activity linked to music, books, words…', () => {
     expect(fromBudget({ t: '', b: ['1', 'bk:6'] }, all).t).toBe('Toothbrush + Atomic Habits');
   });
 });
+
+describe('a sub-activity linked to a dish or the meal plan', () => {
+  it('a dish gives its name and photo; a meal of the plan gives today’s food and its dish’s photo', async () => {
+    const { linkables, fromBudget } = await import('@/components/Crud');
+    const { DAYS } = await import('@/lib/util');
+    const day = DAYS[(new Date().getDay() + 6) % 7];
+    const data: Record<string, any> = { dish: [{ id: 3, name: 'Poha', photo: 'poha.jpg' }], mealPlan: { [day]: { breakfast: 'Poha\nTea' } } };
+    const all = linkables((k) => data[k] || []);
+    expect(fromBudget({ t: '', b: 'dish:3' }, all)).toMatchObject({ t: 'Poha', p: 'poha.jpg' });
+    expect(fromBudget({ t: '', b: 'mplan:breakfast' }, all)).toMatchObject({ t: 'Poha, Tea', p: 'poha.jpg' });
+    expect(fromBudget({ t: '', b: 'mplan:dinner' }, all).t).toBe('Dinner (meal plan)');
+  });
+});

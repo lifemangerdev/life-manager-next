@@ -2,6 +2,7 @@
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
+import { MEAL_SLOTS } from '@/lib/meals';
 import { blocksOf, boldParts, indentLines, inList, isFormatted, ListNode, nextMarker, toggleList } from '@/lib/richtext';
 import { colourCss } from '@/lib/colours';
 import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocache';
@@ -1237,12 +1238,20 @@ export const checkItems = (v: any): CheckItem[] =>
 /** The budget items a checklist item is linked to (older items hold one id). */
 /**
  * 🔗 What a sub-activity can be linked to: budget items (kept by their id, as before) and, as "<list>:<id>", your music,
- * words, movies, documentaries, podcasts, videos, books, courses, contacts and people you haven't met — each with its name and photo.
+ * words, movies, documentaries, podcasts, videos, books, courses, contacts, people you haven't met and dishes — each with its name and photo —
+ * and the meal plan's meals ("mplan:<slot>"), which show today's planned food.
  */
 export const linkables = (list: (k: string) => any[]): any[] => [
   ...list('bud').map((b: any) => ({ id: String(b.id), name: b.name, photo: b.photo, cat: b.cat, arch: b.arch })),
-  ...([...LEARNING_RESOURCES, ['word', 'word', '🔤 Word', 'photo'], ['con', 'name', '👤 Contact', 'photo'], ['nm', 'name', '🧑 Not met', 'photo']] as [string, string, string, string][]).flatMap(([k, nf, label, pf]) =>
+  ...([...LEARNING_RESOURCES, ['word', 'word', '🔤 Word', 'photo'], ['con', 'name', '👤 Contact', 'photo'], ['nm', 'name', '🧑 Not met', 'photo'], ['dish', 'name', '🍲 Dish', 'photo']] as [string, string, string, string][]).flatMap(([k, nf, label, pf]) =>
     list(k).filter((r: any) => r[nf]).map((r: any) => ({ id: `${k}:${r.id}`, name: String(r[nf]), photo: r[pf], cat: label, arch: r.arch }))),
+  // 🍽️ a meal of the weekly meal plan: today's food for it (and that dish's photo), so it follows the plan day by day
+  ...MEAL_SLOTS.map(([slot, label]) => {
+    const plan: any = list('mealPlan'), day = DAYS[(new Date().getDay() + 6) % 7];
+    const food = String(plan?.[day]?.[slot] || '').split('\n').map((x) => x.trim()).filter(Boolean);
+    const dish = food.length ? list('dish').find((d: any) => String(d.name || '').trim().toLowerCase() === food[0].toLowerCase()) : null;
+    return { id: `mplan:${slot}`, name: food.length ? food.join(', ') : `${label} (meal plan)`, photo: dish?.photo, cat: `🍽️ ${label} · meal plan` };
+  }),
 ];
 export const budIdsOf = (x: CheckItem): string[] => ([] as any[]).concat(x.b ?? []).map(String).filter(Boolean);
 /**
