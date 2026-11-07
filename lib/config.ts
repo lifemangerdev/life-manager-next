@@ -110,6 +110,7 @@ const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<
 export type Side = '*' | 'life' | 'work';
 export const onSide = (r: any, side: Side) => {
   if (side === '*') return true;
+  if (r?.share === 'Personal') return side === 'life';
   const work = r?.share === 'Work' || r?.share === 'Both' || bizIds(r).length > 0;
   return side === 'work' ? work : r?.share === 'Both' || !work;
 };
