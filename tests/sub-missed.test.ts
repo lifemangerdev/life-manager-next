@@ -38,9 +38,11 @@ describe('expenses', () => {
 });
 
 describe('expense name', () => {
-  it('suggests dishes as well as budgets, and keeps a dish link', () => {
+  it('suggests budgets, then dishes, then past expenses, and keeps a dish link', () => {
     const d = C.exp.f.find((f) => f.n === 'desc')!;
-    expect(d.from!.map((x) => x[0])).toEqual(['bud', 'dish']);
+    expect(d.from!.map((x) => x[0])).toEqual(['bud', 'dish', 'exp']);
+    expect(d.sl!({ desc: 'Chai', cat: 'Food' })).toBe('🧾 Past expense · Food');
+    expect(d.sl!({ name: 'Milk', cat: 'Groceries' })).toBe('Groceries');
     expect(C.exp.f.some((f) => f.n === 'dish' && f.ref === 'dish')).toBe(true);
   });
 });

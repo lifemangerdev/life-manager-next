@@ -655,6 +655,16 @@ export function Expenses() {
           setChipValues(form, 'tags', [...new Set([...own, ...[].concat(b?.tags || [])])]);
         }
         if (!b) {
+          // 🧾 a past expense by that name (the latest): what it was is the starting answer for what's still empty
+          const nm = String(el.desc.value || '').trim().toLowerCase();
+          const same = nm ? list('exp').filter((e: any) => String(e.desc || '').trim().toLowerCase() === nm).sort((x: any, y: any) => String(y.date || '').localeCompare(String(x.date || '')))[0] : null;
+          if (same) {
+            if (same.nw && el.nw && !el.nw.value) el.nw.value = same.nw;
+            if ([].concat(same.pcatg || []).length && !chipValues(form, 'pcatg').length) setChipValues(form, 'pcatg', [].concat(same.pcatg || []).map(String));
+            if (same.merch && el.merch && !el.merch.value) setFieldValue(el.merch, same.merch);
+            if (same.brand && el.brand && !el.brand.value) setFieldValue(el.brand, same.brand);
+            if (+same.unit && el.unit && !el.amt.value && !el.unit.value) setFieldValue(el.unit, String(same.unit));
+          }
           // no budget by that name: guess the category (and sub-category) from the name — the last expense with the same
           // name, a category named in it, or common words — unless you've picked one yourself
           const auto = el.cat.dataset.auto || '';

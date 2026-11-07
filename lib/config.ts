@@ -496,7 +496,8 @@ export const C: Record<string, Collection> = {
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Group', 'Work'], filter: true }),
       { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']], filter: true },
       // a budget item or a dish (Diet › Dishes) picked here links the expense to it (its photo shows with the name)
-      f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name', '🎯 Budget'], ['dish', 'name', '🍲 Dish']], sl: (r) => r.cat || r.cuisine, ph: 'Search budgets and dishes, or type a name' }),
+      // and past expenses' names not in the budget (a name in both shows once, as the budget)
+      f('desc', 'Expense name', '📝', 'combo', { from: [['bud', 'name', '🎯 Budget'], ['dish', 'name', '🍲 Dish'], ['exp', 'desc', '🧾 Past expense']], sl: (r) => ('desc' in r ? `🧾 Past expense${r.cat ? ` · ${r.cat}` : ''}` : r.cat || r.cuisine), ph: 'Search budgets, dishes and past expenses, or type a name' }),
       f('dish', 'Dish', '🍲', 'ref', { ref: 'dish', rl: (r) => r.name, none: '—', hide: true, noCol: true, noShow: true }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
