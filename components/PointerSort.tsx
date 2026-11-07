@@ -34,7 +34,8 @@ export function usePointerSort(onDrop: (id: string, group: string, index: number
     // the browser's own dragging of a card's photo or text would cancel this one (so a card with a picture wouldn't drop)
     onDragStart: (e: React.DragEvent) => e.preventDefault(),
     onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
-      if (e.button !== 0 || (e.target as HTMLElement).closest('button, a, input, select, textarea, label, [contenteditable="true"]')) return;
+      // from anywhere on the card, its name too (a click or tap that doesn't move still opens it); not from a box you type or pick in
+      if (e.button !== 0 || (e.target as HTMLElement).closest('input, select, textarea, label, [contenteditable="true"]')) return;
       const el = e.currentTarget, x0 = e.clientX, y0 = e.clientY, touch = e.pointerType !== 'mouse';
       // with a mouse: no text selection or image drag starting from the press
       if (!touch) e.preventDefault();

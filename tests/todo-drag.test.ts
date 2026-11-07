@@ -59,3 +59,21 @@ const pointerUp = async (act: any) => { await act(async () => { ptr('pointerup',
     expect(el.querySelector('.tcat-drop-ph')).toBeNull();
   });
 }
+
+it('By time horizon: a task dragged by its name from 1 year to 1 quarter moves there (a plain click still opens it)', async () => {
+  await new Promise((r) => setTimeout(r, 100));
+  rows.todo.push({ id: 6, text: 'Learn Spanish', cat: 'Health', horizon: '1 year', status: 'Not started' });
+  const { Todo } = await import('@/components/pages/planner');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Todo)); });
+  const click = async (re: RegExp, sel = 'button') => { await act(async () => { ([...el.querySelectorAll(sel)].find((b) => re.test(b.textContent || '')) as HTMLElement).click(); }); };
+  await click(/By time horizon/, '[aria-label="Todo view"] button');
+  await click(/Gallery/, '[aria-label="View"] button');
+  const card = (t: string) => [...el.querySelectorAll('.tcat')].find((c) => c.querySelector('.tcat-h b')?.textContent === t)!;
+  const name = [...card('1 year').querySelectorAll('.tcat-t')].find((b) => (b.textContent || '').includes('Learn Spanish'))!;
+  expect(name.tagName).toBe('BUTTON');
+  await pointerDrag(act, name, () => card('1 quarter').querySelector('.tcat-h')!, 5);
+  expect(card('1 quarter').querySelector('.tcat-drop-ph')).toBeTruthy();
+  await pointerUp(act);
+  expect(rows.todo.find((r) => r.id === 6)!.horizon).toBe('1 quarter');
+});
