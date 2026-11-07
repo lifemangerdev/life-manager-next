@@ -214,7 +214,7 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
             <button type="button" role="tab" aria-selected={tview === 'list'} className={tview === 'list' ? 'on' : ''} onClick={() => setTview('list')}>🗂️ All</button>
             <button type="button" role="tab" aria-selected={tview === 'cat'} className={tview === 'cat' ? 'on' : ''} onClick={() => setTview('cat')}>🧩 By area</button>
             <button type="button" role="tab" aria-selected={tview === 'status'} className={tview === 'status' ? 'on' : ''} onClick={() => setTview('status')}>🔖 By status</button>
-            <button type="button" role="tab" aria-selected={tview === 'related'} className={tview === 'related' ? 'on' : ''} onClick={() => setTview('related')}>👥 By related to *</button>
+            <button type="button" role="tab" aria-selected={tview === 'related'} className={tview === 'related' ? 'on' : ''} onClick={() => setTview('related')}>{which === 'work' ? '👥 By related to which business/job' : '👥 By related to *'}</button>
             <button type="button" role="tab" aria-selected={tview === 'mx'} className={tview === 'mx' ? 'on' : ''} onClick={() => setTview('mx')} title="Eisenhower matrix: important × urgent">⊞ Matrix</button>
           </div>
           {['cat', 'status', 'related'].includes(tview) ? (

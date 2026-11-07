@@ -178,7 +178,7 @@ export function Goals() {
           <button type="button" role="tab" aria-selected={view === 'horizon'} className={view === 'horizon' ? 'on' : ''} onClick={() => setView('horizon')}>🔭 By time horizon</button>
           <button type="button" role="tab" aria-selected={view === 'area'} className={view === 'area' ? 'on' : ''} onClick={() => setView('area')}>🧩 By area</button>
           <button type="button" role="tab" aria-selected={view === 'status'} className={view === 'status' ? 'on' : ''} onClick={() => setView('status')}>🔖 By status</button>
-          <button type="button" role="tab" aria-selected={view === 'related'} className={view === 'related' ? 'on' : ''} onClick={() => setView('related')}>👥 By related to *</button>
+          <button type="button" role="tab" aria-selected={view === 'related'} className={view === 'related' ? 'on' : ''} onClick={() => setView('related')}>{side === 'work' ? '👥 By related to which business/job' : '👥 By related to *'}</button>
         </div>
         <span hidden>{TENURES.map(([, label]) => label).join(' ')}</span>
         {view !== 'all' ? (
