@@ -3,7 +3,8 @@
  * It lives in the store under `fcat` (editable in Finance › Categories); these are the starting values.
  */
 
-export type FinCat = { id: number; name: string; icon?: string; subs: string[] };
+/** subIc: a sub-category's own icon, by its name (else it shows its main category's) */
+export type FinCat = { id: number; name: string; icon?: string; subs: string[]; subIc?: Record<string, string>; photo?: any };
 
 export const FIN_CATS_KEY = 'fcat';
 
@@ -53,18 +54,23 @@ export const topCat = (c: string) => String(c || '').split(SUB_SEP)[0];
  */
 export const catOptions = (cats: FinCat[]) => uniqByName(cats).map((c) => ((c.subs || []).length ? { g: c.name, o: c.subs, self: true } : c.name));
 
-/** The icon of a category value's main category ("Diet › Grocery" uses Diet's), or ''. */
-export const catIcon = (cats: FinCat[], value: string) => cats.find((c) => c.name === topCat(value))?.icon || '';
+/** A category value's icon: a sub-category's own ("Diet › Grocery" → 🛒), else its main category's, or ''. */
+export const catIcon = (cats: FinCat[], value: string) => {
+  const c = cats.find((x) => x.name === topCat(value));
+  const sub = String(value || '').split(SUB_SEP)[1]?.trim();
+  return (sub && c?.subIc?.[sub]) || c?.icon || '';
+};
 
 /** A category value with its icon in front, for display. */
 export const catLabel = (cats: FinCat[], value: string) => {
-  const ic = catIcon(cats, value);
+  const ic = catIcon(cats, topCat(value));
   if (!value) return value;
   const separator = String(value).indexOf(SUB_SEP);
   if (separator < 0) return ic ? `${ic} ${value}` : value;
   const parent = String(value).slice(0, separator).trim();
   const sub = String(value).slice(separator + SUB_SEP.length).trim();
-  return `${sub} (${ic ? `${ic} ${parent}` : parent})`;
+  const subIc = cats.find((c) => c.name === parent)?.subIc?.[sub];
+  return `${subIc ? `${subIc} ` : ''}${sub} (${ic ? `${ic} ${parent}` : parent})`;
 };
 
 /** Resolve an expense/category value from either full "Main › Sub" form or an older plain sub-category name. */

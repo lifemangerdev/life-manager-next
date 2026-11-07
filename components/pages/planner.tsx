@@ -20,7 +20,7 @@ import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
 import { AddPopup, ArchivedFold, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { AttImg, MorePics, PicStrip, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, KanbanView, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
+import { AttImg, FoldBtn, MorePics, PicStrip, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, KanbanView, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -355,6 +355,8 @@ const TodoDupCtx = createContext<((r: any) => void) | null>(null);
 function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false, onMove }: { groups: TaskGroup[]; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void; grid?: string; listMode?: boolean; onMove?: (row: any, group: TaskGroup) => void }) {
   const { patch, list } = useStore();
   const dup = useContext(TodoDupCtx);
+  // ▾ / ▸ a card folds to its heading
+  const folds = useFolded(true);
   const t = today();
   // a card's tasks: by subcategory, then in the order they were dragged into, then by due date
   const ordered = (g: TaskGroup) => g.rows.slice().sort((a: any, b: any) => (g.subOf ? (g.subOf(a) || '~').localeCompare(g.subOf(b) || '~') : 0) || (a.ord ?? 1e9) - (b.ord ?? 1e9) || String(a.due || '9999').localeCompare(String(b.due || '9999')));
@@ -377,12 +379,13 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
           {...sort.zone(g.key, g.rows.length)}
         >
           <div className="tcat-h">
+            <FoldBtn folded={folds.is(`tcat:${g.title}`)} onFlip={() => folds.flip(`tcat:${g.title}`)} label={String(g.title)} />
             <b>{g.title}</b>
             <span className="mu">{g.rows.length}</span>
             <button type="button" className="x" title="Add a task here" aria-label="Add a task here" onClick={() => onAdd(g.defaults)}>＋</button>
           </div>
           {g.hint ? <small className="mu" style={{ marginTop: -4 }}>{g.hint}</small> : null}
-          {g.rows.length || (sort.dragging && sort.at?.group === g.key) ? (
+          {folds.is(`tcat:${g.title}`) ? null : g.rows.length || (sort.dragging && sort.at?.group === g.key) ? (
             <ul className="tcat-list">
               {/* split by subcategory (e.g. the Work card by job / business), each under a small divider */}
               {ordered(g).map((r: any, i: number, all: any[]) => [

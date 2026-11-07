@@ -145,6 +145,7 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
   onMove?: (row: any, group: string) => void;
 }) {
   const { patch } = useStore();
+  const folds = useFolded(true);
   const sort = usePointerSort((id, grp) => { const r = rows.find((x) => String(x.id) === id); if (r && onMove && !g(r).includes(grp)) onMove(r, grp); });
   const ph = (grp: string, ids: string[], i: number) => (onMove && sort.showsAt(grp, i, ids) ? <div key={'ph' + i} data-sort-ph className="goal-drop-ph in-list" aria-hidden="true">Drop here</div> : null);
   const g = (r: any): string[] => { const v = ([] as string[]).concat(groupOf(r) || []).filter(Boolean); return v.length ? v : [none]; };
@@ -157,7 +158,8 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
         const marked = mark ? items.filter((r) => r[mark.field]).length : 0;
         return (
           <section key={grp} className={'card role-c' + (onMove && sort.dragging && sort.at?.group === grp ? ' drop-into' : '')} {...(onMove ? sort.zone(grp, items.length) : {})}>
-            <h4>{grp === none ? <span className="mu">{grp}</span> : groupLabel ? groupLabel(grp) : grp} <small className="mu">{items.length}{marked && mark ? ` · ${mark.on} ${marked}` : ''}</small></h4>
+            <h4><FoldBtn folded={folds.is(`grp:${k}:${grp}`)} onFlip={() => folds.flip(`grp:${k}:${grp}`)} label={grp} />{grp === none ? <span className="mu">{grp}</span> : groupLabel ? groupLabel(grp) : grp} <small className="mu">{items.length}{marked && mark ? ` · ${mark.on} ${marked}` : ''}</small></h4>
+            {folds.is(`grp:${k}:${grp}`) ? null : <>
             {groupExtra?.(grp)}
             {items.map((r, i) => [ph(grp, items.map((x) => String(x.id)), i), (
               <div key={r.id} className={'role-p' + (mark && r[mark.field] ? ' starred' : '') + (onMove ? ' sortable' : '') + (sort.dragging === String(r.id) ? ' dragging' : '')} {...(onMove ? sort.item(String(r.id), grp, i) : {})}>
@@ -166,6 +168,7 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
               </div>
             )])}
             {ph(grp, items.map((x) => String(x.id)), items.length)}
+            </>}
           </section>
         );
       })}
@@ -1619,6 +1622,11 @@ const writeFolded = (all: string[]) => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(FOLD_EV));
 };
 /** The folded keys, kept up to date when any list (or a Collapse all) changes them. */
+/** ▾ / ▸ on a group card's heading: folds the card to just its heading (remembered in this browser, like other folds). */
+export function FoldBtn({ folded, onFlip, label }: { folded: boolean; onFlip: () => void; label: string }) {
+  return <button type="button" className="grp-fold" aria-expanded={!folded} title={folded ? `Show ${label}` : `Hide ${label}`} aria-label={`${folded ? 'Show' : 'Hide'} ${label}`} onClick={(e) => { e.stopPropagation(); onFlip(); }} />; // (its ▾ / ▸ is drawn by CSS, so a heading's text stays its own)
+}
+
 export function useFolded(key?: string | boolean) {
   const [folded, setFolded] = useState<string[]>([]);
   useEffect(() => {

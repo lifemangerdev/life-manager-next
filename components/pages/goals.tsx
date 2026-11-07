@@ -1,16 +1,14 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { bizIds, C, inScope, jobLabel, onSide, rowScope, Side, sideDefaults, todoOpen, wcatIcon, wcatValues } from '@/lib/config';
+import { bizIds, C, jobLabel, onSide, rowScope, Side, sideDefaults, wcatIcon, wcatValues } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
-import { fmtDate, fmtTime, today } from '@/lib/util';
+import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
-import { AttImg, checkItems, ChecklistView, Crud, Hint, KanbanView, LinkText, safeText, statusCls } from '../Crud';
-import { activeHabits, hDone, habDueOn, occursOn, Todo, TodoAnalytics, todoCatLabel } from './planner';
-import { fmtDur, totalMins } from './timer';
-import { HomeCard } from './home';
+import { AttImg, checkItems, ChecklistView, Crud, FoldBtn, Hint, KanbanView, LinkText, safeText, statusCls, useFolded } from '../Crud';
+import { Todo, TodoAnalytics, todoCatLabel } from './planner';
 import { placeIn, usePointerSort } from '../PointerSort';
 
 /** Sub tasks ticked off, as "3 / 5". */
@@ -210,6 +208,8 @@ export function Goals() {
   // ✋ drag a goal (hold it on a phone) above or below another, or into another group: a placeholder shows where it lands.
   // Each group shown says what it holds and how a goal joins it (its horizon, area, status…), by `${side}|${value}`.
   const sortTargets = useRef(new Map<string, { rows: any[]; into: (source: any) => void }>());
+  // ▾ / ▸ a group card folds to its heading
+  const folds = useFolded(true);
   const sort = usePointerSort((id, key, index) => {
     const target = sortTargets.current.get(key), source = all.find((row: any) => String(row.id) === id);
     if (!target || !source) return;
@@ -382,8 +382,8 @@ export function Goals() {
                 key={group.value}
                 {...sort.zone(key, group.rows.length)}
               >
-                <div className="goal-group-head"><h3>{group.label}</h3><span>{group.rows.length}</span></div>
-                {group.rows.length ? group.rows.flatMap((g: any, index: number) => [placeholder(key, group.rows, index), groupMode === 'list' ? (
+                <div className="goal-group-head"><h3><FoldBtn folded={folds.is(`goalgrp:${view}:${key}`)} onFlip={() => folds.flip(`goalgrp:${view}:${key}`)} label={String(group.label)} />{group.label}</h3><span>{group.rows.length}</span></div>
+                {folds.is(`goalgrp:${view}:${key}`) ? null : group.rows.length ? group.rows.flatMap((g: any, index: number) => [placeholder(key, group.rows, index), groupMode === 'list' ? (
                   <div
                     className={'goal-list-row sortable' + (sort.dragging === String(g.id) ? ' dragging' : '')}
                     key={g.id}
@@ -546,60 +546,3 @@ export function Goals() {
     </div>
   );
 }
-
-/**
- * 📊 Productivity Overview: the Productivity and Time sections at a glance, under their headings (🎯 Vision and Goals, Todo,
- * Habit Tracker, Journal; ⏰ Schedule, Calendar, Time Tracker), each card opening its page. Follows the Personal / Work switch.
- */
-export function ProductivityOverview() {
-  const { list } = useStore();
-  const scope = useScope();
-  const t = today();
-  const on = (k: string) => list(k).filter((r: any) => !C[k] || inScope(C[k], r, scope));
-  const week = (() => { const d = new Date(t + 'T12:00'); const out: string[] = []; for (let i = 0; i < 7; i++) { out.push(d.toISOString().slice(0, 10)); d.setDate(d.getDate() + 1); } return out; })();
-  // 🏔️ goals
-  const goals = on('goal').filter((g: any) => !g.arch);
-  const openGoals = goals.filter((g: any) => g.status !== 'Completed');
-  // ✅ tasks
-  const tasks = on('todo').filter((r: any) => !r.arch);
-  const open = tasks.filter(todoOpen);
-  const overdue = open.filter((r: any) => r.due && r.due < t).length, dueToday = open.filter((r: any) => r.due === t).length;
-  // 🔁 habits due today
-  const habs = activeHabits(on('hab'));
-  const dueHabs = habs.filter((h: any) => habDueOn(h, t, list('hab')));
-  const doneHabs = dueHabs.filter((h: any) => hDone(h, t)).length;
-  // 🗓️ today's schedule, and what's next
-  const now = new Date().toTimeString().slice(0, 5);
-  const sched = on('sch').filter((x: any) => x.from && occursOn(x, t)).sort((a: any, b: any) => String(a.from).localeCompare(String(b.from)));
-  const next = sched.find((x: any) => String(x.from) >= now);
-  const ideal = on('schi').filter((x: any) => x.from && occursOn(x, t));
-  // 📅 events this week; ⏱️ time tracked today; 📓 today's journal
-  const events = list('ev').filter((e: any) => week.includes(e.date)).length;
-  const tracked = totalMins(on('tt').filter((r: any) => r.date === t));
-  const wrote = list('jr').some((j: any) => j.date === t);
-  return (
-    <>
-      <Stats>
-        <Stat l="🏔️ Open goals" v={openGoals.length} s={`${goals.filter((g: any) => g.status === 'In progress').length} in progress`} />
-        <Stat l="✅ Tasks due today" v={dueToday} s={overdue ? `${overdue} overdue` : 'none overdue'} c={overdue ? 'var(--rd)' : undefined} />
-        <Stat l="🔁 Habits today" v={`${doneHabs} / ${dueHabs.length}`} s="done / due" />
-        <Stat l="⏱️ Tracked today" v={fmtDur(tracked)} />
-      </Stats>
-      {/* the two sections this covers, each under its heading */}
-      <h3 className="ov-sec-h">🎯 Productivity</h3>
-      <div className="hg">
-        <HomeCard go="goals:x" icon="🏔️" title="Vision and Goals" rows={[['Open goals', openGoals.length], ['In progress', goals.filter((g: any) => g.status === 'In progress').length], ['Completed', goals.filter((g: any) => g.status === 'Completed').length], ['Target date passed', openGoals.filter((g: any) => g.by && g.by < t).length]]} />
-        <HomeCard go="goals:x" icon="✅" title="Todo" rows={[['Due today', dueToday], ['Overdue', overdue], ['Open', open.length], ['📌 Important & 🚨 urgent', open.filter((r: any) => r.important && r.urgent).length]]} />
-        <HomeCard go="habits:x" icon="🔁" title="Habit Tracker" rows={[['Due today', dueHabs.length], ['Done today', doneHabs], ['Still to do', dueHabs.filter((h: any) => !hDone(h, t) && (h.log || {})[t] !== 'x').map((h: any) => h.name).slice(0, 3).join(', ') || '—']]} />
-        <HomeCard go="jr:x" icon="📓" title="Journal" rows={[['Today', wrote ? '✓ Written' : 'Not yet'], ['Entries', list('jr').length]]} />
-      </div>
-      <h3 className="ov-sec-h">⏰ Time</h3>
-      <div className="hg">
-        <HomeCard go="sched:week" icon="🗓️" title="Schedule today" rows={[['Current schedule', `${sched.length} activities`], ['Next', next ? `${fmtTime(next.from)} ${next.title}` : '—'], ['Ideal schedule', `${ideal.length} activities`]]} />
-        <HomeCard go="cal:x" icon="📅" title="Calendar" rows={[['Events in the next 7 days', events], ['Today', list('ev').filter((e: any) => e.date === t).map((e: any) => e.title).slice(0, 2).join(', ') || '—']]} />
-        <HomeCard go="timer:x" icon="⏱️" title="Time Tracker" rows={[['Today', fmtDur(tracked)], ['This week', fmtDur(totalMins(on('tt').filter((r: any) => weekOf(r.date) === weekOf(t))))]]} />
-      </div>
-    </>
-  );
-}
-const weekOf = (d: string) => { const x = new Date(String(d || '') + 'T12:00'); if (Number.isNaN(x.getTime())) return ''; x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };

@@ -559,12 +559,12 @@ export const C: Record<string, Collection> = {
     sort: 'by', asc: true,
   },
   pcat: { f: [f('name', 'Area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' }), f('color', 'Chart color', '🎨', 'color', { opt: true })], sort: 'id', asc: true, unique: 'name' },
-  // business expense / budget categories (Settings › Business)
-  bcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
+  // business expense / budget categories (Settings › Business); each category list can have a 🖼️ cover photo per category
+  bcat: { f: [f('name', 'Category', '🏷️'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   // work categories for Todo, Habits, Schedule and Time Tracker (Settings › Business)
-  wcat: { f: [f('name', 'Business area', '🧩'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍳' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'wcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
-  rcat: { f: [f('name', 'Relationship category', '🤝'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true }), f('side', 'Personal or professional?', '🧭', 'select', { o: [...REL_SIDES], showWhen: ['parent', ['']], noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent', noScope: true }, // has its own Personal / Professional tabs
-  fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
+  wcat: { f: [f('name', 'Business area', '🧩'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍳' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'wcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
+  rcat: { f: [f('name', 'Relationship category', '🤝'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true }), f('side', 'Personal or professional?', '🧭', 'select', { o: [...REL_SIDES], showWhen: ['parent', ['']], noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent', noScope: true }, // has its own Personal / Professional tabs
+  fcat: { f: [f('name', 'Category', '🏷️'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   bud: {
     f: [
       // 🎨 a variation of another item (e.g. the same T-shirt in another colour or material): everything comes from that item, except its own photo, colour and material
@@ -1097,9 +1097,7 @@ export const NAV: NavItem[] = [
   // 🗂️ All Contacts = My Contacts + Figures (people you haven't met: authors, musicians…)
   { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'all', t: 'All Contacts' }, { k: 'contacts', t: 'My Contacts' }, { k: 'notmet', t: 'Figures' }, { k: 'team', t: 'Team', scope: 'work' }, { k: 'designations', t: 'Designations', scope: 'work' }, { k: 'settings', t: 'Settings' }], hrAfter: true },
   // goals: the long view (what you're aiming for over years), above Todo's day-to-day
-  // 📊 the Productivity and Time sections at a glance (named in full: the main Overview already has that name and address)
-  { k: 'prod', t: 'Productivity Overview', i: '📊', group: 'Productivity', subs: [{ k: 'x', t: 'Productivity Overview' }] },
-  { k: 'goals', t: 'Vision and Goals', i: '🏔️', subs: [{ k: 'x', t: 'Vision and Goals' }] },
+  { k: 'goals', t: 'Vision and Goals', i: '🏔️', group: 'Productivity', subs: [{ k: 'x', t: 'Vision and Goals' }] },
   { k: 'habits', t: 'Habit Tracker', i: '🔁', subs: [{ k: 'x', t: 'Tracker' }] },
   { k: 'jr', t: 'Journal', i: '📓', subs: [{ k: 'x', t: 'Journal' }] },
   // time: what's on when, and where it went
