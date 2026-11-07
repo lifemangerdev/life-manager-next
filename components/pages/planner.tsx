@@ -113,7 +113,7 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
   const setShowDone = (v: boolean) => { setShowDoneState(v); try { localStorage.setItem('lifemgr-todo-done', v ? '1' : '0'); } catch {} };
   const doneN = list('todo').filter((r: any) => inTab(r) && r.status === 'Completed').length;
   // 📋 the task list, or 🧩 a grid of categories (remembered in this browser); the grid uses the list's add / edit forms
-  const [tview, setTviewState] = useState<'list' | 'cat' | 'status' | 'related' | 'mx'>('list');
+  const [tview, setTviewState] = useState<'list' | 'horizon' | 'cat' | 'status' | 'related' | 'mx'>('list');
   const [todoDisplay, setTodoDisplay] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
   useEffect(() => { try { const v = localStorage.getItem('lifemgr-todo-view'); if (['cat', 'status', 'related', 'mx'].includes(v)) setTviewState(v as typeof tview); } catch {} }, []);
   useEffect(() => {
@@ -212,12 +212,13 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
           <PrintBtn label="Print today’s todo" onClick={() => printTodo(list)} />
           <div className="sub" role="tablist" aria-label="Todo view">
             <button type="button" role="tab" aria-selected={tview === 'list'} className={tview === 'list' ? 'on' : ''} onClick={() => setTview('list')}>🗂️ All</button>
+            <button type="button" role="tab" aria-selected={tview === 'horizon'} className={tview === 'horizon' ? 'on' : ''} onClick={() => setTview('horizon')}>🔭 By time horizon</button>
             <button type="button" role="tab" aria-selected={tview === 'cat'} className={tview === 'cat' ? 'on' : ''} onClick={() => setTview('cat')}>🧩 By area</button>
             <button type="button" role="tab" aria-selected={tview === 'status'} className={tview === 'status' ? 'on' : ''} onClick={() => setTview('status')}>🔖 By status</button>
             <button type="button" role="tab" aria-selected={tview === 'related'} className={tview === 'related' ? 'on' : ''} onClick={() => setTview('related')}>{which === 'work' ? '👥 By related to which business/job' : '👥 By related to *'}</button>
             <button type="button" role="tab" aria-selected={tview === 'mx'} className={tview === 'mx' ? 'on' : ''} onClick={() => setTview('mx')} title="Eisenhower matrix: important × urgent">⊞ Matrix</button>
           </div>
-          {['cat', 'status', 'related'].includes(tview) ? (
+          {['horizon', 'cat', 'status', 'related'].includes(tview) ? (
             <>
               <div className="vtog" role="group" aria-label="View">
                 <button type="button" className={todoDisplay === 'table' ? 'on' : ''} aria-pressed={todoDisplay === 'table'} onClick={() => setTodoDisplayPersisted('table')}>☰ Table</button>
@@ -233,7 +234,7 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
                     {list('todo').filter(inTab).filter((r: any) => r.status !== 'Completed').map((r: any) => <tr key={r.id}><td><button type="button" className="link" onClick={() => todoApi.current?.edit(r)}>{r.text || 'Untitled task'}</button></td><td>{r.status || 'Not started'}</td><td>{r.due ? fmtDate(r.due) : '—'}</td><td>{r.cat || '—'}</td></tr>)}
                   </tbody></table>
                 </div>
-              ) : tview === 'cat' ? <TodoByCategory which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
+              ) : tview === 'horizon' ? <TodoByHorizon which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'cat' ? <TodoByCategory which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
             </>
           ) : null}
           {tview === 'mx' ? <TodoMatrix only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
@@ -336,14 +337,26 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
 
 /** A card of open tasks (category or matrix quadrant): tick to complete, click to edit, ＋ to add one with `defaults`. */
 type TaskGroup = { key: string; title: ReactNode; hint?: string; rows: any[]; defaults: Record<string, string>; cls?: string; subOf?: (r: any) => string };
-function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false }: { groups: TaskGroup[]; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void; grid?: string; listMode?: boolean }) {
+function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false, onMove }: { groups: TaskGroup[]; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void; grid?: string; listMode?: boolean; onMove?: (row: any, group: TaskGroup) => void }) {
   const { patch } = useStore();
   const [dragTask, setDragTask] = useState<number | string | null>(null);
   const t = today();
   return (
     <div className={grid}>
       {groups.map((g) => (
-        <div key={g.key} className={'card tcat' + (g.cls ? ' ' + g.cls : '') + (listMode ? ' tcat-list-mode' : '')}>
+        <div
+          key={g.key}
+          className={'card tcat' + (g.cls ? ' ' + g.cls : '') + (listMode ? ' tcat-list-mode' : '')}
+          onDragOver={(e) => { if (dragTask !== null) e.preventDefault(); }}
+          onDrop={(e) => {
+            if (!onMove) return;
+            e.preventDefault();
+            const id = String(dragTask ?? e.dataTransfer.getData('text/plain'));
+            const row = groups.flatMap((group) => group.rows).find((item: any) => String(item.id) === id);
+            if (row) onMove(row, g);
+            setDragTask(null);
+          }}
+        >
           <div className="tcat-h">
             <b>{g.title}</b>
             <span className="mu">{g.rows.length}</span>
@@ -364,8 +377,13 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
                   onDragOver={(e) => { if (dragTask !== null) e.preventDefault(); }}
                   onDrop={(e) => {
                     e.preventDefault();
+                    if (onMove) e.stopPropagation();
                     const id = dragTask ?? e.dataTransfer.getData('text/plain');
                     if (id && g.rows.some((row: any) => String(row.id) === String(r.id))) patch('todo', Number(id), { ord: i, edited: new Date().toISOString() });
+                    else if (id && onMove) {
+                      const row = groups.flatMap((group) => group.rows).find((item: any) => String(item.id) === String(id));
+                      if (row) onMove(row, g);
+                    }
                     setDragTask(null);
                   }}
                 >
@@ -386,6 +404,22 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
 }
 
 /** Todo › By category: a card per category that has open tasks. */
+function TodoByHorizon({ only, display, onAdd, onEdit }: { which: '*' | 'life' | 'work'; only: (r: any) => boolean; display: string; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
+  const { list, patch } = useStore();
+  const horizons = ['1 week', '1 month', '1 quarter', '1 year', '3 years', '5 years', '10 years', 'Lifetime'];
+  const rows = list('todo').filter((r: any) => only(r) && r.status !== 'Completed');
+  const groups: TaskGroup[] = [
+    ...horizons.map((value) => ({ key: value, title: value, rows: rows.filter((r: any) => r.horizon === value), defaults: { horizon: value } })),
+    ...(rows.some((r: any) => !r.horizon) ? [{ key: '', title: 'Not set', rows: rows.filter((r: any) => !r.horizon), defaults: {} }] : []),
+  ];
+  return (
+    <>
+      <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd({})}>＋ Add task</button></div>
+      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} listMode={display === 'list'} onMove={(row, group) => patch('todo', row.id, { horizon: group.key || '', edited: new Date().toISOString() })} />
+    </>
+  );
+}
+
 function TodoByCategory({ which, display, only, onAdd, onEdit }: { which: '*' | 'life' | 'work'; display: string; only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list } = useStore();
   const open = list('todo').filter((r: any) => only(r) && r.status !== 'Completed');
