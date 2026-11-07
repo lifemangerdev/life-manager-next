@@ -1,6 +1,6 @@
 'use client';
 import React, { ClipboardEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { blankSheet, cellName, colName, evaluate, pasteInto, Sheet, showValue, toCSV } from '@/lib/sheet';
+import { blankSheet, cellName, clearLine, colName, deleteCol, deleteRow, evaluate, insertCols, insertRows, pasteInto, Sheet, showValue, toCSV } from '@/lib/sheet';
 import { downloadText } from '@/lib/contacts-io';
 
 /**
@@ -11,6 +11,9 @@ import { downloadText } from '@/lib/contacts-io';
 export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet; onChange: (s: Sheet) => void; name?: string }) {
   const [s, setS] = useState<Sheet>(() => sheet && sheet.rows ? sheet : blankSheet());
   const [sel, setSel] = useState({ r: 0, c: 0 });
+  // a whole row or column picked by its number / letter: what can be done to it shows above the grid
+  const [line, setLine] = useState<{ axis: 'r' | 'c'; i: number } | null>(null);
+  const lineDo = (fn: (cur: Sheet) => Sheet, after: { axis: 'r' | 'c'; i: number } | null = line) => { setS(fn); setLine(after); };
   const vals = useMemo(() => evaluate(s), [s]);
   const boxes = useRef(new Map<string, HTMLInputElement>());
   // saved a moment after the last change (and when it closes)
@@ -107,21 +110,36 @@ export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet
         <button type="button" className="fclear" onClick={() => downloadText('﻿' + toCSV(s), `${name.replace(/[^\p{L}\p{N} _-]+/gu, ' ').trim() || 'sheet'}.csv`, 'text/csv;charset=utf-8')}>⬇️ CSV</button>
         <small className="mu">Formulas: SUM, AVERAGE, MIN, MAX, COUNT, ROUND, IF, + − × ÷. Paste cells from Excel or Google Sheets.</small>
       </div>
+      {line ? (
+        <div className="sheet-line" role="toolbar" aria-label={line.axis === 'r' ? `Row ${line.i + 1}` : `Column ${colName(line.i)}`}>
+          <b>{line.axis === 'r' ? `Row ${line.i + 1}` : `Column ${colName(line.i)}`}</b>
+          {line.axis === 'r' ? <>
+            <button type="button" className="fclear" onClick={() => lineDo((cur) => insertRows(cur, line.i), { axis: 'r', i: line.i + 1 })}>⬆️ Insert above</button>
+            <button type="button" className="fclear" onClick={() => lineDo((cur) => insertRows(cur, line.i + 1))}>⬇️ Insert below</button>
+          </> : <>
+            <button type="button" className="fclear" onClick={() => lineDo((cur) => insertCols(cur, line.i), { axis: 'c', i: line.i + 1 })}>⬅️ Insert left</button>
+            <button type="button" className="fclear" onClick={() => lineDo((cur) => insertCols(cur, line.i + 1))}>➡️ Insert right</button>
+          </>}
+          <button type="button" className="fclear" onClick={() => lineDo((cur) => clearLine(cur, line.axis, line.i))}>⨯ Clear</button>
+          <button type="button" className="fclear" disabled={line.axis === 'r' ? s.rows <= 1 : s.cols <= 1} onClick={() => lineDo((cur) => (line.axis === 'r' ? deleteRow(cur, line.i) : deleteCol(cur, line.i)), null)}>🗑️ Delete</button>
+          <button type="button" className="x" aria-label="Done" onClick={() => setLine(null)}>✕</button>
+        </div>
+      ) : null}
       <div className="sheet-wrap">
         <table className="sheet" style={{ width: 38 + Array.from({ length: s.cols }, (_, c) => colW(c)).reduce((a, b) => a + b, 0) }}>
           <colgroup><col style={{ width: 38 }} />{Array.from({ length: s.cols }, (_, c) => <col key={c} style={{ width: colW(c) }} />)}</colgroup>
           <thead>
-            <tr><th className="sheet-corner" />{Array.from({ length: s.cols }, (_, c) => <th key={c} className={c === sel.c ? 'on' : ''}>{colName(c)}<span className="sheet-cw" role="separator" aria-orientation="vertical" aria-label={`Resize column ${colName(c)}`} title="Drag to resize · double-click to reset" {...sizer('w', c)} /></th>)}</tr>
+            <tr><th className="sheet-corner" />{Array.from({ length: s.cols }, (_, c) => <th key={c} className={(c === sel.c ? 'on' : '') + (line?.axis === 'c' && line.i === c ? ' line-on' : '')} onClick={(e) => { if (!(e.target as HTMLElement).closest('.sheet-cw')) setLine({ axis: 'c', i: c }); }} title={`Column ${colName(c)}: insert, delete or clear`} style={{ cursor: 'pointer' }}>{colName(c)}<span className="sheet-cw" role="separator" aria-orientation="vertical" aria-label={`Resize column ${colName(c)}`} title="Drag to resize · double-click to reset" {...sizer('w', c)} /></th>)}</tr>
           </thead>
           <tbody>
             {Array.from({ length: s.rows }, (_, r) => (
               <tr key={r} style={rowH(r) ? { height: rowH(r) } : undefined}>
-                <th className={r === sel.r ? 'on' : ''}>{r + 1}<span className="sheet-rh" role="separator" aria-orientation="horizontal" aria-label={`Resize row ${r + 1}`} title="Drag to resize · double-click to reset" {...sizer('h', r)} /></th>
+                <th className={(r === sel.r ? 'on' : '') + (line?.axis === 'r' && line.i === r ? ' line-on' : '')} onClick={(e) => { if (!(e.target as HTMLElement).closest('.sheet-rh')) setLine({ axis: 'r', i: r }); }} title={`Row ${r + 1}: insert, delete or clear`} style={{ cursor: 'pointer' }}>{r + 1}<span className="sheet-rh" role="separator" aria-orientation="horizontal" aria-label={`Resize row ${r + 1}`} title="Drag to resize · double-click to reset" {...sizer('h', r)} /></th>
                 {Array.from({ length: s.cols }, (_, c) => {
                   const key = cellName(r, c), here = r === sel.r && c === sel.c, v = vals[key];
                   const raw = s.cells[key] ?? '';
                   return (
-                    <td key={c} className={(here ? 'on ' : '') + (typeof v === 'number' ? 'num' : '') + (typeof v === 'string' && v.startsWith('#') ? ' err' : '')} style={(s.fmt || {})[key]?.bg ? { background: (s.fmt || {})[key]!.bg } : undefined}>
+                    <td key={c} className={(here ? 'on ' : '') + ((line?.axis === 'r' && line.i === r) || (line?.axis === 'c' && line.i === c) ? 'line-on ' : '') + (typeof v === 'number' ? 'num' : '') + (typeof v === 'string' && v.startsWith('#') ? ' err' : '')} style={(s.fmt || {})[key]?.bg ? { background: (s.fmt || {})[key]!.bg } : undefined}>
                       <input
                         style={(s.fmt || {})[key]?.fg || (s.fmt || {})[key]?.b ? { color: (s.fmt || {})[key]?.fg, fontWeight: (s.fmt || {})[key]?.b ? 700 : undefined } : undefined}
                         ref={(el) => { if (el) boxes.current.set(key, el); else boxes.current.delete(key); }}

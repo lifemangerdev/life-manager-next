@@ -27,3 +27,19 @@ describe('a sheet note’s formulas', () => {
     expect(toCSV(s)).toBe('Item,Cost\r\nMilk,60\r\nBread,40\r\n,100');
   });
 });
+
+describe('inserting and deleting rows and columns', () => {
+  it('moves cells, looks and sizes, and formulas follow; a reference to a deleted cell becomes #REF!', async () => {
+    const { insertRows, deleteRow, insertCols, deleteCol } = await import('@/lib/sheet');
+    const s = { rows: 4, cols: 2, cells: { A1: '1', A2: '2', A3: '3', A4: '=SUM(A1:A3)', B1: '="A1 stays"&A1' }, fmt: { A3: { bg: '#ff0' } }, h: { 2: 40 } };
+    const ins = insertRows(s, 1);
+    expect(ins.cells).toMatchObject({ A1: '1', A3: '2', A4: '3', A5: '=SUM(A1:A4)', B1: '="A1 stays"&A1' });
+    expect(ins.fmt).toEqual({ A4: { bg: '#ff0' } });
+    expect(ins.h).toEqual({ 3: 40 });
+    expect(ins.rows).toBe(5);
+    const del = deleteRow(s, 0);
+    expect(del.cells).toMatchObject({ A1: '2', A2: '3', A3: '=SUM(#REF!:A2)' });
+    expect(insertCols(s, 0).cells).toMatchObject({ B1: '1', B4: '=SUM(B1:B3)' });
+    expect(deleteCol({ rows: 1, cols: 3, cells: { A1: '5', C1: '=A1+B1' } }, 1).cells).toEqual({ A1: '5', B1: '=A1+#REF!' });
+  });
+});

@@ -187,3 +187,40 @@ export function pasteInto(sheet: Sheet, at: { r: number; c: number }, text: stri
   lines.forEach((row, i) => row.forEach((v, j) => { const k = cellName(at.r + i, at.c + j); if (v === '') delete cells[k]; else cells[k] = v; }));
   return { ...sheet, rows: Math.max(sheet.rows, at.r + lines.length), cols: Math.max(sheet.cols, at.c + Math.max(...lines.map((l) => l.length))), cells };
 }
+
+/* ---------- inserting and deleting rows and columns (formulas follow, like a spreadsheet) ---------- */
+
+const REF_RE = /(\$?)([A-Za-z]{1,3})(\$?)(\d{1,5})(?![\w(])/g;
+/** Every reference in a formula moved by `shift` (which returns the new row/column, or null for one that was deleted). */
+const moveRefs = (formula: string, shift: (r: number, c: number) => { r: number; c: number } | null) => {
+  // strings ("…") are left alone
+  return formula.split(/("[^"]*")/).map((part, i) => (i % 2 ? part : part.replace(REF_RE, (all, d1, col, d2, row) => {
+    const at = shift(+row - 1, colIndex(col));
+    return at ? `${d1}${colName(at.c)}${d2}${at.r + 1}` : '#REF!';
+  }))).join('');
+};
+/** Cells (and their looks, sizes) moved by `shift`, formulas updated to match. */
+function reshape(sheet: Sheet, shift: (r: number, c: number) => { r: number; c: number } | null, dims: { rows: number; cols: number }, axis: 'r' | 'c', sizeShift: (i: number) => number | null): Sheet {
+  const cells: Record<string, string> = {}, fmt: Record<string, CellFmt> = {};
+  for (const [k, v] of Object.entries(sheet.cells || {})) {
+    const p = parseRef(k); if (!p) continue;
+    const to = shift(p.r, p.c); if (!to) continue;
+    cells[cellName(to.r, to.c)] = v.startsWith('=') ? '=' + moveRefs(v.slice(1), shift) : v;
+  }
+  for (const [k, v] of Object.entries(sheet.fmt || {})) { const p = parseRef(k); const to = p && shift(p.r, p.c); if (to) fmt[cellName(to.r, to.c)] = v; }
+  const sizes = (m?: Record<string, number>) => { const out: Record<string, number> = {}; for (const [i, v] of Object.entries(m || {})) { const j = sizeShift(+i); if (j !== null) out[j] = v; } return out; };
+  return { ...sheet, ...dims, cells, fmt, ...(axis === 'r' ? { h: sizes(sheet.h) } : { w: sizes(sheet.w) }) };
+}
+/** Rows inserted before row `at` (0-based). */
+export const insertRows = (s: Sheet, at: number, n = 1) => reshape(s, (r, c) => ({ r: r >= at ? r + n : r, c }), { rows: s.rows + n, cols: s.cols }, 'r', (i) => (i >= at ? i + n : i));
+/** Row `at` (0-based) deleted. */
+export const deleteRow = (s: Sheet, at: number) => reshape(s, (r, c) => (r === at ? null : { r: r > at ? r - 1 : r, c }), { rows: Math.max(1, s.rows - 1), cols: s.cols }, 'r', (i) => (i === at ? null : i > at ? i - 1 : i));
+/** Columns inserted before column `at` (0-based). */
+export const insertCols = (s: Sheet, at: number, n = 1) => reshape(s, (r, c) => ({ r, c: c >= at ? c + n : c }), { rows: s.rows, cols: s.cols + n }, 'c', (i) => (i >= at ? i + n : i));
+/** Column `at` (0-based) deleted. */
+export const deleteCol = (s: Sheet, at: number) => reshape(s, (r, c) => (c === at ? null : { r, c: c > at ? c - 1 : c }), { rows: s.rows, cols: Math.max(1, s.cols - 1) }, 'c', (i) => (i === at ? null : i > at ? i - 1 : i));
+/** A row's or column's cells emptied (sizes and the sheet's shape kept). */
+export const clearLine = (s: Sheet, axis: 'r' | 'c', at: number): Sheet => {
+  const keep = (k: string) => { const p = parseRef(k); return !p || (axis === 'r' ? p.r !== at : p.c !== at); };
+  return { ...s, cells: Object.fromEntries(Object.entries(s.cells).filter(([k]) => keep(k))), fmt: Object.fromEntries(Object.entries(s.fmt || {}).filter(([k]) => keep(k))) };
+};

@@ -75,3 +75,20 @@ it('a sheet’s cells can have a fill colour, a text colour and bold', async () 
   await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
   expect(saved.pop().fmt).toEqual({ A1: { bg: '#ffee00', fg: '#cc0000', b: true } });
 });
+
+it('clicking a row number or column letter offers insert above / below (left / right), clear and delete', async () => {
+  const { SheetEditor } = await import('@/components/SheetEditor');
+  const saved: any[] = [];
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(SheetEditor, { sheet: { rows: 3, cols: 2, cells: { A1: '1', A2: '2', A3: '=A1+A2' } }, onChange: (s: any) => saved.push(s) })); });
+  const btn = (re: RegExp) => [...el.querySelectorAll('.sheet-line button')].find((b) => re.test(b.textContent || '')) as HTMLElement;
+  await act(async () => { ([...el.querySelectorAll('tbody th')][1] as HTMLElement).click(); });
+  expect(el.querySelector('.sheet-line b')?.textContent).toBe('Row 2');
+  await act(async () => { btn(/Insert above/).click(); });
+  await act(async () => { ([...el.querySelectorAll('thead th')][2] as HTMLElement).click(); });
+  expect(el.querySelector('.sheet-line b')?.textContent).toBe('Column B');
+  await act(async () => { btn(/Delete/).click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
+  const last = saved.pop();
+  expect(last).toMatchObject({ rows: 4, cols: 1, cells: { A1: '1', A3: '2', A4: '=A1+A3' } });
+});
