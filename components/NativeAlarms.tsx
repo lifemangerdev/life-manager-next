@@ -1,6 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { Capacitor } from '@capacitor/core';
+import { Capacitor, registerPlugin } from '@capacitor/core';
+import { firstName, spokenFor, withName } from '@/lib/speak';
 import { useStore } from '@/lib/store';
 import { dndOn } from '@/lib/dnd';
 import { fmtTime, ld } from '@/lib/util';
@@ -17,7 +18,7 @@ const CHANNEL = 'lifemgr-alarms';
 const DAYS_AHEAD = 2, MAX = 60; // Android allows a few hundred; the nearest ones are what matter
 const LEAD = 2;
 
-export type Alarm = { key: string; at: number; title: string; body: string; name?: string; start?: number; go?: [string, string] }; // name, start (when it starts) and go (the page it's on) are for the next-reminder chip
+export type Alarm = { key: string; at: number; title: string; body: string; name?: string; start?: number; go?: [string, string]; say?: string }; // name, start (when it starts) and go (the page it's on) are for the next-reminder chip
 
 /** A stable notification id (Android wants a 32-bit number) for a reminder. */
 export const alarmId = (key: string) => {
@@ -39,7 +40,7 @@ export function upcomingAlarms(list: (k: string) => any[], S: any, now = new Dat
     const when = start - lead * 60000;
     if (when <= now.getTime() || dndOn(prof, new Date(when))) return;
     const key = `${day}|${from}|${String(name).trim().toLowerCase()}`;
-    if (!out.has(key)) out.set(key, { key, at: when, title: `⏰ ${name}`, body: `Starts at ${fmtTime(from)}${to ? ' ~ ' + fmtTime(to) : ''}`, name, start, go });
+    if (!out.has(key)) out.set(key, { key, at: when, title: `⏰ ${name}`, body: `Starts at ${fmtTime(from)}${to ? ' ~ ' + fmtTime(to) : ''}`, name, start, go, say: withName(spokenFor({ name, from }, lead, fmtTime), firstName(S.me)) });
   };
   if (prof.reminders !== 'off') {
     for (let n = 0; n <= DAYS_AHEAD; n++) {
@@ -55,10 +56,13 @@ export function upcomingAlarms(list: (k: string) => any[], S: any, now = new Dat
   const run = S.ttRun;
   if (run && +run.plan > 0) {
     const when = new Date(run.start).getTime() + +run.plan * 60000;
-    if (when > now.getTime()) out.set(`up|${run.start}|${run.plan}`, { key: `up|${run.start}|${run.plan}`, at: when, title: `⏱️ Time's up: ${run.task || 'Timer'}`, body: 'The time you planned for it is over.', name: `Time's up: ${run.task || 'Timer'}`, start: when, go: ['timer', 'x'] });
+    if (when > now.getTime()) out.set(`up|${run.start}|${run.plan}`, { key: `up|${run.start}|${run.plan}`, at: when, title: `⏱️ Time's up: ${run.task || 'Timer'}`, body: 'The time you planned for it is over.', name: `Time's up: ${run.task || 'Timer'}`, start: when, go: ['timer', 'x'], say: withName(spokenFor({ name: run.task || 'Timer', up: true }, 0, fmtTime), firstName(S.me)) });
   }
   return [...out.values()].sort((a, b) => a.at - b.at).slice(0, MAX);
 }
+
+// 🗣️ the app's own part of Android (SpeakAlarms.java): says each reminder when it rings with the app closed
+const SpeakAlarms = registerPlugin<{ set(o: { alarms: { id: number; at: number; text: string }[] }): Promise<void> }>('SpeakAlarms');
 
 let ready: Promise<boolean> | null = null;
 /** Asks once for permission to notify (and to ring at an exact time), and makes the loud reminders channel. */
@@ -99,7 +103,8 @@ export function NativeAlarms() {
         if (!(await ready)) return;
         const { LocalNotifications } = await import('@capacitor/local-notifications');
         const alarms = upcomingAlarms(latest.current.list, latest.current.S);
-        const next = JSON.stringify(alarms.map((a) => [a.key, a.at, a.title, a.body]));
+        const speakOn = latest.current.S.prof?.remSpeak !== 'off';
+        const next = JSON.stringify([speakOn, alarms.map((a) => [a.key, a.at, a.title, a.body, a.say])]);
         if (next === sig.current) return;
         sig.current = next;
         const pending = await LocalNotifications.getPending();
@@ -109,6 +114,8 @@ export function NativeAlarms() {
             notifications: alarms.map((a) => ({ id: alarmId(a.key), title: a.title, body: a.body, channelId: CHANNEL, schedule: { at: new Date(a.at), allowWhileIdle: true }, autoCancel: true })),
           });
         }
+        // and read out as it rings (Settings › Reminders can turn that off); an app without this part just doesn't speak
+        await SpeakAlarms.set({ alarms: speakOn ? alarms.filter((a) => a.say).map((a) => ({ id: alarmId(a.key), at: a.at, text: a.say! })) : [] }).catch((e) => console.warn('Spoken reminders unavailable.', e));
       } catch (e) {
         console.error('Could not set the phone reminders.', e);
       }

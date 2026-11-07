@@ -21,3 +21,13 @@ describe('phone reminders handed to Android', () => {
   });
   it('gives each reminder a stable id', () => { expect(alarmId('x')).toBe(alarmId('x')); expect(alarmId('x')).not.toBe(alarmId('y')); });
 });
+
+describe('spoken reminders on the phone', () => {
+  it('each alarm carries what is said when it rings', () => {
+    const now = new Date('2026-11-06T08:00:00');
+    const list = (k: string) => (k === 'sch' ? [{ id: 1, title: 'Gym', from: '09:00', rec: 'Daily' }] : []);
+    const a = upcomingAlarms(list, { prof: { remLead: 5 }, me: { name: 'Dev Garg' }, ttRun: { start: '2026-11-06T07:50:00', plan: 30, task: 'Read' } }, now);
+    expect(a.find((x) => x.name === 'Gym')!.say).toMatch(/^Dev, Gym, starts at .*, in 5 minutes\.$/);
+    expect(a.find((x) => x.key.startsWith('up|'))!.say).toBe("Dev, Time's up: Read.");
+  });
+});

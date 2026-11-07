@@ -16,6 +16,22 @@ export const spokenFor = (p: { name: string; from?: string; up?: boolean }, lead
   : lead ? `${p.name}, starts at ${time(p.from)}, in ${lead} minute${lead === 1 ? '' : 's'}.`
   : `${p.name}, starting now.`;
 
+/**
+ * Browsers only speak for a page you've clicked or tapped: the first tap says nothing, out loud, so later reminders
+ * (with no tap of their own) can be read out.
+ */
+export function unlockSpeech() {
+  if (typeof window === 'undefined' || Capacitor.isNativePlatform() || !window.speechSynthesis) return () => {};
+  const go = () => {
+    try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; window.speechSynthesis.speak(u); } catch {}
+    off();
+  };
+  const off = () => { window.removeEventListener('pointerdown', go, true); window.removeEventListener('keydown', go, true); };
+  window.addEventListener('pointerdown', go, true);
+  window.addEventListener('keydown', go, true);
+  return off;
+}
+
 /** Stops anything being said. */
 export async function stopSpeaking() {
   try {
@@ -33,12 +49,16 @@ export async function speak(text: string): Promise<void> {
     if (Capacitor.isNativePlatform()) {
       const { TextToSpeech } = await import('@capacitor-community/text-to-speech');
       await TextToSpeech.stop().catch(() => {});
-      await Promise.race([TextToSpeech.speak({ text, lang: 'en-IN', rate: 1, pitch: 1, volume: 1, category: 'playback' }), most]);
+      // Indian English, else the phone's own voice
+      const say = (lang?: string) => TextToSpeech.speak({ text, ...(lang ? { lang } : {}), rate: 1, pitch: 1, volume: 1, category: 'playback' });
+      await Promise.race([say('en-IN').catch(() => say()), most]);
       return;
     }
     const s = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
     if (!s) return;
     s.cancel();
+    // (some browsers drop what's said straight after cancelling)
+    await new Promise((r) => setTimeout(r, 80));
     const u = new SpeechSynthesisUtterance(text);
     u.lang = 'en-IN';
     const done = new Promise<void>((r) => { u.onend = () => r(); u.onerror = () => r(); });
