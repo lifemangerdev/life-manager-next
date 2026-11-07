@@ -138,7 +138,7 @@ export function Goals() {
   const [groupMode, setGroupMode] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
   const [showDone, setShowDone] = useState(false);
   const [dragGoal, setDragGoal] = useState<number | string | null>(null);
-  const [goalLevel, setGoalLevel] = useState<'all' | 'goals' | 'todo'>('all');
+  const [goalLevel, setGoalLevel] = useState<'all' | 'goals' | 'todo' | 'vision'>('all');
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-goals-view');
@@ -238,7 +238,6 @@ export function Goals() {
     };
     return (
       <>
-        <StatementCard side={side} />
         <Hint>Anything you’re aiming for or working to finish, from a lifetime dream to a piece of work with a deadline. Put one under another with Part of, break it into sub tasks, and link everyday tasks to it from Todo.</Hint>
         {view !== 'all' ? (
           <div hidden>
@@ -424,8 +423,15 @@ export function Goals() {
         <button type="button" role="tab" aria-selected={goalLevel === 'all'} className={goalLevel === 'all' ? 'on' : ''} onClick={() => setGoalLevel('all')}>🗂️ All</button>
         <button type="button" role="tab" aria-selected={goalLevel === 'goals'} className={goalLevel === 'goals' ? 'on' : ''} onClick={() => setGoalLevel('goals')}>🏔️ Goals</button>
         <button type="button" role="tab" aria-selected={goalLevel === 'todo'} className={goalLevel === 'todo' ? 'on' : ''} onClick={() => setGoalLevel('todo')}>✅ Todo</button>
+        <button type="button" role="tab" aria-selected={goalLevel === 'vision'} className={goalLevel === 'vision' ? 'on' : ''} onClick={() => setGoalLevel('vision')}>🌟 Vision</button>
       </div>
-      {goalLevel === 'goals' ? goalsPage : goalLevel === 'todo' ? <Todo /> : <><section aria-label="Goals">{goalsPage}</section><section aria-label="Todo"><Todo /></section></>}
+      {goalLevel === 'goals'
+        ? goalsPage
+        : goalLevel === 'todo'
+          ? <Todo />
+          : goalLevel === 'vision'
+            ? <Tabbed label="👤 Personal" before={[['🗂️ All', <StatementCard key="all" side="*" />]]} main={<StatementCard side="life" />} more={[['💼 Work', <StatementCard key="work" side="work" />]]} />
+            : <><section aria-label="Goals">{goalsPage}</section><section aria-label="Todo"><Todo /></section></>}
     </>
   );
 }
