@@ -128,6 +128,16 @@ export function Goals() {
   const [goalLevel, setGoalLevel] = useState<'all' | 'goals' | 'todo'>('all');
   useEffect(() => {
     try {
+      const saved = localStorage.getItem('lifemgr-goals-view');
+      if (['all', 'horizon', 'area', 'status', 'related'].includes(saved || '')) setView(saved as typeof view);
+    } catch {}
+  }, []);
+  const setGoalView = (value: typeof view) => {
+    setView(value);
+    try { localStorage.setItem('lifemgr-goals-view', value); } catch {}
+  };
+  useEffect(() => {
+    try {
       const saved = localStorage.getItem('lifemgr-view-goal');
       if (saved === 'table' || saved === 'gallery' || saved === 'list' || saved === 'own' || saved === 'own1') setGroupMode(saved === 'own' || saved === 'own1' ? 'kanban' : saved);
     } catch {}
@@ -204,11 +214,11 @@ export function Goals() {
           </div>
         ) : null}
         <div className="sub" role="tablist" aria-label="Goals view">
-          <button type="button" role="tab" aria-selected={view === 'all'} className={view === 'all' ? 'on' : ''} onClick={() => { setView('all'); setTenure(''); setArea(''); setStatus(''); }}>🗂️ All</button>
-          <button type="button" role="tab" aria-selected={view === 'horizon'} className={view === 'horizon' ? 'on' : ''} onClick={() => setView('horizon')}>🔭 By time horizon</button>
-          <button type="button" role="tab" aria-selected={view === 'area'} className={view === 'area' ? 'on' : ''} onClick={() => setView('area')}>🧩 By area</button>
-          <button type="button" role="tab" aria-selected={view === 'status'} className={view === 'status' ? 'on' : ''} onClick={() => setView('status')}>🔖 By status</button>
-          <button type="button" role="tab" aria-selected={view === 'related'} className={view === 'related' ? 'on' : ''} onClick={() => setView('related')}>{side === 'work' ? '👥 By related to which business/job' : '👥 By related to *'}</button>
+          <button type="button" role="tab" aria-selected={view === 'all'} className={view === 'all' ? 'on' : ''} onClick={() => { setGoalView('all'); setTenure(''); setArea(''); setStatus(''); }}>🗂️ All</button>
+          <button type="button" role="tab" aria-selected={view === 'horizon'} className={view === 'horizon' ? 'on' : ''} onClick={() => setGoalView('horizon')}>🔭 By time horizon</button>
+          <button type="button" role="tab" aria-selected={view === 'area'} className={view === 'area' ? 'on' : ''} onClick={() => setGoalView('area')}>🧩 By area</button>
+          <button type="button" role="tab" aria-selected={view === 'status'} className={view === 'status' ? 'on' : ''} onClick={() => setGoalView('status')}>🔖 By status</button>
+          <button type="button" role="tab" aria-selected={view === 'related'} className={view === 'related' ? 'on' : ''} onClick={() => setGoalView('related')}>{side === 'work' ? '👥 By related to which business/job' : '👥 By related to'}</button>
         </div>
         <span hidden>{TENURES.map(([, label]) => label).join(' ')}</span>
         {view !== 'all' ? (

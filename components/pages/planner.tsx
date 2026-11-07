@@ -113,9 +113,9 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
   const setShowDone = (v: boolean) => { setShowDoneState(v); try { localStorage.setItem('lifemgr-todo-done', v ? '1' : '0'); } catch {} };
   const doneN = list('todo').filter((r: any) => inTab(r) && r.status === 'Completed').length;
   // 📋 the task list, or 🧩 a grid of categories (remembered in this browser); the grid uses the list's add / edit forms
-  const [tview, setTviewState] = useState<'list' | 'horizon' | 'cat' | 'status' | 'related' | 'mx'>('list');
+  const [tview, setTviewState] = useState<'list' | 'horizon' | 'cat' | 'status' | 'related'>('list');
   const [todoDisplay, setTodoDisplay] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
-  useEffect(() => { try { const v = localStorage.getItem('lifemgr-todo-view'); if (['cat', 'status', 'related', 'mx'].includes(v)) setTviewState(v as typeof tview); } catch {} }, []);
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-todo-view'); if (['list', 'horizon', 'cat', 'status', 'related'].includes(v || '')) setTviewState(v as typeof tview); } catch {} }, []);
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-view-todo');
@@ -215,8 +215,7 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
             <button type="button" role="tab" aria-selected={tview === 'horizon'} className={tview === 'horizon' ? 'on' : ''} onClick={() => setTview('horizon')}>🔭 By time horizon</button>
             <button type="button" role="tab" aria-selected={tview === 'cat'} className={tview === 'cat' ? 'on' : ''} onClick={() => setTview('cat')}>🧩 By area</button>
             <button type="button" role="tab" aria-selected={tview === 'status'} className={tview === 'status' ? 'on' : ''} onClick={() => setTview('status')}>🔖 By status</button>
-            <button type="button" role="tab" aria-selected={tview === 'related'} className={tview === 'related' ? 'on' : ''} onClick={() => setTview('related')}>{which === 'work' ? '👥 By related to which business/job' : '👥 By related to *'}</button>
-            <button type="button" role="tab" aria-selected={tview === 'mx'} className={tview === 'mx' ? 'on' : ''} onClick={() => setTview('mx')} title="Eisenhower matrix: important × urgent">⊞ Matrix</button>
+            <button type="button" role="tab" aria-selected={tview === 'related'} className={tview === 'related' ? 'on' : ''} onClick={() => setTview('related')}>{which === 'work' ? '👥 By related to which business/job' : '👥 By related to'}</button>
           </div>
           {['horizon', 'cat', 'status', 'related'].includes(tview) ? (
             <>
@@ -237,7 +236,6 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
               ) : tview === 'horizon' ? <TodoByHorizon which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'cat' ? <TodoByCategory which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
             </>
           ) : null}
-          {tview === 'mx' ? <TodoMatrix only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
           {/* open tasks (in the grid view: only their pop-ups); completed ones move to their own section underneath */}
           <div className={'todo-tbl' + (tview !== 'list' ? ' only-modals' : '')}>
           <Crud
