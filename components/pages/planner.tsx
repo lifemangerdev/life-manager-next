@@ -1857,10 +1857,10 @@ export function ScheduleIdeal() {
           </div>
           <button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule', false)}>🖨️ Print ideal schedule</button>
         </div>
+        {/* 🌅 sunrise and sunset on the day you're looking at (the Day view is today), in both views */}
+        <SunLine day={mode === 'day' ? today() : dv.date || today()} onSettings={() => navTo('set', 'x')} />
         {mode === 'day' ? <DayTimeline k="schi" only={biz === '*' ? undefined : mine} /> : <>
         {dv.tabs}
-        {/* 🌅 sunrise and sunset on the day you're looking at */}
-        <SunLine day={dv.date || today()} onSettings={() => navTo('set', 'x')} />
         <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><FoldAllSubs rows={inTab} />{past.asOf ? null : <ResetSubs k="schi" />}</div>
         <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{dv.view ? ` · ${dv.label.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
         {/* keyed by view (and tab) so the add form starts on that view's repeat and that tab's business */}
