@@ -406,7 +406,7 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
 /** Todo › By category: a card per category that has open tasks. */
 function TodoByHorizon({ only, display, onAdd, onEdit }: { which: '*' | 'life' | 'work'; only: (r: any) => boolean; display: string; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list, patch } = useStore();
-  const horizons = ['1 week', '1 month', '1 quarter', '1 year', '3 years', '5 years', '10 years', 'Lifetime'];
+  const horizons = ['1 day', '1 week', '1 month', '1 quarter', '1 year', '3 years', '5 years', '10 years', 'Lifetime'];
   const rows = list('todo').filter((r: any) => only(r) && r.status !== 'Completed');
   const groups: TaskGroup[] = [
     ...horizons.map((value) => ({ key: value, title: value, rows: rows.filter((r: any) => r.horizon === value), defaults: { horizon: value } })),

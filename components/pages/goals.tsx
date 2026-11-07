@@ -71,7 +71,7 @@ function StatementCard({ side }: { side: Side }) {
   );
 }
 
-const TENURES: [string, string][] = [['1 week', 'By week'], ['1 month', 'By month'], ['1 quarter', 'By quarter'], ['1 year', 'By year'], ['5 years', 'By 5 years'], ['10 years', 'By 10 years'], ['Lifetime', 'Lifetime']];
+const TENURES: [string, string][] = [['1 day', 'By day'], ['1 week', 'By week'], ['1 month', 'By month'], ['1 quarter', 'By quarter'], ['1 year', 'By year'], ['5 years', 'By 5 years'], ['10 years', 'By 10 years'], ['Lifetime', 'Lifetime']];
 const GOAL_STATUSES = ['Not started', 'In progress', 'Completed'];
 
 /** ✅ The tasks towards a goal, indented under it; each can be ticked right here. */
