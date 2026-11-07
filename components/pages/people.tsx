@@ -213,6 +213,9 @@ export function SocialLinks({ r, k = 'con' }: { r: any; k?: string }) {
   );
 }
 
+/** The 🌐 Social column, right after the name: its own column in the table, its own line on a card. */
+const SOCIAL_COL = (k: string) => ({ l: 'Social', ic: '🌐', after: 'name', cell: (r: any) => <SocialLinks r={r} k={k} /> });
+
 /**
  * 🗂️ All Contacts: your own contacts and the figures you haven't met (authors, musicians…) in one list, A–Z. Each opens
  * where it lives (My Contacts or Figures), to see or edit it.
@@ -248,9 +251,10 @@ export function AllContacts() {
             <div key={x.k + x.r.id} className="line allc-row" role="link" tabIndex={0} data-m={`${x.k}:${x.r.id}`} data-go={x.go} data-n={x.r.name}
               onKeyDown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLElement).click(); }}>
               {x.r.photo ? <AttImg att={x.r.photo} alt="" className="logo" /> : <Avatar r={x.r} className="logo-ic" />}
-              <span className="line-t">{x.r.name}</span><SocialLinks r={x.r} k={x.k} />
+              <span className="line-t">{x.r.name}</span>
               <span className={'tag ' + (x.k === 'nm' ? 'allc-fig' : 'allc-mine')}>{x.tag}</span>
               {x.about ? <span className="mu allc-about">{x.about}</span> : null}
+              <SocialLinks r={x.r} k={x.k} />
             </div>
           ))}
         </div>
@@ -321,12 +325,11 @@ export function NotMet() {
           <Crud
             k="nm"
             empty="No one here yet — add a favourite author, director or artist."
-            titleSuffix={(p) => <SocialLinks r={p} k="nm" />}
             editable
             confirmDelete="person"
             onAdded={credit}
             onEdited={(_, p) => credit(p)}
-            extra={[{
+            extra={[SOCIAL_COL('nm'), {
               l: 'Known for', ic: '🏆',
               cell: (p) => { const w = works(p); return w.length ? <>{w.slice(0, 6).map((x) => <div key={x.id}>{x.i} {x.t}</div>)}{w.length > 6 ? <small className="mu">+{w.length - 6} more</small> : null}</> : null; },
             }]}
@@ -1195,8 +1198,7 @@ export function Contacts({ teamOnly = false, designationOnly = false }: { teamOn
         // 📤 Export: this tab's contacts (filters apply), or the ticked ones, to Excel, CSV or Google Sheets
         exportable={['Contacts', archived ? 'Archived' : biz === '*' ? 'All' : biz ? tabName(biz) || 'Business' : 'Personal', workRole ? `${workRole}s` : ''].filter(Boolean).join(' – ')}
         // "Sunita Sharma Ma’am", "Rohit Verma Bhaiya": the title after the name, in every view
-        // and their social media buttons, when filled in
-        titleSuffix={(c) => <>{titleOf(c, S.me?.dob) ? ` ${titleOf(c, S.me?.dob)}` : null}<SocialLinks r={c} /></>}
+        titleSuffix={(c) => (titleOf(c, S.me?.dob) ? ` ${titleOf(c, S.me?.dob)}` : null)}
         ownView={workRole === 'Team'
           ? { label: 'By role', ic: '⭐', first: true, render: (rows, act) => <TeamByRole rows={rows} onOpen={act.edit} /> }
           : { label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
@@ -1242,7 +1244,7 @@ export function Contacts({ teamOnly = false, designationOnly = false }: { teamOn
             {archived ? null : <BulkContacts rows={rows} onDone={(after) => { after.forEach((c, i) => { venLink(c, i); nickFill(c); }); clear(); }} />}
           </>
         )}
-        extra={[{ l: 'Follow-up', ic: '📞', cell: (c) => {
+        extra={[SOCIAL_COL('con'), { l: 'Follow-up', ic: '📞', cell: (c) => {
           const due = followDue(c, today());
           return due || c.followEvery ? <span className="follow"><small className={due && due <= today() ? 'late' : 'mu'}>{due ? fmtDate(due) : ''}</small><button type="button" className="fclear" onClick={() => patch('con', c.id, { last: today(), followOn: '', edited: new Date().toISOString() })}>✓ Spoke today</button></span> : null;
         } }, { l: 'Share', ic: '📤', cell: (c) => <ShareContact c={c} /> }, { l: 'Introduced', ic: '🧑‍🤝‍🧑', cell: (c) => {
