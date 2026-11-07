@@ -43,3 +43,28 @@ it('a business’s Budget tab has a By business area view: a card per area, and 
   await act(async () => { ptr('pointerup', window, 30, 30); });
   expect(patch).toHaveBeenCalledWith('bud', 10, expect.objectContaining({ wcat: 'Marketing' }));
 });
+
+it('every Budget tab has a By category view: a card per category, and dragging moves an item to another', async () => {
+  await new Promise((r) => setTimeout(r, 100));
+  rows.bud.push({ id: 20, name: 'Milk', share: 'Personal', cat: 'Food › Dairy', lim: 900, rec: 'Monthly' }, { id: 21, name: 'Netflix', share: 'Personal', cat: 'Entertainment', lim: 649, rec: 'Monthly' });
+  const { Budget } = await import('@/components/pages/finance');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Budget)); });
+  // (the last test left the business's tab open)
+  const personal = [...el.querySelectorAll('.sub button')].find((x) => /👤 Personal/.test(x.textContent || '')) as HTMLElement;
+  await act(async () => { personal.click(); });
+  const b = [...el.querySelectorAll('button')].find((x) => /By category/.test(x.textContent || '')) as HTMLElement;
+  expect(b).toBeTruthy();
+  await act(async () => { b.click(); });
+  const card = (t: string) => [...el.querySelectorAll('.role-c')].find((c) => (c.querySelector('h4')?.textContent || '').includes(t));
+  expect(card('Food')?.textContent).toContain('Milk');
+  expect(card('Entertainment')?.textContent).toContain('Netflix');
+  const ptr = (type: string, target: EventTarget, x: number, y: number) => { const e = new Event(type, { bubbles: true, cancelable: true }); Object.assign(e, { clientX: x, clientY: y, button: 0, pointerType: 'mouse' }); target.dispatchEvent(e); };
+  const item = [...card('Entertainment')!.querySelectorAll('.role-p')].find((x) => (x.textContent || '').includes('Netflix'))!;
+  (document as any).elementFromPoint = () => card('Food')!.querySelector('h4');
+  await act(async () => { ptr('pointerdown', item, 0, 0); });
+  await act(async () => { ptr('pointermove', window, 20, 20); });
+  await act(async () => { ptr('pointermove', window, 30, 30); });
+  await act(async () => { ptr('pointerup', window, 30, 30); });
+  expect(patch).toHaveBeenCalledWith('bud', 21, expect.objectContaining({ cat: 'Food' }));
+});

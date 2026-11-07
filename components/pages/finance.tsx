@@ -4,7 +4,7 @@ import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
 import { bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues } from '@/lib/config';
-import { catCovers, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
+import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
 import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
 import { NavCtx } from './home';
@@ -1507,7 +1507,17 @@ export function Budget() {
       k="bud"
       // 🎨 variations (the same item in another colour) sit under their item, each added with ↳＋ Variation
       // 🧩 in a business's or job's tab: its items as a card per business area (Lists › Areas), like Goals' By area
-      ownView={biz && biz !== '*' ? { label: 'By business area', ic: '🧩', render: (rows, act) => (
+      ownView={[
+        // 🏷️ in every tab: a card per category (its sub-categories with it); dragged into another card, an item takes that category
+        { label: 'By category', ic: '🏷️', render: (rows, act) => (
+          <GroupedCards k="bud" rows={rows} none="No category"
+            groupOf={(r) => topCat(r.cat)}
+            groupLabel={(g) => `${catIcon(bothCats(list), g) || '🏷️'} ${g}`}
+            onOpen={act.edit}
+            onMove={(r, g) => patch('bud', r.id, { cat: g === 'No category' ? '' : g, edited: new Date().toISOString() })}
+            img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} />
+        ) },
+        ...(biz && biz !== '*' ? [{ label: 'By business area', ic: '🧩', render: (rows: any[], act: any) => (
         <GroupedCards k="bud" rows={rows} none="No business area"
           groupOf={(r) => String(r.wcat || '').split(SUB_SEP)[0]}
           groupLabel={(g) => `${wcatIcon(list, g) ? wcatIcon(list, g) + ' ' : '🧩 '}${g}`}
@@ -1516,7 +1526,8 @@ export function Budget() {
           // ✋ dragged into another area's card, an item takes that business area (No business area clears it)
           onMove={(r, g) => patch('bud', r.id, { wcat: g === 'No business area' ? '' : g, edited: new Date().toISOString() })}
           img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} />
-      ) } : undefined}
+      ) }] : []),
+      ]}
       parentField="varOf"
       childLabel="variation"
       childIcon="🎨"
