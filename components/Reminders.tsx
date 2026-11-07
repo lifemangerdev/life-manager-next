@@ -5,7 +5,7 @@ import { useContext, useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { fmtTime, ld } from '@/lib/util';
 import { NavCtx } from './pages/home';
-import { habArchived, occursOn, remOn } from './pages/planner';
+import { habArchived, habDueOn, occursOn, remOn } from './pages/planner';
 import { ALARM_SOUND_NAMES, C, rowScope } from '@/lib/config';
 import { schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer } from './pages/timer';
 import { firstName, speak, spokenFor, stopSpeaking, unlockSpeech, withName } from '@/lib/speak';
@@ -187,7 +187,7 @@ export function Reminders() {
       // each one on or off in Settings › Reminders
       ([['sch', 'title', 'sched', 'week'], ['schi', 'title', 'sched', 'ideal'], ['hab', 'name', 'habits', 'x']] as const).filter(([k]) => remOn(profRef.current, k)).forEach(([k, nf, tab, sub]) =>
         listRef.current(k).forEach((x: any) => {
-          if (!x.from || !x[nf] || !occursOn(x, day)) return;
+          if (!x.from || !x[nf] || !(k === 'hab' ? habDueOn(x, day, listRef.current('hab')) : occursOn(x, day))) return;
           if (k === 'hab' && habArchived(x, listRef.current('hab'))) return; // paused
           soon(x.from, x[nf], x.to, tab, sub, soundId(x.sound), rowScope(C[k], x) === 'work', [k, x]);
         })

@@ -9,7 +9,7 @@ import { Weather } from '../Weather';
 import { useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { NeedsToday, WeeklyReview } from './today';
 import { cm, daysUntilAnnual, ld, money, sumOf, today, todayName, weekStartOf, ym, fmtDate, fmtTime } from '@/lib/util';
-import { activeHabits, hDone, dayItems, occursOn, openJournalEntry } from './planner';
+import { activeHabits, hDone, dayItems, habDueOn, occursOn, openJournalEntry } from './planner';
 
 export const NavCtx = createContext<(tab: string, sub: string) => void>(() => {});
 
@@ -299,12 +299,12 @@ export function Home() {
         const hs = activeHabits(list('hab')), days: string[] = [];
         for (const d = new Date(pFrom + 'T12:00'); ld(d) <= pTo && days.length < 3700; d.setDate(d.getDate() + 1)) days.push(ld(d));
         let due = 0, done = 0, miss = 0;
-        hs.forEach((h: any) => days.forEach((d) => { if (!occursOn(h, d)) return; due++; if (hDone(h, d)) done++; else if ((h.log || {})[d] === 'x') miss++; }));
+        hs.forEach((h: any) => days.forEach((d) => { if (!habDueOn(h, d, list('hab'))) return; due++; if (hDone(h, d)) done++; else if ((h.log || {})[d] === 'x') miss++; }));
         const best = hs.map((h: any) => [h.name, days.filter((d) => hDone(h, d)).length] as [string, number]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).slice(0, 3);
         return [['Done', `${done} of ${due} due${due ? ` (${Math.round((done / due) * 100)}%)` : ''}`], ['Missed', miss], ...best.map(([n, k]) => [`⭐ ${n}`, `${k}×`] as [string, ReactNode])];
       })()} />}
       {!isToday ? null : <HomeCard go="habits:x" icon="🔁" title="Habits pending today" rows={(() => {
-        const left = activeHabits(list('hab')).filter((h: any) => occursOn(h, t) && !hDone(h, t) && (h.log || {})[t] !== 'x')
+        const left = activeHabits(list('hab')).filter((h: any) => habDueOn(h, t, list('hab')) && !hDone(h, t) && (h.log || {})[t] !== 'x')
           .sort((a: any, b: any) => String(a.from || '99').localeCompare(String(b.from || '99')));
         return left.length ? left.map((h: any) => [h.name || 'Untitled habit', h.from ? fmtTime(h.from) : ''] as [string, ReactNode]) : [['All marked for today 🎉', ''] as [string, ReactNode]];
       })()} />}

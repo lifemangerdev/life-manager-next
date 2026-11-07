@@ -793,6 +793,24 @@ const HAB_VIEWS: HabView[] = ['day', 'week', 'month', 'quarter', 'year'];
 const MONTHS_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 /** Archived habits are paused: off the tracker, Overview, reminders and contacts, history kept. Sub-habits follow their parent. */
+/**
+ * A habit's schedule: a sub-habit always follows its main habit's (Repeats, days, start, monthly weekday), the way Manage
+ * habits lists it — its own copy, taken when it was added, can be out of date (a weekly-on-Sunday main habit's sub-habit
+ * still "Daily" showed every day).
+ */
+export const habSchedule = (h: any, all: any[]) => {
+  const top = habTop(h, all);
+  if (top === h) return { ...h, rec: h.rec || 'Daily' };
+  return { ...h, rec: top.rec || 'Daily', days: top.days || [], start: top.start || '', mby: top.mby, mnth: top.mnth, mwd: top.mwd };
+};
+/** Whether a habit is due on a day (a sub-habit when its main habit is). */
+export const habDueOn = (h: any, d: string, all: any[]) => occursOn(habSchedule(h, all), d);
+const habTop = (h: any, all: any[]) => {
+  let top = h; const seen = new Set<string>();
+  while (top?.parent && !seen.has(String(top.id))) { seen.add(String(top.id)); const up = all.find((p: any) => String(p.id) === String(top.parent)); if (!up) break; top = up; }
+  return top;
+};
+
 export const habArchived = (h: any, all: any[]) => {
   for (let x = h, n = 0; x && n < 20; n++) {
     if (x.arch) return true;
@@ -943,16 +961,7 @@ export function Habits() {
     : view === 'quarter' ? `Q${q + 1} ${y}` : String(y);
 
   // missed: only when marked ✕ by hand — a day left unmarked stays empty, however long ago it was
-  const dueOn = (h: any, d: string) => {
-    const parent = h.parent ? every.find((p: any) => String(p.id) === String(h.parent)) : null;
-    const schedule = {
-      ...h,
-      rec: h.rec || parent?.rec || 'Daily',
-      days: (h.days && [].concat(h.days).length ? h.days : parent?.days) || [],
-      start: h.start || parent?.start || '',
-    };
-    return occursOn(schedule, d);
-  };
+  const dueOn = (h: any, d: string) => habDueOn(h, d, every);
   const missed = (h: any, d: string) => hMissed(h, d);
   const toggle = (h: any, d: string) => {
     // each click: blank → ✓ done → ✕ missed → blank
