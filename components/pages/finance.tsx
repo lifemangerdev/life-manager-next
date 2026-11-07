@@ -714,13 +714,6 @@ function MoneyInAnalytics({ side }: { side: Side }) {
   const typeOf = (r: any) => String(r.type || 'Not set');
   const earnings = sumOf(rows, 'amt', (r: any) => typeOf(r).startsWith('Earning'));
 
-  const t = new Date(today() + 'T12:00');
-  const months = Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(t.getFullYear(), t.getMonth() - 5 + i, 1);
-    const key = ld(d).slice(0, 7);
-    return { key, label: MON[d.getMonth()], v: sumOf(all, 'amt', (r) => ym(r.date) === key), o: sumOf(list('exp'), 'amt', (r) => ym(r.date) === key) };
-  });
-  const mTop = Math.max(...months.map((x) => Math.max(x.v, x.o)), 1);
 
   return (
     <>
@@ -742,21 +735,6 @@ function MoneyInAnalytics({ side }: { side: Side }) {
         <Stat l="🏆 Biggest" v={biggest ? money(biggest.amt) : '—'} s={biggest ? `${typeOf(biggest)} · ${fmtDate(biggest.date)}` : undefined} />
       </Stats>
 
-      <Card title="Last 6 months — money in vs out">
-        <div className="cols io" role="img" aria-label={'Money in and out: ' + months.map((x) => `${x.label} in ${money(x.v)}, out ${money(x.o)}`).join('; ')}>
-          {months.map((x) => {
-            const tip = `${x.label} ${x.key.slice(0, 4)}: in ${money(x.v)} · out ${money(x.o)}`;
-            return (
-              <div className={'col' + (x.key === cm() ? ' cur' : '')} key={x.key} title={tip} tabIndex={0} aria-label={tip}>
-                <span className="cv">{x.key === cm() ? money(x.v) : ''}</span>
-                <span className="cbar io2"><i style={{ height: `${(x.v / mTop) * 100}%` }} /><i className="out" style={{ height: `${(x.o / mTop) * 100}%` }} /></span>
-                <span className="cl">{x.label}</span>
-              </div>
-            );
-          })}
-        </div>
-        <div className="clegend"><span><i style={{ background: 'var(--ac)' }} />Money in</span><span><i style={{ background: 'var(--rd)' }} />Money out</span></div>
-      </Card>
 
       <div className="an-grid">
         <Breakdown mode={chart} title="🧩 By type" rows={groupSum(rows, (r) => topCat(typeOf(r)))} total={total} />
