@@ -567,7 +567,7 @@ export const C: Record<string, Collection> = {
   fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   bud: {
     f: [
-      // 🎨 a variation of another item (e.g. the same T-shirt in another colour): everything comes from that item, except its own photo and colour
+      // 🎨 a variation of another item (e.g. the same T-shirt in another colour or material): everything comes from that item, except its own photo, colour and material
       f('varOf', 'Variation of', '🎨', 'ref', { ref: 'bud', rl: (r) => r.name, none: '— (an item of its own)', opt: true, noCol: true, noShow: true, search: true, linkIf: (r) => !r.varOf, pull: { fill: [], lock: [], hide: true } }),
       // asked first: what it's related to (a work one belongs to a business, uses its categories and shows in its tab), then its name
       // Both: bought for personal use and for a business (shows in the Personal tab and in that business's)
@@ -1061,8 +1061,9 @@ export const C: Record<string, Collection> = {
 
 // Not Met people (Relationships › Not Met) take the same details as contacts — except relation and the meeting dates —
 // plus the roles they're known as and what they're known for
-// 🎨 what a budget variation shares with its item: everything but its own photo, colour, archive and history
-export const BUD_VAR_OWN = ['varOf', 'photo', 'color', 'arch', 'log'];
+// 🎨 what a budget variation shares with its item: everything but its own photo, colour, material, archive and history
+// (a T-shirt in another colour, or in linen instead of cotton)
+export const BUD_VAR_OWN = ['varOf', 'photo', 'color', 'material', 'arch', 'log'];
 export const BUD_VAR_LOCK = C.bud.f.map((x) => x.n).filter((n) => !BUD_VAR_OWN.includes(n));
 C.bud.f.find((x) => x.n === 'varOf')!.pull!.lock = BUD_VAR_LOCK;
 

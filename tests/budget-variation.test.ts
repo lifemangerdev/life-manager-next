@@ -9,10 +9,10 @@ const add = vi.fn((k: string, r: any) => rows[k].push(r));
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('what a variation shares: everything but its photo and colour', async () => {
+it('what a variation shares: everything but its photo, colour and material', async () => {
   const { BUD_VAR_LOCK } = await import('@/lib/config');
-  for (const n of ['name', 'cat', 'brands', 'material', 'ideal', 'rec']) expect(BUD_VAR_LOCK).toContain(n);
-  for (const n of ['photo', 'color', 'varOf']) expect(BUD_VAR_LOCK).not.toContain(n);
+  for (const n of ['name', 'cat', 'brands', 'ideal', 'rec']) expect(BUD_VAR_LOCK).toContain(n);
+  for (const n of ['photo', 'color', 'material', 'varOf']) expect(BUD_VAR_LOCK).not.toContain(n);
 });
 
 it('↳＋ Variation asks only the photo and colour, and saves the rest from its item', async () => {
@@ -28,10 +28,11 @@ it('↳＋ Variation asks only the photo and colour, and saves the rest from its
   const shown = [...form.querySelectorAll('[data-f]')].filter((x) => !x.classList.contains('pull-hidden') && !(x as HTMLElement).hidden).map((x) => (x as HTMLElement).dataset.f);
   expect(shown).toContain('photo');
   expect(shown).toContain('color');
+  expect(shown).toContain('material');
   expect(shown).not.toContain('name');
   expect(shown).not.toContain('ideal');
   await act(async () => { form.requestSubmit(); await new Promise((r) => setTimeout(r, 50)); });
   const v = add.mock.calls.map((c) => c[1]).find((r: any) => String(r.varOf) === '1')!;
   expect(v).toBeTruthy();
-  expect(v).toMatchObject({ name: 'Plain T-shirt', cat: 'Clothing', material: 'Cotton', ideal: 799, rec: 'Yearly' });
+  expect(v).toMatchObject({ name: 'Plain T-shirt', cat: 'Clothing', ideal: 799, rec: 'Yearly' });
 });
