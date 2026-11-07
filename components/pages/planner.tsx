@@ -222,7 +222,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
                 <KanbanView rows={list('todo').filter(inTab).filter((r: any) => !r.arch && r.status !== 'Completed')} statuses={TODO_STATUS} name={(r) => r.text || 'Untitled task'} act={{ edit: (r) => todoApi.current?.edit(r), remove: () => {}, add: (d) => todoApi.current?.add(d) }} setStatus={(r, value) => patch('todo', r.id, { status: value, done: value === 'Completed', edited: new Date().toISOString() })} renderCard={(r) => todoCard(r)} />
               ) : todoDisplay === 'table' ? (
                 <div className="card tw">
-                  <table><thead><tr><th>Task</th><th>Status</th><th>Due</th><th>Category</th></tr></thead><tbody>
+                  <table><thead><tr><th>Task</th><th>Status</th><th>Due</th><th>Life area</th></tr></thead><tbody>
                     {list('todo').filter(inTab).filter((r: any) => !r.arch && r.status !== 'Completed').map((r: any) => <tr key={r.id}><td><button type="button" className="link" onClick={() => todoApi.current?.edit(r)}>{r.text || 'Untitled task'}</button></td><td>{r.status || 'Not started'}</td><td>{r.due ? fmtDate(r.due) : '—'}</td><td>{r.cat || '—'}</td></tr>)}
                   </tbody></table>
                 </div>
