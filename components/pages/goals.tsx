@@ -106,13 +106,26 @@ export function Goals() {
   const card = (g: any) => {
     const done = g.status === 'Completed';
     const forWork = bizIds(g).map((id) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : list('biz').find((b: any) => String(b.id) === id)?.name)).filter(Boolean);
+    const statusChip = (
+      <select
+        className={'tag goal-status-chip s-' + String(g.status || 'Not started').toLowerCase().replace(/\s+/g, '-')}
+        value={g.status || 'Not started'}
+        aria-label={`Status for ${safeText(g.title) || 'goal'}`}
+        title="Change status"
+        onClick={(e) => e.stopPropagation()}
+        onChange={(e) => patch('goal', g.id, { status: e.target.value, edited: new Date().toISOString() })}
+      >
+        {GOAL_STATUSES.map((value) => <option key={value} value={value}>{value === 'Completed' ? '🏆 ' : value === 'In progress' ? '▶️ ' : '🔖 '}{value}</option>)}
+      </select>
+    );
     return (
       <>
         {g.photo || linkedBudgetPhoto(g) ? <AttImg att={g.photo || linkedBudgetPhoto(g)} alt={safeText(g.title)} className="cph fit" /> : <div className="cph">🏔️</div>}
         <h4>{done ? '🏆 ' : ''}{safeText(g.title)}</h4>
         <div className="mu" style={{ fontSize: 13 }}>
-          {[forWork.length ? `🏢 ${forWork.join(', ')}` : '', g.horizon, g.start ? `▶️ ${fmtDate(g.start)}` : '', g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.by ? `🎯 ${fmtDate(g.by)}${!done && g.by < t0 ? ' (passed)' : ''}` : '', g.status || 'Not started'].filter(Boolean).join(' · ')}
+          {[forWork.length ? `🏢 ${forWork.join(', ')}` : '', g.horizon, g.start ? `▶️ ${fmtDate(g.start)}` : '', g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.by ? `🎯 ${fmtDate(g.by)}${!done && g.by < t0 ? ' (passed)' : ''}` : ''].filter(Boolean).join(' · ')}
         </div>
+        <div style={{ marginTop: 6 }}>{statusChip}</div>
         {g.why ? <p style={{ margin: '4px 0', fontSize: 13, whiteSpace: 'pre-line' }}>💭 <LinkText text={g.why} /></p> : null}
         {g.measure ? <div style={{ fontSize: 13 }}>📏 Done when: <LinkText text={g.measure} /></div> : null}
         {checkItems(g.steps).length ? <div style={{ fontSize: 13 }}><span className="mu">🪜 Sub tasks {stepsDone(g)}</span><ChecklistView v={g.steps} onSet={(v) => patch('goal', g.id, { steps: v, edited: new Date().toISOString() })} /></div> : null}
@@ -254,7 +267,7 @@ export function Goals() {
             ) : groupMode === 'table' ? (
               <div className="card tw">
                 <table><thead><tr><th>Goal</th><th>Status</th><th>Horizon</th><th>Area</th></tr></thead><tbody>
-                  {groups.flatMap((group) => group.rows.map((g: any) => <tr key={group.value + ':' + g.id}><td>{safeText(g.title)}</td><td>{g.status || 'Not started'}</td><td>{g.horizon || '—'}</td><td>{g.area || '—'}</td></tr>))}
+                  {groups.flatMap((group) => group.rows.map((g: any) => <tr key={group.value + ':' + g.id}><td>{safeText(g.title)}</td><td><select className="tag" value={g.status || 'Not started'} aria-label={`Status for ${safeText(g.title)}`} onChange={(e) => patch('goal', g.id, { status: e.target.value, edited: new Date().toISOString() })}>{GOAL_STATUSES.map((value) => <option key={value}>{value}</option>)}</select></td><td>{g.horizon || '—'}</td><td>{g.area || '—'}</td></tr>))}
                 </tbody></table>
               </div>
             ) : (
@@ -284,8 +297,9 @@ export function Goals() {
                     <span className="goal-list-status">{g.status === 'Completed' ? '🏆' : '🏔️'}</span>
                     <button type="button" className="goal-list-title" onClick={() => goalApi.current?.edit(g)}>
                       <span>{safeText(g.title) || 'Untitled goal'}</span>
-                      <small>{[g.horizon, g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.status || 'Not started'].filter(Boolean).join(' · ')}</small>
+                      <small>{[g.horizon, g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : ''].filter(Boolean).join(' · ')}</small>
                     </button>
+                    <select className="tag goal-status-chip" value={g.status || 'Not started'} aria-label={`Status for ${safeText(g.title)}`} onChange={(e) => patch('goal', g.id, { status: e.target.value, edited: new Date().toISOString() })}>{GOAL_STATUSES.map((value) => <option key={value}>{value}</option>)}</select>
                     <button type="button" className="x" title="Edit goal" aria-label={`Edit ${safeText(g.title)}`} onClick={() => goalApi.current?.edit(g)}>✏️</button>
                   </div>
                 ) : (
