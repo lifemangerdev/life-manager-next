@@ -121,6 +121,7 @@ export function Goals() {
   const [mode, setMode] = useChartMode('goals');
   const [view, setView] = useState<'all' | 'horizon' | 'area' | 'status' | 'related'>('all');
   const [groupMode, setGroupMode] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
+  const [showDone, setShowDone] = useState(false);
   const [dragGoal, setDragGoal] = useState<number | string | null>(null);
   useEffect(() => {
     try {
@@ -148,6 +149,7 @@ export function Goals() {
   const count = (rows: any[], key: (g: any) => string) => rows.reduce((a: Record<string, number>, g: any) => { const k = key(g); a[k] = (a[k] || 0) + 1; return a; }, {});
   const body = (side: Side) => {
     const sideGoals = all.filter((g: any) => onSide(g, side));
+    const doneGoals = sideGoals.filter((g: any) => g.status === 'Completed').length;
     const lifeAreas = [...new Set([...prodCatNames(list(PROD_CATS_KEY)), ...sideGoals.map((g: any) => g.area)])].filter(Boolean);
     const areaCountFor = (value: string) => sideGoals.filter((g: any) => (side === 'work' ? goalArea(all, g) : g.area || '') === value).length;
     const areaTabs = side === 'work'
@@ -228,12 +230,13 @@ export function Goals() {
           </>
         ) : null}
         {view === 'all' ? (
+      <>
       <Crud
         key={`${side}-${view}-${tenure}-${selectedArea}-${status}`}
         k="goal"
         picOf={(g) => g.photo || linkedBudgetPhoto(g)}
         reorderable
-        filter={filtered}
+        filter={(g) => filtered(g) && g.status !== 'Completed'}
         empty="No goals yet — add what you want to achieve."
         editable
         photoInTitle
@@ -251,7 +254,33 @@ export function Goals() {
         tableHide={['share', 'biz', 'photo', 'measure', 'notes']}
       subRows={(g) => (tasksFor(g).length ? <GoalTasks rows={tasksFor(g)} /> : null)}
       />
-        ) : null}
+      <div className="done-sec">
+      <button type="button" className="done-h" aria-expanded={showDone} onClick={() => setShowDone(!showDone)}>
+        <span>{showDone ? '▾' : '▸'}</span> ✅ Completed ({doneGoals})
+      </button>
+      {showDone ? (
+        <Crud
+          key={`${side}-${view}-${tenure}-${selectedArea}-${status}-done`}
+          k="goal"
+          picOf={(g) => g.photo || linkedBudgetPhoto(g)}
+          reorderable
+          filter={(g) => filtered(g) && g.status === 'Completed'}
+          empty="No completed goals yet."
+          editable
+          photoInTitle
+          confirmDelete="goal"
+          parentField="parent"
+          childLabel="sub-goal"
+          defaults={{ ...sideDefaults(side), status: 'Completed' }}
+          card={card}
+          tableOrder={['title', 'why', 'status', 'area', 'wcat', 'steps', 'horizon', 'start', 'by']}
+          tableHide={['share', 'biz', 'photo', 'measure', 'notes']}
+          subRows={(g) => (tasksFor(g).length ? <GoalTasks rows={tasksFor(g)} /> : null)}
+        />
+      ) : null}
+      </div>
+      </>
+      ) : null}
       </>
     );
   };
