@@ -7,7 +7,7 @@ import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/state
 import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
-import { AttImg, checkItems, ChecklistView, Crud, FoldBtn, Hint, KanbanView, LinkText, safeText, statusCls, useFolded } from '../Crud';
+import { AttImg, checkItems, ChecklistView, Crud, FoldAllBar, FoldBtn, Hint, KanbanView, LinkText, safeText, statusCls, useFolded } from '../Crud';
 import { Todo, TodoAnalytics, todoCatLabel } from './planner';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 
@@ -376,6 +376,7 @@ export function Goals() {
                 </tbody></table>
               </div>
             ) : (<>
+          <FoldAllBar keys={groups.map((group) => `goalgrp:${view}:${side}|${group.value}`)} />
           {sort.pickBar}
           <div className={`goal-group-grid${groupMode === 'list' ? ' grouped-list' : ''}${view === 'status' ? ' st-grid3' : ''}`}>
             {groups.map((group) => { const key = `${side}|${group.value}`; sortTargets.current.set(key, { rows: group.rows, into: (source) => moveToGroup(source, group) }); return (

@@ -184,8 +184,10 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
     )])}
     {ph(key, items.map((x) => String(x.id)), items.length)}
   </>;
+  const foldKeys = groups.flatMap((grp) => [`grp:${k}:${grp}`, ...(subOf && grp !== none ? [...new Set([...(subsOf?.(grp) || []), ...rows.filter((r) => g(r).includes(grp)).map(subIn)])].filter(Boolean).map((sub) => `grp:${k}:${grp}${SEP}${sub}`) : [])]);
   return (
     <>
+    <FoldAllBar keys={foldKeys} />
     {onMove ? sort.pickBar : null}
     <div className="roles">
       {groups.map((grp) => {
@@ -1686,6 +1688,16 @@ export const foldAll = (keys: string[], fold: boolean) => {
   const all = readFolded().filter((x) => !keys.some((k) => x === k || x.startsWith(k + ':')));
   writeFolded(fold ? [...all, ...keys] : all);
 };
+/** ⊟ Collapse all / ⊞ Expand all for a view's group cards (these fold keys). */
+export function FoldAllBar({ keys }: { keys: string[] }) {
+  if (keys.length < 2) return null;
+  return (
+    <div className="fold-all" role="group" aria-label="Fold the cards">
+      <button type="button" className="fclear" onClick={() => foldAll(keys, true)}>⊟ Collapse all</button>
+      <button type="button" className="fclear" onClick={() => foldAll(keys, false)}>⊞ Expand all</button>
+    </div>
+  );
+}
 
 /** Which list a cell belongs to (e.g. 'sch' or 'schi'), for what needs it: a sub-activity's timer links to its activity. */
 const ListKeyCtx = createContext('');

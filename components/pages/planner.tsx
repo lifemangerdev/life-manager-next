@@ -20,7 +20,7 @@ import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
 import { AddPopup, ArchivedFold, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { AttImg, FoldBtn, MorePics, PicStrip, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, KanbanView, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
+import { AttImg, FoldAllBar, FoldBtn, MorePics, PicStrip, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, KanbanView, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -373,6 +373,7 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
   const placeholder = (g: TaskGroup, rows: any[], i: number) => (sort.showsAt(g.key, i, rows.map((r: any) => String(r.id))) ? <li key={'ph' + i} className="tcat-drop-ph" data-sort-ph aria-hidden="true">Drop here</li> : null);
   return (
     <>
+    <FoldAllBar keys={groups.map((g) => `tcat:${g.title}`)} />
     {sort.pickBar}
     <div className={grid}>
       {groups.map((g) => (

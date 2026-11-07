@@ -31,3 +31,18 @@ it('a sub-category can have its own icon, shown wherever it appears', async () =
   const { C } = await import('@/lib/config');
   for (const k of ['fcat', 'bcat', 'wcat', 'rcat', 'pcat']) expect(C[k].f.some((f) => f.n === 'photo')).toBe(true);
 });
+
+it('⊟ Collapse all / ⊞ Expand all fold every card (and sub-card) of a view at once', async () => {
+  const { GroupedCards } = await import('@/components/Crud');
+  const el = document.createElement('div'); document.body.append(el);
+  const rows = [{ id: 1, name: 'Milk', cat: 'Food', sub: 'Dairy' }, { id: 2, name: 'Netflix', cat: 'Fun' }];
+  await act(async () => { createRoot(el).render(h(GroupedCards as any, { k: 'bud2', rows, none: 'None', groupOf: (r: any) => r.cat, subOf: (r: any) => r.sub || '', onOpen() {}, img: () => null })); });
+  const click = async (re: RegExp) => { await act(async () => { ([...el.querySelectorAll('.fold-all button')].find((b) => re.test(b.textContent || '')) as HTMLElement).click(); }); };
+  expect(el.textContent).toContain('Milk');
+  await click(/Collapse all/);
+  expect(el.textContent).not.toContain('Milk');
+  expect(el.textContent).not.toContain('Netflix');
+  await click(/Expand all/);
+  expect(el.textContent).toContain('Milk');
+  expect(el.textContent).toContain('Netflix');
+});
