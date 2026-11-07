@@ -9,20 +9,23 @@ const other = day === 'Mon' ? 'Tue' : 'Mon';
 const store: any = { S: { prof: {}, me: {}, mealPlan: { [day]: { breakfast: 'Poha\nTea', dinner: 'Dal' }, [other]: { lunch: 'Not today' } } }, list: () => [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('the planner opens with today’s meals, in meal order, and only today’s', async () => {
-  const { MealPlanner } = await import('@/components/pages/health');
+it('Diet › Today shows today’s meals, in meal order, and only today’s (not the Meal planner)', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { Diet, MealPlanner } = await import('@/components/pages/health');
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
   await act(async () => { root.render(h(MealPlanner)); });
+  expect(el.querySelector('.today-diet')).toBeNull();
+  await act(async () => { root.render(h(Diet)); });
   const box = el.querySelector('.today-diet')!;
-  expect(el.firstElementChild!.contains(box)).toBe(true);
+  expect(box).toBeTruthy();
   const rows = [...box.children].map((r) => [r.querySelector('dt')!.textContent, r.querySelector('dd')!.textContent]);
   expect(rows[0]).toEqual(['Early morning', '—']);
   expect(rows[1]).toEqual(['Breakfast', 'PohaTea']);
   expect(rows[4]).toEqual(['Dinner', 'Dal']);
   expect(box.textContent).not.toContain('Not today');
   store.S = { ...store.S, mealPlan: {} };
-  await act(async () => { root.render(h(MealPlanner)); });
+  await act(async () => { root.render(h(Diet)); });
   expect(el.textContent).toContain('Nothing planned for today yet');
   await act(async () => { root.unmount(); });
 });
