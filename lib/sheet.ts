@@ -1,0 +1,186 @@
+/*
+ * 📊 A note that's a spreadsheet: cells A1, B2… holding text, numbers or formulas (=SUM(A1:A5), =A1*B1, =IF(B2>100,"big","small")).
+ * This is the part with no screen: cell names, working out every formula (in any order, with loops caught), and CSV.
+ */
+
+export type Sheet = { rows: number; cols: number; cells: Record<string, string> };
+export const blankSheet = (rows = 20, cols = 8): Sheet => ({ rows, cols, cells: {} });
+
+/** 0 → A, 25 → Z, 26 → AA… */
+export const colName = (i: number): string => (i < 0 ? '' : colName(Math.floor(i / 26) - 1) + String.fromCharCode(65 + (i % 26)));
+export const colIndex = (s: string) => s.toUpperCase().split('').reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+export const cellName = (r: number, c: number) => `${colName(c)}${r + 1}`;
+/** "B12" → row 11, column 1 */
+export const parseRef = (ref: string) => {
+  const m = /^\$?([A-Za-z]{1,3})\$?(\d{1,5})$/.exec(ref.trim());
+  return m ? { r: +m[2] - 1, c: colIndex(m[1]) } : null;
+};
+
+type Val = number | string | boolean | Val[];
+const ERR = '#ERROR!', CYCLE = '#CYCLE!', DIV0 = '#DIV/0!';
+class SheetErr extends Error {}
+
+const num = (v: Val): number => {
+  if (Array.isArray(v)) return num(v[0] ?? 0);
+  if (typeof v === 'number') return v;
+  if (typeof v === 'boolean') return v ? 1 : 0;
+  const t = String(v).replace(/,/g, '').trim();
+  if (t === '') return 0;
+  const n = Number(t);
+  if (Number.isNaN(n)) throw new SheetErr(ERR);
+  return n;
+};
+const flat = (vs: Val[]): Val[] => vs.flatMap((v) => (Array.isArray(v) ? flat(v) : [v]));
+// in a range, only numbers count for SUM / AVERAGE…: text and blanks are skipped, like a spreadsheet
+const numbers = (vs: Val[]) => flat(vs).filter((v) => typeof v === 'number' || (typeof v === 'string' && v.trim() !== '' && !Number.isNaN(Number(v.replace(/,/g, ''))))).map(num);
+
+const FUNCS: Record<string, (args: Val[]) => Val> = {
+  SUM: (a) => numbers(a).reduce((x, y) => x + y, 0),
+  AVERAGE: (a) => { const n = numbers(a); if (!n.length) throw new SheetErr(DIV0); return n.reduce((x, y) => x + y, 0) / n.length; },
+  AVG: (a) => FUNCS.AVERAGE(a),
+  MIN: (a) => { const n = numbers(a); return n.length ? Math.min(...n) : 0; },
+  MAX: (a) => { const n = numbers(a); return n.length ? Math.max(...n) : 0; },
+  COUNT: (a) => numbers(a).length,
+  COUNTA: (a) => flat(a).filter((v) => String(v).trim() !== '').length,
+  ROUND: (a) => { const p = 10 ** num(a[1] ?? 0); return Math.round(num(a[0]) * p) / p; },
+  ABS: (a) => Math.abs(num(a[0])),
+  IF: (a) => (truthy(a[0]) ? a[1] ?? true : a[2] ?? false),
+  CONCAT: (a) => flat(a).map(String).join(''),
+};
+const truthy = (v: Val): boolean => (Array.isArray(v) ? truthy(v[0]) : typeof v === 'boolean' ? v : typeof v === 'number' ? v !== 0 : String(v).trim() !== '' && String(v).toUpperCase() !== 'FALSE');
+
+/* ---------- reading a formula ---------- */
+
+type Tok = { t: 'num' | 'str' | 'ref' | 'range' | 'fn' | 'op' | '(' | ')' | ','; v: string };
+function tokens(src: string): Tok[] {
+  const out: Tok[] = [];
+  let i = 0;
+  while (i < src.length) {
+    const ch = src[i];
+    if (/\s/.test(ch)) { i++; continue; }
+    const rest = src.slice(i);
+    let m: RegExpExecArray | null;
+    if ((m = /^\d+(\.\d+)?|^\.\d+/.exec(rest))) { out.push({ t: 'num', v: m[0] }); i += m[0].length; continue; }
+    if (ch === '"') { const j = src.indexOf('"', i + 1); if (j < 0) throw new SheetErr(ERR); out.push({ t: 'str', v: src.slice(i + 1, j) }); i = j + 1; continue; }
+    if ((m = /^\$?[A-Za-z]{1,3}\$?\d{1,5}:\$?[A-Za-z]{1,3}\$?\d{1,5}/.exec(rest))) { out.push({ t: 'range', v: m[0] }); i += m[0].length; continue; }
+    if ((m = /^[A-Za-z]+(?=\s*\()/.exec(rest))) { out.push({ t: 'fn', v: m[0].toUpperCase() }); i += m[0].length; continue; }
+    if ((m = /^\$?[A-Za-z]{1,3}\$?\d{1,5}/.exec(rest))) { out.push({ t: 'ref', v: m[0] }); i += m[0].length; continue; }
+    if ((m = /^(<=|>=|<>|[-+*/^&=<>%])/.exec(rest))) { out.push({ t: 'op', v: m[0] }); i += m[0].length; continue; }
+    if (ch === '(' || ch === ')' || ch === ',' || ch === ';') { out.push({ t: ch === ';' ? ',' : (ch as any), v: ch }); i++; continue; }
+    if ((m = /^(TRUE|FALSE)\b/i.exec(rest))) { out.push({ t: 'num', v: m[0].toUpperCase() === 'TRUE' ? '1' : '0' }); i += m[0].length; continue; }
+    throw new SheetErr(ERR);
+  }
+  return out;
+}
+
+/** Every cell's value, formulas worked out; a formula that can't be is "#ERROR!", one that refers back to itself "#CYCLE!". */
+export function evaluate(sheet: Sheet): Record<string, string | number> {
+  const cells = sheet.cells || {};
+  const done: Record<string, string | number> = {};
+  const busy = new Set<string>();
+  const valueOf = (name: string): Val => {
+    const key = name.replace(/\$/g, '').toUpperCase();
+    if (key in done) { const v = done[key]; if (typeof v === 'string' && v.startsWith('#')) throw new SheetErr(v); return v; }
+    const raw = cells[key];
+    if (raw == null || raw === '') return '';
+    if (!raw.startsWith('=')) { const n = Number(raw.replace(/,/g, '')); return raw.trim() !== '' && !Number.isNaN(n) ? n : raw; }
+    if (busy.has(key)) throw new SheetErr(CYCLE);
+    busy.add(key);
+    try {
+      const v = run(raw.slice(1));
+      done[key] = typeof v === 'boolean' ? (v ? 'TRUE' : 'FALSE') : Array.isArray(v) ? (flat(v)[0] as any) ?? '' : v;
+      return done[key];
+    } catch (e) {
+      done[key] = e instanceof SheetErr ? e.message : ERR;
+      throw e instanceof SheetErr ? e : new SheetErr(ERR);
+    } finally { busy.delete(key); }
+  };
+  const range = (r: string): Val[] => {
+    const [a, b] = r.split(':').map(parseRef);
+    if (!a || !b) throw new SheetErr(ERR);
+    const out: Val[] = [];
+    for (let rr = Math.min(a.r, b.r); rr <= Math.max(a.r, b.r); rr++) for (let cc = Math.min(a.c, b.c); cc <= Math.max(a.c, b.c); cc++) out.push(valueOf(cellName(rr, cc)));
+    return out;
+  };
+  const run = (src: string): Val => {
+    const ts = tokens(src);
+    let p = 0;
+    const peek = () => ts[p], take = () => ts[p++];
+    const expect = (t: Tok['t']) => { if (ts[p]?.t !== t) throw new SheetErr(ERR); p++; };
+    // comparison < concatenation < + - < * / < ^ < unary
+    const compare = (): Val => {
+      let l = concat();
+      while (peek()?.t === 'op' && ['=', '<>', '<', '>', '<=', '>='].includes(peek().v)) {
+        const op = take().v, r = concat();
+        const [x, y] = typeof l === 'string' || typeof r === 'string' ? [String(l).toLowerCase(), String(r).toLowerCase()] : [num(l), num(r)];
+        l = op === '=' ? x === y : op === '<>' ? x !== y : op === '<' ? x < y : op === '>' ? x > y : op === '<=' ? x <= y : x >= y;
+      }
+      return l;
+    };
+    const concat = (): Val => { let l = add(); while (peek()?.t === 'op' && peek().v === '&') { take(); l = String(l) + String(add()); } return l; };
+    const add = (): Val => { let l = mul(); while (peek()?.t === 'op' && (peek().v === '+' || peek().v === '-')) { const op = take().v; const r = mul(); l = op === '+' ? num(l) + num(r) : num(l) - num(r); } return l; };
+    const mul = (): Val => {
+      let l = pow();
+      while (peek()?.t === 'op' && (peek().v === '*' || peek().v === '/')) {
+        const op = take().v, r = pow();
+        if (op === '/' && num(r) === 0) throw new SheetErr(DIV0);
+        l = op === '*' ? num(l) * num(r) : num(l) / num(r);
+      }
+      return l;
+    };
+    const pow = (): Val => { let l = unary(); while (peek()?.t === 'op' && peek().v === '^') { take(); l = num(l) ** num(unary()); } return l; };
+    const unary = (): Val => {
+      if (peek()?.t === 'op' && (peek().v === '-' || peek().v === '+')) { const op = take().v; const v = unary(); return op === '-' ? -num(v) : num(v); }
+      const v = atom();
+      if (peek()?.t === 'op' && peek().v === '%') { take(); return num(v) / 100; }
+      return v;
+    };
+    const atom = (): Val => {
+      const tk = take();
+      if (!tk) throw new SheetErr(ERR);
+      if (tk.t === 'num') return Number(tk.v);
+      if (tk.t === 'str') return tk.v;
+      if (tk.t === 'ref') return valueOf(tk.v);
+      if (tk.t === 'range') return range(tk.v);
+      if (tk.t === '(') { const v = compare(); expect(')'); return v; }
+      if (tk.t === 'fn') {
+        const f = FUNCS[tk.v];
+        if (!f) throw new SheetErr('#NAME?');
+        expect('(');
+        const args: Val[] = [];
+        if (peek()?.t !== ')') { args.push(compare()); while (peek()?.t === ',') { take(); args.push(compare()); } }
+        expect(')');
+        return f(args);
+      }
+      throw new SheetErr(ERR);
+    };
+    const v = compare();
+    if (p < ts.length) throw new SheetErr(ERR);
+    return v;
+  };
+  for (const key of Object.keys(cells)) { try { valueOf(key); } catch { /* recorded in done */ } }
+  // plain cells too, so every filled cell has a value
+  for (const [key, raw] of Object.entries(cells)) if (!(key in done) && raw !== '' && !raw.startsWith('=')) done[key] = valueOf(key) as any;
+  return done;
+}
+
+/** How a value is shown: numbers with up to 2 decimals and Indian grouping, text as it is. */
+export const showValue = (v: string | number | undefined) => (typeof v === 'number' ? (Number.isFinite(v) ? v.toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '#NUM!') : v ?? '');
+
+/** The sheet as CSV, with values (not formulas). */
+export function toCSV(sheet: Sheet): string {
+  const vals = evaluate(sheet);
+  const cell = (v: any) => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
+  const out: string[] = [];
+  for (let r = 0; r < sheet.rows; r++) out.push(Array.from({ length: sheet.cols }, (_, c) => cell(vals[cellName(r, c)] ?? '')).join(','));
+  while (out.length && /^,*$/.test(out[out.length - 1])) out.pop();
+  return out.join('\r\n');
+}
+
+/** Text pasted from Excel / Google Sheets (tab-separated rows) put in from a cell, growing the sheet if needed. */
+export function pasteInto(sheet: Sheet, at: { r: number; c: number }, text: string): Sheet {
+  const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map((l) => l.split('\t'));
+  const cells = { ...sheet.cells };
+  lines.forEach((row, i) => row.forEach((v, j) => { const k = cellName(at.r + i, at.c + j); if (v === '') delete cells[k]; else cells[k] = v; }));
+  return { rows: Math.max(sheet.rows, at.r + lines.length), cols: Math.max(sheet.cols, at.c + Math.max(...lines.map((l) => l.length))), cells };
+}

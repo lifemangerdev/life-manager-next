@@ -738,3 +738,21 @@ fieldset.fsect:not(:has([data-f]:not(.pull-hidden))){display:none}
   .card-acts{position:absolute;top:2px;right:2px;flex-basis:auto;margin:0!important;background:var(--sf);border:1px solid var(--bd);border-radius:999px;padding:1px 4px;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:2;opacity:0;pointer-events:none;transition:opacity .15s}
   .tcat-list li:hover>.card-acts,.tcat-list li:focus-within>.card-acts,.goal-group-card:hover>.card-acts,.goal-group-card:focus-within>.card-acts{opacity:1;pointer-events:auto}
 }
+
+/* 📊 Notes › Sheet: a spreadsheet grid */
+.sheet-ed{display:flex;flex-direction:column;gap:8px}
+.sheet-bar{display:flex;align-items:center;gap:8px}.sheet-at{min-width:44px;text-align:center;font-size:13px;padding:6px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)}.sheet-fx{flex:1;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+.sheet-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.sheet-tools small{font-size:11.5px}
+.sheet-wrap{overflow:auto;max-height:70vh;border:1px solid var(--bd);border-radius:10px;background:var(--sf)}
+table.sheet{border-collapse:collapse;font-size:13px;min-width:100%;table-layout:fixed}
+table.sheet th{position:sticky;top:0;background:var(--bg);color:var(--mu);font-weight:600;font-size:11.5px;padding:4px 6px;border:1px solid var(--bd);z-index:1;min-width:96px}
+table.sheet tbody th{left:0;top:auto;min-width:38px;width:38px;text-align:center;z-index:1}
+table.sheet .sheet-corner{left:0;z-index:2;min-width:38px;width:38px}
+table.sheet th.on{background:var(--acs);color:var(--tx)}
+table.sheet td{border:1px solid var(--bd);padding:0;min-width:96px}
+table.sheet td input{width:100%;border:0;border-radius:0;background:transparent;padding:5px 6px;font:inherit;color:var(--tx);min-height:28px;box-shadow:none}
+table.sheet td.num input{text-align:right;font-variant-numeric:tabular-nums}
+table.sheet td.err input{color:var(--rd)}
+table.sheet td.on{outline:2px solid var(--ac);outline-offset:-2px;background:color-mix(in srgb,var(--ac) 6%,transparent)}
+table.sheet td input:focus{outline:none}
+.sheet-prev{display:flex;flex-direction:column;gap:4px}.sheet-prev table{border-collapse:collapse;font-size:12px;width:100%;table-layout:fixed}.sheet-prev td{border:1px solid var(--bd);padding:2px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sheet-prev td.num{text-align:right}

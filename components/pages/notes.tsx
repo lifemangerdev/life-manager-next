@@ -4,6 +4,8 @@ import { FormEvent, useEffect, useRef, useState } from 'react';
 import { linkHtml } from '@/lib/links';
 import { attDB, useStore } from '@/lib/store';
 import { VoiceClip, VoicePlayer, VoiceRecorder } from '../VoiceNotes';
+import { SheetEditor, SheetPreview } from '../SheetEditor';
+import { blankSheet, cellName, evaluate, showValue, toCSV } from '@/lib/sheet';
 import { AddPopup, CopyBtn, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
 import { bizIds, jobLabel } from '@/lib/config';
 import { createdIso, fmtStamp, Stamps } from '../Crud';
@@ -19,6 +21,8 @@ const plain = (html: string) => {
 const BLOCKS = ['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'BLOCKQUOTE', 'UL', 'OL', 'LI'];
 /** A note as plain text to paste anywhere: its title, then its words with their lines kept and • for list items. */
 export function noteText(n: any) {
+  // 📊 a sheet: its cells' values, as CSV (copy, search)
+  if (n?.kind === 'sheet') return [String(n?.title || '').trim(), toCSV(n.sheet || blankSheet())].filter(Boolean).join('\n\n');
   const t = document.createElement('template');
   t.innerHTML = n?.html || '';
   let out = '';
@@ -153,7 +157,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
   // 🗂️ All follows the switch at the top: in 💼 Work mode no personal notes, in 👤 Personal no work ones
   const appScope = useScope();
   const which: Which = tabWhich === '*' && appScope !== 'all' ? appScope : tabWhich;
-  const { list, del, patch } = useStore();
+  const { list, del, patch, add } = useStore();
   const [q, setQ] = useState('');
   const [folder, setFolder] = useState('');
   const [tag, setTag] = useState('');
@@ -182,11 +186,15 @@ function NoteList({ which: tabWhich }: { which: Which }) {
     const side = sideKey === 'both' ? '👥 Both' : sideKey === 'work' ? '💼 Work' : '👤 Personal';
     return <>{sideKey === here ? null : <span className="tag">{side}</span>}{bizName(n) ? <span className="tag">🏢 {bizName(n)}</span> : null}</>;
   };
-  const print = (n: any) => printRich(n.title || 'Untitled', [n.folder ? `📁 ${n.folder}` : '', ...(n.tags || []).map((t: string) => '#' + t), n.edited ? `Edited ${fmtStamp(n.edited)}` : createdIso(n) ? `Created ${fmtStamp(createdIso(n))}` : ''].filter(Boolean).join(' · '), cleanHtml(n.html || ''));
+  const sheetHtml = (n: any) => {
+    const sh = n.sheet || blankSheet(), v = evaluate(sh), esc = (x: any) => String(x ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
+    return `<table>${Array.from({ length: sh.rows }, (_, r) => `<tr>${Array.from({ length: sh.cols }, (_, c) => `<td>${esc(showValue(v[cellName(r, c)] ?? ''))}</td>`).join('')}</tr>`).join('')}</table>`;
+  };
+  const print = (n: any) => printRich(n.title || 'Untitled', [n.folder ? `📁 ${n.folder}` : '', ...(n.tags || []).map((t: string) => '#' + t), n.edited ? `Edited ${fmtStamp(n.edited)}` : createdIso(n) ? `Created ${fmtStamp(createdIso(n))}` : ''].filter(Boolean).join(' · '), n.kind === 'sheet' ? sheetHtml(n) : cleanHtml(n.html || ''));
   const rows = all
     .filter((n: any) => !folder || n.folder === folder)
     .filter((n: any) => !tag || (n.tags || []).includes(tag))
-    .filter((n: any) => !q.trim() || `${n.title} ${plain(n.html)} ${(n.tags || []).join(' ')} ${n.folder || ''}`.toLowerCase().includes(q.trim().toLowerCase()))
+    .filter((n: any) => !q.trim() || `${n.title} ${n.kind === 'sheet' ? Object.values(n.sheet?.cells || {}).join(' ') : plain(n.html)} ${(n.tags || []).join(' ')} ${n.folder || ''}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a: any, b: any) => Number(!!b.pin) - Number(!!a.pin) || at(b).localeCompare(at(a)));
   const active = !!(q || folder || tag);
   // full page view steps through the notes as they're listed (filters included)
@@ -196,7 +204,15 @@ function NoteList({ which: tabWhich }: { which: Which }) {
 
   return (
     <>
-      <AddPopup label="Add note" expandable>{(done) => <NoteForm folders={folders} onDone={done} which={which} />}</AddPopup>
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <AddPopup label="Add note" expandable>{(done) => <NoteForm folders={folders} onDone={done} which={which} />}</AddPopup>
+        {/* 📊 a note that's a spreadsheet: opens straight away to fill in */}
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => {
+          const id = Date.now();
+          add('note', { id, kind: 'sheet', title: 'Untitled sheet', sheet: blankSheet(), html: '', share: which === 'work' ? 'Work' : 'Personal', folder: folder || '', tags: [], created: new Date().toISOString() });
+          setViewId(id);
+        }}>📊 New sheet</button>
+      </div>
       {all.length ? (
         <div className="lbar">
           {all.length > 1 ? <button type="button" className={'fclear' + (active ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>🔎 Filter{active ? ' (active)' : ''}</button> : null}
@@ -237,7 +253,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
             </thead>
             <tbody>
               {rows.map((n: any) => {
-                const txt = plain(n.html);
+                const txt = n.kind === 'sheet' ? `📊 Sheet · ${n.sheet?.rows || 0} × ${n.sheet?.cols || 0}` : plain(n.html);
                 return (
                   <tr key={n.id} className={pick.has(n.id) ? 'picked' : ''} onClick={() => setViewId(n.id)} style={{ cursor: 'pointer' }} title="Open full page">
                     <td className="selcol" onClick={stop}><input type="checkbox" className="selck" aria-label="Select" checked={pick.has(n.id)} onChange={() => pick.toggle(n.id)} /></td>
@@ -271,7 +287,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
                 <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setPendingDel(n); }}>✕</button>
               </div>
               <h4 className="note-t" title={n.title || 'Untitled'}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</h4>
-              <div className="rt note-body" dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(n.html || '')) }} />
+              {n.kind === 'sheet' ? <SheetPreview sheet={n.sheet} /> : <div className="rt note-body" dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(n.html || '')) }} />}
               {(n.voice || []).length ? <div className="voice-list">{n.voice.map((c: VoiceClip) => <VoicePlayer key={c.id} clip={c} />)}</div> : null}
               <div>
                 {whose(n)}
@@ -303,7 +319,10 @@ function NoteList({ which: tabWhich }: { which: Which }) {
           onNext={vi < rows.length - 1 ? () => setViewId(rows[vi + 1].id) : undefined}
         >
           {(view.voice || []).length ? <div className="voice-list" style={{ marginBottom: 12 }}>{view.voice.map((c: VoiceClip) => <VoicePlayer key={c.id} clip={c} />)}</div> : null}
-          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(view.html || '') || ((view.voice || []).length ? '' : '<p class="mu">This note is empty.</p>')) }} />
+          {view.kind === 'sheet'
+            // 📊 a sheet is edited right here; changes are saved as you go
+            ? <SheetEditor key={view.id} sheet={view.sheet} name={view.title || 'sheet'} onChange={(sh) => patch('note', view.id, { sheet: sh, edited: new Date().toISOString() })} />
+            : <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(view.html || '') || ((view.voice || []).length ? '' : '<p class="mu">This note is empty.</p>')) }} />}
         </FullView>
       ) : null}
       {editing ? (
