@@ -2518,6 +2518,12 @@ export function Crud({
         const wrap = form.querySelector(`[data-f="${n}"]`) as HTMLElement | null;
         if (!wrap) return;
         wrap.classList.toggle('pulled', !!src);
+        // hide: while linked, the locked fields aren't shown at all (e.g. a budget variation shows only its photo and colour); a
+        // hidden box mustn't stop the form for being empty
+        if (f.pull!.hide) {
+          wrap.classList.toggle('pull-hidden', !!src);
+          wrap.querySelectorAll('[required], [data-req]').forEach((x) => { const i = x as HTMLInputElement; if (src) { if (i.required) { i.dataset.req = '1'; i.required = false; } } else if (i.dataset.req) { i.required = true; delete i.dataset.req; } });
+        }
         wrap.title = src ? `Comes from “${f.rl ? f.rl(src) : src.id}” — change it there, or unlink to set it here` : '';
         if (src && el[n] instanceof HTMLSelectElement) el[n].value = src[n] ?? '';
         // a locked text box shows the linked row's value and can't be typed in

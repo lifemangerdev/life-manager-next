@@ -96,7 +96,7 @@ export type Field = {
   mini?: boolean; // 'checkbox' shown as a small tick, side by side with the other mini ticks on one line
   wide?: boolean; // the main text box of a form: full width and a little larger (e.g. a task)
   fmt?: (v: any) => string; // how the value is shown in lists (the form still takes the raw value)
-  pull?: { fill: string[]; lock: string[] }; // 'ref': picking a row copies its `fill` fields into the form (still editable) and its `lock` fields (fixed while linked)
+  pull?: { fill: string[]; lock: string[]; hide?: boolean }; // hide: the locked fields aren't shown while linked. 'ref': picking a row copies its `fill` fields into the form (still editable) and its `lock` fields (fixed while linked)
   ranked?: boolean; // 'select' whose choices sort in the order listed, not A to Z
   inline?: boolean; // 'select' that can be changed straight from the list, without opening the form
 };
@@ -567,6 +567,8 @@ export const C: Record<string, Collection> = {
   fcat: { f: [f('name', 'Category', '🏷️'), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   bud: {
     f: [
+      // 🎨 a variation of another item (e.g. the same T-shirt in another colour): everything comes from that item, except its own photo and colour
+      f('varOf', 'Variation of', '🎨', 'ref', { ref: 'bud', rl: (r) => r.name, none: '— (an item of its own)', opt: true, noCol: true, noShow: true, search: true, linkIf: (r) => !r.varOf, pull: { fill: [], lock: [], hide: true } }),
       // asked first: what it's related to (a work one belongs to a business, uses its categories and shows in its tab), then its name
       // Both: bought for personal use and for a business (shows in the Personal tab and in that business's)
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
@@ -650,7 +652,7 @@ export const C: Record<string, Collection> = {
     ],
     // the form in three boxes: what it is, what it costs, and the rest
     sections: [
-      ['📝 Main', ['share', 'biz', 'photo', 'name', 'important', 'urgent',
+      ['📝 Main', ['varOf', 'share', 'biz', 'photo', 'name', 'important', 'urgent',
         '§ 🏷️ Categories', 'cat', 'catWork', 'pcatg', 'area', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
         '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'wt', 'wtU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork']],
@@ -1059,6 +1061,11 @@ export const C: Record<string, Collection> = {
 
 // Not Met people (Relationships › Not Met) take the same details as contacts — except relation and the meeting dates —
 // plus the roles they're known as and what they're known for
+// 🎨 what a budget variation shares with its item: everything but its own photo, colour, archive and history
+export const BUD_VAR_OWN = ['varOf', 'photo', 'color', 'arch', 'log'];
+export const BUD_VAR_LOCK = C.bud.f.map((x) => x.n).filter((n) => !BUD_VAR_OWN.includes(n));
+C.bud.f.find((x) => x.n === 'varOf')!.pull!.lock = BUD_VAR_LOCK;
+
 C.nm = {
   f: C.con.f.filter((x) => !['followEvery', 'followOn', 'edu', 'side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'spouse', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'

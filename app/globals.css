@@ -721,3 +721,7 @@ body.sorting,body.sorting *{cursor:grabbing!important;-webkit-user-select:none;u
 .s-in-progress:not(.st-card),.st-card.s-in-progress .tcat-h{background:var(--st-ip)!important;color:var(--st-ip-t)!important;border-color:var(--st-ip)!important}
 .s-completed:not(.st-card),.st-card.s-completed .tcat-h{background:var(--st-c)!important;color:var(--st-c-t)!important;border-color:var(--st-c)!important}
 .st-card .tcat-h{border-radius:8px;padding:4px 8px}.kanban-head.s-not-started,.kanban-head.s-in-progress,.kanban-head.s-completed{border-radius:8px;padding:4px 8px}
+
+/* a budget variation's form: only its own photo and colour (the rest comes from its item) */
+.pull-hidden{display:none!important}
+fieldset.fsect:not(:has([data-f]:not(.pull-hidden))){display:none}

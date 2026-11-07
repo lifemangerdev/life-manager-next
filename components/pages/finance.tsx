@@ -3,7 +3,7 @@ import { debtName } from '@/lib/debts';
 import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
-import { bothCats } from '@/lib/config';
+import { bothCats, BUD_VAR_LOCK } from '@/lib/config';
 import { catCovers, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
 import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
@@ -1374,6 +1374,17 @@ export function Budget() {
   };
   // 📍 a budget item's place and that place's What's here stay the same
   const placeSync = (before: any, after: any) => fromBudgetPlace(before, after, list('plc')).forEach(([id, items]) => patch('plc', id, { items }));
+  // 🎨 an item's variations follow it: everything but their own photo and colour (and theirs in turn)
+  const varSync = (item: any, seen = new Set<string>()) => {
+    if (seen.has(String(item.id))) return;
+    seen.add(String(item.id));
+    list('bud').filter((v: any) => String(v.varOf || '') === String(item.id)).forEach((v: any) => {
+      const same = Object.fromEntries(BUD_VAR_LOCK.map((n) => [n, item[n] ?? '']));
+      const next = { ...v, ...same };
+      if (BUD_VAR_LOCK.some((n) => JSON.stringify(v[n] ?? '') !== JSON.stringify(item[n] ?? ''))) patch('bud', v.id, { ...same, edited: new Date().toISOString() });
+      varSync(next, seen);
+    });
+  };
   const bagGone = (r: any) => { const g = bagOf(r); if (g) patch('bag', g.id, { bud: '' }); };
   // a merchant's logo, from Vendors
   const venLogo = (m: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === String(m).trim().toLowerCase())?.logo;
@@ -1494,6 +1505,9 @@ export function Budget() {
     <Crud
       key={`${mode}-${biz || 'personal'}-${archived}`}
       k="bud"
+      // 🎨 variations (the same item in another colour) sit under their item, each added with ↳＋ Variation
+      parentField="varOf"
+      childLabel="variation"
       titleSuffix={(r) => <><Look b={r} />{String(r.hi || '').trim() ? <span className="mu" style={{ fontWeight: 400 }}> ({String(r.hi).trim()})</span> : null}</>}
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
@@ -1586,7 +1600,7 @@ export function Budget() {
         </>
       )}
       onAdded={(r) => { placeSync(null, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
-      onEdited={(b, r) => { placeSync(b, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
+      onEdited={(b, r) => { varSync(r); placeSync(b, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
       onDeleted={(r) => { placeSync(r, null); habGoneFor(r); bagGone(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
       prepEdit={prepBud}
     />
