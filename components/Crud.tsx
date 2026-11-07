@@ -1667,8 +1667,15 @@ export function ChecklistView({ v, onSet, reset, miss, fold, row }: { v: any; on
       {folds.is(fold) ? '▸' : '▾'} <span className="mu">☑️ {done}/{items.length}{missedN ? ` · ✕ ${missedN}` : ''}</span>
     </button>
   ) : null;
-  if (fold && folds.is(fold)) return <div className="chk-view chk-folded" title={summary}>{foldBtn}</div>;
-  return (
+  // printing and saving (PDF, image) take every item, folded or not, from a hidden copy
+  const anyFolded = !!fold && (folds.is(fold) || items.some((_, i) => hidden(i)));
+  const forPrint = anyFolded ? (
+    <ul className="chk-view chk-print" hidden>
+      {items.map((x, i) => <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '') + (x.x ? ' missed' : '')}><span className="chk-mark">{x.d ? '✓' : x.x ? '✕' : '☐'}</span> <span className="chk-t">{fromBudget(x, buds).t}</span>{+x.m! > 0 ? <span className="mu chk-dur"> ⏱️ {fmtMinsShort(+x.m!)}</span> : null}</li>)}
+    </ul>
+  ) : null;
+  if (fold && folds.is(fold)) return <div className="chk-wrap"><div className="chk-view chk-folded" title={summary}>{foldBtn}</div>{forPrint}</div>;
+  const view = (
     <ul className="chk-view" title={summary}>
       {foldBtn ? <li className="chk-fold-row">{foldBtn}</li> : null}
       {items.map((x, i) => hidden(i) ? null : (
@@ -1692,6 +1699,7 @@ export function ChecklistView({ v, onSet, reset, miss, fold, row }: { v: any; on
       {reset && onSet && (done || missedN) ? <li><button type="button" className="fclear chk-reset" title="Untick all of these" onClick={() => onSet(untick(items))}>↺ Reset</button></li> : null}
     </ul>
   );
+  return forPrint ? <div className="chk-wrap">{view}{forPrint}</div> : view;
 }
 
 /** A 'ref' field's extra choices besides its referenced rows: fixed (e.g. Cash) or read from the store (e.g. businesses). */
@@ -1941,7 +1949,9 @@ const exportCell = (f: Field, r: any, list: (k: string) => any[]): string | numb
   if (v === undefined || v === null || v === '') return '';
   if (f.t === 'ref') return ([] as any[]).concat(v).map((x) => refLabel(f, list, x)).filter(Boolean).join(', ');
   if (f.t === 'number') return +v || 0;
-  if (Array.isArray(v)) return v.join(', ');
+  // a checklist (e.g. sub-activities): one per line, ticked ✓ / missed ✕, a sub-item indented
+  if (f.t === 'checklist') { const items = checkItems(v), buds = items.some((x) => budIdsOf(x).length) ? linkables(list) : []; return items.map((x) => `${x.s ? '   ↳ ' : ''}${x.d ? '✓' : x.x ? '✕' : '☐'} ${fromBudget(x, buds).t}${+x.m! > 0 ? ` (${fmtMinsShort(+x.m!)})` : ''}`).join('\n'); }
+  if (Array.isArray(v)) return v.map(safeText).join(', ');
   return String(v);
 };
 

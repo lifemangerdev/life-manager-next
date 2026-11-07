@@ -428,6 +428,26 @@ function AppShell() {
   // the browser tab says which page: "Expenses | Life Manager" (a page on its own by its own name)
   const pageName = item.subs.length > 1 ? sub.t : item.t;
   useEffect(() => { document.title = `${pageName} | Life Manager`; }, [pageName]);
+  // the browser tab's icon is the page's own (💰 Finance, 🥗 Diet…); the dashboard keeps the app's logo
+  useEffect(() => {
+    let l = document.getElementById('page-ic') as HTMLLinkElement | null;
+    if (item.k === 'home' || !item.i) { l?.remove(); return; }
+    if (!l) { l = document.createElement('link'); l.id = 'page-ic'; l.rel = 'icon'; l.type = 'image/svg+xml'; }
+    l.href = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${item.i}</text></svg>`)}`;
+    document.head.append(l); // last, so it wins over the logo
+  }, [item.k, item.i]);
+  // every button says what it does on hover: its own title, else its label or text
+  useEffect(() => {
+    const tip = (e: Event) => {
+      const b = (e.target as HTMLElement)?.closest?.('button, [role="button"], a.btn, summary') as HTMLElement | null;
+      if (!b || b.hasAttribute('title')) return;
+      const t = (b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g, ' ').trim();
+      if (t) b.title = t.length > 80 ? t.slice(0, 79) + '…' : t;
+    };
+    document.addEventListener('mouseover', tip, true);
+    document.addEventListener('focusin', tip, true);
+    return () => { document.removeEventListener('mouseover', tip, true); document.removeEventListener('focusin', tip, true); };
+  }, []);
   const pageKey = ALIAS[`${item.k}:${sub.k}`] || `${item.k}:${sub.k}`;
   const Page = PAGES[pageKey] || (() => null);
 

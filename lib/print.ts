@@ -53,10 +53,14 @@ export function printableCopy(root: HTMLElement) {
   from.forEach((x, i) => { if ((x as HTMLInputElement).checked) to[i].setAttribute('checked', ''); });
   const picked = c.querySelectorAll('.picked');
   if (picked.length) c.querySelectorAll('tbody tr, .ccard, .line').forEach((r) => { if (!r.classList.contains('picked')) r.remove(); });
-  c.querySelectorAll('.lbar, .fbar, .sub, .vtog, .msubs, .modal-bg, .hint, details, select, form, .selcol, .ract, .cact, .selck, .selbar, .nowrow, .unasg, .share-c, .voice-rec, audio, .voice-clip, [role="tablist"]').forEach((x) => x.remove());
+  // a folded list of sub-activities prints in full: its every-item copy stands in for what's shown
+  c.querySelectorAll('.chk-print').forEach((p) => { p.parentElement?.querySelectorAll(':scope > .chk-view:not(.chk-print)').forEach((x) => x.remove()); p.removeAttribute('hidden'); });
+  // a tab bar is a div.sub; a sub-activity (li.sub) stays
+  c.querySelectorAll('.lbar, .fbar, div.sub, .vtog, .msubs, .modal-bg, .hint, details, select, form, .selcol, .ract, .cact, .selck, .selbar, .nowrow, .unasg, .share-c, .voice-rec, audio, .voice-clip, [role="tablist"]').forEach((x) => x.remove());
   // a clickable tag still reads as a tag, a section heading as a heading; other buttons go
   c.querySelectorAll('button').forEach((b) => {
-    if (b.classList.contains('tag') || b.classList.contains('done-h')) { const s = document.createElement('span'); s.className = b.className; s.textContent = b.textContent; b.replaceWith(s); } else b.remove();
+    if (b.classList.contains('chk-cyc')) { const s = document.createElement('span'); s.className = 'chk-mark'; s.textContent = b.classList.contains('on') ? '✓' : b.classList.contains('miss') ? '✕' : '☐'; b.replaceWith(s); }
+    else if (b.classList.contains('tag') || b.classList.contains('done-h')) { const s = document.createElement('span'); s.className = b.className; s.textContent = b.textContent; b.replaceWith(s); } else b.remove();
   });
   c.querySelectorAll('table').forEach((t) => {
     const rows = [...t.querySelectorAll('tr')];
