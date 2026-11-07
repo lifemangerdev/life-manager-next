@@ -66,7 +66,7 @@ export function Todo() {
   return (
     <Tabbed
       label="👤 Personal"
-      analytics={<TodoAnalytics only={(r) => today === '*' || rowScope(C.todo, r) === today} />}
+      // (📊 Analytics is a tab of Vision and Goals itself)
       before={[['🗂️ All', <TodoTab key="all" which="*" />]]}
       // (no life-area tabs here: 🧩 By area groups the tasks by area)
       main={<TodoTab key="life" which="life" />}
@@ -510,7 +510,7 @@ function TodoMatrix({ only, onAdd, onEdit }: { only: (r: any) => boolean; onAdd:
 }
 
 /** Todo › Analytics: where tasks stand, what's overdue, the urgent / important split, and tasks finished each week. */
-function TodoAnalytics({ only }: { only: (r: any) => boolean }) {
+export function TodoAnalytics({ only }: { only: (r: any) => boolean }) {
   const { list } = useStore();
   const [mode, setMode] = useChartMode('todo');
   const [period, setPeriod] = useState<'today' | 'yesterday' | 'month' | 'quarter' | 'year' | 'lastYear'>('today');

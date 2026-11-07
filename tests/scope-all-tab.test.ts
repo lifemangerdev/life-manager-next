@@ -66,3 +66,19 @@ it('Vision and Goals › All: vision, goals and tasks once each, with no views o
   expect(el.querySelector('[aria-label="Vision and Goals"] [aria-selected="true"]')?.textContent).toContain('Todo');
   localStorage.removeItem('lifemgr-goal-level');
 });
+
+it('Vision and Goals: 📊 Analytics is a top-level tab (goals and tasks), not one under Goals or Todo', async () => {
+  localStorage.setItem('lifemgr-goal-level', 'goals');
+  const { Goals } = await import('@/components/pages/goals');
+  const { el, click } = await mount(Goals);
+  const top = () => [...el.querySelectorAll('.goals-main-level button')].map((b) => b.textContent);
+  expect(top()).toEqual(['🗂️ All', '🏔️ Goals', '✅ Todo', '🌟 Vision', '📊 Analytics']);
+  const lower = () => [...el.querySelectorAll('.sub:not(.goals-main-level) button')].map((b) => b.textContent || '');
+  expect(lower().some((t) => t.includes('Analytics'))).toBe(false);
+  await click(/✅ Todo/, '.goals-main-level button');
+  expect(lower().some((t) => t.includes('Analytics'))).toBe(false);
+  await click(/📊 Analytics/, '.goals-main-level button');
+  expect(el.textContent).toContain('Goals');
+  expect(el.textContent).toContain('Tasks created');
+  localStorage.removeItem('lifemgr-goal-level');
+});

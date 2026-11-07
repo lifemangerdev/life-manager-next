@@ -8,7 +8,7 @@ import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, checkItems, ChecklistView, Crud, Hint, KanbanView, LinkText, safeText } from '../Crud';
-import { Todo, todoCatLabel } from './planner';
+import { Todo, TodoAnalytics, todoCatLabel } from './planner';
 import { placeIn, usePointerSort } from '../PointerSort';
 
 /** Sub tasks ticked off, as "3 / 5". */
@@ -207,9 +207,9 @@ export function Goals() {
     placeIn(target.rows, source, index).forEach((row: any, i: number) => { if (row.ord !== i) patch('goal', row.id, { ord: i, edited: new Date().toISOString() }); });
   });
   // 🏔️ Goals, ✅ Todo or 🌟 Vision (remembered in this browser); there's no tab of them all at once, which showed every list and view twice
-  const [goalLevel, setGoalLevelState] = useState<'all' | 'goals' | 'todo' | 'vision'>('goals');
-  useEffect(() => { try { const v = localStorage.getItem('lifemgr-goal-level'); if (v === 'all' || v === 'goals' || v === 'todo' || v === 'vision') setGoalLevelState(v); } catch {} }, []);
-  const setGoalLevel = (v: 'all' | 'goals' | 'todo' | 'vision') => { setGoalLevelState(v); try { localStorage.setItem('lifemgr-goal-level', v); } catch {} };
+  const [goalLevel, setGoalLevelState] = useState<'all' | 'goals' | 'todo' | 'vision' | 'an'>('goals');
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-goal-level'); if (v === 'all' || v === 'goals' || v === 'todo' || v === 'vision' || v === 'an') setGoalLevelState(v); } catch {} }, []);
+  const setGoalLevel = (v: 'all' | 'goals' | 'todo' | 'vision' | 'an') => { setGoalLevelState(v); try { localStorage.setItem('lifemgr-goal-level', v); } catch {} };
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-goals-view');
@@ -465,27 +465,33 @@ export function Goals() {
       </>
     );
   };
-  const goalsPage = (
-    <Tabbed
-      label="👤 Personal"
-      analytics={
-        all.length ? (
+  // 📊 Analytics (the page's own tab): goals on the side the switch at the top picks, then tasks
+  const anGoals = all.filter((g: any) => onSide(g, appScope === 'all' ? '*' : appScope));
+  const goalAnalytics = (
+    <>
+      <h3>🏔️ Goals</h3>
+        anGoals.length ? (
           <>
             <Stats>
-              <Stat l="🏔️ Goals" v={all.length} />
-              <Stat l="▶️ In progress" v={all.filter((g: any) => g.status === 'In progress').length} />
-              <Stat l="🏆 Completed" v={all.filter((g: any) => g.status === 'Completed').length} />
-              <Stat l="⏰ Date passed" v={all.filter((g: any) => g.by && g.by < t0 && g.status !== 'Completed').length} s="not completed yet" />
+              <Stat l="🏔️ Goals" v={anGoals.length} />
+              <Stat l="▶️ In progress" v={anGoals.filter((g: any) => g.status === 'In progress').length} />
+              <Stat l="🏆 Completed" v={anGoals.filter((g: any) => g.status === 'Completed').length} />
+              <Stat l="⏰ Date passed" v={anGoals.filter((g: any) => g.by && g.by < t0 && g.status !== 'Completed').length} s="not completed yet" />
             </Stats>
             <ChartModeToggle mode={mode} setMode={setMode} />
             <div className="ph">
-              <Pie title="🔖 By status" mode={mode} data={count(all, (g) => g.status || 'Not started')} />
-              <Pie title="🔭 By time horizon" mode={mode} data={count(all, (g) => g.horizon || 'Not set')} />
-              <Pie title="🧩 By area" mode={mode} data={count(all, (g) => (g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : 'Not set'))} />
+              <Pie title="🔖 By status" mode={mode} data={count(anGoals, (g) => g.status || 'Not started')} />
+              <Pie title="🔭 By time horizon" mode={mode} data={count(anGoals, (g) => g.horizon || 'Not set')} />
+              <Pie title="🧩 By area" mode={mode} data={count(anGoals, (g) => (g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : 'Not set'))} />
             </div>
           </>
         ) : <p className="mu">Add a goal first.</p>
-      }
+      
+    </>
+  );
+  const goalsPage = (
+    <Tabbed
+      label="👤 Personal"
       before={[['🗂️ All', body('*')]]}
       main={body('life')}
       more={[['💼 Work', body('work')]]}
@@ -498,9 +504,12 @@ export function Goals() {
         <button type="button" role="tab" aria-selected={goalLevel === 'goals'} className={goalLevel === 'goals' ? 'on' : ''} onClick={() => setGoalLevel('goals')}>🏔️ Goals</button>
         <button type="button" role="tab" aria-selected={goalLevel === 'todo'} className={goalLevel === 'todo' ? 'on' : ''} onClick={() => setGoalLevel('todo')}>✅ Todo</button>
         <button type="button" role="tab" aria-selected={goalLevel === 'vision'} className={goalLevel === 'vision' ? 'on' : ''} onClick={() => setGoalLevel('vision')}>🌟 Vision</button>
+        <button type="button" role="tab" aria-selected={goalLevel === 'an'} className={goalLevel === 'an' ? 'on' : ''} onClick={() => setGoalLevel('an')}>📊 Analytics</button>
       </div>
       {goalLevel === 'all'
         ? <GoalsOverview open={setGoalLevel} />
+        : goalLevel === 'an'
+        ? <>{goalAnalytics}<h3 style={{ marginTop: 24 }}>✅ Todo</h3><TodoAnalytics only={(r) => appScope === 'all' || [appScope, 'both'].includes(rowScope(C.todo, r))} /></>
         : goalLevel === 'goals'
         ? goalsPage
         : goalLevel === 'todo'
