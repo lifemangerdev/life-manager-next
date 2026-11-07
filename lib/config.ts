@@ -875,6 +875,8 @@ export const C: Record<string, Collection> = {
       f('why', 'Vision / purpose — why it matters', '💭', 'text', { para: true, opt: true, ph: 'What it gives you, and why you want it' }),
       f('measure', 'Done when…', '📏', 'text', { opt: true, addHide: true, ph: 'e.g. ₹1 crore saved, a marathon finished, the app launched' }),
       f('steps', 'Sub tasks', '🪜', 'checklist', { opt: true }),
+      f('important', 'Important?', '📌', 'checkbox'),
+      f('urgent', 'Urgent?', '🚨', 'checkbox'),
       f('status', 'Status', '🔖', 'select', { o: ['Not started', 'In progress', 'Completed'], inline: true, filter: true }),
       f('notes', 'Notes', '🗒️'),
     ],
