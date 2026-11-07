@@ -198,6 +198,11 @@ export function Goals() {
       <>
         <StatementCard side={side} />
         <Hint>Anything you’re aiming for or working to finish, from a lifetime dream to a piece of work with a deadline. Put one under another with Part of, break it into sub tasks, and link everyday tasks to it from Todo.</Hint>
+        {view !== 'all' ? (
+          <div hidden>
+            <Crud k="goal" filter={() => false} empty="" editable controller={(api) => (goalApi.current = api)} />
+          </div>
+        ) : null}
         <div className="sub" role="tablist" aria-label="Goals view">
           <button type="button" role="tab" aria-selected={view === 'all'} className={view === 'all' ? 'on' : ''} onClick={() => { setView('all'); setTenure(''); setArea(''); setStatus(''); }}>🗂️ All</button>
           <button type="button" role="tab" aria-selected={view === 'horizon'} className={view === 'horizon' ? 'on' : ''} onClick={() => setView('horizon')}>🔭 By time horizon</button>
