@@ -684,3 +684,4 @@ tr.brk>td{border-top:2px solid var(--mu)!important}.lines .line.brk{border-top:2
 /* 🌐 a contact's social media buttons */
 .socials{display:inline-flex;gap:4px;vertical-align:middle;flex-wrap:wrap}.allc-row .socials{margin-left:auto}.allc-row .allc-about+.socials{margin-left:8px}.social{display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:50%;color:#fff!important;font:700 10px/1 system-ui,sans-serif;text-decoration:none!important}.social:hover{filter:brightness(1.15)}
 .allc-row{cursor:pointer}
+.todo-cat{margin-left:6px;font-size:11px}

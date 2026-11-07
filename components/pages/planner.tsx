@@ -355,8 +355,12 @@ function TodoTab({ which, area = '', part = 'tasks' }: { which: '*' | 'life' | '
 
 /** A card of open tasks (category or matrix quadrant): tick to complete, click to edit, ＋ to add one with `defaults`. */
 type TaskGroup = { key: string; title: ReactNode; hint?: string; rows: any[]; defaults: Record<string, string>; cls?: string; subOf?: (r: any) => string };
+/** A task's category as shown: "💪 Health", or "💼 Work › Sales" for a work task with its business area. */
+export const todoCatLabel = (list: (k: string) => any[], r: any) =>
+  !r?.cat ? '' : r.cat === 'Work' ? `💼 Work${r.wcat ? ` › ${r.wcat}` : ''}` : prodLabel(list(PROD_CATS_KEY), r.cat);
+
 function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false, onMove }: { groups: TaskGroup[]; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void; grid?: string; listMode?: boolean; onMove?: (row: any, group: TaskGroup) => void }) {
-  const { patch } = useStore();
+  const { patch, list } = useStore();
   const [dragTask, setDragTask] = useState<number | string | null>(null);
   const t = today();
   return (
@@ -408,7 +412,7 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
                   <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
                   <button type="button" className="tcat-t" onClick={() => onEdit(r)} title="Edit">
                     {r.text || 'Untitled task'}
-                    <small className="mu">{[r.due ? (r.due < t ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : '', todoLeft(r) ? `⌛ ${todoLeft(r)}` : '', r.status && r.status !== 'Not started' ? r.status : ''].filter(Boolean).join(' · ')}</small>
+                    <small className="mu">{[listMode ? todoCatLabel(list, r) : '', r.due ? (r.due < t ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : '', todoLeft(r) ? `⌛ ${todoLeft(r)}` : '', r.status && r.status !== 'Not started' ? r.status : ''].filter(Boolean).join(' · ')}</small>
                   </button>
                   <button type="button" className="x tcat-edit" title="Edit task" aria-label={`Edit ${r.text || 'Untitled task'}`} onClick={() => onEdit(r)}>✏️</button>
                   <button type="button" className="x" title="Archive task" aria-label={`Archive ${r.text || 'Untitled task'}`} onClick={() => patch('todo', r.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
@@ -1535,6 +1539,7 @@ function TodoLine({ r }: { r: any }) {
       {r.to ? <>{r.from ? ',' : ''} to <b>{fmtTime(r.to)}</b></> : null}
       {r.why ? <> for <b>{r.why}</b></> : null}
       {[].concat(r.tags || []).length ? <span style={{ fontWeight: 400 }}> {[].concat(r.tags).map((t: string) => <span key={t} className="tag">#{t}</span>)}</span> : null}
+      {r.cat ? <span className="tag todo-cat" style={{ fontWeight: 400 }} title="Category"> {todoCatLabel(list, r)}</span> : null}
       {left ? <span className="mu" style={{ fontWeight: 400, fontSize: 12, color: left.endsWith('overdue') ? 'var(--rd)' : undefined }}> · ⌛ {left}</span> : null}
     </>
   );

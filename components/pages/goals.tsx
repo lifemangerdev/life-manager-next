@@ -302,7 +302,7 @@ export function Goals() {
                     <span className="goal-list-status">{g.status === 'Completed' ? '🏆' : '🏔️'}</span>
                     <button type="button" className="goal-list-title" onClick={() => goalApi.current?.edit(g)}>
                       <span>{safeText(g.title) || 'Untitled goal'}</span>
-                      <small>{[g.horizon, g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : ''].filter(Boolean).join(' · ')}</small>
+                      <small>{[g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.wcat ? `${wcatIcon(list, g.wcat) ? wcatIcon(list, g.wcat) + ' ' : ''}${g.wcat}` : '', g.horizon].filter(Boolean).join(' · ')}</small>
                     </button>
                     <select className="tag goal-status-chip" value={g.status || 'Not started'} aria-label={`Status for ${safeText(g.title)}`} onChange={(e) => patch('goal', g.id, { status: e.target.value, edited: new Date().toISOString() })}>{GOAL_STATUSES.map((value) => <option key={value}>{value}</option>)}</select>
                     <button type="button" className="x" title="Edit goal" aria-label={`Edit ${safeText(g.title)}`} onClick={() => goalApi.current?.edit(g)}>✏️</button>
