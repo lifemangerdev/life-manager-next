@@ -181,7 +181,7 @@ export function FinOverview() {
   const earnings = sumOf(list('inc'), 'amt', (r) => inPer(r) && r.type === 'Earning') - refunds;
   const exp = sumOf(list('exp'), 'amt', inPer);
   const saved = inc - exp - refunds;
-  const assets = sumOf(list('inv'), 'val'), cost = sumOf(list('inv'), 'cost');
+  const assets = sumOf(list('inv'), 'val');
   const debts = list('debt');
   const owed = sumOf(debts.filter((r: any) => !r.direction || r.direction === 'Owed'), 'bal');
   const lent = sumOf(debts.filter((r: any) => r.direction === 'Lent'), 'bal');
@@ -189,8 +189,6 @@ export function FinOverview() {
   // cash in hand: everything received in cash minus everything paid in cash (Payment method = Cash)
   const cash = sumOf(list('inc'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('exp'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('rfd'), 'amt', (r) => r.pay === 'Cash');
   const cashSaved = sumOf(list('sav'), 'saved', (r) => r.bank === 'cash');
-  const by: Record<string, number> = {};
-  list('exp').filter(inPer).forEach((r) => { const c = topCat(r.cat) || 'Not set'; by[c] = (by[c] || 0) + (+r.amt || 0); });
   return (
     <>
       <div className="sub" role="group" aria-label="Period">
@@ -207,18 +205,12 @@ export function FinOverview() {
         <Stat l="🏦 Bank balance" v={money(bank)} />
         <Stat l="💵 Cash in hand" v={money(cash)} c={cash < 0 ? 'var(--rd)' : undefined} s={cash < 0 ? 'more paid in cash than received' : cashSaved ? `${money(cashSaved)} of it set aside as savings` : 'cash received − cash spent'} />
         <Stat l="💹 Investments" v={money(assets)} />
-        <Stat l={(assets < cost ? '📉' : '📈') + ' Return'} v={cost ? (((assets - cost) / cost) * 100).toFixed(1) + '%' : '–'} />
         <Stat l="💳 Owed to others" v={money(owed)} c={owed ? 'var(--rd)' : undefined} />
       </Stats>
       <Stats>
         <Stat l="🤝 Lent to others" v={money(lent)} />
         <Stat l="⚖️ Net debt" v={money(owed - lent)} c={owed > lent ? 'var(--rd)' : undefined} s="owed minus lent" />
       </Stats>
-      {Object.keys(by).length ? (
-        <div className="pie-grid"><Pie mode="pie" title={`📊 Spending by category — ${perLabel}`} data={by} fmt={money} /></div>
-      ) : (
-        <Card title={`📊 Spending by category — ${perLabel}`}><Empty>🧾 Add expenses to see your breakdown.</Empty></Card>
-      )}
     </>
   );
 }
