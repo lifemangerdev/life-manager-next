@@ -141,7 +141,10 @@ export function Goals() {
   const [groupMode, setGroupMode] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
   const [showDone, setShowDone] = useState(false);
   const [dragGoal, setDragGoal] = useState<number | string | null>(null);
-  const [goalLevel, setGoalLevel] = useState<'all' | 'goals' | 'todo' | 'vision'>('all');
+  // 🏔️ Goals, ✅ Todo or 🌟 Vision (remembered in this browser); there's no tab of them all at once, which showed every list and view twice
+  const [goalLevel, setGoalLevelState] = useState<'goals' | 'todo' | 'vision'>('goals');
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-goal-level'); if (v === 'goals' || v === 'todo' || v === 'vision') setGoalLevelState(v); } catch {} }, []);
+  const setGoalLevel = (v: 'goals' | 'todo' | 'vision') => { setGoalLevelState(v); try { localStorage.setItem('lifemgr-goal-level', v); } catch {} };
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-goals-view');
@@ -435,8 +438,7 @@ export function Goals() {
   );
   return (
     <>
-      <div className="sub goals-main-level" role="tablist" aria-label="Goals and Todo">
-        <button type="button" role="tab" aria-selected={goalLevel === 'all'} className={goalLevel === 'all' ? 'on' : ''} onClick={() => setGoalLevel('all')}>🗂️ All</button>
+      <div className="sub goals-main-level" role="tablist" aria-label="Vision and Goals">
         <button type="button" role="tab" aria-selected={goalLevel === 'goals'} className={goalLevel === 'goals' ? 'on' : ''} onClick={() => setGoalLevel('goals')}>🏔️ Goals</button>
         <button type="button" role="tab" aria-selected={goalLevel === 'todo'} className={goalLevel === 'todo' ? 'on' : ''} onClick={() => setGoalLevel('todo')}>✅ Todo</button>
         <button type="button" role="tab" aria-selected={goalLevel === 'vision'} className={goalLevel === 'vision' ? 'on' : ''} onClick={() => setGoalLevel('vision')}>🌟 Vision</button>
@@ -445,9 +447,7 @@ export function Goals() {
         ? goalsPage
         : goalLevel === 'todo'
           ? <Todo />
-          : goalLevel === 'vision'
-            ? <Tabbed label="👤 Personal" before={[['🗂️ All', <StatementCard key="all" side="*" />]]} main={<StatementCard side="life" />} more={[['💼 Work', <StatementCard key="work" side="work" />]]} />
-            : <><section aria-label="Goals">{goalsPage}</section><section aria-label="Todo"><Todo /></section></>}
+          : <Tabbed label="👤 Personal" before={[['🗂️ All', <StatementCard key="all" side="*" />]]} main={<StatementCard side="life" />} more={[['💼 Work', <StatementCard key="work" side="work" />]]} />}
     </>
   );
 }
