@@ -683,7 +683,10 @@ export const C: Record<string, Collection> = {
       f('con', 'Account holder', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', search: true, none: '— (not linked to a contact)', opt: true, filter: true }),
       f('atype', 'Account type', '🧩', 'select', { o: ['Savings', 'Salary', 'Current', 'Fixed Deposit', 'Recurring Deposit', 'Other'] }), f('purpose', 'Purpose', '🎯', 'combo', { o: ['Daily spending', 'Emergency fund', 'Salary account', 'Savings', 'Bills and utilities', 'Business', 'Investments', 'Travel', 'Education', 'Family expenses'], from: [['bank', 'purpose']], ph: 'Choose a purpose or type your own', filter: true, create: 'purpose' }), f('acc', 'Account number', '🔢', 'text', { mask: 1 }), f('card', 'Card number', '💳', 'text', { opt: true, mask: 1, p: '[0-9 ]{12,23}', ph: '16 digits' }),
       f('cexp', 'Card expiry', '📆', 'text', { opt: true, p: '(0[1-9]|1[0-2])/[0-9]{2}', ph: 'MM/YY' }), f('cvv', 'CVV', '🔒', 'password', { opt: true, mask: 2, p: '[0-9]{3,4}', ph: '3–4 digits' }),
-      f('ifsc', 'IFSC code', '🔤', 'text', { opt: true, up: true, p: '[A-Za-z]{4}0[A-Za-z0-9]{6}', ph: 'HDFC0001234' }), f('branch', 'Branch', '🏢', 'text', { opt: true }), f('bal', 'Balance', '🧾', 'number', { m: true, opt: true }), f('upi', 'UPI ID', '📲', 'text', { opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. primary, joint, business', filter: true }), f('notes', 'Notes', '🗒️')], sort: 'bank', asc: true },
+      f('ifsc', 'IFSC code', '🔤', 'text', { opt: true, up: true, p: '[A-Za-z]{4}0[A-Za-z0-9]{6}', ph: 'HDFC0001234' }), f('branch', 'Branch', '🏢', 'text', { opt: true }), f('bal', 'Balance', '🧾', 'number', { m: true, opt: true }), f('upi', 'UPI ID', '📲', 'text', { opt: true }),
+      // 🔑 where you sign in, like software's and logins' access link
+      f('acurl', 'Net banking link', '🔑', 'text', { opt: true, web: true, ph: 'Where you sign in, e.g. netbanking.hdfcbank.com' }),
+      f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. primary, joint, business', filter: true }), f('notes', 'Notes', '🗒️')], sort: 'bank', asc: true },
 
   /* ---------- Health ---------- */
   // Diet › Dishes: what the Food logger and Meal planner pick from; what one's typed there joins it
