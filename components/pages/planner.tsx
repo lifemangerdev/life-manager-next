@@ -114,7 +114,18 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
   const doneN = list('todo').filter((r: any) => inTab(r) && r.status === 'Completed').length;
   // 📋 the task list, or 🧩 a grid of categories (remembered in this browser); the grid uses the list's add / edit forms
   const [tview, setTviewState] = useState<'list' | 'cat' | 'status' | 'related' | 'mx'>('list');
+  const [todoDisplay, setTodoDisplay] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
   useEffect(() => { try { const v = localStorage.getItem('lifemgr-todo-view'); if (['cat', 'status', 'related', 'mx'].includes(v)) setTviewState(v as typeof tview); } catch {} }, []);
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('lifemgr-view-todo');
+      if (saved === 'table' || saved === 'gallery' || saved === 'list' || saved === 'own') setTodoDisplay(saved === 'own' ? 'kanban' : saved);
+    } catch {}
+  }, []);
+  const setTodoDisplayPersisted = (mode: typeof todoDisplay) => {
+    setTodoDisplay(mode);
+    try { localStorage.setItem('lifemgr-view-todo', mode === 'kanban' ? 'own' : mode); } catch {}
+  };
   const setTview = (v: typeof tview) => { setTviewState(v); try { localStorage.setItem('lifemgr-todo-view', v); } catch {} };
   const todoApi = useRef<{ edit: (r: any) => void; add: (d?: Record<string, string>) => void } | null>(null);
   const tlink = useTodoSchLink();
@@ -200,9 +211,25 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
             <button type="button" role="tab" aria-selected={tview === 'related'} className={tview === 'related' ? 'on' : ''} onClick={() => setTview('related')}>👥 By related to *</button>
             <button type="button" role="tab" aria-selected={tview === 'mx'} className={tview === 'mx' ? 'on' : ''} onClick={() => setTview('mx')} title="Eisenhower matrix: important × urgent">⊞ Matrix</button>
           </div>
-          {tview === 'cat' ? <TodoByCategory only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
-          {tview === 'status' ? <TodoByStatus only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
-          {tview === 'related' ? <TodoByRelated only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
+          {['cat', 'status', 'related'].includes(tview) ? (
+            <>
+              <div className="vtog" role="group" aria-label="View">
+                <button type="button" className={todoDisplay === 'table' ? 'on' : ''} aria-pressed={todoDisplay === 'table'} onClick={() => setTodoDisplayPersisted('table')}>☰ Table</button>
+                <button type="button" className={todoDisplay === 'gallery' ? 'on' : ''} aria-pressed={todoDisplay === 'gallery'} onClick={() => setTodoDisplayPersisted('gallery')}>▦ Gallery</button>
+                <button type="button" className={todoDisplay === 'list' ? 'on' : ''} aria-pressed={todoDisplay === 'list'} onClick={() => setTodoDisplayPersisted('list')}>¶ List</button>
+                <button type="button" className={todoDisplay === 'kanban' ? 'on' : ''} aria-pressed={todoDisplay === 'kanban'} onClick={() => setTodoDisplayPersisted('kanban')}>▥ Kanban</button>
+              </div>
+              {todoDisplay === 'kanban' ? (
+                <KanbanView rows={list('todo').filter(inTab).filter((r: any) => r.status !== 'Completed')} statuses={TODO_STATUS} name={(r) => r.text || 'Untitled task'} act={{ edit: (r) => todoApi.current?.edit(r), remove: () => {}, add: (d) => todoApi.current?.add(d) }} setStatus={(r, value) => patch('todo', r.id, { status: value, done: value === 'Completed', edited: new Date().toISOString() })} renderCard={(r) => todoCard(r)} />
+              ) : todoDisplay === 'table' ? (
+                <div className="card tw">
+                  <table><thead><tr><th>Task</th><th>Status</th><th>Due</th><th>Category</th></tr></thead><tbody>
+                    {list('todo').filter(inTab).filter((r: any) => r.status !== 'Completed').map((r: any) => <tr key={r.id}><td><button type="button" className="link" onClick={() => todoApi.current?.edit(r)}>{r.text || 'Untitled task'}</button></td><td>{r.status || 'Not started'}</td><td>{r.due ? fmtDate(r.due) : '—'}</td><td>{r.cat || '—'}</td></tr>)}
+                  </tbody></table>
+                </div>
+              ) : tview === 'cat' ? <TodoByCategory only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
+            </>
+          ) : null}
           {tview === 'mx' ? <TodoMatrix only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
           {/* open tasks (in the grid view: only their pop-ups); completed ones move to their own section underneath */}
           <div className={'todo-tbl' + (tview !== 'list' ? ' only-modals' : '')}>

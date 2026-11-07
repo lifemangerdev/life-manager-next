@@ -1,5 +1,5 @@
 'use client';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { bizIds, jobLabel, onSide, Side, sideDefaults, wcatIcon, wcatValues } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
@@ -115,6 +115,17 @@ export function Goals() {
   };
   const [mode, setMode] = useChartMode('goals');
   const [view, setView] = useState<'all' | 'horizon' | 'area' | 'status' | 'related'>('all');
+  const [groupMode, setGroupMode] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('lifemgr-view-goal');
+      if (saved === 'table' || saved === 'gallery' || saved === 'list' || saved === 'own' || saved === 'own1') setGroupMode(saved === 'own' || saved === 'own1' ? 'kanban' : saved);
+    } catch {}
+  }, []);
+  const setGroupModePersisted = (mode: typeof groupMode) => {
+    setGroupMode(mode);
+    try { localStorage.setItem('lifemgr-view-goal', mode === 'kanban' ? 'own' : mode); } catch {}
+  };
   // Group filters for the Goals views.
   const [tenure, setTenure] = useState('');
   const [area, setArea] = useState('');
@@ -166,7 +177,23 @@ export function Goals() {
         </div>
         <span hidden>{TENURES.map(([, label]) => label).join(' ')}</span>
         {view !== 'all' ? (
-          <div className="goal-group-grid">
+          <>
+            <div className="vtog" role="group" aria-label="View">
+              <button type="button" className={groupMode === 'table' ? 'on' : ''} aria-pressed={groupMode === 'table'} onClick={() => setGroupModePersisted('table')}>☰ Table</button>
+              <button type="button" className={groupMode === 'gallery' ? 'on' : ''} aria-pressed={groupMode === 'gallery'} onClick={() => setGroupModePersisted('gallery')}>▦ Gallery</button>
+              <button type="button" className={groupMode === 'list' ? 'on' : ''} aria-pressed={groupMode === 'list'} onClick={() => setGroupModePersisted('list')}>¶ List</button>
+              <button type="button" className={groupMode === 'kanban' ? 'on' : ''} aria-pressed={groupMode === 'kanban'} onClick={() => setGroupModePersisted('kanban')}>▥ Kanban</button>
+            </div>
+            {groupMode === 'kanban' ? (
+              <KanbanView rows={sideGoals.filter((g) => view === 'related' || view === 'status' || view === 'area' || view === 'horizon')} statuses={GOAL_STATUSES} name={(g) => safeText(g.title) || 'Untitled goal'} act={{ edit: () => {}, remove: () => {}, add: () => {} }} setStatus={(g, value) => patch('goal', g.id, { status: value, edited: new Date().toISOString() })} renderCard={(g) => card(g)} />
+            ) : groupMode === 'table' ? (
+              <div className="card tw">
+                <table><thead><tr><th>Goal</th><th>Status</th><th>Horizon</th><th>Area</th></tr></thead><tbody>
+                  {groups.flatMap((group) => group.rows.map((g: any) => <tr key={group.value + ':' + g.id}><td>{safeText(g.title)}</td><td>{g.status || 'Not started'}</td><td>{g.horizon || '—'}</td><td>{g.area || '—'}</td></tr>))}
+                </tbody></table>
+              </div>
+            ) : (
+          <div className={`goal-group-grid${groupMode === 'list' ? ' grouped-list' : ''}`}>
             {groups.map((group) => (
               <section className="goal-group" key={group.value}>
                 <div className="goal-group-head"><h3>{group.label}</h3><span>{group.rows.length}</span></div>
@@ -174,6 +201,8 @@ export function Goals() {
               </section>
             ))}
           </div>
+            )}
+          </>
         ) : null}
         {view === 'all' ? (
       <Crud
