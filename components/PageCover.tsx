@@ -98,7 +98,7 @@ const PAGE_LOOKS: Record<string, Look> = {
   'lists:idea': ['#f77f00', '#fcbf49', ['💡', '✨', '🚀']],
   'lists:bag': ['#5f0f40', '#e09f3e', ['👜', '🎒', '🧳']],
   'lists:area': ['#2d6a4f', '#95d5b2', ['🧭', '🌱', '🧩']],
-  'lists:qt': ['#22223b', '#c9ada7', ['💬', '✍️', '⭐']],
+  'study:qt': ['#22223b', '#c9ada7', ['💬', '✍️', '⭐']],
   'lists:ven': ['#6f1d1b', '#bb9457', ['🏪', '🏷️', '🛍️']],
   'feedback:bug': ['#540b0e', '#e09f3e', ['🐞', '🛠️', '🔍']],
 };
@@ -131,7 +131,8 @@ export function PageCover({ page }: { page: string }) {
   const file = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState('');
   const covers = S[COVERS_KEY] || {};
-  const cur = covers[page];
+  // a page that moved keeps the cover set for it at its old place (Quotes was Lists › Quotes)
+  const cur = covers[page] ?? covers[({ 'study:qt': 'lists:qt' } as Record<string, string>)[page]];
   // repositioning your own photo: drag it (or use the arrow keys), then save; kept as the cover's `pos` [x %, y %]
   const box = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<[number, number] | null>(null);

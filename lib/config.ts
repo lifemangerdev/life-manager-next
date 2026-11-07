@@ -1091,7 +1091,8 @@ export const NAV: NavItem[] = [
   { k: 'diet', t: 'Diet', i: '🥗', scope: 'life', subs: [{ k: 'x', t: 'Diet' }] },
   { k: 'health', t: 'Physical', i: '🏃', scope: 'life', subs: [{ k: 'x', t: 'Physical' }] },
   { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
-  { k: 'study', t: 'Study', i: '📚', subs: [{ k: 'word', t: 'Words' }, { k: 'subj', t: 'Subjects' }, { k: 'sk', t: 'Skills' }, { k: 'edu', t: 'Educational Institutes' },
+  // 📊 Overview first; Quotes moved here from Lists
+  { k: 'study', t: 'Study', i: '📚', subs: [{ k: 'ov', t: 'Overview' }, { k: 'word', t: 'Words' }, { k: 'subj', t: 'Subjects' }, { k: 'sk', t: 'Skills' }, { k: 'edu', t: 'Educational Institutes' }, { k: 'qt', t: 'Quotes' },
     { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' }, { k: 'pod', t: 'Podcasts', g: 'Learning resources' }] },
   // 🗂️ All Contacts = My Contacts + Figures (people you haven't met: authors, musicians…)
   { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'all', t: 'All Contacts' }, { k: 'contacts', t: 'My Contacts' }, { k: 'notmet', t: 'Figures' }, { k: 'team', t: 'Team', scope: 'work' }, { k: 'designations', t: 'Designations', scope: 'work' }, { k: 'settings', t: 'Settings' }], hrAfter: true },
@@ -1107,7 +1108,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }], hrAfter: true },
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'qt', t: 'Quotes' }, { k: 'weak', t: 'Weaknesses' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' },
     { k: 'cloth', t: 'Clothing', g: 'Belongings' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Vendors (Brands)', g: 'Belongings' },
   ] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },

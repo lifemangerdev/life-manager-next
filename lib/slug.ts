@@ -19,6 +19,8 @@ const OLD_NAMES: Record<string, string> = { habits: 'habit-tracker', goals: 'vis
 // and tabs: Relationships › Contacts is now My Contacts, Not Met is Figures
 const OLD_SUBS: Record<string, string> = { 'relationships/contacts': 'my-contacts', 'relationships/not-met': 'figures' };
 const subSlug = (page: string, sub: string) => OLD_SUBS[`${page}/${sub}`] || sub;
+// and pages moved to another section: Lists › Quotes is Study › Quotes now
+const MOVED: Record<string, { tab: string; sub: string }> = { 'lists/quotes': { tab: 'study', sub: 'qt' } };
 
 /** The page an address means; null when it isn't one. */
 export function parseRoute(path: string): { tab: string; sub: string } | null {
@@ -29,6 +31,7 @@ export function parseRoute(path: string): { tab: string; sub: string } | null {
   let parsed: { tab: string; sub: string } | null = null;
   if (!named) return { tab: 'home', sub: 'x' };
   const a = OLD_NAMES[named] || named;
+  if (b && MOVED[`${a}/${b}`] && !rest.length) return MOVED[`${a}/${b}`];
   const n = NAV.find((x) => slugify(x.t) === a);
   if (n && !rest.length) {
     if (!b) parsed = { tab: n.k, sub: n.subs[0].k };

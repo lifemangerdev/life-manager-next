@@ -128,9 +128,55 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, 
 
 /** Every list at a glance: what's in each, what's done, and what was added lately. */
 /**
- * 📋 Lists › Overview: what's in Lists itself (Areas, Places, Passwords, Ideas, Quotes, Weaknesses, and Belongings: Clothing,
+ * 📋 Lists › Overview: what's in Lists itself (Areas, Places, Passwords, Ideas, Weaknesses, and Belongings: Clothing,
  * Software, Bags, Vendors). Books, movies and other learning resources are in Study now.
  */
+/**
+ * 📚 Study › Overview: words, subjects, skills, institutes and quotes, then each learning resource (books, videos,
+ * courses, music, movies, documentaries, podcasts), and what was added lately — each card opening its page.
+ */
+export function StudyOverview() {
+  const { list } = useStore();
+  const n = (k: string, st?: string) => list(k).filter((x: any) => !st || x.status === st).length;
+  const of = (k: string, st: string) => `${n(k, st)} / ${n(k)}`;
+  const words = list('word').filter((w: any) => !w.arch && !isWeakness(w));
+  const LISTS: [string, string, string, string][] = [
+    ['word', '🔤', 'Words', 'word'], ['wsub', '📘', 'Subjects', 'name'], ['sk', '🛠️', 'Skills', 'title'], ['edu', '🏫', 'Institutes', 'name'], ['qt', '💬', 'Quotes', 'quote'],
+    ['bk', '📖', 'Books', 'title'], ['video', '▶️', 'Videos', 'title'], ['crs', '🎓', 'Courses', 'title'], ['mus', '🎵', 'Music', 'title'], ['mv', '🎬', 'Movies', 'title'], ['dcm', '📽️', 'Documentaries', 'title'], ['pod', '🎙️', 'Podcasts', 'title'],
+  ];
+  const recent = LISTS.flatMap(([k, i, l, nf]) => list(k).map((x: any) => ({ i, l, name: x[nf] || x.name || x.title, at: x.created || '' })))
+    .filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
+  return (
+    <>
+      <Stats>
+        <Stat l="🔤 Words" v={words.length} />
+        <Stat l="📖 Reading now" v={n('bk', 'Reading')} />
+        <Stat l="▶️ Watching now" v={n('mv', 'Watching') + n('dcm', 'Watching') + n('video', 'In progress')} />
+        <Stat l="🎓 Courses in progress" v={n('crs', 'In progress')} />
+      </Stats>
+      <div className="hg">
+        <HomeCard go="study:word" icon="🔤" title="Words" rows={[['Words', words.length], ['Archived', list('word').filter((w: any) => w.arch).length]]} />
+        <HomeCard go="study:subj" icon="📘" title="Subjects" rows={[['Subjects', n('wsub')], ['Words in a subject', words.filter((w: any) => w.subj).length]]} />
+        <HomeCard go="study:sk" icon="🛠️" title="Skills" rows={[['Skills', n('sk')]]} />
+        <HomeCard go="study:edu" icon="🏫" title="Educational Institutes" rows={[['Institutes', n('edu')]]} />
+        <HomeCard go="study:qt" icon="💬" title="Quotes" rows={[['Quotes', n('qt')], ['Favourites', list('qt').filter((q: any) => q.fav).length]]} />
+        <HomeCard go="study:bk" icon="📖" title="Books" rows={[['Finished', of('bk', 'Finished')], ['Reading', n('bk', 'Reading')], ['To read', n('bk', 'To read')]]} />
+        <HomeCard go="study:mv" icon="🎬" title="Movies" rows={[['Watched', of('mv', 'Watched')], ['Watching', n('mv', 'Watching')], ['To watch', n('mv', 'To watch')]]} />
+        <HomeCard go="study:mus" icon="🎵" title="Favourite Music" rows={[['Songs', n('mus')], ['Singers', new Set(list('mus').map((x: any) => String(x.artist || '').trim()).filter(Boolean)).size]]} />
+        <HomeCard go="study:crs" icon="🎓" title="Courses" rows={[['Completed', of('crs', 'Completed')], ['In progress', n('crs', 'In progress')], ['Want to take', n('crs', 'Want to take')]]} />
+        <HomeCard go="study:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
+        <HomeCard go="study:dcm" icon="📽️" title="Documentaries" rows={[['Watched', of('dcm', 'Watched')], ['To watch', n('dcm', 'To watch')]]} />
+        <HomeCard go="study:pod" icon="🎙️" title="Podcasts" rows={[['Listened', of('pod', 'Listened')], ['Listening', n('pod', 'Listening')], ['To listen', n('pod', 'To listen')]]} />
+      </div>
+      <Card title="🕒 Recently added">
+        {recent.length ? recent.map((x, i) => (
+          <div className="row" key={i}><span>{x.i} {x.name || '—'} <span className="mu">· {x.l}</span></span><span className="mu" style={{ fontSize: 12 }}>{fmtStamp(x.at)}</span></div>
+        )) : <span className="mu">Nothing added yet.</span>}
+      </Card>
+    </>
+  );
+}
+
 export function ListsOverview() {
   const { list, S } = useStore();
   const n = (k: string, st?: string) => list(k).filter((x: any) => !st || x.status === st).length;
@@ -140,7 +186,7 @@ export function ListsOverview() {
   const weak = list('word').filter(isWeakness);
   // newest items across these lists
   const LISTS: [string, string, string, string][] = [
-    ['pcat', '🧭', 'Areas', 'name'], ['plc', '📍', 'Places', 'title'], ['pw', '🔑', 'Passwords', 'site'], ['idea', '💡', 'Ideas', 'title'], ['qt', '💬', 'Quotes', 'quote'],
+    ['pcat', '🧭', 'Areas', 'name'], ['plc', '📍', 'Places', 'title'], ['pw', '🔑', 'Passwords', 'site'], ['idea', '💡', 'Ideas', 'title'],
     ['sw', '💻', 'Software', 'name'], ['bag', '👜', 'Bags', 'name'], ['ven', '🏪', 'Vendors', 'name'],
   ];
   const recent = [
@@ -161,7 +207,6 @@ export function ListsOverview() {
         <HomeCard go="lists:plc" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
         <HomeCard go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
         <HomeCard go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
-        <HomeCard go="lists:qt" icon="💬" title="Quotes" rows={[['Quotes', n('qt')], ['Favourites', list('qt').filter((q: any) => q.fav).length]]} />
         <HomeCard go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} />
         <HomeCard go="lists:cloth" icon="👕" title="Clothing" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} />
         <HomeCard go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
