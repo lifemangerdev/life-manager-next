@@ -501,7 +501,11 @@ export const hStreak = (h: any) => {
  * Monthly / quarterly / yearly / 5-yearly ones fall on the day of `start` (the 1st of the month when there's no start date).
  */
 export function occursOn(x: any, d: string) {
-  const days = [].concat(x.days || []) as string[];
+  const dayName = (value: string) => {
+    const key = String(value || '').trim();
+    return DAYS.find((day) => day.toLowerCase() === key.toLowerCase() || key.toLowerCase().startsWith(day.toLowerCase())) || key;
+  };
+  const days = [].concat(x.days || []).map((day) => dayName(String(day))) as string[];
   const dt = new Date(d + 'T12:00'), dn = DAYS[(dt.getDay() + 6) % 7];
   if (x.start && d < x.start) return false;
   const st = x.start ? new Date(x.start + 'T12:00') : null;
@@ -515,7 +519,10 @@ export function occursOn(x: any, d: string) {
     case 'Daily': return true;
     case 'Weekly': return days.length ? days.includes(dn) : st ? (st.getDay() === dt.getDay()) : true;
     // 📆 on a weekday of the month (e.g. the 4th Sunday), else the same date each month
-    case 'Monthly': return x.mby === MONTH_WD ? isNthWeekday(dt, x.mnth, x.mwd) : sameDay();
+    case 'Monthly': {
+      const weekday = DAYS.find((day) => String(x.mwd || '').toLowerCase().startsWith(day.toLowerCase())) || x.mwd;
+      return x.mby === MONTH_WD ? isNthWeekday(dt, x.mnth, weekday) : sameDay();
+    }
     case 'Quarterly': return months % 3 === 0 && sameDay();
     case 'Yearly': return months % 12 === 0 && sameDay();
     case 'Every 5 years': return months % 60 === 0 && sameDay();
@@ -792,7 +799,16 @@ export function Habits() {
     : view === 'quarter' ? `Q${q + 1} ${y}` : String(y);
 
   // missed: only when marked ✕ by hand — a day left unmarked stays empty, however long ago it was
-  const dueOn = (h: any, d: string) => !h.rec || occursOn(h, d);
+  const dueOn = (h: any, d: string) => {
+    const parent = h.parent ? every.find((p: any) => String(p.id) === String(h.parent)) : null;
+    const schedule = {
+      ...h,
+      rec: h.rec || parent?.rec || 'Daily',
+      days: (h.days && [].concat(h.days).length ? h.days : parent?.days) || [],
+      start: h.start || parent?.start || '',
+    };
+    return occursOn(schedule, d);
+  };
   const missed = (h: any, d: string) => hMissed(h, d);
   const toggle = (h: any, d: string) => {
     // each click: blank → ✓ done → ✕ missed → blank
