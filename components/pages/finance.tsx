@@ -1529,6 +1529,10 @@ export function Budget() {
         { label: 'By category', ic: '🏷️', render: (rows, act) => (
           <GroupedCards k="bud" rows={rows} none="No category"
             groupOf={(r) => topCat(catField(r) === 'catWork' ? r.catWork : r.cat || r.catWork)}
+            // 🗂️ a sub-card per sub-category (empty ones too, to drop into)
+            subOf={(r) => String((catField(r) === 'catWork' ? r.catWork : r.cat || r.catWork) || '').split(SUB_SEP)[1] || ''}
+            subsOf={(g) => [].concat(bothCats(list).find((c: any) => c.name === g)?.subs || [])}
+            subLabel={(sub, g) => { const ic = catIcon(bothCats(list), `${g}${SUB_SEP}${sub}`); return `${ic && ic !== catIcon(bothCats(list), g) ? ic + ' ' : ''}${sub}`; }}
             groupLabel={(g) => `${catIcon(bothCats(list), g) || '🏷️'} ${g}`}
             onOpen={act.edit}
             onMove={(r, g) => patch('bud', r.id, { [catField(r)]: g === 'No category' ? '' : g, edited: new Date().toISOString() })}
@@ -1537,6 +1541,10 @@ export function Budget() {
         ...(biz && biz !== '*' ? [{ label: 'By business area', ic: '🧩', render: (rows: any[], act: any) => (
         <GroupedCards k="bud" rows={rows} none="No business area"
           groupOf={(r) => String(r.wcat || '').split(SUB_SEP)[0]}
+          // 🗂️ a sub-card per sub-area ("Kitchen › Prep"), empty ones too
+          subOf={(r) => String(r.wcat || '').split(SUB_SEP)[1] || ''}
+          subsOf={(g) => wcatValues(list).filter((v: string) => v.startsWith(g + SUB_SEP)).map((v: string) => v.split(SUB_SEP)[1]).filter(Boolean)}
+          subLabel={(sub, g) => { const ic = wcatIcon(list, `${g}${SUB_SEP}${sub}`); return `${ic ? ic + ' ' : ''}${sub}`; }}
           groupLabel={(g) => `${wcatIcon(list, g) ? wcatIcon(list, g) + ' ' : '🧩 '}${g}`}
           extraGroups={[...new Set(wcatValues(list).map((v: string) => v.split(SUB_SEP)[0]))].filter(Boolean) as string[]}
           onOpen={act.edit}

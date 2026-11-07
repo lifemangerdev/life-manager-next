@@ -116,3 +116,29 @@ it('the grouped Budget cards show each item’s purchase quantity', async () => 
   expect(row('Atta').querySelector('.buy-qty')?.textContent).toBe('🛒 2 × 5 kg');
   expect(row('Soap').querySelector('.buy-qty')?.textContent).toBe('🛒 3');
 });
+
+it('By category: a sub-card per sub-category inside its card (empty ones too), and dropping into one sets it', async () => {
+  await new Promise((r) => setTimeout(r, 100));
+  rows.fcat = [{ id: 1, name: 'Food', icon: '🍔', subs: ['Dairy', 'Snacks'], subIc: { Dairy: '🥛' } }];
+  rows.bud.push({ id: 60, name: 'Paneer', share: 'Personal', cat: 'Food › Dairy' }, { id: 61, name: 'Spices', share: 'Personal', cat: 'Food' });
+  const { Budget } = await import('@/components/pages/finance');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Budget)); });
+  const click = async (re: RegExp, sel = 'button') => { const b = [...el.querySelectorAll(sel)].find((x) => re.test(x.textContent || '')) as HTMLElement; await act(async () => { b.click(); }); };
+  await click(/👤 Personal/, '.sub button');
+  await click(/By category/);
+  const food = [...el.querySelectorAll('.role-c')].find((c) => (c.querySelector('h4')?.textContent || '').includes('Food'))!;
+  const sub = (t: string) => [...food.querySelectorAll('.role-sub')].find((x) => (x.querySelector('h5')?.textContent || '').includes(t)) as HTMLElement;
+  expect(sub('Dairy').textContent).toContain('Paneer');
+  expect(sub('Dairy').querySelector('h5')?.textContent).toContain('🥛');
+  expect(sub('Snacks').textContent).toContain('Nothing here');
+  // Spices (no sub-category) sits in the card itself, above the sub-cards
+  const spices = [...food.querySelectorAll(':scope > .role-p')].find((x) => (x.textContent || '').includes('Spices')) as HTMLElement;
+  expect(spices).toBeTruthy();
+  const ptr = (type: string, target: EventTarget, x: number, y: number) => { const e = new Event(type, { bubbles: true, cancelable: true }); Object.assign(e, { clientX: x, clientY: y, button: 0, pointerType: 'mouse' }); target.dispatchEvent(e); };
+  (document as any).elementFromPoint = () => sub('Snacks').querySelector('h5');
+  patch.mockClear();
+  await act(async () => { ptr('pointerdown', spices, 0, 0); });
+  await act(async () => { ptr('pointermove', window, 20, 20); ptr('pointermove', window, 30, 30); ptr('pointerup', window, 30, 30); });
+  expect(patch).toHaveBeenCalledWith('bud', 61, expect.objectContaining({ cat: 'Food › Snacks' }));
+});
