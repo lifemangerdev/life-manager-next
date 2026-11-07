@@ -19,7 +19,7 @@ export type Field = {
   m?: boolean; // show as money
   opt?: boolean; // not required
   askFirst?: boolean; // on the form, at the very top (it keeps its place in tables and lists)
-  budLink?: boolean; // 'checklist': an item can be linked to budget items, songs, words, movies, documentaries, podcasts, videos, books or courses, taking the name and photo
+  budLink?: boolean; // 'checklist': an item can be linked to budget items, songs, words, movies, documentaries, podcasts, videos, books, courses, contacts or people not met, taking the name and photo
   needWhen?: (form: FormData) => boolean; // an 'opt' field that must still be filled in when this holds (e.g. a muscle, except for an every-day exercise)
   copy?: boolean; // shown with a copy to clipboard button
   reset?: boolean; // 'checklist': offers ↺ Reset, which unticks every item

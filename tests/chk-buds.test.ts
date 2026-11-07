@@ -19,9 +19,10 @@ describe('a sub-activity linked to budget items', () => {
 describe('a sub-activity linked to music, books, words…', () => {
   it('can be linked to learning resources and words as well as the budget, with their name and photo', async () => {
     const { linkables, fromBudget } = await import('@/components/Crud');
-    const data: Record<string, any[]> = { bud: [{ id: 1, name: 'Toothbrush' }], mus: [{ id: 5, title: 'Morning raga', photo: 'cover1' }], bk: [{ id: 6, title: 'Atomic Habits' }], word: [{ id: 7, word: 'Serendipity' }] };
+    const data: Record<string, any[]> = { bud: [{ id: 1, name: 'Toothbrush' }], mus: [{ id: 5, title: 'Morning raga', photo: 'cover1' }], bk: [{ id: 6, title: 'Atomic Habits' }], word: [{ id: 7, word: 'Serendipity' }], con: [{ id: 8, name: 'Ravi', photo: 'ravi.jpg' }], nm: [{ id: 9, name: 'Sadhguru' }] };
     const all = linkables((k) => data[k] || []);
-    expect(all.map((x) => x.id)).toEqual(expect.arrayContaining(['1', 'mus:5', 'bk:6', 'word:7']));
+    expect(all.map((x) => x.id)).toEqual(expect.arrayContaining(['1', 'mus:5', 'bk:6', 'word:7', 'con:8', 'nm:9']));
+    expect(fromBudget({ t: '', b: 'con:8' }, all)).toMatchObject({ t: 'Ravi', p: 'ravi.jpg' });
     expect(fromBudget({ t: '', b: 'mus:5' }, all)).toMatchObject({ t: 'Morning raga', p: 'cover1' });
     expect(fromBudget({ t: '', b: ['1', 'bk:6'] }, all).t).toBe('Toothbrush + Atomic Habits');
   });

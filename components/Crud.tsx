@@ -1237,11 +1237,11 @@ export const checkItems = (v: any): CheckItem[] =>
 /** The budget items a checklist item is linked to (older items hold one id). */
 /**
  * 🔗 What a sub-activity can be linked to: budget items (kept by their id, as before) and, as "<list>:<id>", your music,
- * words, movies, documentaries, podcasts, videos, books and courses — each with its name and photo.
+ * words, movies, documentaries, podcasts, videos, books, courses, contacts and people you haven't met — each with its name and photo.
  */
 export const linkables = (list: (k: string) => any[]): any[] => [
   ...list('bud').map((b: any) => ({ id: String(b.id), name: b.name, photo: b.photo, cat: b.cat, arch: b.arch })),
-  ...([...LEARNING_RESOURCES, ['word', 'word', '🔤 Word', 'photo']] as [string, string, string, string][]).flatMap(([k, nf, label, pf]) =>
+  ...([...LEARNING_RESOURCES, ['word', 'word', '🔤 Word', 'photo'], ['con', 'name', '👤 Contact', 'photo'], ['nm', 'name', '🧑 Not met', 'photo']] as [string, string, string, string][]).flatMap(([k, nf, label, pf]) =>
     list(k).filter((r: any) => r[nf]).map((r: any) => ({ id: `${k}:${r.id}`, name: String(r[nf]), photo: r[pf], cat: label, arch: r.arch }))),
 ];
 export const budIdsOf = (x: CheckItem): string[] => ([] as any[]).concat(x.b ?? []).map(String).filter(Boolean);
@@ -1546,7 +1546,7 @@ function ChecklistInput({ name, initial, budLink }: { name: string; initial: any
                   <button type="button" aria-label={`Unlink ${r?.name || 'linked item'}`} title="Unlink" onClick={() => { const rest = budIdsOf(x).filter((y) => y !== id); set(i, { b: rest.length ? (rest.length === 1 ? rest[0] : rest) : undefined }); }}>×</button>
                 </span>
               ); })}
-              <SearchPick className="chk-deleg" opts={budOpts().filter((o) => !budIdsOf(x).includes(o.v))} value="" none={budIdsOf(x).length ? '＋ 🔗 Link' : '🔗 Link'} label={`Link ${x.t || 'item'} to a budget item, song, word, movie, book…`}
+              <SearchPick className="chk-deleg" opts={budOpts().filter((o) => !budIdsOf(x).includes(o.v))} value="" none={budIdsOf(x).length ? '＋ 🔗 Link' : '🔗 Link'} label={`Link ${x.t || 'item'} to a budget item, song, word, movie, book, contact…`}
                 onPick={(id) => {
                   const r = buds.find((y: any) => String(y.id) === id);
                   if (!id || !r) return;
