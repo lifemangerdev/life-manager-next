@@ -55,3 +55,23 @@ describe('the habit tracker on a Saturday', () => {
     if (btn) expect(btn.textContent).toContain('Not due today');
   });
 });
+
+describe('the habit tracker’s week view', () => {
+  it('shows a box only on days a habit is due: a Sunday habit has none on Saturday', async () => {
+    localStorage.setItem('lifemgr-hab-view', 'week');
+    const { Habits } = await import('@/components/pages/planner');
+    const el = document.createElement('div'); document.body.append(el);
+    await act(async () => { createRoot(el).render(h(Habits)); });
+    const table = el.querySelector('table')!;
+    const heads = [...table.querySelectorAll('thead th')].map((x) => x.textContent || '');
+    const satCol = heads.findIndex((x) => x.startsWith('Sat')), sunCol = heads.findIndex((x) => x.startsWith('Sun'));
+    const row = (name: string) => [...table.querySelectorAll('tbody tr')].find((r) => (r.querySelector('.hname')?.textContent || '').includes(name))!;
+    const cellHasBox = (name: string, col: number) => !!row(name).children[col]?.querySelector('button.hk');
+    expect(cellHasBox('Vehicle cleaning', satCol)).toBe(false);
+    expect(cellHasBox('Sunday', satCol)).toBe(false);
+    expect(cellHasBox('Drink water', satCol)).toBe(true);
+    // Sunday is in the week shown (weeks start on Monday by default): its box is there
+    expect(cellHasBox('Vehicle cleaning', sunCol)).toBe(true);
+    localStorage.removeItem('lifemgr-hab-view');
+  });
+});

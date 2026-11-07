@@ -1043,7 +1043,11 @@ export function Habits() {
     );
   } else if (view === 'week' || view === 'month') {
     const sm = view === 'month';
-    body = (
+    // a day shows a habit's box only when it's due then (or was marked anyway): a Sundays-only habit has no box on a
+    // Saturday; a habit not due on any day shown isn't listed
+    const shows = (h: any, d: string) => dueOn(h, d) || hDone(h, d) || hMissed(h, d);
+    const weekHs = hs.filter((h: any) => dates.some((d) => shows(h, d)));
+    body = !weekHs.length ? <Empty>No habits due {sm ? 'this month' : 'this week'}.</Empty> : (
       <div className="card tw">
         <table className={sm ? 'hmonth' : ''}>
           <thead>
@@ -1061,14 +1065,14 @@ export function Habits() {
             </tr>
           </thead>
           <tbody>
-            {trackerRows(hs).map(({ h, key, head }) => {
+            {trackerRows(weekHs).map(({ h, key, head }) => {
               const sc = score(h);
               return (
                 <Fragment key={key}>
                 {head ? <tr className="hdivrow"><td colSpan={dates.length + 3}>{divider(head)}</td></tr> : null}
                 <tr>
                   <td className="hname">{habitName(h)}{acts(h)}</td>
-                  {dates.map((d) => <td key={d} style={{ textAlign: 'center', padding: sm ? '4px 1px' : undefined }}>{tick(h, d, sm ? 'sm' : '')}</td>)}
+                  {dates.map((d) => <td key={d} className={shows(h, d) ? undefined : 'hk-none'} style={{ textAlign: 'center', padding: sm ? '4px 1px' : undefined }}>{shows(h, d) ? tick(h, d, sm ? 'sm' : '') : null}</td>)}
                   <td style={{ whiteSpace: 'nowrap' }}>🔥 {hStreak(h)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{sc.done}/{sc.due}</td>
                 </tr>
