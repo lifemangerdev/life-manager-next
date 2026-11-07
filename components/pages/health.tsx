@@ -461,7 +461,9 @@ function Exercises() {
 /** Physical › 🏋️ Exercises: the kinds of exercise you do, each its own list: 🧘 Yoga and 💪 Physical exercises. */
 function AllExercises() {
   const { list } = useStore();
-  return <Tabbed label={`🧘 Yoga (${list('yoga').length})`} main={<Yoga />} more={[[`💪 Physical exercises (${list('exer').length})`, <Exercises key="phys" />]]} />;
+  // fixed tab names (a count in one would change it, and the open tab with it)
+  void list;
+  return <Tabbed label="🧘 Yoga" main={<Yoga />} more={[['💪 Physical exercises', <Exercises key="phys" />]]} />;
 }
 
 /** Exercises › 🧘 Yoga: your poses and breathing practices — Sanskrit name, type, level, how long you hold it, what it works, benefits and when to avoid it. */

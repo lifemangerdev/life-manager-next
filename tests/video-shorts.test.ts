@@ -11,3 +11,14 @@ describe('📱 shorts / reels', () => {
     expect(isShort({ url: 'https://youtu.be/abc' })).toBe(false);
   });
 });
+
+describe('an Instagram reel link', () => {
+  it('is set to Instagram even when the site shares no cover or title', async () => {
+    const real = globalThis.fetch;
+    globalThis.fetch = (async () => ({ ok: false, json: async () => ({}) })) as any;
+    try {
+      const { linkDetails } = await import('@/components/pages/lists');
+      expect(await linkDetails('video', 'https://www.instagram.com/reel/abc123/')).toEqual({ plat: 'Instagram' });
+    } finally { globalThis.fetch = real; }
+  });
+});

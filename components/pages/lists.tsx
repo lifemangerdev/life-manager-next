@@ -3,7 +3,7 @@ import { Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState }
 import { bizIds, C, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
-import { cm, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
+import { cm, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, CopyBtn, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { addInList, AttImg, GroupedCards, chipValues, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
@@ -45,12 +45,13 @@ export function useNotMet() {
 }
 
 const FLAG = '__flag';
-function StatusList({ k, label, statuses, empty, tabs, flagTab, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore }: { flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
+function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore }: { only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
   const { list, setKey, patch } = useStore();
-  const everything = list(k);
+  // `only`: just some of the list (e.g. Videos › Shorts), counts and all
+  const everything = only ? list(k).filter(only) : list(k);
   const shelved = archivable ? everything.filter((r: any) => r.arch).length : 0;
   const rows = archivable ? everything.filter((r: any) => !r.arch) : everything;
   // ticked rows change together, however many there are
@@ -84,7 +85,7 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, allFirst, onChan
         key={tab}
         k={k}
         empty={tab ? `Nothing in “${tab === FLAG ? flagTab![1] : tabs.find((t) => t[0] === tab)![1]}” yet.` : empty}
-        filter={(r) => (!archivable || !r.arch) && (!tab || (tab === FLAG ? flagged(r) : r.status === tab))}
+        filter={(r) => (!only || only(r)) && (!archivable || !r.arch) && (!tab || (tab === FLAG ? flagged(r) : r.status === tab))}
         bulk={archivable ? archBulk(false) : undefined}
         rowAct={archivable ? archOne(false) : undefined}
         defaults={tab === FLAG ? (typeof flagTab![0] === 'string' ? { [flagTab![0]]: 'on' } : undefined) : tab ? { status: tab } : undefined}
@@ -771,7 +772,9 @@ export async function linkDetails(k: string, url: string): Promise<{ title?: str
     return { image: ytThumb(id), title: song?.song, artist: song?.artist, lang: i ? songLanguage(i.title, i.author) : undefined, ...(secs ? { dur: mmss(secs) } : {}) };
   }
   const p = await linkPreview(url).catch(() => null);
-  return p ? { title: p.title, image: p.image, lang: p.lang } : {};
+  // a video elsewhere (Instagram, Vimeo…) still gets its platform, even when the site shares nothing else
+  const plat = k === 'video' ? { plat: PLAT_OF.find(([re]) => re.test(url))?.[1] || 'Other' } : {};
+  return p ? { title: p.title, image: p.image, lang: p.lang, ...plat } : plat;
 }
 
 const fillSong = (form: HTMLFormElement, name: string) => {
@@ -1073,7 +1076,9 @@ const fillFromYouTube = (form: HTMLFormElement, name: string) => {
   const el = form.elements as any;
   const field = (n: string) => el.namedItem(n) as HTMLInputElement | null;
   const url = field('url')?.value.trim() || '', id = ytId(url);
-  if (!id || form.dataset.yt === id) return;
+  // another site (Instagram, Vimeo, Facebook, TikTok…): its platform, and its title and cover where the site shares them
+  if (!id) { if (/^https?:\/\//i.test(url)) fillFromLink(form, url); return; }
+  if (form.dataset.yt === id) return;
   form.dataset.yt = id; // once per video, not on every keystroke
   const blank = (n: string) => { const x = field(n); return !!x && !x.value.trim(); };
   const plat = field('plat') as unknown as HTMLSelectElement | null;
@@ -1094,14 +1099,73 @@ const fillFromYouTube = (form: HTMLFormElement, name: string) => {
   ]);
 };
 
+const PLAT_OF: [RegExp, string][] = [[/instagram\.com/i, 'Instagram'], [/vimeo\.com/i, 'Vimeo'], [/facebook\.com|fb\.watch/i, 'Facebook'], [/(^|\/\/|\.)(x|twitter)\.com/i, 'X'], [/ted\.com/i, 'TED']];
+/** A video link that isn't YouTube: the platform, then the title and cover from the page's preview, when the site gives one. */
+function fillFromLink(form: HTMLFormElement, url: string) {
+  if (form.dataset.link === url) return;
+  form.dataset.link = url;
+  const el = form.elements as any;
+  const field = (n: string) => el.namedItem(n) as HTMLInputElement | null;
+  const blank = (n: string) => { const x = field(n); return !!x && !x.value.trim(); };
+  const plat = field('plat') as unknown as HTMLSelectElement | null;
+  const site = PLAT_OF.find(([re]) => re.test(url))?.[1] || 'Other';
+  if (plat && !plat.value) { plat.value = site; plat.dispatchEvent(new Event('change', { bubbles: true })); }
+  // a note under the cover photo box, about what couldn't be filled in
+  const note = (text: string) => {
+    const box = field('photo__url')?.closest('label');
+    if (!box) return;
+    let n = box.querySelector<HTMLElement>('.link-note');
+    if (!text) { n?.remove(); return; }
+    if (!n) { n = document.createElement('small'); n.className = 'mu link-note'; box.append(n); }
+    n.textContent = text;
+  };
+  note('');
+  linkPreview(url).then((p) => {
+    if (form.dataset.link !== url) return;
+    if (p?.title && blank('title')) setFieldValue(field('title')!, p.title);
+    if (p?.image && blank('photo__url') && !field('photo')?.files?.length) { setFieldValue(field('photo__url')!, p.image); return; }
+    if (blank('photo__url')) note(site === 'Instagram'
+      ? 'Instagram doesn’t share covers with other apps. Take a screenshot of the reel and paste it here (Ctrl / ⌘ + V), or choose the file.'
+      : 'This site didn’t share a cover. Paste a screenshot here (Ctrl / ⌘ + V), or choose a file.');
+  }).catch(() => {});
+}
+
 /** 📱 A short (reel): a Shorts / Reels / TikTok link, or a video of a minute or less (lengths are rounded up to the minute). */
 export const isShort = (r: any) => /youtube\.com\/shorts\/|instagram\.com\/reels?\/|tiktok\.com\/|facebook\.com\/reel/i.test(String(r?.url || '')) || (+r?.dur > 0 && +r.dur <= 1);
-export const Videos = () => (
-  <>
-    <Hint>Paste a YouTube link and the title, thumbnail, channel, length and language are filled in for you (the language is a guess from the title — change it if it’s off).</Hint>
-    <StatusList k="video" label="Videos" statuses={['To watch', 'In progress', 'Watched']} empty="No videos saved yet." tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} flagTab={[isShort, '📱 Shorts / Reels']} person={['Creator / YouTuber', 'creator']} onChange={fillFromYouTube} extra={[skillsCol('video')]} sortFields={['prio']} />
-  </>
-);
+/** Videos: 🗂️ All · ▶️ Videos (longer ones) · 📱 Shorts (Reels) · 📊 Analytics; each list keeps its To watch / In progress / Watched tabs. */
+export function Videos() {
+  const { list } = useStore();
+  const all = list('video');
+  const vlist = (key: string, only?: (r: any) => boolean, empty = 'No videos saved yet.') => (
+    <StatusList key={key} k="video" label="Videos" only={only} statuses={['To watch', 'In progress', 'Watched']} empty={empty} tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} person={['Creator / YouTuber', 'creator']} onChange={fillFromYouTube} extra={[skillsCol('video')]} sortFields={['prio']} />
+  );
+  const longs = all.filter((r: any) => !isShort(r)), shorts = all.filter(isShort);
+  const mins = (rs: any[]) => rs.reduce((a: number, r: any) => a + (+r.dur || 0), 0);
+  const watched = (rs: any[]) => rs.filter((r: any) => r.status === 'Watched');
+  const top = (rs: any[], f: string) => { const m = new Map<string, number>(); rs.forEach((r: any) => { const v = String(r[f] || '').trim(); if (v) m.set(v, (m.get(v) || 0) + 1); }); return [...m].sort((a, b) => b[1] - a[1]).slice(0, 5); };
+  const analytics = (
+    <>
+      <Stats>
+        <Stat l="▶️ Videos" v={String(longs.length)} s={`${watched(longs).length} watched · ${fmtMins(mins(watched(longs)))}`} />
+        <Stat l="📱 Shorts (Reels)" v={String(shorts.length)} s={`${watched(shorts).length} watched`} />
+        <Stat l="🍿 To watch" v={String(all.filter((r: any) => r.status === 'To watch').length)} s={fmtMins(mins(all.filter((r: any) => r.status === 'To watch'))) || undefined} />
+        <Stat l="⏱️ Time watched" v={fmtMins(mins(watched(all))) || '0 min'} />
+      </Stats>
+      {(['creator', 'plat'] as const).map((f) => { const t = top(all, f); return t.length ? (
+        <Card key={f} title={f === 'creator' ? '📺 Top creators / channels' : '📱 By platform'}>
+          <ul className="mus-ex">{t.map(([n, c]) => <li key={n}><b>{n}</b> <span className="mu">· {c} video{c === 1 ? '' : 's'}</span></li>)}</ul>
+        </Card>
+      ) : null; })}
+    </>
+  );
+  return (
+    <>
+      <Hint>Paste a YouTube link and the title, thumbnail, channel, length and language are filled in for you (the language is a guess from the title — change it if it’s off). A Shorts / Reels / TikTok link, or one a minute or less, is a short.</Hint>
+      {/* fixed tab names (a count in one would change it, and the open tab with it) */}
+      <Tabbed label="🗂️ All" main={vlist('all')} more={[['▶️ Videos', vlist('long', (r) => !isShort(r), 'No longer videos yet.')], ['📱 Shorts (Reels)', vlist('short', isShort, 'No shorts or reels yet.')]]} analytics={analytics} />
+    </>
+  );
+}
 export const Documentaries = () => <StatusList k="dcm" label="Documentaries" statuses={WATCH} empty="No documentaries yet." tabs={WATCH_TABS} person={['Director', 'dir']} />;
 export const Podcasts = () => <StatusList k="pod" label="Podcasts" statuses={['To listen', 'Listening', 'Listened']} empty="No podcasts yet." tabs={[['To listen', '🎧 To listen'], ['Listening', '▶️ Listening'], ['Listened', '✅ Listened']]} person={['Host', 'host']} />;
 export function Places() {
