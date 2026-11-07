@@ -1706,6 +1706,9 @@ export function ChecklistView({ v, onSet, reset, miss, fold, row }: { v: any; on
 export const refExtras = (f: Field, list: (k: string) => any[]): [string, string][] =>
   typeof f.refExtra === 'function' ? f.refExtra(list) : f.refExtra || [];
 
+/** A phone number to compare: its last 10 digits, so "+91 92506 96969" and "9250696969" are the same. */
+export const phoneKey = (v: any) => String(v ?? '').replace(/\D/g, '').slice(-10);
+
 /** A row's value for a field: stored, or worked out from the row for derived fields (e.g. time of day). */
 export const fieldVal = (f: Field, r: any, list?: (key: string) => any[]) => (f.derive ? f.derive(r, list) : r[f.n]);
 export const safeText = (v: any): string => {
@@ -2701,6 +2704,15 @@ export function Crud({
       const v = String(fd.get(uf.n) ?? '').trim();
       const scope = c.uniqueIn ? String(fd.get(c.uniqueIn) ?? '') : '';
       if (v && list(k).some((r: any) => r.id !== edit?.id && nameKey(r[uf.n]) === nameKey(v) && (!c.uniqueIn || String(r[c.uniqueIn] ?? '') === scope))) return setErr(`“${v}” already exists — use a different ${uf.l.toLowerCase()}.`);
+    }
+    // 📞 a phone number is saved once: not on two rows (in either of their phone fields), nor twice on one
+    {
+      const pfs = c.f.filter((f) => f.t === 'phone'), typed = pfs.map((f) => [f, String(fd.get(f.n) ?? '').trim()] as const).filter(([, v]) => phoneKey(v).length >= 6);
+      for (const [i, [f, v]] of typed.entries()) {
+        if (typed.slice(0, i).some(([, w]) => phoneKey(w) === phoneKey(v))) return setErr(`📞 ${v} is typed twice. Leave the ${f.l.toLowerCase()} blank, or use another number.`);
+        const other = list(k).find((r: any) => r.id !== edit?.id && pfs.some((g) => phoneKey(r[g.n]) === phoneKey(v)));
+        if (other) return setErr(`📞 ${v} is already saved for ${nameOf(other) || 'another one'}. A phone number can be saved only once.`);
+      }
     }
     for (const f of c.f) {
       if (f.t !== 'file') continue;
