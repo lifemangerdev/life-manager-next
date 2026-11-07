@@ -68,7 +68,8 @@ export function Todo() {
       label="👤 Personal"
       analytics={<TodoAnalytics only={(r) => today === '*' || rowScope(C.todo, r) === today} />}
       before={[['🗂️ All', <TodoTab key="all" which="*" />]]}
-      main={<PersonalTodo />}
+      // (no life-area tabs here: 🧩 By area groups the tasks by area)
+      main={<TodoTab key="life" which="life" />}
       more={[['💼 Work', <TodoTab key="work" which="work" />], ['📅 Today', <TodoTab key={'today' + today} which={today} part="today" />]]}
     />
   );
@@ -89,30 +90,6 @@ function todoTop(rows: any[], r: any) {
 const NO_AREA = '__none';
 
 /** Todo › 👤 Personal: all personal tasks, or one life area's (the choice is remembered in this browser). */
-function PersonalTodo() {
-  const { list } = useStore();
-  const [area, setAreaState] = useState('');
-  useEffect(() => { try { setAreaState(localStorage.getItem('lifemgr-todo-area') || ''); } catch {} }, []);
-  const setArea = (v: string) => { setAreaState(v); try { localStorage.setItem('lifemgr-todo-area', v); } catch {} };
-  const rows = list('todo');
-  const open = rows.filter((r: any) => r.status !== 'Completed').map((r: any) => todoTop(rows, r)).filter((t: any) => rowScope(C.todo, t) === 'life');
-  const count = (a: string) => open.filter((t: any) => (t.cat || NO_AREA) === a).length;
-  const cats = list(PROD_CATS_KEY);
-  // a task can still carry an area since removed from Life Areas
-  const names = [...new Set([...prodCatNames(cats), ...open.map((t: any) => t.cat).filter(Boolean)])].filter((n: string) => n !== 'Work');
-  const tabs: [string, string][] = [['', `🗂️ All (${open.length})`], ...names.filter((n: string) => count(n)).map((n: string): [string, string] => [n, `${prodLabel(cats, n)} (${count(n)})`])];
-  if (count(NO_AREA)) tabs.push([NO_AREA, `No life area (${count(NO_AREA)})`]);
-  const on = tabs.some(([v]) => v === area) ? area : '';
-  return (
-    <>
-      <div className="sub" role="tablist" aria-label="Life area">
-        {tabs.map(([v, l]) => <button key={v} type="button" role="tab" aria-selected={on === v} className={on === v ? 'on' : ''} onClick={() => setArea(v)}>{l}</button>)}
-      </div>
-      <TodoTab key="life" which="life" area={on} />
-    </>
-  );
-}
-
 function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 'life' | 'work'; area?: string; part?: 'tasks' | 'today' }) {
   const { S, list, add, setKey, patch } = useStore();
   // 🗂️ All follows the switch at the top: in 👤 Personal no work tasks (in its grouped views too), in 💼 Work only work ones

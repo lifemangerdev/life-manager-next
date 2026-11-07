@@ -17,20 +17,19 @@ const rows: Record<string, any[]> = {
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('Personal splits by life area on the same page, sub-tasks staying with their main task', async () => {
+it('Personal has no life-area tabs (By area groups by area): its personal tasks, sub-tasks staying with their main task', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Todo } = await import('@/components/pages/planner');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Todo)); });
   const click = async (re: RegExp, sel = 'button') => { await act(async () => { ([...el.querySelectorAll(sel)].find((b) => re.test(b.textContent || '')) as HTMLElement).click(); }); };
   await click(/Personal/);
-  const tabs = () => [...el.querySelectorAll('[aria-label="Life area"] button')].map((b) => b.textContent);
-  expect(tabs().join('|')).toMatch(/All \(4\).*Health.*\(2\).*Family.*\(1\).*No life area \(1\)/);
-  expect(tabs().join('|')).not.toMatch(/Work|Spirituality/);
-  await click(/Health/, '[aria-label="Life area"] button');
+  expect(el.querySelector('[aria-label="Life area"]')).toBeNull();
+  expect(el.textContent).not.toMatch(/No life area/);
   const text = el.textContent || '';
-  expect(text).toContain('Run');
-  expect(text).toContain('Stretch');
-  expect(text).not.toContain('Call mum');
+  for (const t of ['Run', 'Stretch', 'Call mum', 'Loose']) expect(text).toContain(t);
   expect(text).not.toContain('Invoice');
+  // 🧩 By area still groups them
+  await click(/By area/, '[aria-label="Todo view"] button');
+  expect([...el.querySelectorAll('.tcat-h b')].map((b) => b.textContent).join('|')).toMatch(/Health/);
 });
