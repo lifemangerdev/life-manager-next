@@ -293,7 +293,8 @@ export function Goals() {
               ...(openSideGoals.some((g) => !g.area) ? [{ value: NO_WAREA, label: 'No area', rows: openSideGoals.filter((g) => !g.area) }] : []),
             ]
         : view === 'status'
-          ? GOAL_STATUSES.filter((value) => value !== 'Completed').map((value) => ({ value, label: value, rows: openSideGoals.filter((g) => (g.status || 'Not started') === value) }))
+          // all three, Completed too (one row of three columns)
+          ? GOAL_STATUSES.map((value) => ({ value, label: value, rows: sideGoals.filter((g: any) => !g.arch && (g.status || 'Not started') === value) }))
           // in Work: by which business or job (🏢 Owala's Kitchen, 💼 a job…); in Personal / All: by Related to
           : view === 'related' && side !== 'work'
             ? ['Personal', 'Work', 'Both'].map((value) => ({
@@ -376,7 +377,7 @@ export function Goals() {
               </div>
             ) : (<>
           {sort.pickBar}
-          <div className={`goal-group-grid${groupMode === 'list' ? ' grouped-list' : ''}`}>
+          <div className={`goal-group-grid${groupMode === 'list' ? ' grouped-list' : ''}${view === 'status' ? ' st-grid3' : ''}`}>
             {groups.map((group) => { const key = `${side}|${group.value}`; sortTargets.current.set(key, { rows: group.rows, into: (source) => moveToGroup(source, group) }); return (
               <section
                 className={'goal-group' + (sort.dragging && sort.at?.group === key ? ' drop-into' : '')}

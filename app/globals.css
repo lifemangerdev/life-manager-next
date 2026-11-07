@@ -769,3 +769,7 @@ table.sheet td input:focus{outline:none}
 .sheet-color{display:inline-flex;align-items:center;gap:3px;font-size:13px;cursor:pointer;border:1px solid var(--bd);border-radius:8px;padding:2px 4px}.sheet-color input{width:22px;height:18px;padding:0;border:0;background:none}
 .sheet-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 10px;border:1px solid var(--ac);border-radius:10px;background:var(--acs);font-size:13px}.sheet-line .x{margin-left:auto}table.sheet th.line-on{background:var(--ac);color:#fff}table.sheet td.line-on{background:color-mix(in srgb,var(--ac) 12%,transparent)}
 .role-sub{margin:8px 0 0 6px;padding:6px 8px;border-left:3px solid var(--bd);border-radius:6px;background:color-mix(in srgb,var(--bg) 60%,transparent)}.role-sub h5{margin:0 0 4px;font-size:12.5px;display:flex;align-items:center;gap:4px}.role-sub.drop-into{border-left-color:var(--ac)}.role-sub-empty{display:block;font-size:11px}
+
+/* 🔖 By status: always one row of three (Not started · In progress · Completed), on every screen */
+.st-grid3,.goal-group-grid.st-grid3{grid-template-columns:repeat(3,minmax(0,1fr))!important}
+@media(max-width:600px){.st-grid3{gap:6px!important}.st-grid3 .tcat,.st-grid3 .goal-group{padding:6px!important;font-size:12.5px}}

@@ -472,8 +472,8 @@ function TodoByCategory({ which, display, only, onAdd, onEdit }: { which: '*' | 
 }
 
 function TodoByStatus({ which, display, only, onAdd, onEdit }: { which: '*' | 'life' | 'work'; display: string; only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
-  const { list } = useStore();
-  const rows = list('todo').filter(only);
+  const { list, patch } = useStore();
+  const rows = list('todo').filter(only).filter((r: any) => !r.arch);
   const groups: TaskGroup[] = TODO_STATUS.map((status) => ({
     key: status,
     title: `${status === 'Completed' ? '✅' : status === 'In progress' ? '🔄' : '○'} ${status}`,
@@ -484,7 +484,8 @@ function TodoByStatus({ which, display, only, onAdd, onEdit }: { which: '*' | 'l
   return (
     <>
       <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd({})}>＋ Add task</button></div>
-      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} listMode={display === 'list'} />
+      {/* always one row of three: Not started · In progress · Completed; dropped in another, a task takes that status */}
+      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} grid="tcat-grid st-grid3" listMode={display === 'list'} onMove={(r, g) => patch('todo', r.id, { status: g.key, done: g.key === 'Completed', edited: new Date().toISOString() })} />
     </>
   );
 }
