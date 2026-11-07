@@ -24,6 +24,11 @@ it('Productivity has an Overview tab first: goals, todo, habits, schedule, calen
   // a Sunday habit isn't due on a Saturday: 1 of 1 done
   expect(html).toContain('1 / 1');
   expect(html).toContain('Overdue');
+  // both sections, each under its heading
+  expect(html.indexOf('🎯 Productivity')).toBeLessThan(html.indexOf('Vision and Goals'));
+  expect(html.indexOf('⏰ Time')).toBeLessThan(html.indexOf('Schedule today'));
+  expect(html.indexOf('Journal')).toBeLessThan(html.indexOf('⏰ Time'));
+  expect(html).toContain('Ideal schedule');
 });
 
 it('grouped Goals / Todo cards keep their buttons apart from the text (full width)', async () => {

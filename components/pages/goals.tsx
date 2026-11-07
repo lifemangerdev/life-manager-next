@@ -548,8 +548,8 @@ export function Goals() {
 }
 
 /**
- * 📊 Productivity › Overview: the section at a glance, a card for each part (Vision and Goals, Todo, Habit Tracker,
- * Schedule, Calendar, Time Tracker, Journal), each opening its page. Follows the Personal / Work switch at the top.
+ * 📊 Productivity Overview: the Productivity and Time sections at a glance, under their headings (🎯 Vision and Goals, Todo,
+ * Habit Tracker, Journal; ⏰ Schedule, Calendar, Time Tracker), each card opening its page. Follows the Personal / Work switch.
  */
 export function ProductivityOverview() {
   const { list } = useStore();
@@ -572,6 +572,7 @@ export function ProductivityOverview() {
   const now = new Date().toTimeString().slice(0, 5);
   const sched = on('sch').filter((x: any) => x.from && occursOn(x, t)).sort((a: any, b: any) => String(a.from).localeCompare(String(b.from)));
   const next = sched.find((x: any) => String(x.from) >= now);
+  const ideal = on('schi').filter((x: any) => x.from && occursOn(x, t));
   // 📅 events this week; ⏱️ time tracked today; 📓 today's journal
   const events = list('ev').filter((e: any) => week.includes(e.date)).length;
   const tracked = totalMins(on('tt').filter((r: any) => r.date === t));
@@ -584,14 +585,19 @@ export function ProductivityOverview() {
         <Stat l="🔁 Habits today" v={`${doneHabs} / ${dueHabs.length}`} s="done / due" />
         <Stat l="⏱️ Tracked today" v={fmtDur(tracked)} />
       </Stats>
+      {/* the two sections this covers, each under its heading */}
+      <h3 className="ov-sec-h">🎯 Productivity</h3>
       <div className="hg">
         <HomeCard go="goals:x" icon="🏔️" title="Vision and Goals" rows={[['Open goals', openGoals.length], ['In progress', goals.filter((g: any) => g.status === 'In progress').length], ['Completed', goals.filter((g: any) => g.status === 'Completed').length], ['Target date passed', openGoals.filter((g: any) => g.by && g.by < t).length]]} />
         <HomeCard go="goals:x" icon="✅" title="Todo" rows={[['Due today', dueToday], ['Overdue', overdue], ['Open', open.length], ['📌 Important & 🚨 urgent', open.filter((r: any) => r.important && r.urgent).length]]} />
         <HomeCard go="habits:x" icon="🔁" title="Habit Tracker" rows={[['Due today', dueHabs.length], ['Done today', doneHabs], ['Still to do', dueHabs.filter((h: any) => !hDone(h, t) && (h.log || {})[t] !== 'x').map((h: any) => h.name).slice(0, 3).join(', ') || '—']]} />
-        <HomeCard go="sched:week" icon="🗓️" title="Schedule today" rows={[['Activities', sched.length], ['Next', next ? `${fmtTime(next.from)} ${next.title}` : '—']]} />
+        <HomeCard go="jr:x" icon="📓" title="Journal" rows={[['Today', wrote ? '✓ Written' : 'Not yet'], ['Entries', list('jr').length]]} />
+      </div>
+      <h3 className="ov-sec-h">⏰ Time</h3>
+      <div className="hg">
+        <HomeCard go="sched:week" icon="🗓️" title="Schedule today" rows={[['Current schedule', `${sched.length} activities`], ['Next', next ? `${fmtTime(next.from)} ${next.title}` : '—'], ['Ideal schedule', `${ideal.length} activities`]]} />
         <HomeCard go="cal:x" icon="📅" title="Calendar" rows={[['Events in the next 7 days', events], ['Today', list('ev').filter((e: any) => e.date === t).map((e: any) => e.title).slice(0, 2).join(', ') || '—']]} />
         <HomeCard go="timer:x" icon="⏱️" title="Time Tracker" rows={[['Today', fmtDur(tracked)], ['This week', fmtDur(totalMins(on('tt').filter((r: any) => weekOf(r.date) === weekOf(t))))]]} />
-        <HomeCard go="jr:x" icon="📓" title="Journal" rows={[['Today', wrote ? '✓ Written' : 'Not yet'], ['Entries', list('jr').length]]} />
       </div>
     </>
   );
