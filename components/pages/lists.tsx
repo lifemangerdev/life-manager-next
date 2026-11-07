@@ -45,7 +45,7 @@ export function useNotMet() {
 }
 
 const FLAG = '__flag';
-function StatusList({ k, label, statuses, empty, tabs, flagTab, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore }: { flagTab?: [string, string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
+function StatusList({ k, label, statuses, empty, tabs, flagTab, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore }: { flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -65,6 +65,8 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, allFirst, onChan
   // opened from the sidebar search: All, so the item shows whatever its status
   const [tab, setTab] = useState(tabs && !allFirst && !findingIn(k) ? tabs[0][0] : '');
   const count = (s: string) => rows.filter((r: any) => r.status === s).length;
+  // `flagTab` is a box to be ticked (a field) or a test (e.g. a video of a minute or less)
+  const flagged = (r: any) => !!flagTab && (typeof flagTab[0] === 'function' ? flagTab[0](r) : !!r[flagTab[0]]);
   const all = <button className={tab === '' ? 'on' : ''} onClick={() => setTab('')}>{allFirst ? `🗂️ All ${label.toLowerCase()}` : 'All'} ({rows.length})</button>;
   const main = tabs ? (
     <>
@@ -74,7 +76,7 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, allFirst, onChan
           <button key={s} className={tab === s ? 'on' : ''} onClick={() => setTab(s)}>{l} ({count(s)})</button>
         ))}
         {/* `flagTab` [field, label]: a tab of the rows with that box ticked, whatever their status (e.g. ⭐ Frequently visited) */}
-        {flagTab ? <button className={tab === FLAG ? 'on' : ''} onClick={() => setTab(FLAG)}>{flagTab[1]} ({rows.filter((r: any) => !!r[flagTab[0]]).length})</button> : null}
+        {flagTab ? <button className={tab === FLAG ? 'on' : ''} onClick={() => setTab(FLAG)}>{flagTab[1]} ({rows.filter(flagged).length})</button> : null}
         {allFirst ? null : all}
       </div>
       {/* keyed by tab so the add form starts on that tab's status */}
@@ -82,10 +84,10 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, allFirst, onChan
         key={tab}
         k={k}
         empty={tab ? `Nothing in “${tab === FLAG ? flagTab![1] : tabs.find((t) => t[0] === tab)![1]}” yet.` : empty}
-        filter={(r) => (!archivable || !r.arch) && (!tab || (tab === FLAG ? !!r[flagTab![0]] : r.status === tab))}
+        filter={(r) => (!archivable || !r.arch) && (!tab || (tab === FLAG ? flagged(r) : r.status === tab))}
         bulk={archivable ? archBulk(false) : undefined}
         rowAct={archivable ? archOne(false) : undefined}
-        defaults={tab === FLAG ? { [flagTab![0]]: 'on' } : tab ? { status: tab } : undefined}
+        defaults={tab === FLAG ? (typeof flagTab![0] === 'string' ? { [flagTab![0]]: 'on' } : undefined) : tab ? { status: tab } : undefined}
         editable
         confirmDelete={label.toLowerCase().replace(/s$/, '')}
         onChange={onChange}
@@ -762,7 +764,7 @@ export async function linkDetails(k: string, url: string): Promise<{ title?: str
     const i = await ytInfo(url).catch(() => null);
     if (k !== 'mus') {
       const long = k === 'video' ? await ytDuration(id).catch(() => 0) : 0;
-      return { image: ytThumb(id), title: i?.title, lang: i ? guessLanguage(i.title) : undefined, ...(k === 'video' ? { creator: i?.author, plat: 'YouTube', ...(long ? { dur: String(Math.max(1, Math.round(long / 60))) } : {}) } : {}) };
+      return { image: ytThumb(id), title: i?.title, lang: i ? guessLanguage(i.title) : undefined, ...(k === 'video' ? { creator: i?.author, plat: 'YouTube', ...(long ? { dur: String(Math.max(1, Math.ceil(long / 60))) } : {}) } : {}) };
     }
     const secs = await ytDuration(id).catch(() => 0);
     const song = i ? songFromYouTube(i.title, i.author) : null;
@@ -1087,15 +1089,17 @@ const fillFromYouTube = (form: HTMLFormElement, name: string) => {
       if (lang && blank('lang')) setFieldValue(field('lang')!, lang);
     }),
     ytDuration(id).then((secs) => {
-      if (secs && form.dataset.yt === id && blank('dur')) setFieldValue(field('dur')!, String(Math.max(1, Math.round(secs / 60))));
+      if (secs && form.dataset.yt === id && blank('dur')) setFieldValue(field('dur')!, String(Math.max(1, Math.ceil(secs / 60))));
     }),
   ]);
 };
 
+/** 📱 A short (reel): a Shorts / Reels / TikTok link, or a video of a minute or less (lengths are rounded up to the minute). */
+export const isShort = (r: any) => /youtube\.com\/shorts\/|instagram\.com\/reels?\/|tiktok\.com\/|facebook\.com\/reel/i.test(String(r?.url || '')) || (+r?.dur > 0 && +r.dur <= 1);
 export const Videos = () => (
   <>
     <Hint>Paste a YouTube link and the title, thumbnail, channel, length and language are filled in for you (the language is a guess from the title — change it if it’s off).</Hint>
-    <StatusList k="video" label="Videos" statuses={['To watch', 'In progress', 'Watched']} empty="No videos saved yet." tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} person={['Creator / YouTuber', 'creator']} onChange={fillFromYouTube} extra={[skillsCol('video')]} sortFields={['prio']} />
+    <StatusList k="video" label="Videos" statuses={['To watch', 'In progress', 'Watched']} empty="No videos saved yet." tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} flagTab={[isShort, '📱 Shorts / Reels']} person={['Creator / YouTuber', 'creator']} onChange={fillFromYouTube} extra={[skillsCol('video')]} sortFields={['prio']} />
   </>
 );
 export const Documentaries = () => <StatusList k="dcm" label="Documentaries" statuses={WATCH} empty="No documentaries yet." tabs={WATCH_TABS} person={['Director', 'dir']} />;

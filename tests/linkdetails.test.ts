@@ -11,7 +11,7 @@ describe('a pasted link', () => {
   });
   it('gives anything else its cover and title', async () => {
     const { linkDetails } = await import('@/components/pages/lists');
-    expect(await linkDetails('video', 'https://youtu.be/dQw4w9WgXcQ')).toMatchObject({ title: 'Tum Hi Ho - Arijit Singh', creator: 'T-Series', plat: 'YouTube', dur: '4' });
+    expect(await linkDetails('video', 'https://youtu.be/dQw4w9WgXcQ')).toMatchObject({ title: 'Tum Hi Ho - Arijit Singh', creator: 'T-Series', plat: 'YouTube', dur: '5' }); // lengths round up, so 60 s or less is 1 min (a short)
     expect(await linkDetails('crs', 'https://udemy.com/x')).toMatchObject({ title: 'Page', image: 'https://x/i.jpg' });
   });
 });
