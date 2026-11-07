@@ -4,7 +4,7 @@ import { bizIds, jobLabel, onSide, Side, sideDefaults, wcatIcon, wcatValues } fr
 import { useStore } from '@/lib/store';
 import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
 import { fmtDate, today } from '@/lib/util';
-import { PROD_CATS_KEY, prodLabel, SUB_SEP } from '@/lib/categories';
+import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, checkItems, ChecklistView, Crud, Hint, LinkText, safeText } from '../Crud';
 
@@ -70,7 +70,8 @@ function StatementCard({ side }: { side: Side }) {
   );
 }
 
-const TENURES: [string, string][] = [['1 week', 'By week'], ['1 month', 'By month'], ['1 quarter', 'By quarter'], ['1 year', 'By year'], ['5 years', 'By 5 years']];
+const TENURES: [string, string][] = [['1 week', 'By week'], ['1 month', 'By month'], ['1 quarter', 'By quarter'], ['1 year', 'By year'], ['5 years', 'By 5 years'], ['10 years', 'By 10 years'], ['Lifetime', 'Lifetime']];
+const GOAL_STATUSES = ['Not started', 'In progress', 'Completed'];
 
 /** ✅ The tasks towards a goal, indented under it; each can be ticked right here. */
 function GoalTasks({ rows }: { rows: any[] }) {
@@ -113,8 +114,11 @@ export function Goals() {
     );
   };
   const [mode, setMode] = useChartMode('goals');
-  // 🔭 by how long a goal's horizon is
+  const [view, setView] = useState<'all' | 'horizon' | 'area' | 'status'>('all');
+  // Group filters for the Goals views.
   const [tenure, setTenure] = useState('');
+  const [area, setArea] = useState('');
+  const [status, setStatus] = useState('');
   // 💼 Work splits by business area; only areas that have goals get a tab
   const [warea, setWarea] = useState('');
   const workGoals = all.filter((g: any) => onSide(g, 'work'));
@@ -125,39 +129,69 @@ export function Goals() {
   const wOn = wTabs.some(([v]) => v === warea) ? warea : '';
   const inArea = (g: any, side: Side) => onSide(g, side) && (side !== 'work' || !wOn || goalArea(all, g) === wOn);
   const count = (rows: any[], key: (g: any) => string) => rows.reduce((a: Record<string, number>, g: any) => { const k = key(g); a[k] = (a[k] || 0) + 1; return a; }, {});
-  const body = (side: Side) => (
-    <>
-      <StatementCard side={side} />
-      {side === 'work' ? (
-        <div className="sub" role="tablist" aria-label="Business area">
-          {wTabs.map(([v, l]) => <button key={v} type="button" role="tab" aria-selected={wOn === v} className={wOn === v ? 'on' : ''} onClick={() => setWarea(v)}>{l}</button>)}
+  const body = (side: Side) => {
+    const sideGoals = all.filter((g: any) => onSide(g, side));
+    const lifeAreas = [...new Set([...prodCatNames(list(PROD_CATS_KEY)), ...sideGoals.map((g: any) => g.area)])].filter(Boolean);
+    const areaCountFor = (value: string) => sideGoals.filter((g: any) => (side === 'work' ? goalArea(all, g) : g.area || '') === value).length;
+    const areaTabs = side === 'work'
+      ? wTabs
+      : [['', `🗂️ All areas (${sideGoals.length})`], ...lifeAreas.map((a): [string, string] => [a, `${prodLabel(list(PROD_CATS_KEY), a)} (${areaCountFor(a)})`]), ...(sideGoals.some((g: any) => !g.area) ? [[NO_WAREA, `No area (${areaCountFor('')})`]] as [string, string][] : [])];
+    const selectedArea = view === 'area' && areaTabs.some(([v]) => v === area) ? area : '';
+    const filtered = (g: any) => inArea(g, side)
+      && (!tenure || (tenure === NO_WAREA ? !g.horizon : g.horizon === tenure))
+      && (!status || (g.status || 'Not started') === status)
+      && (view !== 'horizon' || !tenure || (tenure === NO_WAREA ? !g.horizon : g.horizon === tenure))
+      && (view !== 'status' || !status || (g.status || 'Not started') === status)
+      && (view !== 'area' || !selectedArea || (side === 'work'
+        ? selectedArea === NO_WAREA ? goalArea(all, g) === NO_WAREA : goalArea(all, g) === selectedArea
+        : selectedArea === NO_WAREA ? !g.area : g.area === selectedArea));
+    return (
+      <>
+        <StatementCard side={side} />
+        <Hint>Anything you’re aiming for or working to finish, from a lifetime dream to a piece of work with a deadline. Put one under another with Part of, break it into sub tasks, and link everyday tasks to it from Todo.</Hint>
+        <div className="sub" role="tablist" aria-label="Goals view">
+          <button type="button" role="tab" aria-selected={view === 'all'} className={view === 'all' ? 'on' : ''} onClick={() => setView('all')}>🗂️ All</button>
+          <button type="button" role="tab" aria-selected={view === 'horizon'} className={view === 'horizon' ? 'on' : ''} onClick={() => setView('horizon')}>🔭 By time horizon</button>
+          <button type="button" role="tab" aria-selected={view === 'area'} className={view === 'area' ? 'on' : ''} onClick={() => setView('area')}>🧩 By area</button>
+          <button type="button" role="tab" aria-selected={view === 'status'} className={view === 'status' ? 'on' : ''} onClick={() => setView('status')}>🔖 By status</button>
         </div>
-      ) : null}
-      <Hint>Anything you’re aiming for or working to finish, from a lifetime dream to a piece of work with a deadline. Put one under another with Part of, break it into sub tasks, and link everyday tasks to it from Todo.</Hint>
-      <div className="pills" role="group" aria-label="Goals by tenure" style={{ marginBottom: 12 }}>
-        <button type="button" className={!tenure ? 'on' : ''} onClick={() => setTenure('')}>All</button>
-        {TENURES.map(([h, l]) => <button key={h} type="button" className={tenure === h ? 'on' : ''} onClick={() => setTenure(h)}>{l} ({all.filter((g: any) => inArea(g, side) && g.horizon === h).length})</button>)}
-      </div>
+        <div className="pills" role="group" aria-label="Goals by time horizon" style={{ marginBottom: 12 }}>
+          <button type="button" className={!tenure ? 'on' : ''} onClick={() => setTenure('')}>All horizons</button>
+          {TENURES.map(([h, l]) => <button key={h} type="button" className={tenure === h ? 'on' : ''} onClick={() => setTenure(h)}>{l} ({sideGoals.filter((g: any) => g.horizon === h).length})</button>)}
+          {sideGoals.some((g: any) => !g.horizon) ? <button type="button" className={tenure === NO_WAREA ? 'on' : ''} onClick={() => setTenure(NO_WAREA)}>Not set ({sideGoals.filter((g: any) => !g.horizon).length})</button> : null}
+        </div>
+        {view === 'area' ? (
+          <div className="pills" role="group" aria-label={side === 'work' ? 'Goals by business area' : 'Goals by area'} style={{ marginBottom: 12 }}>
+            {areaTabs.map(([v, l]) => <button key={v} type="button" className={(!selectedArea && !v) || selectedArea === v ? 'on' : ''} onClick={() => setArea(v)}>{l}</button>)}
+          </div>
+        ) : null}
+        {view === 'status' ? (
+          <div className="pills" role="group" aria-label="Goals by status" style={{ marginBottom: 12 }}>
+            <button type="button" className={!status ? 'on' : ''} onClick={() => setStatus('')}>All statuses</button>
+            {GOAL_STATUSES.map((s) => <button key={s} type="button" className={status === s ? 'on' : ''} onClick={() => setStatus(s)}>{s} ({sideGoals.filter((g: any) => (g.status || 'Not started') === s).length})</button>)}
+          </div>
+        ) : null}
       <Crud
-        key={`${side}-${tenure}-${side === 'work' ? wOn : ''}`}
+        key={`${side}-${view}-${tenure}-${selectedArea}-${status}`}
         k="goal"
         reorderable
-        filter={(g) => inArea(g, side) && (!tenure || g.horizon === tenure)}
+        filter={filtered}
         empty="No goals yet — add what you want to achieve."
         editable
         photoInTitle
         confirmDelete="goal"
         parentField="parent"
         childLabel="sub-goal"
-        defaults={{ ...sideDefaults(side), ...(side === 'work' && wOn && wOn !== NO_WAREA ? { wcat: wOn } : {}), status: 'Not started', ...(tenure ? { horizon: tenure } : {}) }}
+        defaults={{ ...sideDefaults(side), ...(view === 'area' && selectedArea && selectedArea !== NO_WAREA ? { ...(side === 'work' ? { wcat: selectedArea } : { area: selectedArea }) } : {}), status: status || 'Not started', ...(view === 'horizon' && tenure && tenure !== NO_WAREA ? { horizon: tenure } : {}) }}
         card={card}
         // the table shows just these, in this order, then created / edited
         tableOrder={['title', 'why', 'status', 'area', 'wcat', 'steps', 'horizon', 'start', 'by']}
         tableHide={['share', 'biz', 'photo', 'measure', 'notes']}
       subRows={(g) => (tasksFor(g).length ? <GoalTasks rows={tasksFor(g)} /> : null)}
       />
-    </>
-  );
+      </>
+    );
+  };
   return (
     <Tabbed
       label="👤 Personal"
