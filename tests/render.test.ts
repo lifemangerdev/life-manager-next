@@ -156,9 +156,9 @@ describe('formatting buttons', () => {
   });
 });
 describe('goals', () => {
-  it('are one list: no type to choose, nothing kept back for one kind', async () => {
+  it('are one list, asking its type, nothing kept back for one kind', async () => {
     const { C, NAV } = await import('@/lib/config');
-    expect(C.goal.f.some((x: any) => x.n === 'kind')).toBe(false);
+    expect(C.goal.f.some((x: any) => x.n === 'kind')).toBe(true);
     expect(C.goal.f.filter((x: any) => x.showWhen).map((x: any) => x.n)).toEqual(['biz', 'wcat']);
     const by = (n: string): any => C.goal.f.find((x: any) => x.n === n);
     expect(by('measure').addHide).toBe(true);
@@ -170,8 +170,8 @@ describe('goals', () => {
     const { rowScope } = await import('@/lib/config');
     expect(rowScope(C.goal, { biz: ['wk:3'] })).toBe('work');
     expect(rowScope(C.goal, {})).toBe('life');
-    expect((C.goal.f.find((x: any) => x.n === 'horizon') as any).o.slice(0, 4)).toEqual(['1 week', '1 month', '1 quarter', '1 year']);
-    expect(NAV.find((n) => n.k === 'goals')?.t).toBe('Goals');
+    expect((C.goal.f.find((x: any) => x.n === 'horizon') as any).o.slice(0, 5)).toEqual(['1 day', '1 week', '1 month', '1 quarter', '1 year']);
+    expect(NAV.find((n) => n.k === 'goals')?.t).toBe('Vision and Goals');
     const { Goals } = await import('@/components/pages/goals');
     const html = renderToString(h(Goals));
     expect(html).not.toContain('Projects (');
@@ -188,7 +188,7 @@ describe('the goals table', () => {
 describe('goals order', () => {
   it('can be dragged', async () => {
     const { readFileSync } = await import('node:fs');
-    expect(readFileSync('components/pages/goals.tsx', 'utf8')).toMatch(/k="goal"\s+reorderable/);
+    expect(readFileSync('components/pages/goals.tsx', 'utf8')).toMatch(/k="goal"[\s\S]{0,200}reorderable/);
   });
 });
 describe('a schedule line', () => {

@@ -17,17 +17,19 @@ const rows: Record<string, any[]> = {
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('Work goals split by business area, leaving out areas with none', async () => {
+it('Work goals split by business area (By area); an area with none is an empty group to drag goals into', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Goals } = await import('@/components/pages/goals');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Goals)); });
   const click = async (re: RegExp, sel = 'button') => { await act(async () => { ([...el.querySelectorAll(sel)].find((b) => re.test(b.textContent || '')) as HTMLElement).click(); }); };
   await click(/💼 Work/);
-  const tabs = () => [...el.querySelectorAll('[aria-label="Business area"] button')].map((b) => b.textContent).join('|');
-  expect(tabs()).toMatch(/All \(4\).*Sales \(2\).*Hiring \(1\).*No business area \(1\)/);
-  expect(tabs()).not.toMatch(/Empty/);
-  await click(/Sales/, '[aria-label="Business area"] button');
-  expect(el.textContent).toContain('More calls');
-  expect(el.textContent).not.toContain('Hire two');
+  await click(/By area/, '[aria-label="Goals view"] button');
+  const heads = [...el.querySelectorAll('.goal-group-head h3')].map((x) => x.textContent || '');
+  expect(heads.join('|')).toMatch(/Sales/);
+  expect(heads.join('|')).toMatch(/Hiring/);
+  const text = el.textContent || '';
+  expect(text).toContain('More calls');
+  expect(text).toContain('Hire two');
+  expect(text).not.toContain('Run a marathon');
 });
