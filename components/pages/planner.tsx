@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { bizIds, C, NAV, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
+import { bizIds, C, NAV, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
@@ -10,7 +10,7 @@ import { dayMoney } from '@/lib/daymoney';
 import { finishedOn } from '@/lib/resources';
 import { needOrWant } from './finance';
 import { pct, Rate, schCompletion } from '@/lib/schstats';
-import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
+import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
 import { COVERS_KEY, coverToAlbum } from '../PageCover';
 import { printTables } from '@/lib/print';
@@ -227,7 +227,7 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
                     {list('todo').filter(inTab).filter((r: any) => r.status !== 'Completed').map((r: any) => <tr key={r.id}><td><button type="button" className="link" onClick={() => todoApi.current?.edit(r)}>{r.text || 'Untitled task'}</button></td><td>{r.status || 'Not started'}</td><td>{r.due ? fmtDate(r.due) : '—'}</td><td>{r.cat || '—'}</td></tr>)}
                   </tbody></table>
                 </div>
-              ) : tview === 'cat' ? <TodoByCategory only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
+              ) : tview === 'cat' ? <TodoByCategory which={which} only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
             </>
           ) : null}
           {tview === 'mx' ? <TodoMatrix only={inTab} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : null}
@@ -363,14 +363,27 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid' }: { groups: Task
 }
 
 /** Todo › By category: a card per category that has open tasks. */
-function TodoByCategory({ only, onAdd, onEdit }: { only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
+function TodoByCategory({ which, only, onAdd, onEdit }: { which: '*' | 'life' | 'work'; only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list } = useStore();
-  const cats = list(PROD_CATS_KEY), names = prodCatNames(cats);
   const open = list('todo').filter((r: any) => only(r) && r.status !== 'Completed');
-  const groups: TaskGroup[] = [
-    ...names.map((c) => ({ key: c, title: prodLabel(cats, c), rows: open.filter((r: any) => r.cat === c), defaults: { cat: c }, ...(c === 'Work' ? { subOf: (r: any) => workName(list, r.work) } : {}) })),
-    { key: '', title: '❔ No category', rows: open.filter((r: any) => !r.cat || !names.includes(r.cat)), defaults: {} },
-  ];
+  const groups: TaskGroup[] = which === 'work'
+    ? [...new Set([
+      ...wcatValues(list).map((v: string) => v.split(SUB_SEP)[0]),
+      ...open.map((r: any) => String(r.wcat || '').split(SUB_SEP)[0]).filter(Boolean),
+    ])].map((value) => ({
+      key: value,
+      title: `${wcatIcon(list, value) ? wcatIcon(list, value) + ' ' : ''}${value}`,
+      rows: open.filter((r: any) => String(r.wcat || '').split(SUB_SEP)[0] === value && rowScope(C.todo, r) !== 'life'),
+      defaults: { cat: 'Work', wcat: value },
+      subOf: (r: any) => workName(list, r.work),
+    }))
+    : (() => {
+      const cats = list(PROD_CATS_KEY), names = prodCatNames(cats);
+      return [
+        ...names.map((c) => ({ key: c, title: prodLabel(cats, c), rows: open.filter((r: any) => r.cat === c && r.cat !== 'Work'), defaults: { cat: c } })),
+        { key: '', title: '❔ No category', rows: open.filter((r: any) => !r.cat || (r.cat !== 'Work' && !names.includes(r.cat))), defaults: {} },
+      ];
+    })();
   return (
     <>
       <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd({})}>＋ Add task</button></div>
