@@ -432,9 +432,11 @@ describe('dish meal type', () => {
   });
 });
 describe('Todo', () => {
-  it('opens on Today', async () => {
+  it('has Today beside All, Personal and Work (one row of tabs, like Goals)', async () => {
     const { readFileSync } = await import('node:fs');
-    expect(readFileSync('components/pages/planner.tsx', 'utf8')).toContain("before={[['📅 Today', todayTab]]}");
+    const src = readFileSync('components/pages/planner.tsx', 'utf8');
+    expect(src).toContain("['📅 Today', <TodoTab");
+    expect(src).not.toContain('label="📋 Tasks"');
   });
   it('bulk edits only what was picked', async () => {
     const { todoBulkChanges } = await import('@/components/BulkTodo');

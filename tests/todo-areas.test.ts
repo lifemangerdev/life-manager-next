@@ -24,7 +24,6 @@ it('Personal splits by life area on the same page, sub-tasks staying with their 
   await act(async () => { createRoot(el).render(h(Todo)); });
   const click = async (re: RegExp, sel = 'button') => { await act(async () => { ([...el.querySelectorAll(sel)].find((b) => re.test(b.textContent || '')) as HTMLElement).click(); }); };
   await click(/Personal/);
-  await click(/Tasks/);
   const tabs = () => [...el.querySelectorAll('[aria-label="Life area"] button')].map((b) => b.textContent);
   expect(tabs().join('|')).toMatch(/All \(4\).*Health.*\(2\).*Family.*\(1\).*No life area \(1\)/);
   expect(tabs().join('|')).not.toMatch(/Work|Spirituality/);

@@ -74,14 +74,15 @@ it('the link and code open a read-only Work side, and a wrong code does not', as
   await enter('MY-SECRET-CODE');
   expect(el.textContent).toContain('View only');
   const nav = el.querySelector('nav')!;
-  expect(nav.textContent).toContain('Todo');
+  expect(nav.textContent).toContain('Vision and Goals'); // (Todo is inside it)
   for (const hidden of ['Settings', 'Journal', 'Diet', 'Docs', 'Photos', 'Study']) expect(nav.textContent).not.toContain(hidden);
   const open = async (name: string) => {
     await act(async () => { ([...nav.querySelectorAll('button')].find((b) => (b.textContent || '').includes(name)) as HTMLElement).click(); });
     await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
   };
-  await open('Todo');
-  await act(async () => { ([...el.querySelectorAll('main button')].find((b) => /Tasks/.test(b.textContent || '')) as HTMLElement | undefined)?.click(); });
+  // Todo is a tab of Vision and Goals
+  await open('Vision and Goals');
+  await act(async () => { ([...el.querySelectorAll('main [role="tab"]')].find((b) => /Todo/.test(b.textContent || '')) as HTMLElement | undefined)?.click(); });
   expect(el.textContent).toContain('Call lead');
   expect(el.textContent).not.toContain('SECRET');
   expect([...el.querySelectorAll('main button')].filter((b) => /^＋/.test(b.textContent || '') || b.getAttribute('title') === 'Edit' || b.getAttribute('title') === 'Delete')).toEqual([]);

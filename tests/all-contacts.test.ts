@@ -40,3 +40,13 @@ describe('social media buttons', () => {
     expect(renderToString(h(SocialLinks, { r: { name: 'Nobody' } }))).toBe('');
   });
 });
+
+describe('Vision and Goals', () => {
+  it('is the page name, and its old addresses still open it', async () => {
+    const { NAV } = await import('@/lib/config');
+    const { parseRoute, routePath } = await import('@/lib/slug');
+    expect(NAV.find((n) => n.k === 'goals')!.t).toBe('Vision and Goals');
+    expect(routePath('goals', 'x')).toBe('/vision-and-goals');
+    for (const p of ['/goals', '/goals-and-todo', '/vision-and-goals']) expect(parseRoute(p)).toEqual({ tab: 'goals', sub: 'x' });
+  });
+});

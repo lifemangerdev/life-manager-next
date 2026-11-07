@@ -55,8 +55,22 @@ function printTodo(list: (k: string) => any[]) {
 }
 
 /** Todo in tabs: 🗂️ All, 👤 Personal, 💼 Work (the Work category). */
+/**
+ * ✅ Todo: 🗂️ All · 👤 Personal · 💼 Work (each its tasks, with their views: by time horizon, area, status…), 📅 Today
+ * (due today or overdue, on the side the switch at the top picks) and 📊 Analytics — one row of tabs, like Goals.
+ */
 export function Todo() {
-  return <Tabbed label="👤 Personal" before={[['🗂️ All', <TodoTab key="all" which="*" />]]} main={<PersonalTodo />} more={[['💼 Work', <TodoTab key="work" which="work" />]]} />;
+  const scope = useScope();
+  const today: '*' | 'life' | 'work' = scope === 'all' ? '*' : scope;
+  return (
+    <Tabbed
+      label="👤 Personal"
+      analytics={<TodoAnalytics only={(r) => today === '*' || rowScope(C.todo, r) === today} />}
+      before={[['🗂️ All', <TodoTab key="all" which="*" />]]}
+      main={<PersonalTodo />}
+      more={[['💼 Work', <TodoTab key="work" which="work" />], ['📅 Today', <TodoTab key={'today' + today} which={today} part="today" />]]}
+    />
+  );
 }
 
 // a sub-task goes with its main task, whatever its own category
@@ -98,7 +112,7 @@ function PersonalTodo() {
   );
 }
 
-function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: string }) {
+function TodoTab({ which, area = '', part = 'tasks' }: { which: '*' | 'life' | 'work'; area?: string; part?: 'tasks' | 'today' }) {
   const { S, list, add, setKey, patch } = useStore();
   const inTab = (r: any) => {
     if (which === '*') return true;
@@ -202,12 +216,8 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
       />
     </div>
   );
+  if (part === 'today') return todayTab;
   return (
-    <Tabbed
-      label="📋 Tasks"
-      analytics={<TodoAnalytics only={inTab} />}
-      before={[['📅 Today', todayTab]]}
-      main={
         <>
           <PrintBtn label="Print today’s todo" onClick={() => printTodo(list)} />
           <div className="sub" role="tablist" aria-label="Todo view">
@@ -340,8 +350,6 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
             />
           </ArchivedFold>
         </>
-      }
-    />
   );
 }
 
