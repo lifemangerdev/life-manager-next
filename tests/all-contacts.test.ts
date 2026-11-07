@@ -29,3 +29,14 @@ describe('Relationships tabs', () => {
     expect(html).toContain('data-go="rel/notmet"');
   });
 });
+
+describe('social media buttons', () => {
+  it('show only the ones filled in, each opening the profile', async () => {
+    const { SocialLinks } = await import('@/components/pages/people');
+    const html = renderToString(h(SocialLinks, { r: { name: 'Asha', ig: '@asha.rao', li: 'asha-rao', x: '' } }));
+    expect(html).toContain('href="https://www.instagram.com/asha.rao"');
+    expect(html).toContain('href="https://www.linkedin.com/in/asha-rao"');
+    expect(html).not.toContain('x.com');
+    expect(renderToString(h(SocialLinks, { r: { name: 'Nobody' } }))).toBe('');
+  });
+});

@@ -847,6 +847,8 @@ export const C: Record<string, Collection> = {
       f('li', 'LinkedIn', '💼', 'text', { sec: '🌐 Social media', opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.linkedin.com/in/{v}', from: /linkedin\.com\/in\/([^/?#]+)/i } }),
       f('ig', 'Instagram', '📸', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.instagram.com/{v}', from: /instagram\.com\/([^/?#]+)/i } }),
       f('x', 'X', '𝕏', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://x.com/{v}', from: /(?:x|twitter)\.com\/([^/?#]+)/i } }),
+      f('fb', 'Facebook', '📘', 'text', { opt: true, ph: 'Username or profile link', link: { tpl: 'https://www.facebook.com/{v}', from: /facebook\.com\/([^/?#]+)/i } }),
+      f('yt', 'YouTube', '▶️', 'text', { opt: true, ph: 'Channel handle or link', link: { tpl: 'https://www.youtube.com/@{v}', from: /youtube\.com\/@?([^/?#]+)/i } }),
       f('notes', 'Notes', '🗒️'),
     ],
     sort: 'name',

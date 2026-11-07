@@ -199,6 +199,20 @@ export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: ()
 }
 
 /** People you know of but haven't met — authors, directors, artists… — with what of theirs is in your lists. */
+/** 🌐 A contact's social media, one small button each (only those filled in), opening the profile in a new tab. */
+const SOCIALS: [string, string, string, string][] = [['li', 'LinkedIn', 'in', '#0a66c2'], ['ig', 'Instagram', 'IG', '#d62976'], ['x', 'X', '𝕏', '#111'], ['fb', 'Facebook', 'f', '#1877f2'], ['yt', 'YouTube', '▶', '#ff0000']];
+export function SocialLinks({ r, k = 'con' }: { r: any; k?: string }) {
+  const got = SOCIALS.map(([n, l, ic, bg]) => ({ f: C[k]?.f.find((x) => x.n === n), n, l, ic, bg })).filter((x) => x.f?.link && String(r?.[x.n] || '').trim());
+  if (!got.length) return null;
+  return (
+    <span className="socials" onClick={(e) => e.stopPropagation()}>
+      {got.map((x) => (
+        <a key={x.n} className="social" style={{ background: x.bg }} href={x.f!.link!.tpl.replace('{v}', encodeURIComponent(String(r[x.n]).trim().replace(/^@+/, '')))} target="_blank" rel="noopener noreferrer" title={`${x.l}: @${String(r[x.n]).trim().replace(/^@+/, '')}`} aria-label={`${r.name || 'Contact'} on ${x.l}`}>{x.ic}</a>
+      ))}
+    </span>
+  );
+}
+
 /**
  * 🗂️ All Contacts: your own contacts and the figures you haven't met (authors, musicians…) in one list, A–Z. Each opens
  * where it lives (My Contacts or Figures), to see or edit it.
@@ -231,12 +245,13 @@ export function AllContacts() {
         <div className="card lines allc">
           {shown.map((x) => (
             // opens it on its own tab (the same as an @link in a journal entry)
-            <a key={x.k + x.r.id} className="line allc-row" href="#" data-m={`${x.k}:${x.r.id}`} data-go={x.go} data-n={x.r.name}>
+            <div key={x.k + x.r.id} className="line allc-row" role="link" tabIndex={0} data-m={`${x.k}:${x.r.id}`} data-go={x.go} data-n={x.r.name}
+              onKeyDown={(e) => { if (e.key === 'Enter') (e.currentTarget as HTMLElement).click(); }}>
               {x.r.photo ? <AttImg att={x.r.photo} alt="" className="logo" /> : <Avatar r={x.r} className="logo-ic" />}
-              <span className="line-t">{x.r.name}</span>
+              <span className="line-t">{x.r.name}</span><SocialLinks r={x.r} k={x.k} />
               <span className={'tag ' + (x.k === 'nm' ? 'allc-fig' : 'allc-mine')}>{x.tag}</span>
               {x.about ? <span className="mu allc-about">{x.about}</span> : null}
-            </a>
+            </div>
           ))}
         </div>
       ) : (
@@ -306,6 +321,7 @@ export function NotMet() {
           <Crud
             k="nm"
             empty="No one here yet — add a favourite author, director or artist."
+            titleSuffix={(p) => <SocialLinks r={p} k="nm" />}
             editable
             confirmDelete="person"
             onAdded={credit}
@@ -1179,7 +1195,8 @@ export function Contacts({ teamOnly = false, designationOnly = false }: { teamOn
         // 📤 Export: this tab's contacts (filters apply), or the ticked ones, to Excel, CSV or Google Sheets
         exportable={['Contacts', archived ? 'Archived' : biz === '*' ? 'All' : biz ? tabName(biz) || 'Business' : 'Personal', workRole ? `${workRole}s` : ''].filter(Boolean).join(' – ')}
         // "Sunita Sharma Ma’am", "Rohit Verma Bhaiya": the title after the name, in every view
-        titleSuffix={(c) => (titleOf(c, S.me?.dob) ? ` ${titleOf(c, S.me?.dob)}` : null)}
+        // and their social media buttons, when filled in
+        titleSuffix={(c) => <>{titleOf(c, S.me?.dob) ? ` ${titleOf(c, S.me?.dob)}` : null}<SocialLinks r={c} /></>}
         ownView={workRole === 'Team'
           ? { label: 'By role', ic: '⭐', first: true, render: (rows, act) => <TeamByRole rows={rows} onOpen={act.edit} /> }
           : { label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}

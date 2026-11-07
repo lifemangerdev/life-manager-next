@@ -439,7 +439,8 @@ function AppShell() {
   // an @mention in rich text (a journal entry, a note) opens what it names
   useEffect(() => {
     const open = (e: MouseEvent) => {
-      const a = (e.target as HTMLElement)?.closest?.('a[data-m]') as HTMLElement | null;
+      const a = (e.target as HTMLElement)?.closest?.('a[data-m], [role="link"][data-m]') as HTMLElement | null;
+      if ((e.target as HTMLElement)?.closest?.('a:not([data-m])')) return; // a link of its own inside it (a social media button)
       if (!a || a.closest('[contenteditable="true"]')) return;
       e.preventDefault();
       const [tab, sub] = String(a.dataset.go || '').split('/');
