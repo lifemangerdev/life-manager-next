@@ -887,9 +887,9 @@ export const C: Record<string, Collection> = {
     sort: 'by', asc: true,
     // the add / edit form in three boxes: what it is, when and how pressing, and the rest
     sections: [
-      ['📝 Main', ['title', 'kind', 'steps', '§ 🧭 Area', 'share', 'biz', 'area', 'wcat']],
+      ['📝 Main', ['title', 'photo', 'kind', 'steps', '§ 🧭 Area', 'share', 'biz', 'area', 'wcat']],
       ['⏱️ Time & priority', ['status', 'horizon', 'start', 'by', 'important', 'urgent']],
-      ['🗂️ Others', ['why', 'measure', 'parent', 'rel', 'photo', '__pics', 'notes']],
+      ['🗂️ Others', ['why', 'measure', 'parent', 'rel', '__pics', 'notes']],
     ],
   },
 

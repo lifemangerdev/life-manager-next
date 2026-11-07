@@ -221,7 +221,7 @@ export function Goals() {
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-goals-view');
-      if (['all', 'horizon', 'area', 'status', 'related', 'business', 'priority'].includes(saved || '')) setView(saved as typeof view);
+      if (['all', 'horizon', 'area', 'status', 'related', 'business', 'priority'].includes(saved || '')) setView((saved === 'business' ? 'related' : saved) as typeof view);
     } catch {}
   }, []);
   const setGoalView = (value: typeof view) => {
@@ -280,7 +280,11 @@ export function Goals() {
       ? [...TENURES.map(([value, label]) => ({ value, label, rows: openSideGoals.filter((g) => !g.arch && g.horizon === value) })), ...(openSideGoals.some((g) => !g.arch && !g.horizon) ? [{ value: NO_WAREA, label: 'Not set', rows: openSideGoals.filter((g) => !g.arch && !g.horizon) }] : [])]
       : view === 'area'
         ? side === 'work'
-          ? workAreaValues.map((value) => ({ value, label: `${wcatIcon(list, value) ? wcatIcon(list, value) + ' ' : ''}${value}`, rows: openSideGoals.filter((g) => goalArea(all, g) === value) }))
+          ? [
+              ...workAreaValues.map((value) => ({ value, label: `${wcatIcon(list, value) ? wcatIcon(list, value) + ' ' : ''}${value}`, rows: openSideGoals.filter((g) => goalArea(all, g) === value) })),
+              // work goals with no business area yet: shown too, to drag into an area
+              ...(openSideGoals.some((g) => !workAreaValues.includes(goalArea(all, g))) ? [{ value: NO_WAREA, label: 'No business area', rows: openSideGoals.filter((g) => !workAreaValues.includes(goalArea(all, g))) }] : []),
+            ]
           : [
               ...[...new Set([...prodCatNames(list(PROD_CATS_KEY)), ...sideGoals.map((g) => g.area)])].filter(Boolean).map((value) => ({ value, label: prodLabel(list(PROD_CATS_KEY), value), rows: openSideGoals.filter((g) => g.area === value) })),
               // goals with no area yet: shown too, to drag into an area
@@ -288,8 +292,9 @@ export function Goals() {
             ]
         : view === 'status'
           ? GOAL_STATUSES.filter((value) => value !== 'Completed').map((value) => ({ value, label: value, rows: openSideGoals.filter((g) => (g.status || 'Not started') === value) }))
-          : view === 'related'
-            ? (side === 'work' ? ['Work', 'Both'] : ['Personal', 'Work', 'Both']).map((value) => ({
+          // in Work: by which business or job (🏢 Owala's Kitchen, 💼 a job…); in Personal / All: by Related to
+          : view === 'related' && side !== 'work'
+            ? ['Personal', 'Work', 'Both'].map((value) => ({
               value,
               label: value === 'Personal' ? '👤 Personal' : value === 'Work' ? '💼 Work' : '👥 Both',
               rows: openSideGoals.filter((g) => (g.share || 'Personal') === value),
@@ -298,7 +303,7 @@ export function Goals() {
             // ⊞ the Eisenhower matrix: important × urgent
             ? ([['do', '🔥 Do first · Important · Urgent', true, true], ['plan', '📅 Schedule · Important · Not urgent', true, false], ['deleg', '🤝 Delegate · Urgent · Not important', false, true], ['drop', '🗑️ Eliminate · Not important · Not urgent', false, false]] as [string, string, boolean, boolean][])
                 .map(([value, label, imp, urg]) => ({ value, label, rows: openSideGoals.filter((g) => !!g.important === imp && !!g.urgent === urg) }))
-          : view === 'business' && side === 'work'
+          : (view === 'business' || view === 'related') && side === 'work'
             ? [
                 ...list('biz').map((business: any) => ({
                   value: String(business.id),
@@ -329,8 +334,8 @@ export function Goals() {
       else if (view === 'status') changes.status = group.value;
       else if (view === 'area') changes[side === 'work' ? 'wcat' : 'area'] = group.value === NO_WAREA ? '' : group.value;
       else if (view === 'priority') { changes.important = group.value === 'do' || group.value === 'plan'; changes.urgent = group.value === 'do' || group.value === 'deleg'; }
-      else if (view === 'related') changes.share = group.value;
-      else if (view === 'business') changes.biz = group.value === NO_WAREA ? [] : [group.value];
+      else if (view === 'related' && side !== 'work') changes.share = group.value;
+      else if (view === 'business' || view === 'related') changes.biz = group.value === NO_WAREA ? [] : [group.value];
       patch('goal', source.id, changes);
     };
     return (
@@ -349,7 +354,6 @@ export function Goals() {
           <button type="button" role="tab" aria-selected={view === 'status'} className={view === 'status' ? 'on' : ''} onClick={() => setGoalView('status')}>🔖 By status</button>
           <button type="button" role="tab" aria-selected={view === 'related'} className={view === 'related' ? 'on' : ''} onClick={() => setGoalView('related')}>{side === 'work' ? '👥 By related to which business/job' : '👥 By related to'}</button>
           <button type="button" role="tab" aria-selected={view === 'priority'} className={view === 'priority' ? 'on' : ''} onClick={() => setGoalView('priority')} title="Eisenhower matrix: important × urgent">⊞ By priority</button>
-          {side === 'work' ? <button type="button" role="tab" aria-selected={view === 'business'} className={view === 'business' ? 'on' : ''} onClick={() => setGoalView('business')}>🏢 Which job or business (optional)</button> : null}
         </div>
         <span hidden>{TENURES.map(([, label]) => label).join(' ')}</span>
         {view !== 'all' ? (

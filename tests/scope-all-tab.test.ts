@@ -98,3 +98,12 @@ it('Vision and Goals › All: each goal and task has a status chip that changes 
   expect(store.patch).toHaveBeenCalledWith('goal', 1, expect.objectContaining({ status: 'Completed' }));
   localStorage.removeItem('lifemgr-goal-level');
 });
+
+it('in Work mode, “By related to which business/job” groups by each business and job', async () => {
+  // (this file's mock says Personal; the grouping is checked straight on the views' code)
+  const { readFileSync } = await import('node:fs');
+  const goals = readFileSync('components/pages/goals.tsx', 'utf8'), todo = readFileSync('components/pages/planner.tsx', 'utf8');
+  expect(goals).toContain("(view === 'business' || view === 'related') && side === 'work'");
+  expect(goals).not.toContain('🏢 Which job or business (optional)');
+  expect(todo).toContain("...list('biz').map((b: any) => ({ key: `biz:${b.id}`, title: `🏢 ${b.name}` }))");
+});

@@ -33,3 +33,9 @@ it('the add task form too, with notes', async () => {
   for (const n of ['status', 'due', 'important', 'urgent']) expect(s['⏱️ Time & priority']).toContain(n);
   for (const n of ['notes', 'pics']) expect(s['🗂️ Others']).toContain(n);
 });
+
+it('a goal’s cover photo is in Main', async () => {
+  const s = await sections('goal');
+  expect(s['📝 Main'].slice(0, 2)).toEqual(['title', 'photo']);
+  expect(s['🗂️ Others']).not.toContain('photo');
+});

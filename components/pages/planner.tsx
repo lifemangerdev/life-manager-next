@@ -479,12 +479,17 @@ function TodoByStatus({ which, display, only, onAdd, onEdit }: { which: '*' | 'l
 }
 
 function TodoByRelated({ which, display, only, onAdd, onEdit }: { which: '*' | 'life' | 'work'; display: string; only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
-  const { list } = useStore();
-  const rows = list('todo').filter(only);
-  const groups: TaskGroup[] = (which === 'work' ? [
-    ['Work', '💼 Work'],
-    ['Both', '👥 Both'],
-  ] : [
+  const { list, patch } = useStore();
+  const rows = list('todo').filter(only).filter((r: any) => !r.arch && r.status !== 'Completed');
+  // in Work: a card per business, freelance client and job (🏢 Owala's Kitchen…), then the work tasks with none
+  const workKey = (r: any) => (!r.work ? '' : String(r.work).includes(':') ? String(r.work) : `wk:${r.work}`);
+  const groups: TaskGroup[] = which === 'work' ? [
+    ...list('biz').map((b: any) => ({ key: `biz:${b.id}`, title: `🏢 ${b.name}` })),
+    ...list('frl').map((c: any) => ({ key: `frl:${c.id}`, title: `🤝 ${c.client}` })),
+    ...list('wk').map((j: any) => ({ key: `wk:${j.id}`, title: `💼 ${jobLabel(j)}` })),
+    { key: '', title: 'No business or job selected' },
+  ].map((g) => ({ ...g, rows: rows.filter((r: any) => workKey(r) === g.key), defaults: { cat: 'Work', ...(g.key ? { work: g.key } : {}) } }))
+    .filter((g) => g.key || g.rows.length) : ([
     ['Personal', '👤 Personal'],
     ['Work', '💼 Work'],
     ['Both', '👥 Both'],
@@ -494,10 +499,12 @@ function TodoByRelated({ which, display, only, onAdd, onEdit }: { which: '*' | '
     rows: rows.filter((r: any) => (r.share || 'Personal') === value),
     defaults: { share: value },
   }));
+  // dragged into another card: it takes that business or job (Work), or that Related to
+  const onMove = (r: any, g: TaskGroup) => patch('todo', r.id, which === 'work' ? { work: g.key, edited: new Date().toISOString() } : { share: g.key, edited: new Date().toISOString() });
   return (
     <>
       <div className="lbar"><button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => onAdd({})}>＋ Add task</button></div>
-      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} listMode={display === 'list'} />
+      <TaskCards groups={groups} onAdd={onAdd} onEdit={onEdit} listMode={display === 'list'} onMove={onMove} />
     </>
   );
 }
