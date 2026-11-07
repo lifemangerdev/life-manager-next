@@ -18,7 +18,7 @@ import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins, sumOf } from '@/lib/util';
 import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
-import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
+import { AddPopup, ArchivedFold, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
 import { AttImg, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, KanbanView, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
@@ -111,7 +111,7 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
   const [showDone, setShowDoneState] = useState(false);
   useEffect(() => { try { setShowDoneState(localStorage.getItem('lifemgr-todo-done') === '1'); } catch {} }, []);
   const setShowDone = (v: boolean) => { setShowDoneState(v); try { localStorage.setItem('lifemgr-todo-done', v ? '1' : '0'); } catch {} };
-  const doneN = list('todo').filter((r: any) => inTab(r) && r.status === 'Completed').length;
+  const doneN = list('todo').filter((r: any) => inTab(r) && !r.arch && r.status === 'Completed').length;
   // 📋 the task list, or 🧩 a grid of categories (remembered in this browser); the grid uses the list's add / edit forms
   const [tview, setTviewState] = useState<'list' | 'horizon' | 'cat' | 'status' | 'related'>('list');
   const [todoDisplay, setTodoDisplay] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
@@ -226,11 +226,11 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
                 <button type="button" className={todoDisplay === 'kanban' ? 'on' : ''} aria-pressed={todoDisplay === 'kanban'} onClick={() => setTodoDisplayPersisted('kanban')}>▥ Kanban</button>
               </div>
               {todoDisplay === 'kanban' ? (
-                <KanbanView rows={list('todo').filter(inTab).filter((r: any) => r.status !== 'Completed')} statuses={TODO_STATUS} name={(r) => r.text || 'Untitled task'} act={{ edit: (r) => todoApi.current?.edit(r), remove: () => {}, add: (d) => todoApi.current?.add(d) }} setStatus={(r, value) => patch('todo', r.id, { status: value, done: value === 'Completed', edited: new Date().toISOString() })} renderCard={(r) => todoCard(r)} />
+                <KanbanView rows={list('todo').filter(inTab).filter((r: any) => !r.arch && r.status !== 'Completed')} statuses={TODO_STATUS} name={(r) => r.text || 'Untitled task'} act={{ edit: (r) => todoApi.current?.edit(r), remove: () => {}, add: (d) => todoApi.current?.add(d) }} setStatus={(r, value) => patch('todo', r.id, { status: value, done: value === 'Completed', edited: new Date().toISOString() })} renderCard={(r) => todoCard(r)} />
               ) : todoDisplay === 'table' ? (
                 <div className="card tw">
                   <table><thead><tr><th>Task</th><th>Status</th><th>Due</th><th>Category</th></tr></thead><tbody>
-                    {list('todo').filter(inTab).filter((r: any) => r.status !== 'Completed').map((r: any) => <tr key={r.id}><td><button type="button" className="link" onClick={() => todoApi.current?.edit(r)}>{r.text || 'Untitled task'}</button></td><td>{r.status || 'Not started'}</td><td>{r.due ? fmtDate(r.due) : '—'}</td><td>{r.cat || '—'}</td></tr>)}
+                    {list('todo').filter(inTab).filter((r: any) => !r.arch && r.status !== 'Completed').map((r: any) => <tr key={r.id}><td><button type="button" className="link" onClick={() => todoApi.current?.edit(r)}>{r.text || 'Untitled task'}</button></td><td>{r.status || 'Not started'}</td><td>{r.due ? fmtDate(r.due) : '—'}</td><td>{r.cat || '—'}</td></tr>)}
                   </tbody></table>
                 </div>
               ) : tview === 'horizon' ? <TodoByHorizon which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'cat' ? <TodoByCategory which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
@@ -275,8 +275,9 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
                 </span>
               ) },
             ]}
-            filter={(r) => inTab(r) && r.status !== 'Completed'}
+            filter={(r) => inTab(r) && !r.arch && r.status !== 'Completed'}
             defaults={tabDefaults}
+            rowAct={(r) => <button type="button" className="x" title={r.arch ? 'Restore task' : 'Archive task'} onClick={() => patch('todo', r.id, { arch: !r.arch, edited: new Date().toISOString() })}>🗄️</button>}
             controller={(api) => (todoApi.current = api)}
           />
           </div>
@@ -323,10 +324,21 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
               ) },
             ]}
             noAdd
-            filter={(r) => inTab(r) && r.status === 'Completed'}
+            filter={(r) => inTab(r) && !r.arch && r.status === 'Completed'}
               />
             ) : null}
           </div>
+          <ArchivedFold n={list('todo').filter((r: any) => inTab(r) && r.arch).length} id={`todo-${which}-${area}`}>
+            <Crud
+              k="todo"
+              filter={(r) => inTab(r) && !!r.arch}
+              empty="No archived tasks."
+              editable
+              noAdd
+              card={todoCard}
+              rowAct={(r) => <button type="button" className="x" title="Restore task" onClick={() => patch('todo', r.id, { arch: false, edited: new Date().toISOString() })}>📤</button>}
+            />
+          </ArchivedFold>
         </>
       }
     />
@@ -391,6 +403,7 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
                     <small className="mu">{[r.due ? (r.due < t ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : '', todoLeft(r) ? `⌛ ${todoLeft(r)}` : '', r.status && r.status !== 'Not started' ? r.status : ''].filter(Boolean).join(' · ')}</small>
                   </button>
                   <button type="button" className="x tcat-edit" title="Edit task" aria-label={`Edit ${r.text || 'Untitled task'}`} onClick={() => onEdit(r)}>✏️</button>
+                  <button type="button" className="x" title="Archive task" aria-label={`Archive ${r.text || 'Untitled task'}`} onClick={() => patch('todo', r.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
                 </li>,
               ])}
             </ul>
@@ -405,7 +418,7 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
 function TodoByHorizon({ only, display, onAdd, onEdit }: { which: '*' | 'life' | 'work'; only: (r: any) => boolean; display: string; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list, patch } = useStore();
   const horizons = ['1 day', '1 week', '1 month', '1 quarter', '1 year', '3 years', '5 years', '10 years', 'Lifetime'];
-  const rows = list('todo').filter((r: any) => only(r) && r.status !== 'Completed');
+  const rows = list('todo').filter((r: any) => only(r) && !r.arch && r.status !== 'Completed');
   const groups: TaskGroup[] = [
     ...horizons.map((value) => ({ key: value, title: value, rows: rows.filter((r: any) => r.horizon === value), defaults: { horizon: value } })),
     ...(rows.some((r: any) => !r.horizon) ? [{ key: '', title: 'Not set', rows: rows.filter((r: any) => !r.horizon), defaults: {} }] : []),
@@ -420,7 +433,7 @@ function TodoByHorizon({ only, display, onAdd, onEdit }: { which: '*' | 'life' |
 
 function TodoByCategory({ which, display, only, onAdd, onEdit }: { which: '*' | 'life' | 'work'; display: string; only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list } = useStore();
-  const open = list('todo').filter((r: any) => only(r) && r.status !== 'Completed');
+  const open = list('todo').filter((r: any) => only(r) && !r.arch && r.status !== 'Completed');
   const personalAreaNames = new Set(prodCatNames(list(PROD_CATS_KEY)));
   const groups: TaskGroup[] = which === 'work'
     ? [...new Set([
@@ -493,7 +506,7 @@ function TodoByRelated({ which, display, only, onAdd, onEdit }: { which: '*' | '
 /** Todo › Matrix: open tasks by their Important / Urgent tags (the Eisenhower matrix). */
 function TodoMatrix({ only, onAdd, onEdit }: { only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list } = useStore();
-  const open = list('todo').filter((r: any) => only(r) && r.status !== 'Completed');
+  const open = list('todo').filter((r: any) => only(r) && !r.arch && r.status !== 'Completed');
   const q = (imp: boolean, urg: boolean) => open.filter((r: any) => !!r.important === imp && !!r.urgent === urg);
   const yes = 'on'; // what a ticked box submits
   const groups: TaskGroup[] = [

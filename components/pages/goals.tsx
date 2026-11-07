@@ -5,7 +5,7 @@ import { useStore } from '@/lib/store';
 import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
 import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
-import { ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
+import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, checkItems, ChecklistView, Crud, Hint, KanbanView, LinkText, safeText } from '../Crud';
 import { Todo } from './planner';
 
@@ -118,6 +118,9 @@ export function Goals() {
         {GOAL_STATUSES.map((value) => <option key={value} value={value}>{value === 'Completed' ? '🏆 ' : value === 'In progress' ? '▶️ ' : '🔖 '}{value}</option>)}
       </select>
     );
+    const archiveButton = (
+      <button type="button" className="x" title={g.arch ? 'Restore goal' : 'Archive goal'} aria-label={g.arch ? 'Restore goal' : 'Archive goal'} onClick={(e) => { e.stopPropagation(); patch('goal', g.id, { arch: !g.arch, edited: new Date().toISOString() }); }}>🗄️</button>
+    );
     return (
       <>
         {g.photo || linkedBudgetPhoto(g) ? <AttImg att={g.photo || linkedBudgetPhoto(g)} alt={safeText(g.title)} className="cph fit" /> : <div className="cph">🏔️</div>}
@@ -125,7 +128,7 @@ export function Goals() {
         <div className="mu" style={{ fontSize: 13 }}>
           {[forWork.length ? `🏢 ${forWork.join(', ')}` : '', g.horizon, g.start ? `▶️ ${fmtDate(g.start)}` : '', g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.by ? `🎯 ${fmtDate(g.by)}${!done && g.by < t0 ? ' (passed)' : ''}` : ''].filter(Boolean).join(' · ')}
         </div>
-        <div style={{ marginTop: 6 }}>{statusChip}</div>
+        <div style={{ marginTop: 6 }}>{statusChip}{archiveButton}</div>
         {g.why ? <p style={{ margin: '4px 0', fontSize: 13, whiteSpace: 'pre-line' }}>💭 <LinkText text={g.why} /></p> : null}
         {g.measure ? <div style={{ fontSize: 13 }}>📏 Done when: <LinkText text={g.measure} /></div> : null}
         {checkItems(g.steps).length ? <div style={{ fontSize: 13 }}><span className="mu">🪜 Sub tasks {stepsDone(g)}</span><ChecklistView v={g.steps} onSet={(v) => patch('goal', g.id, { steps: v, edited: new Date().toISOString() })} /></div> : null}
@@ -176,7 +179,7 @@ export function Goals() {
   const count = (rows: any[], key: (g: any) => string) => rows.reduce((a: Record<string, number>, g: any) => { const k = key(g); a[k] = (a[k] || 0) + 1; return a; }, {});
   const body = (side: Side) => {
     const sideGoals = all.filter((g: any) => onSide(g, side));
-    const doneGoals = sideGoals.filter((g: any) => g.status === 'Completed').length;
+    const doneGoals = sideGoals.filter((g: any) => !g.arch && g.status === 'Completed').length;
     const lifeAreas = [...new Set([...prodCatNames(list(PROD_CATS_KEY)), ...sideGoals.map((g: any) => g.area)])].filter(Boolean);
     const workAreaValues = [
       ...wcatValues(list).map((value) => value.split(SUB_SEP)[0]),
@@ -193,9 +196,9 @@ export function Goals() {
       : [['', `🗂️ All areas (${sideGoals.length})`], ...lifeAreas.map((a): [string, string] => [a, `${prodLabel(list(PROD_CATS_KEY), a)} (${areaCountFor(a)})`]), ...(sideGoals.some((g: any) => !g.area) ? [[NO_WAREA, `No area (${areaCountFor('')})`]] as [string, string][] : [])];
     const selectedArea = view === 'area' && areaTabs.some(([v]) => v === area) ? area : '';
     const filtered = (g: any) => view === 'all' ? inArea(g, side) : false;
-    const openSideGoals = sideGoals.filter((g: any) => g.status !== 'Completed');
+    const openSideGoals = sideGoals.filter((g: any) => !g.arch && g.status !== 'Completed');
     const groups = view === 'horizon'
-      ? [...TENURES.map(([value, label]) => ({ value, label, rows: openSideGoals.filter((g) => g.horizon === value) })), ...(openSideGoals.some((g) => !g.horizon) ? [{ value: NO_WAREA, label: 'Not set', rows: openSideGoals.filter((g) => !g.horizon) }] : [])]
+      ? [...TENURES.map(([value, label]) => ({ value, label, rows: openSideGoals.filter((g) => !g.arch && g.horizon === value) })), ...(openSideGoals.some((g) => !g.arch && !g.horizon) ? [{ value: NO_WAREA, label: 'Not set', rows: openSideGoals.filter((g) => !g.arch && !g.horizon) }] : [])]
       : view === 'area'
         ? side === 'work'
           ? workAreaValues.map((value) => ({ value, label: `${wcatIcon(list, value) ? wcatIcon(list, value) + ' ' : ''}${value}`, rows: openSideGoals.filter((g) => goalArea(all, g) === value) }))
@@ -322,6 +325,7 @@ export function Goals() {
                     }}
                   >
                     <button type="button" className="x goal-card-edit" title="Edit goal" aria-label={`Edit ${safeText(g.title)}`} onClick={() => goalApi.current?.edit(g)}>✏️</button>
+                    <button type="button" className="x" title="Archive goal" aria-label={`Archive ${safeText(g.title)}`} onClick={() => patch('goal', g.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
                     {card(g)}
                   </article>
                 )) : <div className="goal-group-empty">No goals</div>}
@@ -338,7 +342,7 @@ export function Goals() {
         k="goal"
         picOf={(g) => g.photo || linkedBudgetPhoto(g)}
         reorderable
-        filter={(g) => filtered(g) && g.status !== 'Completed'}
+        filter={(g) => filtered(g) && !g.arch && g.status !== 'Completed'}
         empty="No goals yet — add what you want to achieve."
         editable
         photoInTitle
@@ -367,7 +371,7 @@ export function Goals() {
           k="goal"
           picOf={(g) => g.photo || linkedBudgetPhoto(g)}
           reorderable
-          filter={(g) => onSide(g, side) && g.status === 'Completed' && (
+          filter={(g) => onSide(g, side) && !g.arch && g.status === 'Completed' && (
             view === 'all' ? filtered(g) :
             view === 'horizon' ? (!tenure || tenure === NO_WAREA ? !g.horizon : g.horizon === tenure) :
             true
@@ -386,6 +390,18 @@ export function Goals() {
         />
       ) : null}
       </div>
+      <ArchivedFold n={sideGoals.filter((g: any) => g.arch).length} id={`goal-${side}`}>
+        <Crud
+          k="goal"
+          filter={(g) => onSide(g, side) && !!g.arch}
+          empty="No archived goals."
+          editable
+          noAdd
+          card={card}
+          tableOrder={['title', 'status', 'area', 'wcat', 'horizon']}
+          tableHide={['share', 'biz', 'photo', 'notes']}
+        />
+      </ArchivedFold>
       </>
       ) : null}
       </>
