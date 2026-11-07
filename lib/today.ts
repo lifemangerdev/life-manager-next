@@ -69,10 +69,15 @@ export function renewals(list: List, today: string, keep: (k: string, r: any) =>
 export function needsToday(list: List, today: string, keep: (k: string, r: any) => boolean = () => true): Need[] {
   const out: Need[] = [];
   list('todo').forEach((t) => {
-    if (t.status === 'Completed' || t.done || !t.due || t.due > today || !keep('todo', t)) return;
-    const days = daysBetween(today, t.due);
+    if (t.status === 'Completed' || t.done || !keep('todo', t)) return;
+    // 📌🚨 important and urgent: it needs you today whatever its due date (it's a "do first")
+    const first = !!t.important && !!t.urgent;
+    if (!first && (!t.due || t.due > today)) return;
+    const days = t.due ? daysBetween(today, t.due) : 0;
+    const flag = first ? '📌🚨 Important & urgent' : '';
+    const when = !t.due ? '' : days < 0 ? `Overdue, due ${inDays(days)}` : days > 0 ? `Due ${inDays(days)}` : t.dueT ? `Due today at ${t.dueT}` : 'Due today';
     // a task's icon isn't ✅: it isn't done yet
-    out.push({ key: `todo-${t.id}`, kind: 'task', k: 'todo', id: t.id, ic: days < 0 ? '⏰' : '📋', title: t.text || 'Task', detail: days < 0 ? `Overdue, due ${inDays(days)}` : t.dueT ? `Due today at ${t.dueT}` : 'Due today', date: t.due, days, go: ['todo', 'x'] });
+    out.push({ key: `todo-${t.id}`, kind: 'task', k: 'todo', id: t.id, ic: days < 0 ? '⏰' : first ? '🚨' : '📋', title: t.text || 'Task', detail: [flag, when].filter(Boolean).join(' · '), date: t.due || today, days: first && days > 0 ? 0 : days, go: ['todo', 'x'] });
   });
   list('bud').forEach((b) => {
     if (b.sw || b.arch || !keep('bud', b)) return;

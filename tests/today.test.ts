@@ -91,3 +91,18 @@ describe('payment and usage recurring', () => {
     expect(nextBudgetDate({ rec: 'Monthly', use: 'Daily', mday: 5 }, T)).toBe('2026-11-05');
   });
 });
+
+describe('important and urgent tasks need you today', () => {
+  it('shows them whatever their due date, marked, and leaves others to their due date', () => {
+    const rows: Record<string, any[]> = { todo: [
+      { id: 1, text: 'Fix the leak', important: true, urgent: true },
+      { id: 2, text: 'Pay tax', important: true, urgent: true, due: '2026-11-20' },
+      { id: 3, text: 'Read later', important: true },
+      { id: 4, text: 'Done one', important: true, urgent: true, status: 'Completed' },
+    ] };
+    const out = needsToday((k) => rows[k] || [], '2026-11-07');
+    expect(out.map((x) => x.title).sort()).toEqual(['Fix the leak', 'Pay tax']);
+    expect(out.find((x) => x.title === 'Pay tax')!.detail).toBe('📌🚨 Important & urgent · Due in 13 days');
+    expect(out.find((x) => x.title === 'Fix the leak')!.detail).toBe('📌🚨 Important & urgent');
+  });
+});
