@@ -655,3 +655,4 @@ fieldset.fsect>legend{font-weight:700;font-size:14px;padding:0 6px;color:var(--t
 /* 🌅 / 🌇 lines between a schedule's activities (like Now), in amber */
 .nowrow.sunrow td::before{border-top:2px dashed var(--am)}.nowrow.sunrow span{color:var(--am)}
 .nowline.sunrow{color:var(--am)}.nowline.sunrow::before,.nowline.sunrow::after{border-top:2px dashed var(--am)}
+.chk-tools .ttplay{width:22px;height:22px;min-width:22px;font-size:10px;padding:0}

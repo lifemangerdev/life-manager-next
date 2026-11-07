@@ -1,5 +1,5 @@
 'use client';
-import { FormEvent, Fragment, InputHTMLAttributes, ReactNode, useEffect, useRef, useState } from 'react';
+import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
 import { blocksOf, boldParts, indentLines, inList, isFormatted, ListNode, nextMarker, toggleList } from '@/lib/richtext';
@@ -1618,8 +1618,25 @@ export const foldAll = (keys: string[], fold: boolean) => {
   writeFolded(fold ? [...all, ...keys] : all);
 };
 
+/** Which list a cell belongs to (e.g. 'sch' or 'schi'), for what needs it: a sub-activity's timer links to its activity. */
+const ListKeyCtx = createContext('');
+
+/** ▶ a sub-activity's timer: named "Activity › Sub-activity", linked to its schedule activity (so it counts towards it). */
+function SubTimer({ r, x }: { r: any; x: { t: string } }) {
+  const { S, add, setKey } = useStore();
+  const k = useContext(ListKeyCtx);
+  if (k !== 'sch' && k !== 'schi') return null;
+  const task = `${String(r.title || '').trim()} › ${String(x.t || '').trim()}`, link = `${k}:${r.id}`;
+  const run = S.ttRun;
+  const on = !!run && run.todoId === link && run.task === task;
+  return on ? <span className="ttplay on" title="Timing this now">⏺</span> : (
+    <button type="button" className="ttplay chk-tt" title={`Start timer for “${x.t}”`} aria-label={`Start timer for ${x.t}`}
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); import('./pages/timer').then(({ startTimerFor }) => startTimerFor(task, r.cat || 'Other', link, run, add, setKey)); }}>▶</button>
+  );
+}
+
 /** `fold` (e.g. a schedule activity's id): the list, and each item's sub-items, can be collapsed (▸) and opened again (▾), remembered in this browser. */
-export function ChecklistView({ v, onSet, reset, miss, fold }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean; miss?: boolean; fold?: string }) {
+export function ChecklistView({ v, onSet, reset, miss, fold, row }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean; miss?: boolean; fold?: string; row?: any }) {
   const { list } = useStore();
   const items = checkItems(v);
   const folds = useFolded(fold);
@@ -1651,6 +1668,7 @@ export function ChecklistView({ v, onSet, reset, miss, fold }: { v: any; onSet?:
           {/* right on the list: add / remove an item's photo and pick who it's delegated to, without opening the form */}
           {onSet ? (
             <span className="chk-tools">
+              {row && x.t ? <SubTimer r={row} x={fromBudget(x, buds)} /> : null}
               {budIdsOf(x).length === 1 ? null : <CheckPhoto p={x.p} onSet={(p) => onSet(items.map((y, j) => (j === i ? { ...y, p } : y)))} />}
               <DelegPick v={x.g} label={x.t} onSet={(g) => onSet(items.map((y, j) => (j === i ? { ...y, g } : y)))} />
             </span>
@@ -1684,7 +1702,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.n === 'rec' && monthlyLabel(r)) return <>Monthly · {monthlyLabel(r)}</>;
   if (f.copy && v) return <span className="linkout">{String(v)} <CopyBtn text={String(v)} label={`Copy ${f.l.toLowerCase()}`} /></span>;
   // a schedule activity's sub-activities can be folded away
-  if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} reset={f.reset} miss={f.miss} fold={f.miss && r?.id != null ? `${f.n}-${r.id}` : undefined} />;
+  if (f.t === 'checklist') return <ChecklistView v={v} onSet={onSet} reset={f.reset} miss={f.miss} fold={f.miss && r?.id != null ? `${f.n}-${r.id}` : undefined} row={f.miss ? r : undefined} />;
   // several picked (Which business: Owala's Kitchen, Wayane)
   if (f.t === 'ref' && Array.isArray(v)) return v.length ? <>{v.map((x) => refLabel(f, list, x)).filter(Boolean).join(', ') || '—'}</> : <>—</>;
   if (f.t === 'ref') {
@@ -2798,7 +2816,7 @@ export function Crud({
   };
 
   return (
-    <>
+    <ListKeyCtx.Provider value={k}>
       <div className="lbar">
         {noAdd ? null : <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => { setErr(''); setAdding(true); }}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>}
         {hasFilters ? <input type="search" className="lsearch" title="Shortcut: S" placeholder={`🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => setFlt({ ...flt, __q: e.target.value })} aria-label="Search" /> : null}
@@ -3014,7 +3032,7 @@ export function Crud({
           </div>
         </div>
       ) : null}
-    </>
+    </ListKeyCtx.Provider>
   );
 }
 
