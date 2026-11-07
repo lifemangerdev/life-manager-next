@@ -141,7 +141,8 @@ export function Goals() {
   const [warea, setWarea] = useState('');
   const workGoals = all.filter((g: any) => onSide(g, 'work'));
   const areaCount = (a: string) => workGoals.filter((g: any) => goalArea(all, g) === a).length;
-  const wNames = [...new Set([...wcatValues(list).map((v) => v.split(SUB_SEP)[0]), ...workGoals.map((g: any) => goalArea(all, g))])].filter((a) => a !== NO_WAREA && areaCount(a));
+  const personalAreaNames = new Set(prodCatNames(list(PROD_CATS_KEY)));
+  const wNames = [...new Set([...wcatValues(list).map((v) => v.split(SUB_SEP)[0]), ...workGoals.map((g: any) => goalArea(all, g))])].filter((a) => a !== NO_WAREA && !personalAreaNames.has(a) && areaCount(a));
   const wTabs: [string, string][] = [['', `🗂️ All (${workGoals.length})`], ...wNames.map((a): [string, string] => [a, `${wcatIcon(list, a) ? wcatIcon(list, a) + ' ' : ''}${a} (${areaCount(a)})`])];
   if (areaCount(NO_WAREA)) wTabs.push([NO_WAREA, `No business area (${areaCount(NO_WAREA)})`]);
   const wOn = wTabs.some(([v]) => v === warea) ? warea : '';
@@ -151,6 +152,15 @@ export function Goals() {
     const sideGoals = all.filter((g: any) => onSide(g, side));
     const doneGoals = sideGoals.filter((g: any) => g.status === 'Completed').length;
     const lifeAreas = [...new Set([...prodCatNames(list(PROD_CATS_KEY)), ...sideGoals.map((g: any) => g.area)])].filter(Boolean);
+    const workAreaValues = [
+      ...wcatValues(list).map((value) => value.split(SUB_SEP)[0]),
+      ...sideGoals.map((g: any) => goalArea(all, g)),
+    ].filter((value, index, values) =>
+      !!value &&
+      value !== NO_WAREA &&
+      !personalAreaNames.has(value) &&
+      values.indexOf(value) === index
+    );
     const areaCountFor = (value: string) => sideGoals.filter((g: any) => (side === 'work' ? goalArea(all, g) : g.area || '') === value).length;
     const areaTabs = side === 'work'
       ? wTabs
@@ -161,7 +171,7 @@ export function Goals() {
       ? [...TENURES.map(([value, label]) => ({ value, label, rows: sideGoals.filter((g) => g.horizon === value) })), ...(sideGoals.some((g) => !g.horizon) ? [{ value: NO_WAREA, label: 'Not set', rows: sideGoals.filter((g) => !g.horizon) }] : [])]
       : view === 'area'
         ? side === 'work'
-          ? [...new Set([...wcatValues(list).map((v) => v.split(SUB_SEP)[0]), ...sideGoals.map((g) => goalArea(all, g))])].filter((v) => v && v !== NO_WAREA).map((value) => ({ value, label: `${wcatIcon(list, value) ? wcatIcon(list, value) + ' ' : ''}${value}`, rows: sideGoals.filter((g) => goalArea(all, g) === value) }))
+          ? workAreaValues.map((value) => ({ value, label: `${wcatIcon(list, value) ? wcatIcon(list, value) + ' ' : ''}${value}`, rows: sideGoals.filter((g) => goalArea(all, g) === value) }))
           : [...new Set([...prodCatNames(list(PROD_CATS_KEY)), ...sideGoals.map((g) => g.area)])].filter(Boolean).map((value) => ({ value, label: prodLabel(list(PROD_CATS_KEY), value), rows: sideGoals.filter((g) => g.area === value) }))
         : view === 'status'
           ? GOAL_STATUSES.map((value) => ({ value, label: value, rows: sideGoals.filter((g) => (g.status || 'Not started') === value) }))

@@ -388,11 +388,12 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid' }: { groups: Task
 function TodoByCategory({ which, only, onAdd, onEdit }: { which: '*' | 'life' | 'work'; only: (r: any) => boolean; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void }) {
   const { list } = useStore();
   const open = list('todo').filter((r: any) => only(r) && r.status !== 'Completed');
+  const personalAreaNames = new Set(prodCatNames(list(PROD_CATS_KEY)));
   const groups: TaskGroup[] = which === 'work'
     ? [...new Set([
       ...wcatValues(list).map((v: string) => v.split(SUB_SEP)[0]),
       ...open.map((r: any) => String(r.wcat || '').split(SUB_SEP)[0]).filter(Boolean),
-    ])].map((value) => ({
+    ])].filter((value) => value && !personalAreaNames.has(value)).map((value) => ({
       key: value,
       title: `${wcatIcon(list, value) ? wcatIcon(list, value) + ' ' : ''}${value}`,
       rows: open.filter((r: any) => String(r.wcat || '').split(SUB_SEP)[0] === value && rowScope(C.todo, r) !== 'life'),
