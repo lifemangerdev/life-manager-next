@@ -7,7 +7,7 @@ import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/state
 import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
-import { AttImg, checkItems, ChecklistView, Crud, Hint, KanbanView, LinkText, safeText } from '../Crud';
+import { AttImg, checkItems, ChecklistView, Crud, Hint, KanbanView, LinkText, safeText, statusCls } from '../Crud';
 import { Todo, TodoAnalytics, todoCatLabel } from './planner';
 import { placeIn, usePointerSort } from '../PointerSort';
 
@@ -364,7 +364,7 @@ export function Goals() {
             ) : groupMode === 'table' ? (
               <div className="card tw">
                 <table><thead><tr><th>Goal</th><th>Status</th><th>Horizon</th><th>Area</th></tr></thead><tbody>
-                  {groups.flatMap((group) => group.rows.map((g: any) => <tr key={group.value + ':' + g.id}><td>{safeText(g.title)}</td><td><select className="tag" value={g.status || 'Not started'} aria-label={`Status for ${safeText(g.title)}`} onChange={(e) => patch('goal', g.id, { status: e.target.value, edited: new Date().toISOString() })}>{GOAL_STATUSES.map((value) => <option key={value}>{value}</option>)}</select></td><td>{g.horizon || '—'}</td><td>{g.area || '—'}</td></tr>))}
+                  {groups.flatMap((group) => group.rows.map((g: any) => <tr key={group.value + ':' + g.id}><td>{safeText(g.title)}</td><td><select className={'tag ' + statusCls(g.status)} value={g.status || 'Not started'} aria-label={`Status for ${safeText(g.title)}`} onChange={(e) => patch('goal', g.id, { status: e.target.value, edited: new Date().toISOString() })}>{GOAL_STATUSES.map((value) => <option key={value}>{value}</option>)}</select></td><td>{g.horizon || '—'}</td><td>{g.area || '—'}</td></tr>))}
                 </tbody></table>
               </div>
             ) : (
@@ -387,7 +387,7 @@ export function Goals() {
                       <span>{safeText(g.title) || 'Untitled goal'}</span>
                       <small>{[g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.wcat ? `${wcatIcon(list, g.wcat) ? wcatIcon(list, g.wcat) + ' ' : ''}${g.wcat}` : '', g.horizon].filter(Boolean).join(' · ')}</small>
                     </button>
-                    <select className="tag goal-status-chip" value={g.status || 'Not started'} aria-label={`Status for ${safeText(g.title)}`} onChange={(e) => patch('goal', g.id, { status: e.target.value, edited: new Date().toISOString() })}>{GOAL_STATUSES.map((value) => <option key={value}>{value}</option>)}</select>
+                    <select className={'tag goal-status-chip ' + statusCls(g.status)} value={g.status || 'Not started'} aria-label={`Status for ${safeText(g.title)}`} onChange={(e) => patch('goal', g.id, { status: e.target.value, edited: new Date().toISOString() })}>{GOAL_STATUSES.map((value) => <option key={value}>{value}</option>)}</select>
                     <button type="button" className="x" title="Edit goal" aria-label={`Edit ${safeText(g.title)}`} onClick={() => goalApi.current?.edit(g)}>✏️</button>
                   </div>
                 ) : (

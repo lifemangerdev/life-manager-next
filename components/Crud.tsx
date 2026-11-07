@@ -2130,6 +2130,9 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF, stamp
 /** A list's own view (a tree, a matrix, cards by group…), shown as one more choice next to Table, Gallery and List. */
 export type OwnView = { label: string; ic: string; first?: boolean; only?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void; add: (defaults?: Record<string, string>) => void; picked: (r: any) => boolean; toggle: (r: any) => void }) => ReactNode };
 
+/** A status's colour class, e.g. "s-in-progress" (Not started grey, In progress yellow, Completed green: see globals.css). */
+export const statusCls = (v: any) => 's-' + String(v || 'Not started').toLowerCase().replace(/\s+/g, '-');
+
 export function KanbanView({ rows, statuses, name, status = (r) => r.status || 'Not started', setStatus, renderCard, act, noStatus = 'Not set', addDefaults }: {
   rows: any[];
   statuses: string[];
@@ -2161,7 +2164,7 @@ export function KanbanView({ rows, statuses, name, status = (r) => r.status || '
             setOverColumn(null);
           }}
         >
-          <div className="kanban-head">
+          <div className={'kanban-head ' + statusCls(column)}>
             <h3>{column}</h3>
             <span>{rows.filter((r) => (column === noStatus ? !statuses.includes(status(r)) : status(r) === column)).length}</span>
           </div>

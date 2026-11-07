@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { bizIds, C, NAV, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues } from '@/lib/config';
+import { bizIds, C, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
@@ -20,7 +20,7 @@ import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
 import { AddPopup, ArchivedFold, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { AttImg, MorePics, PicStrip, readMorePics, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, KanbanView, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
+import { AttImg, MorePics, PicStrip, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, KanbanView, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -226,7 +226,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
               ) : todoDisplay === 'table' ? (
                 <div className="card tw">
                   <table><thead><tr><th>Task</th><th>Status</th><th>Due</th><th>Life area</th></tr></thead><tbody>
-                    {list('todo').filter(inTab).filter((r: any) => !r.arch && r.status !== 'Completed').map((r: any) => <tr key={r.id}><td><button type="button" className="link" onClick={() => todoApi.current?.edit(r)}>{r.text || 'Untitled task'}</button></td><td>{r.status || 'Not started'}</td><td>{r.due ? fmtDate(r.due) : '—'}</td><td>{r.cat || '—'}</td></tr>)}
+                    {list('todo').filter(inTab).filter((r: any) => !r.arch && r.status !== 'Completed').map((r: any) => <tr key={r.id}><td><button type="button" className="link" onClick={() => todoApi.current?.edit(r)}>{r.text || 'Untitled task'}</button></td><td><span className={'tag ' + statusCls(r.status)}>{r.status || 'Not started'}</span></td><td>{r.due ? fmtDate(r.due) : '—'}</td><td>{r.cat || '—'}</td></tr>)}
                   </tbody></table>
                 </div>
               ) : tview === 'priority' ? <TodoMatrix only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'horizon' ? <TodoByHorizon which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'cat' ? <TodoByCategory which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
@@ -459,6 +459,7 @@ function TodoByStatus({ which, display, only, onAdd, onEdit }: { which: '*' | 'l
     title: `${status === 'Completed' ? '✅' : status === 'In progress' ? '🔄' : '○'} ${status}`,
     rows: rows.filter((r: any) => (r.status || 'Not started') === status),
     defaults: { status },
+    cls: 'st-card ' + statusCls(status),
   }));
   return (
     <>
@@ -1256,7 +1257,11 @@ const HAB_COLS = ['name', 'cat', 'wcat', 'from', 'to', 'Duration', 'Timer', 'rec
 const KINDS: Record<string, [string, string]> = {
   fest: ['Festival / holiday', 'var(--s1)'], ev: ['Event', 'var(--s2)'], mt: ['Meeting', 'var(--s3)'], todo: ['Task due', 'var(--s4)'], sch: ['Scheduled (once)', 'var(--s5)'],
   bday: ['Birthday', 'var(--s6)'], anniv: ['Marriage anniversary', 'var(--s7)'], death: ['Death anniversary', 'var(--s8)'], meal: ['Planned meal', 'var(--ac)'], wp: ['Workout', 'var(--mu)'],
+  goal: ['Goal', 'var(--s3)'], hab: ['Habit', 'var(--s5)'],
 };
+/** 📅 What the calendar can show, each switched on or off (remembered in this browser); events and goals start on. */
+const CAL_SHOW: [string, string, boolean][] = [['ev', '📅 Events', true], ['goal', '🏔️ Goals', true], ['todo', '☐ Todo', false], ['meal', '🍽️ Meal plan', false], ['wp', '🏋️ Workout plan', false], ['hab', '🔁 Habits', false]];
+const CAL_SHOW_KEY = 'lifemgr-cal-show';
 type CalItem = { k: keyof typeof KINDS; t: string };
 
 const yearsSince = (iso: string, d: string) => +d.slice(0, 4) - +iso.slice(0, 4);
@@ -1316,7 +1321,26 @@ export function Calendar() {
   const personal = useScope() !== 'work';
   // 🏋️ that weekday's workout plan; it opens from the day below
   const workoutChip = (d: string): CalItem[] => { const ex = workoutOn(d, DAYS[(new Date(d + 'T12:00').getDay() + 6) % 7], list('wp'), today()); return ex.length ? [{ k: 'wp', t: `🏋️ ${ex.join(', ')}` }] : []; };
-  const items = (d: string): CalItem[] => [...calItems(d, list, S.me, S.prof), ...(personal ? workoutChip(d) : []), ...(personal ? mealsOn(d, S.mealPlan, today()).map((x) => ({ k: 'meal', t: `🍽️ ${x.slot}: ${x.food}` })) : [])];
+  // the switches: what's shown (birthdays, festivals and other dates always are)
+  const [shown, setShownState] = useState<Record<string, boolean>>(() => Object.fromEntries(CAL_SHOW.map(([k, , on]) => [k, on])));
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem(CAL_SHOW_KEY) || 'null'); if (v && typeof v === 'object') setShownState((cur) => ({ ...cur, ...v })); } catch {} }, []);
+  const flipShown = (k: string) => setShownState((cur) => { const next = { ...cur, [k]: !cur[k] }; try { localStorage.setItem(CAL_SHOW_KEY, JSON.stringify(next)); } catch {} return next; });
+  const scope = useScope();
+  const side: Side = scope === 'all' ? '*' : scope;
+  // 🏔️ a goal on its target date (and its start date); 🔁 the habits due that day
+  const goalChips = (d: string): CalItem[] => list('goal').filter((g: any) => !g.arch && g.status !== 'Completed' && onSide(g, side)).flatMap((g: any) => [
+    ...(g.by === d ? [{ k: 'goal' as const, t: `🏔️ ${safeText(g.title) || 'Goal'} (target)` }] : []),
+    ...(g.start === d ? [{ k: 'goal' as const, t: `▶️ ${safeText(g.title) || 'Goal'} starts` }] : []),
+  ]);
+  const habs = activeHabits(list('hab'));
+  const habChips = (d: string): CalItem[] => habs.filter((h: any) => habDueOn(h, d, list('hab'))).map((h: any) => ({ k: 'hab', t: `🔁 ${h.from ? fmtTime(h.from) + ' ' : ''}${h.name}` }));
+  const items = (d: string): CalItem[] => [
+    ...calItems(d, list, S.me, S.prof).filter((x) => !(x.k in shown) || shown[x.k] || (x.k === 'mt' && shown.ev)),
+    ...(shown.goal ? goalChips(d) : []),
+    ...(shown.hab ? habChips(d) : []),
+    ...(personal && shown.wp ? workoutChip(d) : []),
+    ...(personal && shown.meal ? mealsOn(d, S.mealPlan, today()).map((x) => ({ k: 'meal' as const, t: `🍽️ ${x.slot}: ${x.food}` })) : []),
+  ];
   const showHijri = S.prof?.islamicCal !== 'off';
   const s = new Date(sel + 'T12:00'), y = s.getFullYear(), m = s.getMonth();
   const q = Math.floor(m / 3);
@@ -1407,6 +1431,10 @@ export function Calendar() {
               <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
             ))}
           </div>
+        </div>
+        <div className="cal-show" role="group" aria-label="Show on the calendar">
+          <span className="mu">Show:</span>
+          {CAL_SHOW.map(([k, l]) => <button key={k} type="button" className={'cal-tog' + (shown[k] ? ' on' : '')} aria-pressed={!!shown[k]} onClick={() => flipShown(k)}>{shown[k] ? '✓ ' : ''}{l}</button>)}
         </div>
         {countdown}
         {view === 'month' ? monthGrid(y, m, false) : null}

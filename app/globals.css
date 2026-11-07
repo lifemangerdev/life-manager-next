@@ -710,3 +710,14 @@ body.sorting,body.sorting *{cursor:grabbing!important;-webkit-user-select:none;u
   .gt-page .line:hover .ract,.gt-page .line:focus-within .ract,.gt-page tr:hover .ract,.gt-page tr:focus-within .ract,
   .gt-page .stmt.show:hover>.x,.gt-page .stmt.show:focus-within>.x,.gt-page .goal-tasks li:hover .x,.gt-page .goal-tasks li:focus-within .x{opacity:1}
 }
+
+/* 📅 Calendar: what to show */
+.cal-show{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px;font-size:13px}.cal-tog{border:1px solid var(--bd);background:var(--sf);color:var(--mu);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer}.cal-tog.on{background:var(--acs);color:var(--tx);border-color:var(--ac)}
+
+/* 🔖 status colours, everywhere: Not started grey · In progress yellow · Completed green (chips, dropdowns, Kanban and status card heads) */
+:root{--st-ns:#e5e7eb;--st-ns-t:#374151;--st-ip:#fde68a;--st-ip-t:#713f12;--st-c:#bbf7d0;--st-c-t:#14532d}
+:root[data-theme="dark"]{--st-ns:#3a3f44;--st-ns-t:#e5e7eb;--st-ip:#5c4a12;--st-ip-t:#fde68a;--st-c:#1d4a30;--st-c-t:#bbf7d0}
+.s-not-started:not(.st-card),.st-card.s-not-started .tcat-h{background:var(--st-ns)!important;color:var(--st-ns-t)!important;border-color:var(--st-ns)!important}
+.s-in-progress:not(.st-card),.st-card.s-in-progress .tcat-h{background:var(--st-ip)!important;color:var(--st-ip-t)!important;border-color:var(--st-ip)!important}
+.s-completed:not(.st-card),.st-card.s-completed .tcat-h{background:var(--st-c)!important;color:var(--st-c-t)!important;border-color:var(--st-c)!important}
+.st-card .tcat-h{border-radius:8px;padding:4px 8px}.kanban-head.s-not-started,.kanban-head.s-in-progress,.kanban-head.s-completed{border-radius:8px;padding:4px 8px}
