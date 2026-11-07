@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { bizIds, C, NAV, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, TIMES_OF_DAY, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
+import { bizIds, C, NAV, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
@@ -20,7 +20,7 @@ import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { AttImg, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
+import { AttImg, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, KanbanView, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -162,6 +162,10 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
         k="todo"
         bulk={todoBulk}
         photoInTitle
+        ownView={{
+          label: 'Kanban', ic: '▥',
+          render: (rows, act) => <KanbanView rows={rows} statuses={TODO_STATUS} name={(r) => r.text || 'Untitled task'} act={act} setStatus={(r, value) => patch('todo', r.id, { status: value, done: value === 'Completed', edited: new Date().toISOString() })} renderCard={(r) => todoCard(r)} />
+        }}
         line={todoLine}
         doneTick={tick}
         onAdded={tlink.fromTodo}
@@ -203,6 +207,10 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
         bulk={todoBulk}
             reorderable
             photoInTitle
+            ownView={{
+              label: 'Kanban', ic: '▥',
+              render: (rows, act) => <KanbanView rows={rows} statuses={TODO_STATUS} name={(r) => r.text || 'Untitled task'} act={act} setStatus={(r, value) => patch('todo', r.id, { status: value, done: value === 'Completed', edited: new Date().toISOString() })} renderCard={(r) => todoCard(r)} />
+            }}
             line={todoLine}
             doneTick={tick}
             onAdded={tlink.fromTodo}
@@ -245,6 +253,10 @@ function TodoTab({ which, area = '' }: { which: '*' | 'life' | 'work'; area?: st
         bulk={todoBulk}
             reorderable
             photoInTitle
+            ownView={{
+              label: 'Kanban', ic: '▥',
+              render: (rows, act) => <KanbanView rows={rows} statuses={TODO_STATUS} name={(r) => r.text || 'Untitled task'} act={act} setStatus={(r, value) => patch('todo', r.id, { status: value, done: value === 'Completed', edited: new Date().toISOString() })} renderCard={(r) => todoCard(r)} />
+            }}
             line={todoLine}
             doneTick={tick}
             onAdded={tlink.fromTodo}

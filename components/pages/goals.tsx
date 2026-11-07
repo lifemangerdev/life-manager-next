@@ -6,7 +6,7 @@ import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/state
 import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
-import { AttImg, checkItems, ChecklistView, Crud, Hint, LinkText, safeText } from '../Crud';
+import { AttImg, checkItems, ChecklistView, Crud, Hint, KanbanView, LinkText, safeText } from '../Crud';
 
 /** Sub tasks ticked off, as "3 / 5". */
 const NO_WAREA = '__none';
@@ -179,6 +179,10 @@ export function Goals() {
         empty="No goals yet — add what you want to achieve."
         editable
         photoInTitle
+        ownView={{
+          label: 'Kanban', ic: '▥',
+          render: (rows, act) => <KanbanView rows={rows} statuses={GOAL_STATUSES} name={(g) => safeText(g.title) || 'Untitled goal'} act={act} setStatus={(g, value) => patch('goal', g.id, { status: value, edited: new Date().toISOString() })} renderCard={(g) => card(g)} />
+        }}
         confirmDelete="goal"
         parentField="parent"
         childLabel="sub-goal"

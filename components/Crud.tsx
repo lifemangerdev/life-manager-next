@@ -2130,6 +2130,48 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF, stamp
 /** A list's own view (a tree, a matrix, cards by group…), shown as one more choice next to Table, Gallery and List. */
 export type OwnView = { label: string; ic: string; first?: boolean; only?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void; add: (defaults?: Record<string, string>) => void; picked: (r: any) => boolean; toggle: (r: any) => void }) => ReactNode };
 
+export function KanbanView({ rows, statuses, name, status = (r) => r.status || 'Not started', setStatus, renderCard, act, noStatus = 'Not set', addDefaults }: {
+  rows: any[];
+  statuses: string[];
+  name: (r: any) => string;
+  status?: (r: any) => string;
+  setStatus: (r: any, status: string) => void;
+  renderCard?: (r: any) => ReactNode;
+  act: { edit: (r: any) => void; remove: (r: any) => void; add: (defaults?: Record<string, string>) => void };
+  noStatus?: string;
+  addDefaults?: Record<string, string>;
+}) {
+  const columns = [...statuses, ...(rows.some((r) => !statuses.includes(status(r))) ? [noStatus] : [])];
+  return (
+    <div className="kanban">
+      {columns.map((column) => (
+        <section className="kanban-col" key={column}>
+          <div className="kanban-head">
+            <h3>{column}</h3>
+            <span>{rows.filter((r) => (column === noStatus ? !statuses.includes(status(r)) : status(r) === column)).length}</span>
+          </div>
+          <button type="button" className="kanban-add" onClick={() => act.add({ ...addDefaults, status: column === noStatus ? '' : column })}>＋ Add</button>
+          <div className="kanban-cards">
+            {rows.filter((r) => column === noStatus ? !statuses.includes(status(r)) : status(r) === column).map((r) => (
+              <article className="card kanban-card" key={r.id}>
+                {renderCard ? renderCard(r) : <b>{name(r)}</b>}
+                <div className="kanban-actions">
+                  <select aria-label={`Status for ${name(r)}`} value={status(r)} onChange={(e) => setStatus(r, e.target.value)}>
+                    {!statuses.includes(status(r)) ? <option value={status(r)}>{status(r)}</option> : null}
+                    {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                  <button type="button" className="x" title="Edit" onClick={() => act.edit(r)}>✏️</button>
+                  <button type="button" className="x" title="Delete" onClick={() => act.remove(r)}>✕</button>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+}
+
 export function Crud({
   k,
   empty = 'Nothing here yet.',
