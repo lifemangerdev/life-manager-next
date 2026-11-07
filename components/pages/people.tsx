@@ -624,6 +624,8 @@ const titleOf = (c: any, myDob?: string) => {
  */
 function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void } }) {
   const { S } = useStore();
+  const meRow = rows.find((r) => r.self);
+  const meId = meRow ? String(meRow.id) : '';
   const ids = new Set(rows.map((r) => String(r.id)));
   const byId = new Map(rows.map((r) => [String(r.id), r]));
   const kidsIn = (r: any, field: string) => [].concat(r[field] || []).map((v: any) => String(v).replace(/^con:/, '')).filter((id) => ids.has(id) && id !== String(r.id));
@@ -669,15 +671,24 @@ function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void 
   const leads = (id: string) => [...(spouses.get(id) || [])].every((o) => parentless(o) && !kidsOf(o).length && (byId.get(id)?.gender === 'Male' || (byId.get(o)?.gender !== 'Male' && byName(id, o) < 0)));
   // a mother shown beside the father of all her children isn't a tree of her own
   const tops = [...inTree].filter((id) => parentless(id) && !inSibBranch.has(id) && (kidsOf(id).length || (spouses.has(id) && leads(id)))).sort(byName);
+  const meFamilyTop = (id: string, seen = new Set<string>()) => {
+    if (!id || seen.has(id)) return '';
+    seen.add(id);
+    const parents = [father.get(id), mother.get(id)].filter(Boolean) as string[];
+    return parents.length ? parents.map((p) => meFamilyTop(p, seen)).find(Boolean) || meFamilyTop(parents[0], seen) : id;
+  };
+  const meTop = meId ? meFamilyTop(meId) : '';
+  const orderedTops = meId ? [...tops].sort((a, b) => (a === meTop ? -1 : b === meTop ? 1 : 0)) : tops;
   const out = rows.filter((r) => !inTree.has(String(r.id))).length;
   // a card per person: photo (or initials), name and title, birth – death years; blue for a man, pink for a woman
   const yr = (d: any) => (/^\d{4}/.test(String(d || '')) ? String(d).slice(0, 4) : '');
   const who = (id: string) => {
     const r = byId.get(id), t = titleOf(r, S.me?.dob), b = yr(r.bday), dd = yr(r.died);
     return (
-      <button key={id} type="button" className={'ftc' + (r.gender === 'Male' ? ' m' : r.gender === 'Female' ? ' f' : '')} title={`Open ${r.name}`} onClick={() => act.edit(r)}>
+      <button key={id} type="button" className={'ftc' + (id === meId ? ' me' : '') + (r.gender === 'Male' ? ' m' : r.gender === 'Female' ? ' f' : '')} title={`Open ${r.name}${id === meId ? ' (You)' : ''}`} onClick={() => act.edit(r)}>
         {r.photo ? <AttImg att={r.photo} alt="" className="ftc-pic" /> : <Avatar r={r} className="ftc-pic" />}
         <b>{r.name}{t ? ` ${t}` : ''}</b>
+        {id === meId ? <small>YOU</small> : null}
         {b || dd ? <small>{b}{dd ? ` – ${dd}` : b ? ' –' : ''}</small> : null}
       </button>
     );
@@ -699,7 +710,7 @@ function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void 
       {tops.length || orphanSibs.length ? (
         // each family is a tree of its own, side by side, scrolling sideways when wide
         <div className="ftree">
-          {tops.map((id) => <ul key={id}>{node(id, new Set())}</ul>)}
+          {orderedTops.map((id) => <ul key={id}>{node(id, new Set())}</ul>)}
           {orphanSibs.map((g) => (
             <ul key={'sib-' + g.join('-')}>
               <li>
