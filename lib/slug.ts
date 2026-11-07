@@ -15,7 +15,7 @@ export function routePath(tab: string, sub: string, scope?: 'all' | 'life' | 'wo
 }
 
 // addresses from before a page was renamed still open it
-const OLD_NAMES: Record<string, string> = { habits: 'habit-tracker', goals: 'vision-and-goals', 'goals-and-todo': 'vision-and-goals' };
+const OLD_NAMES: Record<string, string> = { habits: 'habit-tracker', goals: 'vision-and-goals', 'goals-and-todo': 'vision-and-goals', todo: 'vision-and-goals' };
 // and tabs: Relationships › Contacts is now My Contacts, Not Met is Figures
 const OLD_SUBS: Record<string, string> = { 'relationships/contacts': 'my-contacts', 'relationships/not-met': 'figures' };
 const subSlug = (page: string, sub: string) => OLD_SUBS[`${page}/${sub}`] || sub;

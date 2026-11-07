@@ -218,7 +218,13 @@ export function Goals() {
   });
   // 🏔️ Goals, ✅ Todo or 🌟 Vision (remembered in this browser); there's no tab of them all at once, which showed every list and view twice
   const [goalLevel, setGoalLevelState] = useState<'all' | 'goals' | 'todo' | 'vision' | 'an'>('goals');
-  useEffect(() => { try { const v = localStorage.getItem('lifemgr-goal-level'); if (v === 'all' || v === 'goals' || v === 'todo' || v === 'vision' || v === 'an') setGoalLevelState(v); } catch {} }, []);
+  // (and again when a link opens a tab here, e.g. Overview's ✅ Todo card)
+  useEffect(() => {
+    const read = () => { try { const v = localStorage.getItem('lifemgr-goal-level'); if (v === 'all' || v === 'goals' || v === 'todo' || v === 'vision' || v === 'an') setGoalLevelState(v); } catch {} };
+    read();
+    window.addEventListener('lm-goal-level', read);
+    return () => window.removeEventListener('lm-goal-level', read);
+  }, []);
   const setGoalLevel = (v: 'all' | 'goals' | 'todo' | 'vision' | 'an') => { setGoalLevelState(v); try { localStorage.setItem('lifemgr-goal-level', v); } catch {} };
   useEffect(() => {
     try {
