@@ -172,6 +172,14 @@ export function Goals() {
               rows: sideGoals.filter((g) => (g.share || 'Personal') === value),
             }))
           : [];
+    const moveToGroup = (source: any, group: { value: string }) => {
+      const changes: any = { edited: new Date().toISOString() };
+      if (view === 'horizon') changes.horizon = group.value === NO_WAREA ? '' : group.value;
+      else if (view === 'status') changes.status = group.value;
+      else if (view === 'area') changes[side === 'work' ? 'wcat' : 'area'] = group.value === NO_WAREA ? '' : group.value;
+      else if (view === 'related') changes.share = group.value;
+      patch('goal', source.id, changes);
+    };
     return (
       <>
         <StatementCard side={side} />
@@ -203,7 +211,18 @@ export function Goals() {
             ) : (
           <div className={`goal-group-grid${groupMode === 'list' ? ' grouped-list' : ''}`}>
             {groups.map((group) => (
-              <section className="goal-group" key={group.value}>
+              <section
+                className="goal-group"
+                key={group.value}
+                onDragOver={(e) => { if (dragGoal !== null) e.preventDefault(); }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const sourceId = String(dragGoal ?? e.dataTransfer.getData('text/plain'));
+                  const source = all.find((row: any) => String(row.id) === sourceId);
+                  if (source) moveToGroup(source, group);
+                  setDragGoal(null);
+                }}
+              >
                 <div className="goal-group-head"><h3>{group.label}</h3><span>{group.rows.length}</span></div>
                 {group.rows.length ? group.rows.map((g: any, index: number) => (
                   <article
@@ -215,9 +234,12 @@ export function Goals() {
                     onDragOver={(e) => { if (dragGoal !== null) e.preventDefault(); }}
                     onDrop={(e) => {
                       e.preventDefault();
+                      e.stopPropagation();
                       const source = all.find((row: any) => String(row.id) === String(dragGoal ?? e.dataTransfer.getData('text/plain')));
                       if (source && group.rows.some((row: any) => String(row.id) === String(g.id))) {
                         patch('goal', source.id, { ord: index, edited: new Date().toISOString() });
+                      } else if (source) {
+                        moveToGroup(source, group);
                       }
                       setDragGoal(null);
                     }}
