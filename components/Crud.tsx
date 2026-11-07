@@ -173,7 +173,7 @@ export function PicStrip({ pics, alt }: { pics?: any[]; alt: string }) {
 }
 
 /** The form's 🖼️ More photos: choose several at a time, add links, remove any. */
-function MorePics({ current }: { current?: any[] }) {
+export function MorePics({ current }: { current?: any[] }) {
   const [kept, setKept] = useState<any[]>(current || []);
   const [added, setAdded] = useState<{ url: string; file: File }[]>([]);
   const [link, setLink] = useState('');

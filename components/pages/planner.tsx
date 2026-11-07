@@ -20,7 +20,7 @@ import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
 import { AddPopup, ArchivedFold, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { AttImg, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, KanbanView, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
+import { AttImg, MorePics, PicStrip, readMorePics, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, KanbanView, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -2408,11 +2408,16 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
     }
     const ph = await readFileField(JR_PHOTO, fd, entry?.photo || null, `jr-${id}-photo`);
     if ('err' in ph) return setErr(ph.err);
-    if (!ed.current.textContent?.trim() && !ph.v) return setErr('Write something or add a photo first.');
-    if (!entry && html === cleanHtml(template.current) && !ph.v) return setErr('Fill in at least one part of the template first.');
-    if (entry) patch('jr', id, { date, html, text: undefined, photo: ph.v, edited: new Date().toISOString() });
-    else add('jr', { id, date, html, photo: ph.v, created: new Date().toISOString() });
-    if (ph.v) void photoToAlbum(ph.v, JOURNAL_ALBUM, `Journal · ${fmtDate(date)}`, ['Journal'], { jr: id });
+    // 🖼️ more photos, besides today's
+    const more = await readMorePics(fd, entry?.pics, `jr-${id}`);
+    if ('err' in more) return setErr(more.err);
+    const pics = more.v;
+    if (!ed.current.textContent?.trim() && !ph.v && !pics.length) return setErr('Write something or add a photo first.');
+    if (!entry && html === cleanHtml(template.current) && !ph.v && !pics.length) return setErr('Fill in at least one part of the template first.');
+    if (entry) patch('jr', id, { date, html, text: undefined, photo: ph.v, pics, edited: new Date().toISOString() });
+    else add('jr', { id, date, html, photo: ph.v, pics, created: new Date().toISOString() });
+    // each photo is kept in Photos › Journal too (one already there isn't added again)
+    [ph.v, ...pics].filter(Boolean).forEach((a: any) => void photoToAlbum(a, JOURNAL_ALBUM, `Journal · ${fmtDate(date)}`, ['Journal'], { jr: id }));
     // a word of the day that isn't in the Words list yet is added to it
     const w = typedWord(html);
     if (w && !list('word').some((x: any) => String(x.word || '').trim().toLowerCase() === w.word.toLowerCase())) {
@@ -2440,6 +2445,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
         <input name="photo__url" type="url" inputMode="url" defaultValue={entry?.photo?.url || ''} placeholder="…or paste a photo link · Ctrl+V a copied photo" style={{ fontSize: 12, padding: '5px 8px' }} />
         {entry?.photo ? <span className="ms" style={{ padding: 0, fontSize: 12 }}><label><input type="checkbox" name="photo__rm" /> Remove current photo</label></span> : null}
       </label>
+      <MorePics current={entry?.pics} />
       <label>
         📖 Word of the day
         <SearchPick value="" onPick={pickWord} none={freeWords.length ? 'Search or pick a word…' : 'No unused words: add some in Words'} label="Word of the day" opts={freeWords.map((w: any) => ({ v: String(w.id), l: String(w.word) }))} />
@@ -2610,7 +2616,7 @@ function JournalEntries() {
   const [viewId, setViewId] = useState<number | null>(() => { const id = pendingJournalId; pendingJournalId = null; return id; });
   const [full, fullBtn] = useFullEditor();
   const remove = (r: any) => {
-    if (r.photo && !r.photo.url) attDB.remove(r.photo.id).catch(() => {});
+    [r.photo, ...[].concat(r.pics || [])].forEach((a: any) => { if (a && !a.url) attDB.remove(a.id).catch(() => {}); });
     del('jr', r.id);
   };
   const rows = list('jr').slice().sort((a: any, b: any) => b.date.localeCompare(a.date) || b.id - a.id);
@@ -2666,7 +2672,8 @@ function JournalEntries() {
           {rows.map((r: any) => (
             <div key={r.id} className={'card ccard open jcard' + (pick.has(r.id) ? ' picked' : '')} onClick={(e) => { if (!(e.target as HTMLElement).closest('button, input, a')) setViewId(r.id); }} title="Open full page">
               <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />
-              {r.photo ? <AttImg att={r.photo} alt="" className="cph" /> : <div className="cph">📓</div>}
+              {r.photo || r.pics?.[0] ? <AttImg att={r.photo || r.pics[0]} alt="" className="cph" /> : <div className="cph">📓</div>}
+              {[].concat(r.pics || []).length > (r.photo ? 0 : 1) ? <small className="mu">🖼️ +{[].concat(r.pics).length - (r.photo ? 0 : 1)} more photo{[].concat(r.pics).length - (r.photo ? 0 : 1) === 1 ? '' : 's'}</small> : null}
               <h4>{fmtDate(r.date)} <span className="jr-no">{no(r)}</span> <span className="mu" style={{ fontWeight: 400, fontSize: 13 }}>· {new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })}</span></h4>
               {r.html && typedWord(r.html) ? <span className="tag" style={{ alignSelf: 'flex-start' }}>📖 {typedWord(r.html)!.word}</span> : null}
               <p className="mu" style={{ margin: 0, fontSize: 13 }}>{snippet(r, 180) || '—'}</p>
@@ -2695,6 +2702,7 @@ function JournalEntries() {
                 </span>
               </div>
               {r.photo ? <AttImg att={r.photo} alt={`Photo for ${fmtDate(r.date)}`} className="jph" /> : null}
+              <PicStrip pics={r.pics} alt={`Photo for ${fmtDate(r.date)}`} />
               <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(r.html ? markMissed(cleanHtml(r.html), r.date) : plainToHtml(r.text)) }} />
               <WhatIAte date={r.date} />
               <FirstMet date={r.date} />
@@ -2719,6 +2727,7 @@ function JournalEntries() {
         >
           <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
           {view.photo ? <AttImg att={view.photo} alt={`Photo for ${fmtDate(view.date)}`} className="jph" /> : null}
+          <PicStrip pics={view.pics} alt={`Photo for ${fmtDate(view.date)}`} />
           <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(view.html ? markMissed(cleanHtml(view.html), view.date) : plainToHtml(view.text)) }} />
           <WhatIAte date={view.date} />
           <FirstMet date={view.date} />
