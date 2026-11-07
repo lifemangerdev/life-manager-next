@@ -606,6 +606,8 @@ export const C: Record<string, Collection> = {
       // the part of life it's for: the same categories as tasks and habits (Settings)
       // not asked for a work budget (it belongs to a business)
       f('area', 'Area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),
+      // 🧩 a work item's business area (Lists › Areas), like a work goal's or task's: Budget's By business area view groups by it
+      { ...WCAT_F, showWhen: ['share', ['Work', 'Both']] },
       WORK_SUB('area'),
       f('kind', 'Service / Goods', '📦', 'select', { o: ['Goods', 'Service', 'Both'], filter: true }),
       // 🚻 who it's for (clothes, toiletries, a haircut…)
@@ -653,7 +655,7 @@ export const C: Record<string, Collection> = {
     // the form in three boxes: what it is, what it costs, and the rest
     sections: [
       ['📝 Main', ['varOf', 'share', 'biz', 'photo', 'name', 'important', 'urgent',
-        '§ 🏷️ Categories', 'cat', 'catWork', 'pcatg', 'area', 'work', 'nw', 'season', 'gender']],
+        '§ 🏷️ Categories', 'cat', 'catWork', 'pcatg', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
         '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'wt', 'wtU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork']],
       ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork', 'minName', 'min', 'curName', 'cur', 'idealName', 'ideal', 'lim']],

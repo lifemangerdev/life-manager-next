@@ -3,7 +3,7 @@ import { debtName } from '@/lib/debts';
 import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
-import { bothCats, BUD_VAR_LOCK } from '@/lib/config';
+import { bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues } from '@/lib/config';
 import { catCovers, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
 import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
@@ -20,7 +20,7 @@ import { SalesForecast } from '../SalesForecast';
 import { costPerUse, habBudgetPatch, habitFromBudget } from '@/lib/habbudget';
 import { sizeText, cm, DAYS, fmtDate, fromCommas, ld, money, moneyFine, sumOf, today, withCommas, ym, weekPos, weekStartOf } from '@/lib/util';
 import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Empty, FullView, InfoTip, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, YNToggle } from '../ui';
-import { LinkText, AttImg, RichText, Swatch, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
+import { LinkText, AttImg, GroupedCards, RichText, Swatch, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 import { budPrice } from '@/lib/budprice';
@@ -1506,6 +1506,16 @@ export function Budget() {
       key={`${mode}-${biz || 'personal'}-${archived}`}
       k="bud"
       // 🎨 variations (the same item in another colour) sit under their item, each added with ↳＋ Variation
+      // 🧩 in a business's or job's tab: its items as a card per business area (Lists › Areas), like Goals' By area
+      ownView={biz && biz !== '*' ? { label: 'By business area', ic: '🧩', render: (rows, act) => (
+        <GroupedCards k="bud" rows={rows} none="No business area"
+          groupOf={(r) => String(r.wcat || '').split(SUB_SEP)[0]}
+          groupLabel={(g) => `${wcatIcon(list, g) ? wcatIcon(list, g) + ' ' : '🧩 '}${g}`}
+          extraGroups={[...new Set(wcatValues(list).map((v: string) => v.split(SUB_SEP)[0]))].filter(Boolean) as string[]}
+          mark={{ field: 'important', on: '📌', off: '📍', word: 'Pin' }}
+          onOpen={act.edit}
+          img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} />
+      ) } : undefined}
       parentField="varOf"
       childLabel="variation"
       childIcon="🎨"

@@ -1,0 +1,33 @@
+// @vitest-environment jsdom
+import { createElement as h, act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const rows: Record<string, any[]> = {
+  biz: [{ id: 1, name: "Owala's Kitchen" }],
+  wcat: [{ id: 1, name: 'Kitchen', icon: '🍳' }, { id: 2, name: 'Marketing', icon: '📣' }],
+  bud: [
+    { id: 10, name: 'Gas cylinder', share: 'Work', biz: '1', wcat: 'Kitchen', lim: 1100, rec: 'Monthly' },
+    { id: 11, name: 'Instagram ads', share: 'Work', biz: '1', wcat: 'Marketing', lim: 2000, rec: 'Monthly' },
+    { id: 12, name: 'Aprons', share: 'Work', biz: '1', lim: 500, rec: 'Yearly' },
+  ],
+};
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+
+it('a business’s Budget tab has a By business area view: a card per area, and one for items with none', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { C } = await import('@/lib/config');
+  expect(C.bud.f.find((f) => f.n === 'wcat')?.l).toBe('Business area');
+  const { Budget } = await import('@/components/pages/finance');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Budget)); });
+  const click = async (re: RegExp, sel = 'button') => { const b = [...el.querySelectorAll(sel)].find((x) => re.test(x.textContent || '')) as HTMLElement; expect(b).toBeTruthy(); await act(async () => { b.click(); }); };
+  await click(/Owala's Kitchen/);
+  await click(/By business area/);
+  const card = (t: string) => [...el.querySelectorAll('.role-c')].find((c) => (c.querySelector('h4')?.textContent || '').includes(t));
+  expect(card('Kitchen')?.textContent).toContain('Gas cylinder');
+  expect(card('Marketing')?.textContent).toContain('Instagram ads');
+  expect(card('No business area')?.textContent).toContain('Aprons');
+});
