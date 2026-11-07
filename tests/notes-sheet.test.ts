@@ -92,3 +92,18 @@ it('clicking a row number or column letter offers insert above / below (left / r
   const last = saved.pop();
   expect(last).toMatchObject({ rows: 4, cols: 1, cells: { A1: '1', A3: '2', A4: '=A1+A3' } });
 });
+
+it('← → in a sheet’s cell move within the sheet, not to the previous / next note', async () => {
+  const { FullView } = await import('@/components/ui');
+  const prev = vi.fn(), next = vi.fn(), close = vi.fn();
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(FullView as any, { title: 'Sheet', onClose: close, onPrev: prev, onNext: next }, h('input', { 'aria-label': 'A1' }))); });
+  const cell = document.querySelector('input[aria-label="A1"]') as HTMLInputElement;
+  for (const key of ['ArrowLeft', 'ArrowRight', 'Escape']) cell.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true }));
+  expect(prev).not.toHaveBeenCalled();
+  expect(next).not.toHaveBeenCalled();
+  expect(close).not.toHaveBeenCalled();
+  // outside a box they still turn the page
+  window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+  expect(next).toHaveBeenCalled();
+});

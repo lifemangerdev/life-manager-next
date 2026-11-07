@@ -179,6 +179,9 @@ export function FullView({ title, meta, children, onClose, onEdit, onPrint, onPr
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      // typing in a box (a sheet's cell, a search, an editor): the keys are its own (← → move the cursor, Esc leaves the cell)
+      const t = e.target as HTMLElement | null;
+      if (t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
       if (e.key === 'Escape') onClose();
       else if (e.key === 'ArrowLeft' && onPrev) onPrev();
       else if (e.key === 'ArrowRight' && onNext) onNext();
