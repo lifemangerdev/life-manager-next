@@ -9,7 +9,7 @@ import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categorie
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, checkItems, ChecklistView, Crud, FoldBtn, Hint, KanbanView, LinkText, safeText, statusCls, useFolded } from '../Crud';
 import { Todo, TodoAnalytics, todoCatLabel } from './planner';
-import { placeIn, usePointerSort } from '../PointerSort';
+import { placeManyIn, usePointerSort } from '../PointerSort';
 
 /** Sub tasks ticked off, as "3 / 5". */
 const NO_WAREA = '__none';
@@ -210,11 +210,11 @@ export function Goals() {
   const sortTargets = useRef(new Map<string, { rows: any[]; into: (source: any) => void }>());
   // ▾ / ▸ a group card folds to its heading
   const folds = useFolded(true);
-  const sort = usePointerSort((id, key, index) => {
-    const target = sortTargets.current.get(key), source = all.find((row: any) => String(row.id) === id);
-    if (!target || !source) return;
-    if (!target.rows.some((row: any) => String(row.id) === id)) target.into(source);
-    placeIn(target.rows, source, index).forEach((row: any, i: number) => { if (row.ord !== i) patch('goal', row.id, { ord: i, edited: new Date().toISOString() }); });
+  const sort = usePointerSort((_id, key, index, ids) => {
+    const target = sortTargets.current.get(key), moved = ids.map((id) => all.find((row: any) => String(row.id) === id)).filter(Boolean);
+    if (!target || !moved.length) return;
+    moved.forEach((source: any) => { if (!target.rows.some((row: any) => String(row.id) === String(source.id))) target.into(source); });
+    placeManyIn(target.rows, moved, index).forEach((row: any, i: number) => { if (row.ord !== i) patch('goal', row.id, { ord: i, edited: new Date().toISOString() }); });
   });
   // 🏔️ Goals, ✅ Todo or 🌟 Vision (remembered in this browser); there's no tab of them all at once, which showed every list and view twice
   const [goalLevel, setGoalLevelState] = useState<'all' | 'goals' | 'todo' | 'vision' | 'an'>('goals');
@@ -374,7 +374,8 @@ export function Goals() {
                   {groups.flatMap((group) => group.rows.map((g: any) => <tr key={group.value + ':' + g.id}><td>{safeText(g.title)}</td><td><select className={'tag ' + statusCls(g.status)} value={g.status || 'Not started'} aria-label={`Status for ${safeText(g.title)}`} onChange={(e) => patch('goal', g.id, { status: e.target.value, edited: new Date().toISOString() })}>{GOAL_STATUSES.map((value) => <option key={value}>{value}</option>)}</select></td><td>{g.horizon || '—'}</td><td>{g.area || '—'}</td></tr>))}
                 </tbody></table>
               </div>
-            ) : (
+            ) : (<>
+          {sort.pickBar}
           <div className={`goal-group-grid${groupMode === 'list' ? ' grouped-list' : ''}`}>
             {groups.map((group) => { const key = `${side}|${group.value}`; sortTargets.current.set(key, { rows: group.rows, into: (source) => moveToGroup(source, group) }); return (
               <section
@@ -406,6 +407,7 @@ export function Goals() {
                   >
                     {/* the buttons float over a corner (shown on hover), so the goal's text has the card's full width */}
                     <span className="card-acts">
+                      {sort.pickBtn(String(g.id), safeText(g.title) || 'goal')}
                       <button type="button" className="x goal-card-edit" title="Edit goal" aria-label={`Edit ${safeText(g.title)}`} onClick={() => goalApi.current?.edit(g)}>✏️</button>
                       <button type="button" className="x" title="Duplicate goal" aria-label={`Duplicate ${safeText(g.title)}`} onClick={() => goalApi.current?.duplicate(g)}>⧉</button>
                       <button type="button" className="x" title="Archive goal" aria-label={`Archive ${safeText(g.title)}`} onClick={() => patch('goal', g.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
@@ -416,7 +418,7 @@ export function Goals() {
               </section>
             ); })}
           </div>
-            )}
+            </>)}
           </>
         ) : null}
         {view === 'all' ? (

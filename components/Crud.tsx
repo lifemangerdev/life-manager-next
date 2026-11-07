@@ -148,12 +148,15 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
 }) {
   const { patch } = useStore();
   const folds = useFolded(true);
-  const sort = usePointerSort((id, grp) => { const r = rows.find((x) => String(x.id) === id); if (r && onMove && !g(r).includes(grp)) onMove(r, grp); });
+  // every picked one goes (or just the one dragged)
+  const sort = usePointerSort((_id, grp, _i, ids) => ids.forEach((id) => { const r = rows.find((x) => String(x.id) === id); if (r && onMove && !g(r).includes(grp)) onMove(r, grp); }));
   const ph = (grp: string, ids: string[], i: number) => (onMove && sort.showsAt(grp, i, ids) ? <div key={'ph' + i} data-sort-ph className="goal-drop-ph in-list" aria-hidden="true">Drop here</div> : null);
   const g = (r: any): string[] => { const v = ([] as string[]).concat(groupOf(r) || []).filter(Boolean); return v.length ? v : [none]; };
   const groups = [...new Set([...rows.flatMap(g), ...extraGroups])].sort((a, b) => Number(a === none) - Number(b === none) || a.localeCompare(b));
   const nameOfRow = (r: any) => String(r.name ?? r.title ?? '');
   return (
+    <>
+    {onMove ? sort.pickBar : null}
     <div className="roles">
       {groups.map((grp) => {
         const items = rows.filter((r) => g(r).includes(grp)).sort((a, b) => (mark ? Number(!!b[mark.field]) - Number(!!a[mark.field]) : 0) || nameOfRow(a).localeCompare(nameOfRow(b)));
@@ -166,7 +169,7 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
             {items.map((r, i) => [ph(grp, items.map((x) => String(x.id)), i), (
               <div key={r.id} className={'role-p' + (mark && r[mark.field] ? ' starred' : '') + (onMove ? ' sortable' : '') + (sort.dragging === String(r.id) ? ' dragging' : '')} {...(onMove ? sort.item(String(r.id), grp, i) : {})}>
                 {mark ? <button type="button" className="x role-star" aria-pressed={!!r[mark.field]} aria-label={`${r[mark.field] ? 'Un' + mark.word.toLowerCase() : mark.word} ${nameOfRow(r)}`} title={r[mark.field] ? `${mark.word}ned` : mark.word} onClick={() => patch(k, r.id, { [mark.field]: !r[mark.field], edited: new Date().toISOString() })}>{r[mark.field] ? mark.on : mark.off}</button> : null}
-                <button type="button" className="role-n withpic" onClick={() => onOpen(r)} title="Open">{img(r)}<span>{nameOfRow(r)}</span></button>{badge?.(r)}
+                <button type="button" className="role-n withpic" onClick={() => onOpen(r)} title="Open">{img(r)}<span>{nameOfRow(r)}</span></button>{badge?.(r)}{onMove ? sort.pickBtn(String(r.id), nameOfRow(r)) : null}
               </div>
             )])}
             {ph(grp, items.map((x) => String(x.id)), items.length)}
@@ -175,6 +178,7 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
         );
       })}
     </div>
+    </>
   );
 }
 

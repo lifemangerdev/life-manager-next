@@ -24,7 +24,7 @@ import { AttImg, FoldBtn, MorePics, PicStrip, readMorePics, safeText, statusCls,
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
-import { placeIn, usePointerSort } from '../PointerSort';
+import { placeManyIn, usePointerSort } from '../PointerSort';
 import { SunLine, useSunMarks } from '../Weather';
 
 const PrintBtn = ({ onClick, label }: { onClick: () => void; label: string }) => (
@@ -361,16 +361,19 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
   // a card's tasks: by subcategory, then in the order they were dragged into, then by due date
   const ordered = (g: TaskGroup) => g.rows.slice().sort((a: any, b: any) => (g.subOf ? (g.subOf(a) || '~').localeCompare(g.subOf(b) || '~') : 0) || (a.ord ?? 1e9) - (b.ord ?? 1e9) || String(a.due || '9999').localeCompare(String(b.due || '9999')));
   // ✋ drag a task (hold it on a phone) above or below another, or into another card: a placeholder shows where it lands
-  const sort = usePointerSort((id, key, index) => {
-    const g = groups.find((x) => x.key === key), row = groups.flatMap((group) => group.rows).find((item: any) => String(item.id) === id);
-    if (!g || !row) return;
+  const sort = usePointerSort((_id, key, index, ids) => {
+    const g = groups.find((x) => x.key === key), every = groups.flatMap((group) => group.rows);
+    const moved = ids.map((id) => every.find((item: any) => String(item.id) === id)).filter(Boolean);
+    if (!g || !moved.length) return;
     const rows = ordered(g);
-    // from another card: it takes this card's horizon / status / area first
-    if (!rows.some((r: any) => String(r.id) === id) && onMove) onMove(row, g);
-    placeIn(rows, row, index).forEach((r: any, i: number) => { if (r.ord !== i) patch('todo', r.id, { ord: i, edited: new Date().toISOString() }); });
+    // from another card: each takes this card's horizon / status / area first
+    moved.forEach((row: any) => { if (!rows.some((r: any) => String(r.id) === String(row.id)) && onMove) onMove(row, g); });
+    placeManyIn(rows, moved, index).forEach((r: any, i: number) => { if (r.ord !== i) patch('todo', r.id, { ord: i, edited: new Date().toISOString() }); });
   });
   const placeholder = (g: TaskGroup, rows: any[], i: number) => (sort.showsAt(g.key, i, rows.map((r: any) => String(r.id))) ? <li key={'ph' + i} className="tcat-drop-ph" data-sort-ph aria-hidden="true">Drop here</li> : null);
   return (
+    <>
+    {sort.pickBar}
     <div className={grid}>
       {groups.map((g) => (
         <div
@@ -403,6 +406,7 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
                   </button>
                   {/* the buttons float over a corner (shown on hover), so the task's text has the card's full width */}
                   <span className="card-acts">
+                    {sort.pickBtn(String(r.id), r.text || 'task')}
                     <button type="button" className="x tcat-edit" title="Edit task" aria-label={`Edit ${r.text || 'Untitled task'}`} onClick={() => onEdit(r)}>✏️</button>
                     {dup ? <button type="button" className="x" title="Duplicate task" aria-label={`Duplicate ${r.text || 'Untitled task'}`} onClick={() => dup(r)}>⧉</button> : null}
                     <button type="button" className="x" title="Archive task" aria-label={`Archive ${r.text || 'Untitled task'}`} onClick={() => patch('todo', r.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
@@ -415,6 +419,7 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
         </div>
       ))}
     </div>
+    </>
   );
 }
 
