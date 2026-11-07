@@ -2142,10 +2142,25 @@ export function KanbanView({ rows, statuses, name, status = (r) => r.status || '
   addDefaults?: Record<string, string>;
 }) {
   const columns = [...statuses, ...(rows.some((r) => !statuses.includes(status(r))) ? [noStatus] : [])];
+  const [dragId, setDragId] = useState<number | string | null>(null);
+  const [overColumn, setOverColumn] = useState<string | null>(null);
   return (
     <div className="kanban">
       {columns.map((column) => (
-        <section className="kanban-col" key={column}>
+        <section
+          className={'kanban-col' + (overColumn === column ? ' kanban-dragover' : '')}
+          key={column}
+          onDragOver={(e) => { if (dragId !== null) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOverColumn(column); } }}
+          onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOverColumn(null); }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const id = dragId ?? e.dataTransfer.getData('text/plain');
+            const row = rows.find((r) => String(r.id) === String(id));
+            if (row) setStatus(row, column === noStatus ? '' : column);
+            setDragId(null);
+            setOverColumn(null);
+          }}
+        >
           <div className="kanban-head">
             <h3>{column}</h3>
             <span>{rows.filter((r) => (column === noStatus ? !statuses.includes(status(r)) : status(r) === column)).length}</span>
@@ -2153,7 +2168,17 @@ export function KanbanView({ rows, statuses, name, status = (r) => r.status || '
           <button type="button" className="kanban-add" onClick={() => act.add({ ...addDefaults, status: column === noStatus ? '' : column })}>＋ Add</button>
           <div className="kanban-cards">
             {rows.filter((r) => column === noStatus ? !statuses.includes(status(r)) : status(r) === column).map((r) => (
-              <article className="card kanban-card" key={r.id}>
+              <article
+                className={'card kanban-card' + (String(dragId) === String(r.id) ? ' dragging' : '')}
+                key={r.id}
+                draggable
+                onDragStart={(e) => {
+                  setDragId(r.id);
+                  e.dataTransfer.effectAllowed = 'move';
+                  e.dataTransfer.setData('text/plain', String(r.id));
+                }}
+                onDragEnd={() => { setDragId(null); setOverColumn(null); }}
+              >
                 {renderCard ? renderCard(r) : <b>{name(r)}</b>}
                 <div className="kanban-actions">
                   <select aria-label={`Status for ${name(r)}`} value={status(r)} onChange={(e) => setStatus(r, e.target.value)}>
