@@ -495,7 +495,8 @@ export function Goals() {
       
     </>
   );
-  const goalsPage = (
+  // in 👤 Personal or 💼 Work mode: no All / Personal / Work tabs (the switch already picked the side); just its goals
+  const goalsPage = appScope !== 'all' ? body(appScope) : (
     <Tabbed
       label="👤 Personal"
       before={[['🗂️ All', body('*')]]}
@@ -520,7 +521,7 @@ export function Goals() {
         ? goalsPage
         : goalLevel === 'todo'
           ? <Todo />
-          : <Tabbed label="👤 Personal" before={[['🗂️ All', <StatementCard key="all" side="*" />]]} main={<StatementCard side="life" />} more={[['💼 Work', <StatementCard key="work" side="work" />]]} />}
+          : (appScope !== 'all' ? <StatementCard side={appScope} /> : <Tabbed label="👤 Personal" before={[['🗂️ All', <StatementCard key="all" side="*" />]]} main={<StatementCard side="life" />} more={[['💼 Work', <StatementCard key="work" side="work" />]]} />)}
     </>
   );
 }

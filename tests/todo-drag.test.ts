@@ -33,15 +33,15 @@ const pointerDrag = async (act: any, from: Element, over: () => Element, y: numb
 };
 const pointerUp = async (act: any) => { await act(async () => { ptr('pointerup', window, 30, 0); }); };
 
-for (const tab of [/🗂️ All/, /👤 Personal/]) {
-  it(`in Personal mode (${tab.source}): no work task under Not set, and a task dragged above another lands there`, async () => {
+{
+  it('in Personal mode (no All / Personal / Today tabs: just personal tasks): no work task under Not set, and a task dragged above another lands there', async () => {
     rows.todo[0].ord = 0; rows.todo[1].ord = 1; delete rows.todo[2].horizon; delete rows.todo[2].ord;
     (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
     const { Todo } = await import('@/components/pages/planner');
     const el = document.createElement('div'); document.body.append(el);
     await act(async () => { createRoot(el).render(h(Todo)); });
     const click = async (re: RegExp, sel = 'button') => { await act(async () => { ([...el.querySelectorAll(sel)].find((b) => re.test(b.textContent || '')) as HTMLElement).click(); }); };
-    await click(tab);
+    expect([...el.querySelectorAll('.sub button')].map((b) => b.textContent).join('|')).not.toMatch(/👤 Personal|📅 Today/);
     await click(/By time horizon/, '[aria-label="Todo view"] button');
     await click(/Gallery/, '[aria-label="View"] button');
     const card = (t: string) => [...el.querySelectorAll('.tcat')].find((c) => c.querySelector('.tcat-h b')?.textContent === t)!;

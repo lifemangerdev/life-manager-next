@@ -63,6 +63,8 @@ function printTodo(list: (k: string) => any[]) {
 export function Todo() {
   const scope = useScope();
   const today: '*' | 'life' | 'work' = scope === 'all' ? '*' : scope;
+  // in 👤 Personal or 💼 Work mode: no All / Personal / Work / Today tabs (the switch already picked the side); just its tasks
+  if (scope !== 'all') return <TodoTab key={scope} which={scope} />;
   return (
     <Tabbed
       label="👤 Personal"
