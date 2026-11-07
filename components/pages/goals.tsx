@@ -150,13 +150,12 @@ export function Goals() {
         <StatementCard side={side} />
         <Hint>Anything you’re aiming for or working to finish, from a lifetime dream to a piece of work with a deadline. Put one under another with Part of, break it into sub tasks, and link everyday tasks to it from Todo.</Hint>
         <div className="sub" role="tablist" aria-label="Goals view">
-          <button type="button" role="tab" aria-selected={view === 'all'} className={view === 'all' ? 'on' : ''} onClick={() => setView('all')}>🗂️ All</button>
+          <button type="button" role="tab" aria-selected={view === 'all'} className={view === 'all' ? 'on' : ''} onClick={() => { setView('all'); setTenure(''); setArea(''); setStatus(''); }}>🗂️ All</button>
           <button type="button" role="tab" aria-selected={view === 'horizon'} className={view === 'horizon' ? 'on' : ''} onClick={() => setView('horizon')}>🔭 By time horizon</button>
           <button type="button" role="tab" aria-selected={view === 'area'} className={view === 'area' ? 'on' : ''} onClick={() => setView('area')}>🧩 By area</button>
           <button type="button" role="tab" aria-selected={view === 'status'} className={view === 'status' ? 'on' : ''} onClick={() => setView('status')}>🔖 By status</button>
         </div>
         <div className="pills" role="group" aria-label="Goals by time horizon" style={{ marginBottom: 12 }}>
-          <button type="button" className={!tenure ? 'on' : ''} onClick={() => setTenure('')}>All horizons</button>
           {TENURES.map(([h, l]) => <button key={h} type="button" className={tenure === h ? 'on' : ''} onClick={() => setTenure(h)}>{l} ({sideGoals.filter((g: any) => g.horizon === h).length})</button>)}
           {sideGoals.some((g: any) => !g.horizon) ? <button type="button" className={tenure === NO_WAREA ? 'on' : ''} onClick={() => setTenure(NO_WAREA)}>Not set ({sideGoals.filter((g: any) => !g.horizon).length})</button> : null}
         </div>
