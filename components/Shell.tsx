@@ -436,11 +436,26 @@ function AppShell() {
     l.href = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">${item.i}</text></svg>`)}`;
     document.head.append(l); // last, so it wins over the logo
   }, [item.k, item.i]);
+  // an @mention in rich text (a journal entry, a note) opens what it names
+  useEffect(() => {
+    const open = (e: MouseEvent) => {
+      const a = (e.target as HTMLElement)?.closest?.('a[data-m]') as HTMLElement | null;
+      if (!a || a.closest('[contenteditable="true"]')) return;
+      e.preventDefault();
+      const [tab, sub] = String(a.dataset.go || '').split('/');
+      if (!NAV.some((n) => n.k === tab)) return;
+      go(tab, sub || NAV.find((n) => n.k === tab)!.subs[0].k);
+      const k = String(a.dataset.m || '').split(':')[0];
+      if (k !== 'page' && a.dataset.n) findInList(k, a.dataset.n);
+    };
+    document.addEventListener('click', open);
+    return () => document.removeEventListener('click', open);
+  });
   // every button says what it does on hover: its own title, else its label or text
   useEffect(() => {
     const tip = (e: Event) => {
       const b = (e.target as HTMLElement)?.closest?.('button, [role="button"], a.btn, summary') as HTMLElement | null;
-      if (!b || b.hasAttribute('title')) return;
+      if (!b || b.hasAttribute('title') || b.hasAttribute('data-tip')) return;
       const t = (b.getAttribute('aria-label') || b.textContent || '').replace(/\s+/g, ' ').trim();
       if (t) b.title = t.length > 80 ? t.slice(0, 79) + '…' : t;
     };

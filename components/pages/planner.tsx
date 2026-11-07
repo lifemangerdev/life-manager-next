@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { bizIds, C, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, TIMES_OF_DAY, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
+import { bizIds, C, NAV, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, TIMES_OF_DAY, todoLeft, todoOpen, wcatIcon } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
@@ -17,6 +17,7 @@ import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, todayName, hijri, weekDays, weekPos, weekStartOf, fmtMins, sumOf } from '@/lib/util';
 import { inertBox, linkHtml } from '@/lib/links';
+import { searchData } from '@/lib/search';
 import { AddPopup, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
 import { AttImg, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, setFieldValue, Stamps, SearchPick, textOrder } from '../Crud';
@@ -1925,7 +1926,13 @@ export function cleanHtml(h: string) {
       const el = c as HTMLElement;
       if (BLOCKED.includes(el.tagName)) { el.remove(); return; }
       walk(el);
-      if (ALLOWED.includes(el.tagName)) [...el.attributes].forEach((a) => el.removeAttribute(a.name));
+      // an @mention keeps only what names and finds it
+      if (el.tagName === 'A' && /^\w+:[\w.-]+$/.test(el.dataset.m || '') && /^\w+\/\w+$/.test(el.dataset.go || '')) {
+        const { m, go, n } = el.dataset;
+        [...el.attributes].forEach((a) => el.removeAttribute(a.name));
+        el.className = 'mention'; el.dataset.m = m; el.dataset.go = go; if (n) el.dataset.n = n.slice(0, 200);
+        el.setAttribute('href', '#');
+      } else if (ALLOWED.includes(el.tagName)) [...el.attributes].forEach((a) => el.removeAttribute(a.name));
       else el.replaceWith(...el.childNodes);
     });
   };
@@ -1933,10 +1940,83 @@ export function cleanHtml(h: string) {
   return t.innerHTML;
 }
 
+/**
+ * @ in rich text, like Notion: a menu to link anything in the app (a page, a contact, a book, an expense…) or, first,
+ * add a dated comment. Type to search; ↑ ↓ and Enter pick; Esc types a plain @. Returns the key handler and the menu.
+ */
+export function useMention(box: { current: HTMLElement | null }): [(e: { key: string; ctrlKey: boolean; metaKey: boolean; preventDefault: () => void }) => void, ReactNode, (e: { nativeEvent: Event }) => void] {
+  const { list } = useStore();
+  const [at, setAt] = useState<{ x: number; y: number } | null>(null);
+  const [q, setQ] = useState('');
+  const [i, setI] = useState(0);
+  const range = useRef<Range | null>(null);
+  const open = () => {
+    const el = box.current, sel = window.getSelection();
+    if (!el) return;
+    if (!sel || !sel.rangeCount || !el.contains(sel.anchorNode)) { el.focus(); const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); sel?.removeAllRanges(); sel?.addRange(r); }
+    const r = window.getSelection()!.getRangeAt(0).cloneRange();
+    range.current = r;
+    const e = el.getBoundingClientRect(), b = r.getBoundingClientRect?.() || e;
+    setAt({ x: Math.min(b.left || e.left, window.innerWidth - 300), y: (b.bottom || e.top + 24) + 4 });
+    setQ(''); setI(0);
+  };
+  const back = () => { const sel = window.getSelection(); box.current?.focus(); if (range.current) { sel?.removeAllRanges(); sel?.addRange(range.current); } };
+  const close = (plainAt = false) => { setAt(null); back(); if (plainAt) document.execCommand('insertText', false, '@'); };
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const pages = words.length ? NAV.flatMap((n) => n.subs.map((s) => ({ n, s, name: n.subs.length > 1 ? `${n.t} › ${s.t}` : n.t }))).filter((x) => words.every((w) => x.name.toLowerCase().includes(w))).slice(0, 4) : [];
+  const data = words.length ? searchData(list, words, 8) : [];
+  type Opt = { key: string; icon: string; name: string; where: string; pick: () => void };
+  const link = (m: string, go: string, icon: string, name: string) => {
+    back();
+    document.execCommand('insertHTML', false, `<a class="mention" href="#" data-m="${esc(m)}" data-go="${esc(go)}" data-n="${esc(name)}">${esc(icon)} ${esc(name)}</a>&nbsp;`);
+    setAt(null);
+  };
+  const opts: Opt[] = [
+    { key: 'stamp', icon: '💬', name: 'Dated comment', where: fmtDateTime(new Date().toISOString()), pick: () => { setAt(null); back(); if (box.current) insertStamp(box.current); } },
+    ...pages.map((x) => ({ key: `p${x.n.k}${x.s.k}`, icon: x.n.i, name: x.name, where: 'Page', pick: () => link(`page:${x.n.k}`, `${x.n.k}/${x.s.k}`, x.n.i, x.name) })),
+    ...data.map((d) => ({ key: `${d.k}${d.id}`, icon: d.icon, name: d.name, where: d.where, pick: () => link(`${d.k}:${d.id}`, `${d.tab}/${d.sub}`, d.icon, d.name) })),
+  ];
+  const onKey = (e: { key: string; ctrlKey: boolean; metaKey: boolean; preventDefault: () => void }) => {
+    if (e.key !== '@' || e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    open();
+  };
+  const menu = at ? (
+    <div className="mention-bg" onMouseDown={(e) => { if (e.target === e.currentTarget) { e.preventDefault(); close(true); } }}>
+      <div className="mention-menu" role="dialog" aria-label="Link to" style={{ left: Math.max(8, at.x), top: Math.min(at.y, window.innerHeight - 320) }}>
+        <input autoFocus value={q} placeholder="@ Link a page or anything… (or pick a dated comment)" aria-label="Search to link"
+          onChange={(e) => { setQ(e.target.value); setI(0); }}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') { e.preventDefault(); close(true); }
+            else if (e.key === 'ArrowDown') { e.preventDefault(); setI((v) => Math.min(v + 1, opts.length - 1)); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setI((v) => Math.max(v - 1, 0)); }
+            else if (e.key === 'Enter') { e.preventDefault(); opts[i]?.pick(); }
+            else if (e.key === 'Backspace' && !q) { e.preventDefault(); close(); }
+          }} />
+        <ul role="listbox">
+          {opts.map((o, j) => (
+            <li key={o.key} role="option" aria-selected={j === i} className={j === i ? 'on' : ''} onMouseEnter={() => setI(j)} onMouseDown={(e) => { e.preventDefault(); o.pick(); }}>
+              <span aria-hidden="true">{o.icon}</span> <b>{o.name}</b> <span className="mu">{o.where}</span>
+            </li>
+          ))}
+          {words.length && opts.length === 1 ? <li className="mu">Nothing called “{q}”.</li> : null}
+          {!words.length ? <li className="mu">Type to search everything: pages, contacts, books, expenses…</li> : null}
+        </ul>
+      </div>
+    </div>
+  ) : null;
+  // a phone's keyboard types the @ without saying which key: take it back out and open the menu
+  const onInput = (e: { nativeEvent: Event }) => { if ((e.nativeEvent as InputEvent).data === '@' && !at) { document.execCommand('delete'); open(); } };
+  return [onKey, menu, onInput];
+}
+
 /** 💬 Typing @ in rich text starts a comment where the cursor is, stamped "@27 Oct 2026, 5:45 pm: "; the word "comment" is selected, so you just type over it. */
 export function stampOnAt(e: { key: string; ctrlKey: boolean; metaKey: boolean; preventDefault: () => void }, box: HTMLElement) {
   if (e.key !== '@' || e.ctrlKey || e.metaKey) return;
   e.preventDefault();
+  insertStamp(box);
+}
+function insertStamp(box: HTMLElement) {
   const sel = window.getSelection();
   if (!sel || !sel.rangeCount || !box.contains(sel.anchorNode)) { box.focus(); const r = document.createRange(); r.selectNodeContents(box); r.collapse(false); sel?.removeAllRanges(); sel?.addRange(r); }
   const stamp = `@${fmtDateTime(new Date().toISOString())}: `;
@@ -2109,6 +2189,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
   const journalDate = dateTimeInZone(new Date(), journalTimeZone).date;
   const template = useRef(journalTemplate(S.jrTemplate));
   const ed = useRef<HTMLDivElement>(null);
+  const [mentionKey, mentionMenu, mentionInput] = useMention(ed);
   const [err, setErr] = useState('');
   // fill the editor once: the saved entry when editing, the template for a new one
   const edRef = (el: HTMLDivElement | null) => {
@@ -2205,7 +2286,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
           <button type="button" className="tbb" data-tip="Start over from the daily template" style={{ marginLeft: 'auto' }} onMouseDown={(e) => { e.preventDefault(); if (ed.current) ed.current.innerHTML = template.current; }}>↺ Daily template</button>
           <button type="button" className="tbb" data-tip="Clear the page and write freely" onMouseDown={(e) => { e.preventDefault(); if (ed.current) { ed.current.innerHTML = ''; ed.current.focus(); } }}>Blank page</button>
         </div>
-        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="How was your day? (type @ to add a dated comment)" onKeyDown={(e) => { if (ed.current) stampOnAt(e, ed.current); }} />
+        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="How was your day? (type @ to link anything, or add a dated comment)" onKeyDown={mentionKey} onInput={mentionInput} />{mentionMenu}
       </div>
       {err ? <p style={{ color: 'var(--rd)', margin: 0, flexBasis: '100%', gridColumn: '1 / -1' }}>{err}</p> : null}
       <div className="modal-act" style={{ gridColumn: '1 / -1' }}>
@@ -2401,7 +2482,7 @@ function JournalEntries() {
       ) : rows.length && mode === 'gallery' ? (
         <div className={'cgrid' + (pick.some ? ' selmode' : '')}>
           {rows.map((r: any) => (
-            <div key={r.id} className={'card ccard open jcard' + (pick.has(r.id) ? ' picked' : '')} onClick={(e) => { if (!(e.target as HTMLElement).closest('button, input')) setViewId(r.id); }} title="Open full page">
+            <div key={r.id} className={'card ccard open jcard' + (pick.has(r.id) ? ' picked' : '')} onClick={(e) => { if (!(e.target as HTMLElement).closest('button, input, a')) setViewId(r.id); }} title="Open full page">
               <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />
               {r.photo ? <AttImg att={r.photo} alt="" className="cph" /> : <div className="cph">📓</div>}
               <h4><span className="jr-no">{no(r)}</span> {fmtDate(r.date)} <span className="mu" style={{ fontWeight: 400, fontSize: 13 }}>· {new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })}</span></h4>
