@@ -3,7 +3,8 @@
  * This is the part with no screen: cell names, working out every formula (in any order, with loops caught), and CSV.
  */
 
-export type Sheet = { rows: number; cols: number; cells: Record<string, string> };
+/** w / h: a column's width and a row's height in pixels, where they've been dragged (else the usual). */
+export type Sheet = { rows: number; cols: number; cells: Record<string, string>; w?: Record<string, number>; h?: Record<string, number> };
 export const blankSheet = (rows = 20, cols = 8): Sheet => ({ rows, cols, cells: {} });
 
 /** 0 → A, 25 → Z, 26 → AA… */
@@ -182,5 +183,5 @@ export function pasteInto(sheet: Sheet, at: { r: number; c: number }, text: stri
   const lines = text.replace(/\r\n?/g, '\n').replace(/\n$/, '').split('\n').map((l) => l.split('\t'));
   const cells = { ...sheet.cells };
   lines.forEach((row, i) => row.forEach((v, j) => { const k = cellName(at.r + i, at.c + j); if (v === '') delete cells[k]; else cells[k] = v; }));
-  return { rows: Math.max(sheet.rows, at.r + lines.length), cols: Math.max(sheet.cols, at.c + Math.max(...lines.map((l) => l.length))), cells };
+  return { ...sheet, rows: Math.max(sheet.rows, at.r + lines.length), cols: Math.max(sheet.cols, at.c + Math.max(...lines.map((l) => l.length))), cells };
 }

@@ -37,3 +37,23 @@ it('Notes › 📊 New sheet: a grid to type into, with formulas worked out and 
   await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
   expect(rows.note[0].sheet.cells).toMatchObject({ A1: '100', A2: '250', A3: '=SUM(A1:A2)' });
 });
+
+it('a sheet’s columns and rows can be resized by dragging their edge (and reset with a double-click)', async () => {
+  const { SheetEditor } = await import('@/components/SheetEditor');
+  const saved: any[] = [];
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(SheetEditor, { sheet: { rows: 3, cols: 2, cells: {} }, onChange: (s: any) => saved.push(s) })); });
+  const ptr = (type: string, target: EventTarget, x: number, y: number) => { const e = new Event(type, { bubbles: true, cancelable: true }); Object.assign(e, { clientX: x, clientY: y, button: 0 }); target.dispatchEvent(e); };
+  const handle = el.querySelector('[aria-label="Resize column A"]')!;
+  await act(async () => { ptr('pointerdown', handle, 100, 0); });
+  await act(async () => { ptr('pointermove', window, 150, 0); ptr('pointerup', window, 150, 0); });
+  expect((el.querySelectorAll('col')[1] as HTMLElement).style.width).toBe('146px');
+  const row = el.querySelector('[aria-label="Resize row 2"]')!;
+  await act(async () => { ptr('pointerdown', row, 0, 10); });
+  await act(async () => { ptr('pointermove', window, 0, 40); ptr('pointerup', window, 0, 40); });
+  expect((el.querySelectorAll('tbody tr')[1] as HTMLElement).style.height).toBe('58px');
+  await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
+  expect(saved.pop()).toMatchObject({ w: { 0: 146 }, h: { 1: 58 } });
+  await act(async () => { handle.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); });
+  expect((el.querySelectorAll('col')[1] as HTMLElement).style.width).toBe('96px');
+});

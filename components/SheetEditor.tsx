@@ -1,5 +1,5 @@
 'use client';
-import { ClipboardEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
+import React, { ClipboardEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
 import { blankSheet, cellName, colName, evaluate, pasteInto, Sheet, showValue, toCSV } from '@/lib/sheet';
 import { downloadText } from '@/lib/contacts-io';
 
@@ -56,8 +56,25 @@ export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet
     const rows = Math.max(1, cur.rows + dr), cols = Math.max(1, Math.min(52, cur.cols + dc));
     // what falls outside the sheet goes
     const cells = Object.fromEntries(Object.entries(cur.cells).filter(([k]) => { const m = /^([A-Z]+)(\d+)$/.exec(k); if (!m) return false; const ci = m[1].split('').reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1; return +m[2] <= rows && ci < cols; }));
-    return { rows, cols, cells };
+    return { ...cur, rows, cols, cells };
   });
+  // ↔ ↕ dragging a column header's right edge or a row number's bottom edge sizes it; a double-click puts it back
+  const COL_W = 96, ROW_H = 28;
+  const sizer = (kind: 'w' | 'h', i: number) => ({
+    onPointerDown: (e: React.PointerEvent) => {
+      e.preventDefault(); e.stopPropagation();
+      const start = kind === 'w' ? e.clientX : e.clientY, from = (s[kind] || {})[i] ?? (kind === 'w' ? COL_W : ROW_H);
+      const move = (ev: PointerEvent) => {
+        const size = Math.max(kind === 'w' ? 36 : 20, Math.min(kind === 'w' ? 800 : 400, Math.round(from + (kind === 'w' ? ev.clientX : ev.clientY) - start)));
+        setS((cur) => ({ ...cur, [kind]: { ...(cur[kind] || {}), [i]: size } }));
+      };
+      const up = () => { window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); document.body.classList.remove('sheet-sizing'); };
+      window.addEventListener('pointermove', move); window.addEventListener('pointerup', up);
+      document.body.classList.add('sheet-sizing');
+    },
+    onDoubleClick: () => setS((cur) => { const m = { ...(cur[kind] || {}) }; delete m[i]; return { ...cur, [kind]: m }; }),
+  });
+  const colW = (c: number) => (s.w || {})[c] ?? COL_W, rowH = (r: number) => (s.h || {})[r];
   const filledIn = (dr: number, dc: number) => Object.keys(s.cells).some((k) => { const m = /^([A-Z]+)(\d+)$/.exec(k)!; const ci = m[1].split('').reduce((a, ch) => a * 26 + ch.charCodeAt(0) - 64, 0) - 1; return (dr && +m[2] === s.rows) || (dc && ci === s.cols - 1); });
   const shrink = (dr: number, dc: number) => { if (!filledIn(dr, dc) || confirm(`The last ${dr ? 'row' : 'column'} has something in it. Remove it anyway?`)) resize(-dr, -dc); };
 
@@ -77,14 +94,15 @@ export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet
         <small className="mu">Formulas: SUM, AVERAGE, MIN, MAX, COUNT, ROUND, IF, + − × ÷. Paste cells from Excel or Google Sheets.</small>
       </div>
       <div className="sheet-wrap">
-        <table className="sheet">
+        <table className="sheet" style={{ width: 38 + Array.from({ length: s.cols }, (_, c) => colW(c)).reduce((a, b) => a + b, 0) }}>
+          <colgroup><col style={{ width: 38 }} />{Array.from({ length: s.cols }, (_, c) => <col key={c} style={{ width: colW(c) }} />)}</colgroup>
           <thead>
-            <tr><th className="sheet-corner" />{Array.from({ length: s.cols }, (_, c) => <th key={c} className={c === sel.c ? 'on' : ''}>{colName(c)}</th>)}</tr>
+            <tr><th className="sheet-corner" />{Array.from({ length: s.cols }, (_, c) => <th key={c} className={c === sel.c ? 'on' : ''}>{colName(c)}<span className="sheet-cw" role="separator" aria-orientation="vertical" aria-label={`Resize column ${colName(c)}`} title="Drag to resize · double-click to reset" {...sizer('w', c)} /></th>)}</tr>
           </thead>
           <tbody>
             {Array.from({ length: s.rows }, (_, r) => (
-              <tr key={r}>
-                <th className={r === sel.r ? 'on' : ''}>{r + 1}</th>
+              <tr key={r} style={rowH(r) ? { height: rowH(r) } : undefined}>
+                <th className={r === sel.r ? 'on' : ''}>{r + 1}<span className="sheet-rh" role="separator" aria-orientation="horizontal" aria-label={`Resize row ${r + 1}`} title="Drag to resize · double-click to reset" {...sizer('h', r)} /></th>
                 {Array.from({ length: s.cols }, (_, c) => {
                   const key = cellName(r, c), here = r === sel.r && c === sel.c, v = vals[key];
                   const raw = s.cells[key] ?? '';
