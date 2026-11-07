@@ -170,19 +170,20 @@ export function Goals() {
       : [['', `🗂️ All areas (${sideGoals.length})`], ...lifeAreas.map((a): [string, string] => [a, `${prodLabel(list(PROD_CATS_KEY), a)} (${areaCountFor(a)})`]), ...(sideGoals.some((g: any) => !g.area) ? [[NO_WAREA, `No area (${areaCountFor('')})`]] as [string, string][] : [])];
     const selectedArea = view === 'area' && areaTabs.some(([v]) => v === area) ? area : '';
     const filtered = (g: any) => view === 'all' ? inArea(g, side) : false;
+    const openSideGoals = sideGoals.filter((g: any) => g.status !== 'Completed');
     const groups = view === 'horizon'
-      ? [...TENURES.map(([value, label]) => ({ value, label, rows: sideGoals.filter((g) => g.horizon === value) })), ...(sideGoals.some((g) => !g.horizon) ? [{ value: NO_WAREA, label: 'Not set', rows: sideGoals.filter((g) => !g.horizon) }] : [])]
+      ? [...TENURES.map(([value, label]) => ({ value, label, rows: openSideGoals.filter((g) => g.horizon === value) })), ...(openSideGoals.some((g) => !g.horizon) ? [{ value: NO_WAREA, label: 'Not set', rows: openSideGoals.filter((g) => !g.horizon) }] : [])]
       : view === 'area'
         ? side === 'work'
-          ? workAreaValues.map((value) => ({ value, label: `${wcatIcon(list, value) ? wcatIcon(list, value) + ' ' : ''}${value}`, rows: sideGoals.filter((g) => goalArea(all, g) === value) }))
-          : [...new Set([...prodCatNames(list(PROD_CATS_KEY)), ...sideGoals.map((g) => g.area)])].filter(Boolean).map((value) => ({ value, label: prodLabel(list(PROD_CATS_KEY), value), rows: sideGoals.filter((g) => g.area === value) }))
+          ? workAreaValues.map((value) => ({ value, label: `${wcatIcon(list, value) ? wcatIcon(list, value) + ' ' : ''}${value}`, rows: openSideGoals.filter((g) => goalArea(all, g) === value) }))
+          : [...new Set([...prodCatNames(list(PROD_CATS_KEY)), ...sideGoals.map((g) => g.area)])].filter(Boolean).map((value) => ({ value, label: prodLabel(list(PROD_CATS_KEY), value), rows: openSideGoals.filter((g) => g.area === value) }))
         : view === 'status'
-          ? GOAL_STATUSES.map((value) => ({ value, label: value, rows: sideGoals.filter((g) => (g.status || 'Not started') === value) }))
+          ? GOAL_STATUSES.filter((value) => value !== 'Completed').map((value) => ({ value, label: value, rows: openSideGoals.filter((g) => (g.status || 'Not started') === value) }))
           : view === 'related'
             ? (side === 'work' ? ['Work', 'Both'] : ['Personal', 'Work', 'Both']).map((value) => ({
               value,
               label: value === 'Personal' ? '👤 Personal' : value === 'Work' ? '💼 Work' : '👥 Both',
-              rows: sideGoals.filter((g) => (g.share || 'Personal') === value),
+              rows: openSideGoals.filter((g) => (g.share || 'Personal') === value),
             }))
           : [];
     const moveToGroup = (source: any, group: { value: string }) => {
@@ -318,7 +319,11 @@ export function Goals() {
           k="goal"
           picOf={(g) => g.photo || linkedBudgetPhoto(g)}
           reorderable
-          filter={(g) => filtered(g) && g.status === 'Completed'}
+          filter={(g) => onSide(g, side) && g.status === 'Completed' && (
+            view === 'all' ? filtered(g) :
+            view === 'horizon' ? (!tenure || tenure === NO_WAREA ? !g.horizon : g.horizon === tenure) :
+            true
+          )}
           empty="No completed goals yet."
           editable
           photoInTitle
