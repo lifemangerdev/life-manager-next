@@ -774,3 +774,4 @@ table.sheet td input:focus{outline:none}
 .st-grid3,.goal-group-grid.st-grid3{grid-template-columns:repeat(3,minmax(0,1fr))!important}
 @media(max-width:600px){.st-grid3{gap:6px!important}.st-grid3 .tcat,.st-grid3 .goal-group{padding:6px!important;font-size:12.5px}}
 .fold-all{display:flex;gap:6px;justify-content:flex-end;margin:0 0 6px}
+.roles-wrap .role-n span{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}.roles-wrap .role-p{align-items:flex-start}

@@ -161,3 +161,21 @@ it('in a business’s tab, By category shows business categories only: an item u
   expect(card('No category')?.textContent).toContain('Protein bars');
   expect(card('Raw material')?.textContent).toContain('Flour sacks');
 });
+
+it('a removed sub-category gets no sub-card: its items sit in the card itself; names show in full', async () => {
+  await new Promise((r) => setTimeout(r, 100));
+  rows.fcat = [{ id: 1, name: 'Transport', icon: '🚗', subs: ['Fuel'] }];
+  rows.bud.push({ id: 80, name: 'EV charging at the office car park', share: 'Personal', cat: 'Transport › Charging' }, { id: 81, name: 'Petrol', share: 'Personal', cat: 'Transport › Fuel' });
+  const { Budget } = await import('@/components/pages/finance');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Budget)); });
+  const click = async (re: RegExp, sel = 'button') => { const b = [...el.querySelectorAll(sel)].find((x) => re.test(x.textContent || '')) as HTMLElement; await act(async () => { b.click(); }); };
+  await click(/👤 Personal/, '.sub button');
+  await click(/By category/);
+  const card = [...el.querySelectorAll('.role-c')].find((c) => (c.querySelector('h4')?.textContent || '').includes('Transport'))!;
+  const subs = [...card.querySelectorAll('.role-sub h5')].map((x) => x.textContent || '');
+  expect(subs.join('|')).toMatch(/Fuel/);
+  expect(subs.join('|')).not.toMatch(/Charging/);
+  expect([...card.querySelectorAll(':scope > .role-p')].map((x) => x.textContent).join('|')).toContain('EV charging at the office car park');
+  expect(el.querySelector('.roles-wrap')).toBeTruthy();
+});

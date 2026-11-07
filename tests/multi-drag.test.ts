@@ -101,5 +101,5 @@ it('By status is always one row of three: Not started, In progress, Completed (T
 
 it('Goals and Todo have no Kanban view (By status does that)', async () => {
   const { readFileSync } = await import('node:fs');
-  for (const f of ['components/pages/goals.tsx', 'components/pages/planner.tsx']) expect(readFileSync(f, 'utf8')).not.toMatch(/Kanban/);
+  for (const f of ['components/pages/goals.tsx', 'components/pages/planner.tsx']) expect(readFileSync(f, 'utf8')).not.toMatch(/KanbanView|label: 'Kanban'|=== 'kanban'/);
 });

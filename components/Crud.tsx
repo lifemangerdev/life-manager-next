@@ -157,19 +157,20 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
   const SEP = ' › ';
   const g = (r: any): string[] => { const v = ([] as string[]).concat(groupOf(r) || []).filter(Boolean); return v.length ? v : [none]; };
   const nameOfRow = (r: any) => String(r.name ?? r.title ?? '');
-  const subIn = (r: any) => (subOf ? String(subOf(r) || '').trim() : '');
+  // a row's sub-group in a card: only one that still exists there (one since removed, e.g. a deleted sub-category, puts it in the card itself)
+  const subIn = (r: any, grp?: string) => { const v = subOf ? String(subOf(r) || '').trim() : ''; return v && (!subsOf || grp === undefined || subsOf(grp).includes(v)) ? v : ''; };
   // a drop place: a card ("Food") or one of its sub-cards ("Food › Dairy")
   const split = (key: string) => { const i = subOf ? key.indexOf(SEP) : -1; return i < 0 ? { top: key, sub: '' } : { top: key.slice(0, i), sub: key.slice(i + SEP.length) }; };
   const byOrder = (a: any, b: any) => (onReorder ? (a.ord ?? 1e9) - (b.ord ?? 1e9) : 0);
   const itemsOf = (key: string) => {
     const { top, sub } = split(key);
-    return rows.filter((r) => g(r).includes(top) && (!subOf || subIn(r) === sub)).sort((a, b) => (mark ? Number(!!b[mark.field]) - Number(!!a[mark.field]) : 0) || byOrder(a, b) || nameOfRow(a).localeCompare(nameOfRow(b)));
+    return rows.filter((r) => g(r).includes(top) && (!subOf || subIn(r, top) === sub)).sort((a, b) => (mark ? Number(!!b[mark.field]) - Number(!!a[mark.field]) : 0) || byOrder(a, b) || nameOfRow(a).localeCompare(nameOfRow(b)));
   };
   // every picked one goes (or just the one dragged); within its own group, it's put where it was dropped
   const sort = usePointerSort((_id, key, index, ids) => {
     const moved = ids.map((id) => rows.find((x) => String(x.id) === id)).filter(Boolean) as any[];
     const { top, sub } = split(key);
-    moved.forEach((r) => { if (onMove && (!g(r).includes(top) || (subOf && subIn(r) !== sub))) onMove(r, top === none ? none : key); });
+    moved.forEach((r) => { if (onMove && (!g(r).includes(top) || (subOf && subIn(r, top) !== sub))) onMove(r, top === none ? none : key); });
     if (onReorder) onReorder(placeManyIn(itemsOf(key), moved, index));
   });
   const ph = (key: string, ids: string[], i: number) => (onMove && sort.showsAt(key, i, ids) ? <div key={'ph' + i} data-sort-ph className="goal-drop-ph in-list" aria-hidden="true">Drop here</div> : null);
@@ -184,17 +185,18 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
     )])}
     {ph(key, items.map((x) => String(x.id)), items.length)}
   </>;
-  const foldKeys = groups.flatMap((grp) => [`grp:${k}:${grp}`, ...(subOf && grp !== none ? [...new Set([...(subsOf?.(grp) || []), ...rows.filter((r) => g(r).includes(grp)).map(subIn)])].filter(Boolean).map((sub) => `grp:${k}:${grp}${SEP}${sub}`) : [])]);
+  const foldKeys = groups.flatMap((grp) => [`grp:${k}:${grp}`, ...(subOf && grp !== none ? [...new Set([...(subsOf?.(grp) || []), ...rows.filter((r) => g(r).includes(grp)).map((r) => subIn(r, grp))])].filter(Boolean).map((sub) => `grp:${k}:${grp}${SEP}${sub}`) : [])]);
   return (
     <>
     <FoldAllBar keys={foldKeys} />
     {onMove ? sort.pickBar : null}
-    <div className="roles">
+    {/* a budget item's whole name shows, wrapping, not cut off with … */}
+    <div className={'roles' + (k === 'bud' ? ' roles-wrap' : '')}>
       {groups.map((grp) => {
         const all = rows.filter((r) => g(r).includes(grp));
         const items = itemsOf(grp);
         const marked = mark ? all.filter((r) => r[mark.field]).length : 0;
-        const subs = subOf && grp !== none ? [...new Set([...(subsOf?.(grp) || []), ...all.map(subIn)])].filter(Boolean).sort((a, b) => a.localeCompare(b)) : [];
+        const subs = subOf && grp !== none ? [...new Set([...(subsOf?.(grp) || []), ...all.map((r) => subIn(r, grp))])].filter(Boolean).sort((a, b) => a.localeCompare(b)) : [];
         return (
           <section key={grp} className={'card role-c' + (onMove && sort.dragging && sort.at?.group === grp ? ' drop-into' : '')} {...(onMove ? sort.zone(grp, items.length) : {})}>
             <h4><FoldBtn folded={folds.is(`grp:${k}:${grp}`)} onFlip={() => folds.flip(`grp:${k}:${grp}`)} label={grp} />{grp === none ? <span className="mu">{grp}</span> : groupLabel ? groupLabel(grp) : grp} <small className="mu">{all.length}{marked && mark ? ` · ${mark.on} ${marked}` : ''}</small></h4>
