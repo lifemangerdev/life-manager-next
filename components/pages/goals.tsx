@@ -159,7 +159,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
 
 export function Goals() {
   const { list, patch } = useStore();
-  const goalApi = useRef<{ edit: (row: any) => void } | null>(null);
+  const goalApi = useRef<{ edit: (row: any) => void; duplicate: (row: any) => void } | null>(null);
   const all = list('goal');
   const tasksFor = (g: any) => list('todo').filter((t: any) => String(t.goal) === String(g.id));
   const t0 = today();
@@ -337,8 +337,9 @@ export function Goals() {
       <>
         <Hint>Anything you’re aiming for or working to finish, from a lifetime dream to a piece of work with a deadline. Put one under another with Part of, break it into sub tasks, and link everyday tasks to it from Todo.</Hint>
         {view !== 'all' ? (
-          <div hidden>
-            <Crud k="goal" filter={() => false} empty="" editable controller={(api) => (goalApi.current = api)} />
+          // only its pop-ups show (edit, ⧉ duplicate), for the grouped views' cards
+          <div className="only-modals">
+            <Crud k="goal" filter={() => false} empty="" editable duplicable dupReset={{ arch: false }} noAdd controller={(api) => (goalApi.current = api)} />
           </div>
         ) : null}
         <div className="sub" role="tablist" aria-label="Goals view">
@@ -389,6 +390,7 @@ export function Goals() {
                     </button>
                     <select className={'tag goal-status-chip ' + statusCls(g.status)} value={g.status || 'Not started'} aria-label={`Status for ${safeText(g.title)}`} onChange={(e) => patch('goal', g.id, { status: e.target.value, edited: new Date().toISOString() })}>{GOAL_STATUSES.map((value) => <option key={value}>{value}</option>)}</select>
                     <button type="button" className="x" title="Edit goal" aria-label={`Edit ${safeText(g.title)}`} onClick={() => goalApi.current?.edit(g)}>✏️</button>
+                    <button type="button" className="x" title="Duplicate goal" aria-label={`Duplicate ${safeText(g.title)}`} onClick={() => goalApi.current?.duplicate(g)}>⧉</button>
                   </div>
                 ) : (
                   <article
@@ -397,6 +399,7 @@ export function Goals() {
                     {...sort.item(String(g.id), key, index)}
                   >
                     <button type="button" className="x goal-card-edit" title="Edit goal" aria-label={`Edit ${safeText(g.title)}`} onClick={() => goalApi.current?.edit(g)}>✏️</button>
+                    <button type="button" className="x" title="Duplicate goal" aria-label={`Duplicate ${safeText(g.title)}`} onClick={() => goalApi.current?.duplicate(g)}>⧉</button>
                     <button type="button" className="x" title="Archive goal" aria-label={`Archive ${safeText(g.title)}`} onClick={() => patch('goal', g.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
                     {card(g)}
                   </article>

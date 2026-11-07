@@ -725,3 +725,4 @@ body.sorting,body.sorting *{cursor:grabbing!important;-webkit-user-select:none;u
 /* a budget variation's form: only its own photo and colour (the rest comes from its item) */
 .pull-hidden{display:none!important}
 fieldset.fsect:not(:has([data-f]:not(.pull-hidden))){display:none}
+.subbtn-ic{border:1px solid var(--ac)!important;border-radius:999px;padding:1px 8px!important;color:var(--ac)}

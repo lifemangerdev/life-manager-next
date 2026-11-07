@@ -1508,6 +1508,7 @@ export function Budget() {
       // 🎨 variations (the same item in another colour) sit under their item, each added with ↳＋ Variation
       parentField="varOf"
       childLabel="variation"
+      childIcon="🎨"
       titleSuffix={(r) => <><Look b={r} />{String(r.hi || '').trim() ? <span className="mu" style={{ fontWeight: 400 }}> ({String(r.hi).trim()})</span> : null}</>}
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}

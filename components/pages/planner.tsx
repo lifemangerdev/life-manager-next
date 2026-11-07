@@ -1,5 +1,5 @@
 'use client';
-import { FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { bizIds, C, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, REPEAT, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
@@ -126,7 +126,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
     try { localStorage.setItem('lifemgr-view-todo', mode === 'kanban' ? 'own' : mode); } catch {}
   };
   const setTview = (v: typeof tview) => { setTviewState(v); try { localStorage.setItem('lifemgr-todo-view', v); } catch {} };
-  const todoApi = useRef<{ edit: (r: any) => void; add: (d?: Record<string, string>) => void } | null>(null);
+  const todoApi = useRef<{ edit: (r: any) => void; add: (d?: Record<string, string>) => void; duplicate: (r: any) => void } | null>(null);
   const tlink = useTodoSchLink();
   // ticking a task's box completes it (status Completed); unticking puts it back to Not started
   const tick = {
@@ -213,6 +213,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
             <button type="button" role="tab" aria-selected={tview === 'related'} className={tview === 'related' ? 'on' : ''} onClick={() => setTview('related')}>{which === 'work' ? '👥 By related to which business/job' : '👥 By related to'}</button>
             <button type="button" role="tab" aria-selected={tview === 'priority'} className={tview === 'priority' ? 'on' : ''} onClick={() => setTview('priority')} title="Eisenhower matrix: important × urgent">⊞ By priority</button>
           </div>
+          <TodoDupCtx.Provider value={(r) => todoApi.current?.duplicate(r)}>
           {['horizon', 'cat', 'status', 'related', 'priority'].includes(tview) ? (
             <>
               <div className="vtog" role="group" aria-label="View">
@@ -232,6 +233,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
               ) : tview === 'priority' ? <TodoMatrix only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'horizon' ? <TodoByHorizon which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'cat' ? <TodoByCategory which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : tview === 'status' ? <TodoByStatus which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} /> : <TodoByRelated which={which} only={inTab} display={todoDisplay} onAdd={(d) => todoApi.current?.add(d)} onEdit={(r) => todoApi.current?.edit(r)} />}
             </>
           ) : null}
+          </TodoDupCtx.Provider>
           {/* open tasks (in the grid view: only their pop-ups); completed ones move to their own section underneath */}
           <div className={'todo-tbl' + (tview !== 'list' ? ' only-modals' : '')}>
           <Crud
@@ -239,6 +241,8 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
             picOf={(r) => r.photo || linkedBudgetPhoto(r)}
         bulk={todoBulk}
             reorderable
+            duplicable
+            dupReset={{ arch: false }}
             photoInTitle
             ownView={{
               label: 'Kanban', ic: '▥',
@@ -345,8 +349,12 @@ type TaskGroup = { key: string; title: ReactNode; hint?: string; rows: any[]; de
 export const todoCatLabel = (list: (k: string) => any[], r: any) =>
   !r?.cat ? '' : r.cat === 'Work' ? `💼 Work${r.wcat ? ` › ${r.wcat}` : ''}` : prodLabel(list(PROD_CATS_KEY), r.cat);
 
+/** The grouped views' ⧉ Duplicate: the task list's own Duplicate? pop-up (set by Todo's tab). */
+const TodoDupCtx = createContext<((r: any) => void) | null>(null);
+
 function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false, onMove }: { groups: TaskGroup[]; onAdd: (d: Record<string, string>) => void; onEdit: (r: any) => void; grid?: string; listMode?: boolean; onMove?: (row: any, group: TaskGroup) => void }) {
   const { patch, list } = useStore();
+  const dup = useContext(TodoDupCtx);
   const t = today();
   // a card's tasks: by subcategory, then in the order they were dragged into, then by due date
   const ordered = (g: TaskGroup) => g.rows.slice().sort((a: any, b: any) => (g.subOf ? (g.subOf(a) || '~').localeCompare(g.subOf(b) || '~') : 0) || (a.ord ?? 1e9) - (b.ord ?? 1e9) || String(a.due || '9999').localeCompare(String(b.due || '9999')));
@@ -391,6 +399,7 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
                     <small className="mu">{[listMode ? todoCatLabel(list, r) : '', r.due ? (r.due < t ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : '', todoLeft(r) ? `⌛ ${todoLeft(r)}` : '', r.status && r.status !== 'Not started' ? r.status : ''].filter(Boolean).join(' · ')}</small>
                   </button>
                   <button type="button" className="x tcat-edit" title="Edit task" aria-label={`Edit ${r.text || 'Untitled task'}`} onClick={() => onEdit(r)}>✏️</button>
+                  {dup ? <button type="button" className="x" title="Duplicate task" aria-label={`Duplicate ${r.text || 'Untitled task'}`} onClick={() => dup(r)}>⧉</button> : null}
                   <button type="button" className="x" title="Archive task" aria-label={`Archive ${r.text || 'Untitled task'}`} onClick={() => patch('todo', r.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
                 </li>,
               ])}

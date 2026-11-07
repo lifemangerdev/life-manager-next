@@ -2249,6 +2249,7 @@ export function Crud({
   parentField,
   inheritFromParent,
   childLabel,
+  childIcon,
   tableHide,
   tableOrder,
   totalTiles,
@@ -2285,7 +2286,7 @@ export function Crud({
   dayBreak?: string; // a line between rows whose value of this field (e.g. the date) differs: each day apart
   sortFields?: string[]; // extra "By <field>" sort options, e.g. ['pay', 'type']
   /** hands the page this list's edit / delete actions, so its own views (e.g. the habit tracker) can use them */
-  controller?: (api: { edit: (row: any) => void; remove: (row: any) => void; add: (defaults?: Record<string, string>) => void }) => void;
+  controller?: (api: { edit: (row: any) => void; remove: (row: any) => void; add: (defaults?: Record<string, string>) => void; duplicate: (row: any) => void }) => void; // duplicate: the ⧉ Duplicate? pop-up for that row
   /** called after an edit is saved, with the row before and after */
   onEdited?: (before: any, after: any) => void;
   onDeleted?: (row: any) => void;
@@ -2315,6 +2316,7 @@ export function Crud({
   inheritFromParent?: string[];
   /** what a child is called on the add button, e.g. "sub-task" */
   childLabel?: string;
+  childIcon?: string; // the add-a-child button shows this instead of ↳＋ (e.g. 🎨 for a budget variation), and the Duplicate pop-up offers it too
   /** more actions for the ticked rows, shown in the selection bar (e.g. contacts' bulk edit); `clear` unticks them */
   bulk?: (rows: any[], clear: () => void) => ReactNode;
   /** one more button beside a row's ✏️ and ✕ */
@@ -2462,7 +2464,7 @@ export function Crud({
     setEdit(prepEdit ? prepEdit(r) : r);
   };
   // delete asks first, through the list's own confirmation
-  controller?.({ edit: startEdit, remove: (r: any) => setPendingDel(r), add: (defs?: Record<string, string>) => { setErr(''); setAddDefs(defs || null); setAdding(true); } });
+  controller?.({ edit: startEdit, remove: (r: any) => setPendingDel(r), add: (defs?: Record<string, string>) => { setErr(''); setAddDefs(defs || null); setAdding(true); }, duplicate: (r: any) => setPendingDup(nowRow(r)) });
   // 🗂️ All · 👤 Personal · 💼 Work (the switch at the top) leaves out the other side's rows
   const scope = useScope();
   const base = list(k).filter(filter || (() => true)).filter((r: any) => inScope(c, r, scope)).map((r: any) => (asOf ? asOf.view(r) : r));
@@ -2693,12 +2695,14 @@ export function Crud({
   const [drawn, setDrawn] = useState(PAGE_ROWS);
   const paged = rows.length > PAGE_FROM ? rows.slice(0, drawn) : rows;
   const ind = (r: any) => depth.get(r.id) || 0;
-  const subBtn = (r: any) => (parentField && !readOnly ? <button className="x" title={`Add a ${childLabel || 'sub-item'} under this`} onClick={() => {
+  // with childIcon (e.g. a budget's 🎨 Variation): the button says so plainly, and a child of a child goes under the first one
+  const addChild = (r: any) => {
     setErr('');
     const inherited = Object.fromEntries((inheritFromParent || []).map((name) => [name, r[name]]).filter(([, value]) => value !== undefined && value !== null && value !== ''));
-    setAddDefs({ ...inherited, [parentField]: String(r.id) });
+    setAddDefs({ ...inherited, [parentField!]: String(childIcon && r[parentField!] ? r[parentField!] : r.id) });
     setAdding(true);
-  }}>↳＋{childLabel ? <span className="subbtn-l"> {childLabel[0].toUpperCase() + childLabel.slice(1)}</span> : null}</button> : null);
+  };
+  const subBtn = (r: any) => (parentField && !readOnly ? <button className={'x' + (childIcon ? ' subbtn-ic' : '')} title={`Add a ${childLabel || 'sub-item'} ${childIcon ? 'of' : 'under'} this`} onClick={() => addChild(r)}>{childIcon || '↳＋'}{childLabel ? <span className="subbtn-l"> {childLabel[0].toUpperCase() + childLabel.slice(1)}</span> : null}</button> : null);
   const hasFilters = base.length > 1 || (base.length > 0 && c.f.some((f) => f.filter));
   const activeFilterCount = filterCount({ ...flt, __q: '' });
   // drag to reorder (Default order only): the whole list is renumbered so rows hidden by filters keep their place
@@ -3130,6 +3134,8 @@ export function Crud({
             <p>Are you sure you want to duplicate {quoted(pendingDup)}? A copy is added and opened for editing.</p>
             <div className="modal-act">
               <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setPendingDup(null)}>{t('Cancel')}</button>
+              {/* or, for a list with variations (a budget item in another colour): one that keeps everything but its own few fields */}
+              {parentField && childIcon ? <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => { const r = pendingDup; setPendingDup(null); addChild(r); }}>{childIcon} Make a {childLabel || 'variation'}</button> : null}
               <button className="btn" onClick={() => { const r = pendingDup; setPendingDup(null); duplicate(r); }}>⧉ Duplicate</button>
             </div>
           </div>
