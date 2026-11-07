@@ -1033,7 +1033,8 @@ export function Habits() {
             duplicable
             // a copy starts with no history and isn't tied to the original's schedule activity or budget
             dupReset={{ log: {}, isSch: false, sch: null, isBud: false, cost: '', arch: false }}
-            defaults={{ rec: 'Daily' }}
+            // added on a tab, it repeats as that tab says (All: daily)
+            defaults={{ rec: recTab === 'All' ? 'Daily' : recTab }}
             onAdded={(r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); }}
             onEdited={(_, r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); }}
             onDeleted={(r) => { link.habGone(r); budgetsUnlink(r); }}
