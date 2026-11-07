@@ -1,6 +1,8 @@
 'use client';
 import { FormEvent, useEffect, useState } from 'react';
 import { useStore } from '@/lib/store';
+import { clockOf, daylight, sunTimes } from '@/lib/sun';
+import { today } from '@/lib/util';
 
 /* ---------- Overview weather card: Open-Meteo (free, no key) for a city you search or your device's location ---------- */
 
@@ -139,8 +141,19 @@ export function Weather({ onSettings }: { onSettings: () => void }) {
               );
             })}
           </div>
+          <SunLine loc={loc} />
         </>
       )}
     </div>
   );
+}
+
+/** 🌅 Sunrise · 🌇 Sunset for a day at the weather place (Settings › Weather); `onSettings` when it isn't set. */
+export function SunLine({ loc, day, onSettings }: { loc?: Loc; day?: string; onSettings?: () => void }) {
+  const { S } = useStore();
+  const l: Loc | undefined = loc || S[LOC_KEY];
+  if (!l) return onSettings ? <p className="mu sunline">🌅 Set your city in <button type="button" className="lk" onClick={onSettings}>Settings › Weather</button> to see sunrise and sunset here.</p> : null;
+  const t = sunTimes(day || today(), l.lat, l.lon);
+  if (!t) return null;
+  return <p className="sunline"><span>🌅 Sunrise <b>{clockOf(t.rise)}</b></span><span>🌇 Sunset <b>{clockOf(t.set)}</b></span><span className="mu">{daylight(t)} of daylight</span></p>;
 }
