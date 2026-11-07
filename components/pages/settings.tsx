@@ -721,6 +721,7 @@ export function Settings() {
               monthly allowance. The key is stored only in this browser and included in Export data.
             </p>
           </Card>
+          <AlexaSettings />
           <Card title="📅 Date, time & week">
             <form onSubmit={saveLook}>
               <label>
@@ -961,5 +962,42 @@ export function Settings() {
     </>
       }
     />
+  );
+}
+
+/**
+ * 🗣️ Settings › Alexa: links an Echo to this account. Say "Alexa, open Life Manager" once: Alexa reads out a 6-digit code;
+ * saved here, that Echo can answer from your data and add or change things (each change read back first, saved on "yes").
+ */
+function AlexaSettings() {
+  const { S, setKey } = useStore();
+  const linked = S.alexa?.code ? S.alexa : null;
+  const [code, setCode] = useState('');
+  const [msg, setMsg] = useState('');
+  const save = (e: FormEvent) => {
+    e.preventDefault();
+    const c = code.replace(/\D/g, '');
+    if (c.length !== 6) return setMsg('The code is 6 digits, as Alexa reads it out.');
+    setKey('alexa', { code: c, at: new Date().toISOString() });
+    setCode(''); setMsg('Linked ✓ Now ask Alexa, e.g. "Alexa, ask Life Manager what’s on my todo today".');
+  };
+  return (
+    <Card title="🗣️ Alexa">
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>
+        Ask Alexa about your data, or have it add and change things: “Alexa, ask Life Manager how much I spent on food this week”, “…add a task to call
+        the plumber tomorrow”. Alexa reads every change back and saves it only when you say yes. Passwords, card and ID numbers are never read out.
+      </p>
+      {linked ? (
+        <p style={{ margin: '0 0 8px' }}>✅ An Echo is linked (since {String(linked.at || '').slice(0, 10)}). <button type="button" className="fclear" onClick={() => { setKey('alexa', null); setMsg('Unlinked: that Echo can no longer use your data.'); }}>Unlink</button></p>
+      ) : null}
+      <form onSubmit={save}>
+        <label>
+          🔢 Code Alexa read out
+          <input inputMode="numeric" value={code} onChange={(e) => setCode(e.target.value)} placeholder="Say “Alexa, open Life Manager” to hear it" maxLength={9} />
+        </label>
+        <button className="btn">{linked ? 'Link another' : 'Link'}</button>
+      </form>
+      {msg ? <p role="status" style={{ marginBottom: 0, color: 'var(--ac)' }}>{msg}</p> : null}
+    </Card>
   );
 }
