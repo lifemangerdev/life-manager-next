@@ -1044,6 +1044,8 @@ export const C: Record<string, Collection> = {
       f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l, dep) => catOptions(uniqByName([...(dep === 'Both' ? l(FIN_CATS_KEY) : []), ...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) || catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) } }), PRODCAT_F,
       // ⭐ a vendor you'd rather buy from: starred on the cards (and first there), and a filter
       f('pref', 'Preferred?', '⭐', 'checkbox', { filter: true }),
+      // your own labels (wholesale, online, near home…): typed freely, past ones suggested, and a filter
+      f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. wholesale, online' }),
       f('web', 'Website', '🔗', 'url', { opt: true }), f('phone', 'Contact', '📞', 'text', { opt: true }), f('email', 'Email', '✉️', 'email', { opt: true }),
       f('addr', 'Address', '📍', 'text', { opt: true, ph: 'Search an address or place', maps: true }),
       // a vendor that's also a software (e.g. Canva): it shows in Lists › Software too, with its name, logo, website and platforms
