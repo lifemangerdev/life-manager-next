@@ -656,3 +656,6 @@ fieldset.fsect>legend{font-weight:700;font-size:14px;padding:0 6px;color:var(--t
 .nowrow.sunrow td::before{border-top:2px dashed var(--am)}.nowrow.sunrow span{color:var(--am)}
 .nowline.sunrow{color:var(--am)}.nowline.sunrow::before,.nowline.sunrow::after{border-top:2px dashed var(--am)}
 .chk-tools .ttplay{width:22px;height:22px;min-width:22px;font-size:10px;padding:0}
+/* the meal plan's 🔎 ＋ Dish picker: small, like the cell */
+.spick.mp-add{display:block;width:100%;padding:0}.spick.mp-add input{font-size:12px;padding:3px 8px;background:none;border-color:transparent;color:var(--mu)}.spick.mp-add input:focus{border-color:var(--ac);color:var(--tx)}
+.mealplan .spick.mp-add .sug-list{min-width:200px;z-index:30}
