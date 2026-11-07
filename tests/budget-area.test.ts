@@ -85,3 +85,20 @@ it('By category: an item for Both goes by its 💼 Category for work in a busine
   await click(/By category/);
   expect(card('Bills')?.textContent).toContain('Wifi with router');
 });
+
+it('By category / By business area cards show 🟢 in stock or 🔴 out of stock by each item, and a tap switches it', async () => {
+  await new Promise((r) => setTimeout(r, 100));
+  rows.bud.push({ id: 40, name: 'Rice bag', share: 'Personal', cat: 'Groceries', stock: true }, { id: 41, name: 'Oil can', share: 'Personal', cat: 'Groceries' });
+  const { Budget } = await import('@/components/pages/finance');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Budget)); });
+  const click = async (re: RegExp, sel = 'button') => { const b = [...el.querySelectorAll(sel)].find((x) => re.test(x.textContent || '')) as HTMLElement; await act(async () => { b.click(); }); };
+  await click(/👤 Personal/, '.sub button');
+  await click(/By category/);
+  const dot = (name: string) => el.querySelector(`.stock-dot[aria-label^="${name}:"]`) as HTMLElement;
+  expect(dot('Rice bag').textContent).toBe('🟢');
+  expect(dot('Oil can').textContent).toBe('🔴');
+  patch.mockClear();
+  await act(async () => { dot('Oil can').click(); });
+  expect(patch).toHaveBeenCalledWith('bud', 41, expect.objectContaining({ stock: true }));
+});
