@@ -1046,8 +1046,11 @@ export function Habits() {
     // a day shows a habit's box only when it's due then (or was marked anyway): a Sundays-only habit has no box on a
     // Saturday; a habit not due on any day shown isn't listed
     const shows = (h: any, d: string) => dueOn(h, d) || hDone(h, d) || hMissed(h, d);
-    const weekHs = hs.filter((h: any) => dates.some((d) => shows(h, d)));
-    body = !weekHs.length ? <Empty>No habits due {sm ? 'this month' : 'this week'}.</Empty> : (
+    // with today in view, only today's habits are listed (a Sundays-only habit isn't, on a Saturday); another week or
+    // month lists those due on any of its days
+    const hasToday = dates.includes(t);
+    const weekHs = hs.filter((h: any) => (hasToday ? shows(h, t) : dates.some((d) => shows(h, d))));
+    body = !weekHs.length ? <Empty>No habits due {hasToday ? 'today' : sm ? 'this month' : 'this week'}.</Empty> : (
       <div className="card tw">
         <table className={sm ? 'hmonth' : ''}>
           <thead>

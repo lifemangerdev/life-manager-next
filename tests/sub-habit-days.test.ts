@@ -36,6 +36,7 @@ const habs = [
   { id: 10, name: 'Sunday', rec: 'Weekly', days: ['Sun'] },
   { id: 11, name: 'Vehicle cleaning', parent: 10, rec: 'Daily' },
   { id: 12, name: 'Drink water', rec: 'Daily' },
+  { id: 13, name: 'Nails Cutting', cat: 'Grooming', rec: 'Weekly', days: ['Sun'] },
 ];
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 vi.mock('@/lib/util', async (o) => ({ ...(await o<any>()), today: () => '2026-11-07' }));
@@ -57,7 +58,7 @@ describe('the habit tracker on a Saturday', () => {
 });
 
 describe('the habit tracker’s week view', () => {
-  it('shows a box only on days a habit is due: a Sunday habit has none on Saturday', async () => {
+  it('lists only today’s habits (no Sunday habit on a Saturday), with the week’s boxes on the days each is due', async () => {
     localStorage.setItem('lifemgr-hab-view', 'week');
     const { Habits } = await import('@/components/pages/planner');
     const el = document.createElement('div'); document.body.append(el);
@@ -67,11 +68,11 @@ describe('the habit tracker’s week view', () => {
     const satCol = heads.findIndex((x) => x.startsWith('Sat')), sunCol = heads.findIndex((x) => x.startsWith('Sun'));
     const row = (name: string) => [...table.querySelectorAll('tbody tr')].find((r) => (r.querySelector('.hname')?.textContent || '').includes(name))!;
     const cellHasBox = (name: string, col: number) => !!row(name).children[col]?.querySelector('button.hk');
-    expect(cellHasBox('Vehicle cleaning', satCol)).toBe(false);
-    expect(cellHasBox('Sunday', satCol)).toBe(false);
+    // today (Saturday): a Sundays-only habit (main or sub) isn't listed at all
+    const names = [...table.querySelectorAll('tbody .hname')].map((x) => x.textContent || '');
+    expect(names.join('|')).not.toMatch(/Vehicle cleaning|Sunday|Nails Cutting/);
     expect(cellHasBox('Drink water', satCol)).toBe(true);
-    // Sunday is in the week shown (weeks start on Monday by default): its box is there
-    expect(cellHasBox('Vehicle cleaning', sunCol)).toBe(true);
+    void sunCol;
     localStorage.removeItem('lifemgr-hab-view');
   });
 });
