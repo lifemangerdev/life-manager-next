@@ -7,6 +7,7 @@ import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, checkItems, ChecklistView, Crud, Hint, KanbanView, LinkText, safeText } from '../Crud';
+import { Todo } from './planner';
 
 /** Sub tasks ticked off, as "3 / 5". */
 const NO_WAREA = '__none';
@@ -124,6 +125,7 @@ export function Goals() {
   const [groupMode, setGroupMode] = useState<'table' | 'gallery' | 'list' | 'kanban'>('gallery');
   const [showDone, setShowDone] = useState(false);
   const [dragGoal, setDragGoal] = useState<number | string | null>(null);
+  const [goalLevel, setGoalLevel] = useState<'all' | 'goals' | 'todo'>('all');
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-view-goal');
@@ -336,7 +338,7 @@ export function Goals() {
       </>
     );
   };
-  return (
+  const goalsPage = (
     <Tabbed
       label="👤 Personal"
       analytics={
@@ -361,5 +363,15 @@ export function Goals() {
       main={body('life')}
       more={[['💼 Work', body('work')]]}
     />
+  );
+  return (
+    <>
+      <div className="sub goals-main-level" role="tablist" aria-label="Goals and Todo">
+        <button type="button" role="tab" aria-selected={goalLevel === 'all'} className={goalLevel === 'all' ? 'on' : ''} onClick={() => setGoalLevel('all')}>🗂️ All</button>
+        <button type="button" role="tab" aria-selected={goalLevel === 'goals'} className={goalLevel === 'goals' ? 'on' : ''} onClick={() => setGoalLevel('goals')}>🏔️ Goals</button>
+        <button type="button" role="tab" aria-selected={goalLevel === 'todo'} className={goalLevel === 'todo' ? 'on' : ''} onClick={() => setGoalLevel('todo')}>✅ Todo</button>
+      </div>
+      {goalLevel === 'goals' ? goalsPage : goalLevel === 'todo' ? <Todo /> : <><section aria-label="Goals">{goalsPage}</section><section aria-label="Todo"><Todo /></section></>}
+    </>
   );
 }
