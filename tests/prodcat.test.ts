@@ -16,3 +16,11 @@ describe('🛍️ product categories', () => {
     expect(newProdCats({ prodcat: [{ name: 'Stationery' }], bud: [{ pcatg: ['stationery', 'Gadgets'] }, { pcatg: 'Gifts' }], exp: [{ pcatg: ['gadgets'] }] })).toEqual(['Gadgets', 'Gifts']);
   });
 });
+
+describe('vendors and product categories', () => {
+  it('a vendor asks its product categories, right after its category, and new ones join the list', () => {
+    const names = C.ven.f.map((x) => x.n);
+    expect(names.indexOf('pcatg')).toBe(names.indexOf('vcat') + 1);
+    expect(newProdCats({ prodcat: [], ven: [{ pcatg: ['Stationery'] }] })).toEqual(['Stationery']);
+  });
+});

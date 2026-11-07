@@ -30,7 +30,7 @@ export const lifeAreaGroups = (): CatGroup[] => {
 /** 🧩 a business area: work tasks, habits, schedule activities, time tracked, goals and ideas. */
 export const workAreaGroups = (): CatGroup[] => ['todo', 'hab', 'sch', 'schi', 'tt', 'goal', 'idea'].map((k) => ({ k, label: LABEL[k], field: 'wcat', defaults: k === 'goal' || k === 'idea' ? { area: 'Work' } : { cat: 'Work' } }));
 /** 🛍️ a product category: budget items and expenses. */
-export const productGroups = (): CatGroup[] => [{ k: 'bud', label: LABEL.bud, field: 'pcatg' }, { k: 'exp', label: LABEL.exp, field: 'pcatg' }];
+export const productGroups = (): CatGroup[] => [{ k: 'bud', label: LABEL.bud, field: 'pcatg' }, { k: 'exp', label: LABEL.exp, field: 'pcatg' }, { k: 'ven', label: LABEL.ven, field: 'pcatg' }];
 /** 🏷️ a finance category (personal or business): expenses, budget items and vendors. */
 export const financeGroups = (): CatGroup[] => [{ k: 'exp', label: LABEL.exp, field: 'cat' }, { k: 'bud', label: LABEL.bud, field: ['cat', 'catWork'] }, { k: 'ven', label: LABEL.ven, field: 'vcat' }];
 

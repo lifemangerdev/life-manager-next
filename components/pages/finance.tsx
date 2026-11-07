@@ -1769,18 +1769,18 @@ function ProductCategories() {
   const [open, setOpen] = useState<any>(null);
   const rows = list(PRODCAT_KEY);
   const has = (r: any, name: string) => ([] as any[]).concat(r.pcatg ?? []).some((x) => String(x || '').trim().toLowerCase() === name.trim().toLowerCase());
-  const usedIn = (name: string) => ['bud', 'exp'].reduce((n, k) => n + list(k).filter((r: any) => has(r, name)).length, 0);
+  const usedIn = (name: string) => ['bud', 'exp', 'ven'].reduce((n, k) => n + list(k).filter((r: any) => has(r, name)).length, 0);
   // renaming one renames it on every budget item and expense
   const renamed = (before: any, after: any) => {
     const from = String(before.name || '').trim(), to = String(after.name || '').trim();
     if (!from || from.toLowerCase() === to.toLowerCase()) return;
-    ['bud', 'exp'].forEach((k) => setKey(k, list(k).map((r: any) => (has(r, from) ? { ...r, pcatg: ([] as any[]).concat(r.pcatg ?? []).map((x) => (String(x || '').trim().toLowerCase() === from.toLowerCase() ? to : x)) } : r))));
+    ['bud', 'exp', 'ven'].forEach((k) => setKey(k, list(k).map((r: any) => (has(r, from) ? { ...r, pcatg: ([] as any[]).concat(r.pcatg ?? []).map((x) => (String(x || '').trim().toLowerCase() === from.toLowerCase() ? to : x)) } : r))));
   };
   const addCommon = () => { let id = Date.now(); const have = new Set(rows.map((r: any) => String(r.name).toLowerCase())); setKey(PRODCAT_KEY, [...rows, ...PRODUCT_CATS.filter((n) => !have.has(n.toLowerCase())).map((name) => ({ id: id++, name, created: new Date().toISOString() }))]); };
   if (open) return <CategoryPage cat={open} kind="🛍️ Product category" groups={productGroups()} onBack={() => setOpen(null)} />;
   return (
     <>
-      <Hint>What kind of thing a purchase is, e.g. ✏️ Stationery or 💻 Electronics — the same list for personal and work. Budget items and expenses ask it; a new one typed there joins this list. Renaming one renames it everywhere.</Hint>
+      <Hint>What kind of thing a purchase is, e.g. ✏️ Stationery or 💻 Electronics — the same list for personal and work. Budget items, expenses and vendors ask it; a new one typed there joins this list. Renaming one renames it everywhere.</Hint>
       {rows.length < PRODUCT_CATS.length ? <p style={{ margin: '0 0 10px' }}><button type="button" className="fclear" onClick={addCommon}>＋ Add the common ones ({PRODUCT_CATS.slice(0, 4).join(', ')}…)</button></p> : null}
       <Crud k={PRODCAT_KEY} empty="No product categories yet — add one, or the common ones above." editable confirmDelete="product category" onEdited={renamed} onOpen={setOpen} rowAct={openBtn(setOpen)}
         extra={[{ l: 'Used in', ic: '🔢', cell: (c) => { const n = usedIn(String(c.name || '')); return n ? `${n} item${n === 1 ? '' : 's'}` : <span className="mu">Not used yet</span>; } }]} />
