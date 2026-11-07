@@ -1333,6 +1333,7 @@ export function Calendar() {
   }, []);
   const setView = (v: CalView) => { setViewState(v); try { localStorage.setItem('lifemgr-cal-view', v); } catch {} };
   const [sel, setSel] = useState(today());
+  const evApi = useRef<{ add: (d?: Record<string, string>) => void } | null>(null);
   // planned meals come last, after what's only on that day; they're personal, so Work mode leaves them out
   const personal = useScope() !== 'work';
   // 🏋️ that weekday's workout plan; it opens from the day below
@@ -1442,6 +1443,7 @@ export function Calendar() {
           <b>{title}</b>
           <button onClick={() => move(1)} aria-label="Next">›</button>
           <button onClick={() => setSel(today())}>Today</button>
+          <button type="button" className="btn addbtn" onClick={() => evApi.current?.add({ date: sel })} title={`Add an event on ${fmtDate(sel)}`}>＋ Add event</button>
           <div className="vtog" role="group" aria-label="Calendar view" style={{ marginLeft: 'auto' }}>
             {(['week', 'month', 'quarter', 'year'] as CalView[]).map((v) => (
               <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
@@ -1482,7 +1484,8 @@ export function Calendar() {
         </div>
       </div>
       <Card title={<>{fmtDate(sel)}{showHijri ? <span className="mu" style={{ fontWeight: 400, marginLeft: 8, fontSize: 13 }}>☪ {hijri(sel)}</span> : null}</>}>{selItems.length ? selItems.map((x, i) => <div key={i} style={{ margin: '3px 0' }}>{x.k === 'wp' ? <button type="button" className="lk cal-go" title="Open the workout plan" onClick={() => nav('health', 'x')}><Chip x={x} /></button> : <Chip x={x} />}</div>) : <span className="mu">Nothing on this day.</span>}</Card>
-      <Crud k="ev" defaults={{ date: sel }} key={sel} confirmDelete="event" editable />
+      {/* (its ＋ Add event is at the top, by Today) */}
+      <Crud k="ev" defaults={{ date: sel }} key={sel} confirmDelete="event" editable noAdd controller={(api) => (evApi.current = api)} />
     </>
   );
 }

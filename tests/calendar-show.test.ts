@@ -44,3 +44,17 @@ it('status colour classes: Not started grey, In progress yellow, Completed green
   const css = readFileSync('app/globals.css', 'utf8');
   expect(css).toMatch(/--st-ns:#e5e7eb.*--st-ip:#fde68a.*--st-c:#bbf7d0/);
 });
+
+it('the calendar’s ＋ Add event is at the top, by Today, and opens the form for the day picked', async () => {
+  const { Calendar } = await import('@/components/pages/planner');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Calendar)); });
+  const top = el.querySelector('.cn')!;
+  const btn = [...top.querySelectorAll('button')].find((b) => /Add event/.test(b.textContent || '')) as HTMLElement;
+  expect(btn).toBeTruthy();
+  // no second one at the bottom
+  expect([...el.querySelectorAll('button')].filter((b) => /Add event/.test(b.textContent || '')).length).toBe(1);
+  await act(async () => { btn.click(); });
+  const form = [...document.querySelectorAll('form')].pop()!;
+  expect((form.querySelector('input[name="date"]') as HTMLInputElement)?.value).toBe(D);
+});

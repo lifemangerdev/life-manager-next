@@ -127,45 +127,46 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, 
 }
 
 /** Every list at a glance: what's in each, what's done, and what was added lately. */
+/**
+ * 📋 Lists › Overview: what's in Lists itself (Areas, Places, Passwords, Ideas, Quotes, Weaknesses, and Belongings: Clothing,
+ * Software, Bags, Vendors). Books, movies and other learning resources are in Study now.
+ */
 export function ListsOverview() {
   const { list, S } = useStore();
   const n = (k: string, st?: string) => list(k).filter((x: any) => !st || x.status === st).length;
   const of = (k: string, st: string) => `${n(k, st)} / ${n(k)}`;
   const ideas = list('idea').filter((x: any) => !['Done', 'Dropped'].includes(x.status)).length;
   const inStock = list('sw').filter((x: any) => x.stock).length;
-  // newest items across every list
+  const weak = list('word').filter(isWeakness);
+  // newest items across these lists
   const LISTS: [string, string, string, string][] = [
-    ['bk', '📖', 'Books', 'title'], ['mv', '🎬', 'Movies', 'title'], ['mus', '🎵', 'Music', 'title'], ['word', '🔤', 'Words', 'word'], ['dcm', '📽️', 'Documentaries', 'title'], ['crs', '🎓', 'Courses', 'title'], ['video', '▶️', 'Videos', 'title'], ['pod', '🎙️', 'Podcasts', 'title'],
-    ['plc', '📍', 'Places', 'title'], ['edu', '🏫', 'Institutes', 'name'], ['sw', '💻', 'Software', 'name'], ['pw', '🔑', 'Passwords', 'site'],
-    ['idea', '💡', 'Ideas', 'title'], ['bag', '👜', 'Bags', 'name'], ['qt', '💬', 'Quotes', 'quote'], ['ven', '🏪', 'Vendors', 'name'], ['sk', '🛠️', 'Skills', 'title'],
+    ['pcat', '🧭', 'Areas', 'name'], ['plc', '📍', 'Places', 'title'], ['pw', '🔑', 'Passwords', 'site'], ['idea', '💡', 'Ideas', 'title'], ['qt', '💬', 'Quotes', 'quote'],
+    ['sw', '💻', 'Software', 'name'], ['bag', '👜', 'Bags', 'name'], ['ven', '🏪', 'Vendors', 'name'],
   ];
-  const recent = LISTS.flatMap(([k, i, l, nf]) => list(k).map((x: any) => ({ k, i, l, name: x[nf], at: x.created || '' })))
-    .filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
-  const total = LISTS.reduce((a, [k]) => a + n(k), 0);
+  const recent = [
+    ...LISTS.flatMap(([k, i, l, nf]) => list(k).map((x: any) => ({ k, i, l, name: x[nf], at: x.created || '' }))),
+    ...weak.map((x: any) => ({ k: 'word', i: '🪫', l: 'Weaknesses', name: x.word, at: x.created || '' })),
+  ].filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
+  const total = LISTS.reduce((a, [k]) => a + n(k), 0) + weak.length;
   return (
     <>
       <Stats>
-        <Stat l="📋 Items in all lists" v={total} />
-        <Stat l="📖 Reading now" v={n('bk', 'Reading')} />
-        <Stat l="▶️ Watching now" v={n('mv', 'Watching') + n('dcm', 'Watching')} />
+        <Stat l="📋 Items in Lists" v={total} />
         <Stat l="💡 Open ideas" v={ideas} />
+        <Stat l="📍 Places to visit" v={n('plc', 'Want to visit')} />
+        <Stat l="🔑 Saved logins" v={n('pw')} />
       </Stats>
       <div className="hg">
-        <HomeCard go="study:bk" icon="📖" title="Books" rows={[['Finished', of('bk', 'Finished')], ['Reading', n('bk', 'Reading')], ['To read', n('bk', 'To read')]]} />
-        <HomeCard go="study:mv" icon="🎬" title="Movies" rows={[['Watched', of('mv', 'Watched')], ['Watching', n('mv', 'Watching')], ['To watch', n('mv', 'To watch')]]} />
-        <HomeCard go="study:mus" icon="🎵" title="Favourite Music" rows={[['Songs', n('mus')], ['Singers', new Set(list('mus').map((x: any) => String(x.artist || '').trim()).filter(Boolean)).size]]} />
-        <HomeCard go="lists:cloth" icon="👕" title="Clothing" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} />
-        <HomeCard go="study:crs" icon="🎓" title="Courses" rows={[['Completed', of('crs', 'Completed')], ['In progress', n('crs', 'In progress')], ['Want to take', n('crs', 'Want to take')]]} />
-        <HomeCard go="study:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
-        <HomeCard go="study:dcm" icon="📽️" title="Documentaries" rows={[['Watched', of('dcm', 'Watched')], ['To watch', n('dcm', 'To watch')]]} />
-        <HomeCard go="study:pod" icon="🎙️" title="Podcasts" rows={[['Listened', of('pod', 'Listened')], ['Listening', n('pod', 'Listening')], ['To listen', n('pod', 'To listen')]]} />
+        <HomeCard go="lists:area" icon="🧭" title="Areas" rows={[['Life areas', n('pcat')], ['With a cover photo', list('pcat').filter((a: any) => a.photo).length]]} />
         <HomeCard go="lists:plc" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
-        <HomeCard go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
         <HomeCard go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
         <HomeCard go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
         <HomeCard go="lists:qt" icon="💬" title="Quotes" rows={[['Quotes', n('qt')], ['Favourites', list('qt').filter((q: any) => q.fav).length]]} />
+        <HomeCard go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} />
+        <HomeCard go="lists:cloth" icon="👕" title="Clothing" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} />
+        <HomeCard go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
         <HomeCard go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.inside || []).length, 0)]]} />
-        <HomeCard go="lists:ven" icon="🏪" title="Vendors (Brands)" rows={[['Vendors', n('ven')]]} />
+        <HomeCard go="lists:ven" icon="🏪" title="Vendors (Brands)" rows={[['Vendors', n('ven')], ['With a logo', list('ven').filter((v: any) => v.logo).length]]} />
       </div>
       <Card title="🕒 Recently added">
         {recent.length ? recent.map((x, i) => (
