@@ -137,7 +137,7 @@ export async function readMorePics(fd: FormData, old: any[] | undefined, idBase:
  * Rows as a card per group (a team's designations, vendors' categories): each row can be marked (⭐ starred, 📌 pinned) to
  * come first in its group, right there; a row can be in several groups (`groupOf` gives a list), and one in none goes in `none`, last.
  */
-export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, groupExtra, none, mark, onOpen, img, onMove, badge, onReorder, subOf, subsOf, subLabel }: {
+export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, groupExtra, none, mark, onOpen, img, onMove, badge, onReorder, subOf, subsOf, subLabel, groupOrder }: {
   k: string; rows: any[]; groupOf: (r: any) => string | string[]; groupLabel?: (g: string) => ReactNode; none: string;
   /** a 📌 / ⭐ to mark a row (marked ones first); without it, none */
   mark?: { field: string; on: string; off: string; word: string; done?: string }; onOpen: (r: any) => void; img: (r: any) => ReactNode;
@@ -152,6 +152,8 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
   /** 🗂️ a sub-card per sub-group inside each card (e.g. a category's sub-categories): a row's sub-group, every sub-group a card has
    *  (empty ones too, to drop into) and how its heading reads */
   subOf?: (r: any) => string; subsOf?: (g: string) => string[]; subLabel?: (sub: string, g: string) => ReactNode;
+  /** the cards in this order (e.g. One-time, Daily, Weekly…), any others after them A–Z */
+  groupOrder?: string[];
 }) {
   const { patch } = useStore();
   const folds = useFolded(true);
@@ -175,7 +177,8 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
     if (onReorder) onReorder(placeManyIn(itemsOf(key), moved, index));
   });
   const ph = (key: string, ids: string[], i: number) => (onMove && sort.showsAt(key, i, ids) ? <div key={'ph' + i} data-sort-ph className="goal-drop-ph in-list" aria-hidden="true">Drop here</div> : null);
-  const groups = [...new Set([...rows.flatMap(g), ...extraGroups])].sort((a, b) => Number(a === none) - Number(b === none) || a.localeCompare(b));
+  const rank = (x: string) => { const i = groupOrder ? groupOrder.indexOf(x) : -1; return i < 0 ? 1e6 : i; };
+  const groups = [...new Set([...rows.flatMap(g), ...extraGroups])].sort((a, b) => Number(a === none) - Number(b === none) || rank(a) - rank(b) || a.localeCompare(b));
   // a card's (or sub-card's) rows, with the placeholder where a dragged one would land
   const list = (key: string, items: any[]) => <>
     {items.map((r, i) => [ph(key, items.map((x) => String(x.id)), i), (

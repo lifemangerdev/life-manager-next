@@ -4,13 +4,13 @@ import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
 import { bizCatList, bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues } from '@/lib/config';
-import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
+import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodIcon, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
 import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
 import { NavCtx } from './home';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
-import { BIZ_CATS_KEY, bizIds, C, PRODCAT_KEY, PRODUCT_CATS, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
+import { BIZ_CATS_KEY, bizIds, C, PRODCAT_KEY, PRODUCT_CATS, RECUR, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
 import { useBizAreas } from '../useBizAreas';
@@ -1576,6 +1576,41 @@ export function Budget() {
           onMove={(r, g) => patch('bud', r.id, { wcat: g === 'No business area' ? '' : g, edited: new Date().toISOString() })}
           img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
       ) }] : []),
+        // 👤 in All and Personal: a card per 🛍️ product category (an item in several is in each) and per 🧭 life area
+        ...(!biz || biz === '*' ? [
+          { label: 'By product category', ic: '🛍️', render: (rows: any[], act: any) => (
+            <GroupedCards k="bud" rows={rows} none="No product category"
+              groupOf={(r) => [].concat(r.pcatg || []).map((x: any) => String(x).trim()).filter(Boolean)}
+              groupLabel={(g) => `${list(PRODCAT_KEY).find((c: any) => String(c.name || '').toLowerCase() === g.toLowerCase())?.icon || '🛍️'} ${g}`}
+              onOpen={act.edit}
+              // ✋ dragged into another card: an item in one product category moves there; one in several gets that one too
+              onMove={(r, g) => { const now: string[] = [].concat(r.pcatg || []); patch('bud', r.id, { pcatg: g === 'No product category' ? [] : now.length > 1 ? [...new Set([...now, g])] : [g], edited: new Date().toISOString() }); }}
+              img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
+          ) },
+          { label: 'By life area', ic: '🧭', render: (rows: any[], act: any) => (
+            <GroupedCards k="bud" rows={rows} none="No life area"
+              groupOf={(r) => topCat(r.area || '')}
+              subOf={(r) => String(r.area || '').split(SUB_SEP)[1] || ''}
+              groupLabel={(g) => `${prodIcon(list(PROD_CATS_KEY), g) || '🧭'} ${g}`}
+              subLabel={(sub, g) => { const ic = prodIcon(list(PROD_CATS_KEY), `${g}${SUB_SEP}${sub}`); return `${ic && ic !== prodIcon(list(PROD_CATS_KEY), g) ? ic + ' ' : ''}${sub}`; }}
+              extraGroups={prodCatNames(list(PROD_CATS_KEY))}
+              onOpen={act.edit}
+              // ✋ dragged into another area's card, an item takes that life area (No life area clears it)
+              onMove={(r, g) => patch('bud', r.id, { area: g === 'No life area' ? '' : g, edited: new Date().toISOString() })}
+              img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
+          ) },
+        ] : []),
+        // 🔁 in every tab (Personal and a business's): a card per how often it's paid — one-time, monthly, yearly…
+        { label: 'By payment recurring', ic: '🔁', render: (rows: any[], act: any) => (
+          <GroupedCards k="bud" rows={rows} none="Not set"
+            groupOf={(r) => r.rec || 'Monthly'}
+            groupLabel={(g) => `${({ 'One-time': '1️⃣', Daily: '📆', Weekly: '🗓️', Monthly: '🌙', Quarterly: '🔂', Yearly: '🎂', 'Every 5 years': '⏳' } as Record<string, string>)[g] || '🔁'} ${g}`}
+            extraGroups={RECUR} groupOrder={RECUR}
+            onOpen={act.edit}
+            // ✋ dragged into another card, an item is paid that often instead
+            onMove={(r, g) => patch('bud', r.id, { rec: g === 'Not set' ? 'Monthly' : g, edited: new Date().toISOString() })}
+            img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
+        ) },
       ]}
       parentField="varOf"
       childLabel="variation"
