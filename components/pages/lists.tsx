@@ -1742,8 +1742,8 @@ function VendorGroups({ rows, onOpen, by }: { rows: any[]; onOpen: (r: any) => v
   };
   const vic = C.ven.f.find((f) => f.n === 'vcat')?.vic;
   return (
-    // ⭐ preferred vendors come first in each card (ones pinned 📌 before count as preferred)
-    <GroupedCards k="ven" rows={rows.map((v) => (v.pref === undefined && v.pin ? { ...v, pref: true } : v))}
+    // ⭐ preferred vendors come first in each card
+    <GroupedCards k="ven" rows={rows}
       groupOf={by === 'cat' ? (v) => topCat(v.vcat) : itemsOf}
       none={by === 'cat' ? 'No category' : 'Not in any budget item'}
       groupLabel={by === 'cat' ? (g) => { const ic = vic?.(list, g); return <>{ic ? `${ic} ` : '🏷️ '}{g}</>; } : (g) => <>🎯 {g}</>}

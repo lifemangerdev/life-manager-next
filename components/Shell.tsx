@@ -20,6 +20,7 @@ import { ProdCatSync } from './ProdCatSync';
 import { Reminders } from './Reminders';
 import { WorkShareSync } from './WorkShare';
 import { VendorSidesSync } from './VendorSidesSync';
+import { TidyData } from './TidyData';
 import { MeContactSync } from './MeContactSync';
 import { WORK_HIDDEN_TABS } from '@/lib/workshare';
 import { flippedTheme, themeNow } from '@/lib/dnd';
@@ -512,6 +513,7 @@ function AppShell() {
         <QuickCapture go={go} />
         <WorkShareSync />
         <VendorSidesSync />
+        <TidyData />
         <MeContactSync />
       </>}
       <PhotoZoom />
