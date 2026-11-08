@@ -2934,8 +2934,21 @@ export function Crud({
   const removeMany = () => { rows.filter((r: any) => pick.has(r.id)).forEach(remove); pick.clear(); };
 
   /** `edit` is the row being edited in the pop-up, or null for the add form */
+  // one save at a time: while a save waits (reading photos, a slow list) more clicks on Add / Save, or Enter, do nothing,
+  // so a lagging form never adds the same row twice
+  const saving = useRef(false);
   const submit = async (e: FormEvent<HTMLFormElement>, edit: any) => {
     e.preventDefault();
+    if (saving.current) return;
+    saving.current = true;
+    const btn = e.currentTarget.querySelector<HTMLButtonElement>('.modal-act button:not([type="button"])');
+    if (btn) btn.disabled = true;
+    try { await saveForm(e, edit); } finally {
+      saving.current = false;
+      if (btn) btn.disabled = false;
+    }
+  };
+  const saveForm = async (e: FormEvent<HTMLFormElement>, edit: any) => {
     const form = e.currentTarget;
     const fd = new FormData(form);
     const row: any = { id: edit ? edit.id : Date.now() };
