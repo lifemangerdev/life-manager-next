@@ -775,7 +775,7 @@ export const C: Record<string, Collection> = {
   prj: { f: [f('title', 'Project', '📁'), f('team', 'Client / Team', '👥', 'text', { opt: true }), f('status', 'Status', '🔖', 'select', { o: ['Not started', 'In progress', 'On hold', 'Done'] }), f('pri', 'Priority', '🚩', 'select', { o: ['High', 'Medium', 'Low'] }), f('due', 'Deadline', '⏳', 'date', { blank: true }), f('notes', 'Notes', '🗒️')], sort: 'due', asc: true },
   tt: {
     f: [
-      f('date', 'Date', '📅', 'date'), f('task', 'Task', '📝', 'combo', { ph: 'What did you work on?', from: [['todo', 'text'], ['hab', 'name'], ['crs', 'title'], ['tt', 'task']] }),
+      f('date', 'Date', '📅', 'date'), f('task', 'Name', '📝', 'combo', { ph: 'What did you work on?', from: [['todo', 'text'], ['hab', 'name'], ['crs', 'title'], ['tt', 'task']] }),
       // a Todo task, a habit as "hab:<id>", a course as "crs:<id>" or a schedule activity as "sch:<id>" / "schi:<id>" (archived and "No …" habits aren't offered; one already linked still shows its name)
       f('todoId', 'Linked task / habit / course / schedule', '🔗', 'ref', { ref: 'todo', rl: (r) => r.text, none: 'Not linked', opt: true,
         refExtra: (l) => [...l('hab').filter((h: any) => !h.arch && !/^\s*no\b/i.test(String(h.name || ''))).map((h: any) => [`hab:${h.id}`, `🎯 ${h.name}`] as [string, string]), ...l('crs').map((c: any) => [`crs:${c.id}`, `🎓 ${c.title}`] as [string, string]), ...l('sch').map((r: any) => [`sch:${r.id}`, `🗓️ ${r.title}`] as [string, string]), ...l('schi').map((r: any) => [`schi:${r.id}`, `✨ ${r.title}`] as [string, string])] }),
