@@ -80,3 +80,22 @@ it('a video without a cover takes its course\'s (a module\'s video, from the cou
   await act(async () => { root.unmount(); });
   delete rows.crs[0].photo; store.patch = () => {};
 });
+
+it('a course asks its 🛠️ Skills (from Study › Skills), in More info', () => {
+  const f = C.crs.f.find((x) => x.n === 'skills')!;
+  expect(f.t).toBe('links');
+  expect((f.links as any[])[0][0]).toBe('sk');
+  expect(C.crs.sections![1]).toEqual(['ℹ️ More info', ['inst', 'plat', 'lang', 'price', 'skills']]);
+});
+
+it('a course\'s Skills and each skill\'s Learned from stay in step', async () => {
+  const { syncBackLinks } = await import('@/lib/backlinks');
+  const data: Record<string, any[]> = { sk: [{ id: 3, title: 'React', from: ['bk:7'] }], crs: [{ id: 1, title: 'React course' }] };
+  const p = (k: string, id: any, ch: any) => { data[k] = data[k].map((r) => (r.id === id ? { ...r, ...ch } : r)); };
+  // added on the course: the skill now lists the course too, its book kept
+  syncBackLinks((k) => data[k], p, 'crs', 'skills', 'from', { id: 1 }, { id: 1, skills: ['sk:3'] });
+  expect(data.sk[0].from).toEqual(['bk:7', 'crs:1']);
+  // taken off: gone from the skill as well
+  syncBackLinks((k) => data[k], p, 'crs', 'skills', 'from', { id: 1, skills: ['sk:3'] }, { id: 1, skills: [] });
+  expect(data.sk[0].from).toEqual(['bk:7']);
+});

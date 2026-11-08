@@ -245,10 +245,18 @@ function Backlinks({ from, field, target, name }: { from: string; field: string;
 const skillsCol = (k: string): Extra => ({ l: 'Skills', ic: '🛠️', cell: (r) => <Backlinks from="sk" field="from" target={`${k}:${r.id}`} name="title" /> });
 
 /** Lists › Skills: by status, like Books and Courses. */
-export const Skills = () => (
-  <StatusList k="sk" label="Skills" statuses={['Want to learn', 'Learning', 'Have it']} empty="No skills yet — add one you have or want to learn." tabs={[['Learning', '📖 Learning'], ['Want to learn', '🎯 Want to learn'], ['Have it', '✅ Have it']]} sortFields={['lvl', 'stype']}
+export const Skills = () => <SkillsPage />;
+function SkillsPage() {
+  const { list, patch } = useStore();
+  // a skill's 📚 Learned from course is also on the course's 🛠️ Skills
+  // (only its courses: books and videos list their skills the other way)
+  const crsOnly = (x: any) => (x ? { ...x, from: ([] as string[]).concat(x.from || []).filter((v) => String(v).startsWith('crs:')) } : null);
+  const sync = (r: any, b?: any) => syncBackLinks(list, patch, 'sk', 'from', 'skills', crsOnly(b), crsOnly(r));
+  return (
+  <StatusList k="sk" afterSave={sync} label="Skills" statuses={['Want to learn', 'Learning', 'Have it']} empty="No skills yet — add one you have or want to learn." tabs={[['Learning', '📖 Learning'], ['Want to learn', '🎯 Want to learn'], ['Have it', '✅ Have it']]} sortFields={['lvl', 'stype']}
     extra={[{ l: 'People', ic: '👥', cell: (r) => <Backlinks from="con" field="skills" target={`sk:${r.id}`} name="name" /> }]} />
-);
+  );
+}
 
 /* ---------- Words: each word's details sheet, from a template (like the journal's) ---------- */
 
@@ -1100,7 +1108,17 @@ const fillCourseNow = (form: HTMLFormElement) => {
 
 export const Courses = () => <CoursesPage />;
 function CoursesPage() {
-  const { S, list, add, setKey } = useStore();
+  const { S, list, add, setKey, patch } = useStore();
+  // 🛠️ a course a skill was already 📚 Learned from shows that skill on its own Skills too (only ever adds)
+  const sks = list('sk'), crsRows = list('crs');
+  useEffect(() => {
+    crsRows.forEach((c: any) => {
+      const want = sks.filter((s: any) => ([] as string[]).concat(s.from || []).includes(`crs:${c.id}`)).map((s: any) => `sk:${s.id}`);
+      const have: string[] = ([] as string[]).concat(c.skills || []);
+      const missing = want.filter((x) => !have.includes(x));
+      if (missing.length) patch('crs', c.id, { skills: [...have, ...missing] });
+    });
+  }, [sks, crsRows]); // eslint-disable-line react-hooks/exhaustive-deps
   const nav = useContext(NavCtx);
   // ▶ starts the Time Tracker on a course, like a habit's; the column adds up the time invested in it
   const play = (r: any) => (String(S[RUN_KEY]?.todoId || '') === crsLink(r)
@@ -1139,7 +1157,7 @@ function CoursesPage() {
   return (
   <>
   <Hint>Paste a course link (Udemy, Coursera, YouTube…) and the title, cover, platform, language and length are filled in — plus the instructor for YouTube.</Hint>
-  <StatusList k="crs" label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[timeCol, vidCol, skillsCol('crs')]} person={['Instructor', 'inst']} onChange={fillCourse} parentField="parent" childLabel="module" rowAct={play} subRows={vidRows} />
+  <StatusList k="crs" afterSave={(r, b) => syncBackLinks(list, patch, 'crs', 'skills', 'from', b ?? null, r)} label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[timeCol, vidCol, skillsCol('crs')]} person={['Instructor', 'inst']} onChange={fillCourse} parentField="parent" childLabel="module" rowAct={play} subRows={vidRows} />
   </>
 );
 }

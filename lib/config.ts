@@ -785,6 +785,12 @@ export const C: Record<string, Collection> = {
       f('mins', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes · auto from start / end', fmt: fmtMins }), f('notes', 'Notes', '🗒️'),
     ],
     sort: 'date',
+    // the add / edit form in three boxes: what it was, when, and the rest
+    sections: [
+      ['📝 Main', ['task', 'cat', 'work', 'wcat', 'todoId']],
+      ['⏱️ Time', ['date', 'start', 'end', 'mins']],
+      ['🗂️ Other', ['plc', 'with', 'notes']],
+    ],
   },
   tl: { f: [f('date', 'Date', '📅', 'date'), f('proj', 'Project', '📁'), f('hrs', 'Hours', '⏱️', 'number'), f('notes', 'Notes', '🗒️')], sort: 'date' },
   mt: { f: [f('title', 'Meeting title', '🤝'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), f('who', 'Attendees', '👥', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', asc: true },
@@ -973,6 +979,8 @@ export const C: Record<string, Collection> = {
       LANG_F(),
       f('url', 'Link', '🔗', 'text', { opt: true, web: true, ph: 'Course page' }),
       f('price', 'Price', '💰', 'number', { m: true, opt: true }),
+      // 🛠️ what it teaches, from Study › Skills (kept in step with each skill's 📚 Learned from)
+      f('skills', 'Skills', '🛠️', 'links', { opt: true, noCol: true, ph: 'Search your skills, e.g. React', links: [['sk', 'title', '🛠️ Skill', 'photo']], linkNew: 'sk' }),
       f('dur', 'Length (hours)', '⏱️', 'number', { opt: true }),
       f('status', 'Status', '🔖', 'select', { o: ['Want to take', 'In progress', 'Completed'] }),
       f('due', 'Due date', '⏳', 'date', { blank: true }),
@@ -984,7 +992,7 @@ export const C: Record<string, Collection> = {
     // the add / edit form in four boxes: what it is, more about it, when, and the rest
     sections: [
       ['📝 Main', ['title', 'url', 'photo', 'parent']],
-      ['ℹ️ More info', ['inst', 'plat', 'lang', 'price']],
+      ['ℹ️ More info', ['inst', 'plat', 'lang', 'price', 'skills']],
       ['⏱️ Time', ['dur', 'start', 'done', 'status', 'due']],
       ['🗂️ Other', ['cert', 'notes', '__pics']],
     ],
