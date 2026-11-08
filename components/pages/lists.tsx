@@ -21,6 +21,7 @@ import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerForCourse, timeAtPlace, Tim
 import { inertBox } from '@/lib/links';
 import { cleanHtml, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
 import { fromPlace } from '@/lib/placeitems';
+export { ActivityList } from './activities';
 import { CategoryPage, lifeAreaGroups, openBtn, workAreaGroups } from '../CategoryPage';
 
 type Extra = { l: string; ic?: string; cell: (row: any) => ReactNode };

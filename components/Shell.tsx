@@ -59,7 +59,7 @@ const onDemand = (mod: string, name: string) => lazy(() => LOADERS[mod]().then((
 }));
 const many = (mod: string, names: string[]) => Object.fromEntries(names.map((n) => [n, onDemand(mod, n)]));
 const { Business, Freelance, Jobs } = many('work', ['Business', 'Freelance', 'Jobs']);
-const { Education, Bags, Books, LifeAreas, Quotes, Clothing, Courses, Videos, Documentaries, Podcasts, Blogs, Ideas, ListsOverview, StudyOverview, Movies, Music, Words, Subjects, Passwords, Places, Skills, Software, Vendors, Weaknesses } = many('lists', ['Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'Courses', 'Videos', 'Documentaries', 'Podcasts', 'Blogs', 'Ideas', 'ListsOverview', 'StudyOverview', 'Movies', 'Music', 'Words', 'Subjects', 'Passwords', 'Places', 'Skills', 'Software', 'Vendors', 'Weaknesses']);
+const { Education, Bags, Books, LifeAreas, Quotes, Clothing, Courses, Videos, Documentaries, Podcasts, Blogs, Ideas, ListsOverview, StudyOverview, Movies, Music, Words, Subjects, Passwords, Places, Skills, Software, Vendors, Weaknesses, ActivityList } = many('lists', ['Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'Courses', 'Videos', 'Documentaries', 'Podcasts', 'Blogs', 'Ideas', 'ListsOverview', 'StudyOverview', 'Movies', 'Music', 'Words', 'Subjects', 'Passwords', 'Places', 'Skills', 'Software', 'Vendors', 'Weaknesses', 'ActivityList']);
 const { Goals } = many('goals', ['Goals']);
 const { AllContacts, Contacts, Team, Designations, NotMet } = many('people', ['AllContacts', 'Contacts', 'Team', 'Designations', 'NotMet']);
 const { Photos } = many('photos', ['Photos']);
@@ -77,7 +77,7 @@ const PAGES: Record<string, ComponentType> = {
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
   'rel:all': AllContacts, 'rel:contacts': Contacts, 'rel:team': Team, 'rel:designations': Designations, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
   'goals:x': Goals, 'todo:x': Goals, 'habits:x': Habits, 'cal:x': Calendar, 'sched:week': ScheduleWeek, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
-  'lists:ov': ListsOverview, 'lists:weak': Weaknesses, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'study:bk': Books, 'study:mv': Movies, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Vendors,
+  'lists:ov': ListsOverview, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'study:bk': Books, 'study:mv': Movies, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Vendors,
   'notes:x': Notes,
   'photos:x': Photos,
   'docs:x': gated(Docs),

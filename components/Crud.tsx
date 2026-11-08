@@ -1351,7 +1351,7 @@ const missItem = (items: CheckItem[], i: number, on: boolean) => {
 /** A sub-item's photo from a pasted link; null when it isn't a link. */
 export const checkPhotoLink = (text: string, id = `chk-${Date.now()}`) => { const url = text.trim(); return isUrl(url) ? { id, name: linkName(url), type: 'link', url } : null; };
 
-function CheckPhoto({ p, onSet }: { p?: any; onSet: (p: any) => void }) {
+export function CheckPhoto({ p, onSet }: { p?: any; onSet: (p: any) => void }) {
   const pick = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [link, setLink] = useState<string | null>(null);
