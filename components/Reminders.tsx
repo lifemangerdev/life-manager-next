@@ -136,6 +136,11 @@ const saveFired = (day: string, keys: string[]) => {
   try { localStorage.setItem(FIRED_KEY, JSON.stringify({ day, keys })); } catch {}
 };
 
+/* ---------- A reminder closed in one tab closes in the others (each tab keeps its own pop-ups) ---------- */
+
+export const CLOSED_KEY = 'lifemgr-rem-closed';
+const tellClosed = (key: string) => { try { localStorage.setItem(CLOSED_KEY, JSON.stringify({ key, at: Date.now() })); } catch {} };
+
 /**
  * Pops up (with an alarm that loops until the pop-up is clicked) a few minutes (Settings › Reminders, 2 by default) before a
  * Current or Ideal Schedule activity, a habit or a task due today starts, and when the running timer's planned duration is over.
@@ -257,8 +262,24 @@ export function Reminders() {
     return stopRing;
   }, [ringing, timeUp]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // 🗂️ closed in another tab (the 'storage' event fires in every tab but the one that wrote it): closed here too
+  useEffect(() => {
+    const onStore = (e: StorageEvent) => {
+      if (e.key !== CLOSED_KEY || !e.newValue) return;
+      try { const { key } = JSON.parse(e.newValue); if (key) setPops((cur) => cur.filter((x) => x.key !== key)); } catch {}
+    };
+    window.addEventListener('storage', onStore);
+    return () => window.removeEventListener('storage', onStore);
+  }, []);
+  // ⏱️ the timer stopped or given more time (here or in another tab): its old "time's up" goes
+  const runNow = S[RUN_KEY];
+  useEffect(() => {
+    const keep = runNow ? `up|${runNow.start}|${runNow.plan}` : '';
+    setPops((cur) => (cur.some((p) => p.up && !p.tt && p.key !== keep) ? cur.filter((p) => !(p.up && !p.tt && p.key !== keep)) : cur));
+  }, [runNow?.start, runNow?.plan, !!runNow]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!pops.length) return null;
-  const close = (key: string) => setPops((cur) => cur.filter((x) => x.key !== key));
+  const close = (key: string) => { tellClosed(key); setPops((cur) => cur.filter((x) => x.key !== key)); };
   // time's up: stop (and save) it, stop it and start another, or give it more time
   const run = S[RUN_KEY];
   const live = (p: Pop) => !p.tt && !!run && p.key.startsWith(`up|${run.start}|`);
