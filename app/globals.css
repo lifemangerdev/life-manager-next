@@ -796,3 +796,7 @@ table.sheet td input:focus{outline:none}
 .subvids li { padding: 2px 0; overflow-wrap: anywhere; }
 .subvids li.done { opacity: .7; }
 .subvids a { color: inherit; text-decoration: underline; text-decoration-color: var(--ac); }
+
+/* 🔗 a long link in notes / text (LinkText) wraps instead of running out of its card or cell (.lk buttons stay on one line) */
+a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
+.rich,.line-n,.tnotes,.ccard p{overflow-wrap:anywhere;min-width:0}
