@@ -842,3 +842,4 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
   .nownext-right .clk small{display:none}
   .nownext-right .runchip-task{max-width:110px}
 }
+.gb-pick{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;font-size:13px;color:var(--mu)}.gb-pick select{font:inherit}

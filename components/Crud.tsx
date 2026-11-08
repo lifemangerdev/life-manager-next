@@ -133,11 +133,65 @@ export async function readMorePics(fd: FormData, old: any[] | undefined, idBase:
   return { v: out };
 }
 
+/** 🗂️ A field rows can be grouped by: a dropdown, chips, tags, a link to another list or a tick box (not hidden ones). */
+export const groupsBy = (f: Field) => ['select', 'multi', 'chips', 'tags', 'ref', 'combo', 'checkbox'].includes(f.t || 'text') && !f.hide && !f.noShow && f.n !== 'arch';
+const GB_KEY = (k: string) => `lifemgr-groupby-${k}`;
+/**
+ * 🗂️ Group by: any list as a card per value of the field picked (remembered per list in this browser). A row with several
+ * values (chips, tags) is in each of their cards; a category's sub-categories are sub-cards. ✋ Dragged into another card,
+ * a row takes that value (one with several values gets it added).
+ */
+function GroupByView({ k, fields, rows, onOpen, nameOf, photoF, readOnly }: { k: string; fields: Field[]; rows: any[]; onOpen: (r: any) => void; nameOf: (r: any) => string; photoF?: Field; readOnly?: boolean }) {
+  const { list, patch } = useStore();
+  const [by, setByState] = useState(() => { try { const v = localStorage.getItem(GB_KEY(k)); if (v && fields.some((f) => f.n === v)) return v; } catch {} return fields[0].n; });
+  const setBy = (v: string) => { setByState(v); try { localStorage.setItem(GB_KEY(k), v); } catch {} };
+  const f = fields.find((x) => x.n === by) || fields[0];
+  const none = `No ${f.l.replace(/\?$/, '').toLowerCase()}`;
+  const yn = f.yn || ['Yes', 'No'];
+  const refs = f.t === 'ref' ? refOpts(f, list) : [];
+  const many = ['multi', 'chips', 'tags'].includes(f.t || '');
+  const values = (r: any): string[] => {
+    const v = fieldVal(f, r, list);
+    if (f.t === 'checkbox') return [v ? yn[0] : yn[1]];
+    if (f.t === 'ref') { const o = refs.find((x) => x.v === String(v ?? '')); return o ? [o.l] : []; }
+    return ([] as any[]).concat(v ?? []).map((x) => String(x ?? '').trim()).filter(Boolean);
+  };
+  const SEP = ' › ';
+  const subbed = !many && rows.some((r) => values(r).some((v) => v.includes(SEP)));
+  const top = (v: string) => (subbed ? v.split(SEP)[0] : v);
+  const opts = f.t === 'checkbox' ? yn : Array.isArray(f.o) ? (f.o as string[]) : [];
+  const move = (r: any, g: string) => {
+    if (g === none) return patch(k, r.id, { [f.n]: f.t === 'checkbox' ? false : many ? [] : '', edited: new Date().toISOString() });
+    let v: any = g;
+    if (f.t === 'checkbox') v = g === yn[0];
+    else if (f.t === 'ref') v = refs.find((x) => x.l === g)?.v ?? '';
+    else if (many) { const now: string[] = ([] as string[]).concat(r[f.n] || []); v = now.length > 1 ? [...new Set([...now, g])] : [g]; }
+    patch(k, r.id, { [f.n]: v, edited: new Date().toISOString() });
+  };
+  return (
+    <>
+      <label className="gb-pick">🗂️ Group by{' '}
+        <select value={f.n} onChange={(e) => setBy(e.target.value)} aria-label="Group by">
+          {fields.map((x) => <option key={x.n} value={x.n}>{x.ic} {x.l.replace(/\?$/, '')}</option>)}
+        </select>
+      </label>
+      <GroupedCards k={k} rows={rows} none={none} nameOf={nameOf}
+        groupOf={(r) => [...new Set(values(r).map(top))]}
+        subOf={subbed ? (r) => values(r)[0]?.split(SEP)[1] || '' : undefined}
+        groupLabel={(g) => { const ic = f.vic?.(list, g); return `${ic ? ic + ' ' : ''}${g}`; }}
+        extraGroups={opts} groupOrder={opts.length ? opts : undefined}
+        onOpen={onOpen}
+        onMove={readOnly || f.derive ? undefined : move}
+        img={(r) => (photoF && r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">{f.ic}</span>)} />
+    </>
+  );
+}
+
 /**
  * Rows as a card per group (a team's designations, vendors' categories): each row can be marked (⭐ starred, 📌 pinned) to
  * come first in its group, right there; a row can be in several groups (`groupOf` gives a list), and one in none goes in `none`, last.
  */
-export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, groupExtra, none, mark, onOpen, img, onMove, badge, onReorder, subOf, subsOf, subLabel, groupOrder }: {
+export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, groupExtra, none, mark, onOpen, img, onMove, badge, onReorder, subOf, subsOf, subLabel, groupOrder, nameOf }: {
   k: string; rows: any[]; groupOf: (r: any) => string | string[]; groupLabel?: (g: string) => ReactNode; none: string;
   /** a 📌 / ⭐ to mark a row (marked ones first); without it, none */
   mark?: { field: string; on: string; off: string; word: string; done?: string }; onOpen: (r: any) => void; img: (r: any) => ReactNode;
@@ -154,12 +208,14 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
   subOf?: (r: any) => string; subsOf?: (g: string) => string[]; subLabel?: (sub: string, g: string) => ReactNode;
   /** the cards in this order (e.g. One-time, Daily, Weekly…), any others after them A–Z */
   groupOrder?: string[];
+  /** what a row is called, when it isn't its name or title (e.g. a task's text) */
+  nameOf?: (r: any) => string;
 }) {
   const { patch } = useStore();
   const folds = useFolded(true);
   const SEP = ' › ';
   const g = (r: any): string[] => { const v = ([] as string[]).concat(groupOf(r) || []).filter(Boolean); return v.length ? v : [none]; };
-  const nameOfRow = (r: any) => String(r.name ?? r.title ?? '');
+  const nameOfRow = (r: any) => (nameOf ? nameOf(r) : String(r.name ?? r.title ?? ''));
   // a row's sub-group in a card: only one that still exists there (one since removed, e.g. a deleted sub-category, puts it in the card itself)
   const subIn = (r: any, grp?: string) => { const v = subOf ? String(subOf(r) || '').trim() : ''; return v && (!subsOf || grp === undefined || subsOf(grp).includes(v)) ? v : ''; };
   // a drop place: a card ("Food") or one of its sub-cards ("Food › Dairy")
@@ -2563,7 +2619,9 @@ export function Crud({
   const viewKey = `lifemgr-view-${k}`;
   // `only`: this list is always shown its own way, whatever view was last picked
   // own views are 'own', 'own1', 'own2'… in the order given
-  const owns: OwnView[] = ([] as OwnView[]).concat(ownView || []);
+  // 🗂️ Group by (every list): its rows as a card per value of any field that groups (a dropdown, chips, tags, a link, a tick box)
+  const groupable = c.f.filter(groupsBy);
+  const owns: OwnView[] = [...([] as OwnView[]).concat(ownView || []), ...(groupable.length ? [{ label: 'Group by', ic: '🗂️', render: (rows: any[], act: any) => <GroupByView k={k} fields={groupable} rows={rows} onOpen={act.edit} nameOf={(r) => nameOf(r) || '—'} photoF={c.f.find((f) => f.t === 'file' && f.img)} readOnly={!editable} /> } as OwnView] : [])];
   const ownKey = (i: number) => (i ? `own${i}` : 'own');
   const firstOwn = owns.findIndex((o) => o.first || o.only);
   const [savedView, setViewState] = useState<string>(firstOwn >= 0 ? ownKey(firstOwn) : LIST_FIRST.includes(k) ? 'list' : card || GALLERY_FIRST.includes(k) ? 'gallery' : 'table');
