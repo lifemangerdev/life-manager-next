@@ -661,6 +661,12 @@ function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void 
   const spouses = new Map<string, Set<string>>();
   const wed = (a: string, b: string) => { spouses.set(a, (spouses.get(a) || new Set()).add(b)); spouses.set(b, (spouses.get(b) || new Set()).add(a)); };
   rows.forEach((r) => kidsIn(r, 'spouse').forEach((o) => wed(String(r.id), o)));
+  // a child with only a mother set is drawn with her husband too (when she's married to one), so the couple's
+  // family is one tree: not hers with Dev and again his with Soumya, the mother shown in both
+  [...mother.entries()].forEach(([kid, m]) => {
+    const hs = [...(spouses.get(m) || [])];
+    if (!father.has(kid) && hs.length === 1 && hs[0] !== kid && byId.get(hs[0])?.gender !== 'Female') father.set(kid, hs[0]);
+  });
   const inTree = new Set([...father.keys(), ...mother.keys(), ...father.values(), ...mother.values(), ...sibGroups.flat(), ...spouses.keys()]);
   const byName = (a: string, b: string) => String(byId.get(a)?.name || '').localeCompare(String(byId.get(b)?.name || ''));
   // the children this person is drawn with: theirs as father, and as mother those without a father
