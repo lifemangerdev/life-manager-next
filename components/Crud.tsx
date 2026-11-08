@@ -2339,6 +2339,7 @@ export function Crud({
   totalTiles,
   bulk,
   rowAct,
+  fieldPatch,
   asOf,
 }: {
   k: string;
@@ -2405,6 +2406,7 @@ export function Crud({
   bulk?: (rows: any[], clear: () => void) => ReactNode;
   /** one more button beside a row's ✏️ and ✕ */
   rowAct?: (r: any) => ReactNode;
+  fieldPatch?: Record<string, Partial<Field>>;
   /** shows rows as they were on a past day (e.g. a schedule's ⏪ Yesterday): `view` gives a row's look that day, and ticks changed in the list go to `save`, not the row; edit and duplicate use the row as it is now */
   asOf?: { view: (r: any) => any; save: (r: any, changes: Record<string, any>) => void };
   /** columns left out of the table view only (still in the form, filters, list and gallery) */
@@ -2433,7 +2435,8 @@ export function Crud({
   const [err, setErr] = useState('');
   const [edit, setEdit] = useState<any>(null);
   const collectionBase = C[k];
-  const c = collectionBase ? { ...collectionBase, f: collectionBase.f.filter((f) => !f.profileWhen || f.profileWhen(S.prof)) } : collectionBase;
+  // fieldPatch: this page's own take on a field (e.g. Weaknesses: the Word box called Weakness, room for a paragraph)
+  const c = collectionBase ? { ...collectionBase, f: collectionBase.f.filter((f) => !f.profileWhen || f.profileWhen(S.prof)).map((f) => (fieldPatch?.[f.n] ? { ...f, ...fieldPatch[f.n] } : f)) } : collectionBase;
   const [pendingDel, setPendingDel] = useState<any>(null);
   // ⧉ asks first, like delete
   const [pendingDup, setPendingDup] = useState<any>(null);

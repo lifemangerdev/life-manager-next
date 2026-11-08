@@ -687,9 +687,11 @@ export function Weaknesses() {
   const [open, setOpen] = useState<any>(null);
   return (
     <>
-      <Hint>Words you’ve marked as a weakness of yours in Study › Words (ticked “Is it a weakness of mine?”, or tagged “weakness”). A word added here goes to Words too, already marked.</Hint>
-      <Crud k="word" filter={isWeakness} defaults={{ weak: 'on' }} editable photoInTitle confirmDelete="word" onOpen={setOpen} addLabel="Add weakness"
-        empty="No weaknesses yet — mark a word as a weakness of yours in Study › Words, or add one here."
+      <Hint>Your weaknesses: a word, a line or a whole paragraph. Words marked as a weakness in Study › Words (ticked “Is it a weakness of mine?”, or tagged “weakness”) are here too; one added here goes to Words, already marked.</Hint>
+      {/* a weakness can be a line or a paragraph, not only a word */}
+      <Crud k="word" filter={isWeakness} defaults={{ weak: 'on' }} editable photoInTitle confirmDelete="weakness" onOpen={setOpen} addLabel="Add weakness"
+        fieldPatch={{ word: { l: 'Weakness', ic: '🪫', para: true, ph: 'A word, a line or a paragraph, e.g. I put things off when they feel big' } }}
+        empty="No weaknesses yet — add one here (a word, a line or a paragraph), or mark a word as a weakness in Study › Words."
         extra={[{ l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> }]} />
       {open ? <WordSheet key={open.id} w={list('word').find((x: any) => x.id === open.id) || open} onClose={() => setOpen(null)} onOpen={setOpen} /> : null}
     </>
