@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Life Manager – Quick capture",
+  "version": "1.0.0",
+  "description": "Save the page, a link, a YouTube video, a word or any selected text to Life Manager without leaving the tab.",
+  "icons": { "16": "icon16.png", "48": "icon48.png", "128": "icon128.png" },
+  "action": { "default_title": "Quick capture this page to Life Manager (Alt+Shift+L)", "default_icon": { "16": "icon16.png", "48": "icon48.png" } },
+  "background": { "service_worker": "background.js" },
+  "permissions": ["contextMenus", "storage"],
+  "options_page": "options.html",
+  "commands": { "_execute_action": { "suggested_key": { "default": "Alt+Shift+L" }, "description": "Quick capture this page" } }
+}

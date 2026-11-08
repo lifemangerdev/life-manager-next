@@ -722,6 +722,7 @@ export function Settings() {
             </p>
           </Card>
           <AlexaSettings />
+          <ExtensionSettings />
           <Card title="📅 Date, time & week">
             <form onSubmit={saveLook}>
               <label>
@@ -962,6 +963,26 @@ export function Settings() {
     </>
       }
     />
+  );
+}
+
+/** 🧩 Settings › Browser extension: save the page, a link, a YouTube video, a word or selected text without leaving the tab. */
+function ExtensionSettings() {
+  return (
+    <Card title="🧩 Browser extension (Chrome, Edge, Brave)">
+      <p className="mu" style={{ marginTop: 0 }}>
+        Save to Life Manager from any website without switching tabs: the toolbar button (or Alt+Shift+L) saves the page you’re on —
+        a YouTube video to Videos, a blog post to Blogs, a course to Courses — and right-clicking selected text adds it to Words,
+        saves it as a note or quick-captures it. A small window opens with ⚡ Quick capture filled in; Save closes it.
+      </p>
+      <a className="btn" href="/download/LifeManager-extension.zip" download>⬇️ Download the extension</a>
+      <ol style={{ margin: '12px 0 0', paddingLeft: 20 }}>
+        <li>Unzip the download.</li>
+        <li>Open <code>chrome://extensions</code> (Edge: <code>edge://extensions</code>) and turn on <b>Developer mode</b>.</li>
+        <li>Click <b>Load unpacked</b> and choose the unzipped folder.</li>
+        <li>Pin it from the 🧩 menu. Stay signed in to Life Manager in this browser.</li>
+      </ol>
+    </Card>
   );
 }
 

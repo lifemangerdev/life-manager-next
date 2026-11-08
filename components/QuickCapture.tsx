@@ -14,9 +14,9 @@ import { Capture, CaptureKind, parseCapture, timeEntry, waterMl } from '@/lib/ca
 import { fmtDate, fmtMins, money, today } from '@/lib/util';
 import { RUN_KEY, startTimerFor } from './pages/timer';
 
-const KINDS: [CaptureKind, string][] = [['todo', '✅ Task'], ['exp', '💸 Expense'], ['inc', '💰 Money in'], ['note', '📝 Note'], ['idea', '💡 Idea'], ['con', '👤 Contact'], ['tt', '⏱️ Time'], ['bk', '📖 Book'], ['mv', '🎬 Movie'], ['mus', '🎵 Music'], ['dcm', '📽️ Documentary'], ['crs', '🎓 Course'], ['video', '▶️ Video'], ['word', '🔤 Word'], ['ven', '🏪 Vendor'], ['water', '💧 Water'], ['pod', '🎙️ Podcast']];
-const OPEN: Record<CaptureKind, [string, string, string]> = { todo: ['Todo', 'todo', 'x'], exp: ['Expenses', 'fin', 'exp'], inc: ['Money In', 'fin', 'inc'], note: ['Notes', 'notes', 'x'], idea: ['Ideas', 'lists', 'idea'], con: ['Contacts', 'rel', 'contacts'], tt: ['Time tracker', 'timer', 'x'], bk: ['Books', 'study', 'bk'], mv: ['Movies', 'study', 'mv'], mus: ['Music', 'study', 'mus'], dcm: ['Documentaries', 'study', 'dcm'], crs: ['Courses', 'study', 'crs'], video: ['Videos', 'study', 'video'], word: ['Words', 'study', 'word'], ven: ['Vendors', 'lists', 'ven'], water: ['Water', 'diet', 'x'], pod: ['Podcasts', 'study', 'pod'] };
-const RESOURCE = (k: CaptureKind) => ['bk', 'mv', 'mus', 'dcm', 'crs', 'video', 'pod'].includes(k);
+const KINDS: [CaptureKind, string][] = [['todo', '✅ Task'], ['exp', '💸 Expense'], ['inc', '💰 Money in'], ['note', '📝 Note'], ['idea', '💡 Idea'], ['con', '👤 Contact'], ['tt', '⏱️ Time'], ['bk', '📖 Book'], ['mv', '🎬 Movie'], ['mus', '🎵 Music'], ['dcm', '📽️ Documentary'], ['crs', '🎓 Course'], ['video', '▶️ Video'], ['word', '🔤 Word'], ['ven', '🏪 Vendor'], ['water', '💧 Water'], ['pod', '🎙️ Podcast'], ['blog', '📰 Blog']];
+const OPEN: Record<CaptureKind, [string, string, string]> = { todo: ['Todo', 'todo', 'x'], exp: ['Expenses', 'fin', 'exp'], inc: ['Money In', 'fin', 'inc'], note: ['Notes', 'notes', 'x'], idea: ['Ideas', 'lists', 'idea'], con: ['Contacts', 'rel', 'contacts'], tt: ['Time tracker', 'timer', 'x'], bk: ['Books', 'study', 'bk'], mv: ['Movies', 'study', 'mv'], mus: ['Music', 'study', 'mus'], dcm: ['Documentaries', 'study', 'dcm'], crs: ['Courses', 'study', 'crs'], video: ['Videos', 'study', 'video'], word: ['Words', 'study', 'word'], ven: ['Vendors', 'lists', 'ven'], water: ['Water', 'diet', 'x'], pod: ['Podcasts', 'study', 'pod'], blog: ['Blogs', 'study', 'blog'] };
+const RESOURCE = (k: CaptureKind) => ['bk', 'mv', 'mus', 'dcm', 'crs', 'video', 'pod', 'blog'].includes(k);
 /** A title and a link from what was typed; "https://…" alone has no title yet. */
 const titleAndLink = (raw: string) => { const url = raw.match(/https?:\/\/\S+/i)?.[0] || ''; return { title: raw.replace(url, ' ').replace(/\s+/g, ' ').trim(), url }; };
 const NONE: any[] = [];
@@ -61,6 +61,25 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
     return () => window.removeEventListener('keydown', onKey, true);
   }, []);
   useEffect(() => { if (open) { setSaved(null); box.current?.focus(); } }, [open]);
+  // 🧩 sent from the browser extension (or any link): /?capture=<text>&kind=<type>&popup=1 opens this, filled in;
+  // in the extension's small window, saving or closing closes the window too
+  const popup = useRef(false);
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search);
+    const got = q.get('capture');
+    if (got === null) return;
+    popup.current = q.get('popup') === '1';
+    const want = q.get('kind') as CaptureKind | null;
+    setText(got);
+    // a page or link of no particular kind, sent from the browser: something to read
+    const hinted = want && KINDS.some(([v]) => v === want) ? want : /https?:\/\//i.test(got) && parseCapture(got, today()).kind === 'todo' ? 'blog' : null;
+    if (hinted) setKind(hinted);
+    openUp();
+    ['capture', 'kind', 'popup'].forEach((n) => q.delete(n));
+    const rest = q.toString();
+    window.history.replaceState(window.history.state, '', window.location.pathname + (rest ? `?${rest}` : '') + window.location.hash);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const shut = () => { setOpen(false); if (popup.current) setTimeout(() => window.close(), 900); };
   // saving closes the box; a note says where it went, then goes
   useEffect(() => { if (!saved) return; const t = setTimeout(() => setSaved(null), 5000); return () => clearTimeout(t); }, [saved]);
 
@@ -120,7 +139,7 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
       else startTimerFor(p.text, cat, '', S[RUN_KEY], add, setKey);
     }
     else add('con', { id, created, name: p.text, cc: '+91', phone: p.phone, side: work ? 'Professional' : 'Personal', close: 'Not so close', langs: ['Hindi', 'English'] });
-    setSaved(k); setText(''); setKind(null); setOpen(false);
+    setSaved(k); setText(''); setKind(null); shut();
   };
 
   const bits = k === 'exp' || k === 'inc'
@@ -152,9 +171,9 @@ export function QuickCapture({ go }: { go: (tab: string, sub: string) => void })
                     </div>
                   ) : null}
                 </>
-              ) : <p className="mu qc-sum">Type anything, then press Enter. Start with note:, idea:, book:, movie:, music:, documentary:, course:, video:, word:, vendor: or track: to choose where it goes. track: gym starts the timer.</p>}
+              ) : <p className="mu qc-sum">Type anything, then press Enter. Start with note:, idea:, book:, movie:, music:, documentary:, course:, video:, blog:, word:, vendor: or track: to choose where it goes. track: gym starts the timer.</p>}
               <div className="modal-act">
-                <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setOpen(false)}>Close</button>
+                <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { setOpen(false); if (popup.current) window.close(); }}>Close</button>
                 <button className="btn" disabled={!text.trim() || !!problem}>Save</button>
               </div>
             </form>

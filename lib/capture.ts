@@ -3,7 +3,7 @@
  * Simple rules, on this device: "paid airtel 499", "got salary 50000", "call Rahul tomorrow at 5pm", "idea: …", "Asha 9876543210", "gym 45 min", "coding 9am to 11am", "track: reading" (starts the timer), "word: frugal", "vendor: Amul", "book: …", "movie: …", "music: …", "documentary: …", "course: …", "video: …".
  * It's only a suggestion: the box shows what it understood, and the type can be changed before saving.
  */
-export type CaptureKind = 'exp' | 'inc' | 'todo' | 'note' | 'idea' | 'con' | 'tt' | 'bk' | 'mv' | 'mus' | 'dcm' | 'crs' | 'video' | 'word' | 'ven' | 'water' | 'pod';
+export type CaptureKind = 'exp' | 'inc' | 'todo' | 'note' | 'idea' | 'con' | 'tt' | 'bk' | 'mv' | 'mus' | 'dcm' | 'crs' | 'video' | 'word' | 'ven' | 'water' | 'pod' | 'blog';
 export type Capture = { kind: CaptureKind; text: string; date: string; dated: boolean; time: string; amt: number; merch: string; pay: string; phone: string; mins: number; from: string; to: string; raw: string; ml: number };
 
 /** 💧 How much water a line says: "500 ml", "1.5 l", "2 litres", "2 glasses" (250 ml each), "a bottle" (1 L); 0 when none. */
@@ -25,7 +25,7 @@ const addDays = (iso: string, n: number) => { const d = new Date(`${iso}T12:00:0
 const tidy = (s: string) => s.replace(/\s+/g, ' ').replace(/^[\s,:;.\-–]+|[\s,:;\-–]+$/g, '').trim();
 const cap = (s: string) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 
-const PREFIX: [RegExp, CaptureKind][] = [[/^water\s*[:\-]\s*/i, 'water'], [/^(vendor|brand)\s*[:\-]\s*/i, 'ven'], [/^word\s*[:\-]\s*/i, 'word'], [/^(note|notes)\s*[:\-]\s*/i, 'note'], [/^idea\s*[:\-]\s*/i, 'idea'], [/^(todo|task)\s*[:\-]\s*/i, 'todo'], [/^(contact)\s*[:\-]\s*/i, 'con'], [/^(expense)\s*[:\-]\s*/i, 'exp'], [/^(income)\s*[:\-]\s*/i, 'inc'], [/^(time|track|timer)\s*[:\-]\s*/i, 'tt'], [/^books?\s*[:\-]\s*/i, 'bk'], [/^movies?\s*[:\-]\s*/i, 'mv'], [/^(music|songs?)\s*[:\-]\s*/i, 'mus'], [/^(documentar(y|ies)|docu)\s*[:\-]\s*/i, 'dcm'], [/^courses?\s*[:\-]\s*/i, 'crs'], [/^videos?\s*[:\-]\s*/i, 'video'], [/^podcasts?\s*[:\-]\s*/i, 'pod']];
+const PREFIX: [RegExp, CaptureKind][] = [[/^water\s*[:\-]\s*/i, 'water'], [/^(vendor|brand)\s*[:\-]\s*/i, 'ven'], [/^word\s*[:\-]\s*/i, 'word'], [/^(note|notes)\s*[:\-]\s*/i, 'note'], [/^idea\s*[:\-]\s*/i, 'idea'], [/^(todo|task)\s*[:\-]\s*/i, 'todo'], [/^(contact)\s*[:\-]\s*/i, 'con'], [/^(expense)\s*[:\-]\s*/i, 'exp'], [/^(income)\s*[:\-]\s*/i, 'inc'], [/^(time|track|timer)\s*[:\-]\s*/i, 'tt'], [/^books?\s*[:\-]\s*/i, 'bk'], [/^movies?\s*[:\-]\s*/i, 'mv'], [/^(music|songs?)\s*[:\-]\s*/i, 'mus'], [/^(documentar(y|ies)|docu)\s*[:\-]\s*/i, 'dcm'], [/^courses?\s*[:\-]\s*/i, 'crs'], [/^videos?\s*[:\-]\s*/i, 'video'], [/^podcasts?\s*[:\-]\s*/i, 'pod'], [/^(blogs?|articles?)\s*[:\-]\s*/i, 'blog']];
 const PAY: [RegExp, string][] = [[/\b(?:by|in|via|with|through)?\s*cash\b/i, 'Cash'], [/\b(?:by|in|via|with|through)?\s*(?:upi|gpay|phonepe|paytm)\b/i, 'UPI'], [/\b(?:by|in|via|with|through)?\s*credit card\b/i, 'Credit card'], [/\b(?:by|in|via|with|through)?\s*(?:debit )?card\b/i, 'Debit card']];
 
 const clock = (mins: number) => { const m = ((mins % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
@@ -46,7 +46,7 @@ export function parseCapture(raw: string, today: string): Capture {
   // exactly as typed, for a title: a film called Tomorrow keeps its name
   const typed = /^https?:/i.test(s.trim()) ? s.trim() : cap(s.trim());
   // a pasted link says what it is
-  const linkKind: CaptureKind | null = /open\.spotify\.com|music\.youtube\.|soundcloud\.com/i.test(s) ? 'mus' : /youtube\.com|youtu\.be|vimeo\.com|instagram\.com\/(reel|p)\//i.test(s) ? 'video' : /udemy\.com|coursera\.org|skillshare\.com/i.test(s) ? 'crs' : null;
+  const linkKind: CaptureKind | null = /open\.spotify\.com|music\.youtube\.|soundcloud\.com/i.test(s) ? 'mus' : /youtube\.com|youtu\.be|vimeo\.com|instagram\.com\/(reel|p)\//i.test(s) ? 'video' : /udemy\.com|coursera\.org|skillshare\.com/i.test(s) ? 'crs' : /medium\.com|substack\.com|\bdev\.to\/|hashnode\.|blogspot\.|wordpress\.com|\/blog\//i.test(s) ? 'blog' : null;
 
   // 💧 water: "water 500ml", "drank 2 glasses", "1.5 l water", or "water: 750" (a plain number is ml)
   const mlSaid = waterMl(s);
