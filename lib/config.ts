@@ -819,7 +819,7 @@ export const C: Record<string, Collection> = {
       f('budCost', 'Pay', '💵', 'number', { m: true, opt: true, noCol: true, noShow: true, ph: 'e.g. 20000', showWhen: ['inBud', ['on']] }),
       f('budRec', 'Paid', '🔁', 'select', { o: RECUR, noCol: true, noShow: true, showWhen: ['inBud', ['on']] }),
       f('nick', 'Nickname', '😊', 'text', { opt: true, ph: 'What you call them' }),
-      f('grateful', 'Grateful for', '🙏', 'text', { para: true, opt: true, ph: 'What you’re grateful to them for' }),
+      f('grateful', 'Grateful for', '🙏', 'text', { para: true, opt: true, noCol: true, ph: 'What you’re grateful to them for' }),
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true, crop: 1 }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
       f('rel', 'Personal relation', '🤝', 'chips', { opts: (l) => relCatValues(l, 'Personal'), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations set up in Settings › Personal', full: true, showWhen: ['side', ['Personal', 'Both']] }),
