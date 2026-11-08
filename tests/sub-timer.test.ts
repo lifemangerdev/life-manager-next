@@ -20,3 +20,24 @@ it('▶ on a sub-activity times it, linked to its activity', async () => {
   await act(async () => { play.click(); await new Promise((r) => setTimeout(r, 50)); });
   expect(setKey.mock.calls.find(([k]) => k === 'ttRun')?.[1]).toMatchObject({ task: 'Gym › Warm up', todoId: 'sch:1', cat: 'Health' });
 });
+
+it('📝 What are you working on? offers schedule sub-activities too; picking one times it like its ▶', async () => {
+  rows.schi = [{ id: 2, title: 'Night routine', from: '22:00', to: '22:30', rec: 'Daily', cat: 'Health', sub: [{ t: 'Toothbrushing' }] }];
+  setKey.mockClear();
+  const { TimeTracker } = await import('@/components/pages/timer');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(TimeTracker)); });
+  const box = el.querySelector('input[name="task"]') as HTMLInputElement;
+  await act(async () => { box.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, 'tooth'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  const opt = [...el.querySelectorAll('.sug-list li')].find((li) => /Toothbrushing/.test(li.textContent || '')) as HTMLElement;
+  expect(opt.textContent).toMatch(/Night routine › Toothbrushing.*Ideal sub-activity/);
+  await act(async () => { opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+  // the 🔗 Link list has it too, under the schedule's sub-activities
+  const sel = el.querySelector('select[name="todoId"]') as HTMLSelectElement;
+  expect(sel.selectedOptions[0]?.textContent).toBe('Night routine › Toothbrushing');
+  expect(sel.selectedOptions[0]?.parentElement?.getAttribute('label')).toBe('↳ ✨ Ideal schedule sub-activities');
+  await act(async () => { (box.form as HTMLFormElement).requestSubmit(); });
+  expect(setKey.mock.calls.find(([k]) => k === 'ttRun')?.[1]).toMatchObject({ task: 'Night routine › Toothbrushing', todoId: 'schi:2', cat: 'Health' });
+  await act(async () => { root.unmount(); });
+});

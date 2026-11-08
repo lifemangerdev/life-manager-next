@@ -67,17 +67,23 @@ export function startTimerForCourse(c: any, run: any, add: (k: string, row: any)
 
 /** A schedule activity's value in a timer's / entry's link (`todoId`): "sch:<id>" (current) or "schi:<id>" (ideal). */
 export const schLink = (k: 'sch' | 'schi', r: any) => `${k}:${r.id}`;
+/** One of its ☑️ Sub items: "schsub:<id>:<name>" / "schisub:<id>:<name>" (by name, so moving items around keeps the link). */
+export const schSubLink = (k: 'sch' | 'schi', r: any, t: string) => `${k}sub:${r.id}:${encodeURIComponent(String(t).trim())}`;
 
 /** What a timer can be linked to: Todo tasks (open ones unless `all`), active habits, courses (not completed unless `all`)
  * and schedule activities (current and ideal), as { id, text, cat }. */
-const linkables = (list: (k: string) => any[], all = false): { id: string; text: string; cat: string; wcat?: string; hab?: boolean; crs?: boolean; sch?: 'sch' | 'schi' }[] => [
+const linkables = (list: (k: string) => any[], all = false): { id: string; text: string; cat: string; wcat?: string; hab?: boolean; crs?: boolean; sch?: 'sch' | 'schi'; of?: string; act?: string }[] => [
   ...list('todo').filter((t: any) => all || t.status !== 'Completed').map((t: any) => ({ id: String(t.id), text: t.text, cat: t.cat, wcat: t.wcat })),
   ...activeHabits(list('hab')).filter((h: any) => !isNoHabit(h)).map((h: any) => ({ id: habLink(h), text: h.name, cat: h.cat, wcat: h.wcat, hab: true })),
   ...list('crs').filter((c: any) => all || c.status !== 'Completed').map((c: any) => ({ id: crsLink(c), text: c.title, cat: 'Study', crs: true })),
   ...(['sch', 'schi'] as const).flatMap((k) => list(k).map((r: any) => ({ id: schLink(k, r), text: r.title, cat: r.cat || 'Other', wcat: r.wcat, sch: k }))),
+  // ↳ their sub-activities (☑️ Sub): "Gym › Warm up", timed against the activity (`act`) as its ▶ does, in its category
+  ...(['sch', 'schi'] as const).flatMap((k) => list(k).flatMap((r: any) => (Array.isArray(r.sub) ? r.sub : [])
+    .filter((x: any) => x && typeof x.t === 'string' && x.t.trim())
+    .map((x: any) => ({ id: schSubLink(k, r, x.t), text: `${r.title || 'Untitled'} › ${x.t.trim()}`, cat: r.cat || 'Other', wcat: r.wcat, sch: k, of: r.title || 'Untitled', act: schLink(k, r) })))),
 ];
 
-const LINK_KIND = (x: { hab?: boolean; crs?: boolean; sch?: 'sch' | 'schi' }) => (x.hab ? '🎯 Habit' : x.crs ? '🎓 Course' : x.sch === 'sch' ? '🗓️ Current schedule' : x.sch === 'schi' ? '✨ Ideal schedule' : '✅ Todo task');
+const LINK_KIND = (x: { hab?: boolean; crs?: boolean; sch?: 'sch' | 'schi'; of?: string }) => (x.hab ? '🎯 Habit' : x.crs ? '🎓 Course' : x.of ? `↳ ${x.sch === 'schi' ? '✨ Ideal' : '🗓️ Current'} sub-activity` : x.sch === 'sch' ? '🗓️ Current schedule' : x.sch === 'schi' ? '✨ Ideal schedule' : '✅ Todo task');
 
 /**
  * "What are you working on?" with suggestions as you type: your tasks, habits, courses and schedule activities (picking
@@ -440,7 +446,8 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
     const selectedTodo = linkables(list).find((x) => x.id === String(fd.get('todoId') || ''));
     setKey(RUN_KEY, {
       task: String(selectedTodo?.text || fd.get('task') || '').trim() || 'Untitled',
-      todoId: selectedTodo ? String(selectedTodo.id) : '',
+      // a sub-activity is timed against its activity, as its ▶ does
+      todoId: selectedTodo ? String(selectedTodo.act || selectedTodo.id) : '',
       cat: selectedTodo?.cat || String(fd.get('cat') || 'Other'),
       work: inWork || cat === 'Work' ? String(fd.get('work') || '') : '',
       wcat: inWork ? String(fd.get('wcat') || selectedTodo?.wcat || '') : '',
@@ -502,10 +509,16 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
             {linkables(list).filter((x) => x.crs).map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}
           </optgroup>
           <optgroup label="🗓️ Current schedule">
-            {linkables(list).filter((x) => x.sch === 'sch').map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}
+            {linkables(list).filter((x) => x.sch === 'sch' && !x.of).map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}
+          </optgroup>
+          <optgroup label="↳ 🗓️ Current schedule sub-activities">
+            {linkables(list).filter((x) => x.sch === 'sch' && x.of).map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}
           </optgroup>
           <optgroup label="✨ Ideal schedule">
-            {linkables(list).filter((x) => x.sch === 'schi').map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}
+            {linkables(list).filter((x) => x.sch === 'schi' && !x.of).map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}
+          </optgroup>
+          <optgroup label="↳ ✨ Ideal schedule sub-activities">
+            {linkables(list).filter((x) => x.sch === 'schi' && x.of).map((x) => <option key={x.id} value={x.id}>{x.text}</option>)}
           </optgroup>
         </select>
       </label>
