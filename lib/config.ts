@@ -987,6 +987,12 @@ export const C: Record<string, Collection> = {
       f('notes', 'Notes', '🗒️'),
     ],
     sort: 'title', asc: true,
+    // the add / edit form in three boxes: what it is, more about it, and the rest
+    sections: [
+      ['📝 Main', ['title', 'photo', 'url']],
+      ['ℹ️ More info', ['creator', 'lang', 'plat', 'crs', 'prio', 'dur', 'status', 'due']],
+      ['🗂️ Other', ['__pics', 'notes', 'tags']],
+    ],
   },
   dcm: { f: [f('title', 'Documentary title', '📽️'), f('photo', 'Poster', '🖼️', 'file', { img: true, opt: true }), f('topic', 'Topic', '🔎', 'text', { opt: true }), f('dir', 'Director', '🎥', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a name' }), LANG_F(), f('status', 'Status', '🔖', 'select', { o: WATCH }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
   // 🎙️ Learning resources › Podcasts: shows (or single episodes) to listen to, and what you got from them
