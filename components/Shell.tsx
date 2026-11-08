@@ -37,7 +37,7 @@ import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOve
 import { Statements } from './pages/statements';
 import { Diet, Physical } from './pages/health';
 import { Calendar, Habits, Journal, DailyTicksReset, JournalDailyScheduler, NowNext, ProductivityAlbumBackfill, ScheduleIdeal, ScheduleWeek } from './pages/planner';
-import { AppUsage, TimeTracker } from './pages/timer';
+import { AppUsage, RUN_KEY, stopTimer, TimeTracker } from './pages/timer';
 import { useUsageTracker } from '@/lib/usage';
 import { Banner, Home, NavCtx } from './pages/home';
 import { RenewalAlert } from './pages/today';
@@ -126,7 +126,7 @@ export function useTheme() {
   }, [p.mode, p.accent, p.font, p.darkFrom, p.darkTo]);
 }
 
-function Clock() {
+export function Clock({ onTimer }: { onTimer?: () => void }) {
   const [n, setN] = useState(new Date());
   useEffect(() => {
     const i = setInterval(() => setN(new Date()), 1000);
@@ -134,14 +134,29 @@ function Clock() {
   }, []);
   const h = n.getHours();
   const greet = t(h < 12 ? 'Good morning' : h < 16 ? 'Good afternoon' : 'Good evening');
-  const { S } = useStore();
+  const { S, add, setKey } = useStore();
+  // ⏺ the running timer, on the right beside the clock: tap to open the Time Tracker, ⏹ to stop (and save) it
+  const run = S[RUN_KEY];
+  const secs = run ? Math.max(0, Math.floor((n.getTime() - new Date(run.start).getTime()) / 1000)) : 0;
+  const clock = [Math.floor(secs / 3600), Math.floor((secs % 3600) / 60), secs % 60].map((x) => String(x).padStart(2, '0')).join(':');
+  const over = !!run && +run.plan > 0 && secs >= +run.plan * 60;
   return (
     // greeting and clock, above the page cover
     <div className="greetbar">
       <div className="gr">🙏 {t('Namaste')} {(S.me && S.me.name) || 'Dev'}, {greet}</div>
+      <div className="gb-right">
+      {run ? (
+        <div className={'runchip' + (over ? ' over' : '')}>
+          <button type="button" className="runchip-open" title={`Open the Time Tracker${+run.plan > 0 ? ` (planned ${run.plan} min)` : ''}`} onClick={onTimer}>
+            <span className="runchip-dot" aria-hidden="true">⏺</span> <span className="runchip-task">{run.task || 'Timer'}</span> <b>{clock}</b>
+          </button>
+          <button type="button" className="runchip-stop" title="Stop and save" aria-label={`Stop the timer on ${run.task || 'Timer'}`} onClick={() => stopTimer(run, add, setKey)}>⏹</button>
+        </div>
+      ) : null}
       <div className="clk">
         <b>{n.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: is12h() })}</b>
         <small>{n.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</small>
+      </div>
       </div>
     </div>
   );
@@ -557,7 +572,7 @@ function AppShell() {
         {readOnly ? <p role="status" className="card" style={{ padding: '8px 12px' }}>👁️ View only: this is someone’s Work side, shared with you. It updates when they make changes.</p> : null}
         {saveError ? <p role="status" className="card" style={{ color: 'var(--rd)', padding: '8px 12px' }}>⚠️ {saveError}</p> : null}
         <NowNext onOpen={() => go('sched', S.prof?.useIdeal ? 'ideal' : 'week')} />
-        <Clock />
+        <Clock onTimer={() => go('timer', 'x')} />
         <RenewalAlert />
         <PageCover key={'cover-' + pageKey} page={pageKey} />
         {item.k === 'home' ? <Banner /> : null}

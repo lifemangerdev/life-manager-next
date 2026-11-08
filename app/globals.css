@@ -800,3 +800,16 @@ table.sheet td input:focus{outline:none}
 /* 🔗 a long link in notes / text (LinkText) wraps instead of running out of its card or cell (.lk buttons stay on one line) */
 a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .rich,.line-n,.tnotes,.ccard p{overflow-wrap:anywhere;min-width:0}
+
+/* ⏺ the running timer, on the right of the top strip beside the clock */
+.gb-right{display:flex;align-items:center;gap:10px 14px;flex-wrap:wrap;margin-left:auto;justify-content:flex-end;min-width:0}
+.runchip{display:flex;align-items:stretch;border:1px solid var(--ac);border-radius:999px;background:var(--acs);overflow:hidden;max-width:100%}
+.runchip button{background:none;border:0;color:var(--tx);font:inherit;font-size:13px;cursor:pointer;padding:5px 10px;display:flex;align-items:center;gap:4px;min-width:0}
+.runchip-open{min-width:0}
+.runchip-task{max-width:180px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.runchip b{font-variant-numeric:tabular-nums}
+.runchip-dot{color:var(--rd);animation:runblink 1.4s steps(2,start) infinite}
+.runchip-stop{border-left:1px solid var(--ac)!important;padding:5px 9px!important}
+.runchip.over{border-color:var(--rd);background:color-mix(in srgb,var(--rd) 12%,var(--sf))}
+@keyframes runblink{to{visibility:hidden}}
+@media (prefers-reduced-motion:reduce){.runchip-dot{animation:none}}
