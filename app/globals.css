@@ -790,3 +790,9 @@ table.sheet td input:focus{outline:none}
 .tcat-grid:not(.st-grid3){grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
 .goal-group-head h3{display:flex;align-items:center;gap:4px;min-width:0;overflow-wrap:anywhere}
 .fold-all+.sort-bar,.fold-all+.goal-group-grid,.fold-all+.tcat-grid{margin-top:0}
+
+/* ▶️ a course's (or module's) videos, under it */
+.subvids { list-style: none; margin: 6px 0 0; padding: 6px 0 0; border-top: 1px dashed var(--bd, #ddd); font-size: .9em; }
+.subvids li { padding: 2px 0; overflow-wrap: anywhere; }
+.subvids li.done { opacity: .7; }
+.subvids a { color: inherit; text-decoration: underline; text-decoration-color: var(--ac); }

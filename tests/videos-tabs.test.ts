@@ -20,6 +20,8 @@ it('Videos has All, Videos, Shorts (Reels) and Analytics, each showing the right
   const names = [...el.querySelectorAll('.sub')][0].textContent || '';
   expect(names).toMatch(/All.*Videos.*Shorts \(Reels\).*Analytics/);
   expect(el.textContent).toContain('Long talk'); expect(el.textContent).toContain('Quick tip');
+  // one 📊 Analytics tab, at the top: none again on the second level
+  expect([...el.querySelectorAll('.sub button')].filter((b) => /Analytics/.test(b.textContent || '')).length).toBe(1);
   await tab(/^▶️ Videos$/);
   expect(el.textContent).toContain('Long talk'); expect(el.textContent).not.toContain('Quick tip');
   await tab(/Shorts \(Reels\)/);

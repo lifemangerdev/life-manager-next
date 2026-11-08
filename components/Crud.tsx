@@ -2379,7 +2379,7 @@ export function Crud({
   timeMarks?: { field: string; marks: { key: string; at: string; label: string; cls?: string }[] };
   /** rows can be dragged into your own order (saved as `ord`), used while sorted by Default order */
   reorderable?: boolean;
-  subRows?: (row: any) => ReactNode; // shown indented under a row in the list and table views (a gallery's own card shows its own)
+  subRows?: (row: any) => ReactNode; // shown under a row: indented in the list and table views, inside its card in Cards (a gallery's own card shows its own)
   /** a field holding the id of another row of this list: rows show indented under that parent (sub-tasks, sub-habits) */
   parentField?: string;
   /** fields copied from the parent when the row's sub-item button is used */
@@ -3084,6 +3084,7 @@ export function Crud({
               {ind(r) && parentField ? <small className="subof">↳ under {nameOf(list(k).find((x: any) => String(x.id) === String(r[parentField])) || {}) || '—'}</small> : null}
               {(card || autoCard)(r)}
               <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} />
+              {subRows?.(r) ? <div className="subrows">{subRows(r)}</div> : null}
               <Stamps r={r} />
               <div className="cact">
                 {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}

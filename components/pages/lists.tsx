@@ -45,7 +45,7 @@ export function useNotMet() {
 }
 
 const FLAG = '__flag';
-function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct }: { rowAct?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
+function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows }: { rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -88,6 +88,7 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, 
         filter={(r) => (!only || only(r)) && (!archivable || !r.arch) && (!tab || (tab === FLAG ? flagged(r) : r.status === tab))}
         bulk={archivable ? archBulk(false) : undefined}
         rowAct={archivable ? (r) => <>{rowAct?.(r)}{archOne(false)(r)}</> : rowAct}
+        subRows={subRows}
         defaults={tab === FLAG ? (typeof flagTab![0] === 'string' ? { [flagTab![0]]: 'on' } : undefined) : tab ? { status: tab } : undefined}
         editable
         confirmDelete={label.toLowerCase().replace(/s$/, '')}
@@ -112,8 +113,8 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, 
   return (
     <Tabbed
       label={label}
-      analytics={
-        <>
+      // noAnalytics: the page has its own 📊 Analytics tab a level up (Videos)
+      analytics={noAnalytics ? undefined : <>
           <Stats>
             <Stat l="Total" v={rows.length} />
             {statuses.map((s) => <Stat key={s} l={s} v={rows.filter((r: any) => r.status === s).length} />)}
@@ -1115,10 +1116,26 @@ function CoursesPage() {
     const watched = vids.filter((v: any) => v.status === 'Watched').length;
     return <span title={vids.map((v: any) => `${v.status === 'Watched' ? '✅' : '▶️'} ${v.title}`).join('\n')}>{watched}/{vids.length} watched</span>;
   } };
+  // ▶️ under each course / module, the videos linked to it (a module's own videos go under the module)
+  const vidRows = (r: any) => {
+    const vids = list('video').filter((v: any) => String(v.crs || '') === String(r.id));
+    if (!vids.length) return null;
+    return (
+      <ul className="subvids" aria-label={`Videos in ${r.title}`}>
+        {vids.map((v: any) => (
+          <li key={v.id} className={v.status === 'Watched' ? 'done' : undefined}>
+            <span aria-hidden="true">{v.status === 'Watched' ? '✅' : v.status === 'In progress' ? '⏯️' : '▶️'} </span>
+            {v.url ? <a href={v.url} target="_blank" rel="noreferrer">{v.title || 'Untitled'}</a> : v.title || 'Untitled'}
+            {+v.dur ? <span className="mu"> · {fmtDur(+v.dur)}</span> : null}
+          </li>
+        ))}
+      </ul>
+    );
+  };
   return (
   <>
   <Hint>Paste a course link (Udemy, Coursera, YouTube…) and the title, cover, platform, language and length are filled in — plus the instructor for YouTube.</Hint>
-  <StatusList k="crs" label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[timeCol, vidCol, skillsCol('crs')]} person={['Instructor', 'inst']} onChange={fillCourse} parentField="parent" childLabel="module" rowAct={play} />
+  <StatusList k="crs" label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[timeCol, vidCol, skillsCol('crs')]} person={['Instructor', 'inst']} onChange={fillCourse} parentField="parent" childLabel="module" rowAct={play} subRows={vidRows} />
   </>
 );
 }
@@ -1189,10 +1206,39 @@ function fillFromLink(form: HTMLFormElement, url: string) {
 export const isShort = (r: any) => /youtube\.com\/shorts\/|instagram\.com\/reels?\/|tiktok\.com\/|facebook\.com\/reel/i.test(String(r?.url || '')) || (+r?.dur > 0 && +r.dur <= 1);
 /** Videos: 🗂️ All · ▶️ Videos (longer ones) · 📱 Shorts (Reels) · 📊 Analytics; each list keeps its To watch / In progress / Watched tabs. */
 export function Videos() {
-  const { list } = useStore();
+  const { list, patch } = useStore();
   const all = list('video');
+  // 🖼️ a video without a cover takes its course's (a module without one, its course's): a copy, so it stays if the course's changes
+  const copying = useRef(new Set<string>());
+  useEffect(() => {
+    all.forEach((v: any) => {
+      if (v.photo || !v.crs || copying.current.has(String(v.id))) return;
+      const c = list('crs').find((x: any) => String(x.id) === String(v.crs));
+      const top = c?.parent ? list('crs').find((x: any) => String(x.id) === String(c.parent)) : null;
+      const cover = c?.photo || top?.photo;
+      if (!cover) return;
+      copying.current.add(String(v.id));
+      copyAtt(cover, `video-${v.id}-photo`).then((photo) => { if (photo) patch('video', v.id, { photo, coverFromCrs: true }); });
+    });
+  });
+  // 🎓 picking a course / module fills a blank language and creator from it (a module without them, from its course)
+  const fromCourse = (form: HTMLFormElement, name: string) => {
+    fillFromYouTube(form, name);
+    if (name !== 'crs') return;
+    const el = form.elements as any;
+    const field = (n: string) => el.namedItem(n) as HTMLInputElement | null;
+    const id = field('crs')?.value || '';
+    const c = list('crs').find((x: any) => String(x.id) === id);
+    if (!c) return;
+    const top = c.parent ? list('crs').find((x: any) => String(x.id) === String(c.parent)) : null;
+    const take = (from: string, to: string) => {
+      const v = String(c[from] || top?.[from] || '').trim(), box = field(to);
+      if (v && box && !box.value.trim()) setFieldValue(box, v);
+    };
+    take('lang', 'lang'); take('inst', 'creator');
+  };
   const vlist = (key: string, only?: (r: any) => boolean, empty = 'No videos saved yet.') => (
-    <StatusList key={key} k="video" label="Videos" only={only} statuses={['To watch', 'In progress', 'Watched']} empty={empty} tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} person={['Creator / YouTuber', 'creator']} onChange={fillFromYouTube} extra={[skillsCol('video')]} sortFields={['prio']} />
+    <StatusList key={key} k="video" label="Videos" noAnalytics only={only} statuses={['To watch', 'In progress', 'Watched']} empty={empty} tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} person={['Creator / YouTuber', 'creator']} onChange={fromCourse} extra={[skillsCol('video')]} sortFields={['prio']} />
   );
   const longs = all.filter((r: any) => !isShort(r)), shorts = all.filter(isShort);
   const mins = (rs: any[]) => rs.reduce((a: number, r: any) => a + (+r.dur || 0), 0);
