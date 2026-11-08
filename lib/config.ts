@@ -905,11 +905,12 @@ export const C: Record<string, Collection> = {
   ev: { f: [f('title', 'Event', '📌'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), TOD_F('time')], sort: 'date', asc: true },
   // 👥 Related to (personal, a business's, or both) and ⏳ a duration, as the Ideal schedule has
   sch: { f: [IDEAL_F(['title'], false), ...SIDE_F(), ...SCH_F.slice(0, -2).flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : [x])), f('isHab', 'Also a habit?', '🎯', 'checkbox'), f('isTodo', 'Also a todo?', '✅', 'checkbox'), ...SCH_F.slice(-2)].flatMap(withSteps('sch')), sort: 'from', asc: true,
-    // the add / edit form in three boxes: what it is, when, and the rest
+    // the add / edit form in four boxes: what it is, when, its sub-activities, and the rest
     sections: [
       ['📝 Main', ['ideal', 'title', 'share', 'biz', 'photo', 'why', 'cat', 'wcat']],
       ['⏱️ Time', ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'minDur', 'tod']],
-      ['🗂️ Other', ['stepsOf', 'sub', 'notes', '__pics', 'plc', 'sound', 'uses', 'isHab', 'isTodo']],
+      ['☑️ Sub-activities', ['stepsOf', 'sub']],
+      ['🗂️ Other', ['notes', '__pics', 'plc', 'sound', 'uses', 'isHab', 'isTodo']],
     ],
   },
   hab: { f: [f('isBud', 'Make it a budget also?', '💰', 'checkbox', { last: true }), f('cost', 'Cost each time', '💵', 'number', { m: true, opt: true, showWhen: ['isBud', ['on']], noCol: true }), IDEAL_F(), ...SIDE_F(), f('name', 'Habit', '🎯'), f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this habit' }), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), f('todSet', 'Time of day', '🕰️', 'multi', { o: TIMES_OF_DAY, opt: true, noCol: true, noShow: true, hideWhen: ['from', ['*']] }), MIN_DUR_F, { ...TOD_F('from'), t: 'multi', derive: habTimes }, f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), { ...WORK_F, l: 'Which business or job', opt: true }, WCAT_F, f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true })],
@@ -926,11 +927,12 @@ export const C: Record<string, Collection> = {
   // (picked first: a business's activity is Work, so it asks the work category instead of the life area)
   // asked first: Related to Personal / Work / Both, then which business(es)
   schi: { f: [...SIDE_F(), ...SCH_F.flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : x.n === 'wcat' ? [{ ...x, showWhen: ['share', ['Work', 'Both']] as [string, string[]] }] : x.n === 'sub' ? [f('isHab', 'Track it as a habit also?', '🎯', 'checkbox', { noCol: true }), x] : [x]))].flatMap(withSteps('schi')), sort: 'from', asc: true,
-    // the add / edit form in three boxes: what it is, when, and the rest
+    // the add / edit form in four boxes: what it is, when, its sub-activities, and the rest
     sections: [
       ['📝 Main', ['title', 'share', 'biz', 'photo', 'why', 'cat', 'wcat']],
       ['⏱️ Time', ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'minDur', 'tod']],
-      ['🗂️ Other', ['stepsOf', 'sub', 'notes', '__pics', 'plc', 'sound', 'uses', 'isHab']],
+      ['☑️ Sub-activities', ['stepsOf', 'sub']],
+      ['🗂️ Other', ['notes', '__pics', 'plc', 'sound', 'uses', 'isHab']],
     ],
   },
 
