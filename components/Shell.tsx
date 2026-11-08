@@ -126,25 +126,37 @@ export function useTheme() {
   }, [p.mode, p.accent, p.font, p.darkFrom, p.darkTo]);
 }
 
-export function Clock({ onTimer }: { onTimer?: () => void }) {
+/** 🙏 The greeting, above the page cover (the time and the running timer are in the top strip, beside Up next). */
+export function Clock() {
+  const [n, setN] = useState(new Date());
+  useEffect(() => {
+    const i = setInterval(() => setN(new Date()), 60000);
+    return () => clearInterval(i);
+  }, []);
+  const h = n.getHours();
+  const greet = t(h < 12 ? 'Good morning' : h < 16 ? 'Good afternoon' : 'Good evening');
+  const { S } = useStore();
+  return (
+    <div className="greetbar">
+      <div className="gr">🙏 {t('Namaste')} {(S.me && S.me.name) || 'Dev'}, {greet}</div>
+    </div>
+  );
+}
+
+/** ⏺ The running timer and 🕒 the time, on the right of the top strip: tap the timer to open the Time Tracker, ⏹ to stop (and save) it. */
+export function TimeAndTimer({ onTimer }: { onTimer?: () => void }) {
   const [n, setN] = useState(new Date());
   useEffect(() => {
     const i = setInterval(() => setN(new Date()), 1000);
     return () => clearInterval(i);
   }, []);
-  const h = n.getHours();
-  const greet = t(h < 12 ? 'Good morning' : h < 16 ? 'Good afternoon' : 'Good evening');
   const { S, add, setKey } = useStore();
-  // ⏺ the running timer, on the right beside the clock: tap to open the Time Tracker, ⏹ to stop (and save) it
   const run = S[RUN_KEY];
   const secs = run ? Math.max(0, Math.floor((n.getTime() - new Date(run.start).getTime()) / 1000)) : 0;
   const clock = [Math.floor(secs / 3600), Math.floor((secs % 3600) / 60), secs % 60].map((x) => String(x).padStart(2, '0')).join(':');
   const over = !!run && +run.plan > 0 && secs >= +run.plan * 60;
   return (
-    // greeting and clock, above the page cover
-    <div className="greetbar">
-      <div className="gr">🙏 {t('Namaste')} {(S.me && S.me.name) || 'Dev'}, {greet}</div>
-      <div className="gb-right">
+    <>
       {run ? (
         <div className={'runchip' + (over ? ' over' : '')}>
           <button type="button" className="runchip-open" title={`Open the Time Tracker${+run.plan > 0 ? ` (planned ${run.plan} min)` : ''}`} onClick={onTimer}>
@@ -153,12 +165,11 @@ export function Clock({ onTimer }: { onTimer?: () => void }) {
           <button type="button" className="runchip-stop" title="Stop and save" aria-label={`Stop the timer on ${run.task || 'Timer'}`} onClick={() => stopTimer(run, add, setKey)}>⏹</button>
         </div>
       ) : null}
-      <div className="clk">
+      <div className="clk" title={n.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}>
         <b>{n.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: is12h() })}</b>
-        <small>{n.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}</small>
+        <small>{n.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</small>
       </div>
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -571,8 +582,8 @@ function AppShell() {
       <main>
         {readOnly ? <p role="status" className="card" style={{ padding: '8px 12px' }}>👁️ View only: this is someone’s Work side, shared with you. It updates when they make changes.</p> : null}
         {saveError ? <p role="status" className="card" style={{ color: 'var(--rd)', padding: '8px 12px' }}>⚠️ {saveError}</p> : null}
-        <NowNext onOpen={() => go('sched', S.prof?.useIdeal ? 'ideal' : 'week')} />
-        <Clock onTimer={() => go('timer', 'x')} />
+        <NowNext onOpen={() => go('sched', S.prof?.useIdeal ? 'ideal' : 'week')} right={<TimeAndTimer onTimer={() => go('timer', 'x')} />} />
+        <Clock />
         <RenewalAlert />
         <PageCover key={'cover-' + pageKey} page={pageKey} />
         {item.k === 'home' ? <Banner /> : null}

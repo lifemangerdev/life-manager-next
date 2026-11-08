@@ -1518,10 +1518,10 @@ export function scheduleItems(list: (k: string) => any[], prof?: any) {
 }
 
 /** Fixed strip at the top of every page: what's on right now and what's up next today (from scheduleItems). */
-export function NowNext({ onOpen }: { onOpen: () => void }) {
+export function NowNext({ onOpen, right }: { onOpen: () => void; right?: ReactNode }) {
   const { S, list } = useStore();
   const [, tick] = useState(0);
-  const ref = useRef<HTMLButtonElement>(null);
+  const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const i = setInterval(() => tick((n) => n + 1), 30000);
     // on phones it sits just under the sticky top bar
@@ -1546,12 +1546,16 @@ export function NowNext({ onOpen }: { onOpen: () => void }) {
     return !dndOn(p, at);
   };
   return (
-    <button ref={ref} className="nownext" onClick={onOpen} title={`Open ${scheduleName}`}>
+    // the top strip: Now / Up next (opens the schedule), and on the right whatever the app puts there (the timer, the time)
+    <div ref={ref} className="nownext-bar">
+    <button className="nownext" onClick={onOpen} title={`Open ${scheduleName}`}>
       <span><b>{active === 'schi' ? '✨' : '🗓️'} {scheduleName}:</b></span>
       <span><b>▶ {tr('Now')}:</b> {now.length ? now.map((x) => `${x.i} ${x.n} (${span(x)})`).join(', ') : <span className="mu">{tr('Nothing scheduled')}</span>}</span>
       <span><b>⏭ {tr('Up next')}:</b> {next ? <>{rings(next) ? <span title="A reminder will ring for it" aria-label="Reminder set">🔔 </span> : null}{`${next.i} ${next.n} · ${span(next)}`}</> : <span className="mu">{tr('Nothing more today')}</span>}</span>
       <span aria-hidden="true">→</span>
     </button>
+    {right ? <div className="nownext-right">{right}</div> : null}
+    </div>
   );
 }
 

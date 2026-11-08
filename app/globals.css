@@ -825,3 +825,20 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .act-uses .tag{cursor:pointer;font:inherit;font-size:12px}
 .act-edit{display:flex;flex-direction:column;gap:10px}
 .act-edit label{display:flex;flex-direction:column;gap:4px}
+
+/* the top strip: Now / Up next (a button) on the left, ⏺ the running timer and 🕒 the time on the right */
+.nownext-bar{position:sticky;top:0;z-index:30;display:flex;align-items:center;gap:6px 14px;width:calc(100% + 48px);margin:-24px -24px 16px;padding:0 24px 0 0;background:var(--sf);border-bottom:1px solid var(--bd)}
+.nownext-bar>.nownext{position:static;width:auto;flex:1 1 auto;min-width:0;margin:0;border:0;background:none}
+.nownext-bar>.nownext:hover{background:var(--acs)}
+.nownext-right{display:flex;align-items:center;gap:10px;flex:none;padding:4px 0}
+.nownext-right .clk{text-align:right;line-height:1.15;white-space:nowrap}
+.nownext-right .clk b{font-size:14px;font-variant-numeric:tabular-nums}
+.nownext-right .clk small{display:block;font-size:11px;color:var(--mu)}
+.nownext-right .runchip button{font-size:12.5px;padding:4px 9px}
+@media(max-width:720px){
+  .nownext-bar{width:calc(100% + 28px);margin:-14px -14px 12px;padding:0 10px 0 0;gap:4px 8px;flex-wrap:wrap}
+  .nownext-bar>.nownext{margin:0;padding:7px 14px}
+  .nownext-right{gap:6px;padding:4px 0 4px 14px}
+  .nownext-right .clk small{display:none}
+  .nownext-right .runchip-task{max-width:110px}
+}

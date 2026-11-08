@@ -8,15 +8,15 @@ const add = vi.fn(), setKey = vi.fn();
 const store: any = { S: { prof: {}, me: { name: 'Dev' }, ttRun: { task: 'Deep work', cat: 'Work', start: new Date(Date.now() - 65_000).toISOString() } }, list: () => [], add, setKey, patch() {}, del() {} };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('the running timer shows on the right of the top strip: opens the tracker, ⏹ stops and saves', async () => {
-  const { Clock } = await import('@/components/Shell');
+it('the running timer and the time show in the top strip (beside Up next): opens the tracker, ⏹ stops and saves', async () => {
+  const { TimeAndTimer } = await import('@/components/Shell');
   const onTimer = vi.fn();
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
-  await act(async () => { root.render(h(Clock, { onTimer })); });
-  const chip = el.querySelector('.gb-right .runchip')!;
+  await act(async () => { root.render(h(TimeAndTimer, { onTimer })); });
+  const chip = el.querySelector('.runchip')!;
   expect(chip.textContent).toMatch(/Deep work.*00:01:0\d/);
-  // on the right: before the clock, in the same right-hand group
+  // then the time
   expect(chip.nextElementSibling?.className).toBe('clk');
   await act(async () => { (chip.querySelector('.runchip-open') as HTMLElement).click(); });
   expect(onTimer).toHaveBeenCalled();
@@ -25,7 +25,20 @@ it('the running timer shows on the right of the top strip: opens the tracker, �
   expect(setKey).toHaveBeenCalledWith('ttRun', null);
   // nothing running: no chip
   store.S = { prof: {}, me: {} };
-  await act(async () => { root.render(h(Clock, { onTimer })); });
+  await act(async () => { root.render(h(TimeAndTimer, { onTimer })); });
   expect(el.querySelector('.runchip')).toBeNull();
+  await act(async () => { root.unmount(); });
+});
+
+it('the top strip holds Now / Up next and, on its right, what it is given', async () => {
+  const { NowNext } = await import('@/components/pages/planner');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(NowNext, { onOpen() {}, right: h('span', { className: 'here' }, '12:00') })); });
+  const bar = el.querySelector('.nownext-bar')!;
+  expect(bar.querySelector('button.nownext')?.textContent).toMatch(/Up next/);
+  expect(bar.querySelector('.nownext-right .here')).toBeTruthy();
+  // not inside the Up next button (no button in a button)
+  expect(bar.querySelector('button.nownext .here')).toBeNull();
   await act(async () => { root.unmount(); });
 });
