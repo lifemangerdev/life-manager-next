@@ -862,3 +862,7 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .chk-buds .tag.withpic{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .chk-buds .tag .logo,.chk-view .chk-links .logo{width:18px;height:18px}
 @media (max-width:640px){.chk-row .chk-buds-row{padding-left:44px}.chk-row.sub .chk-buds-row{padding-left:18px}}
+/* 🌳 contacts' family tree: ✋ drag (or the scroll bars) to move around it; a wide tree starts at its left edge, never cut off */
+.ftree{justify-content:safe center;overflow:auto;max-height:78vh;cursor:grab;scrollbar-width:auto;scrollbar-color:var(--bd) transparent}
+.ftree.panning{cursor:grabbing;user-select:none}.ftree.panning .ftc{cursor:grabbing}
+.ftree::-webkit-scrollbar{height:10px;width:10px}.ftree::-webkit-scrollbar-thumb{background:var(--bd);border-radius:6px}

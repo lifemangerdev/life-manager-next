@@ -622,8 +622,42 @@ const titleOf = (c: any, myDob?: string) => {
  * a father shows beside him. Brothers and sisters share the parents any of them has, or, with none known, are drawn
  * together as a 👫 Siblings branch. Married to puts husband and wife side by side even without children.
  */
+/** ✋ Hold and drag (a mouse) to move around something that scrolls; a click that didn't drag still opens what it's on. Touch scrolls as usual. */
+function useHandPan() {
+  const at = useRef<{ x: number; y: number; l: number; t: number; moved: boolean } | null>(null);
+  return {
+    onPointerDown: (e: React.PointerEvent<HTMLDivElement>) => {
+      if (e.pointerType !== 'mouse' || e.button !== 0) return;
+      const el = e.currentTarget;
+      at.current = { x: e.clientX, y: e.clientY, l: el.scrollLeft, t: el.scrollTop, moved: false };
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLDivElement>) => {
+      const a = at.current;
+      if (!a) return;
+      const dx = e.clientX - a.x, dy = e.clientY - a.y;
+      if (!a.moved && Math.abs(dx) + Math.abs(dy) < 5) return;
+      if (!a.moved) { a.moved = true; e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.classList.add('panning'); }
+      e.currentTarget.scrollLeft = a.l - dx;
+      e.currentTarget.scrollTop = a.t - dy;
+    },
+    onPointerUp: (e: React.PointerEvent<HTMLDivElement>) => {
+      const a = at.current;
+      at.current = null;
+      e.currentTarget.classList.remove('panning');
+      // a drag isn't a click on the card it ended on
+      if (a?.moved) {
+        const el = e.currentTarget, eat = (c: MouseEvent) => { c.stopPropagation(); c.preventDefault(); };
+        el.addEventListener('click', eat, { capture: true, once: true });
+        setTimeout(() => el.removeEventListener('click', eat, { capture: true }), 0);
+      }
+    },
+    onPointerCancel: (e: React.PointerEvent<HTMLDivElement>) => { at.current = null; e.currentTarget.classList.remove('panning'); },
+  };
+}
+
 function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void } }) {
   const { S } = useStore();
+  const pan = useHandPan();
   const meRow = rows.find((r) => r.self);
   const meId = meRow ? String(meRow.id) : '';
   const ids = new Set(rows.map((r) => String(r.id)));
@@ -715,7 +749,7 @@ function FamilyTree({ rows, act }: { rows: any[]; act: { edit: (r: any) => void 
     <div className="card">
       {tops.length || orphanSibs.length ? (
         // each family is a tree of its own, side by side, scrolling sideways when wide
-        <div className="ftree">
+        <div className="ftree" {...pan} title="Drag to move around the tree">
           {orderedTops.map((id) => <ul key={id}>{node(id, new Set())}</ul>)}
           {orphanSibs.map((g) => (
             <ul key={'sib-' + g.join('-')}>
