@@ -960,6 +960,13 @@ export const C: Record<string, Collection> = {
       f('notes', 'Notes', '🗒️'),
     ],
     sort: 'title', asc: true,
+    // the add / edit form in four boxes: what it is, more about it, when, and the rest
+    sections: [
+      ['📝 Main', ['title', 'url', 'photo']],
+      ['ℹ️ More info', ['inst', 'plat', 'lang', 'price']],
+      ['⏱️ Time', ['dur', 'start', 'done', 'status', 'due']],
+      ['🗂️ Other', ['cert', 'notes', '__pics']],
+    ],
   },
   video: {
     f: [
