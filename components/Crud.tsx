@@ -1,4 +1,5 @@
 'use client';
+import { createPortal } from 'react-dom';
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { alsoIn } from '@/lib/stepLinks';
 import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
@@ -1525,6 +1526,8 @@ function ChecklistInput({ name, initial, budLink }: { name: string; initial: any
   useEffect(() => { if (focus !== null) { boxes.current[focus]?.focus(); setFocus(null); } }, [focus, items]);
   const set = (i: number, ch: Partial<CheckItem>) => setItems(items.map((x, j) => { if (j !== i) return x; const y = { ...x, ...ch }; if (!y.s) delete y.s; return y; }));
   const insert = (i: number, sub: boolean) => { const n = [...items]; n.splice(i + 1, 0, blank(sub)); setItems(n); setFocus(i + 1); };
+  // 🗑️ a sub-activity with a name is removed only once you say so (an empty line just goes)
+  const [askDel, setAskDel] = useState<number | null>(null);
   const remove = (i: number) => {
     const n = items.filter((_, j) => j !== i);
     if (n[0]?.s) delete n[0].s; // the first item can't be a sub-item
@@ -1573,6 +1576,17 @@ function ChecklistInput({ name, initial, budLink }: { name: string; initial: any
   return (
     <div className="chk-ed">
       <input type="hidden" name={name} value={saved.length ? JSON.stringify(saved) : ''} />
+      {askDel !== null && items[askDel] ? createPortal(
+        <div className="modal-bg chk-del" onClick={(e) => { e.stopPropagation(); setAskDel(null); }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAskDel(null); } }}>
+          <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="chk-del-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="chk-del-title">Delete this sub-activity?</h3>
+            <p>Are you sure you want to delete “{fromBudget(items[askDel], buds).t}”?{items[askDel + 1]?.s && !items[askDel].s ? ' Its sub-items stay, under the one above.' : ''}</p>
+            <div className="modal-act">
+              <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setAskDel(null)}>{t('Cancel')}</button>
+              <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => { remove(askDel); setAskDel(null); }}>Delete</button>
+            </div>
+          </div>
+        </div>, document.body) : null}
       {items.map((x, i) => (
         <div
           key={i}
@@ -1630,7 +1644,7 @@ function ChecklistInput({ name, initial, budLink }: { name: string; initial: any
           <button type="button" className="x" title="Move up (Alt + ↑)" aria-label={`Move ${x.t || 'item'} up`} onClick={() => move(i, -1)}>↑</button>
           <button type="button" className="x" title="Move down (Alt + ↓)" aria-label={`Move ${x.t || 'item'} down`} onClick={() => move(i, 1)}>↓</button>
           <button type="button" className="x" disabled={!x.s && i === 0} title={x.s ? 'Make it a main item' : 'Make it a sub-item of the one above'} onClick={() => set(i, { s: x.s ? undefined : 1 })}>{x.s ? '⇤' : '⇥'}</button>
-          <button type="button" className="x" aria-label="Remove item" onClick={() => remove(i)}>✕</button>
+          <button type="button" className="x" aria-label="Remove item" onClick={() => (fromBudget(x, buds).t.trim() ? setAskDel(i) : remove(i))}>✕</button>
           </span>
         </div>
       ))}
