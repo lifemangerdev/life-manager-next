@@ -904,7 +904,15 @@ export const C: Record<string, Collection> = {
   },
   ev: { f: [f('title', 'Event', '📌'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), TOD_F('time')], sort: 'date', asc: true },
   sch: { f: [IDEAL_F(['title'], false), ...SCH_F.slice(0, -2), f('isHab', 'Also a habit?', '🎯', 'checkbox'), f('isTodo', 'Also a todo?', '✅', 'checkbox'), ...SCH_F.slice(-2)].flatMap(withSteps('sch')), sort: 'from', asc: true },
-  hab: { f: [f('isBud', 'Make it a budget also?', '💰', 'checkbox', { last: true }), f('cost', 'Cost each time', '💵', 'number', { m: true, opt: true, showWhen: ['isBud', ['on']], noCol: true }), IDEAL_F(), ...SIDE_F(), f('name', 'Habit', '🎯'), f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this habit' }), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), f('todSet', 'Time of day', '🕰️', 'multi', { o: TIMES_OF_DAY, opt: true, noCol: true, noShow: true, hideWhen: ['from', ['*']] }), MIN_DUR_F, { ...TOD_F('from'), t: 'multi', derive: habTimes }, f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), { ...WORK_F, l: 'Which business or job', opt: true }, WCAT_F, f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true })] },
+  hab: { f: [f('isBud', 'Make it a budget also?', '💰', 'checkbox', { last: true }), f('cost', 'Cost each time', '💵', 'number', { m: true, opt: true, showWhen: ['isBud', ['on']], noCol: true }), IDEAL_F(), ...SIDE_F(), f('name', 'Habit', '🎯'), f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this habit' }), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), f('todSet', 'Time of day', '🕰️', 'multi', { o: TIMES_OF_DAY, opt: true, noCol: true, noShow: true, hideWhen: ['from', ['*']] }), MIN_DUR_F, { ...TOD_F('from'), t: 'multi', derive: habTimes }, f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), { ...WORK_F, l: 'Which business or job', opt: true }, WCAT_F, f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true })],
+    // the add / edit form in four boxes: what it is, more about it, when, and the rest
+    sections: [
+      ['📝 Main', ['name', 'isBud', 'cost', 'ideal', 'share', 'biz']],
+      ['ℹ️ More info', ['photo', 'deleg', 'cat', 'work', 'wcat']],
+      ['⏱️ Time', ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'todSet', 'tod', 'minDur']],
+      ['🗂️ Other', ['__pics', 'notes', 'parent', 'isSch', 'arch']],
+    ],
+  },
   // the ideal schedule has the current one's fields, plus a minimum duration after the end time
   // ideal schedule: also which business an activity is for (blank = personal), each business has its own tab
   // (picked first: a business's activity is Work, so it asks the work category instead of the life area)
