@@ -843,3 +843,14 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
   .nownext-right .runchip-task{max-width:110px}
 }
 .gb-pick{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px;font-size:13px;color:var(--mu)}.gb-pick select{font:inherit}
+
+/* 🔒 lock screen: a photo and the time, over everything */
+.lockscr{position:fixed;inset:0;z-index:1000;background:#111 center/cover no-repeat;color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;user-select:none;animation:lockin .25s ease-out}
+.lockscr::before{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.05) 45%,rgba(0,0,0,.4))}
+.lock-time{position:relative;display:flex;flex-direction:column;align-items:center;gap:6px;text-shadow:0 2px 18px rgba(0,0,0,.45)}
+.lock-time b{font-size:clamp(64px,14vw,168px);font-weight:300;letter-spacing:-.02em;font-variant-numeric:tabular-nums;line-height:1}
+.lock-time span{font-size:clamp(16px,2.4vw,24px);font-weight:500;opacity:.95}
+.lock-hint{position:absolute;bottom:28px;opacity:.75;font-size:13px;text-shadow:0 1px 8px rgba(0,0,0,.5)}
+.lock-btn{background:none;border:0;font-size:16px;cursor:pointer;padding:2px 4px;line-height:1}
+@keyframes lockin{from{opacity:0}to{opacity:1}}
+@media (prefers-reduced-motion:reduce){.lockscr{animation:none}}

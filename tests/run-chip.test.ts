@@ -17,7 +17,9 @@ it('the running timer and the time show in the top strip (beside Up next): opens
   const chip = el.querySelector('.runchip')!;
   expect(chip.textContent).toMatch(/Deep work.*00:01:0\d/);
   // then the time
-  expect(chip.nextElementSibling?.className).toBe('clk');
+  // then 🔒 (the lock screen) and the time
+  expect(chip.nextElementSibling?.className).toBe('lock-btn');
+  expect(chip.nextElementSibling?.nextElementSibling?.className).toBe('clk');
   await act(async () => { (chip.querySelector('.runchip-open') as HTMLElement).click(); });
   expect(onTimer).toHaveBeenCalled();
   await act(async () => { (chip.querySelector('.runchip-stop') as HTMLElement).click(); });

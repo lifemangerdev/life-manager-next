@@ -21,6 +21,7 @@ import { Reminders } from './Reminders';
 import { WorkShareSync } from './WorkShare';
 import { VendorSidesSync } from './VendorSidesSync';
 import { TidyData } from './TidyData';
+import { LockScreen, lockNow } from './LockScreen';
 import { MeContactSync } from './MeContactSync';
 import { WORK_HIDDEN_TABS } from '@/lib/workshare';
 import { flippedTheme, themeNow } from '@/lib/dnd';
@@ -166,6 +167,7 @@ export function TimeAndTimer({ onTimer }: { onTimer?: () => void }) {
           <button type="button" className="runchip-stop" title="Stop and save" aria-label={`Stop the timer on ${run.task || 'Timer'}`} onClick={() => stopTimer(run, add, setKey)}>⏹</button>
         </div>
       ) : null}
+      <button type="button" className="lock-btn" title="Lock screen (L)" aria-label="Lock screen" onClick={lockNow}>🔒</button>
       <div className="clk" title={n.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}>
         <b>{n.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: is12h() })}</b>
         <small>{n.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</small>
@@ -511,6 +513,7 @@ function AppShell() {
         <ProdCatSync />
         <AskClaude />
         <QuickCapture go={go} />
+        <LockScreen />
         <WorkShareSync />
         <VendorSidesSync />
         <TidyData />
