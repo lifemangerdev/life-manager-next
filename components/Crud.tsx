@@ -1,6 +1,6 @@
 'use client';
 import { createPortal } from 'react-dom';
-import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
 import { MEAL_SLOTS } from '@/lib/meals';
@@ -2502,18 +2502,25 @@ export function Crud({
   const [formN, setFormN] = useState(0);
   // new entries are added in a pop-up opened by the "+ Add" button, like edits
   const [adding, setAdding] = useState(false);
+  // opening (or leaving without saving) the add / edit pop-up changes nothing in the list, so the rows already drawn
+  // are reused instead of drawn again: a long list (budget, words…) made ＋ Add slow to open
+  const formOnly = useRef(false);
+  const listSnap = useRef<ReactNode>(null);
+  useLayoutEffect(() => { formOnly.current = false; });
+  const openAdd = (defs?: Record<string, any> | null) => { formOnly.current = true; setErr(''); setAddDefs(defs || null); setAdding(true); };
   const closeEdit = () => { setEdit(null); setAdding(false); setAddDefs(null); setErr(''); setAskExit(false); onFormReset?.(); };
   // extra starting values for the add form, e.g. the parent when adding a sub-task
   const [addDefs, setAddDefs] = useState<Record<string, any> | null>(null);
   // leaving the add / edit pop-up without saving (Cancel, Escape, clicking outside) always asks first
   const [askExit, setAskExit] = useState(false);
-  const requestClose = () => setAskExit(true);
+  const requestClose = () => { formOnly.current = true; setAskExit(true); };
   const noun = confirmDelete || NOUNS[k] || 'entry';
   useEffect(() => {
     if (!pendingDel && !pendingDup && !edit && !adding) return;
     // Escape acts on the top-most pop-up: the exit question, then the delete / duplicate confirmation, then the edit pop-up
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
+      formOnly.current = true;
       if (askExit) setAskExit(false);
       else if (pendingDel) setPendingDel(null);
       else if (pendingDup) setPendingDup(null);
@@ -2607,10 +2614,11 @@ export function Crud({
   const startEdit = (r: any) => {
     r = nowRow(r);
     setErr('');
+    formOnly.current = true;
     setEdit(prepEdit ? prepEdit(r) : r);
   };
   // delete asks first, through the list's own confirmation
-  controller?.({ edit: startEdit, remove: (r: any) => setPendingDel(r), add: (defs?: Record<string, string>) => { setErr(''); setAddDefs(defs || null); setAdding(true); }, duplicate: (r: any) => setPendingDup(nowRow(r)) });
+  controller?.({ edit: startEdit, remove: (r: any) => setPendingDel(r), add: (defs?: Record<string, string>) => openAdd(defs), duplicate: (r: any) => setPendingDup(nowRow(r)) });
   // 🗂️ All · 👤 Personal · 💼 Work (the switch at the top) leaves out the other side's rows
   const scope = useScope();
   const base = list(k).filter(filter || (() => true)).filter((r: any) => inScope(c, r, scope)).map((r: any) => (asOf ? asOf.view(r) : r));
@@ -2781,7 +2789,7 @@ export function Crud({
   const [filtersOpen, setFiltersOpen] = useState(false);
   // another page asked to add to this list: open the add form with its values
   useEffect(() => {
-    const take = () => { if (pendingAdd?.k !== k) return; setErr(''); setAddDefs(pendingAdd.defaults); setAdding(true); pendingAdd = null; };
+    const take = () => { if (pendingAdd?.k !== k) return; openAdd(pendingAdd.defaults); pendingAdd = null; };
     take();
     window.addEventListener('lm-add', take);
     return () => window.removeEventListener('lm-add', take);
@@ -2847,8 +2855,7 @@ export function Crud({
   const addChild = (r: any) => {
     setErr('');
     const inherited = Object.fromEntries((inheritFromParent || []).map((name) => [name, r[name]]).filter(([, value]) => value !== undefined && value !== null && value !== ''));
-    setAddDefs({ ...inherited, [parentField!]: String(childIcon && r[parentField!] ? r[parentField!] : r.id) });
-    setAdding(true);
+    openAdd({ ...inherited, [parentField!]: String(childIcon && r[parentField!] ? r[parentField!] : r.id) });
   };
   const subBtn = (r: any) => (parentField && !readOnly ? <button className={'x' + (childIcon ? ' subbtn-ic' : '')} title={`Add a ${childLabel || 'sub-item'} ${childIcon ? 'of' : 'under'} this`} onClick={() => addChild(r)}>{childIcon || '↳＋'}{childLabel ? <span className="subbtn-l"> {childLabel[0].toUpperCase() + childLabel.slice(1)}</span> : null}</button> : null);
   const hasFilters = base.length > 1 || (base.length > 0 && c.f.some((f) => f.filter));
@@ -3085,7 +3092,7 @@ export function Crud({
   return (
     <ListKeyCtx.Provider value={k}>
       <div className="lbar">
-        {noAdd ? null : <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => { setErr(''); setAdding(true); }}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>}
+        {noAdd ? null : <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => openAdd()}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>}
         {hasFilters ? <input type="search" className="lsearch" title="Shortcut: S" placeholder={`🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => setFlt({ ...flt, __q: e.target.value })} aria-label="Search" /> : null}
         <div style={{ flex: 1 }} />
         {base.length ? (
@@ -3114,8 +3121,9 @@ export function Crud({
           {totalTiles ? totalTiles(rows).map(([l, v]) => <div key={l} className="ftile"><small>{l}</small><b>{v}</b></div>) : c.f.filter((f) => fieldTotals[f.n]).map((f) => <div key={f.n} className="ftile"><small>{f === titleF ? 'Showing' : totalLabel(f.l)}</small><b>{fieldTotals[f.n](rows)}</b></div>)}
         </div>
       ) : null}
+      {formOnly.current && listSnap.current ? listSnap.current : (listSnap.current = <>
       {shownOwn && rows.length ? (
-        shownOwn.render(rows, { edit: startEdit, remove: (r) => setPendingDel(r), add: (d) => { setErr(''); setAddDefs(d || null); setAdding(true); }, picked: (r) => pick.has(r.id), toggle: (r) => pick.toggle(r.id) })
+        shownOwn.render(rows, { edit: startEdit, remove: (r) => setPendingDel(r), add: (d) => openAdd(d), picked: (r) => pick.has(r.id), toggle: (r) => pick.toggle(r.id) })
       ) : view === 'list' && rows.length ? (
         // one line per row: the name (struck through when done), then the other filled-in fields in small type
         <div className="card lines">
@@ -3244,6 +3252,7 @@ export function Crud({
       {!shownOwn && paged.length < rows.length ? (
         <p className="mu" style={{ textAlign: 'center' }}>Showing {paged.length.toLocaleString('en-IN')} of {rows.length.toLocaleString('en-IN')}. <button type="button" className="fclear" onClick={() => setDrawn((n) => n + PAGE_ROWS)}>Show more</button></p>
       ) : null}
+      </>)}
       {edit ? (
         <div className="modal-bg" onClick={requestClose}>
           <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="edit-title" onClick={(e) => e.stopPropagation()}>
@@ -3270,8 +3279,8 @@ export function Crud({
             <h3 id="exit-title">Exit without saving?</h3>
             <p>Are you sure you want to exit? Any changes you made won’t be saved.</p>
             <div className="modal-act">
-              <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setAskExit(false)}>Keep editing</button>
-              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={closeEdit}>Exit</button>
+              <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => { formOnly.current = true; setAskExit(false); }}>Keep editing</button>
+              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => { formOnly.current = true; closeEdit(); }}>Exit</button>
             </div>
           </div>
         </div>
