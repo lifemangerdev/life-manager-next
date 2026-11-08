@@ -46,7 +46,7 @@ export function useNotMet() {
 }
 
 const FLAG = '__flag';
-function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows }: { rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
+function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows, stampFilters }: { stampFilters?: boolean; rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -105,8 +105,9 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, 
         childLabel={childLabel}
         photoInTitle={photoInTitle}
         ownView={ownView}
+        stampFilters={stampFilters}
       />
-      {archivable ? <ArchivedFold n={shelved} id={k}><Crud k={k} empty="" editable confirmDelete={label.toLowerCase().replace(/s$/, '')} filter={(r) => !!r.arch} bulk={archBulk(true)} rowAct={archOne(true)} extra={extra} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} photoInTitle={photoInTitle} /></ArchivedFold> : null}
+      {archivable ? <ArchivedFold n={shelved} id={k}><Crud k={k} stampFilters={stampFilters} empty="" editable confirmDelete={label.toLowerCase().replace(/s$/, '')} filter={(r) => !!r.arch} bulk={archBulk(true)} rowAct={archOne(true)} extra={extra} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} photoInTitle={photoInTitle} /></ArchivedFold> : null}
     </>
   ) : (
     <Crud k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} titleSuffix={titleSuffix} freeze={freeze} parentField={parentField} childLabel={childLabel} photoInTitle={photoInTitle} ownView={ownView} />
@@ -671,6 +672,8 @@ export function Words() {
           allFirst
           photoInTitle
           archivable
+          // 🔎 Filter: 🆕 Added on and ✏️ Edited on (from – to)
+          stampFilters
           bulkMore={(ticked) => <WordBulk rows={ticked} />}
           onChange={suggestFromWord}
           copyOf={(r) => String(r.word || '')}

@@ -7,7 +7,7 @@ import { MEAL_SLOTS } from '@/lib/meals';
 import { blocksOf, boldParts, indentLines, inList, isFormatted, ListNode, nextMarker, toggleList } from '@/lib/richtext';
 import { colourCss } from '@/lib/colours';
 import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocache';
-import { useScope } from '@/lib/scope';
+import { scopeLocked, setScope, useScope } from '@/lib/scope';
 import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays, daysAgo } from '@/lib/util';
 import { placeManyIn, usePointerSort } from './PointerSort';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -2610,6 +2610,8 @@ export function Crud({
     add(k, copy);
     onAdded?.(copy);
     startEdit(copy);
+    // the copy is a new row, so the list is drawn again (not reused) as its edit pop-up opens
+    formOnly.current = false;
   };
   const startEdit = (r: any) => {
     r = nowRow(r);
@@ -2621,7 +2623,10 @@ export function Crud({
   controller?.({ edit: startEdit, remove: (r: any) => setPendingDel(r), add: (defs?: Record<string, string>) => openAdd(defs), duplicate: (r: any) => setPendingDup(nowRow(r)) });
   // 🗂️ All · 👤 Personal · 💼 Work (the switch at the top) leaves out the other side's rows
   const scope = useScope();
-  const base = list(k).filter(filter || (() => true)).filter((r: any) => inScope(c, r, scope)).map((r: any) => (asOf ? asOf.view(r) : r));
+  const bothSides = list(k).filter(filter || (() => true));
+  const base = bothSides.filter((r: any) => inScope(c, r, scope)).map((r: any) => (asOf ? asOf.view(r) : r));
+  // how many rows the switch is hiding (e.g. 3 words in 💼 Work, 61,000 more in 👤 Personal), so a short list isn't a mystery
+  const otherSide = scope === 'all' || scopeLocked() ? 0 : bothSides.length - base.length;
   const nowRow = (r: any) => (asOf ? list(k).find((x: any) => x.id === r.id) || r : r);
   // table or gallery, remembered per list in this browser; lists with their own cards start as a gallery
   const viewKey = `lifemgr-view-${k}`;
@@ -3114,6 +3119,12 @@ export function Crud({
         ) : null}
       </div>
       {hasFilters && filtersOpen ? <FilterBar fields={hideCols ? c.f.filter((f) => !hideCols.includes(f.n)) : c.f} rows={base} flt={flt} setFlt={setFlt} nameF={nameF} stamps={stampFilters} shown={rows.length} done={!!c.done} total={moneyF ? <b className="ftotal">Total {moneyF.l.toLowerCase()}: {money(rows.reduce((a: number, r: any) => a + (+r[moneyF.n] || 0), 0))}</b> : null} /> : null}
+      {otherSide ? (
+        <p className="mu scopenote">
+          Showing {scope === 'work' ? '💼 Work' : '👤 Personal'} only · {otherSide.toLocaleString('en-IN')} more in {scope === 'work' ? '👤 Personal' : '💼 Work'}{' '}
+          <button type="button" className="fclear" onClick={() => setScope('all')}>🗂️ Show all</button>
+        </p>
+      ) : null}
       <SelBar n={pick.ids.length} total={rows.length} noun={noun} onAll={pick.all} onClear={pick.clear} onDelete={removeMany} extra={bulk && pick.some ? bulk(rows.filter((r: any) => pick.has(r.id)), pick.clear) : null} />
       {/* gallery and list have no column headings, so their totals go in a line above */}
       {fieldTotals && view !== 'table' && rows.length ? (
