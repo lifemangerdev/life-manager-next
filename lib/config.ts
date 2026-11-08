@@ -947,7 +947,9 @@ export const C: Record<string, Collection> = {
   crs: {
     f: [
       f('title', 'Course', '🎓'), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }),
-      f('plat', 'Platform', '🏫', 'combo', { opt: true, o: ['Udemy', 'Coursera', 'edX', 'YouTube', 'LinkedIn Learning', 'Skillshare', 'Unacademy', 'NPTEL', 'Khan Academy', 'Offline / Classroom'], from: [['crs', 'plat']], ph: 'Search or type a platform' }),
+      // 📂 a module is a course row under its course (added from the course's ↳＋ Module); videos go in either
+      f('parent', 'Module of', '📂', 'ref', { ref: 'crs', rl: (r) => r.title, none: '— (a course)', opt: true, noCol: true, noShow: true }),
+      f('plat', 'Platform', '🏫', 'combo', { opt: true, o: ['Udemy', 'Coursera', 'edX', 'YouTube', 'LinkedIn Learning', 'Skillshare', 'Unacademy', 'NPTEL', 'Khan Academy', 'Offline / Classroom'], from: [['sw', 'name', '💻 Software'], ['ven', 'name', '🏪 Vendor'], ['crs', 'plat']], logoFrom: ['ven', 'name', 'logo'], ph: 'Search your software and vendors, or type a platform' }), // 🏫 from Lists › Software and Vendors too
       f('inst', 'Instructor', '👩‍🏫', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a name' }),
       LANG_F(),
       f('url', 'Link', '🔗', 'text', { opt: true, web: true, ph: 'Course page' }),
@@ -962,7 +964,7 @@ export const C: Record<string, Collection> = {
     sort: 'title', asc: true,
     // the add / edit form in four boxes: what it is, more about it, when, and the rest
     sections: [
-      ['📝 Main', ['title', 'url', 'photo']],
+      ['📝 Main', ['title', 'url', 'photo', 'parent']],
       ['ℹ️ More info', ['inst', 'plat', 'lang', 'price']],
       ['⏱️ Time', ['dur', 'start', 'done', 'status', 'due']],
       ['🗂️ Other', ['cert', 'notes', '__pics']],
@@ -972,6 +974,8 @@ export const C: Record<string, Collection> = {
     f: [
       f('title', 'Video', '▶️'), f('photo', 'Thumbnail', '🖼️', 'file', { img: true, opt: true }),
       f('url', 'Link', '🔗', 'text', { opt: true, web: true, ph: 'YouTube / Instagram / Vimeo link' }),
+      // 🎓 a video that's a lesson in one of your courses, or in a module of one (shown ↳)
+      f('crs', 'Course / module', '🎓', 'ref', { ref: 'crs', rl: (r) => (r.parent ? `↳ ${r.title}` : r.title), none: '—', opt: true, filter: true, search: true }),
       f('creator', 'Creator / channel', '📺', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a channel', filter: true }),
       f('plat', 'Platform', '📱', 'select', { o: ['YouTube', 'Instagram', 'Vimeo', 'Facebook', 'X', 'TED', 'Other'], none: '—', filter: true }),
       LANG_F({ filter: true }),

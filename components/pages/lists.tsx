@@ -45,7 +45,7 @@ export function useNotMet() {
 }
 
 const FLAG = '__flag';
-function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore }: { only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
+function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct }: { rowAct?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -87,7 +87,7 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, 
         empty={tab ? `Nothing in “${tab === FLAG ? flagTab![1] : tabs.find((t) => t[0] === tab)![1]}” yet.` : empty}
         filter={(r) => (!only || only(r)) && (!archivable || !r.arch) && (!tab || (tab === FLAG ? flagged(r) : r.status === tab))}
         bulk={archivable ? archBulk(false) : undefined}
-        rowAct={archivable ? archOne(false) : undefined}
+        rowAct={archivable ? (r) => <>{rowAct?.(r)}{archOne(false)(r)}</> : rowAct}
         defaults={tab === FLAG ? (typeof flagTab![0] === 'string' ? { [flagTab![0]]: 'on' } : undefined) : tab ? { status: tab } : undefined}
         editable
         confirmDelete={label.toLowerCase().replace(/s$/, '')}
@@ -1098,18 +1098,27 @@ function CoursesPage() {
   const { S, list, add, setKey } = useStore();
   const nav = useContext(NavCtx);
   // ▶ starts the Time Tracker on a course, like a habit's; the column adds up the time invested in it
+  const play = (r: any) => (String(S[RUN_KEY]?.todoId || '') === crsLink(r)
+    ? <span className="mu">⏺ Running</span>
+    : <button type="button" className="ttplay" title={`Start timer for “${r.title}”`} aria-label={`Start timer for ${r.title}`} onClick={() => { startTimerForCourse(r, S[RUN_KEY], add, setKey); nav('timer', 'x'); }}>▶</button>);
   const timeCol: Extra = { l: 'Time invested', ic: '⏱️', cell: (r) => (
     <span className="ttime">
       {fmtDur(totalMins(list('tt').filter((t: any) => String(t.todoId) === crsLink(r))))}
-      {String(S[RUN_KEY]?.todoId || '') === crsLink(r)
-        ? <span className="mu">⏺ Running</span>
-        : <button type="button" className="ttplay" title={`Start timer for “${r.title}”`} onClick={() => { startTimerForCourse(r, S[RUN_KEY], add, setKey); nav('timer', 'x'); }}>▶</button>}
+      {play(r)}
     </span>
   ) };
+  // ▶️ the videos in a course: its own and its modules'
+  const vidCol: Extra = { l: 'Videos', ic: '▶️', cell: (r) => {
+    const ids = new Set([String(r.id), ...list('crs').filter((m: any) => String(m.parent || '') === String(r.id)).map((m: any) => String(m.id))]);
+    const vids = list('video').filter((v: any) => ids.has(String(v.crs || '')));
+    if (!vids.length) return <span className="mu">—</span>;
+    const watched = vids.filter((v: any) => v.status === 'Watched').length;
+    return <span title={vids.map((v: any) => `${v.status === 'Watched' ? '✅' : '▶️'} ${v.title}`).join('\n')}>{watched}/{vids.length} watched</span>;
+  } };
   return (
   <>
   <Hint>Paste a course link (Udemy, Coursera, YouTube…) and the title, cover, platform, language and length are filled in — plus the instructor for YouTube.</Hint>
-  <StatusList k="crs" label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[timeCol, skillsCol('crs')]} person={['Instructor', 'inst']} onChange={fillCourse} />
+  <StatusList k="crs" label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[timeCol, vidCol, skillsCol('crs')]} person={['Instructor', 'inst']} onChange={fillCourse} parentField="parent" childLabel="module" rowAct={play} />
   </>
 );
 }

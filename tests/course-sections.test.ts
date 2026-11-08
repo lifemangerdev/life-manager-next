@@ -3,7 +3,7 @@ import { C } from '@/lib/config';
 
 test('the course form comes in Main, More info, Time and Other boxes, every field in one', () => {
   expect(C.crs.sections).toEqual([
-    ['📝 Main', ['title', 'url', 'photo']],
+    ['📝 Main', ['title', 'url', 'photo', 'parent']],
     ['ℹ️ More info', ['inst', 'plat', 'lang', 'price']],
     ['⏱️ Time', ['dur', 'start', 'done', 'status', 'due']],
     ['🗂️ Other', ['cert', 'notes', '__pics']],
