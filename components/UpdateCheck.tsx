@@ -7,14 +7,14 @@ export const buildIdOf = (text: string) => text.match(/\\?"b\\?":\\?"([\w-]{10,}
 /**
  * The app is one page, so a tab left open keeps running the version it loaded. Every few minutes (and when you come
  * back to the tab) this asks the site for its current page; when that's from a different build, a banner offers to reload.
- * Skipped in development and inside the Android app, whose files are on the phone.
+ * Skipped in development. The Android app opens the live site too, so it gets the banner like a browser tab.
  */
 export function UpdateCheck() {
   const [ready, setReady] = useState(false);
   // the app loaded fine: a later stale-chunk crash may reload itself again (app/error.tsx)
   useEffect(() => { const t = setTimeout(() => { try { sessionStorage.removeItem('lifemgr-chunk-reload'); } catch {} }, 15000); return () => clearTimeout(t); }, []);
   useEffect(() => {
-    if (process.env.NODE_ENV !== 'production' || (window as any).Capacitor?.isNativePlatform?.()) return;
+    if (process.env.NODE_ENV !== 'production') return;
     const mine = buildIdOf(Array.from(document.scripts).map((s) => s.textContent || '').join(' '));
     if (!mine) return;
     const check = async () => {
