@@ -619,7 +619,7 @@ export const C: Record<string, Collection> = {
       f('dimH', 'Height', '↕️', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 10', hideWhen: ['kind', ['Service']] }),
       f('dimU', 'Size unit', '📐', 'select', { o: ['cm', 'mm', 'm', 'inch', 'feet'], opt: true, noCol: true, noShow: true, hideWhen: ['kind', ['Service']] }),
       f('wt', 'Weight', '⚖️', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 1.5', hideWhen: ['kind', ['Service']] }),
-      f('wtU', 'Weight unit', '⚖️', 'select', { o: ['kg', 'g', 'lb'], opt: true, noCol: true, noShow: true, hideWhen: ['kind', ['Service']] }),
+      f('wtU', 'Weight unit', '⚖️', 'select', { o: ['kg', 'g', 'lb', 'ml', 'litre'], opt: true, noCol: true, noShow: true, hideWhen: ['kind', ['Service']] }),
       // when it applies; "All seasons" shows under every season's filter
       f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Autumn', 'Winter', 'Spring', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
       f('qty', 'Qty', '🔢', 'number', { opt: true }),
