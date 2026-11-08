@@ -1865,7 +1865,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
 }
 
 // lists whose rows get a picture found by name when saved without one (not people or documents)
-const AUTO_PIC = ['goal', 'word', 'bud', 'todo', 'hab', 'sch', 'schi', 'bag', 'plc', 'sw', 'ven', 'biz', 'crs', 'bk', 'mv', 'dcm', 'mus', 'video', 'pod', 'sav'];
+const AUTO_PIC = ['goal', 'word', 'bud', 'todo', 'hab', 'sch', 'schi', 'bag', 'plc', 'sw', 'ven', 'biz', 'crs', 'bk', 'mv', 'dcm', 'mus', 'video', 'pod', 'blog', 'sav'];
 
 // what one row is called, for "+ Add …" and the delete confirmation on lists that don't pass `confirmDelete`
 const NOUNS: Record<string, string> = {
@@ -1877,7 +1877,7 @@ const NOUNS: Record<string, string> = {
 // lists that open in the List view until another view is picked
 const LIST_FIRST = ['word', 'sch', 'schi', 'todo', 'idea'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
-const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video'];
+const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog'];
 
 /* ---------- Sorting ---------- */
 

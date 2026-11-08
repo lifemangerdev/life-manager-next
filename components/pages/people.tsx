@@ -269,7 +269,7 @@ export function NotMet() {
   const { list, setKey, patch } = useStore();
   const people = list('nm');
   const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
-  const WORKS: [string, string, string][] = [['bk', 'author', '📖'], ['mv', 'dir', '🎬'], ['dcm', 'dir', '📽️'], ['mus', 'artist', '🎵'], ['crs', 'inst', '🎓'], ['video', 'creator', '▶️'], ['pod', 'host', '🎙️']];
+  const WORKS: [string, string, string][] = [['bk', 'author', '📖'], ['mv', 'dir', '🎬'], ['dcm', 'dir', '📽️'], ['mus', 'artist', '🎵'], ['crs', 'inst', '🎓'], ['video', 'creator', '▶️'], ['pod', 'host', '🎙️'], ['blog', 'author', '📰']];
   // every credit that links a list item to a person (lyricists too); "Known for" titles only fill the main credit above
   const CREDITS: [string, string, string][] = [...WORKS, ['mus', 'lyr', '✍️']];
   /**

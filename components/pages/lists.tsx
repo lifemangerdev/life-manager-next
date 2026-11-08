@@ -143,7 +143,7 @@ export function StudyOverview() {
   const words = list('word').filter((w: any) => !w.arch && !isWeakness(w));
   const LISTS: [string, string, string, string][] = [
     ['word', '🔤', 'Words', 'word'], ['wsub', '📘', 'Subjects', 'name'], ['sk', '🛠️', 'Skills', 'title'], ['edu', '🏫', 'Institutes', 'name'], ['qt', '💬', 'Quotes', 'quote'],
-    ['bk', '📖', 'Books', 'title'], ['video', '▶️', 'Videos', 'title'], ['crs', '🎓', 'Courses', 'title'], ['mus', '🎵', 'Music', 'title'], ['mv', '🎬', 'Movies', 'title'], ['dcm', '📽️', 'Documentaries', 'title'], ['pod', '🎙️', 'Podcasts', 'title'],
+    ['bk', '📖', 'Books', 'title'], ['video', '▶️', 'Videos', 'title'], ['crs', '🎓', 'Courses', 'title'], ['mus', '🎵', 'Music', 'title'], ['mv', '🎬', 'Movies', 'title'], ['dcm', '📽️', 'Documentaries', 'title'], ['pod', '🎙️', 'Podcasts', 'title'], ['blog', '📰', 'Blogs', 'title'],
   ];
   const recent = LISTS.flatMap(([k, i, l, nf]) => list(k).map((x: any) => ({ i, l, name: x[nf] || x.name || x.title, at: x.created || '' })))
     .filter((x) => x.at).sort((a, b) => b.at.localeCompare(a.at)).slice(0, 8);
@@ -168,6 +168,7 @@ export function StudyOverview() {
         <HomeCard go="study:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
         <HomeCard go="study:dcm" icon="📽️" title="Documentaries" rows={[['Watched', of('dcm', 'Watched')], ['To watch', n('dcm', 'To watch')]]} />
         <HomeCard go="study:pod" icon="🎙️" title="Podcasts" rows={[['Listened', of('pod', 'Listened')], ['Listening', n('pod', 'Listening')], ['To listen', n('pod', 'To listen')]]} />
+        <HomeCard go="study:blog" icon="📰" title="Blogs" rows={[['Read', of('blog', 'Read')], ['Reading', n('blog', 'Reading')], ['To read', n('blog', 'To read')]]} />
       </div>
       <Card title="🕒 Recently added">
         {recent.length ? recent.map((x, i) => (
@@ -1269,6 +1270,9 @@ export function Videos() {
 }
 export const Documentaries = () => <StatusList k="dcm" label="Documentaries" statuses={WATCH} empty="No documentaries yet." tabs={WATCH_TABS} person={['Director', 'dir']} />;
 export const Podcasts = () => <StatusList k="pod" label="Podcasts" statuses={['To listen', 'Listening', 'Listened']} empty="No podcasts yet." tabs={[['To listen', '🎧 To listen'], ['Listening', '▶️ Listening'], ['Listened', '✅ Listened']]} person={['Host', 'host']} />;
+// 📰 a pasted blog link fills in its title and cover (where the site shares them)
+const fillBlog = (form: HTMLFormElement, name: string) => { if (name !== 'url') return; const u = ((form.elements as any).namedItem('url') as HTMLInputElement | null)?.value.trim() || ''; if (/^https?:\/\//i.test(u)) fillFromLink(form, u); };
+export const Blogs = () => <StatusList k="blog" label="Blogs" statuses={['To read', 'Reading', 'Read']} empty="No blogs or articles yet." tabs={[['To read', '📚 To read'], ['Reading', '📖 Reading'], ['Read', '✅ Read']]} person={['Author', 'author']} onChange={fillBlog} />;
 export function Places() {
   const { list, patch } = useStore();
   // city / state / country (for the filters) are worked out from the location after saving
