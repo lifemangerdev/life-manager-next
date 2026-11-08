@@ -278,6 +278,25 @@ export function budgetPeriod(b: any): [string, string] {
   }
 }
 
+/**
+ * 👪 A budget item's family: itself, its 🎨 variations and its child items (Car washing, Dashcam → Car), and theirs,
+ * all the way down. Its ids, the item's first.
+ */
+export const budFamily = (b: any, buds: any[]): string[] => {
+  const out = [String(b.id)];
+  for (let i = 0; i < out.length; i++) buds.forEach((x) => { const id = String(x.id); if (!out.includes(id) && (String(x.varOf || '') === out[i] || String(x.relOf || '') === out[i])) out.push(id); });
+  return out;
+};
+/** All ever spent on a budget item with its variations and child items, and on each child. */
+export const familySpent = (b: any, exps: any[], buds: any[]) => {
+  const ids = budFamily(b, buds);
+  const by = new Map<string, number>();
+  exps.forEach((r) => { const id = String(budgetOf(r, buds)?.id ?? ''); if (ids.includes(id)) by.set(id, (by.get(id) || 0) + (+r.amt || 0)); });
+  // what's spent on each child item, its own variations and children included
+  const related = buds.filter((x) => String(x.relOf || '') === String(b.id)).map((x) => ({ b: x, s: budFamily(x, buds).reduce((a, id) => a + (by.get(id) || 0), 0) }));
+  return { total: [...by.values()].reduce((a, v) => a + v, 0), own: budFamily({ id: b.id }, buds.filter((x) => !x.relOf || String(x.id) === String(b.id))).reduce((a, id) => a + (by.get(id) || 0), 0), related };
+};
+
 /** What has been spent against a budget in its current period. */
 export const budgetSpent = (b: any, exps: any[], buds: any[]) => {
   const [from] = budgetPeriod(b);
@@ -1425,6 +1444,15 @@ export function Budget() {
           {+b.lim ? <b>{money(b.lim)}</b> : <span className="mu">No amount set</span>}
           {u.s ? <small className="mu">{money(u.s)} spent {u.label}</small> : null}
         </div>
+        {/* 👪 Car: what's ever been spent on it with its child items (Car washing, Dashcam…) */}
+        {(() => {
+          const fam = familySpent(b, exps, buds);
+          const forItem = b.relOf ? buds.find((x: any) => String(x.id) === String(b.relOf)) : null;
+          return <>
+            {fam.related.length ? <div className="bc-line bc-rel">👪 <b>{money(fam.total)}</b> spent in all with its child items: {money(fam.own)} on itself, {fam.related.map((x) => `${x.b.name} ${money(x.s)}`).join(', ')}</div> : null}
+            {forItem ? <div className="bc-line">👪 Parent: {forItem.name}</div> : null}
+          </>;
+        })()}
         {facts.length ? <dl className="bc-facts">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl> : null}
         <CostBreakdown b={b} />
         {sw ? <div className="bc-line">💻 {sw.name} subscription</div> : null}
@@ -1596,6 +1624,8 @@ export function Budget() {
         { l: 'In bag', ic: '👜', after: 'merch', cell: (r) => inBags(r).length ? inBags(r).map((g: any) => <span key={g.id} className="tag withpic">{g.photo ? <AttImg att={g.photo} alt="" className="logo" /> : `${g.icon || '👜'} `}{g.name}{g.kept ? ` · ${g.kept}` : ''}</span>) : null },
         ...(mode === 'today' ? [{ l: "Today's cost", ic: '🛒', after: 'lim', cell: (r: any) => money(amountPerDay(r)), total: (rows: any[]) => `Total ${money(rows.reduce((a, r) => a + amountPerDay(r), 0))}` }] : []),
         { l: 'Cost breakdown', ic: '🧮', cell: (b) => (costBreakdown(b).length ? <CostBreakdown b={b} /> : null), after: 'lim' },
+        // 👪 with its child items: all ever spent on it and on them; on a child, its parent
+        { l: 'With child items', ic: '👪', after: 'lim', cell: (b) => { const fam = familySpent(b, exps, buds); const forItem = b.relOf ? buds.find((x: any) => String(x.id) === String(b.relOf)) : null; return fam.related.length ? <span title={fam.related.map((x) => `${x.b.name}: ${money(x.s)}`).join('\n')}>{money(fam.total)} <small className="mu">({fam.related.length} child item{fam.related.length === 1 ? '' : 's'})</small></span> : forItem ? <span className="mu">👪 Parent: {forItem.name}</span> : null; } },
       ]}
       onChange={(form, name) => {
         const el = form.elements as any;

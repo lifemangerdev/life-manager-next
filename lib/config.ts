@@ -567,6 +567,8 @@ export const C: Record<string, Collection> = {
     f: [
       // 🎨 a variation of another item (e.g. the same T-shirt in another colour or material): everything comes from that item, except its own photo, colour and material
       f('varOf', 'Variation of', '🎨', 'ref', { ref: 'bud', rl: (r) => r.name, none: '— (an item of its own)', opt: true, noCol: true, noShow: true, search: true, linkIf: (r) => !r.varOf, pull: { fill: [], lock: [], hide: true } }),
+      // 👪 a child item of another, its parent (Car washing, Dashcam → Car): the parent's card adds up what's spent on it and its children
+      f('relOf', 'Parent item', '👪', 'ref', { ref: 'bud', rl: (r) => r.name, none: '— (no parent item)', opt: true, noCol: true, noShow: true, search: true, filter: true, hideWhen: ['varOf', ['*']] }),
       // asked first: what it's related to (a work one belongs to a business, uses its categories and shows in its tab), then its name
       // Both: bought for personal use and for a business (shows in the Personal tab and in that business's)
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
@@ -652,7 +654,7 @@ export const C: Record<string, Collection> = {
     ],
     // the form in three boxes: what it is, what it costs, and the rest
     sections: [
-      ['📝 Main', ['varOf', 'share', 'biz', 'photo', 'name', 'important', 'urgent',
+      ['📝 Main', ['varOf', 'share', 'biz', 'photo', 'name', 'relOf', 'important', 'urgent',
         '§ 🏷️ Categories', 'cat', 'catWork', 'pcatg', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
         '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'wt', 'wtU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork']],
