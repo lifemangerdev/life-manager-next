@@ -58,3 +58,20 @@ it('Lists › Activity list shows them, and ✏️ saves everywhere (habits too)
   expect(patch).toHaveBeenCalledWith('hab', 6, expect.objectContaining({ name: 'Brush teeth', minDur: 3 }));
   await act(async () => { root.unmount(); });
 });
+
+import { activities as acts2, applyToSchedules as apply2 } from '@/lib/activityList';
+it('Activity list: notes for an activity and a sub-activity, saved everywhere only when changed', () => {
+  const sch = [{ id: 1, title: 'Morning', notes: 'Start slow', sub: [{ t: 'Hair oil', n: 'Coconut, 5 min' }, { t: 'Brush' }] }];
+  const schi = [{ id: 2, title: 'Night', sub: [{ t: 'Hair oil' }] }];
+  const all = acts2({ sch, schi });
+  expect(all.find((a) => a.key === 'morning')!.notes).toBe('Start slow');
+  expect(all.find((a) => a.key === 'hair oil')!.notes).toBe('Coconut, 5 min');
+  // changed: both Hair oil items get it
+  const out = apply2({ sch, schi }, 'hair oil', { name: 'Hair oil', mins: null, photo: null, notes: 'Almond oil' }, (_k, r) => r.photo, null);
+  expect(out.sch[0].sub[0].n).toBe('Almond oil');
+  expect(out.schi[0].sub[0].n).toBe('Almond oil');
+  // not changed: each keeps its own
+  const kept = apply2({ sch, schi }, 'hair oil', { name: 'Hair oil', mins: null, photo: null }, (_k, r) => r.photo, null);
+  expect(kept.sch[0].sub[0].n).toBe('Coconut, 5 min');
+  expect(kept.schi[0].sub[0].n).toBeUndefined();
+});

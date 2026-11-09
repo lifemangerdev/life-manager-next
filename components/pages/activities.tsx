@@ -10,7 +10,7 @@ const OPEN: Record<string, [string, string]> = { sch: ['sched', 'week'], schi: [
 
 /**
  * 🧩 Lists › Activity list: every activity and sub-activity of the Current and Ideal schedules and every habit and
- * sub-habit, once each, with where it's used. ✏️ changes its name, duration and photo everywhere at once.
+ * sub-habit, once each, with where it's used. ✏️ changes its name, duration, photo and notes everywhere at once.
  */
 export function ActivityList() {
   const { list, setKey, patch } = useStore();
@@ -59,6 +59,7 @@ export function ActivityList() {
                 <span className="act-pic">{a.photo ? <AttImg att={a.photo} alt="" className="logo" /> : <span aria-hidden="true">🧩</span>}</span>
                 <span className="act-main">
                   <b>{a.name}</b>{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}
+                  {a.notes ? <span className="act-notes mu">🗒️ {a.notes}</span> : null}
                   <span className="act-uses">
                     {a.uses.map((u) => <button key={`${u.k}-${u.id}-${u.main}`} type="button" className={'tag' + (u.main ? ' act-main-use' : '')} title={u.main ? 'The activity itself — open it' : 'A sub-activity of it — open it'} onClick={() => nav(...OPEN[u.k])}>{u.main ? '' : '↳ '}{u.where}</button>)}
                   </span>
@@ -83,7 +84,7 @@ export function ActivityList() {
         Object.entries(lists).forEach(([k, rows]) => setKey(k, rows));
         for (const u of edit.uses.filter((x) => x.k === 'hab')) {
           const h = list('hab').find((x: any) => String(x.id) === String(u.id));
-          if (h) patch('hab', h.id, { name: ch.name, minDur: ch.mins ?? '', photo: await own('hab', h), edited: new Date().toISOString() });
+          if (h) patch('hab', h.id, { name: ch.name, minDur: ch.mins ?? '', photo: await own('hab', h), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), edited: new Date().toISOString() });
         }
         setEdit(null);
       }} /> : null}
@@ -95,10 +96,12 @@ function EditActivity({ a, onClose, onSave }: { a: Activity; onClose: () => void
   const [name, setName] = useState(a.name);
   const [mins, setMins] = useState(a.mins == null ? '' : String(a.mins));
   const [photo, setPhoto] = useState<any>(a.photo);
+  const [notes, setNotes] = useState(a.notes || '');
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
-    onSave({ name: name.trim(), mins: mins.trim() && +mins > 0 ? +mins : null, photo });
+    // notes go everywhere only when changed here (each place keeps its own otherwise)
+    onSave({ name: name.trim(), mins: mins.trim() && +mins > 0 ? +mins : null, photo, ...(notes.trim() !== (a.notes || '') ? { notes: notes.trim() } : {}) });
   };
   return (
     <Popup title={`✏️ ${a.name}`} onClose={onClose}>
@@ -106,6 +109,7 @@ function EditActivity({ a, onClose, onSave }: { a: Activity; onClose: () => void
         <label>🧩 Name<input value={name} onChange={(e) => setName(e.target.value)} required autoFocus /></label>
         <label>⏱️ Duration (min)<input type="text" inputMode="decimal" value={mins} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value)) setMins(e.target.value); }} placeholder="e.g. 3" /></label>
         <div className="mf"><span>🖼️ Photo</span> <CheckPhoto p={photo} onSet={setPhoto} /></div>
+        <label className="fnotes">🗒️ Notes <span className="mu">(optional)</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="How you do it, what you need, tips…" /></label>
         <p className="mu" style={{ margin: 0 }}>Changes it in all {a.uses.length} place{a.uses.length === 1 ? '' : 's'}: {a.uses.map((u) => (u.main ? '' : '↳ ') + u.where).join(', ')}.{a.uses.some((u) => u.main && u.k === 'sch') ? ' A 🗓️ Current schedule activity keeps its start and end time.' : ''}</p>
         <div className="modal-act">
           <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onClose}>Cancel</button>

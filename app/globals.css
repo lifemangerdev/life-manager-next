@@ -882,3 +882,5 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .ov-list li.ov-sub{font-size:13px;background:var(--bg)}.ov-fold{padding:0 4px}
 .ov-today{font-size:11px;padding:1px 7px;background:var(--acs);color:var(--ac);border-color:var(--ac);font-weight:600}
 .ov-list li.ov-row{cursor:pointer}.ov-list li.ov-row:hover{background:var(--acs)}
+.act-notes{display:block;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
+.chk-note{font-size:11px;margin-left:4px;cursor:help}
