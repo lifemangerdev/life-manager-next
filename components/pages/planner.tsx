@@ -767,7 +767,7 @@ export function useTodoEditor(): [ReactNode, (r: any) => void] {
   const tlink = useTodoSchLink();
   const el = (
     <div className="crud-ghost">
-      <Crud k="todo" editable noAdd filter={() => false} empty="" confirmDelete="task" onEdited={(_, r) => tlink.fromTodo(r)} controller={(a) => (api.current = a)} />
+      <Crud k="todo" editable noAdd filter={() => false} empty="" confirmDelete="task" parentField="parent" childLabel="sub-task" onAdded={tlink.fromTodo} onEdited={(_, r) => tlink.fromTodo(r)} controller={(a) => (api.current = a)} />
     </div>
   );
   return [el, (r: any) => api.current?.edit(r)];

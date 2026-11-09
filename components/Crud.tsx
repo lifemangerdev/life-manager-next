@@ -1725,6 +1725,43 @@ function ChecklistInput({ name, initial, budLink, subCat }: { name: string; init
   );
 }
 
+/** ↳ In a row's edit pop-up: its sub-items (a task's sub-tasks), each opening on a click, and a box to add one straight away; a new one takes the parent's side, area, business and goal. */
+function SubItemsBox({ k, fields, parent, parentField, label, nameField, inherit, onAdded, onOpen }: { k: string; fields: Field[]; parent: any; parentField: string; label: string; nameField: string; inherit?: string[]; onAdded?: (r: any) => void; onOpen: (r: any) => void }) {
+  const { list, add } = useStore();
+  const [v, setV] = useState('');
+  const kids = list(k).filter((x: any) => String(x[parentField] ?? '') === String(parent.id) && !x.arch);
+  const addKid = () => {
+    const name = v.trim();
+    if (!name) return;
+    const kid: any = { id: Date.now(), [nameField]: name, [parentField]: String(parent.id), created: new Date().toISOString() };
+    ['share', 'biz', 'cat', 'area', 'work', 'wcat', 'goal', ...(inherit || [])].forEach((n) => { if (fields.some((f) => f.n === n) && parent[n] !== undefined && parent[n] !== '') kid[n] = parent[n]; });
+    const st = fields.find((f) => f.n === 'status' && f.t === 'select');
+    if (st?.o?.length) kid.status = st.o[0];
+    add(k, kid);
+    onAdded?.(kid);
+    setV('');
+  };
+  return (
+    <div className="mf subitems" style={{ flexBasis: '100%', gridColumn: '1 / -1' }}>
+      <span className="field-label">↳ {label[0].toUpperCase() + label.slice(1)}s ({kids.length})</span>
+      {kids.length ? (
+        <ul className="subitems-list">
+          {kids.map((x: any) => (
+            <li key={x.id} className={x.status === 'Completed' || x.done ? 'done' : ''}>
+              <button type="button" className="ov-open" title={`Open this ${label}`} onClick={() => onOpen(x)}>{safeText(x[nameField]) || `Untitled ${label}`}</button>
+              {x.status ? <small className="mu">{x.status}</small> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <span className="subitems-add">
+        <input type="text" value={v} placeholder={`Add a ${label}, then Enter`} aria-label={`New ${label}`} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addKid(); } }} />
+        <button type="button" className="fclear" disabled={!v.trim()} onClick={addKid}>＋ Add</button>
+      </span>
+    </div>
+  );
+}
+
 /** Each click, as on a habit: blank → ✓ done → ✕ missed → blank. */
 export function ThreeTick({ t, r, name }: { t: { get: (row: any) => boolean; set: (row: any, done: boolean) => void; missed?: (row: any) => boolean; setMissed?: (row: any, missed: boolean) => void }; r: any; name: string }) {
   const done = t.get(r), miss = !done && !!t.missed?.(r);
@@ -3104,6 +3141,8 @@ export function Crud({
             {hasPics ? (ed ? pics : <div className="fm">{pics}</div>) : null}
           </>;
         })()}
+        {/* ↳ editing a row of a list with sub-items (a task's sub-tasks): them, and a box to add one straight away */}
+        {ed && parentField && !readOnly ? <SubItemsBox key={'subs-' + ed.id} k={k} fields={c.f} parent={ed} parentField={parentField} label={childLabel || 'sub-item'} nameField={nameF?.n || 'name'} inherit={inheritFromParent} onAdded={onAdded} onOpen={startEdit} /> : null}
         {moreCount >= 3 && !ed && !c.sections ? <button type="button" className="fclear fm-tog" onClick={(e) => e.currentTarget.form?.classList.toggle('fm-open')}><span className="fm-a">＋ More details ({moreCount})</span><span className="fm-b">− Fewer details</span></button> : null}
         <div className="modal-act" style={{ flexBasis: '100%' }}>
           {ed ? <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff', marginRight: 'auto' }} onClick={() => setPendingDel(ed)}>Delete</button> : null}
