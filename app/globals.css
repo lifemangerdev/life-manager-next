@@ -886,4 +886,5 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .chk-note{font-size:11px;margin-left:4px;cursor:help}
 .hab-line{display:inline;font-size:15px;line-height:1.5;font-weight:400;color:var(--tx);white-space:normal;overflow-wrap:anywhere}.hab-line b{font-weight:700}
 .refadd-row{display:flex;gap:6px;align-items:center;min-width:0}.refadd-row>:first-child{flex:1;min-width:0}.refadd-btn{flex:none;white-space:nowrap}
-.withpic:has(>.hab-line){white-space:normal;min-width:0;max-width:100%}.withpic>.hab-line{flex:1 1 auto;min-width:0}.hname:has(.hab-line){min-width:260px}
+.withpic:has(>.hab-line){white-space:normal;min-width:0;max-width:100%}.withpic>.hab-line{flex:1 1 auto;min-width:0}.hname:has(.hab-line){min-width:220px}
+.tw td.hname{white-space:normal;min-width:200px;max-width:340px;overflow-wrap:anywhere;vertical-align:top}.hday-c>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.hheat .card .row>span:first-child{min-width:0;flex:1 1 240px;overflow-wrap:anywhere}@media(max-width:720px){.tw td.hname{min-width:160px;max-width:220px}}
