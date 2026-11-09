@@ -12,7 +12,7 @@ import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, toda
 import { placeManyIn, usePointerSort } from './PointerSort';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { isMapsLink, parseMapsLink } from '@/lib/geo';
-import { nameKey, uniqByName } from '@/lib/categories';
+import { nameKey, PROD_CATS_KEY, prodCatNames, prodIcon, uniqByName } from '@/lib/categories';
 import { Cropper } from './Cropper';
 import { appLang, t } from '@/lib/i18n';
 import { registerSheet, Sheet } from '@/lib/export';
@@ -1150,7 +1150,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   // editing a row saved as "not sure" opens with the box ticked
   if (f.unsure) return <UnsureInput f={f} t={t} def={String(def)} startUnsure={defaults && f.n in defaults ? defaults[f.n] === '' : !!f.unsureFirst} />;
   if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" />;
-  if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} budLink={f.budLink} />;
+  if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} budLink={f.budLink} subCat={f.subCat} />;
   if (f.n === 'notes' || f.para) return <NotesInput name={f.n} def={String(def)} ph={f.ph} />;
   if (f.yesterday) return (
     <span className="date-y">
@@ -1343,7 +1343,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
 
 /* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's Sub ---------- */
 
-type CheckItem = { t: string; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1 }; // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
+type CheckItem = { t: string; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string }; // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
 /** A stored checklist; notes saved as plain text before become one unticked item per line. */
 export const checkItems = (v: any): CheckItem[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
@@ -1570,8 +1570,10 @@ function DelegPick({ v, label, onSet }: { v?: string; label: string; onSet: (g: 
 const trimMins = (m: number) => String(Math.round(m * 100) / 100);
 export const fmtMinsShort = (m: number) => (m < 60 ? `${trimMins(m)}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${trimMins(m % 60)}m` : ''}`);
 
-function ChecklistInput({ name, initial, budLink }: { name: string; initial: any; budLink?: boolean }) {
+function ChecklistInput({ name, initial, budLink, subCat }: { name: string; initial: any; budLink?: boolean; subCat?: boolean }) {
   const { list } = useStore();
+  // 🧩 each item's own category, from the same list as its activity's (blank: the activity's)
+  const cats = subCat ? prodCatNames(list(PROD_CATS_KEY)) : [];
   const buds = budLink ? linkables(list) : [];
   const budOpts = (cur?: string) => buds.filter((b: any) => b.name && (!b.arch || String(b.id) === cur)).map((b: any) => ({ v: String(b.id), l: b.name, img: b.photo, hint: b.cat }));
   const blank = (s?: boolean): CheckItem => (s ? { t: '', s: 1 } : { t: '' });
@@ -1699,6 +1701,12 @@ function ChecklistInput({ name, initial, budLink }: { name: string; initial: any
           {budIdsOf(x).length === 1 ? (fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null) : <CheckPhoto p={x.p} onSet={(p) => set(i, { p })} />}
           {/* 💰 budget items it uses: one (e.g. Socks) gives it that item's name and photo; several (e.g. Toothbrush, Toothpaste) keep its own name */}
           {budIdsOf(x).length > 1 ? null : buds_(x, i)}
+          {subCat ? (
+            <select className={'chk-cat' + (x.c ? ' set' : '')} value={x.c || ''} title="Category (blank: the activity's)" aria-label={`Category of ${x.t || 'item'}`} onChange={(e) => set(i, { c: e.target.value || undefined })}>
+              <option value="">🧩 Activity's category</option>
+              {[...new Set([...cats, ...(x.c ? [x.c] : [])])].map((cv) => <option key={cv} value={cv}>{prodIcon(list(PROD_CATS_KEY), cv) || '🧩'} {cv}</option>)}
+            </select>
+          ) : null}
           {/* 🤝 delegated to a contact or a vendor, like a task */}
           <DelegPick v={x.g} label={x.t} onSet={(g) => set(i, { g })} />
           <button type="button" className="x" title="Move up (Alt + ↑)" aria-label={`Move ${x.t || 'item'} up`} onClick={() => move(i, -1)}>↑</button>
@@ -1781,7 +1789,7 @@ export function FoldAllBar({ keys }: { keys: string[] }) {
 const ListKeyCtx = createContext('');
 
 /** ▶ a sub-activity's timer: named "Activity › Sub-activity", linked to its schedule activity (so it counts towards it). */
-function SubTimer({ r, x }: { r: any; x: { t: string } }) {
+function SubTimer({ r, x }: { r: any; x: { t: string; c?: string } }) {
   const { S, add, setKey } = useStore();
   const k = useContext(ListKeyCtx);
   if (k !== 'sch' && k !== 'schi') return null;
@@ -1790,7 +1798,7 @@ function SubTimer({ r, x }: { r: any; x: { t: string } }) {
   const on = !!run && run.todoId === link && run.task === task;
   return on ? <span className="ttplay on" title="Timing this now">⏺</span> : (
     <button type="button" className="ttplay chk-tt" title={`Start timer for “${x.t}”`} aria-label={`Start timer for ${x.t}`}
-      onClick={(e) => { e.preventDefault(); e.stopPropagation(); import('./pages/timer').then(({ startTimerFor }) => startTimerFor(task, r.cat || 'Other', link, run, add, setKey)); }}>▶</button>
+      onClick={(e) => { e.preventDefault(); e.stopPropagation(); import('./pages/timer').then(({ startTimerFor }) => startTimerFor(task, x.c || r.cat || 'Other', link, run, add, setKey)); }}>▶</button>
   );
 }
 
@@ -1830,7 +1838,7 @@ export function ChecklistView({ v, onSet, reset, miss, fold, row }: { v: any; on
           <label>{miss && onSet ? (
             // like a habit's tick box, each click: blank → ✓ done → ✕ missed → blank
             <button type="button" className={'chk-cyc' + (x.d ? ' on' : x.x ? ' miss' : '')} title={x.d ? 'Done, click to mark missed' : x.x ? 'Missed, click to clear' : 'Click to mark done'} aria-label={`${x.t}: ${x.d ? 'done' : x.x ? 'missed' : 'not done'}`} onClick={(e) => { e.preventDefault(); onSet(x.d ? missItem(items, i, true) : x.x ? missItem(items, i, false) : tick(items, i, true)); }}>{x.d ? '✓' : x.x ? '✕' : ''}</button>
-          ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />}{fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}<span className="chk-t"><LinkText text={fromBudget(x, buds).t} /></span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
+          ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />}{fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}<span className="chk-t"><LinkText text={fromBudget(x, buds).t} /></span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.c && x.c !== row?.cat ? <span className="tag chk-cat-t" title="Category">{prodIcon(list(PROD_CATS_KEY), x.c) || '🧩'} {x.c}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
           {/* right on the list: add / remove an item's photo and pick who it's delegated to, without opening the form */}
           {onSet ? (
             <span className="chk-tools">

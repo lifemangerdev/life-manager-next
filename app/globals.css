@@ -866,3 +866,4 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .ftree{justify-content:safe center;overflow:auto;max-height:78vh;cursor:grab;scrollbar-width:auto;scrollbar-color:var(--bd) transparent}
 .ftree.panning{cursor:grabbing;user-select:none}.ftree.panning .ftc{cursor:grabbing}
 .ftree::-webkit-scrollbar{height:10px;width:10px}.ftree::-webkit-scrollbar-thumb{background:var(--bd);border-radius:6px}
+.chk-cat{width:auto;max-width:150px;font-size:12px;padding:4px 6px;flex:none}.chk-cat.set{border-color:var(--ac);background:var(--acs)}.chk-view .chk-cat-t{font-size:11px;margin:0}
