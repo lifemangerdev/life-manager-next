@@ -1100,7 +1100,7 @@ export function Habits() {
         <button type="button" className="chk-fold hab-fold" aria-expanded={!folds.is(foldKey(h))} title={folds.is(foldKey(h)) ? 'Show its sub-habits' : 'Hide its sub-habits'} onClick={(e) => { e.stopPropagation(); folds.flip(foldKey(h)); }}>
           {folds.is(foldKey(h)) ? '▸' : '▾'}{folds.is(foldKey(h)) ? <span className="mu"> {all.filter((x: any) => String(x.parent) === String(h.id)).length}</span> : null}
         </button>
-      ) : null}{hDepth.get(h.id) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{h.photo ? <AttImg att={h.photo} alt="" className="logo" /> : null}{h.icon ? h.icon + ' ' : ''}{h.name}</span>
+      ) : null}{hDepth.get(h.id) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{h.photo ? <AttImg att={h.photo} alt="" className="logo" /> : null}{h.icon ? h.icon + ' ' : ''}{habitLine(h) || h.name}</span>
       {/* a work habit shows its work category (e.g. 🍳 Kitchen › Prep) rather than just "Work" */}
       {h.cat === 'Work' && workName(list, h.work) ? <span className="tag" style={{ marginLeft: 6 }} title="Business or job">{workName(list, h.work)}</span> : null}
       {h.cat === 'Work' && h.wcat ? <span className="tag" style={{ marginLeft: 6 }} title="Business area">{wcatIcon(list, h.wcat) ? `${wcatIcon(list, h.wcat)} ` : '🧩 '}{h.wcat}</span>
@@ -1131,7 +1131,6 @@ export function Habits() {
       <div className={'card hday-c' + (hDone(h, sel) ? ' done' : '') + (!due ? ' off' : '')}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 600 }}>{habitName(h)}{acts(h)}</div>
-          {habitLine(h)}
           <small className="mu">🔥 {hStreak(h)} day streak{!due ? ' · not due this day' : ''}</small>
         </div>
         {tick(h, sel, 'big')}
@@ -1176,7 +1175,7 @@ export function Habits() {
                 <Fragment key={key}>
                 {head ? <tr className="hdivrow"><td colSpan={dates.length + 3}>{divider(head)}</td></tr> : null}
                 <tr>
-                  <td className="hname">{habitName(h)}{acts(h)}{habitLine(h)}</td>
+                  <td className="hname">{habitName(h)}{acts(h)}</td>
                   {dates.map((d) => <td key={d} className={shows(h, d) ? undefined : 'hk-none'} style={{ textAlign: 'center', padding: sm ? '4px 1px' : undefined }}>{shows(h, d) ? tick(h, d, sm ? 'sm' : '') : null}</td>)}
                   <td style={{ whiteSpace: 'nowrap' }}>🔥 {hStreak(h)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{sc.done}/{sc.due}</td>
@@ -1201,7 +1200,7 @@ export function Habits() {
             {head ? divider(head) : null}
             <div className="card">
               <div className="row" style={{ marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
-                <span style={{ fontWeight: 600 }}>{habitName(h)}{acts(h)}{habitLine(h)}</span>
+                <span style={{ fontWeight: 600 }}>{habitName(h)}{acts(h)}</span>
                 <span className="mu" style={{ fontSize: 13 }}>✓ {sc.done}/{sc.due} due days · <b style={{ color: 'var(--tx)' }}>{sc.pct}%</b> · 🔥 {hStreak(h)}</span>
               </div>
               <div className="hmap-wrap">

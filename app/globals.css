@@ -884,5 +884,6 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .ov-list li.ov-row{cursor:pointer}.ov-list li.ov-row:hover{background:var(--acs)}
 .act-notes{display:block;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
 .chk-note{font-size:11px;margin-left:4px;cursor:help}
-.hab-line{display:block;font-size:15px;line-height:1.5;font-weight:400;color:var(--tx);margin-top:4px;white-space:normal;overflow-wrap:anywhere}.hab-line b{font-weight:600}
+.hab-line{display:inline;font-size:15px;line-height:1.5;font-weight:400;color:var(--tx);white-space:normal;overflow-wrap:anywhere}.hab-line b{font-weight:700}
 .refadd-row{display:flex;gap:6px;align-items:center;min-width:0}.refadd-row>:first-child{flex:1;min-width:0}.refadd-btn{flex:none;white-space:nowrap}
+.withpic:has(>.hab-line){white-space:normal;min-width:0;max-width:100%}.withpic>.hab-line{flex:1 1 auto;min-width:0}.hname:has(.hab-line){min-width:260px}
