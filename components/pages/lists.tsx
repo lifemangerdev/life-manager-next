@@ -466,7 +466,7 @@ function WordTree({ rows, act, onOpen }: { rows: any[]; act: { edit: (r: any) =>
     return (
       <li key={r.id}>
         <div className="wt-row">
-          {r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="wt-ic" aria-hidden="true">🔤</span>}
+          {r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : null}
           <b>{r.word}</b>{tr ? <span className="mu"> ({tr})</span> : null}
           {r.status ? <span className="tag">{r.status}</span> : null}
           {sub.length ? <span className="mu wt-n">{sub.length} sub-word{sub.length === 1 ? '' : 's'}</span> : null}
