@@ -533,6 +533,12 @@ export const C: Record<string, Collection> = {
       f('att', 'Attachment', '📎', 'file', { opt: true }),
     ],
     sort: 'date',
+    // the add / edit form in three boxes: what it was, what it cost and who was paid, and the rest
+    sections: [
+      ['📝 Main', ['share', 'biz', 'desc', 'date', 'time', 'cat', 'pcatg', 'nw']],
+      ['💵 Qty & amount', ['qty', 'unit', 'amt', 'with', 'split', 'mine', 'payer', 'pay', 'bank', 'acct', 'debt', 'merch', 'brand', 'direct']],
+      ['🗂️ Other', ['plc', 'tags', 'notes', 'att']],
+    ],
   },
   // ↩️ money given back to a customer (Finance › Money Out): it comes off revenue and out of the bank, and isn't an expense
   rfd: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date', { yesterday: true }), f('amt', 'Amount refunded', '💵', 'number', { m: true, positive: true }),
