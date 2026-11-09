@@ -114,6 +114,8 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
   const nav = useContext(NavCtx);
   const asap = list('bud').filter((b: any) => !b.arch && b.important && b.urgent && !b.stock && onSide(b, side));
   const price = (b: any) => +b.cur || +b.ideal || +b.min || 0;
+  // ＋ the rest of them, right here (not off to Budget)
+  const [allAsap, setAllAsap] = useState(false);
   // a click anywhere on a row opens it, except on its own controls (tick box, status, ▸ / ▾)
   const rowOpen = (fn: () => void) => (e: any) => { if (!(e.target as HTMLElement).closest('input, select, .grp-fold, .fclear, a')) fn(); };
   // ✏️ a task opens in its edit pop-up, right here
@@ -203,7 +205,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
         <div className="ov-h"><h3>⚡ Buy ASAP <span className="mu">({asap.length})</span></h3><button type="button" className="fclear" onClick={() => nav('fin', 'budget#buy-asap')}>Open →</button></div>
         {asap.length ? (
           <ul className="ov-list">
-            {asap.slice(0, MAX).map((b: any) => (
+            {(allAsap ? asap : asap.slice(0, MAX)).map((b: any) => (
               <li key={b.id}>
                 {b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : null}
                 <span className="ov-t">{safeText(b.name) || 'Untitled item'}</span>
@@ -213,7 +215,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
             ))}
           </ul>
         ) : <p className="mu">Nothing to buy urgently 🎉 <small>(budget items marked Important and Urgent, and out of stock, show here)</small></p>}
-        {asap.length > MAX ? <button type="button" className="fclear ov-more" onClick={() => nav('fin', 'budget#buy-asap')}>+{asap.length - MAX} more items →</button> : null}
+        {asap.length > MAX ? <button type="button" className="fclear ov-more" onClick={() => setAllAsap(!allAsap)}>{allAsap ? '− Show fewer' : `＋ Show ${asap.length - MAX} more items`}</button> : null}
       </section>
     </div>
     </>
