@@ -758,6 +758,21 @@ function useSchHabLink() {
  * its end time), and an activity ticked "Also a todo?" becomes a task; editing either updates the other (name, day, times,
  * place, category). Unticking or deleting one unlinks them and keeps the other.
  */
+/**
+ * ✏️ A task's edit pop-up anywhere (e.g. Vision and Goals › All): the Todo list's own form and what it does on saving,
+ * with no list drawn. Put the element on the page; call the function with a task to open it.
+ */
+export function useTodoEditor(): [ReactNode, (r: any) => void] {
+  const api = useRef<any>(null);
+  const tlink = useTodoSchLink();
+  const el = (
+    <div className="crud-ghost">
+      <Crud k="todo" editable noAdd filter={() => false} empty="" confirmDelete="task" onEdited={(_, r) => tlink.fromTodo(r)} controller={(a) => (api.current = a)} />
+    </div>
+  );
+  return [el, (r: any) => api.current?.edit(r)];
+}
+
 function useTodoSchLink() {
   const { list, add, patch } = useStore();
   const now = () => new Date().toISOString();

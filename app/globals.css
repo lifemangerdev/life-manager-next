@@ -873,3 +873,6 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .bsplit-in{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.bsplit-in input{width:64px;text-align:right}.bsplit-tot td{border-bottom:0}
 .tcards-list.tmx-grid,.tcards-list.tcat-grid{grid-template-columns:1fr;gap:6px}.tcards-div{margin:10px 0 2px}.tcards-div span{font-weight:600}
 .ov-list li.ov-div{border-bottom:0;padding:10px 0 2px;flex-wrap:nowrap;font-size:12px}.ov-list li.ov-div span{font-weight:600;color:var(--tx)}
+/* a list that's only there for its add / edit pop-up (e.g. a task opened from Vision and Goals › All) */
+.crud-ghost>*:not(.modal-bg){display:none!important}
+.ov-open{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer}.ov-open:hover{color:var(--ac);text-decoration:underline}

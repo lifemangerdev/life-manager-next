@@ -8,7 +8,7 @@ import { fmtDate, today } from '@/lib/util';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, checkItems, ChecklistView, Crud, FoldAllBar, FoldBtn, Hint, LinkText, safeText, statusCls, useFolded } from '../Crud';
-import { Todo, TodoAnalytics, todoCatLabel } from './planner';
+import { Todo, TodoAnalytics, todoCatLabel, useTodoEditor } from './planner';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 
 /** Sub tasks ticked off, as "3 / 5". */
@@ -108,6 +108,8 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
     .filter((r: any) => !r.arch && r.status !== 'Completed' && (side === '*' || [side, 'both'].includes(rowScope(C.todo, r))))
     .sort((a: any, b: any) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || (a.ord ?? 1e9) - (b.ord ?? 1e9));
   const MAX = 12;
+  // ✏️ a task opens in its edit pop-up, right here
+  const [taskEditor, editTask] = useTodoEditor();
   // ✅ tasks by priority (the Eisenhower matrix), each group under a divider; due date first within a group
   const PRIO: [string, boolean, boolean][] = [['🔥 Do first', true, true], ['📅 Schedule', true, false], ['🤝 Delegate', false, true], ['🗑️ Eliminate', false, false]];
   const prioOf = (r: any) => PRIO.findIndex(([, imp, urg]) => !!r.important === imp && !!r.urgent === urg);
@@ -151,7 +153,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
               {i === 0 || prioOf(shownTasks[i - 1]) !== prioOf(r) ? <li className="hdiv ov-div" role="separator"><span>{PRIO[prioOf(r)][0]} ({byPrio.filter((x: any) => prioOf(x) === prioOf(r)).length})</span></li> : null}
               <li>
                 <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
-                <span className="ov-t">{r.text || 'Untitled task'}</span>
+                <button type="button" className="ov-t ov-open" title="Open this task" onClick={() => editTask(r)}>{r.text || 'Untitled task'}</button>
                 <small className="mu">{[todoCatLabel(list, r), r.due ? (r.due < t0 ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : ''].filter(Boolean).join(' · ')}</small>
                 {chip('todo', r, r.text || 'task')}
               </li>
@@ -160,6 +162,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
           </ul>
         ) : <p className="mu">Nothing to do 🎉</p>}
         {more(tasks.length, 'todo', 'tasks')}
+        {taskEditor}
       </section>
     </div>
   );
