@@ -360,10 +360,12 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
     <>
     <FoldAllBar keys={groups.map((g) => `tcat:${g.title}`)} />
     {sort.pickBar}
-    <div className={grid}>
-      {groups.map((g) => (
+    <div className={grid + (listMode ? ' tcards-list' : '')}>
+      {groups.map((g, gi) => (
+        <Fragment key={g.key}>
+        {/* as a list, one group under another: a divider between them (🔥 Do first · 📅 Schedule · 🤝 Delegate · 🗑️ Eliminate) */}
+        {listMode && gi ? <div className="hdiv tcards-div" role="separator"><span>{g.title}</span></div> : null}
         <div
-          key={g.key}
           className={'card tcat' + (g.cls ? ' ' + g.cls : '') + (listMode ? ' tcat-list-mode' : '') + (sort.dragging && sort.at?.group === g.key ? ' drop-into' : '')}
           {...sort.zone(g.key, g.rows.length)}
         >
@@ -403,6 +405,7 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
             </ul>
           ) : <p className="mu" style={{ margin: '4px 0 0', fontSize: 13 }}>Nothing here.</p>}
         </div>
+        </Fragment>
       ))}
     </div>
     </>
