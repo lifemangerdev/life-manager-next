@@ -1725,32 +1725,48 @@ function ChecklistInput({ name, initial, budLink, subCat }: { name: string; init
   );
 }
 
-/** ↳ In a row's edit pop-up: its sub-items (a task's sub-tasks), each opening on a click, and a box to add one straight away; a new one takes the parent's side, area, business and goal. */
-function SubItemsBox({ k, fields, parent, parentField, label, nameField, inherit, onAdded, onOpen }: { k: string; fields: Field[]; parent: any; parentField: string; label: string; nameField: string; inherit?: string[]; onAdded?: (r: any) => void; onOpen: (r: any) => void }) {
+/** A new sub-item of `parent` named `name`: it takes the parent's side, area, business and goal (and `inherit`), and the first status. */
+export function newSubItem(fields: Field[], parentField: string, nameField: string, inherit: string[] | undefined, parent: any, name: string, id = Date.now()) {
+  const kid: any = { id, [nameField]: name, [parentField]: String(parent.id), created: new Date().toISOString() };
+  ['share', 'biz', 'cat', 'area', 'work', 'wcat', 'goal', ...(inherit || [])].forEach((n) => { if (fields.some((f) => f.n === n) && parent[n] !== undefined && parent[n] !== '') kid[n] = parent[n]; });
+  const st = fields.find((f) => f.n === 'status' && f.t === 'select');
+  if (st?.o?.length) kid.status = st.o[0];
+  return kid;
+}
+
+/**
+ * ↳ In a row's add / edit pop-up (in its Main box): its sub-items (a task's sub-tasks), each opening on a click, and a box to
+ * add one. Editing, it's added straight away; adding, the names wait in `__subs` and are made when the row is saved.
+ */
+function SubItemsBox({ k, fields, parent, parentField, label, nameField, inherit, onAdded, onOpen }: { k: string; fields: Field[]; parent: any | null; parentField: string; label: string; nameField: string; inherit?: string[]; onAdded?: (r: any) => void; onOpen: (r: any) => void }) {
   const { list, add } = useStore();
   const [v, setV] = useState('');
-  const kids = list(k).filter((x: any) => String(x[parentField] ?? '') === String(parent.id) && !x.arch);
+  const [waiting, setWaiting] = useState<string[]>([]);
+  const kids = parent ? list(k).filter((x: any) => String(x[parentField] ?? '') === String(parent.id) && !x.arch) : [];
   const addKid = () => {
     const name = v.trim();
     if (!name) return;
-    const kid: any = { id: Date.now(), [nameField]: name, [parentField]: String(parent.id), created: new Date().toISOString() };
-    ['share', 'biz', 'cat', 'area', 'work', 'wcat', 'goal', ...(inherit || [])].forEach((n) => { if (fields.some((f) => f.n === n) && parent[n] !== undefined && parent[n] !== '') kid[n] = parent[n]; });
-    const st = fields.find((f) => f.n === 'status' && f.t === 'select');
-    if (st?.o?.length) kid.status = st.o[0];
+    if (!parent) { setWaiting([...waiting, name]); setV(''); return; }
+    const kid = newSubItem(fields, parentField, nameField, inherit, parent, name);
     add(k, kid);
     onAdded?.(kid);
     setV('');
   };
+  const n = kids.length + waiting.length;
   return (
     <div className="mf subitems" style={{ flexBasis: '100%', gridColumn: '1 / -1' }}>
-      <span className="field-label">↳ {label[0].toUpperCase() + label.slice(1)}s ({kids.length})</span>
-      {kids.length ? (
+      <span className="field-label">↳ {label[0].toUpperCase() + label.slice(1)}s{n ? ` (${n})` : ''} <span className="mu">(optional)</span></span>
+      {parent ? null : <input type="hidden" name="__subs" value={waiting.length ? JSON.stringify(waiting) : ''} />}
+      {n ? (
         <ul className="subitems-list">
           {kids.map((x: any) => (
             <li key={x.id} className={x.status === 'Completed' || x.done ? 'done' : ''}>
               <button type="button" className="ov-open" title={`Open this ${label}`} onClick={() => onOpen(x)}>{safeText(x[nameField]) || `Untitled ${label}`}</button>
               {x.status ? <small className="mu">{x.status}</small> : null}
             </li>
+          ))}
+          {waiting.map((w, i) => (
+            <li key={'w' + i}><span>{w}</span><button type="button" className="x" aria-label={`Remove ${w}`} onClick={() => setWaiting(waiting.filter((_, j) => j !== i))}>✕</button></li>
           ))}
         </ul>
       ) : null}
@@ -3073,6 +3089,8 @@ export function Crud({
     add(k, row);
     onAdded?.(row);
     autoPic(row);
+    // ↳ sub-items typed while adding it
+    if (parentField) { let subs: string[] = []; try { subs = JSON.parse(String(fd.get('__subs') || '[]')); } catch {} subs.forEach((name, i) => { const kid = newSubItem(c.f, parentField, nameF?.n || 'name', inheritFromParent, row, name, row.id + 1 + i); add(k, kid); onAdded?.(kid); }); }
     form.reset();
     setFormN(formN + 1);
     setAdding(false);
@@ -3089,6 +3107,8 @@ export function Crud({
   };
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
+  // ↳ a task's sub-tasks (a goal's sub-goals…): them, and a box to add one
+  const subBox = (ed: any) => (parentField && !readOnly ? <SubItemsBox key={'subs-' + (ed ? ed.id : 'new' + formN)} k={k} fields={c.f} parent={ed || null} parentField={parentField} label={childLabel || 'sub-item'} nameField={nameF?.n || 'name'} inherit={inheritFromParent} onAdded={onAdded} onOpen={startEdit} /> : null);
   const form = (ed: any) => {
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
     const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2 } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
@@ -3122,6 +3142,7 @@ export function Crud({
           );
         })();
           const pics = hasPics ? (ed ? <MorePics key="__pics" current={ed.pics} /> : <MorePics key="__pics" />) : null;
+          const subs = c.sections ? subBox(ed) : null;
           // 🗂️ in titled boxes (the list's `sections`), every field in place; fields not listed join the last box
           if (c.sections) {
             const byName = new Map(c.f.map((f) => [f.n, f]));
@@ -3133,6 +3154,8 @@ export function Crud({
                 {[...ns, ...(si === c.sections!.length - 1 ? rest : [])].map((n) => n === '__pics' ? pics
                   : n.startsWith('§ ') ? <div key={n} className="fsect-sub">{n.slice(2)}</div>
                   : byName.has(n) ? <Fragment key={n}>{one(byName.get(n)!)}</Fragment> : null)}
+                {/* ↳ sub-tasks (sub-goals…) in the Main box */}
+                {si === 0 ? subs : null}
               </fieldset>
             ));
           }
@@ -3141,8 +3164,8 @@ export function Crud({
             {hasPics ? (ed ? pics : <div className="fm">{pics}</div>) : null}
           </>;
         })()}
-        {/* ↳ editing a row of a list with sub-items (a task's sub-tasks): them, and a box to add one straight away */}
-        {ed && parentField && !readOnly ? <SubItemsBox key={'subs-' + ed.id} k={k} fields={c.f} parent={ed} parentField={parentField} label={childLabel || 'sub-item'} nameField={nameF?.n || 'name'} inherit={inheritFromParent} onAdded={onAdded} onOpen={startEdit} /> : null}
+        {/* ↳ a list with sub-items without boxes (sections): its sub-items box after the fields */}
+        {c.sections ? null : subBox(ed)}
         {moreCount >= 3 && !ed && !c.sections ? <button type="button" className="fclear fm-tog" onClick={(e) => e.currentTarget.form?.classList.toggle('fm-open')}><span className="fm-a">＋ More details ({moreCount})</span><span className="fm-b">− Fewer details</span></button> : null}
         <div className="modal-act" style={{ flexBasis: '100%' }}>
           {ed ? <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff', marginRight: 'auto' }} onClick={() => setPendingDel(ed)}>Delete</button> : null}

@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
 import { bizIds, C, jobLabel, onSide, rowScope, Side, sideDefaults, wcatIcon, wcatValues } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
@@ -115,8 +115,30 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
   // ✅ tasks by priority (the Eisenhower matrix), each group under a divider; due date first within a group
   const PRIO: [string, boolean, boolean][] = [['🔥 Do first', true, true], ['📅 Schedule', true, false], ['🤝 Delegate', false, true], ['🗑️ Eliminate', false, false]];
   const prioOf = (r: any) => PRIO.findIndex(([, imp, urg]) => !!r.important === imp && !!r.urgent === urg);
-  const byPrio = tasks.slice().sort((a: any, b: any) => prioOf(a) - prioOf(b));
+  // ↳ a sub-task goes under its task (▸ / ▾ shows or hides them), not in the list on its own
+  const taskIds = new Set(tasks.map((r: any) => String(r.id)));
+  const kidsOf = (r: any) => tasks.filter((x: any) => String(x.parent ?? '') === String(r.id));
+  const byPrio = tasks.filter((r: any) => !r.parent || !taskIds.has(String(r.parent))).sort((a: any, b: any) => prioOf(a) - prioOf(b));
   const shownTasks = byPrio.slice(0, MAX);
+  const [openKids, setOpenKids] = useState<Set<string>>(new Set());
+  const flipKids = (r: any) => setOpenKids((o) => { const n = new Set(o); if (n.has(String(r.id))) n.delete(String(r.id)); else n.add(String(r.id)); return n; });
+  const taskRow = (r: any, depth: number, seen: Set<string>): ReactNode => {
+    if (seen.has(String(r.id))) return null;
+    const next = new Set(seen).add(String(r.id)), kids = kidsOf(r), open = openKids.has(String(r.id));
+    return (
+      <Fragment key={r.id}>
+        <li className={depth ? 'ov-sub' : undefined} style={depth ? { paddingLeft: 4 + depth * 24 } : undefined}>
+          {kids.length ? <button type="button" className="grp-fold ov-fold" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the sub-tasks of ${r.text || 'this task'}`} title={`${open ? 'Hide' : 'Show'} its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}`} onClick={() => flipKids(r)}>{open ? '▾' : '▸'}</button> : null}
+          <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
+          <button type="button" className="ov-t ov-open" title="Open this task" onClick={() => editTask(r)}>{r.text || 'Untitled task'}</button>
+          {kids.length ? <small className="mu">↳ {kids.length}</small> : null}
+          <small className="mu">{[todoCatLabel(list, r), r.due ? (r.due < t0 ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : ''].filter(Boolean).join(' · ')}</small>
+          {chip('todo', r, r.text || 'task')}
+        </li>
+        {open ? kids.map((x: any) => taskRow(x, depth + 1, next)) : null}
+      </Fragment>
+    );
+  };
   // 🔖 a status chip to change right there (Completed moves it off this list)
   const chip = (k: 'goal' | 'todo', r: any, name: string) => (
     <select className={'tag goal-status-chip s-' + String(r.status || 'Not started').toLowerCase().replace(/\s+/g, '-')} value={r.status || 'Not started'} aria-label={`Status for ${name}`} title="Change status"
@@ -159,12 +181,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
             {shownTasks.map((r: any, i: number) => (
               <Fragment key={r.id}>
               {i === 0 || prioOf(shownTasks[i - 1]) !== prioOf(r) ? <li className="hdiv ov-div" role="separator"><span>{PRIO[prioOf(r)][0]} ({byPrio.filter((x: any) => prioOf(x) === prioOf(r)).length})</span></li> : null}
-              <li>
-                <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
-                <button type="button" className="ov-t ov-open" title="Open this task" onClick={() => editTask(r)}>{r.text || 'Untitled task'}</button>
-                <small className="mu">{[todoCatLabel(list, r), r.due ? (r.due < t0 ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : ''].filter(Boolean).join(' · ')}</small>
-                {chip('todo', r, r.text || 'task')}
-              </li>
+              {taskRow(r, 0, new Set())}
               </Fragment>
             ))}
           </ul>
@@ -373,7 +390,7 @@ export function Goals() {
         {view !== 'all' ? (
           // only its pop-ups show (edit, ⧉ duplicate), for the grouped views' cards
           <div className="only-modals">
-            <Crud k="goal" filter={() => false} empty="" editable duplicable dupReset={{ arch: false }} noAdd controller={(api) => (goalApi.current = api)} />
+            <Crud k="goal" filter={() => false} empty="" editable duplicable dupReset={{ arch: false }} noAdd parentField="parent" childLabel="sub-goal" controller={(api) => (goalApi.current = api)} />
           </div>
         ) : null}
         <div className="sub" role="tablist" aria-label="Goals view">
