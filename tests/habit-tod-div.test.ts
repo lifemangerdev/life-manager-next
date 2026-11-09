@@ -31,13 +31,13 @@ for (const v of ['Day', 'Week', 'Month', 'Quarter', 'Year']) {
     scope = 'work';
     const el = await show();
     await act(async () => { ([...el.querySelectorAll('.vtog button')].find((b) => b.textContent === v) as HTMLElement).click(); });
-    expect(heads(el)).toEqual(['🌅 Morning (2)', '🌇 Evening (3)', '🕒 Anytime (1)', '🚫 “No” habits (1)']);
+    expect(heads(el)).toEqual(['🕒 Anytime (1)', '🌅 Morning (2)', '🌇 Evening (3)', '🚫 “No” habits (1)']);
   });
 }
 
 it('Personal is grouped by time of day too, before the "No" divider', async () => {
   scope = 'life';
   rows.hab.forEach((x) => { x.cat = 'Home'; });
-  expect(heads(await show())).toEqual(['🌅 Morning (2)', '🌇 Evening (3)', '🕒 Anytime (1)', '🚫 “No” habits (1)']);
+  expect(heads(await show())).toEqual(['🕒 Anytime (1)', '🌅 Morning (2)', '🌇 Evening (3)', '🚫 “No” habits (1)']);
   rows.hab.forEach((x) => { x.cat = 'Work'; });
 });

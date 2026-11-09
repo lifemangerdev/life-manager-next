@@ -1000,9 +1000,9 @@ export function Habits() {
     const main = yes.filter((h: any) => !later.includes(grpRec.get(h)!));
     const others = later.map((r) => [r, yes.filter((h: any) => grpRec.get(h) === r)] as const).filter(([, g]) => g.length);
     const out: { h: any; key: string; head: string }[] = [];
-    // the daily ones by time of day (🌅 Morning, ☀️ Afternoon…, then Anytime), each under a divider, in every mode
+    // the daily ones by time of day (🕒 Anytime first, then 🌅 Morning, ☀️ Afternoon…), each under a divider, in every mode
     {
-      const groups = new Map<string, any[]>([...TIMES_OF_DAY, ANYTIME].map((x) => [x, []]));
+      const groups = new Map<string, any[]>([ANYTIME, ...TIMES_OF_DAY].map((x) => [x, []]));
       let times: string[] = [];
       main.forEach((h: any) => {
         if (!hDepth.get(h.id) || !times.length) { const got = habTimes(h).filter((x) => TIMES_OF_DAY.includes(x)); times = got.length ? got : [ANYTIME]; }
