@@ -582,10 +582,13 @@ function WeekPlan({ onAdd, onEdit, onDelete, only, via }: { onAdd: (day: string,
               {String(S[RUN_KEY]?.todoId || '') === `wp:${r.id}`
                 ? <button type="button" className="x" title="Running: open the timer" onClick={() => nav('timer', 'x')}>⏺</button>
                 : <button type="button" className="ttplay" title={`Start timer for “${r.ex}”`} aria-label={`Start timer for ${r.ex}`} onClick={() => startTimerFor(r.ex, fitnessCategory(prodCatNames(list(PROD_CATS_KEY))), `wp:${r.id}`, S[RUN_KEY], add, setKey)}>▶</button>}
+              {/* ☀️ Today is for doing it (tick, ▶ timer): moving, editing and deleting are on 📅 Workout plan and 🛠️ Manage plan */}
+              {only ? null : <>
               <button type="button" className="x" disabled={i === 0} title="Move up" aria-label={`Move ${r.ex} up`} onClick={() => move(ex, i, -1)}>↑</button>
               <button type="button" className="x" disabled={i === o.length - 1} title="Move down" aria-label={`Move ${r.ex} down`} onClick={() => move(ex, i, 1)}>↓</button>
               <button type="button" className="x" title={`Edit “${r.ex}”`} aria-label={`Edit ${r.ex}`} onClick={() => onEdit(r)}>✏️</button>
               <button type="button" className="x" title={`Delete “${r.ex}”`} aria-label={`Delete ${r.ex}`} onClick={() => onDelete(r)}>✕</button>
+              </>}
             </span>
           </li>
         ); })}
@@ -635,10 +638,10 @@ function WeekPlan({ onAdd, onEdit, onDelete, only, via }: { onAdd: (day: string,
               <div className="wplan-h">
                 <b>{DAY_NAMES[d]}</b>
                 {targets.map((t) => (
-                  <span key={t} className="tag withpic"><MusIcon name={t} />{t}<button type="button" aria-label={`Remove ${t} from ${DAY_NAMES[d]}`} onClick={() => setTargets(d, targets.filter((x) => x !== t))}>×</button></span>
+                  <span key={t} className="tag withpic"><MusIcon name={t} />{t}{only ? null : <button type="button" aria-label={`Remove ${t} from ${DAY_NAMES[d]}`} onClick={() => setTargets(d, targets.filter((x) => x !== t))}>×</button>}</span>
                 ))}
                 {!targets.length && !ex.length ? <span className="mu">Rest day</span> : null}
-                {adding === d ? (
+                {only ? null : adding === d ? (
                   <input autoFocus list="wp-muscles" placeholder="Muscle, e.g. Chest" style={{ width: 170 }}
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addTarget(e.currentTarget.value); } else if (e.key === 'Escape') setAdding(null); }}
                     onBlur={(e) => addTarget(e.currentTarget.value)} />
