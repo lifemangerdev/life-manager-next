@@ -880,3 +880,4 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .subitems-list{list-style:none;margin:2px 0 6px;padding:0;display:grid;gap:2px}.subitems-list li{display:flex;align-items:center;gap:8px;padding:4px 2px;border-bottom:1px solid var(--bd);font-size:14px;color:var(--tx)}.subitems-list li.done button{text-decoration:line-through;color:var(--mu)}
 .subitems-add{display:flex;gap:6px;align-items:center}.subitems-add input{flex:1;min-width:0}
 .ov-list li.ov-sub{font-size:13px;background:var(--bg)}.ov-fold{padding:0 4px}
+.ov-today{font-size:11px;padding:1px 7px;background:var(--acs);color:var(--ac);border-color:var(--ac);font-weight:600}

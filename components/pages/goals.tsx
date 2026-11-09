@@ -131,8 +131,9 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
           {kids.length ? <button type="button" className="grp-fold ov-fold" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the sub-tasks of ${r.text || 'this task'}`} title={`${open ? 'Hide' : 'Show'} its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}`} onClick={() => flipKids(r)}>{open ? '▾' : '▸'}</button> : null}
           <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
           <button type="button" className="ov-t ov-open" title="Open this task" onClick={() => editTask(r)}>{r.text || 'Untitled task'}</button>
+          {r.due === t0 ? <span className="tag ov-today" title="Due today">📅 Today</span> : null}
           {kids.length ? <small className="mu">↳ {kids.length}</small> : null}
-          <small className="mu">{[todoCatLabel(list, r), r.due ? (r.due < t0 ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : ''].filter(Boolean).join(' · ')}</small>
+          <small className="mu">{[todoCatLabel(list, r), r.due && r.due !== t0 ? (r.due < t0 ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : ''].filter(Boolean).join(' · ')}</small>
           {chip('todo', r, r.text || 'task')}
         </li>
         {open ? kids.map((x: any) => taskRow(x, depth + 1, next)) : null}
@@ -166,6 +167,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
             {goals.slice(0, MAX).map((g: any) => (
               <li key={g.id}>
                 <span className="ov-t">{safeText(g.title) || 'Untitled goal'}</span>
+                {g.by === t0 ? <span className="tag ov-today" title="Target date is today">📅 Today</span> : null}
                 <small className="mu">{[g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.wcat || '', g.horizon, g.by ? `🎯 ${fmtDate(g.by)}${g.by < t0 ? ' (passed)' : ''}` : ''].filter(Boolean).join(' · ')}</small>
                 {chip('goal', g, safeText(g.title) || 'goal')}
               </li>
