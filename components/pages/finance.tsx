@@ -42,8 +42,8 @@ const spanOf = (from?: string, to?: string) => {
 // the two goals, each its own monthly amount: what you aim for, and the least you need
 const GOALS: [string, string, string][] = [['earnGoal', '🎯 Ideal goal', 'I want to earn per month'], ['earnMin', '🛟 Minimum goal', 'I need to earn at least, per month']];
 
-/** 🏷️ A budget item's brands from its versions: minimum, current and ideal, each once. */
-export const budgetBrands = (r: any): string[] => [...new Set([r?.minBrand, r?.curBrand, r?.idealBrand].map((x) => String(x ?? '').trim()).filter(Boolean))];
+/** 🏷️ A budget item's brands from its versions: minimum, current and ideal (each one or several), each once. */
+export const budgetBrands = (r: any): string[] => [...new Set(([] as any[]).concat(r?.minBrand ?? [], r?.curBrand ?? [], r?.idealBrand ?? []).map((x) => String(x ?? '').trim()).filter(Boolean))];
 
 export function EarningGoal() {
   const [tab, setTab] = useState(0);
@@ -1372,9 +1372,9 @@ export function Budget() {
     // a storage's contents and place are the ones in Lists › Bags
     const g = bagOf(x);
     if (g) x = { ...x, isBag: true, inside: [].concat(g.inside || []), bagKept: g.kept || '' };
-    // saved before brands were asked per version: its one brand shows as the current version's
+    // saved before brands were asked per version: its brands show as the current version's
     const old = [].concat(x.brands || []).map(String).filter(Boolean);
-    if (old.length === 1 && !budgetBrands(x).length) x = { ...x, curBrand: old[0] };
+    if (old.length && !budgetBrands(x).length) x = { ...x, curBrand: old };
     return x;
   };
   // 👜 "Is it a storage?": ticked, the item is also a storage in Lists › Bags (made the first time), with its name, photo,
