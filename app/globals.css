@@ -868,3 +868,6 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .ftree::-webkit-scrollbar{height:10px;width:10px}.ftree::-webkit-scrollbar-thumb{background:var(--bd);border-radius:6px}
 .chk-cat{width:auto;max-width:150px;font-size:12px;padding:4px 6px;flex:none}.chk-cat.set{border-color:var(--ac);background:var(--acs)}.chk-view .chk-cat-t{font-size:11px;margin:0}
 .ct-subbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px}
+/* ⚙️ Budget › Settings: the needs / wants / investment / saving / give split */
+.bsplit{width:100%;border-collapse:collapse;margin:12px 0 4px;font-size:14px}.bsplit th,.bsplit td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--bd);vertical-align:middle}.bsplit th{font-size:12px;color:var(--mu);font-weight:600}
+.bsplit-in{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}.bsplit-in input{width:64px;text-align:right}.bsplit-tot td{border-bottom:0}

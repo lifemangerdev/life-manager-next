@@ -1741,8 +1741,61 @@ export function Budget() {
       main={<ListOrAnalytics list={budList()} analytics={budAnalytics('')} />}
       // always: 🗂️ All, then 👤 Personal, then each business (then Buy ASAP / Buy today)
       before={[['🗂️ All', <ListOrAnalytics key="all" list={budList('', '*')} analytics={budAnalytics('*')} />]]}
-      more={[...activeBiz.map((b: any) => [`🏢 ${b.name}`, <ListOrAnalytics key={b.id} list={budList('', String(b.id))} analytics={budAnalytics(String(b.id))} />] as [string, ReactNode]), ['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>]]}
+      more={[...activeBiz.map((b: any) => [`🏢 ${b.name}`, <ListOrAnalytics key={b.id} list={budList('', String(b.id))} analytics={budAnalytics(String(b.id))} />] as [string, ReactNode]), ['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>], ['⚙️ Settings', <BudgetSettings key="settings" />]]}
     />
+  );
+}
+
+/** ⚙️ How your money is meant to split: a share each for needs, wants, investment, saving and giving (adding up to 100%). */
+export const BUD_SPLIT: [string, string, string, number][] = [
+  ['needs', '🏠 Needs', 'Rent, food, bills, transport: what you can’t do without', 50],
+  ['wants', '🎉 Wants', 'Eating out, shopping, trips, hobbies', 20],
+  ['invest', '📈 Investment', 'Stocks, mutual funds, gold, property', 15],
+  ['save', '🏦 Saving', 'Emergency fund and savings goals', 10],
+  ['give', '🤲 Give', 'Charity, gifts, helping family', 5],
+];
+function BudgetSettings() {
+  const { S, setKey, list } = useStore();
+  const saved = S.budSplit || {};
+  const [v, setV] = useState<Record<string, string>>(() => Object.fromEntries([...BUD_SPLIT.map(([k, , , d]) => [k, String(saved[k] ?? d)]), ['income', String(saved.income ?? '')]]));
+  const [ok, setOk] = useState('');
+  const total = BUD_SPLIT.reduce((a, [k]) => a + (+v[k] || 0), 0);
+  const income = +v.income || 0;
+  // what personal budget items already come to in a month, by Need / Want
+  const mine = list('bud').filter((b: any) => !b.arch && b.share !== 'Work' && !bizIds(b).length);
+  const budgeted: Record<string, number> = { needs: sumOf(mine.filter((b: any) => b.nw === 'Need').map((b: any) => ({ a: monthlyCost(b) })), 'a'), wants: sumOf(mine.filter((b: any) => b.nw === 'Want').map((b: any) => ({ a: monthlyCost(b) })), 'a') };
+  const save = () => {
+    setKey('budSplit', { ...Object.fromEntries(BUD_SPLIT.map(([k]) => [k, +v[k] || 0])), income: income || null });
+    setOk(total === 100 ? 'Saved ✓' : `Saved ✓ (they add up to ${total}%, not 100%)`);
+    setTimeout(() => setOk(''), 2500);
+  };
+  return (
+    <div className="card" style={{ maxWidth: 720 }}>
+      <h3 style={{ marginTop: 0 }}>⚙️ How your money splits</h3>
+      <p className="mu" style={{ marginTop: 0 }}>Set what share of your income goes to each. Together they should make 100%.</p>
+      <label style={{ maxWidth: 260 }}>💵 Monthly income (optional)<input type="text" inputMode="decimal" value={v.income} placeholder="e.g. 80000" onChange={(e) => /^\d*\.?\d*$/.test(e.target.value) && setV({ ...v, income: e.target.value })} /></label>
+      <table className="bsplit">
+        <thead><tr><th>Bucket</th><th>Share</th>{income ? <th>Each month</th> : null}<th>Budgeted now</th></tr></thead>
+        <tbody>
+          {BUD_SPLIT.map(([k, l, hint]) => (
+            <tr key={k}>
+              <td><b>{l}</b><br /><small className="mu">{hint}</small></td>
+              <td><span className="bsplit-in"><input type="text" inputMode="decimal" aria-label={`${l} percent`} value={v[k]} onChange={(e) => /^\d*\.?\d*$/.test(e.target.value) && +e.target.value <= 100 && setV({ ...v, [k]: e.target.value })} /> %</span></td>
+              {income ? <td>{money(Math.round((income * (+v[k] || 0)) / 100))}</td> : null}
+              <td>{k in budgeted ? <>{money(Math.round(budgeted[k]))}{income ? <small className="mu"> · {Math.round((budgeted[k] / income) * 100)}%</small> : null}</> : <span className="mu">—</span>}</td>
+            </tr>
+          ))}
+          <tr className="bsplit-tot"><td><b>Total</b></td><td><b style={{ color: total === 100 ? 'var(--gr)' : 'var(--rd)' }}>{total}%</b></td>{income ? <td>{money(Math.round((income * total) / 100))}</td> : null}<td /></tr>
+        </tbody>
+      </table>
+      {total !== 100 ? <p style={{ color: 'var(--rd)', fontSize: 13 }}>{total < 100 ? `${100 - total}% isn’t given to anything yet.` : `That’s ${total - 100}% more than your income.`}</p> : null}
+      <p className="mu" style={{ fontSize: 12 }}>Budgeted now: your personal budget items each month, by their ⚖️ Need / Want.</p>
+      <div className="modal-act" style={{ justifyContent: 'flex-start' }}>
+        <button type="button" className="btn" onClick={save}>Save</button>
+        <button type="button" className="fclear" onClick={() => setV({ ...Object.fromEntries(BUD_SPLIT.map(([k, , , d]) => [k, String(d)])), income: v.income })}>↺ Suggested split</button>
+        {ok ? <span className="mu">{ok}</span> : null}
+      </div>
+    </div>
   );
 }
 
