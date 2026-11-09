@@ -4,7 +4,7 @@ import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
 import { bizCatList, bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues } from '@/lib/config';
-import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodIcon, prodTwinOf, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
+import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodIcon, prodTwinOf, renameCat, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
 import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
 import { NavCtx } from './home';
@@ -1766,8 +1766,10 @@ export function nextSubs(subs: string[], from: string | null, to: string | null)
 /** A category's sub-category icons with one set (or, blank, removed). */
 const subIconsWith = (c: any, sub: string, icon: string) => { const m = { ...(c.subIc || {}) }; if (icon) m[sub] = icon; else delete m[sub]; return m; };
 
-function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon }: {
+function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon, onMoveSubs }: {
   onOpen?: (c: any) => void;
+  /** ☑️ ticked sub-categories moved under another category */
+  onMoveSubs?: (moves: { from: any; sub: string }[], to: any) => void;
   /** 😀 a sub-category's own icon (blank: its main category's) */
   onSubIcon?: (c: any, sub: string, icon: string) => void;
   rows: any[]; act: { edit: (r: any) => void; remove: (r: any) => void; add: (d?: Record<string, string>) => void; picked: (r: any) => boolean; toggle: (r: any) => void };
@@ -1779,8 +1781,39 @@ function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon }: {
     // a renamed sub-category keeps its icon
     if (subs && from !== null && to !== null && c.subIc?.[from]) { onSubIcon?.(c, to.trim(), c.subIc[from]); onSubIcon?.({ ...c, subIc: { ...c.subIc, [to.trim()]: c.subIc[from] } }, from, ''); }
   };
+  // ☑️ ticked sub-categories (as "category id · name"), moved or deleted together
+  const [subSel, setSubSel] = useState<Set<string>>(new Set());
+  const [moveTo, setMoveTo] = useState('');
+  const sk = (c: any, x: string) => `${c.id}\u0000${x}`;
+  const ticked = rows.flatMap((c: any) => [].concat(c.subs || []).filter((x: string) => subSel.has(sk(c, x))).map((sub: string) => ({ from: c, sub })));
+  const flip = (c: any, x: string) => setSubSel((p) => { const n = new Set(p); if (n.has(sk(c, x))) n.delete(sk(c, x)); else n.add(sk(c, x)); return n; });
+  const delTicked = () => {
+    if (!window.confirm(`Delete ${ticked.length} sub-categor${ticked.length === 1 ? 'y' : 'ies'}? Expenses already filed under them keep them.`)) return;
+    rows.forEach((c: any) => { const gone = ticked.filter((t) => t.from === c).map((t) => t.sub); if (gone.length) onSubs(c, [].concat(c.subs || []).filter((x: string) => !gone.includes(x))); });
+    setSubSel(new Set());
+  };
+  const moveTicked = () => {
+    const to = rows.find((c: any) => String(c.id) === moveTo);
+    if (!to || !onMoveSubs) return;
+    onMoveSubs(ticked.filter((t) => t.from !== to), to);
+    setSubSel(new Set()); setMoveTo('');
+  };
   return (
     <div className="card cat-tree">
+      {ticked.length ? (
+        <div className="selbar ct-subbar">
+          <b>{ticked.length} sub-categor{ticked.length === 1 ? 'y' : 'ies'} ticked</b>
+          {onMoveSubs ? <>
+            <select value={moveTo} onChange={(e) => setMoveTo(e.target.value)} aria-label="Move to category" style={{ width: 'auto' }}>
+              <option value="">Move to…</option>
+              {rows.map((c: any) => <option key={c.id} value={String(c.id)}>{c.icon ? `${c.icon} ` : ''}{c.name}</option>)}
+            </select>
+            <button type="button" className="btn" disabled={!moveTo} onClick={moveTicked}>↪ Move</button>
+          </> : null}
+          <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={delTicked}>🗑️ Delete</button>
+          <button type="button" className="fclear" onClick={() => setSubSel(new Set())}>Clear</button>
+        </div>
+      ) : null}
       {rows.map((c: any) => (
         <div key={c.id}>
           <div className="ct-row ct-main">
@@ -1795,6 +1828,7 @@ function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon }: {
             const n = uses(`${c.name}${SUB_SEP}${x}`);
             return (
               <div key={x} className="ct-row ct-sub">
+                <input type="checkbox" className="selck" aria-label={`Select ${x}`} checked={subSel.has(sk(c, x))} onChange={() => flip(c, x)} />
                 <span><span className="subarrow" aria-hidden="true">↳</span> {c.subIc?.[x] ? `${c.subIc[x]} ` : ''}{x} {n ? <small className="mu">{n} expense{n === 1 ? '' : 's'}</small> : null}</span>
                 {onSubIcon ? <button type="button" className="x" title="Its icon" aria-label={`Icon for ${x}`} onClick={() => { const v = window.prompt(`Icon for ${x} (an emoji; leave blank for ${c.icon || 'its category’s'})`, c.subIc?.[x] || ''); if (v !== null) onSubIcon(c, x, v.trim().slice(0, 8)); }}>😀</button> : null}
                 <button type="button" className="x" title="Rename" aria-label={`Rename ${x}`} onClick={() => { const v = window.prompt('Rename sub-category', x); if (v !== null) change(c, x, v); }}>✏️</button>
@@ -1829,6 +1863,30 @@ export function Categories() {
       <small className="mu">{used(c.name, work)} expense{used(c.name, work) === 1 ? '' : 's'}</small>
     </>
   );
+  // ↪ ticked sub-categories moved under another category: off their own, onto it (its icon too), and what's filed under
+  // them follows, on this side only (a personal and a business category can share a name)
+  const moveSubs = (key: string, work: boolean) => (moves: { from: any; sub: string }[], to: any) => {
+    if (!moves.length) return;
+    const now = new Date().toISOString();
+    setKey(key, list(key).map((c: any) => {
+      const out = moves.filter((m) => String(m.from.id) === String(c.id)).map((m) => m.sub);
+      let n = out.length ? { ...c, subs: [].concat(c.subs || []).filter((x: string) => !out.includes(x)), edited: now } : c;
+      if (String(c.id) === String(to.id)) {
+        const subs: string[] = [].concat(n.subs || []), subIc = { ...(n.subIc || {}) };
+        moves.forEach((m) => { if (!subs.some((x) => x.toLowerCase() === m.sub.toLowerCase())) subs.push(m.sub); if (m.from.subIc?.[m.sub] && !subIc[m.sub]) subIc[m.sub] = m.from.subIc[m.sub]; });
+        n = { ...n, subs, subIc, edited: now };
+      }
+      return n;
+    }));
+    const pairs = moves.map((m) => [`${m.from.name}${SUB_SEP}${m.sub}`, `${to.name}${SUB_SEP}${m.sub}`] as const);
+    const ren = (v: any) => pairs.reduce((acc, [a, b]) => renameCat(acc, a, b), String(v));
+    setKey('exp', list('exp').map((r: any) => (r.cat && isWork(r) === work ? { ...r, cat: ren(r.cat) } : r)));
+    setKey('bud', list('bud').map((r: any) => {
+      if (work) return r.catWork || (r.cat && isWork(r)) ? { ...r, ...(r.catWork ? { catWork: ren(r.catWork) } : {}), ...(r.cat && isWork(r) ? { cat: ren(r.cat) } : {}) } : r;
+      return r.cat && !isWork(r) ? { ...r, cat: ren(r.cat) } : r;
+    }));
+    if (!work) setKey('ven', list('ven').map((r: any) => (r.vcat ? { ...r, vcat: ren(r.vcat) } : r)));
+  };
   const personalTag = (c: any) => (hasTwin(list, 'fin', c.name) ? <span className="tag" title="Editing it here also edits it in Lists › Areas">🔗 Linked with Lists › Areas</span> : null);
   // the selection bar (it also deletes): one emoji for all the ticked categories
   const bulkEmoji = (save: (c: any, icon: string) => void) => (rows: any[], clear: () => void) => (
@@ -1851,7 +1909,7 @@ export function Categories() {
           syncTwin(t.list, t.setKey, 'fin', c, after, S.ttRun);
         })}
         ownView={{ label: 'Indented', ic: '↳', only: true, render: (rows, act) => (
-          <CatTree rows={rows} act={act} uses={(v) => usedIn(v, false)} onOpen={(c) => setOpenCat({ c, work: false })} onSubIcon={(c, sub, icon) => patch(FIN_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs, moved) => {
+          <CatTree rows={rows} act={act} uses={(v) => usedIn(v, false)} onMoveSubs={moveSubs(FIN_CATS_KEY, false)} onOpen={(c) => setOpenCat({ c, work: false })} onSubIcon={(c, sub, icon) => patch(FIN_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs, moved) => {
             patch(FIN_CATS_KEY, c.id, { subs, edited: new Date().toISOString() });
             if (moved) { const t = catTxn(list, setKey); renameFinUses(t.list, t.setKey, `${c.name}${SUB_SEP}${moved[0]}`, `${c.name}${SUB_SEP}${moved[1]}`); }
           }} />
@@ -1874,7 +1932,7 @@ export function Categories() {
       <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category"
         bulk={bulkEmoji((c, icon) => { const after = { ...c, icon, edited: new Date().toISOString() }; patch(BIZ_CATS_KEY, c.id, after); biz.onFinEdited(c, after); })}
         ownView={{ label: 'Indented', ic: '↳', only: true, render: (rows, act) => (
-          <CatTree rows={rows} act={act} uses={(v) => usedIn(v, true)} onOpen={(c) => setOpenCat({ c, work: true })} onSubIcon={(c, sub, icon) => patch(BIZ_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs) => {
+          <CatTree rows={rows} act={act} uses={(v) => usedIn(v, true)} onMoveSubs={moveSubs(BIZ_CATS_KEY, true)} onOpen={(c) => setOpenCat({ c, work: true })} onSubIcon={(c, sub, icon) => patch(BIZ_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs) => {
             const after = { ...c, subs, edited: new Date().toISOString() };
             patch(BIZ_CATS_KEY, c.id, after);
             biz.onFinEdited(c, after);
