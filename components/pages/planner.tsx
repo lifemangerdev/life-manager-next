@@ -1251,10 +1251,8 @@ export function Habits() {
           return (
             <div key={slot} className="htop-c empty">
               <b>⭐ Top habit {slot + 1}</b>
-              <select value="" aria-label={`Pick top habit ${slot + 1}`} onChange={(e) => { if (e.target.value) setTop([...top, e.target.value]); }}>
-                <option value="">Pick a habit to keep in view…</option>
-                {free.map((x: any) => <option key={x.id} value={String(x.id)}>{x.name}</option>)}
-              </select>
+              {/* 🔎 type to find one */}
+              <SearchPick className="htop-pick" value="" none="🔎 Search or pick a habit…" label={`Pick top habit ${slot + 1}`} opts={free.map((x: any) => ({ v: String(x.id), l: String(x.name), img: x.photo }))} onPick={(v) => { if (v) setTop([...top, v]); }} />
             </div>
           );
         }
