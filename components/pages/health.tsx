@@ -482,7 +482,62 @@ function AllExercises() {
   const { list } = useStore();
   // fixed tab names (a count in one would change it, and the open tab with it)
   void list;
-  return <Tabbed label="🧘 Yoga" main={<Yoga />} more={[['💪 Physical exercises', <Exercises key="phys" />]]} />;
+  return <Tabbed label="🧘 Yoga" before={[['🗂️ All', <EveryExercise key="all" />]]} main={<Yoga />} more={[['💪 Physical exercises', <Exercises key="phys" />]]} />;
+}
+
+/** Exercises › 🗂️ All: yoga poses and physical exercises in one list, A–Z; a click opens one in its own edit pop-up. */
+function EveryExercise() {
+  const { list, patch } = useStore();
+  // renamed here as on its own tab: the workout plan follows; a Details template left as it was isn't kept
+  const exerEdited = (b: any, x: any) => {
+    if (!same(b.name, x.name)) list('wp').forEach((r: any) => { if (same(r.ex, b.name)) patch('wp', r.id, { ex: x.name }); });
+    if (String(x.notes || '').trim() === EXER_NOTES.trim()) patch('exer', x.id, { notes: '' });
+  };
+  const [q, setQ] = useState('');
+  const [kind, setKind] = useState<'' | 'yoga' | 'exer'>('');
+  const yogaApi = useRef<any>(null), exerApi = useRef<any>(null);
+  const inPlan = (x: any) => list('wp').filter((r: any) => same(r.ex, x.name)).map((r: any) => r.day);
+  const all = [
+    ...list('yoga').map((r: any) => ({ r, k: 'yoga' as const, what: r.focus || r.ptype || '' })),
+    ...list('exer').map((r: any) => ({ r, k: 'exer' as const, what: r.mus || '' })),
+  ].filter((x) => !x.r.arch && String(x.r.name || '').trim()).sort((a, b) => String(a.r.name).localeCompare(String(b.r.name)));
+  const needle = q.trim().toLowerCase();
+  const shown = all.filter((x) => (!kind || x.k === kind) && (!needle || `${x.r.name} ${x.r.sa || ''} ${x.what}`.toLowerCase().includes(needle)));
+  const n = (k: string) => all.filter((x) => x.k === k).length;
+  return (
+    <>
+      <div className="lbar">
+        <input type="search" className="lsearch" placeholder="🔎 Search exercises…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search exercises" />
+        <div style={{ flex: 1 }} />
+        <div className="vtog" role="group" aria-label="Kind">
+          {([['', `All (${all.length})`], ['yoga', `🧘 Yoga (${n('yoga')})`], ['exer', `💪 Physical (${n('exer')})`]] as const).map(([k, l]) => (
+            <button key={k} type="button" className={kind === k ? 'on' : ''} aria-pressed={kind === k} onClick={() => setKind(k)}>{l}</button>
+          ))}
+        </div>
+      </div>
+      {/* their pop-ups, the lists' own */}
+      <div className="crud-ghost"><Crud k="yoga" filter={() => false} empty="" editable noAdd confirmDelete="pose" controller={(api) => (yogaApi.current = api)} /></div>
+      <div className="crud-ghost"><Crud k="exer" filter={() => false} empty="" editable noAdd confirmDelete="exercise" onEdited={exerEdited} controller={(api) => (exerApi.current = api)} /></div>
+      {!all.length ? <Empty>No exercises yet. Add yoga poses on 🧘 Yoga and gym or bodyweight exercises on 💪 Physical exercises.</Empty>
+      : !shown.length ? <Empty>Nothing matches.</Empty> : (
+        <Card>
+          <ul className="ov-list">
+            {shown.map(({ r, k, what }) => (
+              <li key={k + r.id} className="ov-row" onClick={() => (k === 'yoga' ? yogaApi : exerApi).current?.edit(r)}>
+                {r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span aria-hidden="true">{k === 'yoga' ? '🧘' : '🏋️'}</span>}
+                <button type="button" className="ov-t ov-open" title="Open it">{r.name}</button>
+                {r.sa ? <span className="mu">({r.sa})</span> : null}
+                <span className="tag">{k === 'yoga' ? '🧘 Yoga' : '💪 Physical'}</span>
+                {r.level ? <span className="tag">📶 {r.level}</span> : null}
+                {what ? <small className="mu">{k === 'yoga' ? '🎯' : '💪'} {[].concat(what).join(', ')}</small> : null}
+                {inPlan(r).length ? <span className="inplan" title={`In your workout plan (${inPlan(r).join(', ')})`} aria-label="In your workout plan">✓</span> : null}
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+    </>
+  );
 }
 
 /** Exercises › 🧘 Yoga: your poses and breathing practices — Sanskrit name, type, level, how long you hold it, what it works, benefits and when to avoid it. */
