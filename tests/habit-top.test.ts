@@ -34,8 +34,11 @@ it('Personal shows only personal ones', async () => {
   scope = 'life';
   rows.hab.push(hab(5, 'Walk', 'Health'));
   const again = await show();
-  const pick = again.querySelector('select') as HTMLSelectElement;
-  const set = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!;
-  await act(async () => { set.call(pick, '5'); pick.dispatchEvent(new Event('change', { bubbles: true })); });
+  // 🔎 a search box: open it, type, pick
+  const box2 = again.querySelector('.htop-pick input[role="combobox"]') as HTMLInputElement;
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  await act(async () => { box2.focus(); box2.dispatchEvent(new Event('focus')); set.call(box2, 'Wal'); box2.dispatchEvent(new Event('input', { bubbles: true })); });
+  const opt = [...again.querySelectorAll('.htop-pick [role="option"]')].find((o) => /Walk/.test(o.textContent || '')) as HTMLElement;
+  await act(async () => { opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
   expect(setKey).toHaveBeenCalledWith('habTop', ['1', '3', '2', '5']);
 });
