@@ -1077,7 +1077,23 @@ export function Habits() {
   // the tracker only ticks and times habits: editing, deleting and archiving are on the Manage habits tab
   const acts = (h: any) => <span className="hacts">{play(h)}</span>;
   // ✍️ the habit as a sentence, under its name
-  const habitLine = (h: any) => { const line = habitSentence(h, h.plc ? String(list('plc').find((p: any) => String(p.id) === String(h.plc))?.title || '') : ''); return line ? <small className="hab-line">{line}</small> : null; };
+  // like the Ideal schedule's line: plain words, what you set in bold
+  const habitLine = (h: any) => {
+    const place = h.plc ? String(list('plc').find((p: any) => String(p.id) === String(h.plc))?.title || '') : '';
+    if (!habitSentence(h, place)) return null;
+    const why = String(h.why || '').trim().replace(/^to\s+/i, '');
+    return (
+      <span className="hab-line">
+        Do <b>{h.name}</b>
+        {String(h.after || '').trim() ? <> after <b>{String(h.after).trim()}</b></> : null}
+        {String(h.before || '').trim() ? <> before <b>{String(h.before).trim()}</b></> : null}
+        {h.from ? <> at <b>{fmtTime(h.from)}</b></> : null}
+        {+h.minDur > 0 ? <> for <b>{fmtMins(+h.minDur)}</b></> : null}
+        {place.trim() ? <> in <b>{place.trim()}</b></> : null}
+        {why ? <> to <b>{why}</b></> : null}
+      </span>
+    );
+  };
   const habitName = (h: any) => (
     <>
       <span className="withpic" style={hDepth.get(h.id) ? { paddingLeft: hDepth.get(h.id)! * 22 } : undefined}>{hasKids.has(String(h.id)) ? (
