@@ -180,8 +180,9 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
         photoInTitle
         line={todoLine}
         doneTick={tick}
-        onAdded={tlink.fromTodo}
-        onEdited={(_, r) => tlink.fromTodo(r)}
+        onAdded={(r) => { fillHorizon(patch, r); tlink.fromTodo(r); }}
+        onEdited={(_, r) => { fillHorizon(patch, r); tlink.fromTodo(r); }}
+        onChange={todoFormChange}
         onDeleted={tlink.todoGone}
         fieldTotals={{ dur: (rows) => fmtMins(rows.reduce((a: number, r: any) => a + (+r.dur || 0), 0)) }}
         empty="Nothing due today or overdue 🎉"
@@ -239,8 +240,9 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
             photoInTitle
             line={todoLine}
             doneTick={tick}
-            onAdded={tlink.fromTodo}
-            onEdited={(_, r) => tlink.fromTodo(r)}
+            onAdded={(r) => { fillHorizon(patch, r); tlink.fromTodo(r); }}
+            onEdited={(_, r) => { fillHorizon(patch, r); tlink.fromTodo(r); }}
+            onChange={todoFormChange}
             onDeleted={tlink.todoGone}
             fieldTotals={{ dur: (rows) => fmtMins(rows.reduce((a: number, r: any) => a + (+r.dur || 0), 0)) }}
             empty="All clear!"
@@ -283,8 +285,9 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
             photoInTitle
             line={todoLine}
             doneTick={tick}
-            onAdded={tlink.fromTodo}
-            onEdited={(_, r) => tlink.fromTodo(r)}
+            onAdded={(r) => { fillHorizon(patch, r); tlink.fromTodo(r); }}
+            onEdited={(_, r) => { fillHorizon(patch, r); tlink.fromTodo(r); }}
+            onChange={todoFormChange}
             onDeleted={tlink.todoGone}
             fieldTotals={{ dur: (rows) => fmtMins(rows.reduce((a: number, r: any) => a + (+r.dur || 0), 0)) }}
             empty="No completed tasks yet."
@@ -764,14 +767,32 @@ function useSchHabLink() {
  */
 export function useTodoEditor(): [ReactNode, (r: any) => void] {
   const api = useRef<any>(null);
+  const { patch } = useStore();
   const tlink = useTodoSchLink();
   const el = (
     <div className="crud-ghost">
-      <Crud k="todo" editable noAdd filter={() => false} empty="" confirmDelete="task" parentField="parent" childLabel="sub-task" onAdded={tlink.fromTodo} onEdited={(_, r) => tlink.fromTodo(r)} controller={(a) => (api.current = a)} />
+      <Crud k="todo" editable noAdd filter={() => false} empty="" confirmDelete="task" parentField="parent" childLabel="sub-task" onChange={todoFormChange} onAdded={(r) => { fillHorizon(patch, r); tlink.fromTodo(r); }} onEdited={(_, r) => { fillHorizon(patch, r); tlink.fromTodo(r); }} controller={(a) => (api.current = a)} />
     </div>
   );
   return [el, (r: any) => api.current?.edit(r)];
 }
+
+/** 🔭 A task's time horizon from its due date: due within a day → 1 day, a week → 1 week, … more than 10 years → Lifetime (overdue: 1 day). */
+export const horizonFor = (due: string, t = today()): string => {
+  if (!/^\d{4}-\d{2}-\d{2}/.test(due || '')) return '';
+  const days = Math.round((new Date(due.slice(0, 10) + 'T12:00').getTime() - new Date(t + 'T12:00').getTime()) / 864e5);
+  return days <= 1 ? '1 day' : days <= 7 ? '1 week' : days <= 31 ? '1 month' : days <= 92 ? '1 quarter' : days <= 366 ? '1 year' : days <= 3 * 366 ? '3 years' : days <= 5 * 366 ? '5 years' : days <= 10 * 366 ? '10 years' : 'Lifetime';
+};
+/** In a task's form: setting or changing its due date sets its time horizon to match (you can still change it after). */
+export const todoFormChange = (form: HTMLFormElement, name: string) => {
+  if (name !== 'due') return;
+  const due = (form.elements.namedItem('due') as HTMLInputElement | null)?.value || '';
+  const h = form.elements.namedItem('horizon') as HTMLSelectElement | null;
+  const want = horizonFor(due);
+  if (h && want && h.value !== want) h.value = want;
+};
+/** On saving: a task with a due date and no horizon gets one. */
+const fillHorizon = (patch: (k: string, id: any, ch: any) => void, r: any) => { const h = horizonFor(r?.due); if (h && !r.horizon) patch('todo', r.id, { horizon: h }); };
 
 function useTodoSchLink() {
   const { list, add, patch } = useStore();
