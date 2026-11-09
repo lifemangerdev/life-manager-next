@@ -835,9 +835,12 @@ function MoneyInAnalytics({ side }: { side: Side }) {
 
 /** Money In; one ticked "Do I owe it?" is also a debt you owe (Finance › Debts), kept in step with it. */
 /** 🗂️ All, 👤 Personal and 💼 Work tabs around a page that shows one side. */
-const SideTabs = ({ page: P }: { page: ComponentType<{ side: Side }> }) => (
-  <Tabbed label="👤 Personal" before={[['🗂️ All', <P key="all" side="*" />]]} main={<P key="life" side="life" />} more={[['💼 Work', <P key="work" side="work" />]]} />
-);
+// in 👤 Personal or 💼 Work mode (the switch at the top) just that side, its list and analytics alike; the tabs only in 🗂️ All
+const SideTabs = ({ page: P }: { page: ComponentType<{ side: Side }> }) => {
+  const scope = useScope();
+  if (scope !== 'all') return <P key={scope} side={scope} />;
+  return <Tabbed label="👤 Personal" before={[['🗂️ All', <P key="all" side="*" />]]} main={<P key="life" side="life" />} more={[['💼 Work', <P key="work" side="work" />]]} />;
+};
 
 export const Income = () => <SideTabs page={IncomeSide} />;
 function IncomeSide({ side }: { side: Side }) {
