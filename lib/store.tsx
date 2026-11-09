@@ -18,7 +18,7 @@ import { doneFile, dropSnapshot, isOffline, pendingFile, pendingFiles, queueFile
 const LOCAL_KEY = 'lifemgr';
 const MOVED_KEY = 'lifemgr-moved-to-supabase';
 const SAVE_DELAY = 800;
-const PULL_EVERY = 10000; // how often an open app checks for changes from other devices
+const PULL_EVERY = 30000; // how often an open app checks for changes from other devices (a save elsewhere also says so at once, below)
 const OFFLINE_MSG = '📴 Offline: your changes are kept on this device and will sync when you’re back online.';
 
 const blank = () => ({ [FIN_CATS_KEY]: seedFinCats(), [PROD_CATS_KEY]: seedProdCats() });
@@ -88,6 +88,11 @@ const tabsChannel = () => {
   try { tabsCh = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('lifemgr-sync') : null; } catch { tabsCh = null; }
   return tabsCh;
 };
+/**
+ * Your other devices hear "saved" through a Supabase broadcast on your own channel, a few bytes, and then fetch what
+ * changed. (Listening to the table itself made Supabase stream every changed row, a whole 8 MB words list on each save.)
+ */
+let liveCh: any = null;
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const [S, setS] = useState<any>(null);
@@ -208,6 +213,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       flushing.current = null; sendingNow.current = new Set();
       // other tabs of this app in this browser check straight away (other devices hear through Supabase)
       try { tabsChannel()?.postMessage('saved'); } catch {}
+      try { liveCh?.send({ type: 'broadcast', event: 'saved', payload: {} }); } catch {}
     }
   }, [sectionDb, showSection, persist]);
 
@@ -255,8 +261,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     try {
       setLoadError('');
       setS(null);
-      const { data, error } = await supabase.from('user_data').select('key, value, updated_at');
-      if (error) {
+      // 📦 sections unchanged since this device last had them come from its own copy; only the rest are downloaded
+      // (the words list alone is 8 MB). Not with the 🔒 vault on: its copy here may be in another form.
+      const pre = await readSnapshot(id).catch(() => null);
+      const mine = pre && !pre.S?.vault && Array.isArray(pre.bases) ? new Map<string, { value: any; at: string | null }>(pre.bases) : null;
+      let data: { key: string; value: any; updated_at: string }[] | null = null, error: any = null;
+      if (mine?.size) {
+        const heads = await supabase.from('user_data').select('key, updated_at');
+        error = heads.error;
+        if (!error && heads.data) {
+          const stale = heads.data.filter((h: any) => { const b = mine.get(h.key); return !b || b.at !== h.updated_at || b.value === undefined; }).map((h: any) => h.key);
+          const got = stale.length ? await supabase.from('user_data').select('key, value, updated_at').in('key', stale) : { data: [], error: null };
+          error = got.error;
+          if (!error) data = heads.data.map((h: any) => (got.data || []).find((g: any) => g.key === h.key) || { key: h.key, value: mine.get(h.key)!.value, updated_at: h.updated_at });
+        }
+      } else {
+        const all = await supabase.from('user_data').select('key, value, updated_at');
+        data = all.data; error = all.error;
+      }
+      if (error || !data) {
         if (isOffline(error) && (await openOffline(id))) return;
         console.error('Could not load from Supabase.', error); setLoadError('Could not load your data. Check your internet connection.'); return;
       }
@@ -351,9 +374,19 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const tabs = tabsChannel();
     const fromTab = () => { clearTimeout(soon); soon = setTimeout(pull, 150); };
     tabs?.addEventListener('message', fromTab);
-    const live = supabase.channel('user_data').on('postgres_changes', { event: '*', schema: 'public', table: 'user_data' }, () => { clearTimeout(soon); soon = setTimeout(pull, 300); }).subscribe();
-    return () => { document.removeEventListener('visibilitychange', now); window.removeEventListener('focus', pull); window.removeEventListener('pagehide', save); clearInterval(i); clearTimeout(soon); supabase.removeChannel(live); tabs?.removeEventListener('message', fromTab); window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
+    return () => { document.removeEventListener('visibilitychange', now); window.removeEventListener('focus', pull); window.removeEventListener('pagehide', save); clearInterval(i); clearTimeout(soon); tabs?.removeEventListener('message', fromTab); window.removeEventListener('online', online); window.removeEventListener('offline', offline); };
   }, [flush, pull]);
+
+  // 📡 once signed in: your own channel, where your other devices say "saved" (see liveCh)
+  useEffect(() => {
+    if (!authenticated || !uid) return;
+    let soon: any;
+    const live = supabase.channel(`lm-saved-${uid}`, { config: { broadcast: { self: false } } })
+      .on('broadcast', { event: 'saved' }, () => { clearTimeout(soon); soon = setTimeout(pull, 300); })
+      .subscribe();
+    liveCh = live;
+    return () => { clearTimeout(soon); if (liveCh === live) liveCh = null; supabase.removeChannel(live); };
+  }, [authenticated, pull]);
 
   const login = useCallback(async (phone: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email: phoneEmail(phone), password });
@@ -703,7 +736,7 @@ export async function photoToAlbum(p: any, album: string, caption: string, tags:
   }
 }
 
-/** Resize an image file into a full-size (1280px) and thumbnail (320px) JPEG data URL. */
+/** Resize an image file into a full-size (1280px) and thumbnail (320px) data URL: JPEG, or for a PNG a WebP (see below). */
 export const shrinkImage = (file: File) =>
   new Promise<{ data: string; th: string }>((res, rej) => {
     const r = new FileReader();
@@ -718,8 +751,14 @@ export const shrinkImage = (file: File) =>
           c.width = Math.round(im.width * k);
           c.height = Math.round(im.height * k);
           c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height);
-          // a PNG (e.g. a cut-out with its background removed) stays a PNG so its transparency survives
-          return file.type === 'image/png' ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.82);
+          if (file.type !== 'image/png') return c.toDataURL('image/jpeg', 0.82);
+          // a PNG (e.g. a cut-out with its background removed, a screenshot) keeps its transparency as a WebP, a fraction
+          // of a PNG's size; where WebP can't be made (older Safari): a JPEG when it has no see-through parts, else a PNG
+          const webp = c.toDataURL('image/webp', 0.85);
+          if (webp.startsWith('data:image/webp')) return webp;
+          const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+          for (let i = 3; i < px.length; i += 4) if (px[i] < 255) return c.toDataURL('image/png');
+          return c.toDataURL('image/jpeg', 0.82);
         };
         res({ data: make(1280), th: make(320) });
       };

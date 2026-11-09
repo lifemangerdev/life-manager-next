@@ -126,12 +126,13 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
   );
   const more = (n: number, level: 'goals' | 'todo', noun: string) => (n > MAX ? <button type="button" className="fclear ov-more" onClick={() => open(level)}>+{n - MAX} more {noun} →</button> : null);
   return (
-    <div className="goals-ov">
+    <>
       <div className="lbar ov-add">
         <button type="button" className="btn addbtn" onClick={() => goalApi.current?.add(sideDefaults(side))}>＋ Add goal</button>
         <button type="button" className="btn addbtn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => addTask()}>＋ Add task</button>
       </div>
       <div className="crud-ghost"><Crud k="goal" filter={() => false} empty="" editable noAdd confirmDelete="goal" parentField="parent" childLabel="sub-goal" controller={(api) => (goalApi.current = api)} /></div>
+    <div className="goals-ov">
       <section className="card ov-sec">
         <div className="ov-h"><h3>🌟 Vision</h3><button type="button" className="fclear" onClick={() => open('vision')}>Open →</button></div>
         <StatementCard side={side} />
@@ -172,6 +173,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
         {taskEditor}
       </section>
     </div>
+    </>
   );
 }
 
