@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import { bizIds, C, jobLabel, onSide, rowScope, Side, sideDefaults, wcatIcon, wcatValues } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
@@ -108,6 +108,11 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
     .filter((r: any) => !r.arch && r.status !== 'Completed' && (side === '*' || [side, 'both'].includes(rowScope(C.todo, r))))
     .sort((a: any, b: any) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || (a.ord ?? 1e9) - (b.ord ?? 1e9));
   const MAX = 12;
+  // ✅ tasks by priority (the Eisenhower matrix), each group under a divider; due date first within a group
+  const PRIO: [string, boolean, boolean][] = [['🔥 Do first', true, true], ['📅 Schedule', true, false], ['🤝 Delegate', false, true], ['🗑️ Eliminate', false, false]];
+  const prioOf = (r: any) => PRIO.findIndex(([, imp, urg]) => !!r.important === imp && !!r.urgent === urg);
+  const byPrio = tasks.slice().sort((a: any, b: any) => prioOf(a) - prioOf(b));
+  const shownTasks = byPrio.slice(0, MAX);
   // 🔖 a status chip to change right there (Completed moves it off this list)
   const chip = (k: 'goal' | 'todo', r: any, name: string) => (
     <select className={'tag goal-status-chip s-' + String(r.status || 'Not started').toLowerCase().replace(/\s+/g, '-')} value={r.status || 'Not started'} aria-label={`Status for ${name}`} title="Change status"
@@ -141,13 +146,16 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
         <div className="ov-h"><h3>✅ Todo <span className="mu">({tasks.length})</span></h3><button type="button" className="fclear" onClick={() => open('todo')}>Open →</button></div>
         {tasks.length ? (
           <ul className="ov-list">
-            {tasks.slice(0, MAX).map((r: any) => (
-              <li key={r.id}>
+            {shownTasks.map((r: any, i: number) => (
+              <Fragment key={r.id}>
+              {i === 0 || prioOf(shownTasks[i - 1]) !== prioOf(r) ? <li className="hdiv ov-div" role="separator"><span>{PRIO[prioOf(r)][0]} ({byPrio.filter((x: any) => prioOf(x) === prioOf(r)).length})</span></li> : null}
+              <li>
                 <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
                 <span className="ov-t">{r.text || 'Untitled task'}</span>
                 <small className="mu">{[todoCatLabel(list, r), r.due ? (r.due < t0 ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : ''].filter(Boolean).join(' · ')}</small>
                 {chip('todo', r, r.text || 'task')}
               </li>
+              </Fragment>
             ))}
           </ul>
         ) : <p className="mu">Nothing to do 🎉</p>}
