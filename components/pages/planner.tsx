@@ -710,7 +710,11 @@ const perWeek = (x: any) => {
 };
 
 // properties an activity and its linked habit share; changing them on either side updates the other
+// 📍 the details a habit and its linked schedule activities keep the same: place, why, duration and notes
+const DETAILS = ['plc', 'why', 'minDur', 'notes'];
 const ROLLED = ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'cat', 'ideal'];
+// only those filled in: one side's empty detail never wipes the other's (they were set apart before they were linked)
+const detailsOf = (r: any) => Object.fromEntries(DETAILS.filter((k) => r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== '' && !(k === 'minDur' && !(+r[k] > 0))).map((k) => [k, r[k]]));
 
 /**
  * Keeps a current-schedule activity and its habit in step. The habit holds the link (`hab.sch` = activity id).
@@ -727,7 +731,7 @@ function useSchHabLink() {
     await attDB.put({ ...a, id });
     return { ...p, id };
   };
-  const shared = (r: any) => Object.fromEntries(ROLLED.map((k) => [k, r[k] ?? (k === 'days' ? [] : '')]));
+  const shared = (r: any) => ({ ...Object.fromEntries(ROLLED.map((k) => [k, r[k] ?? (k === 'days' ? [] : '')])), ...detailsOf(r) });
   const now = () => new Date().toISOString();
 
   const fromSch = async (r: any) => {
@@ -741,6 +745,12 @@ function useSchHabLink() {
   };
 
   const fromHab = async (r: any) => {
+    // ✨ linked to an ideal activity: its details follow the habit's, and so do the others linked to it
+    if (r.ideal && list('schi').some((x: any) => String(x.id) === String(r.ideal)) && Object.keys(detailsOf(r)).length) {
+      const d = detailsOf(r), at = now();
+      patch('schi', r.ideal, { ...d, edited: at });
+      (['sch', 'hab'] as const).forEach((k) => list(k).filter((x: any) => String(x.ideal) === String(r.ideal) && !(k === 'hab' && String(x.id) === String(r.id))).forEach((x: any) => patch(k, x.id, { ...d, edited: at })));
+    }
     const s = r.sch ? list('sch').find((x: any) => String(x.id) === String(r.sch)) : null;
     if (!r.isSch) { if (s) patch('sch', s.id, { isHab: false }); patch('hab', r.id, { sch: null }); return; }
     const id = s ? s.id : Date.now() + 1;
@@ -835,12 +845,12 @@ function useTodoSchLink() {
   return { fromTodo, fromSch, todoGone, schGone };
 }
 
-/** Current-schedule activities and habits linked to an ideal activity follow its category and photo (activities its name too); deleting it unlinks them. */
+/** Current-schedule activities and habits linked to an ideal activity follow its category, photo, place, why, duration and notes (activities its name too); deleting it unlinks them. */
 function useIdealLink() {
   const { list, patch, add } = useStore();
   const linked = (id: number) => (['sch', 'hab'] as const).flatMap((k) => list(k).filter((r: any) => String(r.ideal) === String(id)).map((r: any) => [k, r] as const));
   const idealEdited = async (r: any) => {
-    for (const [k, x] of linked(r.id)) patch(k, x.id, { ...(k === 'sch' ? { title: r.title } : {}), cat: r.cat ?? '', photo: await copyAtt(r.photo, `${k}-${x.id}-photo`, x.photo), edited: new Date().toISOString() });
+    for (const [k, x] of linked(r.id)) patch(k, x.id, { ...(k === 'sch' ? { title: r.title } : {}), cat: r.cat ?? '', ...detailsOf(r), photo: await copyAtt(r.photo, `${k}-${x.id}-photo`, x.photo), edited: new Date().toISOString() });
   };
   const idealGone = (r: any) => linked(r.id).forEach(([k, x]) => patch(k, x.id, { ideal: '' }));
   // "Track it as a habit also?": ticked, it gets a habit (or takes the one with its name) that follows its name, repeat, times and category; unticked, the habit stays but stops following
@@ -850,7 +860,7 @@ function useIdealLink() {
     const same = (h: any) => !h.ideal && String(h.name || '').trim().toLowerCase() === String(r.title || '').trim().toLowerCase();
     const rows = habs.length ? habs : list('hab').filter(same).slice(0, 1);
     const now = new Date().toISOString();
-    const v = { ...Object.fromEntries(ROLLED.map((k) => [k, r[k] ?? (k === 'days' ? [] : '')])), name: r.title, ideal: r.id };
+    const v = { ...Object.fromEntries(ROLLED.map((k) => [k, r[k] ?? (k === 'days' ? [] : '')])), ...detailsOf(r), name: r.title, ideal: r.id };
     for (const h of rows) patch('hab', h.id, { ...v, photo: await copyAtt(r.photo, `hab-${h.id}-photo`, h.photo), edited: now });
     if (!rows.length) { const id = Date.now() + 5; add('hab', { id, log: {}, created: now, ...v, photo: await copyAtt(r.photo, `hab-${id}-photo`) }); }
   };
