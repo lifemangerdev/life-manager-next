@@ -1839,14 +1839,8 @@ export function ChecklistView({ v, onSet, reset, miss, fold, row }: { v: any; on
             // like a habit's tick box, each click: blank → ✓ done → ✕ missed → blank
             <button type="button" className={'chk-cyc' + (x.d ? ' on' : x.x ? ' miss' : '')} title={x.d ? 'Done, click to mark missed' : x.x ? 'Missed, click to clear' : 'Click to mark done'} aria-label={`${x.t}: ${x.d ? 'done' : x.x ? 'missed' : 'not done'}`} onClick={(e) => { e.preventDefault(); onSet(x.d ? missItem(items, i, true) : x.x ? missItem(items, i, false) : tick(items, i, true)); }}>{x.d ? '✓' : x.x ? '✕' : ''}</button>
           ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />}{fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}<span className="chk-t"><LinkText text={fromBudget(x, buds).t} /></span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.c && x.c !== row?.cat ? <span className="tag chk-cat-t" title="Category">{prodIcon(list(PROD_CATS_KEY), x.c) || '🧩'} {x.c}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
-          {/* right on the list: add / remove an item's photo and pick who it's delegated to, without opening the form */}
-          {onSet ? (
-            <span className="chk-tools">
-              {row && x.t ? <SubTimer r={row} x={fromBudget(x, buds)} /> : null}
-              {budIdsOf(x).length === 1 ? null : <CheckPhoto p={x.p} onSet={(p) => onSet(items.map((y, j) => (j === i ? { ...y, p } : y)))} />}
-              <DelegPick v={x.g} label={x.t} onSet={(g) => onSet(items.map((y, j) => (j === i ? { ...y, g } : y)))} />
-            </span>
-          ) : null}
+          {/* right on the list only ticking and ▶ timing: its photo, who it's delegated to and the rest change in its activity's edit pop-up */}
+          {onSet && row && x.t ? <span className="chk-tools"><SubTimer r={row} x={fromBudget(x, buds)} /></span> : null}
           {/* 🔗 several linked items (e.g. Hair oil: the oil, a comb, a towel…) on a line of their own under the name */}
           {budIdsOf(x).length > 1 && x.own ? <span className="chk-links">{budIdsOf(x).map((id) => { const r = buds.find((y: any) => String(y.id) === id); return r ? <span key={id} className="tag withpic chk-bud" title="Budget item">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : '💰 '}{r.name}</span> : null; })}</span> : null}
         </li>
