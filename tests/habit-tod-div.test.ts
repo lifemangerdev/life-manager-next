@@ -35,9 +35,9 @@ for (const v of ['Day', 'Week', 'Month', 'Quarter', 'Year']) {
   });
 }
 
-it('Personal has only the "No" divider', async () => {
+it('Personal is grouped by time of day too, before the "No" divider', async () => {
   scope = 'life';
   rows.hab.forEach((x) => { x.cat = 'Home'; });
-  expect(heads(await show())).toEqual(['🚫 “No” habits (1)']);
+  expect(heads(await show())).toEqual(['🌅 Morning (2)', '🌇 Evening (3)', '🕒 Anytime (1)', '🚫 “No” habits (1)']);
   rows.hab.forEach((x) => { x.cat = 'Work'; });
 });

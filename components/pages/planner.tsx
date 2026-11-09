@@ -1000,7 +1000,8 @@ export function Habits() {
     const main = yes.filter((h: any) => !later.includes(grpRec.get(h)!));
     const others = later.map((r) => [r, yes.filter((h: any) => grpRec.get(h) === r)] as const).filter(([, g]) => g.length);
     const out: { h: any; key: string; head: string }[] = [];
-    if (scope === 'work') {
+    // the daily ones by time of day (🌅 Morning, ☀️ Afternoon…, then Anytime), each under a divider, in every mode
+    {
       const groups = new Map<string, any[]>([...TIMES_OF_DAY, ANYTIME].map((x) => [x, []]));
       let times: string[] = [];
       main.forEach((h: any) => {
@@ -1008,8 +1009,8 @@ export function Habits() {
         times.forEach((x) => groups.get(x)!.push(h));
       });
       const used = [...groups].filter(([, g]) => g.length);
-      used.forEach(([label, g]) => g.forEach((h, i) => out.push({ h, key: `${label}|${h.id}`, head: i || (used.length === 1 && label === ANYTIME) ? '' : `${label} (${g.length})` })));
-    } else main.forEach((h: any) => out.push({ h, key: String(h.id), head: '' }));
+      used.forEach(([label, g]) => g.forEach((h, i) => out.push({ h, key: `${label}|${h.id}`, head: i || (used.length === 1 && label === ANYTIME && !others.length && !no.length) ? '' : `${label} (${g.length})` })));
+    }
     const REC_ICON: Record<string, string> = { Weekly: '📅', Monthly: '🗓️', Quarterly: '📆', Yearly: '🎯', 'Every 5 years': '⏳' };
     others.forEach(([r, g]) => g.forEach((h: any, i: number) => out.push({ h, key: String(h.id), head: i || !out.length ? '' : `${REC_ICON[r] || '🔁'} ${r} habits (${g.length})` })));
     no.forEach((h: any, i: number) => out.push({ h, key: String(h.id), head: i || !out.length ? '' : `🚫 “No” habits (${no.length})` }));
