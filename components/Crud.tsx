@@ -931,7 +931,11 @@ function RefAdd({ f, initial }: { f: Field; initial: string }) {
   const opts: PickOpt[] = [...refOpts(f, list), { v: '__new', l: `＋ Add a new ${f.addNew}…` }];
   return (
     <>
-      <SearchPick opts={opts} value={v} onPick={pick} none={f.none || '—'} label={f.l} />
+      <span className="refadd-row">
+        <SearchPick opts={opts} value={v} onPick={pick} none={f.none || '—'} label={f.l} />
+        {/* ＋ a new one, without opening the list first */}
+        {naming ? null : <button type="button" className="fclear refadd-btn" title={`Create a new ${f.addNew}`} onClick={() => setNaming(true)}>＋ Create</button>}
+      </span>
       <input ref={box} type="hidden" name={f.n} value={v} />
       {naming ? (
         <span className="refadd">
