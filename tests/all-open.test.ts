@@ -1,0 +1,43 @@
+// @vitest-environment jsdom
+import { createElement as h, act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const rows: Record<string, any[]> = {
+  todo: [
+    { id: 1, text: 'Buy milk', cat: 'Health', status: 'Not started' },
+    { id: 2, text: 'Send invoice', cat: 'Work', status: 'Not started' },
+  ],
+  goal: [
+    { id: 1, title: 'Run a marathon', share: 'Personal', status: 'Not started' },
+    { id: 2, title: 'Double revenue', share: 'Work', status: 'Not started' },
+  ],
+};
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => 'life' }));
+
+const mount = async (C: any) => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(C)); });
+  const click = async (re: RegExp, sel = 'button') => { await act(async () => { ([...el.querySelectorAll(sel)].find((b) => re.test(b.textContent || '')) as HTMLElement).click(); }); };
+  return { el, click };
+};
+
+
+it('Vision and Goals › All: a task and a goal open in their edit pop-ups on a click', async () => {
+  localStorage.setItem('lifemgr-goal-level', 'all');
+  const { Goals } = await import('@/components/pages/goals');
+  const { el, click } = await mount(Goals);
+  await click(/Buy milk/, '.ov-open');
+  expect(el.querySelector('.modal-bg #edit-title')?.textContent).toContain('Buy milk');
+  await click(/^Exit$|^Cancel$/, '.modal-bg button');
+  await click(/^Exit$/, '.modal-bg button');
+  expect(el.querySelector('.modal-bg #edit-title')).toBeNull();
+  // the goal's row (not only its name) opens it too
+  await click(/Run a marathon/, '.ov-row');
+  expect(el.querySelector('.modal-bg #edit-title')?.textContent).toContain('Run a marathon');
+  localStorage.removeItem('lifemgr-goal-level');
+});

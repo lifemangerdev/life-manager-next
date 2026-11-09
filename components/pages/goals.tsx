@@ -113,6 +113,8 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
   const nav = useContext(NavCtx);
   const asap = list('bud').filter((b: any) => !b.arch && b.important && b.urgent && !b.stock && onSide(b, side));
   const price = (b: any) => +b.cur || +b.ideal || +b.min || 0;
+  // a click anywhere on a row opens it, except on its own controls (tick box, status, ▸ / ▾)
+  const rowOpen = (fn: () => void) => (e: any) => { if (!(e.target as HTMLElement).closest('input, select, .grp-fold, .fclear, a')) fn(); };
   // ✏️ a task opens in its edit pop-up, right here
   const [taskEditor, editTask, addTask] = useTodoEditor();
   // ＋ a goal, in the Goals list's own add pop-up
@@ -132,10 +134,10 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
     const next = new Set(seen).add(String(r.id)), kids = kidsOf(r), open = openKids.has(String(r.id));
     return (
       <Fragment key={r.id}>
-        <li className={depth ? 'ov-sub' : undefined} style={depth ? { paddingLeft: 4 + depth * 24 } : undefined}>
+        <li className={'ov-row' + (depth ? ' ov-sub' : '')} style={depth ? { paddingLeft: 4 + depth * 24 } : undefined} onClick={rowOpen(() => editTask(r))}>
           {kids.length ? <button type="button" className="grp-fold ov-fold" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the sub-tasks of ${r.text || 'this task'}`} title={`${open ? 'Hide' : 'Show'} its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}`} onClick={() => flipKids(r)}>{open ? '▾' : '▸'}</button> : null}
           <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
-          <button type="button" className="ov-t ov-open" title="Open this task" onClick={() => editTask(r)}>{r.text || 'Untitled task'}</button>
+          <button type="button" className="ov-t ov-open" title="Open this task">{r.text || 'Untitled task'}</button>
           {r.due === t0 ? <span className="tag ov-today" title="Due today">📅 Today</span> : null}
           {kids.length ? <small className="mu">↳ {kids.length}</small> : null}
           <small className="mu">{[todoCatLabel(list, r), r.due && r.due !== t0 ? (r.due < t0 ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : ''].filter(Boolean).join(' · ')}</small>
@@ -170,8 +172,8 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
         {goals.length ? (
           <ul className="ov-list">
             {goals.slice(0, MAX).map((g: any) => (
-              <li key={g.id}>
-                <span className="ov-t">{safeText(g.title) || 'Untitled goal'}</span>
+              <li key={g.id} className="ov-row" onClick={rowOpen(() => goalApi.current?.edit(g))}>
+                <button type="button" className="ov-t ov-open" title="Open this goal">{safeText(g.title) || 'Untitled goal'}</button>
                 {g.by === t0 ? <span className="tag ov-today" title="Target date is today">📅 Today</span> : null}
                 <small className="mu">{[g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.wcat || '', g.horizon, g.by ? `🎯 ${fmtDate(g.by)}${g.by < t0 ? ' (passed)' : ''}` : ''].filter(Boolean).join(' · ')}</small>
                 {chip('goal', g, safeText(g.title) || 'goal')}
