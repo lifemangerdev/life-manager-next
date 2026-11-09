@@ -1,6 +1,7 @@
 import { DAYS } from './util';
 
-export const MEAL_SLOTS: [string, string][] = [['early', 'Early morning'], ['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['mid', 'Afternoon ~ Evening mid'], ['dinner', 'Dinner'], ['night', 'Night']];
+// 🏋️ a pre-workout meal between early morning and breakfast
+export const MEAL_SLOTS: [string, string][] = [['early', 'Early morning'], ['pre', 'Pre-workout meal'], ['breakfast', 'Breakfast'], ['lunch', 'Lunch'], ['mid', 'Afternoon ~ Evening mid'], ['dinner', 'Dinner'], ['night', 'Night']];
 
 /** What the weekly meal plan says for a date, in meal order. The plan repeats each week, so days already gone show nothing: it can't say what was planned then. */
 export function mealsOn(d: string, plan: any, from: string): { slot: string; food: string }[] {

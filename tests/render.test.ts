@@ -60,7 +60,7 @@ describe('meal planner', () => {
     store.S = { ...before, mealPlan: { Mon: { lunch: 'Dal rice' } } };
     const html = renderToString(h(MealPlanner));
     store.S = before;
-    for (const x of ['Early morning', 'Breakfast', 'Lunch', 'Afternoon ~ Evening mid', 'Dinner', 'Night', 'Mon', 'Sun', 'Dal rice']) expect(html).toContain(x);
+    for (const x of ['Early morning', 'Pre-workout meal', 'Breakfast', 'Lunch', 'Afternoon ~ Evening mid', 'Dinner', 'Night', 'Mon', 'Sun', 'Dal rice']) expect(html).toContain(x);
   });
 });
 describe('a sub-item photo', () => {

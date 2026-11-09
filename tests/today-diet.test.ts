@@ -21,8 +21,10 @@ it('Diet › Today shows today’s meals, in meal order, and only today’s (not
   expect(box).toBeTruthy();
   const rows = [...box.children].map((r) => [r.querySelector('dt')!.textContent, r.querySelector('dd')!.textContent]);
   expect(rows[0]).toEqual(['Early morning', '—']);
-  expect(rows[1]).toEqual(['Breakfast', 'PohaTea']);
-  expect(rows[4]).toEqual(['Dinner', 'Dal']);
+  // 🏋️ pre-workout, between early morning and breakfast
+  expect(rows[1]).toEqual(['Pre-workout meal', '—']);
+  expect(rows[2]).toEqual(['Breakfast', 'PohaTea']);
+  expect(rows[5]).toEqual(['Dinner', 'Dal']);
   expect(box.textContent).not.toContain('Not today');
   store.S = { ...store.S, mealPlan: {} };
   await act(async () => { root.render(h(Diet)); });
