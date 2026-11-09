@@ -9,8 +9,14 @@ export const buildIdOf = (text: string) => text.match(/\\?"b\\?":\\?"([\w-]{10,}
  * back to the tab) this asks the site for its current page; when that's from a different build, a banner offers to reload.
  * Skipped in development. The Android app opens the live site too, so it gets the banner like a browser tab.
  */
+// ✕ Later: not for that version again, and for a while not for any (every push makes a new version, often several a day)
+const LATER_KEY = 'lifemgr-upd-later', LATER_FOR = 6 * 60 * 60 * 1000;
+export const laterSaysWait = (later: { id?: string; at?: number } | null, live: string, now = Date.now()) => !!later && (later.id === live || now - (later.at || 0) < LATER_FOR);
+const readLater = () => { try { return JSON.parse(localStorage.getItem(LATER_KEY) || 'null'); } catch { return null; } };
+
 export function UpdateCheck() {
   const [ready, setReady] = useState(false);
+  const [liveId, setLiveId] = useState('');
   // the app loaded fine: a later stale-chunk crash may reload itself again (app/error.tsx)
   useEffect(() => { const t = setTimeout(() => { try { sessionStorage.removeItem('lifemgr-chunk-reload'); } catch {} }, 15000); return () => clearTimeout(t); }, []);
   useEffect(() => {
@@ -20,7 +26,7 @@ export function UpdateCheck() {
     const check = async () => {
       try {
         const live = buildIdOf(await (await fetch('/', { cache: 'no-store' })).text());
-        if (live && live !== mine) setReady(true);
+        if (live && live !== mine && !laterSaysWait(readLater(), live)) { setLiveId(live); setReady(true); }
       } catch {} // offline: try again later
     };
     const onShow = () => { if (document.visibilityState === 'visible') check(); };
@@ -35,7 +41,7 @@ export function UpdateCheck() {
     <div className="upd" role="status">
       <span>✨ A new version of Life Manager is ready.</span>
       <button type="button" className="btn" onClick={() => location.reload()}>Reload</button>
-      <button type="button" className="x" aria-label="Later" title="Later" onClick={() => setReady(false)}>✕</button>
+      <button type="button" className="x" aria-label="Later" title="Later" onClick={() => { try { localStorage.setItem(LATER_KEY, JSON.stringify({ id: liveId, at: Date.now() })); } catch {} setReady(false); }}>✕</button>
     </div>
   );
 }
