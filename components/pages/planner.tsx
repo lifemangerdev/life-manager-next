@@ -2465,6 +2465,33 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
     const q = list('qt').find((x: any) => String(x.id) === id);
     if (q && ed.current) ed.current.innerHTML = cleanHtml(withSection(ed.current.innerHTML, QUOTE_H, '💬 Quote of the day', quoteHtml(q)));
   };
+  // 📋 a photo pasted while writing the entry: today's photo when there isn't one yet, else (and any others) More photos
+  const pastePics = (e: React.ClipboardEvent<HTMLDivElement>) => {
+    const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith('image/'));
+    const form = e.currentTarget.closest('form');
+    if (!files.length || !form) return;
+    e.preventDefault();
+    const now = new Date(), stamp = new Date(now.getTime() - now.getTimezoneOffset() * 6e4).toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+    const named = files.map((f, i) => new File([f], f.name && f.name !== 'image.png' ? f.name : `pasted-${stamp}${i ? '-' + i : ''}.${f.type.split('/')[1] || 'png'}`, { type: f.type }));
+    const one = form.querySelector<HTMLInputElement>('input[type=file][name=photo]'), many = form.querySelector<HTMLInputElement>('input[type=file][name=__pics]');
+    const removing = !!form.querySelector<HTMLInputElement>('input[name=photo__rm]')?.checked;
+    const linkTyped = !!form.querySelector<HTMLInputElement>('input[name=photo__url]')?.value.trim();
+    const photoFree = !!one && !one.files?.length && !linkTyped && (!entry?.photo || removing);
+    const put = (input: HTMLInputElement | null | undefined, fs: File[]) => {
+      if (!input || !fs.length) return;
+      const dt = new DataTransfer();
+      fs.forEach((f) => dt.items.add(f));
+      input.files = dt.files;
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    };
+    put(photoFree ? one : null, photoFree ? named.slice(0, 1) : []);
+    put(many, photoFree ? named.slice(1) : named);
+    const t = document.createElement('div');
+    t.className = 'paste-toast';
+    t.textContent = `📋 ${named.length > 1 ? named.length + ' photos' : 'Photo'} pasted${photoFree ? '' : ' into More photos'}`;
+    document.body.appendChild(t);
+    setTimeout(() => t.remove(), 1800);
+  };
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!ed.current) return;
@@ -2542,7 +2569,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
           <button type="button" className="tbb" data-tip="Start over from the daily template" style={{ marginLeft: 'auto' }} onMouseDown={(e) => { e.preventDefault(); if (ed.current) ed.current.innerHTML = template.current; }}>↺ Daily template</button>
           <button type="button" className="tbb" data-tip="Clear the page and write freely" onMouseDown={(e) => { e.preventDefault(); if (ed.current) { ed.current.innerHTML = ''; ed.current.focus(); } }}>Blank page</button>
         </div>
-        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="How was your day? (type @ to link anything, or add a dated comment)" onKeyDown={mentionKey} onInput={mentionInput} />{mentionMenu}
+        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="How was your day? (type @ to link anything, or add a dated comment)" onKeyDown={mentionKey} onInput={mentionInput} onPaste={pastePics} />{mentionMenu}
       </div>
       {err ? <p style={{ color: 'var(--rd)', margin: 0, flexBasis: '100%', gridColumn: '1 / -1' }}>{err}</p> : null}
       <div className="modal-act" style={{ gridColumn: '1 / -1' }}>
