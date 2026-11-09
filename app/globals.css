@@ -884,3 +884,4 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .ov-list li.ov-row{cursor:pointer}.ov-list li.ov-row:hover{background:var(--acs)}
 .act-notes{display:block;font-size:12px;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:2px}
 .chk-note{font-size:11px;margin-left:4px;cursor:help}
+.hab-line{display:block;font-size:12px;font-weight:400;color:var(--mu);margin-top:2px;white-space:normal;overflow-wrap:anywhere}

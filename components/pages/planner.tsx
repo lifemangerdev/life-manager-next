@@ -794,6 +794,23 @@ export const todoFormChange = (form: HTMLFormElement, name: string) => {
 /** On saving: a task with a due date and no horizon gets one. */
 const fillHorizon = (patch: (k: string, id: any, ch: any) => void, r: any) => { const h = horizonFor(r?.due); if (h && !r.horizon) patch('todo', r.id, { horizon: h }); };
 
+/**
+ * 🎯 A habit as one line for the tracker: "Do Meditation after Brushing teeth before Breakfast at 7:00 AM for 10 min in
+ * Bedroom to stay calm" — each part only when it's set; '' when none is (the name alone says it).
+ */
+export const habitSentence = (h: any, placeName = '') => {
+  const why = String(h?.why || '').trim().replace(/^to\s+/i, '');
+  const parts = [
+    String(h?.after || '').trim() && `after ${String(h.after).trim()}`,
+    String(h?.before || '').trim() && `before ${String(h.before).trim()}`,
+    h?.from && `at ${fmtTime(h.from)}`,
+    +h?.minDur > 0 && `for ${fmtMins(+h.minDur)}`,
+    placeName.trim() && `in ${placeName.trim()}`,
+    why && `to ${why}`,
+  ].filter(Boolean);
+  return parts.length ? `Do ${String(h?.name || '').trim()} ${parts.join(' ')}` : '';
+};
+
 function useTodoSchLink() {
   const { list, add, patch } = useStore();
   const now = () => new Date().toISOString();
@@ -1059,6 +1076,8 @@ export function Habits() {
   };
   // the tracker only ticks and times habits: editing, deleting and archiving are on the Manage habits tab
   const acts = (h: any) => <span className="hacts">{play(h)}</span>;
+  // ✍️ the habit as a sentence, under its name
+  const habitLine = (h: any) => { const line = habitSentence(h, h.plc ? String(list('plc').find((p: any) => String(p.id) === String(h.plc))?.title || '') : ''); return line ? <small className="hab-line">{line}</small> : null; };
   const habitName = (h: any) => (
     <>
       <span className="withpic" style={hDepth.get(h.id) ? { paddingLeft: hDepth.get(h.id)! * 22 } : undefined}>{hasKids.has(String(h.id)) ? (
@@ -1096,6 +1115,7 @@ export function Habits() {
       <div className={'card hday-c' + (hDone(h, sel) ? ' done' : '') + (!due ? ' off' : '')}>
         <div style={{ minWidth: 0 }}>
           <div style={{ fontWeight: 600 }}>{habitName(h)}{acts(h)}</div>
+          {habitLine(h)}
           <small className="mu">🔥 {hStreak(h)} day streak{!due ? ' · not due this day' : ''}</small>
         </div>
         {tick(h, sel, 'big')}
@@ -1140,7 +1160,7 @@ export function Habits() {
                 <Fragment key={key}>
                 {head ? <tr className="hdivrow"><td colSpan={dates.length + 3}>{divider(head)}</td></tr> : null}
                 <tr>
-                  <td className="hname">{habitName(h)}{acts(h)}</td>
+                  <td className="hname">{habitName(h)}{acts(h)}{habitLine(h)}</td>
                   {dates.map((d) => <td key={d} className={shows(h, d) ? undefined : 'hk-none'} style={{ textAlign: 'center', padding: sm ? '4px 1px' : undefined }}>{shows(h, d) ? tick(h, d, sm ? 'sm' : '') : null}</td>)}
                   <td style={{ whiteSpace: 'nowrap' }}>🔥 {hStreak(h)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>{sc.done}/{sc.due}</td>
@@ -1165,7 +1185,7 @@ export function Habits() {
             {head ? divider(head) : null}
             <div className="card">
               <div className="row" style={{ marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
-                <span style={{ fontWeight: 600 }}>{habitName(h)}{acts(h)}</span>
+                <span style={{ fontWeight: 600 }}>{habitName(h)}{acts(h)}{habitLine(h)}</span>
                 <span className="mu" style={{ fontSize: 13 }}>✓ {sc.done}/{sc.due} due days · <b style={{ color: 'var(--tx)' }}>{sc.pct}%</b> · 🔥 {hStreak(h)}</span>
               </div>
               <div className="hmap-wrap">
