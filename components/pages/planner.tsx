@@ -765,7 +765,7 @@ function useSchHabLink() {
  * ✏️ A task's edit pop-up anywhere (e.g. Vision and Goals › All): the Todo list's own form and what it does on saving,
  * with no list drawn. Put the element on the page; call the function with a task to open it.
  */
-export function useTodoEditor(): [ReactNode, (r: any) => void] {
+export function useTodoEditor(): [ReactNode, (r: any) => void, (defaults?: Record<string, string>) => void] {
   const api = useRef<any>(null);
   const { patch } = useStore();
   const tlink = useTodoSchLink();
@@ -774,7 +774,7 @@ export function useTodoEditor(): [ReactNode, (r: any) => void] {
       <Crud k="todo" editable noAdd filter={() => false} empty="" confirmDelete="task" parentField="parent" childLabel="sub-task" onChange={todoFormChange} onAdded={(r) => { fillHorizon(patch, r); tlink.fromTodo(r); }} onEdited={(_, r) => { fillHorizon(patch, r); tlink.fromTodo(r); }} controller={(a) => (api.current = a)} />
     </div>
   );
-  return [el, (r: any) => api.current?.edit(r)];
+  return [el, (r: any) => api.current?.edit(r), (d?: Record<string, string>) => api.current?.add(d)];
 }
 
 /** 🔭 A task's time horizon from its due date: due within a day → 1 day, a week → 1 week, … more than 10 years → Lifetime (overdue: 1 day). */

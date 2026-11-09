@@ -109,7 +109,9 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
     .sort((a: any, b: any) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || (a.ord ?? 1e9) - (b.ord ?? 1e9));
   const MAX = 12;
   // ✏️ a task opens in its edit pop-up, right here
-  const [taskEditor, editTask] = useTodoEditor();
+  const [taskEditor, editTask, addTask] = useTodoEditor();
+  // ＋ a goal, in the Goals list's own add pop-up
+  const goalApi = useRef<any>(null);
   // ✅ tasks by priority (the Eisenhower matrix), each group under a divider; due date first within a group
   const PRIO: [string, boolean, boolean][] = [['🔥 Do first', true, true], ['📅 Schedule', true, false], ['🤝 Delegate', false, true], ['🗑️ Eliminate', false, false]];
   const prioOf = (r: any) => PRIO.findIndex(([, imp, urg]) => !!r.important === imp && !!r.urgent === urg);
@@ -125,6 +127,11 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
   const more = (n: number, level: 'goals' | 'todo', noun: string) => (n > MAX ? <button type="button" className="fclear ov-more" onClick={() => open(level)}>+{n - MAX} more {noun} →</button> : null);
   return (
     <div className="goals-ov">
+      <div className="lbar ov-add">
+        <button type="button" className="btn addbtn" onClick={() => goalApi.current?.add(sideDefaults(side))}>＋ Add goal</button>
+        <button type="button" className="btn addbtn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => addTask()}>＋ Add task</button>
+      </div>
+      <div className="crud-ghost"><Crud k="goal" filter={() => false} empty="" editable noAdd confirmDelete="goal" parentField="parent" childLabel="sub-goal" controller={(api) => (goalApi.current = api)} /></div>
       <section className="card ov-sec">
         <div className="ov-h"><h3>🌟 Vision</h3><button type="button" className="fclear" onClick={() => open('vision')}>Open →</button></div>
         <StatementCard side={side} />
