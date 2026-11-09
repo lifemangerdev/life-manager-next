@@ -638,6 +638,8 @@ export const C: Record<string, Collection> = {
       // prices are per piece; the total is worked out from the ideal one
       f('idealName', 'Ideal version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-1000XM5' }), f('ideal', 'Ideal price (best product)', '🎯', 'number', { m: true, opt: true }), f('minName', 'Minimum version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Boat Rockerz 450' }), f('min', 'Minimum price (need basis, cheapest)', '🔻', 'number', { m: true, opt: true }),
       // what you're buying it at now / ready to pay; the total is worked out from it (from the ideal price when it's blank)
+      // 🏷️ each version's brand (the budget page gathers them into Brands, which the charts, filters and vendors go by)
+      f('minBrand', 'Minimum version brand', '🏷️', 'combo', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Boat', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'] }), f('curBrand', 'Current version brand', '🏷️', 'combo', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Sony', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'] }), f('idealBrand', 'Ideal version brand', '🏷️', 'combo', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Bose', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'] }),
       f('curName', 'Current version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-CH720N' }), f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true }),
       f('lim', 'Total amount', '💵', 'number', { m: true, hide: true, mul: ['qty', 'cur'], mulAvg: ['min', 'ideal'] }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'], tick: true }),
@@ -658,7 +660,7 @@ export const C: Record<string, Collection> = {
         '§ 🏷️ Categories', 'cat', 'catWork', 'pcatg', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
         '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'wt', 'wtU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork']],
-      ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork', 'minName', 'min', 'curName', 'cur', 'idealName', 'ideal', 'lim']],
+      ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork', 'minName', 'minBrand', 'min', 'curName', 'curBrand', 'cur', 'idealName', 'idealBrand', 'ideal', 'lim']],
       ['🗂️ Others', ['__pics', 'notes', 'isHab', 'twin', 'plc', 'sw', 'stock', 'tags', 'docs', 'isBag', 'bagKept', 'inside', 'arch']],
     ],
   },

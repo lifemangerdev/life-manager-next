@@ -42,6 +42,9 @@ const spanOf = (from?: string, to?: string) => {
 // the two goals, each its own monthly amount: what you aim for, and the least you need
 const GOALS: [string, string, string][] = [['earnGoal', '🎯 Ideal goal', 'I want to earn per month'], ['earnMin', '🛟 Minimum goal', 'I need to earn at least, per month']];
 
+/** 🏷️ A budget item's brands from its versions: minimum, current and ideal, each once. */
+export const budgetBrands = (r: any): string[] => [...new Set([r?.minBrand, r?.curBrand, r?.idealBrand].map((x) => String(x ?? '').trim()).filter(Boolean))];
+
 export function EarningGoal() {
   const [tab, setTab] = useState(0);
   // 💼 Work mode adds a sales forecast for a subscription business
@@ -1369,6 +1372,9 @@ export function Budget() {
     // a storage's contents and place are the ones in Lists › Bags
     const g = bagOf(x);
     if (g) x = { ...x, isBag: true, inside: [].concat(g.inside || []), bagKept: g.kept || '' };
+    // saved before brands were asked per version: its one brand shows as the current version's
+    const old = [].concat(x.brands || []).map(String).filter(Boolean);
+    if (old.length === 1 && !budgetBrands(x).length) x = { ...x, curBrand: old[0] };
     return x;
   };
   // 👜 "Is it a storage?": ticked, the item is also a storage in Lists › Bags (made the first time), with its name, photo,
@@ -1385,6 +1391,13 @@ export function Budget() {
     else add('bag', { id, btype: 'Storage box', ...same, bud: r.id, created: now });
   };
   // 📍 a budget item's place and that place's What's here stay the same
+  // 🏷️ Brands = the minimum, current and ideal versions' brands; an item with none of those set keeps the brands it had
+  const brandSync = (before: any, r: any) => {
+    const per = budgetBrands(r);
+    const brands = per.length ? per : [].concat(before?.brands || []).map(String);
+    if (JSON.stringify(brands) !== JSON.stringify(r.brands)) patch('bud', r.id, { brands });
+    return { ...r, brands };
+  };
   const placeSync = (before: any, after: any) => fromBudgetPlace(before, after, list('plc')).forEach(([id, items]) => patch('plc', id, { items }));
   // 🎨 an item's variations follow it: everything but their own photo and colour (and theirs in turn)
   const varSync = (item: any, seen = new Set<string>()) => {
@@ -1708,8 +1721,10 @@ export function Budget() {
         {archived ? null : <BulkBudget rows={rows} onDone={(pairs) => { pairs.forEach(([b, r]) => { bothTotal(r); syncStock(r); habSync(r); twinSync(b, r); }); clear(); }} />}
         </>
       )}
-      onAdded={(r) => { placeSync(null, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
-      onEdited={(b, r) => { varSync(r); placeSync(b, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
+      // 🏷️ Brands is asked per version (minimum, current, ideal), so it isn't in the form
+      formHide={['brands']}
+      onAdded={(r0) => { const r = brandSync(null, r0); placeSync(null, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
+      onEdited={(b, r0) => { const r = brandSync(b, r0); varSync(r); placeSync(b, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
       onDeleted={(r) => { placeSync(r, null); habGoneFor(r); bagGone(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
       prepEdit={prepBud}
     />

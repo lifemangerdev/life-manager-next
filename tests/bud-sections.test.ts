@@ -9,7 +9,7 @@ it('the budget form is in Main, Product info, Pricing and Others, and every fiel
   // 🎨 Variation of first (a variation needs only its photo and colour)
   expect(main.slice(0, 8)).toEqual(['varOf', 'share', 'biz', 'photo', 'name', 'relOf', 'important', 'urgent']);
   expect(main.slice(-2)).toEqual(['season', 'gender']);
-  expect(s[2][1].filter((n) => /min|cur|ideal/.test(n))).toEqual(['minName', 'min', 'curName', 'cur', 'idealName', 'ideal']);
+  expect(s[2][1].filter((n) => /min|cur|ideal/.test(n))).toEqual(['minName', 'minBrand', 'min', 'curName', 'curBrand', 'cur', 'idealName', 'idealBrand', 'ideal']);
   expect(s[3][1].slice(0, 2)).toEqual(['__pics', 'notes']);
   // only fields the form never asks may be left out of the boxes
   const listed = new Set(s.flatMap(([, ns]) => ns));
