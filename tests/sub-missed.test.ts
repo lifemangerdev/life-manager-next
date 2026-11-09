@@ -38,9 +38,11 @@ describe('expenses', () => {
 });
 
 describe('expense name', () => {
-  it('suggests budgets, then dishes, then past expenses, and keeps a dish link', () => {
+  it('suggests budgets, then dishes, then courses, then past expenses, and keeps a dish and course link', () => {
     const d = C.exp.f.find((f) => f.n === 'desc')!;
-    expect(d.from!.map((x) => x[0])).toEqual(['bud', 'dish', 'exp']);
+    expect(d.from!.map((x) => x[0])).toEqual(['bud', 'dish', 'crs', 'exp']);
+    expect(d.sl!({ title: 'React course', plat: 'Udemy' })).toBe('🎓 Course · Udemy');
+    expect(C.exp.f.some((f) => f.n === 'crs' && f.ref === 'crs')).toBe(true);
     expect(d.sl!({ desc: 'Chai', cat: 'Food' })).toBe('🧾 Past expense · Food');
     expect(d.sl!({ name: 'Milk', cat: 'Groceries' })).toBe('Groceries');
     expect(C.exp.f.some((f) => f.n === 'dish' && f.ref === 'dish')).toBe(true);
