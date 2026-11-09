@@ -475,6 +475,64 @@ function HBars({ rows, total, max = 8, title, wrap, onPick }: { rows: [string, n
   );
 }
 
+/** ⚖️ Which part of your split an expense goes to: investment and giving by its accounting head, category or name; else Need / Want. */
+export const splitBucket = (r: any, buds: any[]): string => {
+  const t = `${r.acct || ''} ${r.cat || ''} ${r.desc || ''}`.toLowerCase();
+  if (r.acct === 'Investment made' || /\b(invest\w*|sip|mutual funds?|stocks?|crypto|ppf|nps)\b/.test(t)) return 'invest';
+  if (/\b(charity|donations?|donat\w*|gifts?|giving|give|dakshina|zakat|daan)\b/.test(t)) return 'give';
+  if (/\b(savings?|recurring deposit|fixed deposit|rd|fd)\b/.test(t)) return 'save';
+  const nw = needOrWant(r, buds);
+  return nw === 'Need' ? 'needs' : nw === 'Want' ? 'wants' : '';
+};
+/**
+ * ⚖️ Your spending against the split set in Budget › ⚙️ Settings, for the period shown: what each part should have been
+ * (its share of the income) and what it was. Saving is what's left of the income; income is the period's earnings in
+ * Money In, else the monthly income from Settings for that many days.
+ */
+function SplitCheck({ rows, buds, from, to, days }: { rows: any[]; buds: any[]; from: string; to: string; days: number }) {
+  const { S } = useStore();
+  const list = useScopedList();
+  const split = S.budSplit;
+  if (!split) return <p className="mu" style={{ fontSize: 13 }}>⚖️ Set how your money should split (needs, wants, investment, saving, give) in <b>Budget › ⚙️ Settings</b> to see here how your spending compares.</p>;
+  const earned = sumOf(list('inc').filter((r: any) => !bizIds(r).length && (!r.type || r.type === 'Earning') && !r.owe && (!from || r.date >= from) && (!to || r.date <= to)), 'amt');
+  const income = earned || (+split.income ? (+split.income * days) / 30.4 : 0);
+  if (!income) return <p className="mu" style={{ fontSize: 13 }}>⚖️ Add this period’s earnings in Money In (or your monthly income in Budget › ⚙️ Settings) to compare your spending with your split.</p>;
+  const mine = rows.filter((r: any) => !bizIds(r).length);
+  const by: Record<string, number> = { needs: 0, wants: 0, invest: 0, save: 0, give: 0, '': 0 };
+  mine.forEach((r: any) => { by[splitBucket(r, buds)] += +r.amt || 0; });
+  const spent = sumOf(mine, 'amt');
+  // saving: what's left after everything else (plus anything put into savings as an expense)
+  const actual: Record<string, number> = { ...by, save: Math.max(0, income - (spent - by.save)) };
+  // more than planned is bad for needs and wants, good for the rest; less, the other way round
+  const goodMore = (k: string) => !['needs', 'wants'].includes(k);
+  return (
+    <div className="card split-check">
+      <h4 style={{ marginTop: 0 }}>⚖️ Your spending vs your split <small className="mu" style={{ fontWeight: 400 }}>· income {money(Math.round(income))}{earned ? '' : ' (from Settings)'}</small></h4>
+      <table className="bsplit">
+        <thead><tr><th>Part</th><th>Planned</th><th>Actual</th><th /></tr></thead>
+        <tbody>
+          {BUD_SPLIT.map(([k, l]) => {
+            const pct = +split[k] || 0, plan = (income * pct) / 100, act = actual[k] || 0, diff = Math.round(act - plan);
+            const good = diff === 0 || (diff > 0) === goodMore(k);
+            return (
+              <tr key={k}>
+                <td><b>{l}</b></td>
+                <td>{money(Math.round(plan))} <small className="mu">{pct}%</small></td>
+                <td>{money(Math.round(act))} <small className="mu">{Math.round((act / income) * 100)}%</small></td>
+                <td style={{ color: good ? 'var(--gr)' : 'var(--rd)', fontWeight: 600 }}>{Math.abs(diff) < 1 ? '✓ On plan' : `${money(Math.abs(diff))} ${diff > 0 ? 'extra' : 'less'}`}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>
+        {by[''] ? <>{money(Math.round(by['']))} of spending isn’t marked Need or Want, so it isn’t in a part yet. </> : null}
+        Investment and giving are spotted by accounting head, category or name (e.g. SIP, mutual fund, charity, gift); saving is what’s left of the income.
+      </p>
+    </div>
+  );
+}
+
 /** Expense analytics for one scope: `biz` '*' = everything, '' = personal, else that business's. */
 const inScope = (biz: string) => (r: any) => biz === '*' || (biz ? inBiz(r, biz) : !bizIds(r).length);
 export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
@@ -526,6 +584,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         <Stat l="🛍️ Spent on wants" v={money(wantsTotal)} s={total ? `${Math.round((wantsTotal / total) * 100)}% of spending` : undefined} />
         <Stat l="⚠️ Unbudgeted" v={money(unplannedTotal)} s={total ? `${Math.round((unplannedTotal / total) * 100)}% of spending · ${unplanned.length} expense${unplanned.length === 1 ? '' : 's'}` : undefined} c={unplannedTotal ? 'var(--am)' : undefined} />
       </Stats>
+      {biz === '' || (biz === '*' && scope !== 'work') ? <SplitCheck rows={rows} buds={buds} from={from} to={to} days={days} /> : null}
 
 
       <div className="an-grid">
