@@ -1,0 +1,11 @@
+import { expect, it } from 'vitest';
+import { C } from '@/lib/config';
+
+it('a vendor form comes in Main and Other boxes, every asked field in one', () => {
+  const s = C.ven.sections!;
+  expect(s.map(([t]) => t)).toEqual(['📝 Main', '🗂️ Other']);
+  expect(s[0][1].filter((n) => n !== 'biz')).toEqual(['name', 'logo', 'share', 'vcat', 'pcatg', 'pref']);
+  expect(s[1][1].filter((n) => ['addr', 'tags', '__pics', 'notes'].includes(n))).toEqual(['addr', 'tags', '__pics', 'notes']);
+  const listed = new Set(s.flatMap(([, ns]) => ns));
+  expect(C.ven.f.filter((f) => !listed.has(f.n) && !f.hide).map((f) => f.n)).toEqual([]);
+});

@@ -1147,6 +1147,11 @@ export const C: Record<string, Collection> = {
     ],
     sort: 'name',
     asc: true,
+    // the add / edit form in two boxes: who they are, and the rest
+    sections: [
+      ['📝 Main', ['name', 'logo', 'share', 'biz', 'vcat', 'pcatg', 'pref']],
+      ['🗂️ Other', ['addr', 'web', 'phone', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
+    ],
   },
 
   /* ---------- Feedback ---------- */
