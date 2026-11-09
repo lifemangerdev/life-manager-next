@@ -594,6 +594,8 @@ export function Expenses() {
   // 🍲 named after a dish: linked to it (as a budget's name links to the budget)
   const dishOf = (r: any) => { const n = String(r.desc || '').trim().toLowerCase(); return n ? list('dish').find((d: any) => String(d.name || '').trim().toLowerCase() === n) : null; };
   const linkDish = (r: any) => { const d = dishOf(r), id = d ? d.id : null; if ((r.dish ?? null) !== id) patch('exp', r.id, { dish: id }); };
+  // 🎓 named after a course (a paid one): linked to it, the same way
+  const linkCourse = (r: any) => { const n = String(r.desc || '').trim().toLowerCase(), c = n ? list('crs').find((x: any) => String(x.title || '').trim().toLowerCase() === n) : null, id = c ? c.id : null; if ((r.crs ?? null) !== id) patch('exp', r.id, { crs: id }); };
   const keepAcct = (r: any) => { if (!r.acct) patch('exp', r.id, { acct: expHead(r, budgetOf(r, list('bud'))) }); };
   // 💼 Work: the table leaves out what's for personal spending (who it's shared with, splits, the time, the accounting head)
   const inWork = useScope() === 'work';
@@ -612,7 +614,7 @@ export function Expenses() {
       fieldTotals={{ amt: (shown) => money(sumOf(shown, 'amt')) }}
       titleSuffix={(r) => (lookOf(budgetOf(r, list('bud'))) ? <Look b={budgetOf(r, list('bud'))} /> : null)}
       // the budget item it was bought for lends its photo (or its software's logo)
-      picOf={(r) => { const b = budgetOf(r, list('bud')); return b?.photo || (b?.sw && list('sw').find((x: any) => String(x.id) === String(b.sw))?.photo) || (r.dish && list('dish').find((x: any) => String(x.id) === String(r.dish))?.photo) || dishOf(r)?.photo || null; }}
+      picOf={(r) => { const b = budgetOf(r, list('bud')); return b?.photo || (b?.sw && list('sw').find((x: any) => String(x.id) === String(b.sw))?.photo) || (r.dish && list('dish').find((x: any) => String(x.id) === String(r.dish))?.photo) || (r.crs && list('crs').find((x: any) => String(x.id) === String(r.crs))?.photo) || dishOf(r)?.photo || null; }}
       empty={biz === '*' ? 'No expenses yet.' : biz ? `No expenses for ${bizName(biz)} yet.` : 'No expenses yet.'}
       filter={biz === '*' ? undefined : (r) => (biz ? inBiz(r, biz) : !bizIds(r).length)}
       exportable="Expenses"
@@ -639,8 +641,8 @@ export function Expenses() {
         )
       }
       onFormReset={() => setLinked(null)}
-      onAdded={(r) => { payee(direct(r)); keepAcct(r); linkDish(r); toBank('exp', null, r); }}
-      onEdited={(b, r) => { payee(direct(r)); keepAcct(r); linkDish(r); toBank('exp', b, r); }}
+      onAdded={(r) => { payee(direct(r)); keepAcct(r); linkDish(r); linkCourse(r); toBank('exp', null, r); }}
+      onEdited={(b, r) => { payee(direct(r)); keepAcct(r); linkDish(r); linkCourse(r); toBank('exp', b, r); }}
       // ✏️ change the ticked expenses together (business, date, category, product category, paid to, place, bank account)
       bulk={(rows, clear) => <BulkExpense rows={rows} onDone={(pairs) => { pairs.forEach(([b, r]) => { payee(direct(r)); keepAcct(r); toBank('exp', b, r); }); clear(); }} />}
       onDeleted={(r) => toBank('exp', r, null)}

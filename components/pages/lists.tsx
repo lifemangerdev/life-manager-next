@@ -1157,10 +1157,12 @@ function CoursesPage() {
       </ul>
     );
   };
+  // 💸 what it cost: expenses named after it (Finance › Expenses links them)
+  const spentCol: Extra = { l: 'Spent', ic: '💸', cell: (r) => { const n = sumOf(list('exp').filter((e: any) => String(e.crs ?? '') === String(r.id)), 'amt'); return n ? money(n) : null; } };
   return (
   <>
   <Hint>Paste a course link (Udemy, Coursera, YouTube…) and the title, cover, platform, language and length are filled in — plus the instructor for YouTube.</Hint>
-  <StatusList k="crs" afterSave={(r, b) => syncBackLinks(list, patch, 'crs', 'skills', 'from', b ?? null, r)} label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[timeCol, vidCol, skillsCol('crs')]} person={['Instructor', 'inst']} onChange={fillCourse} parentField="parent" childLabel="module" rowAct={play} subRows={vidRows} />
+  <StatusList k="crs" afterSave={(r, b) => syncBackLinks(list, patch, 'crs', 'skills', 'from', b ?? null, r)} label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[timeCol, vidCol, skillsCol('crs'), spentCol]} person={['Instructor', 'inst']} onChange={fillCourse} parentField="parent" childLabel="module" rowAct={play} subRows={vidRows} />
   </>
 );
 }

@@ -497,8 +497,10 @@ export const C: Record<string, Collection> = {
       { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']], filter: true },
       // a budget item or a dish (Diet › Dishes) picked here links the expense to it (its photo shows with the name)
       // and past expenses' names not in the budget (a name in both shows once, as the budget)
-      f('desc', 'Name', '📝', 'combo', { from: [['bud', 'name', '🎯 Budget'], ['dish', 'name', '🍲 Dish'], ['exp', 'desc', '🧾 Past expense']], sl: (r) => ('desc' in r ? `🧾 Past expense${r.cat ? ` · ${r.cat}` : ''}` : r.cat || r.cuisine), ph: 'Search budgets, dishes and past expenses, or type a name' }),
+      f('desc', 'Name', '📝', 'combo', { from: [['bud', 'name', '🎯 Budget'], ['dish', 'name', '🍲 Dish'], ['crs', 'title', '🎓 Course'], ['exp', 'desc', '🧾 Past expense']], sl: (r) => ('desc' in r ? `🧾 Past expense${r.cat ? ` · ${r.cat}` : ''}` : 'title' in r ? `🎓 Course${r.plat ? ` · ${r.plat}` : ''}` : r.cat || r.cuisine), ph: 'Search budgets, dishes, courses and past expenses, or type a name' }),
       f('dish', 'Dish', '🍲', 'ref', { ref: 'dish', rl: (r) => r.name, none: '—', hide: true, noCol: true, noShow: true }),
+      // 🎓 a paid course (Study › Courses) named here: linked, like a dish (its cover shows with the name; the course shows what it cost)
+      f('crs', 'Course', '🎓', 'ref', { ref: 'crs', rl: (r) => r.title, none: '—', hide: true, noCol: true, noShow: true }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), PRODCAT_F, f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Amount per qty', '💲', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true, mul: ['qty', 'unit'] }),
