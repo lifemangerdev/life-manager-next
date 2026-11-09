@@ -5,7 +5,7 @@ import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/
 import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, chipValues, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
-import { fmtWater, MUSCLES, WATER_GOAL } from '@/lib/config';
+import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { dishCost, foodsOf, mealCost, newDishes, planLines, renameInPlan } from '@/lib/dishes';
@@ -463,7 +463,11 @@ function Exercises() {
   return (
     <Crud
       k="exer" empty="No exercises yet. Add one, or put one in your plan." editable photoInTitle confirmDelete="exercise"
-      onEdited={renamed}
+      // 🗒️ Details starts from the notes template
+      defaults={{ notes: EXER_NOTES }}
+      // the notes template left as it was isn't kept (an empty template isn't details)
+      onAdded={(x) => { if (String(x.notes || '').trim() === EXER_NOTES.trim()) patch('exer', x.id, { notes: '' }); }}
+      onEdited={(b, x) => { renamed(b, x); if (String(x.notes || '').trim() === EXER_NOTES.trim()) patch('exer', x.id, { notes: '' }); }}
       // ✓ green beside the name of an exercise that's in your workout plan
       titleSuffix={(x) => (inPlan(x).length ? <span className="inplan" title={`In your workout plan (${inPlan(x).map((r: any) => r.day).join(', ')})`} aria-label="In your workout plan">✓</span> : null)}
       extra={[{ l: 'In your plan', ic: '📅', cell: (x) => { const ex = inPlan(x); return ex.length ? (

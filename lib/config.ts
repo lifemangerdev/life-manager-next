@@ -422,6 +422,8 @@ export const WATER_GOAL = 3000; // ml a day, until you set your own
 const IN_PLAN_F = f('inPlan', 'In your workout plan?', '📅', 'checkbox', { derive: (r, l) => !!l?.('wp').some((x: any) => String(x.ex ?? '').trim().toLowerCase() === String(r.name ?? '').trim().toLowerCase()), yn: ['✓ In your plan', 'Not in your plan'], noCol: true, noShow: true, filter: true });
 export const EX_TYPES = ['Physical exercise', 'Yoga', 'Other'];
 export const YOGA_TYPES = ['Standing', 'Seated', 'Balancing', 'Forward bend', 'Backbend', 'Twist', 'Inversion', 'Lying down', 'Restorative', 'Breathing (pranayama)', 'Meditation', 'Flow (e.g. Sun salutation)'];
+/** 🗒️ The Details a new physical exercise starts with: fill in what applies, delete the rest. */
+export const EXER_NOTES = '🎯 How to do it:\n1. \n2. \n3. \n\n✅ Tips:\n- \n\n⚠️ Common mistakes:\n- ';
 const VIA_F = f('via', 'Via', '🧰', 'select', { o: VIA, none: '—', opt: true, filter: true, inline: true });
 // 🏋️ with equipment: which, picked from your budget items (e.g. Dumbbells, Yoga mat)
 const EQUIP_F = f('equip', 'Which equipment', '🏋️', 'links', { opt: true, showWhen: ['via', ['Equipment']], ph: 'Search your budget items, e.g. Dumbbells', links: [['bud', 'name', '🎯 Budget item', 'photo']] });
@@ -737,8 +739,19 @@ export const C: Record<string, Collection> = {
     IN_PLAN_F,
   ], sort: 'name', asc: true, unique: 'name' },
   // 🧰 how an exercise is done: with equipment or with your own bodyweight
-  exer: { f: [f('name', 'Exercise', '🏋️'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest' }), VIA_F, EQUIP_F, f('notes', 'Notes', '🗒️'),
-    IN_PLAN_F], sort: 'name', asc: true, unique: 'name' },
+  exer: { f: [f('name', 'Exercise', '🏋️'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest' }), VIA_F, EQUIP_F,
+    // 📶 how hard it is
+    f('level', 'Level', '📶', 'select', { o: ['Beginner', 'Intermediate', 'Advanced'], none: '—', opt: true, filter: true }),
+    // 🔁 how you usually do it (the workout plan can still set its own for a day)
+    SETS_F, REPS_F, f('rest', 'Rest between sets', '⏸️', 'number', { opt: true, ph: 'Seconds, e.g. 60', fmt: (v) => (+v ? `${+v} s` : '—') }),
+    // 🗒️ a new one starts from the notes template (EXER_NOTES): how to do it, tips, common mistakes
+    f('notes', 'Details', '🗒️', 'text', { para: true, opt: true, ph: 'How to do it, tips, common mistakes' }),
+    IN_PLAN_F], sort: 'name', asc: true, unique: 'name',
+    // the add / edit form in two boxes: what it is, and how you do it
+    sections: [
+      ['📝 Main', ['name', 'mus', 'photo', 'via', 'equip', 'level']],
+      ['ℹ️ Info', ['sets', 'reps', 'rest', 'notes']],
+    ] },
   muscle: { f: [f('name', 'Muscle', '💪'), f('parent', 'Part of', '↳', 'ref', { ref: 'muscle', rl: (r) => r.name, none: '— (a main muscle)', opt: true, noCol: true, noShow: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   // one exercise of the plan: its day, which of that day's muscle targets it works (the targets themselves are set per
   // day, in `wpDays`), then sets × reps, rest between sets and / or a duration
