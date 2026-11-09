@@ -1,10 +1,11 @@
 'use client';
-import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { bizIds, C, jobLabel, onSide, rowScope, Side, sideDefaults, wcatIcon, wcatValues } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
-import { fmtDate, today } from '@/lib/util';
+import { fmtDate, money, today } from '@/lib/util';
+import { NavCtx } from './home';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, checkItems, ChecklistView, Crud, FoldAllBar, FoldBtn, Hint, LinkText, safeText, statusCls, useFolded } from '../Crud';
@@ -108,6 +109,10 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
     .filter((r: any) => !r.arch && r.status !== 'Completed' && (side === '*' || [side, 'both'].includes(rowScope(C.todo, r))))
     .sort((a: any, b: any) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || (a.ord ?? 1e9) - (b.ord ?? 1e9));
   const MAX = 12;
+  // ⚡ Buy ASAP (as in Budget): items that are Important, Urgent and out of stock
+  const nav = useContext(NavCtx);
+  const asap = list('bud').filter((b: any) => !b.arch && b.important && b.urgent && !b.stock && onSide(b, side));
+  const price = (b: any) => +b.cur || +b.ideal || +b.min || 0;
   // ✏️ a task opens in its edit pop-up, right here
   const [taskEditor, editTask, addTask] = useTodoEditor();
   // ＋ a goal, in the Goals list's own add pop-up
@@ -190,6 +195,22 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
         ) : <p className="mu">Nothing to do 🎉</p>}
         {more(tasks.length, 'todo', 'tasks')}
         {taskEditor}
+      </section>
+      <section className="card ov-sec">
+        <div className="ov-h"><h3>⚡ Buy ASAP <span className="mu">({asap.length})</span></h3><button type="button" className="fclear" onClick={() => nav('fin', 'budget#buy-asap')}>Open →</button></div>
+        {asap.length ? (
+          <ul className="ov-list">
+            {asap.slice(0, MAX).map((b: any) => (
+              <li key={b.id}>
+                {b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : null}
+                <span className="ov-t">{safeText(b.name) || 'Untitled item'}</span>
+                <small className="mu">{[price(b) ? money(price(b) * (+b.qty || 1)) : '', +b.qty > 1 ? `× ${b.qty}` : ''].filter(Boolean).join(' · ')}</small>
+                <button type="button" className="fclear" title="Bought: mark it in stock (it leaves this list)" onClick={() => patch('bud', b.id, { stock: true, edited: new Date().toISOString() })}>🛒 Bought</button>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mu">Nothing to buy urgently 🎉 <small>(budget items marked Important and Urgent, and out of stock, show here)</small></p>}
+        {asap.length > MAX ? <button type="button" className="fclear ov-more" onClick={() => nav('fin', 'budget#buy-asap')}>+{asap.length - MAX} more items →</button> : null}
       </section>
     </div>
     </>

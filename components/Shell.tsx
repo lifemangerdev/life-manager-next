@@ -434,12 +434,15 @@ function AppShell() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scope, route.tab, route.sub]);
   const go = (tab: string, sub: string) => {
+    // "budget#buy-asap": a page, opened on one of its tabs
+    let tabSlug = '';
+    if (sub.includes('#')) [sub, tabSlug] = sub.split('#');
     // ✅ Todo is a tab of Vision and Goals now: a link to it opens that tab there
     if (tab === 'todo') { try { localStorage.setItem('lifemgr-goal-level', 'todo'); } catch {} window.dispatchEvent(new Event('lm-goal-level')); tab = 'goals'; sub = 'x'; }
     // a page that's gone (an old link) opens the Overview rather than breaking the app
     if (!NAV.some((n) => n.k === tab)) { tab = 'home'; sub = 'x'; }
     // a link to one tab of a page (a progress photo's origin)
-    const path = routePath(tab, sub, scope) + (TAB_LINKS[`${tab}:${sub}`] ? `?tab=${TAB_LINKS[`${tab}:${sub}`]}` : '');
+    const path = routePath(tab, sub, scope) + (tabSlug ? `?tab=${tabSlug}` : TAB_LINKS[`${tab}:${sub}`] ? `?tab=${TAB_LINKS[`${tab}:${sub}`]}` : '');
     if (!readOnly && location.pathname + location.search !== path) history.pushState(null, '', path);
     setRoute({ tab, sub });
     try { sessionStorage.setItem('lifemgr-route', JSON.stringify({ tab, sub })); } catch {}
