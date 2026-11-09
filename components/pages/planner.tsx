@@ -813,9 +813,9 @@ export const habitSentence = (h: any, placeName = '') => {
   const parts = [
     String(h?.after || '').trim() && `after ${String(h.after).trim()}`,
     String(h?.before || '').trim() && `before ${String(h.before).trim()}`,
-    h?.from && `at ${fmtTime(h.from)}`,
-    +h?.minDur > 0 && `for ${fmtMins(+h.minDur)}`,
+    h?.from && h?.to ? `from ${fmtTime(h.from)} to ${fmtTime(h.to)}` : h?.from && `at ${fmtTime(h.from)}`,
     placeName.trim() && `in ${placeName.trim()}`,
+    (spanMins(h?.from, h?.to) || +h?.minDur > 0) && `for ${fmtSpan(spanMins(h?.from, h?.to) || +h.minDur)}`,
     why && `to ${why}`,
   ].filter(Boolean);
   return parts.length ? `Do ${String(h?.name || '').trim()} ${parts.join(' ')}` : '';
@@ -1087,7 +1087,8 @@ export function Habits() {
   // the tracker only ticks and times habits: editing, deleting and archiving are on the Manage habits tab
   const acts = (h: any) => <span className="hacts">{play(h)}</span>;
   // ✍️ the habit as a sentence, under its name
-  // like the Ideal schedule's line: plain words, what you set in bold
+  // like the schedules' line: plain words, what you set in bold; how long from its times, else its minimum duration
+  const habSpan = (h: any) => spanMins(h.from, h.to) || (+h.minDur > 0 ? +h.minDur : 0);
   const habitLine = (h: any) => {
     const place = h.plc ? String(list('plc').find((p: any) => String(p.id) === String(h.plc))?.title || '') : '';
     if (!habitSentence(h, place)) return null;
@@ -1097,9 +1098,9 @@ export function Habits() {
         Do <b>{h.name}</b>
         {String(h.after || '').trim() ? <> after <b>{String(h.after).trim()}</b></> : null}
         {String(h.before || '').trim() ? <> before <b>{String(h.before).trim()}</b></> : null}
-        {h.from ? <> at <b>{fmtTime(h.from)}</b></> : null}
-        {+h.minDur > 0 ? <> for <b>{fmtMins(+h.minDur)}</b></> : null}
+        {h.from && h.to ? <> from <b>{fmtTime(h.from)}</b> to <b>{fmtTime(h.to)}</b></> : h.from ? <> at <b>{fmtTime(h.from)}</b></> : null}
         {place.trim() ? <> in <b>{place.trim()}</b></> : null}
+        {habSpan(h) ? <> for <b>{fmtSpan(habSpan(h))}</b></> : null}
         {why ? <> to <b>{why}</b></> : null}
       </span>
     );
@@ -1706,7 +1707,8 @@ export function SchLine({ r }: { r: any }) {
   // reads on from the line, typed with its "to" or without
   const why = String(r.why || '').trim().replace(/^to\s+/i, '');
   const place = r.plc ? list('plc').find((p: any) => String(p.id) === String(r.plc))?.title : '';
-  const span = fmtSpan(spanMins(r.from, r.to));
+  // how long: from its start and end, else its minimum duration
+  const span = fmtSpan(spanMins(r.from, r.to) || (+r.minDur > 0 ? +r.minDur : 0));
   return (
     <>
       Do <b>{r.title || 'Untitled'}</b>
