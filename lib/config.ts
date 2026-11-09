@@ -651,7 +651,9 @@ export const C: Record<string, Collection> = {
       f('minBrand', 'Minimum version brands', '🏷️', 'chips', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Boat', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'] }), f('curBrand', 'Current version brands', '🏷️', 'chips', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Sony', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'] }), f('idealBrand', 'Ideal version brands', '🏷️', 'chips', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Bose', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'] }),
       f('curName', 'Current version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-CH720N' }), f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true }),
       f('lim', 'Total amount', '💵', 'number', { m: true, hide: true, mul: ['qty', 'cur'], mulAvg: ['min', 'ideal'] }),
-      f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'], tick: true }),
+      // 📦 how many you have; in stock only when it covers the qty (lib/budstock: the budget page works `stock` out from it)
+      f('have', 'In stock (qty)', '📦', 'number', { opt: true, ph: 'How many you have now, e.g. 2' }),
+      f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'], tick: true, hide: true }),
       f('brands', 'Brands', '🏷️', 'chips', { opt: true, quiet: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
       f('direct', 'Bought from the brand directly', '🏷️', 'checkbox', { mini: true }),
       f('merch', 'Where you buy it', '🏪', 'chips', { opt: true, hideWhen: ['direct', ['on']], ph: 'Shops or apps, e.g. Blinkit, Zomato, the local shop', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['exp', 'merch'], ['bud', 'merch']], logoFrom: ['ven', 'name', 'logo'], filter: true }),
@@ -670,7 +672,7 @@ export const C: Record<string, Collection> = {
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
         '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'wt', 'wtU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork']],
       ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork', 'minName', 'minBrand', 'min', 'curName', 'curBrand', 'cur', 'idealName', 'idealBrand', 'ideal', 'lim']],
-      ['🗂️ Others', ['__pics', 'notes', 'isHab', 'twin', 'plc', 'sw', 'stock', 'tags', 'docs', 'isBag', 'bagKept', 'inside', 'arch']],
+      ['🗂️ Others', ['__pics', 'notes', 'isHab', 'twin', 'plc', 'sw', 'have', 'stock', 'tags', 'docs', 'isBag', 'bagKept', 'inside', 'arch']],
     ],
   },
   debt: {

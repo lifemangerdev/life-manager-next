@@ -6,6 +6,7 @@ import { useScope } from '@/lib/scope';
 import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
 import { fmtDate, money, today } from '@/lib/util';
 import { NavCtx } from './home';
+import { budHave, budNeed, stockAs } from '@/lib/budstock';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, checkItems, ChecklistView, Crud, FoldAllBar, FoldBtn, Hint, LinkText, safeText, statusCls, useFolded } from '../Crud';
@@ -206,8 +207,8 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
               <li key={b.id}>
                 {b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : null}
                 <span className="ov-t">{safeText(b.name) || 'Untitled item'}</span>
-                <small className="mu">{[price(b) ? money(price(b) * (+b.qty || 1)) : '', +b.qty > 1 ? `× ${b.qty}` : ''].filter(Boolean).join(' · ')}</small>
-                <button type="button" className="fclear" title="Bought: mark it in stock (it leaves this list)" onClick={() => patch('bud', b.id, { stock: true, edited: new Date().toISOString() })}>🛒 Bought</button>
+                <small className="mu">{[price(b) ? money(price(b) * (+b.qty || 1)) : '', +b.qty > 1 ? `× ${b.qty}` : '', budHave(b) ? `📦 have ${budHave(b)} of ${budNeed(b)}` : ''].filter(Boolean).join(' · ')}</small>
+                <button type="button" className="fclear" title="Bought: mark it in stock (it leaves this list)" onClick={() => patch('bud', b.id, { ...stockAs(b, true), edited: new Date().toISOString() })}>🛒 Bought</button>
               </li>
             ))}
           </ul>

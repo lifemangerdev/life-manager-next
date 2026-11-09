@@ -4,6 +4,7 @@ import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
 import { bizCatList, bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues } from '@/lib/config';
+import { askHave, budHave, haveStock, stockAs, stockText } from '@/lib/budstock';
 import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodIcon, prodTwinOf, renameCat, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
 import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
@@ -1349,7 +1350,7 @@ export function Budget() {
     const sw = list('sw').find((x: any) => String(x.id) === String(r.sw));
     // in stock ticks every platform it's on; out of stock unticks them
     if (sw && !!sw.stock !== !!r.stock) { const plats: string[] = [].concat(sw.plat || []); patch('sw', sw.id, { stock: !!r.stock, dlm: !!r.stock && plats.includes('Mobile application'), dld: !!r.stock && plats.includes('Desktop application') }); }
-    buds.filter((b: any) => b.id !== r.id && String(b.sw) === String(r.sw) && !!b.stock !== !!r.stock).forEach((b: any) => patch('bud', b.id, { stock: !!r.stock }));
+    buds.filter((b: any) => b.id !== r.id && String(b.sw) === String(r.sw) && !!b.stock !== !!r.stock).forEach((b: any) => patch('bud', b.id, stockAs(b, !!r.stock)));
   };
   const usage = (b: any) => {
     const s = budgetSpent(b, exps, buds), p = b.lim ? (s / b.lim) * 100 : 0;
@@ -1433,6 +1434,8 @@ export function Budget() {
     // a storage's contents and place are the ones in Lists › Bags
     const g = bagOf(x);
     if (g) x = { ...x, isBag: true, inside: [].concat(g.inside || []), bagKept: g.kept || '' };
+    // saved before stock was a count: what it has (all of it when it was in stock)
+    if (x.have === undefined || x.have === null || x.have === '') x = { ...x, have: budHave(x) };
     // saved before brands were asked per version: its brands show as the current version's
     const old = [].concat(x.brands || []).map(String).filter(Boolean);
     if (old.length && !budgetBrands(x).length) x = { ...x, curBrand: old };
@@ -1453,6 +1456,12 @@ export function Budget() {
   };
   // 📍 a budget item's place and that place's What's here stay the same
   // 🏷️ Brands = the minimum, current and ideal versions' brands; an item with none of those set keeps the brands it had
+  // 📦 in stock only when what you have covers the qty (a changed qty can make it short again)
+  const stockFix = (r: any) => {
+    const ch = haveStock(r, budHave(r));
+    if (ch.have !== r.have || ch.stock !== r.stock) patch('bud', r.id, ch);
+    return { ...r, ...ch };
+  };
   const brandSync = (before: any, r: any) => {
     const per = budgetBrands(r);
     const brands = per.length ? per : [].concat(before?.brands || []).map(String);
@@ -1543,7 +1552,7 @@ export function Budget() {
         ) : null}
         {b.notes ? <p className="bc-notes"><RichText text={b.notes} /></p> : null}
         <div className="bc-foot">
-          <YNToggle tick on={!!b.stock} labels={['In stock', 'Out of stock']} onChange={(v) => { patch('bud', b.id, { stock: v }); syncStock({ ...b, stock: v }); }} />
+          <button type="button" className={'fclear bc-stock' + (b.stock ? ' in' : ' out')} title="How many you have: tap to change" onClick={() => { const ch = askHave(b); if (!ch) return; patch('bud', b.id, { ...ch, edited: new Date().toISOString() }); syncStock({ ...b, ...ch }); }}>{b.stock ? '🟢 In stock' : '🔴 Out of stock'} · {stockText(b)}</button>
         </div>
       </>
     );
@@ -1605,8 +1614,8 @@ export function Budget() {
       return txt ? <span className="buy-qty" title="Purchase quantity">* {txt}</span> : null;
     };
     const stockDot = (r: any) => (
-      <button type="button" className={'stock-dot' + (r.stock ? ' in' : ' out')} title={`${r.stock ? 'In stock' : 'Out of stock'}: tap to change`} aria-label={`${r.name || 'Item'}: ${r.stock ? 'in stock' : 'out of stock'}`} aria-pressed={!!r.stock}
-        onClick={(e) => { e.stopPropagation(); patch('bud', r.id, { stock: !r.stock, edited: new Date().toISOString() }); }}>{r.stock ? '🟢' : '🔴'}</button>
+      <button type="button" className={'stock-dot' + (r.stock ? ' in' : ' out')} title={`${r.stock ? 'In stock' : 'Out of stock'} (${stockText(r)}): tap to say how many you have`} aria-label={`${r.name || 'Item'}: ${r.stock ? 'in stock' : 'out of stock'}`} aria-pressed={!!r.stock}
+        onClick={(e) => { e.stopPropagation(); const ch = askHave(r); if (ch) patch('bud', r.id, { ...ch, edited: new Date().toISOString() }); }}>{r.stock ? '🟢' : '🔴'}</button>
     );
     const asap = mode === 'asap';
     return (
@@ -1784,8 +1793,8 @@ export function Budget() {
       )}
       // 🏷️ Brands is asked per version (minimum, current, ideal), so it isn't in the form
       formHide={['brands']}
-      onAdded={(r0) => { const r = brandSync(null, r0); placeSync(null, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
-      onEdited={(b, r0) => { const r = brandSync(b, r0); varSync(r); placeSync(b, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
+      onAdded={(r0) => { const r = stockFix(brandSync(null, r0)); placeSync(null, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
+      onEdited={(b, r0) => { const r = stockFix(brandSync(b, { ...r0, ...(r0.have === '' || r0.have === undefined ? { have: budHave(b) } : {}) })); varSync(r); placeSync(b, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
       onDeleted={(r) => { placeSync(r, null); habGoneFor(r); bagGone(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
       prepEdit={prepBud}
     />

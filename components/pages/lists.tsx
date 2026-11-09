@@ -1,4 +1,5 @@
 'use client';
+import { stockAs } from '@/lib/budstock';
 import { Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { bizIds, C, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
@@ -1591,7 +1592,7 @@ export function Software() {
     if (!!s.stock !== stock) patch('sw', s.id, { stock });
     syncStock({ ...s, stock });
   };
-  const syncStock = (s: any) => subs(s).filter((b: any) => !!b.stock !== !!s.stock).forEach((b: any) => patch('bud', b.id, { stock: !!s.stock }));
+  const syncStock = (s: any) => subs(s).filter((b: any) => !!b.stock !== !!s.stock).forEach((b: any) => patch('bud', b.id, stockAs(b, !!s.stock)));
   // a brand typed on software that isn't in Vendors yet is added there (with the software's web link)
   // 🏪 a software that's also a vendor is listed in Vendors too (one link, whichever side it was ticked on); unticked, a vendor it made goes
   const sameVendor = (x: any, s: any) => String(x.name || '').trim().toLowerCase() === String(s.name || '').trim().toLowerCase();

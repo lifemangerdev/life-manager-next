@@ -1,4 +1,5 @@
 'use client';
+import { stockAs } from '@/lib/budstock';
 import { useState } from 'react';
 import { useStore } from '@/lib/store';
 import { BIZ_CATS_KEY, C } from '@/lib/config';
@@ -45,8 +46,10 @@ export function BulkBudget({ rows, onDone }: { rows: any[]; onDone: (pairs: [any
   const ch = bulkChanges(v), n = Object.keys(ch).length;
   const save = () => {
     const now = new Date().toISOString();
-    const pairs = rows.map((r) => [r, { ...r, ...ch, edited: now }] as [any, any]);
-    pairs.forEach(([r]) => patch('bud', r.id, { ...ch, edited: now }));
+    // 📦 in / out of stock: all of each item's qty, or none
+    const each = (r: any) => ({ ...ch, ...('stock' in ch ? stockAs(r, !!ch.stock) : {}), edited: now });
+    const pairs = rows.map((r) => [r, { ...r, ...each(r) }] as [any, any]);
+    pairs.forEach(([r]) => patch('bud', r.id, each(r)));
     onDone(pairs);
     setOpen(false); setV({});
   };

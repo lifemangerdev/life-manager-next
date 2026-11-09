@@ -88,9 +88,9 @@ it('By category: an item for Both goes by its 💼 Category for work in a busine
   expect(card('Bills')?.textContent).toContain('Wifi with router');
 });
 
-it('By category / By business area cards show 🟢 in stock or 🔴 out of stock by each item, and a tap switches it', async () => {
+it('By category / By business area cards show 🟢 in stock or 🔴 out of stock by each item, and a tap asks how many you have', async () => {
   await new Promise((r) => setTimeout(r, 100));
-  rows.bud.push({ id: 40, name: 'Rice bag', share: 'Personal', cat: 'Groceries', stock: true }, { id: 41, name: 'Oil can', share: 'Personal', cat: 'Groceries' });
+  rows.bud.push({ id: 40, name: 'Rice bag', share: 'Personal', cat: 'Groceries', stock: true }, { id: 41, name: 'Oil can', share: 'Personal', cat: 'Groceries', qty: 3 });
   const { Budget } = await import('@/components/pages/finance');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Budget)); });
@@ -101,8 +101,13 @@ it('By category / By business area cards show 🟢 in stock or 🔴 out of stock
   expect(dot('Rice bag').textContent).toBe('🟢');
   expect(dot('Oil can').textContent).toBe('🔴');
   patch.mockClear();
+  // 2 of its 3: still out of stock; all 3: in stock
+  window.prompt = () => '2';
   await act(async () => { dot('Oil can').click(); });
-  expect(patch).toHaveBeenCalledWith('bud', 41, expect.objectContaining({ stock: true }));
+  expect(patch).toHaveBeenCalledWith('bud', 41, expect.objectContaining({ have: 2, stock: false }));
+  window.prompt = () => '3';
+  await act(async () => { dot('Oil can').click(); });
+  expect(patch).toHaveBeenCalledWith('bud', 41, expect.objectContaining({ have: 3, stock: true }));
 });
 
 it('the grouped Budget cards show each item’s purchase quantity', async () => {
