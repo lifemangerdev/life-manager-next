@@ -490,7 +490,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
   const first = from || rows.reduce((a: string, r: any) => (r.date && r.date < a ? r.date : a), today());
   const days = Math.max(1, Math.round((new Date(to || today()).getTime() - new Date(first).getTime()) / 864e5) + 1);
   const biggest = rows.reduce((a: any, r: any) => (!a || +r.amt > +a.amt ? r : a), null);
-  // planned = counted against one of your budgets; unplanned = no budget covers it
+  // budgeted = counted against one of your budgets; unbudgeted = no budget covers it
   const unplanned = rows.filter((r: any) => !budgetOf(r, buds));
   const unplannedTotal = sumOf(unplanned, 'amt');
   // the bank account an expense was paid from, as "HDFC ••1234"
@@ -524,7 +524,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         <Stat l="📅 Daily average" v={money(total / days)} s={`over ${days} day${days === 1 ? '' : 's'}`} />
         <Stat l="🏆 Biggest expense" v={biggest ? money(biggest.amt) : '—'} s={biggest ? biggest.desc : undefined} />
         <Stat l="🛍️ Spent on wants" v={money(wantsTotal)} s={total ? `${Math.round((wantsTotal / total) * 100)}% of spending` : undefined} />
-        <Stat l="⚠️ Unplanned" v={money(unplannedTotal)} s={total ? `${Math.round((unplannedTotal / total) * 100)}% of spending · ${unplanned.length} expense${unplanned.length === 1 ? '' : 's'}` : undefined} c={unplannedTotal ? 'var(--am)' : undefined} />
+        <Stat l="⚠️ Unbudgeted" v={money(unplannedTotal)} s={total ? `${Math.round((unplannedTotal / total) * 100)}% of spending · ${unplanned.length} expense${unplanned.length === 1 ? '' : 's'}` : undefined} c={unplannedTotal ? 'var(--am)' : undefined} />
       </Stats>
 
 
@@ -549,8 +549,8 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
           const costDirection = budgetOf(r, buds)?.cdir;
           return costDirection === 'Direct cost' ? '🎯 Direct cost' : '🏢 Indirect cost';
         })} total={total} /> : null}
-        {/* (planned vs unplanned stays the last chart) */}
-        {scope !== 'all' ? <Breakdown mode={chart} title="🎯 Planned vs unplanned" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Planned (in a budget)' : '⚠️ Unplanned (no budget)'))} total={total} /> : null}
+        {/* (budgeted vs unbudgeted stays the last chart) */}
+        {scope !== 'all' ? <Breakdown mode={chart} title="🎯 Budgeted vs unbudgeted" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Budgeted (in a budget)' : '⚠️ Unbudgeted (no budget)'))} total={total} /> : null}
       </div>
     </>
   );
@@ -605,7 +605,7 @@ export function Expenses() {
       duplicable
       dupSameName
       dupReset={{ date: today(), time: '', att: null }}
-      // the tick box and Expense name stay put while the table scrolls sideways (the name is the first column)
+      // the tick box and Name stay put while the table scrolls sideways (the name is the first column)
       freeze
       tableOrder={['desc', '*']}
       // the total of what's shown, following search and filters as they change
@@ -620,7 +620,7 @@ export function Expenses() {
       tableHide={inWork ? ['share', 'with', 'time', 'acct'] : undefined}
       ownView={{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Expenses" /> }}
       extra={[
-        { l: 'Planned?', ic: '🎯', cell: (r) => { const b = budgetOf(r, list('bud')); return b ? <span className="tag">🎯 {b.name || b.cat}</span> : <span className="tag" style={{ color: 'var(--am)' }}>⚠️ Unplanned</span>; } },
+        { l: 'Budgeted?', ic: '🎯', cell: (r) => { const b = budgetOf(r, list('bud')); return b ? <span className="tag">🎯 {b.name || b.cat}</span> : <span className="tag" style={{ color: 'var(--am)' }}>⚠️ Unbudgeted</span>; } },
         // a group expense: my share of it, and who owes whom
         ...(inWork ? [] : [{ l: 'Group split', ic: '👥', after: 'share', cell: (r: any) => {
           if (r.share !== 'Group') return null;
@@ -635,7 +635,7 @@ export function Expenses() {
         linked ? (
           <p className="mu" style={{ marginTop: 0 }}>🎯 Counts towards budget <b>{linked.name}</b> · {catLabel(list(FIN_CATS_KEY), linked.cat)}</p>
         ) : (
-          <p className="mu" style={{ marginTop: 0 }}>⚠️ <b>Unplanned</b> <InfoTip text="Not in any budget yet. Start typing a budget’s name to link it (its category is filled in for you); otherwise it counts as unplanned in Analytics." /></p>
+          <p className="mu" style={{ marginTop: 0 }}>⚠️ <b>Unbudgeted</b> <InfoTip text="Not in any budget yet. Start typing a budget’s name to link it (its category is filled in for you); otherwise it counts as unplanned in Analytics." /></p>
         )
       }
       onFormReset={() => setLinked(null)}

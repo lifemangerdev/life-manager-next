@@ -11,13 +11,13 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => stor
 // (All mode shows these charts once, by side: they're checked on the Personal side)
 vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => 'life' }));
 
-it('Planned vs unplanned is the last chart in expense analytics', async () => {
+it('Budgeted vs unbudgeted is the last chart in expense analytics', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { ExpenseAnalytics } = await import('@/components/pages/finance');
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
   await act(async () => { root.render(h(ExpenseAnalytics, { biz: '*' })); });
   const cards = [...el.querySelectorAll('.an-grid > *')];
-  expect(cards.at(-1)!.textContent).toContain('Planned vs unplanned');
+  expect(cards.at(-1)!.textContent).toContain('Budgeted vs unbudgeted');
   await act(async () => { root.unmount(); });
 });

@@ -58,7 +58,7 @@ const WORDS: [RegExp, string][] = [
   [/\bwrite|writing|journal|blog/, '✍️'], [/\bmeeting|call\b/, '📞'], [/\bemail|mail/, '📧'], [/\bhealth|doctor|medic|hospital/, '🩺'],
   [/\bbank/, '🏦'], [/\bfuel|petrol|diesel/, '⛽'], [/\belectric|power bill/, '💡'], [/\binternet|wifi|broadband|mobile recharge/, '📶'],
   [/\binsurance/, '🛡️'], [/\btax/, '🧾'], [/\bloan|emi|debt/, '💸'], [/\bsubscription/, '🔁'], [/\bcar|bike|vehicle/, '🚗'],
-  [/\bplanned/, '🎯'], [/\bunplanned/, '⚠️'], [/\bcity|town/, '🏙️'], [/\bstate|province/, '🗺️'],
+  [/\bplanned/, '🎯'], [/\bunplanned/, '⚠️'], [/\bbudgeted/, '🎯'], [/\bunbudgeted/, '⚠️'], [/\bcity|town/, '🏙️'], [/\bstate|province/, '🗺️'],
 ];
 
 // country name → flag (e.g. "India" → 🇮🇳), built once from the browser's own region names

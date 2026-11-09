@@ -8,7 +8,7 @@ const rows: Record<string, any[]> = { exp: [{ id: 1, share: 'Personal', desc: 'M
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('the expenses table keeps Expense name fixed when scrolling sideways', async () => {
+it('the expenses table keeps Name fixed when scrolling sideways', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   localStorage.setItem('lifemgr-view-exp', 'table');
   const { Expenses } = await import('@/components/pages/finance');
@@ -16,6 +16,6 @@ it('the expenses table keeps Expense name fixed when scrolling sideways', async 
   await act(async () => { createRoot(el).render(h(Expenses)); });
   const table = el.querySelector('table') as HTMLTableElement;
   expect(table.classList.contains('freeze')).toBe(true);
-  expect(table.querySelector('th.tname')?.textContent).toContain('Expense name');
+  expect(table.querySelector('th.tname')?.textContent).toContain('Name');
   expect(table.querySelector('td.tname')?.textContent).toContain('Milk');
 });
