@@ -241,8 +241,11 @@ function SkinCareItems({ kind, label }: { kind: string; label: string }) {
   const available = budgets.filter((b: any) => !b.arch).sort((a: any, b: any) => String(a.name || '').localeCompare(String(b.name || '')));
   const [picking, setPicking] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [pickerSearch, setPickerSearch] = useState('');
   const [newPackName, setNewPackName] = useState('');
-  const matching = available.filter((b: any) => !search.trim() || `${b.name || ''} ${b.cat || ''}`.toLowerCase().includes(search.trim().toLowerCase()));
+  const [packFilter, setPackFilter] = useState('all');
+  const [stockFilter, setStockFilter] = useState('all');
+  const matching = available.filter((b: any) => !pickerSearch.trim() || `${b.name || ''} ${b.cat || ''}`.toLowerCase().includes(pickerSearch.trim().toLowerCase()));
   const savePacks = (next: typeof packs) => setKey(SKIN_PACKS, { ...savedPacks, [kind]: next });
   const addPack = () => {
     const name = newPackName.trim();
@@ -257,17 +260,33 @@ function SkinCareItems({ kind, label }: { kind: string; label: string }) {
   const toggle = (packId: string, itemId: string) => savePacks(packs.map((p) => p.id === packId ? { ...p, items: p.items.includes(itemId) ? p.items.filter((x) => x !== itemId) : [...p.items, itemId] } : p));
   const addBudgetItem = () => { setPicking(null); nav('fin', 'budget'); addInList('bud', { cat: 'Grooming' }); };
   const activePack = packs.find((pack) => pack.id === picking);
+  const shownPacks = packs.flatMap((pack) => {
+    const linked = pack.items.map((id) => budgets.find((b: any) => String(b.id) === id)).filter(Boolean);
+    const packMatches = !search.trim() || pack.name.toLowerCase().includes(search.trim().toLowerCase());
+    const items = linked.filter((b: any) => (packMatches || `${b.name || ''} ${b.cat || ''}`.toLowerCase().includes(search.trim().toLowerCase()))
+      && (stockFilter === 'all' || (stockFilter === 'in' ? !!b.stock : !b.stock)));
+    const include = (packFilter === 'all' || (packFilter === 'with-items' ? linked.length > 0 : linked.length === 0)) && (packMatches || items.length > 0);
+    return include ? [{ pack, linked, items }] : [];
+  });
 
   return (
     <>
       <Card title={label}>
         <p className="mu" style={{ marginTop: 0 }}>Name each pack, then link the budget items it uses.</p>
+        <div className="fbar" style={{ marginBottom: 10 }}>
+          <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="🔎 Search packs and budget items…" aria-label={`Search ${label.toLowerCase()} packs and items`} />
+          <select value={packFilter} onChange={(e) => setPackFilter(e.target.value)} aria-label="Filter packs">
+            <option value="all">All packs</option><option value="with-items">With budget items</option><option value="empty">Empty packs</option>
+          </select>
+          <select value={stockFilter} onChange={(e) => setStockFilter(e.target.value)} aria-label="Filter by stock status">
+            <option value="all">All stock</option><option value="in">In stock</option><option value="out">Out of stock</option>
+          </select>
+        </div>
         <div style={{ display: 'grid', gap: 10 }}>
-          {packs.map((pack) => {
-            const linked = pack.items.map((id) => budgets.find((b: any) => String(b.id) === id)).filter(Boolean);
+          {shownPacks.map(({ pack, linked, items }) => {
             return <section className="card" key={pack.id}>
               <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 8px' }}><span style={{ flex: 1 }}>{pack.name}</span><button type="button" className="x" aria-label={`Rename ${pack.name}`} title="Rename pack" onClick={() => renamePack(pack)}>✏️</button></h3>
-              {linked.length ? linked.map((b: any) => (
+              {items.length ? items.map((b: any) => (
                 <div className="row" key={b.id}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {b.photo ? <AttImg att={b.photo} alt="" className="outfit-pic" /> : <span aria-hidden="true">🎯</span>}
@@ -275,10 +294,11 @@ function SkinCareItems({ kind, label }: { kind: string; label: string }) {
                   </span>
                   <button type="button" className="x" title={`Unlink ${b.name || 'budget item'}`} aria-label={`Unlink ${b.name || 'budget item'} from ${pack.name}`} onClick={() => toggle(pack.id, String(b.id))}>🔗</button>
                 </div>
-              )) : <p className="mu">No budget items linked yet.</p>}
-              <button type="button" className="btn" onClick={() => { setSearch(''); setPicking(pack.id); }}>🔗 Link budget items</button>
+              )) : <p className="mu">{linked.length ? 'No linked items match these filters.' : 'No budget items linked yet.'}</p>}
+              <button type="button" className="btn" onClick={() => { setPickerSearch(''); setPicking(pack.id); }}>🔗 Link budget items</button>
             </section>;
           })}
+          {!shownPacks.length ? <p className="mu">No packs match these filters.</p> : null}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
           <input value={newPackName} onChange={(e) => setNewPackName(e.target.value)} placeholder={kind === 'face' ? 'Name a face pack' : 'Name a hair pack'} aria-label={kind === 'face' ? 'New face pack name' : 'New hair pack name'} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addPack(); } }} />
@@ -288,7 +308,7 @@ function SkinCareItems({ kind, label }: { kind: string; label: string }) {
       {activePack ? (
         <Popup title={<>🔗 Link budget items · {activePack.name}</>} onClose={() => setPicking(null)}>
           <p className="mu" style={{ marginTop: 0 }}>Choose existing items from your Budget. Select an item again to unlink it.</p>
-          {kind === 'face' && available.length ? <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search budget items…" aria-label="Search budget items" /> : null}
+          {kind === 'face' && available.length ? <input type="search" value={pickerSearch} onChange={(e) => setPickerSearch(e.target.value)} placeholder="Search budget items…" aria-label="Search budget items" /> : null}
           {available.length ? (
             <div style={{ display: 'grid', gap: 8 }}>
               {matching.map((b: any) => {
