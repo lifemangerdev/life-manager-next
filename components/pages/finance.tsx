@@ -2303,7 +2303,6 @@ function MoneyOutSide({ side }: { side: Side }) {
               <Breakdown mode={chart} title="💸 By type" rows={groupSum(asRows, (r) => `${OUT_ICON[r.kind as OutKind]} ${r.kind}`)} total={total(every)} />
               {side === '*' ? <Breakdown mode={chart} title="👥 Personal vs work" rows={groupSum(asRows, (r) => (bizIds(r).length ? `🏢 ${list('biz').find((b: any) => String(b.id) === bizIds(r)[0])?.name || 'Work'}` : r.share === 'Work' ? '💼 Work' : '👤 Personal'))} total={total(every)} /> : null}
               <Breakdown mode={chart} title="🏪 Top paid to" rows={groupSum(asRows, (r) => (r.merch ? '🏪 ' + r.merch : '❔ Not set'))} total={total(every)} />
-              <Breakdown mode={chart} title="🏷️ Expenses by category" rows={groupSum(asRows.filter((r) => r.kind === 'Expense'), (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)) || '❔ Not set')} total={total(every.filter((r) => r.kind === 'Expense'))} />
             </div>
           </> : <Empty>No money out {period === 'All time' ? 'yet' : period.toLowerCase()}.</Empty>}
         </>
