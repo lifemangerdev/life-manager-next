@@ -185,7 +185,7 @@ export function MealPlanner() {
               {MEAL_SLOTS.map(([k, l]) => (
                 <td key={k}><textarea key={plan[d]?.[k] || ''} rows={2} aria-label={`${DAY_NAMES[d]} ${l}`} defaultValue={plan[d]?.[k] || ''} onBlur={(e) => set(d, k, e.target.value.trim())} />
                   {/* 🖼️ the dishes planned, each with its photo */}
-                  {planLines(plan[d]?.[k]).some((n: string) => dishPic(n)) ? <div className="mp-pics">{planLines(plan[d]?.[k]).map((n: string) => <span key={n} className="mp-dish" title={n}>{dishPic(n) ? <AttImg att={dishPic(n)} alt="" className="logo" /> : null}<span>{n}</span></span>)}</div> : null}
+                  {planLines(plan[d]?.[k]).some((n: string) => dishPic(n)) ? <div className="mp-pics">{planLines(plan[d]?.[k]).filter((n: string) => dishPic(n)).map((n: string) => <span key={n} className="mp-dish" title={n}><AttImg att={dishPic(n)} alt={n} className="logo" /></span>)}</div> : null}
                   {/* 🔎 a dish, searched by name (or cuisine), with its photo; ones already in this meal aren't offered */}
                   {names.length ? <SearchPick className="mp-add" value="" none="＋ Dish" label={`Add a dish to ${DAY_NAMES[d]} ${l}`}
                     opts={list('dish').filter((x: any) => x.name && !planLines(plan[d]?.[k]).some((n: string) => same(n, x.name))).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name))).map((x: any) => ({ v: String(x.name), l: String(x.name), img: x.photo, hint: x.cuisine || x.dkind }))}
