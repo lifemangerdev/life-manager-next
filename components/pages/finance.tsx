@@ -845,7 +845,15 @@ const SideTabs = ({ page: P }: { page: ComponentType<{ side: Side }> }) => {
 export const Income = () => <SideTabs page={IncomeSide} />;
 function IncomeSide({ side }: { side: Side }) {
   const toBank = useBankFlow();
-  const { list, add, patch } = useStore();
+  const { S, list, add, patch } = useStore();
+  const profileName = String(S.me?.name || '').trim().toLocaleLowerCase();
+  // A Work expense paid to the account owner is already reflected in their bank balance, but it is
+  // still stored as an expense. Show those receipts here without creating a second transaction.
+  const ownerTransfers = side === 'life' ? list('exp').filter((e: any) => {
+    if ((e.share !== 'Work' && !bizIds(e).length) || e.payer === 'Someone else paid' || !(+e.amt > 0)) return false;
+    const c = rowContact(list, e);
+    return !!c && (!!c.self || [c.name, c.nick].some((n) => profileName && String(n || '').trim().toLocaleLowerCase() === profileName));
+  }).sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || ''))) : [];
   const debtFor = (r: any) => list('debt').find((d: any) => String(d.inc) === String(r.id));
   const owe = (r: any, before?: any) => {
     const d = debtFor(r);
@@ -856,12 +864,27 @@ function IncomeSide({ side }: { side: Side }) {
     if (d) patch('debt', d.id, { orig: Math.max(0, (+d.orig || +d.bal || 0) + (+r.amt || 0) - (before?.owe ? +before.amt || 0 : 0)), con: r.con || d.con || '', edited: new Date().toISOString() });
     else add('debt', { id: Date.now() + 1, direction: 'Owed', name, con: r.con || '', share: r.share || 'Personal', biz: bizIds(r), orig: +r.amt || 0, bal: +r.amt || 0, rate: 0, pay: '', payType: 'One-time', inc: r.id, created: new Date().toISOString() });
   };
+  const transferPanel = ownerTransfers.length ? (
+    <section className="card" aria-label="Work transfers received" style={{ marginBottom: 14 }}>
+      <h3 style={{ marginTop: 0 }}>💼 Transfers from Work to you <small className="mu">· {money(ownerTransfers.reduce((n: number, e: any) => n + (+e.amt || 0), 0))}</small></h3>
+      <p className="mu" style={{ margin: '0 0 8px', fontSize: 13 }}>Work expenses paid to your contact appear here as receipts. They remain recorded as Work expenses.</p>
+      <div style={{ display: 'grid', gap: 6 }}>
+        {ownerTransfers.map((e: any) => {
+          const business = bizIds(e).map((id) => list('biz').find((b: any) => String(b.id) === id)?.name).filter(Boolean).join(', ') || 'Work';
+          return <div key={e.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 12px', padding: '7px 0', borderBottom: '1px solid var(--bd)' }}>
+            <span><b>{e.desc || e.cat || 'Work transfer'}</b><small className="mu" style={{ display: 'block' }}>{[e.date, business, e.pay || 'Payment'].filter(Boolean).join(' · ')}</small></span>
+            <b>{money(+e.amt || 0)}</b>
+          </div>;
+        })}
+      </div>
+    </section>
+  ) : null;
   return (
     <Tabbed label="💰 Money In" analytics={<MoneyInAnalytics side={side} />} main={
-      <Crud key={side} k="inc" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']}
+      <>{transferPanel}<Crud key={side} k="inc" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']}
         ownView={{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Money in" /> }}
         onAdded={(r) => { owe(r); toBank('inc', null, r); }} onEdited={(b, r) => { owe(r, b); toBank('inc', b, r); }} onDeleted={(r) => { const d = debtFor(r); if (d) patch('debt', d.id, { inc: null }); toBank('inc', r, null); }}
-        extra={[{ l: 'Debt', ic: '🤝', cell: (r) => (r.owe && debtFor(r) ? <span className="tag" title="In Finance › Debts">🤝 I owe {money(+debtFor(r).bal || 0)}</span> : null) }]} />
+        extra={[{ l: 'Debt', ic: '🤝', cell: (r) => (r.owe && debtFor(r) ? <span className="tag" title="In Finance › Debts">🤝 I owe {money(+debtFor(r).bal || 0)}</span> : null) }]} /></>
     } />
   );
 }
