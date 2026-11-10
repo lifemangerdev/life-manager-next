@@ -1,5 +1,5 @@
 'use client';
-import { stockAs } from '@/lib/budstock';
+import { stockAs, stockText } from '@/lib/budstock';
 import { Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { bizIds, C, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
@@ -1586,7 +1586,14 @@ export function Bags() {
     const b = list('bud').find((x: any) => `bud:${x.id}` === key);
     return n + (b ? +b.qty || 1 : 0);
   }, 0), 0);
+  const stockCol: Extra = { l: 'Items in stock', ic: '📦', cell: (g) => {
+    const items = [].concat(g.inside || []).map((key: string) => list('bud').find((b: any) => `bud:${b.id}` === key)).filter(Boolean);
+    return items.length ? <span style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>{items.map((b: any) => (
+      <button key={b.id} type="button" className="fclear" aria-pressed={!!b.stock} title={`${b.name || 'Item'}: ${b.stock ? 'in stock' : 'out of stock'} (${stockText(b)}). Click to toggle.`} onClick={(e) => { e.stopPropagation(); patch('bud', b.id, { ...stockAs(b, !b.stock), edited: new Date().toISOString() }); }}>{b.stock ? '🟢 In stock' : '🔴 Out of stock'} · {b.name || 'Item'}</button>
+    ))}</span> : <span className="mu">No linked items</span>;
+  } };
   return <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" titlePrefix={(g) => (g.icon ? <span className="bag-ic">{g.icon} </span> : null)} fieldTotals={{ name: (rows) => `${rows.length} bag${rows.length === 1 ? '' : 's'} · ${qtyIn(rows)} qty`, inside: (rows) => `${qtyIn(rows)} qty` }}
+    extra={[stockCol]}
     onAdded={(g) => toBudget(null, g)} onEdited={(b, g) => toBudget(b, g)} onDeleted={(g) => toBudget(g, null)} />;
 }
 /** 🏫 Your schools, colleges and universities; each one's people are linked both ways with Contacts. */
