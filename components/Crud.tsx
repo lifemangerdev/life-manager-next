@@ -1307,10 +1307,10 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
   };
   const newLabel = nl ? nl[2].replace(/^\S+ /, '').toLowerCase() : '';
   return (
-    <div className="chips sug" ref={box} data-chips={f.n}>
+    <div className={'chips sug' + (f.n === 'ingr' ? ' dish-ingr' : '')} ref={box} data-chips={f.n}>
       {linkedItems(f, vals, list).map((x) => (
         <span key={x.key} className="tag withpic">
-          {x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}{x.name}
+          {x.img ? <AttImg att={x.img} alt={x.name} className={f.n === 'ingr' ? 'dish-ingr-photo' : 'logo'} /> : null}{x.name}
           {f.amounts ? <><input className="link-amt" type="number" min="0" step="any" inputMode="decimal" value={x.amt} placeholder="How much" aria-label={`How much ${x.name}${x.unit ? ` (${x.unit})` : ''}`} onChange={(e) => setAmt(x.key, e.target.value)} />{x.unit ? <small className="mu">{x.unit}</small> : null}</> : null}
           <button type="button" aria-label={`Remove ${x.name}`} onClick={() => setVals(vals.filter((v) => keyOf(v) !== x.key))}>×</button>
           <input type="hidden" name={f.n} value={x.amt ? `${x.key}@${x.amt}` : x.key} />
@@ -1336,7 +1336,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
           ) : null}
           {shown.length ? shown.map((x, i) => (
             <button key={x.key} type="button" role="option" aria-selected={i === hi} className={'withpic' + (i === hi ? ' on' : '')} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); pick(x.key); }}>
-              {x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}<span style={{ flex: 1 }}>{x.name}</span><small className="mu">{x.label}</small>
+              {x.img ? <AttImg att={x.img} alt={x.name} className={f.n === 'ingr' ? 'dish-ingr-photo' : 'logo'} /> : null}<span style={{ flex: 1 }}>{x.name}</span><small className="mu">{x.label}</small>
             </button>
           )) : canNew ? null : <span className="mu" style={{ display: 'block', fontSize: 12, padding: '6px 10px' }}>{all.length ? 'Nothing matches' : `Nothing to link yet: add some in ${(f.links || []).map(([, , l]) => l.replace(/^\S+ /, '') + 's').join(', ')} first.`}</span>}
         </span>
