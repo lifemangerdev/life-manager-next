@@ -37,6 +37,8 @@ export function expenseBulkChanges(v: Record<string, string>, budgets: any[] = [
 export function BulkExpense({ rows, onDone }: { rows: any[]; onDone: (pairs: [any, any][]) => void }) {
   const { list, patch } = useStore();
   const [open, setOpen] = useState(false);
+  const [nameOpen, setNameOpen] = useState(false);
+  const [nameHighlight, setNameHighlight] = useState(0);
   const [v, setV] = useState<Record<string, string>>({});
   const set = (k: string, x: string) => setV((o) => ({ ...o, [k]: x, ...(k === 'cat' ? { sub: '' } : {}) }));
   // the categories they use: business ones for work, personal otherwise (both when mixed, or when a business is picked)
@@ -44,6 +46,19 @@ export function BulkExpense({ rows, onDone }: { rows: any[]; onDone: (pairs: [an
   const cats = [...(work ? list(BIZ_CATS_KEY) : []), ...(personal || v.biz === CLEAR ? list(FIN_CATS_KEY) : [])].filter((c, i, a) => a.findIndex((x) => x.name === c.name) === i);
   const subs: string[] = cats.find((c: any) => c.name === v.cat)?.subs || [];
   const known = (k: string) => [...new Set(list('exp').flatMap((r: any) => [].concat(r[k] || []).map((x) => String(x).trim())).filter(Boolean))].sort();
+  const nameChoices = (() => {
+    const choices = new Map<string, { name: string; kind: string; hint?: string }>();
+    list('bud').forEach((b: any) => {
+      const name = String(b.name || '').trim();
+      if (name) choices.set(name.toLocaleLowerCase(), { name, kind: '🎯 Budget item', hint: b.cat || '' });
+    });
+    known('desc').forEach((name) => {
+      const key = name.toLocaleLowerCase();
+      if (!choices.has(key)) choices.set(key, { name, kind: '🧾 Past expense' });
+    });
+    const q = String(v.desc === CLEAR ? '' : v.desc || '').trim().toLocaleLowerCase();
+    return [...choices.values()].filter((x) => !q || x.name.toLocaleLowerCase().includes(q)).slice(0, 100);
+  })();
   const ch = expenseBulkChanges(v, list('bud')), n = Object.keys(ch).length;
   const save = () => {
     const now = new Date().toISOString();
@@ -77,10 +92,23 @@ export function BulkExpense({ rows, onDone }: { rows: any[]; onDone: (pairs: [an
             {pick('biz', '🏢 Which business', list('biz').map((b: any) => [String(b.id), b.name || 'Business']), '👤 None (personal)')}
             <label>📅 Date<input type="date" value={v.date || ''} onChange={(e) => set('date', e.target.value)} /></label>
             <label>✏️ Expense name / budget link
-              <input value={v.desc === CLEAR ? '' : v.desc || ''} list="bulkx-expense-name" placeholder="Type an expense name or budget item" onChange={(e) => set('desc', e.target.value)} autoComplete="off" />
-              <datalist id="bulkx-expense-name">
-                {[...new Set([...list('bud').map((b: any) => String(b.name || '').trim()), ...known('desc')].filter(Boolean))].map((name) => <option key={name} value={name} />)}
-              </datalist>
+              <div className="sug" style={{ position: 'relative' }}>
+                <input value={v.desc === CLEAR ? '' : v.desc || ''} placeholder="Search budgets or type a name" autoComplete="off" role="combobox" aria-expanded={nameOpen && nameChoices.length > 0} aria-controls="bulk-expense-name-options" aria-autocomplete="list"
+                  onFocus={() => { setNameOpen(true); setNameHighlight(0); }}
+                  onChange={(e) => { set('desc', e.target.value); setNameOpen(true); setNameHighlight(0); }}
+                  onBlur={() => setTimeout(() => setNameOpen(false), 120)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'ArrowDown' && nameOpen && nameChoices.length) { e.preventDefault(); setNameHighlight((i) => Math.min(i + 1, nameChoices.length - 1)); }
+                    else if (e.key === 'ArrowUp' && nameOpen && nameChoices.length) { e.preventDefault(); setNameHighlight((i) => Math.max(i - 1, 0)); }
+                    else if (e.key === 'Enter' && nameOpen && nameChoices.length) { e.preventDefault(); set('desc', nameChoices[nameHighlight]?.name || nameChoices[0].name); setNameOpen(false); }
+                    else if (e.key === 'Escape') setNameOpen(false);
+                  }} />
+                {nameOpen && nameChoices.length ? <ul id="bulk-expense-name-options" className="sug-list" role="listbox">
+                  {nameChoices.map((choice, i) => <li key={choice.name} role="option" aria-selected={i === nameHighlight} className={i === nameHighlight ? 'on' : ''} onMouseEnter={() => setNameHighlight(i)} onMouseDown={(e) => { e.preventDefault(); set('desc', choice.name); setNameOpen(false); }}>
+                    <span>{choice.name}</span><small>{choice.kind}{choice.hint ? ` · ${choice.hint}` : ''}</small>
+                  </li>)}
+                </ul> : null}
+              </div>
               <small className="mu">An exact budget item name links the expenses and fills its category. Any other name stays unbudgeted.</small>
               <button type="button" className="fclear" style={{ marginTop: 4 }} onClick={() => set('desc', v.desc === CLEAR ? '' : CLEAR)}>{v.desc === CLEAR ? '↺ Don’t clear' : 'Clear name'}</button>
             </label>
