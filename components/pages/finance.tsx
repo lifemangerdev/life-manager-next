@@ -1314,6 +1314,22 @@ export function Budget() {
   const { list, patch, add, setKey } = useStore();
   const scope = useScope();
   const buds = list('bud'), exps = list('exp');
+  // A finance category can share its name with a Life Area (e.g. Diet). Keep the budget's area in sync
+  // even when the category was filled by a default or the row was saved before the form's change handler.
+  const withBudgetLifeArea = (r: any) => {
+    if (r.area || r.share === 'Work') return r;
+    const area = prodTwinOf(list, r.cat || '');
+    if (!area) return r;
+    patch('bud', r.id, { area, edited: new Date().toISOString() });
+    return { ...r, area };
+  };
+  useEffect(() => {
+    list('bud').forEach((b: any) => {
+      if (b.area || b.share === 'Work') return;
+      const area = prodTwinOf(list, b.cat || '');
+      if (area) patch('bud', b.id, { area, edited: new Date().toISOString() });
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const fillBudgetHindi = async (r: any, before?: any) => {
     const name = String(r?.name || '').trim();
     if (!name) return;
@@ -1801,8 +1817,8 @@ export function Budget() {
       )}
       // 🏷️ Brands is asked per version (minimum, current, ideal), so it isn't in the form
       formHide={['brands']}
-      onAdded={(r0) => { const r = stockFix(brandSync(null, r0)); placeSync(null, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
-      onEdited={(b, r0) => { const r = stockFix(brandSync(b, { ...r0, ...(r0.have === '' || r0.have === undefined ? { have: budHave(b) } : {}) })); varSync(r); placeSync(b, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
+      onAdded={(r0) => { const r = stockFix(brandSync(null, withBudgetLifeArea(r0))); placeSync(null, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
+      onEdited={(b, r0) => { const r = stockFix(brandSync(b, withBudgetLifeArea({ ...r0, ...(r0.have === '' || r0.have === undefined ? { have: budHave(b) } : {}) }))); varSync(r); placeSync(b, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
       onDeleted={(r) => { placeSync(r, null); habGoneFor(r); bagGone(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
       prepEdit={prepBud}
     />
