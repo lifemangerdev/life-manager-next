@@ -1606,11 +1606,20 @@ export function Bags() {
     const b = list('bud').find((x: any) => `bud:${x.id}` === key);
     return n + (b ? +b.qty || 1 : 0);
   }, 0), 0);
-  const stockCol: Extra = { l: 'Items in stock', ic: '📦', cell: (g) => {
+  const stockCol: Extra = { l: 'Bag & contents stock', ic: '📦', cell: (g) => {
+    const bagBudget = g.bud ? list('bud').find((b: any) => String(b.id) === String(g.bud)) : null;
+    const bagInStock = bagBudget ? !!bagBudget.stock : !!g.stock;
     const items = [].concat(g.inside || []).map((key: string) => list('bud').find((b: any) => `bud:${b.id}` === key)).filter(Boolean);
-    return items.length ? <span style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>{items.map((b: any) => (
-      <button key={b.id} type="button" className="fclear" aria-pressed={!!b.stock} title={`${b.name || 'Item'}: ${b.stock ? 'in stock' : 'out of stock'} (${stockText(b)}). Click to toggle.`} onClick={(e) => { e.stopPropagation(); patch('bud', b.id, { ...stockAs(b, !b.stock), edited: new Date().toISOString() }); }}>{b.stock ? '🟢 In stock' : '🔴 Out of stock'} · {b.name || 'Item'}</button>
-    ))}</span> : <span className="mu">No linked items</span>;
+    return <div style={{ display: 'grid', gap: 5 }}>
+      <button type="button" className="fclear" aria-pressed={bagInStock} title={`${g.name || 'Bag'}: ${bagInStock ? 'in stock' : 'out of stock'}${bagBudget ? ` (${stockText(bagBudget)})` : ''}. Click to toggle.`} onClick={(e) => {
+        e.stopPropagation();
+        if (bagBudget) patch('bud', bagBudget.id, { ...stockAs(bagBudget, !bagInStock), edited: new Date().toISOString() });
+        else patch('bag', g.id, { stock: !bagInStock, edited: new Date().toISOString() });
+      }}>{bagInStock ? '🟢 Bag in stock' : '🔴 Bag out of stock'}</button>
+      {items.length ? <span style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>{items.map((b: any) => (
+        <button key={b.id} type="button" className="fclear" aria-pressed={!!b.stock} title={`${b.name || 'Item'}: ${b.stock ? 'in stock' : 'out of stock'} (${stockText(b)}). Click to toggle.`} onClick={(e) => { e.stopPropagation(); patch('bud', b.id, { ...stockAs(b, !b.stock), edited: new Date().toISOString() }); }}>{b.stock ? '🟢 In stock' : '🔴 Out of stock'} · {b.name || 'Item'}</button>
+      ))}</span> : <span className="mu">No linked items inside</span>}
+    </div>;
   } };
   return <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" titlePrefix={(g) => (g.icon ? <span className="bag-ic">{g.icon} </span> : null)} fieldTotals={{ name: (rows) => `${rows.length} bag${rows.length === 1 ? '' : 's'} · ${qtyIn(rows)} qty`, inside: (rows) => `${qtyIn(rows)} qty` }}
     extra={[stockCol]}
