@@ -1223,7 +1223,7 @@ export const NAV: NavItem[] = [
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
     { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' },
-    { k: 'cloth', t: 'Clothing', g: 'Belongings' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Vendors (Brands)', g: 'Belongings' },
+    { k: 'cloth', t: 'Grooming', g: 'Belongings' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Vendors (Brands)', g: 'Belongings' },
   ] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },
   { k: 'photos', t: 'Photos', i: '🖼️', subs: [{ k: 'x', t: 'Photos' }] },
