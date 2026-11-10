@@ -2049,7 +2049,7 @@ const WEAR: [string, string][] = [['workout', '🏋️ Workout wear'], ['work', 
 export const clothCell = (wear: string, id: string) => (wear ? `${wear}/${id}` : id);
 
 export function Clothing() {
-  return <Tabbed label="👕 Casual wear" main={<WearPlan wear="" />} more={[...WEAR.map(([w, l]) => [l, <WearPlan key={w} wear={w} />] as [string, ReactNode]), ['🧴 Skin care', <SkinCare key="skin-care" />]]} />;
+  return <Tabbed label="👕 Casual wear" main={<WearPlan wear="" />} more={[...WEAR.map(([w, l]) => [l, <WearPlan key={w} wear={w} />] as [string, ReactNode]), ['🧴 Skin care', <SkinCareItems key="skin-care" kind="face" label="🧖 Face packs" />], ['💆 Hair care', <SkinCareItems key="hair-care" kind="hair" label="💆 Hair packs" />]]} />;
 }
 
 function WearPlan({ wear }: { wear: string }) {
