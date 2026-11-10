@@ -1450,6 +1450,11 @@ export function Budget() {
   const prepBud = (r: any) => {
     let x = r.hab && r.isHab === undefined ? { ...r, isHab: true } : r;
     if (bizIds(x).length && !x.share) x = { ...x, share: 'Work' };
+    // Bags saved before Budget had a parent field already record membership in What's inside.
+    if (!x.inBag) {
+      const parent = list('bag').find((g: any) => [].concat(g.inside || []).includes(`bud:${x.id}`));
+      if (parent) x = { ...x, inBag: String(parent.id) };
+    }
     // a storage's contents and place are the ones in Lists › Bags
     const g = bagOf(x);
     if (g) x = { ...x, isBag: true, inside: [].concat(g.inside || []), bagKept: g.kept || '' };
@@ -1472,6 +1477,16 @@ export function Budget() {
     const same = { name: r.name || 'Untitled storage', inside, kept: r.bagKept || '', photo, ...(r.color && !g?.color ? { color: [].concat(r.color).join(', ') } : {}) };
     if (g) patch('bag', g.id, { ...same, edited: now });
     else add('bag', { id, btype: 'Storage box', ...same, bud: r.id, created: now });
+  };
+  // A budget item has one parent bag; keep that link reflected in Bags › What's inside.
+  const syncBagParent = (r: any) => {
+    const key = `bud:${r.id}`, parent = String(r.inBag || ''), now = new Date().toISOString();
+    list('bag').forEach((g: any) => {
+      const existing = [].concat(g.inside || []);
+      const inside = existing.filter((x: string) => x !== key);
+      if (String(g.id) === parent) inside.push(key);
+      if (JSON.stringify(inside) !== JSON.stringify(existing)) patch('bag', g.id, { inside, edited: now });
+    });
   };
   // 📍 a budget item's place and that place's What's here stay the same
   // 🏷️ Brands = the minimum, current and ideal versions' brands; an item with none of those set keeps the brands it had
@@ -1817,9 +1832,9 @@ export function Budget() {
       )}
       // 🏷️ Brands is asked per version (minimum, current, ideal), so it isn't in the form
       formHide={['brands']}
-      onAdded={(r0) => { const r = stockFix(brandSync(null, withBudgetLifeArea(r0))); placeSync(null, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
-      onEdited={(b, r0) => { const r = stockFix(brandSync(b, withBudgetLifeArea({ ...r0, ...(r0.have === '' || r0.have === undefined ? { have: budHave(b) } : {}) }))); varSync(r); placeSync(b, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
-      onDeleted={(r) => { placeSync(r, null); habGoneFor(r); bagGone(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
+      onAdded={(r0) => { const r = stockFix(brandSync(null, withBudgetLifeArea(r0))); placeSync(null, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBagParent(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
+      onEdited={(b, r0) => { const r = stockFix(brandSync(b, withBudgetLifeArea({ ...r0, ...(r0.have === '' || r0.have === undefined ? { have: budHave(b) } : {}) }))); varSync(r); placeSync(b, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBagParent(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
+      onDeleted={(r) => { placeSync(r, null); habGoneFor(r); bagGone(r); syncBagParent({ ...r, inBag: '' }); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
       prepEdit={prepBud}
     />
     {archived || mode !== '' ? null : <ArchivedFold n={buds.filter((b: any) => b.arch && inBudTab(b, biz)).length} id="bud">{budList(mode, biz, true)}</ArchivedFold>}
