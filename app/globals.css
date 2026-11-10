@@ -65,7 +65,7 @@ td{padding:8px;border-bottom:1px solid var(--bd)}.done td:not(:last-child){text-
 .fullv{position:fixed;inset:0;z-index:70;background:var(--bg);overflow-y:auto;animation:rmdIn .2s ease-out}
 .fullv-bar{position:sticky;top:0;display:flex;gap:8px;align-items:center;padding:10px 16px;background:var(--sf);border-bottom:1px solid var(--bd)}
 .fullv-page{max-width:760px;margin:0 auto;padding:32px 20px 64px;font-size:17px;line-height:1.7}
-.fullv-page h1{margin:0 0 6px;font-size:28px;line-height:1.25}.fullv-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--mu);font-size:13px;margin-bottom:20px}
+.fullv-page h1{margin:0 0 6px;font-size:28px;line-height:1.25}.fullv-page h1 .sheet-title-input{box-sizing:border-box;width:100%;max-width:100%;padding:2px 6px;margin-left:-6px;border:1px solid transparent;border-radius:8px;background:transparent;color:inherit;font:inherit;line-height:inherit}.fullv-page h1 .sheet-title-input:hover{border-color:var(--bd)}.fullv-page h1 .sheet-title-input:focus{outline:none;border-color:var(--ac);background:var(--sf)}.fullv-meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--mu);font-size:13px;margin-bottom:20px}
 .fullv-page .rt h2{font-size:22px}.fullv-page .rt h3{font-size:19px}.fullv-page .jph{max-height:60vh;margin:0 0 20px}
 @media(max-width:520px){.fullv-page{padding:20px 16px 48px;font-size:16px}.fullv-page h1{font-size:23px}}
 .ttplay{width:32px;height:32px;border-radius:50%;border:1px solid var(--ac);background:var(--acs);color:var(--ac);font-size:13px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0 0 0 2px}.ttplay:hover{background:var(--ac);color:var(--acx,#fff)}

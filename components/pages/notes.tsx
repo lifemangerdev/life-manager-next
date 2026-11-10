@@ -304,7 +304,14 @@ function NoteList({ which: tabWhich }: { which: Which }) {
 
       {view ? (
         <FullView
-          title={<>{view.pin ? '📌 ' : ''}{view.title || 'Untitled'}</>}
+          title={view.kind === 'sheet' ? <>{view.pin ? '📌 ' : ''}<input key={view.id} className="sheet-title-input" aria-label="Sheet title" defaultValue={view.title || 'Untitled sheet'} onBlur={(e) => {
+            const title = e.currentTarget.value.trim() || 'Untitled sheet';
+            e.currentTarget.value = title;
+            if (title !== (view.title || 'Untitled sheet')) patch('note', view.id, { title, edited: new Date().toISOString() });
+          }} onKeyDown={(e) => {
+            if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur(); }
+            else if (e.key === 'Escape') { e.currentTarget.value = view.title || 'Untitled sheet'; e.currentTarget.blur(); }
+          }} /></> : <>{view.pin ? '📌 ' : ''}{view.title || 'Untitled'}</>}
           meta={<>
             <CopyBtn text={noteText(view)} label="Copy note" />
             {whose(view)}
