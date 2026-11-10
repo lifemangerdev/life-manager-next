@@ -227,6 +227,70 @@ export function ListsOverview() {
   );
 }
 
+const SKIN_LINKS = 'skinCareLinks';
+const SKIN_GROUPS: [string, string][] = [['face', '🧖 Face pack'], ['hair', '💆 Hair pack']];
+
+function SkinCareItems({ kind, label }: { kind: string; label: string }) {
+  const { S, list, setKey } = useStore();
+  const nav = useContext(NavCtx);
+  const links: Record<string, string[]> = S[SKIN_LINKS] || {};
+  const ids = links[kind] || [];
+  const budgets = list('bud');
+  const linked = ids.map((id) => budgets.find((b: any) => String(b.id) === id)).filter(Boolean);
+  const available = budgets.filter((b: any) => !b.arch).sort((a: any, b: any) => String(a.name || '').localeCompare(String(b.name || '')));
+  const [picking, setPicking] = useState(false);
+  const toggle = (id: string) => setKey(SKIN_LINKS, { ...links, [kind]: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] });
+  const addBudgetItem = () => { setPicking(false); nav('fin', 'budget'); addInList('bud', { cat: 'Grooming' }); };
+
+  return (
+    <>
+      <Card title={label}>
+        <p className="mu" style={{ marginTop: 0 }}>Link the budget items you use for this routine. Each item stays in your Budget and is shown here by its link.</p>
+        {linked.length ? linked.map((b: any) => (
+          <div className="row" key={b.id}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              {b.photo ? <AttImg att={b.photo} alt="" className="outfit-pic" /> : <span aria-hidden="true">🎯</span>}
+              <span><b>{b.name || 'Untitled budget item'}</b>{b.cat ? <small className="mu"> · {b.cat}</small> : null}</span>
+            </span>
+            <button type="button" className="x" title={`Unlink ${b.name || 'budget item'}`} aria-label={`Unlink ${b.name || 'budget item'}`} onClick={() => toggle(String(b.id))}>🔗</button>
+          </div>
+        )) : <p className="mu">No budget items linked yet.</p>}
+        <div className="modal-act" style={{ justifyContent: 'flex-start' }}>
+          <button type="button" className="btn" onClick={() => setPicking(true)}>🔗 Link budget items</button>
+          <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={addBudgetItem}>＋ Add budget item</button>
+        </div>
+      </Card>
+      {picking ? (
+        <Popup title={<>🔗 Link {label.toLowerCase()} budget items</>} onClose={() => setPicking(false)}>
+          <p className="mu" style={{ marginTop: 0 }}>Choose existing items from your Budget. Select an item again to unlink it.</p>
+          {available.length ? (
+            <div style={{ display: 'grid', gap: 8 }}>
+              {available.map((b: any) => {
+                const id = String(b.id), on = ids.includes(id);
+                return (
+                  <button key={id} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => toggle(id)}
+                    style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 10, border: '1px solid var(--bd)', borderRadius: 10, background: on ? 'var(--sf)' : 'var(--bg)', color: 'var(--tx)', textAlign: 'left', cursor: 'pointer' }}>
+                    {b.photo ? <AttImg att={b.photo} alt="" className="outfit-pic" /> : <span aria-hidden="true">🎯</span>}
+                    <span style={{ flex: 1 }}><b>{on ? '✓ ' : ''}{b.name || 'Untitled budget item'}</b>{b.cat ? <small className="mu" style={{ display: 'block' }}>{b.cat}</small> : null}</span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : <p className="mu">No budget items yet. Add one under Grooming in Finance › Budget, then link it here.</p>}
+          <div className="modal-act">
+            <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={addBudgetItem}>＋ Add budget item</button>
+            <button type="button" className="btn" onClick={() => setPicking(false)}>Done</button>
+          </div>
+        </Popup>
+      ) : null}
+    </>
+  );
+}
+
+export function SkinCare() {
+  return <Tabbed label={SKIN_GROUPS[0][1]} main={<SkinCareItems kind={SKIN_GROUPS[0][0]} label={SKIN_GROUPS[0][1]} />} more={[[SKIN_GROUPS[1][1], <SkinCareItems key={SKIN_GROUPS[1][0]} kind={SKIN_GROUPS[1][0]} label={SKIN_GROUPS[1][1]} />]]} />;
+}
+
 // marking a book Finished fills "Completed reading on" with today (change it if you finished earlier)
 const fillFinished = (form: HTMLFormElement, name: string) => {
   const el = form.elements as any;
@@ -1981,7 +2045,7 @@ const WEAR: [string, string][] = [['workout', '🏋️ Workout wear'], ['work', 
 export const clothCell = (wear: string, id: string) => (wear ? `${wear}/${id}` : id);
 
 export function Clothing() {
-  return <Tabbed label="👕 Casual wear" main={<WearPlan wear="" />} more={WEAR.map(([w, l]) => [l, <WearPlan key={w} wear={w} />] as [string, ReactNode])} />;
+  return <Tabbed label="👕 Casual wear" main={<WearPlan wear="" />} more={[...WEAR.map(([w, l]) => [l, <WearPlan key={w} wear={w} />] as [string, ReactNode]), ['🧴 Skin care', <SkinCare key="skin-care" />]]} />;
 }
 
 function WearPlan({ wear }: { wear: string }) {
