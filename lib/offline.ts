@@ -34,9 +34,32 @@ async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectS
   });
 }
 
+/**
+ * ⛔ Supabase has paused the project (e.g. the free plan's monthly bandwidth is used up: "Service for this project is
+ * restricted … exceed_egress_quota", HTTP 402). Until it's back the app works like offline: from this device's copy.
+ */
+let restricted = false;
+export const isRestrictedError = (err?: any) => /restricted|exceed_\w*quota|spend cap/i.test(String(err?.message || err || '')) || err?.status === 402 || err?.code === '402';
+export const isRestricted = () => restricted;
+export const setRestricted = (v: boolean) => { restricted = v; };
+/** Asks Supabase whether the project is paused (one small request); remembers the answer. */
+export async function checkRestricted(url: string, key: string) {
+  try {
+    const r = await fetch(`${url}/auth/v1/health`, { headers: { apikey: key }, cache: 'no-store' });
+    restricted = r.status === 402 || (r.status >= 400 && isRestrictedError(await r.text()));
+  } catch { /* offline: not known */ }
+  return restricted;
+}
+/** The user last signed in on this device (kept by the app itself, so a paused project's refused login can't lose it). */
+const LAST_KEY = 'lifemgr-last-user';
+export const rememberUser = (id: string) => { try { localStorage.setItem(LAST_KEY, id); } catch {} };
+export const lastUser = () => { try { return localStorage.getItem(LAST_KEY) || ''; } catch { return ''; } };
+
 /** What a failed request means: no connection (try again later) rather than something wrong with the request. */
-export const isOffline = (err?: any) =>
-  (typeof navigator !== 'undefined' && navigator.onLine === false) || /fetch|network|load failed|timed? ?out/i.test(String(err?.message || err || ''));
+export const isOffline = (err?: any) => {
+  if (err && isRestrictedError(err)) restricted = true;
+  return restricted || (typeof navigator !== 'undefined' && navigator.onLine === false) || /fetch|network|load failed|timed? ?out/i.test(String(err?.message || err || ''));
+};
 
 /* ---------- the data: one snapshot per signed-in user ---------- */
 

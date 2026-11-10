@@ -11,7 +11,8 @@ import { createVault, hasPlain, isSealed, mapSections, openRows, rewrapVault, SE
 import { REPEAT_KEYS, upgrade, withRepeat, withTodoStatus } from './upgrade';
 import { emailPhone, phoneEmail, supabase, supabaseConfigured } from './supabase';
 import { Preloader } from '@/components/Preloader';
-import { doneFile, dropSnapshot, isOffline, pendingFile, pendingFiles, queueFile, readSnapshot, storedUserId, writeSnapshot } from './offline';
+import { checkRestricted, doneFile, dropSnapshot, isOffline, isRestricted, lastUser, pendingFile, pendingFiles, queueFile, readSnapshot, rememberUser, storedUserId, writeSnapshot } from './offline';
+import { url as sbUrl, key as sbKey } from './supabase';
 
 
 // Data used to live in this browser (localStorage + IndexedDB); the first sign-in copies it up to Supabase once.
@@ -19,7 +20,10 @@ const LOCAL_KEY = 'lifemgr';
 const MOVED_KEY = 'lifemgr-moved-to-supabase';
 const SAVE_DELAY = 800;
 const PULL_EVERY = 30000; // how often an open app checks for changes from other devices (a save elsewhere also says so at once, below)
-const OFFLINE_MSG = '📴 Offline: your changes are kept on this device and will sync when you’re back online.';
+const OFFLINE_MSG_NET = '📴 Offline: your changes are kept on this device and will sync when you’re back online.';
+const PAUSED_MSG = '⛔ Supabase has paused your account’s server (its free monthly bandwidth is used up). You’re working from this device’s copy: changes are kept here and sent once it’s back.';
+// a paused Supabase project works like being offline, with its own message
+const offlineMsg = () => (isRestricted() ? PAUSED_MSG : OFFLINE_MSG_NET);
 
 const blank = () => ({ [FIN_CATS_KEY]: seedFinCats(), [PROD_CATS_KEY]: seedProdCats() });
 
@@ -201,7 +205,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       if (failed.size) {
         failed.forEach((k) => dirty.current.add(k));
         persist();
-        setSaveError(isOffline() ? OFFLINE_MSG : 'Changes not saved yet: retrying…');
+        setSaveError(isOffline() ? offlineMsg() : 'Changes not saved yet: retrying…');
         timer.current = setTimeout(flush, 5000);
         return false;
       }
@@ -220,6 +224,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   /** Picks up what's been saved elsewhere, so this tab doesn't keep working from an old copy. */
   const pull = useCallback(async () => {
     if (!uid || !latest.current) return;
+    // ⛔ paused: ask again now and then; once Supabase is back, changes made meanwhile go up (signing in again first when
+    // the login lapsed meanwhile: the copy here, changes and all, is kept for it)
+    if (isRestricted()) {
+      if (await checkRestricted(sbUrl, sbKey)) return;
+      const { data } = await supabase.auth.getSession();
+      if (!data.session) { persist(); setTimeout(() => location.reload(), 1500); return; }
+      setSaveError('');
+      flush();
+    }
     // a section changed here, or being sent right now, is left alone: its save merges what changed elsewhere
     const busy = (k: string) => dirty.current.has(k) || sendingNow.current.has(k);
     try {
@@ -253,7 +266,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     snap.dirty.forEach((k) => dirty.current.add(k));
     setS(snap.S);
     setAuthenticated(true);
-    setSaveError(OFFLINE_MSG);
+    setSaveError(offlineMsg());
     return true;
   }, []);
 
@@ -333,7 +346,23 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
       let id = session?.user.id || null;
       // 📴 offline, Supabase can't refresh an expired login and reports nobody; the session it keeps here still says who it is
-      if (!id && _event === 'INITIAL_SESSION' && typeof navigator !== 'undefined' && navigator.onLine === false) id = storedUserId((supabase.auth as any).storageKey) || null;
+      if (!id && _event === 'INITIAL_SESSION' && typeof navigator !== 'undefined' && navigator.onLine === false) id = storedUserId((supabase.auth as any).storageKey) || lastUser() || null;
+      // ⛔ nobody, at start-up, with someone signed in here before: is Supabase paused (it then refuses to renew the login)?
+      // If so, open their copy on this device instead of the sign-in page
+      if (!id && _event === 'INITIAL_SESSION' && (lastUser() || storedUserId((supabase.auth as any).storageKey))) {
+        const was = lastUser() || storedUserId((supabase.auth as any).storageKey);
+        setTimeout(async () => {
+          if (userRef.current !== undefined && userRef.current !== null) return;
+          if (await checkRestricted(sbUrl, sbKey)) {
+            userRef.current = was; uid = was;
+            dirty.current.clear(); bases.current = new Map(); vaultKey = null;
+            if (!(await openOffline(was))) { setAuthenticated(false); setS(blank()); setLoadError(PAUSED_MSG); }
+            setAuthReady(true);
+          } else { userRef.current = null; uid = ''; setAuthenticated(false); setS(blank()); setAuthReady(true); }
+        }, 0);
+        return;
+      }
+      if (id) rememberUser(id);
       if (id === userRef.current) { setAuthReady(true); return; } // token refreshes etc.
       userRef.current = id;
       uid = id || '';
@@ -368,7 +397,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     let soon: any;
     // 📴 back online: what was kept on this device goes up, and what changed elsewhere comes down
     const online = () => { sendPendingFiles(); flush().then((ok) => { if (ok && !dirty.current.size) setSaveError(''); pull(); }); };
-    const offline = () => setSaveError(OFFLINE_MSG);
+    const offline = () => setSaveError(offlineMsg());
     window.addEventListener('online', online);
     window.addEventListener('offline', offline);
     const tabs = tabsChannel();
