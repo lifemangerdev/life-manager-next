@@ -203,7 +203,7 @@ export function MealPlanner() {
                     {planned.map((n: string, i: number) => {
                       const dish = dishFor(n);
                       return <Fragment key={`${n}-${i}`}>
-                        {i ? <select className="mp-join" aria-label={`Join ${DAY_NAMES[d]} ${l} dishes with`} value={joins[i - 1] || 'AND'} onChange={(e) => { const next = [...joins]; next[i - 1] = e.target.value; set(d, k, planText(planned, next)); }}><option value="AND">AND</option><option value="OR">OR</option></select> : null}
+                        {i ? <select className="mp-join" aria-label={`Join ${DAY_NAMES[d]} ${l} dishes with`} value={joins[i - 1] || 'AND'} onChange={(e) => { const next = [...joins]; next[i - 1] = e.target.value as 'AND' | 'OR'; set(d, k, planText(planned, next)); }}><option value="AND">AND</option><option value="OR">OR</option></select> : null}
                         <span className={'mp-picked-dish' + (dragSource?.day === d && dragSource?.slot === k && dragSource?.index === i ? ' dragging' : '')} draggable onDragStart={(e) => {
                           e.dataTransfer.effectAllowed = 'move';
                           e.dataTransfer.setData('text/plain', `${d}\t${k}\t${i}`);
