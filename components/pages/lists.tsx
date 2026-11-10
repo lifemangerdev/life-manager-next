@@ -284,18 +284,18 @@ function SkinCareItems({ kind, label }: { kind: string; label: string }) {
         </div>
         <div style={{ display: 'grid', gap: 10 }}>
           {shownPacks.map(({ pack, linked, items }) => {
-            return <section className="card" key={pack.id}>
-              <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 8px' }}><span style={{ flex: 1 }}>{pack.name}</span><button type="button" className="x" aria-label={`Rename ${pack.name}`} title="Rename pack" onClick={() => renamePack(pack)}>✏️</button></h3>
+            return <section className="card skin-pack" key={pack.id}>
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 8px' }}><span style={{ flex: 1 }}>{pack.name}</span><button type="button" className="x skin-pack-action" aria-label={`Rename ${pack.name}`} title="Rename pack" onClick={() => renamePack(pack)}>✏️</button></h3>
               {items.length ? items.map((b: any) => (
                 <div className="row" key={b.id}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {b.photo ? <AttImg att={b.photo} alt="" className="outfit-pic" /> : <span aria-hidden="true">🎯</span>}
                     <span><b>{b.name || 'Untitled budget item'}</b>{b.cat ? <small className="mu"> · {b.cat}</small> : null}</span>
                   </span>
-                  <button type="button" className="x" title={`Unlink ${b.name || 'budget item'}`} aria-label={`Unlink ${b.name || 'budget item'} from ${pack.name}`} onClick={() => toggle(pack.id, String(b.id))}>🔗</button>
+                  <button type="button" className="x skin-pack-action" title={`Unlink ${b.name || 'budget item'}`} aria-label={`Unlink ${b.name || 'budget item'} from ${pack.name}`} onClick={() => toggle(pack.id, String(b.id))}>🔗</button>
                 </div>
               )) : <p className="mu">{linked.length ? 'No linked items match these filters.' : 'No budget items linked yet.'}</p>}
-              <button type="button" className="btn" onClick={() => { setPickerSearch(''); setPicking(pack.id); }}>🔗 Link budget items</button>
+              <button type="button" className="btn skin-pack-action" onClick={() => { setPickerSearch(''); setPicking(pack.id); }}>🔗 Link budget items</button>
             </section>;
           })}
           {!shownPacks.length ? <p className="mu">No packs match these filters.</p> : null}
