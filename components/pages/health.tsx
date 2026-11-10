@@ -165,6 +165,7 @@ function TodaysDiet() {
 export function MealPlanner() {
   const { S, setKey } = useStore();
   const { list } = useStore();
+  const [cellClipboard, setCellClipboard] = useState<string | null>(null);
   const addDishes = useAddDishes();
   const plan = S.mealPlan || {};
   const set = (day: string, slot: string, v: string) => {
@@ -184,6 +185,10 @@ export function MealPlanner() {
               <th scope="row">{d}</th>
               {MEAL_SLOTS.map(([k, l]) => (
                 <td key={k}><textarea key={plan[d]?.[k] || ''} rows={2} aria-label={`${DAY_NAMES[d]} ${l}`} defaultValue={plan[d]?.[k] || ''} onBlur={(e) => set(d, k, e.target.value.trim())} />
+                  <div className="mp-cell-actions">
+                    <button type="button" onClick={(e) => { const value = e.currentTarget.closest('td')?.querySelector('textarea')?.value ?? ''; setCellClipboard(value); navigator.clipboard?.writeText(value).catch(() => {}); }} aria-label={`Copy ${DAY_NAMES[d]} ${l}`}>Copy</button>
+                    <button type="button" disabled={cellClipboard === null} onClick={() => { if (cellClipboard !== null) set(d, k, cellClipboard.trim()); }} aria-label={`Paste into ${DAY_NAMES[d]} ${l}`}>Paste</button>
+                  </div>
                   {/* 🖼️ the dishes planned, each with its photo */}
                   {planLines(plan[d]?.[k]).some((n: string) => dishPic(n)) ? <div className="mp-pics">{planLines(plan[d]?.[k]).filter((n: string) => dishPic(n)).map((n: string) => <span key={n} className="mp-dish" title={n}><AttImg att={dishPic(n)} alt={n} className="logo" /></span>)}</div> : null}
                   {/* 🔎 a dish, searched by name (or cuisine), with its photo; ones already in this meal aren't offered */}
