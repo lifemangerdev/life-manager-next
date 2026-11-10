@@ -166,14 +166,12 @@ export function MealPlanner() {
   const { S, setKey } = useStore();
   const { list } = useStore();
   const [cellClipboard, setCellClipboard] = useState<string | null>(null);
-  const addDishes = useAddDishes();
   const plan = S.mealPlan || {};
   const set = (day: string, slot: string, v: string) => {
     if ((plan[day]?.[slot] || '') !== v) setKey('mealPlan', { ...plan, [day]: { ...plan[day], [slot]: v } });
-    addDishes(planLines(v));
   };
-  const names = list('dish').map((d: any) => String(d.name)).sort((a: string, b: string) => a.localeCompare(b));
-  const dishPic = (n: string) => list('dish').find((x: any) => same(x.name, n))?.photo;
+  const dishes = list('dish').filter((d: any) => String(d.name || '').trim()).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+  const dishFor = (n: string) => dishes.find((x: any) => same(x.name, n));
   return (
     <>
     <div className="tw mealplan">
@@ -184,16 +182,24 @@ export function MealPlanner() {
             <tr key={d} className={d === todayName() ? 'on' : ''}>
               <th scope="row">{d}</th>
               {MEAL_SLOTS.map(([k, l]) => (
-                <td key={k}><textarea key={plan[d]?.[k] || ''} rows={2} aria-label={`${DAY_NAMES[d]} ${l}`} defaultValue={plan[d]?.[k] || ''} onBlur={(e) => set(d, k, e.target.value.trim())} />
+                <td key={k}>
+                  <div className="mp-picked" aria-label={`${DAY_NAMES[d]} ${l} planned dishes`}>
+                    {planLines(plan[d]?.[k]).map((n: string) => {
+                      const dish = dishFor(n);
+                      return <span key={n} className="mp-picked-dish">
+                        {dish?.photo ? <AttImg att={dish.photo} alt={dish.name} className="mp-picked-photo" /> : <span className="mp-picked-photo mp-no-photo" aria-hidden="true">🍲</span>}
+                        <span className="mp-picked-name">{dish?.name || n}</span>
+                        <button type="button" aria-label={`Remove ${dish?.name || n} from ${DAY_NAMES[d]} ${l}`} onClick={() => set(d, k, planLines(plan[d]?.[k]).filter((x: string) => !same(x, n)).join('\n'))}>×</button>
+                      </span>;
+                    })}
+                  </div>
                   <div className="mp-cell-actions">
-                    <button type="button" onClick={(e) => { const value = e.currentTarget.closest('td')?.querySelector('textarea')?.value ?? ''; setCellClipboard(value); navigator.clipboard?.writeText(value).catch(() => {}); }} aria-label={`Copy ${DAY_NAMES[d]} ${l}`}>Copy</button>
+                    <button type="button" onClick={() => { const value = plan[d]?.[k] || ''; setCellClipboard(value); navigator.clipboard?.writeText(value).catch(() => {}); }} aria-label={`Copy ${DAY_NAMES[d]} ${l}`}>Copy</button>
                     <button type="button" disabled={cellClipboard === null} onClick={() => { if (cellClipboard !== null) set(d, k, cellClipboard.trim()); }} aria-label={`Paste into ${DAY_NAMES[d]} ${l}`}>Paste</button>
                   </div>
-                  {/* 🖼️ the dishes planned, each with its photo */}
-                  {planLines(plan[d]?.[k]).some((n: string) => dishPic(n)) ? <div className="mp-pics">{planLines(plan[d]?.[k]).filter((n: string) => dishPic(n)).map((n: string) => <span key={n} className="mp-dish" title={n}><AttImg att={dishPic(n)} alt={n} className="logo" /></span>)}</div> : null}
-                  {/* 🔎 a dish, searched by name (or cuisine), with its photo; ones already in this meal aren't offered */}
-                  {names.length ? <SearchPick className="mp-add" value="" none="＋ Dish" label={`Add a dish to ${DAY_NAMES[d]} ${l}`}
-                    opts={list('dish').filter((x: any) => x.name && !planLines(plan[d]?.[k]).some((n: string) => same(n, x.name))).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name))).map((x: any) => ({ v: String(x.name), l: String(x.name), img: x.photo, hint: x.cuisine || x.dkind }))}
+                  {/* 🔎 each pick adds one saved dish; repeat to choose several */}
+                  {dishes.length ? <SearchPick className="mp-add" value="" none="＋ Dish" label={`Add a dish to ${DAY_NAMES[d]} ${l}`}
+                    opts={dishes.filter((x: any) => !planLines(plan[d]?.[k]).some((n: string) => same(n, x.name))).map((x: any) => ({ v: String(x.name), l: String(x.name), img: x.photo, hint: x.cuisine || x.dkind }))}
                     onPick={(n) => { if (n) set(d, k, [...planLines(plan[d]?.[k]), n].join('\n')); }} /> : null}</td>
               ))}
             </tr>
