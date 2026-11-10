@@ -758,10 +758,14 @@ function WeekPlan({ onAdd, onEdit, onDelete, only, date, via }: { onAdd: (day: s
               </div>
               {targets.map((t) => {
                 const mine = ex.filter((r: any) => inMuscle(t, r.mus));
+                const stretching = mine.filter((r: any) => r.phase === 'Stretching');
+                const workout = mine.filter((r: any) => r.phase !== 'Stretching');
                 return (
                   <div key={t} className="wplan-mus">
                     <div className="wplan-mh">{hasPic(t) ? <span className="withpic"><MusclePhoto name={t} /><b>{t}</b></span> : <span>💪 <b>{t}</b></span>}{only ? null : <><button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button><PickExercise day={d} mus={t} /></>}</div>
-                    {mine.length ? exercises(mine) : <p className="mu" style={{ margin: '2px 0 0 20px', fontSize: 13 }}>No exercises yet.</p>}
+                    {workout.length ? exercises(workout) : null}
+                    {stretching.length ? <div className="wplan-stretch"><b className="mu">🧊 Cool-down · {t}</b>{exercises(stretching)}</div> : null}
+                    {!mine.length ? <p className="mu" style={{ margin: '2px 0 0 20px', fontSize: 13 }}>No exercises yet.</p> : null}
                   </div>
                 );
               })}
@@ -771,7 +775,7 @@ function WeekPlan({ onAdd, onEdit, onDelete, only, date, via }: { onAdd: (day: s
         })}
       </div>
       <div className="wplan-day wplan-daily wplan-cool">
-        <div className="wplan-h"><b>🧊 Cool-down (every day)</b>{only ? null : <><button type="button" className="fclear" onClick={() => onAdd(COOL_DOWN, '')}>＋ Add exercise</button><PickExercise day={COOL_DOWN} /></>}</div>
+        <div className="wplan-h"><b>🧊 General cool-down (every day)</b>{only ? null : <><button type="button" className="fclear" onClick={() => onAdd(COOL_DOWN, '')}>＋ Add exercise</button><PickExercise day={COOL_DOWN} /></>}</div>
         {cooling.length ? exercises(cooling) : <p className="mu" style={{ margin: 0, fontSize: 13 }}>{only ? 'No cool-down planned.' : 'Add what you do to finish each workout, once here.'}</p>}
       </div>
     </Card>
