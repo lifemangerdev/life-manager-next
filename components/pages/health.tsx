@@ -182,7 +182,21 @@ export function MealPlanner() {
             <tr key={d} className={d === todayName() ? 'on' : ''}>
               <th scope="row">{d}</th>
               {MEAL_SLOTS.map(([k, l]) => (
-                <td key={k}>
+                <td key={k} tabIndex={0} onClick={(e) => { if (!(e.target instanceof HTMLElement && e.target.closest('button,input'))) e.currentTarget.focus(); }} onKeyDown={(e) => {
+                  const mod = e.ctrlKey || e.metaKey;
+                  if (!mod || e.altKey) return;
+                  const target = e.target;
+                  if (target instanceof HTMLInputElement && target.selectionStart !== target.selectionEnd) return;
+                  if (e.key.toLowerCase() === 'c') {
+                    e.preventDefault();
+                    const value = plan[d]?.[k] || '';
+                    setCellClipboard(value);
+                    navigator.clipboard?.writeText(value).catch(() => {});
+                  } else if ((e.key.toLowerCase() === 'b' || e.key.toLowerCase() === 'v') && cellClipboard !== null) {
+                    e.preventDefault();
+                    set(d, k, cellClipboard.trim());
+                  }
+                }}>
                   <div className="mp-picked" aria-label={`${DAY_NAMES[d]} ${l} planned dishes`}>
                     {planLines(plan[d]?.[k]).map((n: string) => {
                       const dish = dishFor(n);
@@ -192,10 +206,6 @@ export function MealPlanner() {
                         <button type="button" aria-label={`Remove ${dish?.name || n} from ${DAY_NAMES[d]} ${l}`} onClick={() => set(d, k, planLines(plan[d]?.[k]).filter((x: string) => !same(x, n)).join('\n'))}>×</button>
                       </span>;
                     })}
-                  </div>
-                  <div className="mp-cell-actions">
-                    <button type="button" onClick={() => { const value = plan[d]?.[k] || ''; setCellClipboard(value); navigator.clipboard?.writeText(value).catch(() => {}); }} aria-label={`Copy ${DAY_NAMES[d]} ${l}`}>Copy</button>
-                    <button type="button" disabled={cellClipboard === null} onClick={() => { if (cellClipboard !== null) set(d, k, cellClipboard.trim()); }} aria-label={`Paste into ${DAY_NAMES[d]} ${l}`}>Paste</button>
                   </div>
                   {/* 🔎 each pick adds one saved dish; repeat to choose several */}
                   {dishes.length ? <SearchPick className="mp-add" value="" none="＋ Dish" label={`Add a dish to ${DAY_NAMES[d]} ${l}`}
