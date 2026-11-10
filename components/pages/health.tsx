@@ -5,7 +5,7 @@ import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/
 import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, chipValues, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
-import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL } from '@/lib/config';
+import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { dishCost, foodsOf, mealCost, newDishes, planJoins, planLines, planText, renameInPlan } from '@/lib/dishes';
@@ -425,7 +425,7 @@ const equipNames = (r: any, list?: (k: string) => any[]) => (list ? ([] as any[]
 /** "4 sets × 5 reps · 60 s rest · 🏋️ Dumbbells" for one exercise (with `list`, the equipment by name). */
 const exDetail = (r: any, list?: (k: string) => any[]) => [
   +r.sets && +r.reps ? `${+r.sets} sets × ${+r.reps} reps` : +r.sets ? `${+r.sets} sets` : +r.reps ? `${+r.reps} reps` : '',
-  +r.rest ? `${+r.rest} s rest` : '', +r.dur ? fmtMins(r.dur) : '', r.etype === 'Yoga' ? '🧘 Yoga' : r.etype === 'Other' ? '✳️ Other' : r.via === 'Bodyweight' ? '🤸 Bodyweight' : r.via === 'Equipment' ? `🏋️ ${equipNames(r, list) || 'Equipment'}` : '',
+  r.phase ? `🏷️ ${r.phase}` : '', +r.rest ? `${+r.rest} s rest` : '', +r.dur ? fmtMins(r.dur) : '', r.etype === 'Yoga' ? '🧘 Yoga' : r.etype === 'Other' ? '✳️ Other' : r.via === 'Bodyweight' ? '🤸 Bodyweight' : r.via === 'Equipment' ? `🏋️ ${equipNames(r, list) || 'Equipment'}` : '',
 ].filter(Boolean).join(' · ');
 
 const WP_DAYS = 'wpDays'; // { Mon: ['Chest', 'Triceps'], … }: each day's muscle targets
@@ -594,6 +594,7 @@ function Yoga() {
 /** Puts an exercise you've already got on a day, in one pick: for a muscle, its own and those of the muscles under it. */
 function PickExercise({ day, mus }: { day: string; mus?: string }) {
   const { list, add } = useStore();
+  const [phase, setPhase] = useState(day === EVERY_DAY ? 'Warm-up' : day === COOL_DOWN ? 'Stretching' : 'Workout');
   const family = mus ? muscleFamily(list('muscle'), mus) : null;
   const onIt = list('wp').filter((r: any) => r.day === day);
   // physical exercises by their muscle, yoga poses by what they work / stretch
@@ -604,10 +605,15 @@ function PickExercise({ day, mus }: { day: string; mus?: string }) {
   ].filter((x: any) => !onIt.some((r: any) => same(r.ex, x.name))).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
   if (!can.length) return null;
   return (
-    <SearchPick className="wplan-pick" value="" none="Pick existing…" label={`Pick an exercise for ${day}${mus ? `, ${mus}` : ''}`} opts={can.map((x: any) => ({ v: `${x.yoga ? 'y' : 'e'}${x.id}`, l: String(x.name), img: x.photo, hint: x.yoga ? '🧘 Yoga' : undefined }))} onPick={(id) => {
-      const x = can.find((y: any) => `${y.yoga ? 'y' : 'e'}${y.id}` === id);
-      if (x) add('wp', { id: Date.now(), day, ex: x.name, mus: x.mus || mus || '', etype: x.yoga ? 'Yoga' : 'Physical exercise', ...(x.yoga ? {} : { via: x.via || '', equip: [].concat(x.equip || []) }), created: new Date().toISOString() });
-    }} />
+    <>
+      <select aria-label={`Workout type for ${day}`} value={phase} onChange={(e) => setPhase(e.target.value)}>
+        {WORKOUT_PHASES.map((type) => <option key={type} value={type}>{type}</option>)}
+      </select>
+      <SearchPick className="wplan-pick" value="" none="Pick existing…" label={`Pick an exercise for ${day}${mus ? `, ${mus}` : ''}`} opts={can.map((x: any) => ({ v: `${x.yoga ? 'y' : 'e'}${x.id}`, l: String(x.name), img: x.photo, hint: x.yoga ? '🧘 Yoga' : undefined }))} onPick={(id) => {
+        const x = can.find((y: any) => `${y.yoga ? 'y' : 'e'}${y.id}` === id);
+        if (x) add('wp', { id: Date.now(), day, phase, ex: x.name, mus: x.mus || mus || '', etype: x.yoga ? 'Yoga' : 'Physical exercise', ...(x.yoga ? {} : { via: x.via || '', equip: [].concat(x.equip || []) }), created: new Date().toISOString() });
+      }} />
+    </>
   );
 }
 
@@ -893,7 +899,7 @@ export function Workout() {
             <Stat l="Planned this week" v={`${all.length} exercise${all.length === 1 ? '' : 's'}`} s={`over ${days} day${days === 1 ? '' : 's'}`} />
           </Stats> : null}
           {ptab === 'today' ? <PlanVia date={today()} dayLabel="Today" /> : ptab === 'tomorrow' ? <PlanVia date={tomorrowKey} dayLabel="Tomorrow" /> : null}
-          {ptab === 'today' || ptab === 'tomorrow' || ptab === 'week' ? <WeekPlan key={ptab} only={ptab === 'today' ? td : ptab === 'tomorrow' ? tomorrow : undefined} date={ptab === 'tomorrow' ? tomorrowKey : undefined} via={ptab === 'today' ? viaOn(S, today()) : ptab === 'tomorrow' ? viaOn(S, tomorrowKey) : undefined} onAdd={(day, mus) => planApi.current?.add({ day, ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} /> : null}
+          {ptab === 'today' || ptab === 'tomorrow' || ptab === 'week' ? <WeekPlan key={ptab} only={ptab === 'today' ? td : ptab === 'tomorrow' ? tomorrow : undefined} date={ptab === 'tomorrow' ? tomorrowKey : undefined} via={ptab === 'today' ? viaOn(S, today()) : ptab === 'tomorrow' ? viaOn(S, tomorrowKey) : undefined} onAdd={(day, mus) => planApi.current?.add({ day, phase: day === EVERY_DAY ? 'Warm-up' : day === COOL_DOWN ? 'Stretching' : 'Workout', ...(mus ? { mus } : {}) })} onEdit={(r) => planApi.current?.edit(r)} onDelete={(r) => planApi.current?.remove(r)} /> : null}
           {/* the same exercises as the week, as a list to manage; on the week tab it stays hidden, there for its pop-ups */}
           <div className={ptab !== 'manage' ? 'crud-popups-only' : undefined}>
           <Crud k="wp" empty="Build your weekly plan." editable photoInTitle confirmDelete="exercise" onChange={fillExercise} onAdded={toExercises} onEdited={(_, r) => toExercises(r)} controller={(api) => (planApi.current = api)} />

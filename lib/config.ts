@@ -421,6 +421,7 @@ export const WATER_GOAL = 3000; // ml a day, until you set your own
 // worked out, not asked: whether an exercise or yoga pose is in the workout plan (the green ✓), to filter by
 const IN_PLAN_F = f('inPlan', 'In your workout plan?', '📅', 'checkbox', { derive: (r, l) => !!l?.('wp').some((x: any) => String(x.ex ?? '').trim().toLowerCase() === String(r.name ?? '').trim().toLowerCase()), yn: ['✓ In your plan', 'Not in your plan'], noCol: true, noShow: true, filter: true });
 export const EX_TYPES = ['Physical exercise', 'Yoga', 'Other'];
+export const WORKOUT_PHASES = ['Warm-up', 'Workout', 'Stretching'];
 export const YOGA_TYPES = ['Standing', 'Seated', 'Balancing', 'Forward bend', 'Backbend', 'Twist', 'Inversion', 'Lying down', 'Restorative', 'Breathing (pranayama)', 'Meditation', 'Flow (e.g. Sun salutation)'];
 /** 🗒️ The Details a new physical exercise starts with: fill in what applies, delete the rest. */
 export const EXER_NOTES = '🎯 How to do it:\n1. \n2. \n3. \n\n✅ Tips:\n- \n\n⚠️ Common mistakes:\n- ';
@@ -757,6 +758,7 @@ export const C: Record<string, Collection> = {
   // day, in `wpDays`), then sets × reps, rest between sets and / or a duration
   wp: { f: [
     f('day', 'Day', '📆', 'select', { o: [...DAYS, EVERY_DAY, COOL_DOWN] }),
+    f('phase', 'Workout type', '🏷️', 'select', { o: WORKOUT_PHASES, filter: true }),
     f('mus', 'Muscle', '💪', 'combo', { opt: true, o: MUSCLES, from: [['muscle', 'name'], ['wp', 'mus']], filter: true, ph: 'e.g. Chest', needWhen: (fd) => ![EVERY_DAY, COOL_DOWN].includes(String(fd.get('day'))) }),
     // what kind of exercise: a physical (gym / bodyweight) one, a yoga pose, or something else (e.g. a run, a sport)
     f('etype', 'Exercise type', '🧩', 'select', { o: EX_TYPES, filter: true, inline: true }),
