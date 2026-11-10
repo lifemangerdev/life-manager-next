@@ -86,7 +86,32 @@ export function DietGoals() {
 }
 
 export function Diet() {
-  return <Tabbed label="🍽️ Today" main={<DietToday />} more={[['🍴 Food logger', <FoodLogger key="log" />], ['💧 Water', <WaterLogger key="water" />], ['🗓️ Meal planner', <MealPlanner key="plan" />], ['🍲 Dishes', <Dishes key="dishes" />], ['🥗 Diet type', <Card key="type" title="🥗 Diet type and goals"><DietGoals /></Card>]]} />;
+  return <Tabbed label="🍽️ Today" main={<DietToday />} more={[['🍴 Food logger', <FoodLogger key="log" />], ['💧 Water', <WaterLogger key="water" />], ['🗓️ Meal planner', <MealPlanner key="plan" />], ['🍲 Dishes', <Dishes key="dishes" />], ['🧺 Ingredient list', <IngredientList key="ingredients" />], ['🥗 Diet type', <Card key="type" title="🥗 Diet type and goals"><DietGoals /></Card>]]} />;
+}
+
+/** 🧺 Diet › Ingredient list: budget items filed under a Grocery sub-category. */
+function IngredientList() {
+  const { list } = useStore();
+  const groceries = list('bud').filter((item: any) => [item.cat, item.catWork].some((value) => {
+    const parts = String(value || '').split(/[›>]/).map((part) => part.trim()).filter(Boolean);
+    return parts.length > 1 && parts.at(-1)?.toLowerCase() === 'grocery';
+  })).sort((a: any, b: any) => (+a.ord || 0) - (+b.ord || 0) || String(a.name || '').localeCompare(String(b.name || '')));
+
+  return <Card title="🧺 Grocery ingredients">
+    {!groceries.length ? <Empty>No budget items are filed under a Grocery sub-category yet. Add or recategorize items in Budget.</Empty> : (
+      <div className="diet-ingredients">
+        {groceries.map((item: any) => {
+          const quantity = +item.qty || 0, buyQty = +item.buyQty || 0, unit = String(item.buyUnit || '').trim();
+          const amount = buyQty || unit ? `${quantity > 1 ? `${quantity} × ` : ''}${buyQty || ''}${unit ? ` ${unit}` : ''}`.trim() : quantity ? String(quantity) : '';
+          return <div className="diet-ingredient" key={item.id}>
+            {item.photo ? <AttImg att={item.photo} alt={item.name || 'Ingredient'} className="diet-ingredient-photo" /> : <span className="diet-ingredient-photo diet-ingredient-placeholder" aria-hidden="true">🧺</span>}
+            <span className="diet-ingredient-name">{item.name || 'Untitled item'}</span>
+            {amount ? <small className="mu">{amount}</small> : null}
+          </div>;
+        })}
+      </div>
+    )}
+  </Card>;
 }
 
 const DISH_FIGS = ['cal', 'carb', 'pro', 'fib', 'fat'];
