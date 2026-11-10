@@ -1,5 +1,5 @@
 'use client';
-import { FormEvent, useContext, useEffect, useRef, useState } from 'react';
+import { Fragment, FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import { NavCtx } from './home';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
@@ -8,7 +8,7 @@ import { AttImg, chipValues, Crud, LinkText, SearchPick, setChipValues, setField
 import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
-import { dishCost, foodsOf, mealCost, newDishes, planLines, renameInPlan } from '@/lib/dishes';
+import { dishCost, foodsOf, mealCost, newDishes, planJoins, planLines, planText, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
 
@@ -153,7 +153,7 @@ function TodaysDiet() {
           {MEAL_SLOTS.map(([k, l]) => (
             <div key={k}>
               <dt>{l}</dt>
-              <dd>{planLines(eatToday[k]).length ? planLines(eatToday[k]).map((n: string) => <span key={n} className="withpic">{dishPic(n) ? <AttImg att={dishPic(n)} alt="" className="logo" /> : null}{n}</span>) : <span className="mu">—</span>}</dd>
+              <dd>{planLines(eatToday[k]).length ? planLines(eatToday[k]).map((n: string, i: number) => <span key={`${n}-${i}`}>{i ? <b className="mp-join-label"> {planJoins(eatToday[k])[i - 1]?.toLowerCase()} </b> : null}<span className="withpic">{dishPic(n) ? <AttImg att={dishPic(n)} alt="" className="logo" /> : null}{n}</span></span>) : <span className="mu">—</span>}</dd>
             </div>
           ))}
         </dl>
@@ -181,8 +181,9 @@ export function MealPlanner() {
           {Object.keys(DAY_NAMES).map((d) => (
             <tr key={d} className={d === todayName() ? 'on' : ''}>
               <th scope="row">{d}</th>
-              {MEAL_SLOTS.map(([k, l]) => (
-                <td key={k} tabIndex={0} onClick={(e) => { if (!(e.target instanceof HTMLElement && e.target.closest('button,input'))) e.currentTarget.focus(); }} onKeyDown={(e) => {
+              {MEAL_SLOTS.map(([k, l]) => {
+                const current = plan[d]?.[k] || '', planned = planLines(current), joins = planJoins(current);
+                return <td key={k} tabIndex={0} onClick={(e) => { if (!(e.target instanceof HTMLElement && e.target.closest('button,input,select'))) e.currentTarget.focus(); }} onKeyDown={(e) => {
                   const mod = e.ctrlKey || e.metaKey;
                   if (!mod || e.altKey) return;
                   const target = e.target;
@@ -198,20 +199,27 @@ export function MealPlanner() {
                   }
                 }}>
                   <div className="mp-picked" aria-label={`${DAY_NAMES[d]} ${l} planned dishes`}>
-                    {planLines(plan[d]?.[k]).map((n: string) => {
+                    {planned.map((n: string, i: number) => {
                       const dish = dishFor(n);
-                      return <span key={n} className="mp-picked-dish">
-                        {dish?.photo ? <AttImg att={dish.photo} alt={dish.name} className="mp-picked-photo" /> : <span className="mp-picked-photo mp-no-photo" aria-hidden="true">🍲</span>}
-                        <span className="mp-picked-name">{dish?.name || n}</span>
-                        <button type="button" aria-label={`Remove ${dish?.name || n} from ${DAY_NAMES[d]} ${l}`} onClick={() => set(d, k, planLines(plan[d]?.[k]).filter((x: string) => !same(x, n)).join('\n'))}>×</button>
-                      </span>;
+                      return <Fragment key={`${n}-${i}`}>
+                        {i ? <select className="mp-join" aria-label={`Join ${DAY_NAMES[d]} ${l} dishes with`} value={joins[i - 1] || 'AND'} onChange={(e) => { const next = [...joins]; next[i - 1] = e.target.value; set(d, k, planText(planned, next)); }}><option value="AND">AND</option><option value="OR">OR</option></select> : null}
+                        <span className="mp-picked-dish">
+                          {dish?.photo ? <AttImg att={dish.photo} alt={dish.name} className="mp-picked-photo" /> : <span className="mp-picked-photo mp-no-photo" aria-hidden="true">🍲</span>}
+                          <span className="mp-picked-name">{dish?.name || n}</span>
+                          <button type="button" aria-label={`Remove ${dish?.name || n} from ${DAY_NAMES[d]} ${l}`} onClick={() => {
+                            const nextDishes = planned.filter((_, index) => index !== i);
+                            const nextJoins = i === 0 ? joins.slice(1) : i === planned.length - 1 ? joins.slice(0, -1) : [...joins.slice(0, i - 1), joins[i - 1] || 'AND', ...joins.slice(i + 1)];
+                            set(d, k, planText(nextDishes, nextJoins));
+                          }}>×</button>
+                        </span>
+                      </Fragment>;
                     })}
                   </div>
                   {/* 🔎 each pick adds one saved dish; repeat to choose several */}
                   {dishes.length ? <SearchPick className="mp-add" value="" none="＋ Dish" label={`Add a dish to ${DAY_NAMES[d]} ${l}`}
-                    opts={dishes.filter((x: any) => !planLines(plan[d]?.[k]).some((n: string) => same(n, x.name))).map((x: any) => ({ v: String(x.name), l: String(x.name), img: x.photo, hint: x.cuisine || x.dkind }))}
-                    onPick={(n) => { if (n) set(d, k, [...planLines(plan[d]?.[k]), n].join('\n')); }} /> : null}</td>
-              ))}
+                    opts={dishes.filter((x: any) => !planned.some((n: string) => same(n, x.name))).map((x: any) => ({ v: String(x.name), l: String(x.name), img: x.photo, hint: x.cuisine || x.dkind }))}
+                    onPick={(n) => { if (n) set(d, k, planText([...planned, n], planned.length ? [...joins, 'AND'] : [])); }} /> : null}</td>;
+              })}
             </tr>
           ))}
         </tbody>

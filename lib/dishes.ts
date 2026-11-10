@@ -7,8 +7,26 @@ export const notADish = (name: any) => /^(fast|fasting|vrat|upvas|upwas|skip|ski
 export const isFoodBudget = (b: any) => !b.arch && /diet|food|grocer|ingredient|kitchen|cogs/i.test(String(b.cat || ''));
 /** The dishes of a logged meal (one saved before it could hold several is a single name). */
 export const foodsOf = (m: any): string[] => ([] as any[]).concat(m?.food ?? []).map((x) => String(x).trim()).filter(Boolean);
-/** A meal plan box holds one dish a line. */
-export const planLines = (text: any) => String(text ?? '').split('\n').map((x) => x.trim()).filter(Boolean);
+/** A meal plan box holds one saved dish per entry; AND / OR lines join entries. */
+const planParts = (text: any) => {
+  const dishes: string[] = [], joins: ('AND' | 'OR')[] = [];
+  let next: 'AND' | 'OR' = 'AND';
+  String(text ?? '').split('\n').map((x) => x.trim()).filter(Boolean).forEach((line) => {
+    if (/^and$/i.test(line)) { next = 'AND'; return; }
+    if (/^or$/i.test(line)) { next = 'OR'; return; }
+    if (dishes.length) joins.push(next);
+    dishes.push(line);
+    next = 'AND';
+  });
+  return { dishes, joins };
+};
+export const planLines = (text: any) => planParts(text).dishes;
+export const planJoins = (text: any) => planParts(text).joins;
+export const planText = (dishes: string[], joins: string[] = []) => dishes.map((name, i) => i ? `${joins[i - 1] || 'AND'}\n${name}` : name).join('\n');
+export const planSummary = (text: any) => {
+  const { dishes, joins } = planParts(text);
+  return dishes.map((name, i) => i ? `${(joins[i - 1] || 'AND').toLowerCase()} ${name}` : name).join(' ');
+};
 export const planDishes = (plan: any): string[] => Object.values(plan || {}).flatMap((day: any) => Object.values(day || {}).flatMap(planLines));
 /** The names not yet in the list, each once, as first typed. */
 export function newDishes(names: any[], dishes: any[]): string[] {
@@ -17,7 +35,10 @@ export function newDishes(names: any[], dishes: any[]): string[] {
   return out;
 }
 /** The plan with a renamed dish changed in every box. */
-export const renameInPlan = (plan: any, from: string, to: string) => Object.fromEntries(Object.entries(plan || {}).map(([d, day]: [string, any]) => [d, Object.fromEntries(Object.entries(day || {}).map(([s, text]) => [s, planLines(text).map((l) => (key(l) === key(from) ? to : l)).join('\n')]))]));
+export const renameInPlan = (plan: any, from: string, to: string) => Object.fromEntries(Object.entries(plan || {}).map(([d, day]: [string, any]) => [d, Object.fromEntries(Object.entries(day || {}).map(([s, text]) => {
+  const { dishes, joins } = planParts(text);
+  return [s, planText(dishes.map((l) => (key(l) === key(from) ? to : l)), joins)];
+}))]));
 /** The first list of dishes, from what's already been logged and planned. */
 export const seedDishes = (raw: any, now: number) => newDishes([...(Array.isArray(raw.meal) ? raw.meal.flatMap(foodsOf) : []), ...planDishes(raw.mealPlan)], []).map((name, i) => {
   const had = (raw.meal || []).find((m: any) => foodsOf(m).length === 1 && key(foodsOf(m)[0]) === key(name));
