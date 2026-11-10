@@ -834,7 +834,32 @@ function MuscleHeatmap() {
 
 /** 🏃 Physical: the workout plan and the body log, a tab each. */
 export function Physical() {
-  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />], ['💪 Muscles', <Muscles key="muscles" />], ['🔥 Muscle balance', <MuscleHeatmap key="heat" />], ['🏋️ Exercises', <AllExercises key="exer" />]]} />;
+  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />], ['🏋️ Equipment', <FitnessEquipment key="equipment" />], ['💪 Muscles', <Muscles key="muscles" />], ['🔥 Muscle balance', <MuscleHeatmap key="heat" />], ['🏋️ Exercises', <AllExercises key="exer" />]]} />;
+}
+
+/** 🏋️ Physical › Equipment: budget items filed under Physical Fitness › Fitness Equipment. */
+function FitnessEquipment() {
+  const { list } = useStore();
+  const equipment = list('bud').filter((item: any) => [item.cat, item.catWork].some((value) => {
+    const parts = String(value || '').split(/[›>]/).map((part) => part.trim()).filter(Boolean);
+    return parts.length > 1 && parts[0].toLowerCase() === 'physical fitness' && /equipment$/i.test(parts.at(-1) || '');
+  })).sort((a: any, b: any) => (+a.ord || 0) - (+b.ord || 0) || String(a.name || '').localeCompare(String(b.name || '')));
+
+  return <Card title="🏋️ Fitness equipment">
+    {!equipment.length ? <Empty>No budget items are filed under Physical Fitness → Equipment yet. Add or recategorize items in Budget.</Empty> : (
+      <div className="diet-ingredients">
+        {equipment.map((item: any) => {
+          const quantity = +item.qty || 0, buyQty = +item.buyQty || 0, unit = String(item.buyUnit || '').trim();
+          const amount = buyQty || unit ? `${quantity > 1 ? `${quantity} × ` : ''}${buyQty || ''}${unit ? ` ${unit}` : ''}`.trim() : quantity ? String(quantity) : '';
+          return <div className="diet-ingredient" key={item.id}>
+            {item.photo ? <AttImg att={item.photo} alt={item.name || 'Equipment'} className="diet-ingredient-photo" /> : <span className="diet-ingredient-photo diet-ingredient-placeholder" aria-hidden="true">🏋️</span>}
+            <span className="diet-ingredient-name">{item.name || 'Untitled item'}</span>
+            {amount ? <small className="mu">{amount}</small> : null}
+          </div>;
+        })}
+      </div>
+    )}
+  </Card>;
 }
 
 export function Workout() {
