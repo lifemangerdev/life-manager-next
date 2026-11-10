@@ -584,6 +584,7 @@ const SHORTCUTS: [string[], string][] = [
   [['Q'], 'Quick capture'],
   [['L'], 'Lock screen (a photo and the time; any key goes back)'],
   [['D'], 'Switch between dark and light'],
+  [['G'], 'Cycle the sidebar scope: All → Personal → Work'],
   [['/'], 'Go to any page or find your data'],
   [['Ctrl', 'K'], 'The same (⌘ K on a Mac)'],
   [['↑', '↓', 'Enter'], 'Move through search results and open one'],
@@ -600,7 +601,7 @@ function ShortcutsCard() {
           <div key={what}><dt>{ks.map((k) => <kbd key={k}>{k}</kbd>)}</dt><dd>{what}</dd></div>
         ))}
       </dl>
-      <p className="mu" style={{ margin: '8px 0 0', fontSize: 12 }}>S, N, Q, L, D and / work whenever you aren’t typing in a box.</p>
+      <p className="mu" style={{ margin: '8px 0 0', fontSize: 12 }}>S, N, Q, L, D, G and / work whenever you aren’t typing in a box.</p>
     </Card>
   );
 }

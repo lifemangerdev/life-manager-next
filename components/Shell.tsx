@@ -364,6 +364,21 @@ function AppShell() {
     const urlScope = parseRouteScope(location.pathname);
     if (urlScope) setScope(urlScope);
   }, [readOnly]);
+  // G cycles the shared All / Personal / Work scope switch, unless focus is in a control or a pop-up is open.
+  useEffect(() => {
+    if (readOnly) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key.toLowerCase() !== 'g' || e.metaKey || e.ctrlKey || e.altKey || e.repeat) return;
+      const el = e.target as HTMLElement | null;
+      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return;
+      if (document.querySelector('.modal-bg')) return;
+      const scopes: Scope[] = ['all', 'life', 'work'];
+      const index = scopes.indexOf(scope);
+      setScope(scopes[(index + 1) % scopes.length]);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [readOnly, scope]);
   // N opens this page's ＋ Add (its first one on screen), unless you're typing, a pop-up is open or a modifier is held
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
