@@ -207,18 +207,25 @@ function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => voi
     return () => window.removeEventListener('keydown', onKey);
   }, [mini, expand]);
   const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  // every page as "Section › Tab"; all typed words must match (section or tab name)
+  // page tabs inside a page can be opened directly from this search too
+  const innerTabDefs = [['lists', 'cloth', 'Skin care', 'skin-care'], ['lists', 'cloth', 'Hair care', 'hair-care']] as const;
+  const innerTabs = innerTabDefs.flatMap(([section, page, name, slug]) => {
+    const n = NAV.find((x) => x.k === section), s = n?.subs.find((x) => x.k === page);
+    return n && s ? [{ n, s, name, target: `${s.k}#${slug}`, label: `${n.t} › ${s.t} › ${name}` }] : [];
+  });
+  // every page as "Section › Tab", plus the searchable tabs inside selected pages
+  const pageHits = NAV.flatMap((n) => n.subs.map((s) => ({ n, s, name: s.t, target: s.k, label: n.subs.length > 1 ? `${n.t} › ${s.t}` : n.t })));
   const hits = words.length
-    ? NAV.flatMap((n) => n.subs.map((s) => ({ n, s, label: n.subs.length > 1 ? `${n.t} › ${s.t}` : n.t })))
+    ? [...pageHits, ...innerTabs]
         .filter((x) => words.every((w) => x.label.toLowerCase().includes(w)))
-        .sort((a, b) => Number(!b.s.t.toLowerCase().startsWith(words[0])) - Number(!a.s.t.toLowerCase().startsWith(words[0])))
+        .sort((a, b) => Number(!b.name.toLowerCase().startsWith(words[0])) - Number(!a.name.toLowerCase().startsWith(words[0])))
         .slice(0, 5)
     : [];
   // …then your own data (words, habits, activities, tasks, notes…), opened on its page
   const data = words.length ? searchData(list, words, 8) : [];
   const total = hits.length + data.length;
   const open = (i: number) => {
-    if (i < hits.length) { const x = hits[i]; go(x.n.k, x.s.k); }
+    if (i < hits.length) { const x = hits[i]; go(x.n.k, x.target); }
     else { const d = data[i - hits.length]; if (!d) return; go(d.tab, d.sub); findInList(d.k, d.name); }
     setQ(''); setHi(0); ref.current?.blur();
   };
