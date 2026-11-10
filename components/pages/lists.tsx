@@ -1611,13 +1611,13 @@ export function Bags() {
     const bagInStock = bagBudget ? !!bagBudget.stock : !!g.stock;
     const items = [].concat(g.inside || []).map((key: string) => list('bud').find((b: any) => `bud:${b.id}` === key)).filter(Boolean);
     return <div style={{ display: 'grid', gap: 5 }}>
-      <button type="button" className="fclear" aria-pressed={bagInStock} title={`${g.name || 'Bag'}: ${bagInStock ? 'in stock' : 'out of stock'}${bagBudget ? ` (${stockText(bagBudget)})` : ''}. Click to toggle.`} onClick={(e) => {
+      <button type="button" className="fclear" aria-label={`${g.name || 'Bag'}: ${bagInStock ? 'in stock' : 'out of stock'}`} aria-pressed={bagInStock} title={`${g.name || 'Bag'}: ${bagInStock ? 'in stock' : 'out of stock'}${bagBudget ? ` (${stockText(bagBudget)})` : ''}. Click to toggle.`} onClick={(e) => {
         e.stopPropagation();
         if (bagBudget) patch('bud', bagBudget.id, { ...stockAs(bagBudget, !bagInStock), edited: new Date().toISOString() });
         else patch('bag', g.id, { stock: !bagInStock, edited: new Date().toISOString() });
-      }}>{bagInStock ? '🟢 Bag in stock' : '🔴 Bag out of stock'}</button>
+      }}>{bagInStock ? '🟢' : '🔴'}</button>
       {items.length ? <span style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>{items.map((b: any) => (
-        <button key={b.id} type="button" className="fclear" aria-pressed={!!b.stock} title={`${b.name || 'Item'}: ${b.stock ? 'in stock' : 'out of stock'} (${stockText(b)}). Click to toggle.`} onClick={(e) => { e.stopPropagation(); patch('bud', b.id, { ...stockAs(b, !b.stock), edited: new Date().toISOString() }); }}>{b.stock ? '🟢 In stock' : '🔴 Out of stock'} · {b.name || 'Item'}</button>
+        <button key={b.id} type="button" className="fclear" aria-label={`${b.name || 'Item'}: ${b.stock ? 'in stock' : 'out of stock'}`} aria-pressed={!!b.stock} title={`${b.name || 'Item'}: ${b.stock ? 'in stock' : 'out of stock'} (${stockText(b)}). Click to toggle.`} onClick={(e) => { e.stopPropagation(); patch('bud', b.id, { ...stockAs(b, !b.stock), edited: new Date().toISOString() }); }}>{b.stock ? '🟢' : '🔴'} · {b.name || 'Item'}</button>
       ))}</span> : <span className="mu">No linked items inside</span>}
     </div>;
   } };
