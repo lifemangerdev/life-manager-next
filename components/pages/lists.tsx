@@ -239,6 +239,8 @@ function SkinCareItems({ kind, label }: { kind: string; label: string }) {
   const linked = ids.map((id) => budgets.find((b: any) => String(b.id) === id)).filter(Boolean);
   const available = budgets.filter((b: any) => !b.arch).sort((a: any, b: any) => String(a.name || '').localeCompare(String(b.name || '')));
   const [picking, setPicking] = useState(false);
+  const [search, setSearch] = useState('');
+  const matching = available.filter((b: any) => !search.trim() || `${b.name || ''} ${b.cat || ''}`.toLowerCase().includes(search.trim().toLowerCase()));
   const toggle = (id: string) => setKey(SKIN_LINKS, { ...links, [kind]: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] });
   const addBudgetItem = () => { setPicking(false); nav('fin', 'budget'); addInList('bud', { cat: 'Grooming' }); };
 
@@ -263,9 +265,10 @@ function SkinCareItems({ kind, label }: { kind: string; label: string }) {
       {picking ? (
         <Popup title={<>🔗 Link {label.toLowerCase()} budget items</>} onClose={() => setPicking(false)}>
           <p className="mu" style={{ marginTop: 0 }}>Choose existing items from your Budget. Select an item again to unlink it.</p>
+          {kind === 'face' && available.length ? <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search budget items…" aria-label="Search budget items" /> : null}
           {available.length ? (
             <div style={{ display: 'grid', gap: 8 }}>
-              {available.map((b: any) => {
+              {matching.map((b: any) => {
                 const id = String(b.id), on = ids.includes(id);
                 return (
                   <button key={id} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => toggle(id)}
@@ -275,6 +278,7 @@ function SkinCareItems({ kind, label }: { kind: string; label: string }) {
                   </button>
                 );
               })}
+              {!matching.length ? <p className="mu">No matching budget items.</p> : null}
             </div>
           ) : <p className="mu">No budget items yet. Add one under Grooming in Finance › Budget, then link it here.</p>}
           <div className="modal-act">
