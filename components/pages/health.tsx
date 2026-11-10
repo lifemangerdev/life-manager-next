@@ -432,7 +432,6 @@ const WP_DAYS = 'wpDays'; // { Mon: ['Chest', 'Triceps'], … }: each day's musc
 const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 const MUS_PHOTOS = 'musPhotos'; // muscle photos from before the Muscles tab: moved into the muscles list when it opens
 
-/** A muscle's photo next to its heading (from the Muscles tab's list): 🖼️ adds one, clicking it changes it, × removes it. */
 /** A muscle's own photo (Physical › Muscles) as a small round icon, or 💪 when it has none. */
 function MusIcon({ name }: { name: string }) {
   const { list } = useStore();
@@ -440,35 +439,9 @@ function MusIcon({ name }: { name: string }) {
   return p ? <AttImg att={p} alt="" className="logo mus-ic" /> : <>💪 </>;
 }
 function MusclePhoto({ name }: { name: string }) {
-  const { list, add, patch } = useStore();
-  const file = useRef<HTMLInputElement>(null);
+  const { list } = useStore();
   const row = list('muscle').find((m: any) => same(m.name, name)), cur = row?.photo;
-  const put = (v: any) => {
-    if (cur && !cur.url) attDB.remove(cur.id).catch(() => {});
-    if (row) patch('muscle', row.id, { photo: v, edited: new Date().toISOString() });
-    else if (v) add('muscle', { id: Date.now(), name, photo: v, created: new Date().toISOString() });
-  };
-  const upload = async (f?: File) => {
-    if (!f || !f.type.startsWith('image/')) return;
-    try {
-      const { data } = await shrinkImage(f);
-      const meta = { id: `mus-${name.trim().toLowerCase().replace(/\W+/g, '-')}-${Date.now()}`, name: f.name, type: 'image/jpeg' };
-      await attDB.put({ ...meta, data });
-      put(meta);
-    } catch {}
-    if (file.current) file.current.value = '';
-  };
-  return (
-    <>
-      <input ref={file} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />
-      {cur ? (
-        <span className="wplan-mpic">
-          <button type="button" title={`Change the ${name} photo`} onClick={() => file.current?.click()}><AttImg att={cur} alt={name} className="wplan-thumb" /></button>
-          <button type="button" className="x" aria-label={`Remove the ${name} photo`} onClick={() => put(null)}>×</button>
-        </span>
-      ) : <button type="button" className="x" title={`Add a photo for ${name}`} aria-label={`Add a photo for ${name}`} onClick={() => file.current?.click()}>🖼️</button>}
-    </>
-  );
+  return cur ? <AttImg att={cur} alt={name} className="wplan-thumb" /> : null;
 }
 
 /** Physical › Muscles: each muscle's name, photo and notes, with every exercise in the plan that works it. */
@@ -781,7 +754,7 @@ function WeekPlan({ onAdd, onEdit, onDelete, only, date, via }: { onAdd: (day: s
                 const mine = ex.filter((r: any) => inMuscle(t, r.mus));
                 return (
                   <div key={t} className="wplan-mus">
-                    <div className="wplan-mh">{hasPic(t) ? <span className="withpic"><MusclePhoto name={t} /><b>{t}</b></span> : <><span>💪 <b>{t}</b></span><MusclePhoto name={t} /></>}{only ? null : <><button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button><PickExercise day={d} mus={t} /></>}</div>
+                    <div className="wplan-mh">{hasPic(t) ? <span className="withpic"><MusclePhoto name={t} /><b>{t}</b></span> : <span>💪 <b>{t}</b></span>}{only ? null : <><button type="button" className="fclear" onClick={() => onAdd(d, t)}>＋ Add {t} exercise</button><PickExercise day={d} mus={t} /></>}</div>
                     {mine.length ? exercises(mine) : <p className="mu" style={{ margin: '2px 0 0 20px', fontSize: 13 }}>No exercises yet.</p>}
                   </div>
                 );
