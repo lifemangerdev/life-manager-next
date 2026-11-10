@@ -347,7 +347,8 @@ const groupSum = (rows: any[], key: (r: any) => string): Groups => {
 };
 
 /** 🔎 The entries behind a slice or bar: newest first, each with its amount, and the total. */
-function EntriesPopup({ title, rows, mode, onClose }: { title: string; rows: any[]; mode: ChartMode; onClose: () => void }) {
+function EntriesPopup({ title, rows, mode, onClose, editable = false }: { title: string; rows: any[]; mode: ChartMode; onClose: () => void; editable?: boolean }) {
+  const toBank = useBankFlow();
   const list = rows.slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
   const subCategories = groupSum(rows, (r: any) => {
     const value = String(r.cat || '').replace(/\s*[>]\s*/g, SUB_SEP).trim();
@@ -363,23 +364,23 @@ function EntriesPopup({ title, rows, mode, onClose }: { title: string; rows: any
           ? <Pie title="" mode="pie" fmt={money} data={Object.fromEntries(subCategories.map(([label, value]) => [label, value]))} />
           : <HBars rows={subCategories} total={subCategories.reduce((sum, [, value]) => sum + value, 0)} wrap />}
       </> : null}
-      <div className="tw">
+      {editable ? <Crud k="exp" empty="No transactions." noAdd editable confirmDelete="expense" filter={(r) => rows.some((x) => String(x.id) === String(r.id))} onEdited={(before, after) => toBank('exp', before, after)} onDeleted={(row) => toBank('exp', row, null)} /> : <div className="tw">
         <table>
           <thead><tr><th>Date</th><th>What</th><th style={{ textAlign: 'right' }}>Amount</th></tr></thead>
           <tbody>{list.map((r) => <tr key={r.id}><td style={{ whiteSpace: 'nowrap' }}>{fmtDate(r.date)}</td><td>{r.desc || r.type || r.name || '—'}{r.merch ? <span className="mu"> · {r.merch}</span> : null}</td><td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(r.amt)}</td></tr>)}</tbody>
         </table>
-      </div>
+      </div>}
     </Popup>
   );
 }
 
 /** A spending breakdown as bars or a pie, whichever the Analytics toggle is set to. */
-function Breakdown({ title, rows, total, mode, wrap, colors }: { title: string; rows: Groups; total: number; mode: ChartMode; wrap?: boolean; colors?: Record<string, string> }) {
+function Breakdown({ title, rows, total, mode, wrap, colors, editableEntries = false }: { title: string; rows: Groups; total: number; mode: ChartMode; wrap?: boolean; colors?: Record<string, string>; editableEntries?: boolean }) {
   // a slice or bar clicked: its entries in a pop-up
   const [open, setOpen] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const pick = rows.of ? setOpen : undefined;
-  const pop = open && rows.of ? <EntriesPopup title={`${title.replace(/^\S+\s/, '')}: ${open}`} rows={rows.of(open)} mode={mode} onClose={() => setOpen(null)} /> : null;
+  const pop = open && rows.of ? <EntriesPopup title={`${title.replace(/^\S+\s/, '')}: ${open}`} rows={rows.of(open)} mode={mode} onClose={() => setOpen(null)} editable={editableEntries} /> : null;
   const chart = mode === 'pie'
     ? <Pie title={title} mode="pie" fmt={money} data={Object.fromEntries(rows.map(([k, v]) => [k, v]))} onPick={pick} colors={colors} />
     : <Card title={title}><HBars rows={rows} total={total} title={title} wrap={wrap} onPick={pick} /></Card>;
@@ -568,7 +569,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
 
   return (
     <>
-      {showUnbudgeted ? <EntriesPopup title="Unbudgeted expenses" rows={unplanned} mode={chart} onClose={() => setShowUnbudgeted(false)} /> : null}
+      {showUnbudgeted ? <EntriesPopup title="Unbudgeted expenses" rows={unplanned} mode={chart} onClose={() => setShowUnbudgeted(false)} editable /> : null}
       <TxCurve rows={exps} what="Expenses" />
       <div className="an-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div className="sub" role="group" aria-label="Period" style={{ margin: 0 }}>
@@ -592,27 +593,27 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
 
       <div className="an-grid">
         {/* All: how much is personal and how much each business's */}
-        {biz === '*' && scope === 'all' ? <Breakdown mode={chart} title="👥 Personal vs work" rows={groupSum(rows, (r) => (bizIds(r).length ? `🏢 ${list('biz').find((b: any) => String(b.id) === bizIds(r)[0])?.name || 'Work'}` : '👤 Personal'))} total={total} /> : null}
-        {scope !== 'all' ? <Breakdown mode={chart} title="🏷️ By category" rows={groupSum(rows, (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)))} total={total} /> : null}
+        {biz === '*' && scope === 'all' ? <Breakdown mode={chart} title="👥 Personal vs work" rows={groupSum(rows, (r) => (bizIds(r).length ? `🏢 ${list('biz').find((b: any) => String(b.id) === bizIds(r)[0])?.name || 'Work'}` : '👤 Personal'))} total={total} editableEntries /> : null}
+        {scope !== 'all' ? <Breakdown mode={chart} title="🏷️ By category" rows={groupSum(rows, (r) => catLabel(list(FIN_CATS_KEY), topCat(r.cat)))} total={total} editableEntries /> : null}
         {scope !== 'all' ? <Breakdown mode={chart} title="🔖 By sub-category" rows={groupSum(rows, (r) => {
           const value = expenseCatValue(list(FIN_CATS_KEY), r.cat);
           return value.includes(SUB_SEP) ? catLabel(list(FIN_CATS_KEY), value) : value ? `${catLabel(list(FIN_CATS_KEY), value)} (general)` : '';
-        })} total={total} wrap /> : null}
-        <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
-        <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r.bank))} total={total} />
-        <Breakdown mode={chart} title="🏪 Top paid to" rows={groupSum(rows, (r) => (String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() + (r.direct ? ' (direct)' : '') : r.direct ? '🏷️ The brand (direct)' : '❔ Not set'))} total={total} />
-        {scope !== 'all' ? <Breakdown mode={chart} title="🏷️ Top brands" rows={groupSum(rows, (r) => (String(r.brand || '').trim() ? '🏷️ ' + String(r.brand).trim() : '❔ No brand'))} total={total} /> : null}
-        {scope !== 'all' && scope !== 'work' ? <Breakdown mode={chart} title="⚖️ Need vs want" rows={groupSum(rows, (r) => ({ Need: '🧺 Need', Want: '🛍️ Want' } as Record<string, string>)[needOrWant(r, buds)] || '❔ Not set')} total={total} /> : null}
+        })} total={total} wrap editableEntries /> : null}
+        <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} editableEntries />
+        <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r.bank))} total={total} editableEntries />
+        <Breakdown mode={chart} title="🏪 Top paid to" rows={groupSum(rows, (r) => (String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() + (r.direct ? ' (direct)' : '') : r.direct ? '🏷️ The brand (direct)' : '❔ Not set'))} total={total} editableEntries />
+        {scope !== 'all' ? <Breakdown mode={chart} title="🏷️ Top brands" rows={groupSum(rows, (r) => (String(r.brand || '').trim() ? '🏷️ ' + String(r.brand).trim() : '❔ No brand'))} total={total} editableEntries /> : null}
+        {scope !== 'all' && scope !== 'work' ? <Breakdown mode={chart} title="⚖️ Need vs want" rows={groupSum(rows, (r) => ({ Need: '🧺 Need', Want: '🛍️ Want' } as Record<string, string>)[needOrWant(r, buds)] || '❔ Not set')} total={total} editableEntries /> : null}
         {scope !== 'all' ? <Breakdown mode={chart} colors={{ '📌 Fixed cost': 'var(--s1)', '📈 Variable cost': 'var(--s2)' }} title="📐 Fixed vs variable cost" rows={groupSum(rows, (r) => {
           const costType = budgetOf(r, buds)?.ctype;
           return costType === 'Fixed cost' ? '📌 Fixed cost' : '📈 Variable cost';
-        })} total={total} /> : null}
+        })} total={total} editableEntries /> : null}
         {biz !== '' && scope !== 'all' ? <Breakdown mode={chart} colors={{ '🎯 Direct cost': 'var(--s1)', '🏢 Indirect cost': 'var(--s2)' }} title="🧭 Direct vs indirect cost" rows={groupSum(rows, (r) => {
           const costDirection = budgetOf(r, buds)?.cdir;
           return costDirection === 'Direct cost' ? '🎯 Direct cost' : '🏢 Indirect cost';
-        })} total={total} /> : null}
+        })} total={total} editableEntries /> : null}
         {/* (budgeted vs unbudgeted stays the last chart) */}
-        {scope !== 'all' ? <Breakdown mode={chart} title="🎯 Budgeted vs unbudgeted" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Budgeted (in a budget)' : '⚠️ Unbudgeted (no budget)'))} total={total} /> : null}
+        {scope !== 'all' ? <Breakdown mode={chart} title="🎯 Budgeted vs unbudgeted" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Budgeted (in a budget)' : '⚠️ Unbudgeted (no budget)'))} total={total} editableEntries /> : null}
       </div>
     </>
   );
@@ -784,7 +785,8 @@ export function Expenses() {
 /** Money In analytics: totals for a period, money in vs money out, the last 6 months, and where it came from. */
 function MoneyInAnalytics({ side }: { side: Side }) {
   const list = useScopedList();
-  const { list: every } = useStore();
+  const { list: every, S } = useStore();
+  const profileName = String(S.me?.name || '').trim().toLocaleLowerCase();
   // the account it went into (cash has none), named as in Banks
   const bankLabel = (r: any) => {
     if (r.pay === 'Cash') return '💵 Cash';
@@ -793,7 +795,12 @@ function MoneyInAnalytics({ side }: { side: Side }) {
   };
   const [chart, setChart] = useChartMode('moneyin', 'pie');
   const [p, setP] = useState('month');
-  const all = list('inc').filter((r: any) => onSide(r, side));
+  const transfers = side === 'life' ? every('exp').filter((e: any) => {
+    if ((e.share !== 'Work' && !bizIds(e).length) || e.payer === 'Someone else paid' || !(+e.amt > 0)) return false;
+    const c = rowContact(every, e);
+    return !!c && (!!c.self || [c.name, c.nick].some((n) => profileName && String(n || '').trim().toLocaleLowerCase() === profileName));
+  }).map((e: any) => ({ ...e, id: `work-exp-${e.id}`, type: 'Earning', con: rowContact(every, e)?.id || '', share: 'Personal', notes: e.desc || 'Work payment' })) : [];
+  const all = [...list('inc').filter((r: any) => onSide(r, side)), ...transfers];
   const [from, to] = periodRange(p);
   const inRange = (r: any) => (!from || r.date >= from) && (!to || r.date <= to);
   const rows = all.filter(inRange);
@@ -866,24 +873,18 @@ function IncomeSide({ side }: { side: Side }) {
     if (d) patch('debt', d.id, { orig: Math.max(0, (+d.orig || +d.bal || 0) + (+r.amt || 0) - (before?.owe ? +before.amt || 0 : 0)), con: r.con || d.con || '', edited: new Date().toISOString() });
     else add('debt', { id: Date.now() + 1, direction: 'Owed', name, con: r.con || '', share: r.share || 'Personal', biz: bizIds(r), orig: +r.amt || 0, bal: +r.amt || 0, rate: 0, pay: '', payType: 'One-time', inc: r.id, created: new Date().toISOString() });
   };
-  const transferPanel = ownerTransfers.length ? (
-    <section className="card" aria-label="Work transfers received" style={{ marginBottom: 14 }}>
-      <h3 style={{ marginTop: 0 }}>💼 Transfers from Work to you <small className="mu">· {money(ownerTransfers.reduce((n: number, e: any) => n + (+e.amt || 0), 0))}</small></h3>
-      <p className="mu" style={{ margin: '0 0 8px', fontSize: 13 }}>Work expenses paid to your contact appear here as receipts. They remain recorded as Work expenses.</p>
-      <div style={{ display: 'grid', gap: 6 }}>
-        {ownerTransfers.map((e: any) => {
-          const business = bizIds(e).map((id) => list('biz').find((b: any) => String(b.id) === id)?.name).filter(Boolean).join(', ') || 'Work';
-          return <div key={e.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '4px 12px', padding: '7px 0', borderBottom: '1px solid var(--bd)' }}>
-            <span><b>{e.desc || e.cat || 'Work transfer'}</b><small className="mu" style={{ display: 'block' }}>{[e.date, business, e.pay || 'Payment'].filter(Boolean).join(' · ')}</small></span>
-            <b>{money(+e.amt || 0)}</b>
-          </div>;
-        })}
-      </div>
-    </section>
-  ) : null;
+  const transferRows = ownerTransfers.length ? <div aria-label="Work earnings" style={{ display: 'grid', gap: 6, marginBottom: 12 }}>
+    {ownerTransfers.map((e: any) => {
+      const business = bizIds(e).map((id) => list('biz').find((b: any) => String(b.id) === id)?.name).filter(Boolean).join(', ') || 'Work';
+      return <div key={e.id} className="row" style={{ justifyContent: 'space-between', padding: '7px 10px', borderBottom: '1px solid var(--bd)' }}>
+        <span><span className="tag">💼 Earning</span> <b>{e.desc || e.cat || 'Work payment'}</b><small className="mu" style={{ display: 'block' }}>{[e.date, business].filter(Boolean).join(' · ')}</small></span>
+        <b>{money(+e.amt || 0)}</b>
+      </div>;
+    })}
+  </div> : null;
   return (
     <Tabbed label="💰 Money In" analytics={<MoneyInAnalytics side={side} />} main={
-      <>{transferPanel}<Crud key={side} k="inc" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']}
+      <>{transferRows}<Crud key={side} k="inc" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']}
         ownView={{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Money in" /> }}
         onAdded={(r) => { owe(r); toBank('inc', null, r); }} onEdited={(b, r) => { owe(r, b); toBank('inc', b, r); }} onDeleted={(r) => { const d = debtFor(r); if (d) patch('debt', d.id, { inc: null }); toBank('inc', r, null); }}
         extra={[{ l: 'Debt', ic: '🤝', cell: (r) => (r.owe && debtFor(r) ? <span className="tag" title="In Finance › Debts">🤝 I owe {money(+debtFor(r).bal || 0)}</span> : null) }]} /></>
