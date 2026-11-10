@@ -17,7 +17,7 @@ import { budgetOf } from './finance';
 import { useBizAreas } from '../useBizAreas';
 import { syncBackLinks } from '@/lib/backlinks';
 import { regionOfPlace } from '@/lib/geo';
-import { Ledger } from './people';
+import { Contacts as OrganizationContacts, hasWorkRole, Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
 import { inertBox } from '@/lib/links';
 import { cleanHtml, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
@@ -1903,7 +1903,7 @@ function VendorGroups({ rows, onOpen, by }: { rows: any[]; onOpen: (r: any) => v
   );
 }
 
-export function Vendors() {
+function VendorDirectory() {
   const { list, patch, add, del } = useStore();
   const scopedList = useScopedList();
   const archBtn = useArchBtn();
@@ -1987,6 +1987,26 @@ export function Vendors() {
     />
   );
 }
+
+/** Lists › Organization: vendors plus work contacts, with leads and customers scoped to each business or job. */
+export function Organization() {
+  return (
+    <Tabbed
+      label="🗂️ All"
+      main={<>
+        <Hint>Organizations brings together vendors and the people linked to your businesses and jobs. Use the tabs for vendors, leads, and customers.</Hint>
+        <VendorDirectory />
+        <OrganizationContacts organizationRole="All" />
+      </>}
+      more={[
+        ['🏪 Vendors', <VendorDirectory key="vendors" />],
+        ['🎯 Leads', <OrganizationContacts key="leads" organizationRole="Lead" />],
+        ['🛒 Customers', <OrganizationContacts key="customers" organizationRole="Customer" />],
+      ]}
+    />
+  );
+}
+export const Vendors = Organization;
 
 /* ---------- Clothing: what colour to wear each day, by week of the month ---------- */
 

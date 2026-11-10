@@ -942,9 +942,10 @@ function ShareContact({ c }: { c: any }) {
 }
 
 /** Whether a contact is a customer, someone on the team or a vendor: from their relations, or their own ticks. */
-export const hasWorkRole = (c: any, role: 'Customer' | 'Team' | 'Vendor') => {
+export const hasWorkRole = (c: any, role: 'Lead' | 'Customer' | 'Team' | 'Vendor') => {
   const wanted = role.toLowerCase();
   const values = [...[].concat(c.prel || []), ...[].concat(c.rel || []), ...[].concat(c.bizRel || [])];
+  if (wanted === 'lead' && c.isLead) return true;
   if (wanted === 'vendor' && c.isVen) return true;
   if (wanted === 'customer' && (c.isCust || (!!c.custOf && inBiz(c, c.custOf)))) return true;
   return values.some((v: any) => String(v || '').replace(/[🛒🏪👥💼]/gu, '').replace(/^.*Professional\s*›\s*/i, '').split('›')[0].trim().toLowerCase() === wanted);
@@ -1065,7 +1066,7 @@ export function Attendance({ biz }: { biz: string }) {
   );
 }
 
-export function Contacts({ teamOnly = false, designationOnly = false }: { teamOnly?: boolean; designationOnly?: boolean }) {
+export function Contacts({ teamOnly = false, designationOnly = false, organizationRole }: { teamOnly?: boolean; designationOnly?: boolean; organizationRole?: 'All' | 'Lead' | 'Customer' }) {
   const { S, list, add, patch, del } = useStore();
   const [ledger, setLedger] = useState<any>(null);
   const [showArch, setShowArchState] = useState(false);
@@ -1146,7 +1147,7 @@ export function Contacts({ teamOnly = false, designationOnly = false }: { teamOn
 
   // 📊 analytics for one tab's contacts: '*' all, '' personal, else a business's
   const scoped = useScopedList();
-  const conAnalytics = (biz: string, workRole?: 'Customer' | 'Team' | 'Vendor') => {
+  const conAnalytics = (biz: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor') => {
     const cs = scoped('con').filter((c: any) => !c.arch &&
       ((biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole)))
     );
@@ -1221,8 +1222,8 @@ export function Contacts({ teamOnly = false, designationOnly = false }: { teamOn
   // a business's or a job's (wk:id) name, for its tab
   const tabName = (id: string) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : list('biz').find((b: any) => String(b.id) === id)?.name || '');
   // whose contacts a tab shows, archived or not
-  const inConTab = (c: any, biz?: string, workRole?: 'Customer' | 'Team' | 'Vendor') => (biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole));
-  const conList = (biz?: string, workRole?: 'Customer' | 'Team' | 'Vendor', archived?: boolean) => (
+  const inConTab = (c: any, biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor') => (biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole));
+  const conList = (biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor', archived?: boolean) => (
     <>
       {soon.length && !archived ? (
         <Card title="🎂 Upcoming birthdays">
@@ -1254,7 +1255,7 @@ export function Contacts({ teamOnly = false, designationOnly = false }: { teamOn
           ? { label: 'By role', ic: '⭐', first: true, render: (rows, act) => <TeamByRole rows={rows} onOpen={act.edit} /> }
           : { label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
         // a new contact starts as Not so close, speaking Hindi and English (still editable); in a business's tab it's that business's
-        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }) }}
+        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }), ...(workRole === 'Lead' ? { isLead: 'on' } : workRole === 'Customer' ? { isCust: 'on' } : {}) }}
         editable
         confirmDelete="contact"
         prepEdit={(c) => { const b = budOfCon(c); return { ...c, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '', budRec: b?.rec || 'Monthly' }; }}
@@ -1320,10 +1321,17 @@ export function Contacts({ teamOnly = false, designationOnly = false }: { teamOn
     </>
   );
   // a business's tab: the ones set to have one, and any other open business you've saved contacts for
-  const bizTabs = list('biz').filter((b: any) => tabBiz(list).includes(b) || (!['Closed', 'Sold'].includes(b.status) && list('con').some((c: any) => !c.arch && inBiz(c, b.id))));
+  const bizTabs = organizationRole ? list('biz') : list('biz').filter((b: any) => tabBiz(list).includes(b) || (!['Closed', 'Sold'].includes(b.status) && list('con').some((c: any) => !c.arch && inBiz(c, b.id))));
   // and a job's tab (e.g. Cofynd) once you've saved contacts for it
-  const jobTabs = list('wk').filter((w: any) => list('con').some((c: any) => !c.arch && inBiz(c, `wk:${w.id}`)));
-  const workTabs = [...bizTabs.map((b: any) => ({ id: String(b.id), name: b.name })), ...jobTabs.map((w: any) => ({ id: `wk:${w.id}`, name: w.company || 'Job' }))];
+  const jobTabs = list('wk').filter((w: any) => organizationRole || list('con').some((c: any) => !c.arch && inBiz(c, `wk:${w.id}`)));
+  const allWorkTabs = [...bizTabs.map((b: any) => ({ id: String(b.id), name: b.name })), ...jobTabs.map((w: any) => ({ id: `wk:${w.id}`, name: w.company || 'Job' }))];
+  const workTabs = organizationRole === 'All' ? allWorkTabs.filter((work) => list('con').some((c: any) => !c.arch && inBiz(c, work.id))) : allWorkTabs;
+  if (organizationRole) {
+    if (!workTabs.length) return <Empty>{organizationRole === 'Lead' ? 'No leads linked to a business or job yet.' : organizationRole === 'Customer' ? 'No customers linked to a business or job yet.' : 'No work contacts linked to a business or job yet.'}</Empty>;
+    const page = (work: { id: string; name: string }) => <ListOrAnalytics key={work.id} list={conList(work.id, organizationRole === 'All' ? undefined : organizationRole)} analytics={conAnalytics(work.id, organizationRole === 'All' ? undefined : organizationRole)} />;
+    const [first, ...rest] = workTabs;
+    return <Tabbed label={`🏢 ${first.name}`} main={page(first)} more={rest.map((work) => [`🏢 ${work.name}`, page(work)] as [string, ReactNode])} />;
+  }
   if (designationOnly) return <ListOrAnalytics list={conList('*', 'Team')} analytics={conAnalytics('*', 'Team')} />;
   if (teamOnly) {
     const teamTabs = workTabs.filter((work) => list('con').some((c: any) => !c.arch && inBiz(c, work.id) && hasWorkRole(c, 'Team')));
