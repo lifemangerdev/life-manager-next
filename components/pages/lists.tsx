@@ -228,50 +228,73 @@ export function ListsOverview() {
 }
 
 const SKIN_LINKS = 'skinCareLinks';
+const SKIN_PACKS = 'skinCarePacks';
 const SKIN_GROUPS: [string, string][] = [['face', '🧖 Face pack'], ['hair', '💆 Hair pack']];
 
 function SkinCareItems({ kind, label }: { kind: string; label: string }) {
   const { S, list, setKey } = useStore();
   const nav = useContext(NavCtx);
-  const links: Record<string, string[]> = S[SKIN_LINKS] || {};
-  const ids = links[kind] || [];
+  const legacyLinks: Record<string, string[]> = S[SKIN_LINKS] || {};
+  const savedPacks: Record<string, { id: string; name: string; items: string[] }[]> = S[SKIN_PACKS] || {};
+  const packs = Array.isArray(savedPacks[kind]) ? savedPacks[kind] : legacyLinks[kind]?.length ? [{ id: `legacy-${kind}`, name: kind === 'face' ? 'Face pack' : 'Hair pack', items: legacyLinks[kind].map(String) }] : [];
   const budgets = list('bud');
-  const linked = ids.map((id) => budgets.find((b: any) => String(b.id) === id)).filter(Boolean);
   const available = budgets.filter((b: any) => !b.arch).sort((a: any, b: any) => String(a.name || '').localeCompare(String(b.name || '')));
-  const [picking, setPicking] = useState(false);
+  const [picking, setPicking] = useState<string | null>(null);
   const [search, setSearch] = useState('');
+  const [newPackName, setNewPackName] = useState('');
   const matching = available.filter((b: any) => !search.trim() || `${b.name || ''} ${b.cat || ''}`.toLowerCase().includes(search.trim().toLowerCase()));
-  const toggle = (id: string) => setKey(SKIN_LINKS, { ...links, [kind]: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] });
-  const addBudgetItem = () => { setPicking(false); nav('fin', 'budget'); addInList('bud', { cat: 'Grooming' }); };
+  const savePacks = (next: typeof packs) => setKey(SKIN_PACKS, { ...savedPacks, [kind]: next });
+  const addPack = () => {
+    const name = newPackName.trim();
+    if (!name) return;
+    savePacks([...packs, { id: `${kind}-${Date.now()}`, name, items: [] }]);
+    setNewPackName('');
+  };
+  const renamePack = (pack: typeof packs[number]) => {
+    const name = window.prompt(`Name this ${kind === 'face' ? 'skin care' : 'hair care'} pack`, pack.name);
+    if (name?.trim()) savePacks(packs.map((p) => p.id === pack.id ? { ...p, name: name.trim() } : p));
+  };
+  const toggle = (packId: string, itemId: string) => savePacks(packs.map((p) => p.id === packId ? { ...p, items: p.items.includes(itemId) ? p.items.filter((x) => x !== itemId) : [...p.items, itemId] } : p));
+  const addBudgetItem = () => { setPicking(null); nav('fin', 'budget'); addInList('bud', { cat: 'Grooming' }); };
+  const activePack = packs.find((pack) => pack.id === picking);
 
   return (
     <>
       <Card title={label}>
-        <p className="mu" style={{ marginTop: 0 }}>Link the budget items you use for this routine. Each item stays in your Budget and is shown here by its link.</p>
-        {linked.length ? linked.map((b: any) => (
-          <div className="row" key={b.id}>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              {b.photo ? <AttImg att={b.photo} alt="" className="outfit-pic" /> : <span aria-hidden="true">🎯</span>}
-              <span><b>{b.name || 'Untitled budget item'}</b>{b.cat ? <small className="mu"> · {b.cat}</small> : null}</span>
-            </span>
-            <button type="button" className="x" title={`Unlink ${b.name || 'budget item'}`} aria-label={`Unlink ${b.name || 'budget item'}`} onClick={() => toggle(String(b.id))}>🔗</button>
-          </div>
-        )) : <p className="mu">No budget items linked yet.</p>}
-        <div className="modal-act" style={{ justifyContent: 'flex-start' }}>
-          <button type="button" className="btn" onClick={() => setPicking(true)}>🔗 Link budget items</button>
-          <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={addBudgetItem}>＋ Add budget item</button>
+        <p className="mu" style={{ marginTop: 0 }}>Name each pack, then link the budget items it uses.</p>
+        <div style={{ display: 'grid', gap: 10 }}>
+          {packs.map((pack) => {
+            const linked = pack.items.map((id) => budgets.find((b: any) => String(b.id) === id)).filter(Boolean);
+            return <section className="card" key={pack.id}>
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 8px' }}><span style={{ flex: 1 }}>{pack.name}</span><button type="button" className="x" aria-label={`Rename ${pack.name}`} title="Rename pack" onClick={() => renamePack(pack)}>✏️</button></h3>
+              {linked.length ? linked.map((b: any) => (
+                <div className="row" key={b.id}>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    {b.photo ? <AttImg att={b.photo} alt="" className="outfit-pic" /> : <span aria-hidden="true">🎯</span>}
+                    <span><b>{b.name || 'Untitled budget item'}</b>{b.cat ? <small className="mu"> · {b.cat}</small> : null}</span>
+                  </span>
+                  <button type="button" className="x" title={`Unlink ${b.name || 'budget item'}`} aria-label={`Unlink ${b.name || 'budget item'} from ${pack.name}`} onClick={() => toggle(pack.id, String(b.id))}>🔗</button>
+                </div>
+              )) : <p className="mu">No budget items linked yet.</p>}
+              <button type="button" className="btn" onClick={() => { setSearch(''); setPicking(pack.id); }}>🔗 Link budget items</button>
+            </section>;
+          })}
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginTop: 10 }}>
+          <input value={newPackName} onChange={(e) => setNewPackName(e.target.value)} placeholder={kind === 'face' ? 'Name a face pack' : 'Name a hair pack'} aria-label={kind === 'face' ? 'New face pack name' : 'New hair pack name'} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addPack(); } }} />
+          <button type="button" className="btn" disabled={!newPackName.trim()} onClick={addPack}>＋ Add pack</button>
         </div>
       </Card>
-      {picking ? (
-        <Popup title={<>🔗 Link {label.toLowerCase()} budget items</>} onClose={() => setPicking(false)}>
+      {activePack ? (
+        <Popup title={<>🔗 Link budget items · {activePack.name}</>} onClose={() => setPicking(null)}>
           <p className="mu" style={{ marginTop: 0 }}>Choose existing items from your Budget. Select an item again to unlink it.</p>
           {kind === 'face' && available.length ? <input type="search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search budget items…" aria-label="Search budget items" /> : null}
           {available.length ? (
             <div style={{ display: 'grid', gap: 8 }}>
               {matching.map((b: any) => {
-                const id = String(b.id), on = ids.includes(id);
+                const id = String(b.id), on = activePack.items.includes(id);
                 return (
-                  <button key={id} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => toggle(id)}
+                  <button key={id} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => toggle(activePack.id, id)}
                     style={{ display: 'flex', alignItems: 'center', gap: 10, padding: 10, border: '1px solid var(--bd)', borderRadius: 10, background: on ? 'var(--sf)' : 'var(--bg)', color: 'var(--tx)', textAlign: 'left', cursor: 'pointer' }}>
                     {b.photo ? <AttImg att={b.photo} alt="" className="outfit-pic" /> : <span aria-hidden="true">🎯</span>}
                     <span style={{ flex: 1 }}><b>{on ? '✓ ' : ''}{b.name || 'Untitled budget item'}</b>{b.cat ? <small className="mu" style={{ display: 'block' }}>{b.cat}</small> : null}</span>
@@ -283,7 +306,7 @@ function SkinCareItems({ kind, label }: { kind: string; label: string }) {
           ) : <p className="mu">No budget items yet. Add one under Grooming in Finance › Budget, then link it here.</p>}
           <div className="modal-act">
             <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={addBudgetItem}>＋ Add budget item</button>
-            <button type="button" className="btn" onClick={() => setPicking(false)}>Done</button>
+            <button type="button" className="btn" onClick={() => setPicking(null)}>Done</button>
           </div>
         </Popup>
       ) : null}
