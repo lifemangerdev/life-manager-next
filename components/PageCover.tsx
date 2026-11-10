@@ -163,6 +163,20 @@ export function PageCover({ page }: { page: string }) {
     }
     if (file.current) file.current.value = '';
   };
+  const pasteCover = async () => {
+    setErr('');
+    if (!navigator.clipboard?.read) { setErr('Click Paste cover, then press Ctrl/⌘+V to use the copied photo.'); return; }
+    try {
+      const items = await navigator.clipboard.read();
+      const item = items.find((x) => x.types.some((t) => t.startsWith('image/')));
+      const type = item?.types.find((t) => t.startsWith('image/'));
+      if (!item || !type) { setErr('Copy a photo first, then click Paste cover.'); return; }
+      const ext = type.split('/')[1]?.replace('jpeg', 'jpg') || 'png';
+      await upload(new File([await item.getType(type)], `pasted-cover.${ext}`, { type }));
+    } catch {
+      setErr('Could not read the copied photo. Click Change cover, then press Ctrl/⌘+V.');
+    }
+  };
   // a picture already in the Photos tab: a copy of it (or its link) becomes the cover; it's in Photos already
   const [picking, setPicking] = useState(false);
   const fromPhotos = async (p: any) => {
@@ -203,10 +217,11 @@ export function PageCover({ page }: { page: string }) {
   // hidden: just the links to bring a cover back
   if (cur === false)
     return (
-      <div className="cover-add">
+      <div className="cover-add" data-paste-cover tabIndex={0} onClick={(e) => { if (!(e.target instanceof HTMLElement && e.target.closest('button'))) e.currentTarget.focus(); }}>
         {input}
         <button type="button" className="lk" onClick={remove}>🎨 Show default cover</button>
         <button type="button" className="lk" onClick={() => file.current?.click()}>🖼️ Add cover photo</button>
+        <button type="button" className="lk" onClick={pasteCover}>📋 Paste cover</button>
         <button type="button" className="lk" onClick={() => setPicking(true)}>📷 Cover from Photos</button>
         {picker}
         <button type="button" className="lk" onClick={fromLink}>🔗 Cover from link</button>
@@ -247,12 +262,13 @@ export function PageCover({ page }: { page: string }) {
     );
   }
   return (
-    <div className="cover">
+    <div className="cover" data-paste-cover tabIndex={0} onClick={(e) => { if (!(e.target instanceof HTMLElement && e.target.closest('button'))) e.currentTarget.focus(); }}>
       {input}
       {cur ? <AttImg key={cur.id} att={cur} alt="" className="cover-img" style={cur.pos ? { objectPosition: `${cur.pos[0]}% ${cur.pos[1]}%` } : undefined} /> : <DefaultCover page={page} />}
       <div className="cover-act">
         {cur ? <button type="button" onClick={() => { setDraft(cur.pos || [50, 50]); setTimeout(() => box.current?.focus(), 0); }} title="Drag the photo to show a different part of it">↕ Reposition</button> : null}
         <button type="button" onClick={() => file.current?.click()}>🖼️ {cur ? 'Change cover' : 'Use my photo'}</button>
+        <button type="button" onClick={pasteCover}>📋 Paste</button>
         <button type="button" onClick={() => setPicking(true)} title="Use a picture from your Photos tab">📷 From Photos</button>
         <button type="button" onClick={fromLink}>🔗 Link</button>
         {cur ? <button type="button" onClick={remove} title="Go back to the built-in cover">↺ Default</button> : null}

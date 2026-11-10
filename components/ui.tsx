@@ -8,18 +8,24 @@ import { FIN_CATS_KEY, PROD_CATS_KEY, SUB_SEP, topCat } from '@/lib/categories';
 import { withIcon } from '@/lib/chartIcons';
 
 /**
- * Ctrl/⌘+V a copied photo into the photo picker you're working in: the file box in the focused form, pop-up or section
- * (e.g. right after clicking "Change cover"), or the only one on screen. Text being pasted into a text box is left alone.
+ * Ctrl/⌘+V a copied photo into the photo picker you're working in. A page cover is eligible only after clicking its
+ * cover area or controls; pasting elsewhere won't replace it. Text being pasted into a text box is left alone.
  */
 export function usePastePhotos() {
   useEffect(() => {
+    let coverTarget: HTMLInputElement | null = null;
     const takesImages = (i: HTMLInputElement) => !i.disabled && (!i.accept || /image/.test(i.accept));
     const shown = (i: HTMLElement) => !!i.offsetParent;
+    const armCover = (e: PointerEvent) => {
+      const cover = (e.target as HTMLElement | null)?.closest<HTMLElement>('[data-paste-cover]');
+      coverTarget = cover?.querySelector<HTMLInputElement>('input[type=file]') || null;
+    };
     const target = (): HTMLInputElement | null => {
       const act = document.activeElement as HTMLElement | null;
       // the nearest section around what you last clicked or typed in that has a photo picker
       for (let el = act && act !== document.body ? act : null; el && el !== document.body; el = el.parentElement) {
         const c = [...el.querySelectorAll<HTMLInputElement>('input[type=file]')].filter(takesImages);
+        if (el.hasAttribute('data-paste-cover')) return coverTarget && c.includes(coverTarget) ? coverTarget : null;
         if (c.length) return c.find(shown) || c[0];
         if (el.matches('.modal, .lbp, [role=dialog]')) return null;
       }
@@ -52,7 +58,8 @@ export function usePastePhotos() {
       setTimeout(() => t.remove(), 1800);
     };
     document.addEventListener('paste', onPaste);
-    return () => document.removeEventListener('paste', onPaste);
+    document.addEventListener('pointerdown', armCover, true);
+    return () => { document.removeEventListener('paste', onPaste); document.removeEventListener('pointerdown', armCover, true); };
   }, []);
 }
 
