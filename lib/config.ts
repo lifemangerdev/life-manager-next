@@ -1152,7 +1152,9 @@ export const C: Record<string, Collection> = {
     f: [
       // asked first: personal, a business's (Which business: its own tab), or both
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
-      { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
+      { ...BIZ_F, l: 'Which business or job', many: true, showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
+      f('isLead', 'Lead?', '🎯', 'checkbox', { filter: true, showWhen: ['share', ['Work', 'Both']] }),
+      f('isCust', 'Customer?', '🛒', 'checkbox', { filter: true, showWhen: ['share', ['Work', 'Both']] }),
       f('name', 'Vendor / Brand', '🏪', 'combo', { from: OWN_WORK, ph: 'Type a name, or pick a business or job of yours' }), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), // a work vendor picks from the business categories and the Work categories (Settings › Business); one for Both, from those and the personal ones too
       f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l, dep) => catOptions(uniqByName([...(dep === 'Both' ? l(FIN_CATS_KEY) : []), ...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) || catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) } }), PRODCAT_F,
       // ⭐ a vendor you'd rather buy from: starred on the cards (and first there), and a filter

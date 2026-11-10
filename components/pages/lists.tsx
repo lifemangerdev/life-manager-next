@@ -1903,7 +1903,8 @@ function VendorGroups({ rows, onOpen, by }: { rows: any[]; onOpen: (r: any) => v
   );
 }
 
-function VendorDirectory() {
+type OrgRole = 'Lead' | 'Customer';
+function VendorDirectory({ role }: { role?: OrgRole } = {}) {
   const { list, patch, add, del } = useStore();
   const scopedList = useScopedList();
   const archBtn = useArchBtn();
@@ -1937,11 +1938,11 @@ function VendorDirectory() {
             key={`${biz || 'personal'}-${archived}`}
             k="ven"
             stampFilters
-            filter={(v) => !!v.arch === archived && venIn(v, biz)}
+            filter={(v) => !!v.arch === archived && venIn(v, biz) && (!role || !!v[role === 'Lead' ? 'isLead' : 'isCust'])}
             noAdd={archived}
             bulk={(rows, clear) => archBtn('ven', rows, clear, archived)}
-            defaults={biz && biz !== '*' ? { share: 'Work', biz } : { share: 'Personal' }}
-            empty="No vendors yet."
+            defaults={{ ...(biz && biz !== '*' ? { share: 'Work', biz } : { share: 'Personal' }), ...(role === 'Lead' ? { isLead: 'on' } : role === 'Customer' ? { isCust: 'on' } : {}) }}
+            empty={role ? `No organization ${role.toLowerCase()}s yet.` : 'No vendors yet.'}
             editable
             confirmDelete="vendor"
             // how many vendors are listed (filters included): under the Name heading, and above the list
@@ -1956,13 +1957,19 @@ function VendorDirectory() {
             ]}
             extra={[{ l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } }]}
           />
-          {archived ? null : <ArchivedFold n={list('ven').filter((v: any) => v.arch && venIn(v, biz)).length} id="ven">{venList(biz, true)}</ArchivedFold>}
+          {archived ? null : <ArchivedFold n={list('ven').filter((v: any) => v.arch && venIn(v, biz) && (!role || !!v[role === 'Lead' ? 'isLead' : 'isCust'])).length} id="ven">{venList(biz, true)}</ArchivedFold>}
           {ledger && !archived ? <Ledger contact={ledger} vendor onClose={() => setLedger(null)} /> : null}
         </>
   );
   // businesses with a tab here: open ones you've saved vendors for
   const venBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && list('ven').some((v: any) => !v.arch && v.share !== 'Personal' && inBiz(v, b.id)));
   const rows = scopedList('ven').filter((v: any) => !v.arch).map((v: any) => ({ v, ...spent(v.name) })).sort((a: any, b: any) => b.total - a.total);
+  if (role) {
+    const work = [...list('biz').map((b: any) => ({ id: String(b.id), name: b.name || 'Business' })), ...list('wk').map((j: any) => ({ id: `wk:${j.id}`, name: j.company || 'Job' }))];
+    if (!work.length) return <Empty>Add a business or job first to file organization leads or customers under it.</Empty>;
+    const [first, ...rest] = work;
+    return <Tabbed label={`🏢 ${first.name}`} main={venList(first.id)} more={rest.map((item) => [`🏢 ${item.name}`, venList(item.id)] as [string, ReactNode])} />;
+  }
   return (
     <Tabbed
       label={venBiz.length ? '👤 Personal' : 'Vendors'}
@@ -2000,13 +2007,22 @@ export function Organization() {
       </>}
       more={[
         ['🏪 Vendors', <VendorDirectory key="vendors" />],
-        ['🎯 Leads', <OrganizationContacts key="leads" organizationRole="Lead" />],
-        ['🛒 Customers', <OrganizationContacts key="customers" organizationRole="Customer" />],
+        ['🎯 Leads', <OrganizationRoleView key="leads" role="Lead" />],
+        ['🛒 Customers', <OrganizationRoleView key="customers" role="Customer" />],
       ]}
     />
   );
 }
 export const Vendors = Organization;
+
+function OrganizationRoleView({ role }: { role: OrgRole }) {
+  return <>
+    <h3>🏢 Organizations</h3>
+    <VendorDirectory role={role} />
+    <h3>👥 Contacts</h3>
+    <OrganizationContacts organizationRole={role} />
+  </>;
+}
 
 /* ---------- Clothing: what colour to wear each day, by week of the month ---------- */
 
