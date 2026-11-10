@@ -539,11 +539,19 @@ function SplitCheck({ rows, buds, from, to, days }: { rows: any[]; buds: any[]; 
 const inScope = (biz: string) => (r: any) => biz === '*' || (biz ? inBiz(r, biz) : !bizIds(r).length);
 export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
   const list = useScopedList();
+  const { list: allLists } = useStore();
   const scope = useScope();
   const [chart, setChart] = useChartMode('expenses', 'pie');
   const [p, setP] = useState('month');
   const [showUnbudgeted, setShowUnbudgeted] = useState(false);
-  const exps = list('exp').filter(inScope(biz)), buds = list('bud').filter(inScope(biz));
+  const exps = list('exp').filter(inScope(biz)), buds = list('bud').filter(inScope(biz)), allBuds = allLists('bud');
+  // Explicit expense links remain authoritative even when the linked budget belongs to another scope/tab.
+  const budgetForExpense = (r: any) => {
+    const linked = String(r.bud ?? '').trim();
+    return linked
+      ? allBuds.find((b: any) => String(b.id) === linked) || allBuds.find((b: any) => String(b.name || '').trim().toLocaleLowerCase() === linked.toLocaleLowerCase())
+      : r.bud !== undefined ? undefined : budgetOf(r, buds);
+  };
   const [from, to] = periodRange(p);
   const rows = exps.filter((r: any) => (!from || r.date >= from) && (!to || r.date <= to));
   const total = sumOf(rows, 'amt');
@@ -552,14 +560,14 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
   const days = Math.max(1, Math.round((new Date(to || today()).getTime() - new Date(first).getTime()) / 864e5) + 1);
   const biggest = rows.reduce((a: any, r: any) => (!a || +r.amt > +a.amt ? r : a), null);
   // budgeted = counted against one of your budgets; unbudgeted = no budget covers it
-  const unplanned = rows.filter((r: any) => !budgetOf(r, buds));
+  const unplanned = rows.filter((r: any) => !budgetForExpense(r));
   const unplannedTotal = sumOf(unplanned, 'amt');
   // the bank account an expense was paid from, as "HDFC ••1234"
   const bankLabel = (id: any) => {
     const b = id ? list('bank').find((x: any) => String(x.id) === String(id)) : null;
     return b ? `🏦 ${b.bank}${b.acc ? ' ••' + String(b.acc).slice(-4) : ''}` : 'No account';
   };
-  const wantsTotal = sumOf(rows.filter((r: any) => needOrWant(r, buds) === 'Want'), 'amt');
+  const wantsTotal = sumOf(rows, 'amt', (r: any) => (r.nw || budgetForExpense(r)?.nw) === 'Want');
   // compare with the period just before: today vs yesterday, this week vs last week, this month vs last month
   const prev: Record<string, [string, string]> = { today: ['yday', 'yesterday'], yday: ['yday-prev', 'the day before'], week: ['week-prev', 'last week'], month: ['last', 'last month'] };
   const [pf, pt] = prev[p] ? periodRange(prev[p][0]) : ['', ''];
@@ -585,7 +593,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         <Stat l="🧾 Expenses" v={rows.length} />
         <Stat l="📅 Daily average" v={money(total / days)} s={`over ${days} day${days === 1 ? '' : 's'}`} />
         <Stat l="🏆 Biggest expense" v={biggest ? money(biggest.amt) : '—'} s={biggest ? biggest.desc : undefined} />
-        <Stat l="🛍️ Spent on wants" v={money(wantsTotal)} s={total ? `${Math.round((wantsTotal / total) * 100)}% of spending` : undefined} />
+        {scope !== 'work' ? <Stat l="🛍️ Spent on wants" v={money(wantsTotal)} s={total ? `${Math.round((wantsTotal / total) * 100)}% of spending` : undefined} /> : null}
         <Stat l="⚠️ Unbudgeted" v={money(unplannedTotal)} s={total ? `${Math.round((unplannedTotal / total) * 100)}% of spending · ${unplanned.length} expense${unplanned.length === 1 ? '' : 's'}` : undefined} c={unplannedTotal ? 'var(--am)' : undefined} onClick={unplanned.length ? () => setShowUnbudgeted(true) : undefined} />
       </Stats>
       {biz === '' || (biz === '*' && scope !== 'work') ? <SplitCheck rows={rows} buds={buds} from={from} to={to} days={days} /> : null}
@@ -605,15 +613,15 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         {scope !== 'all' ? <Breakdown mode={chart} title="🏷️ Top brands" rows={groupSum(rows, (r) => (String(r.brand || '').trim() ? '🏷️ ' + String(r.brand).trim() : '❔ No brand'))} total={total} editableEntries /> : null}
         {scope !== 'all' && scope !== 'work' ? <Breakdown mode={chart} title="⚖️ Need vs want" rows={groupSum(rows, (r) => ({ Need: '🧺 Need', Want: '🛍️ Want' } as Record<string, string>)[needOrWant(r, buds)] || '❔ Not set')} total={total} editableEntries /> : null}
         {scope !== 'all' ? <Breakdown mode={chart} colors={{ '📌 Fixed cost': 'var(--s1)', '📈 Variable cost': 'var(--s2)' }} title="📐 Fixed vs variable cost" rows={groupSum(rows, (r) => {
-          const costType = budgetOf(r, buds)?.ctype;
+          const costType = budgetForExpense(r)?.ctype;
           return costType === 'Fixed cost' ? '📌 Fixed cost' : '📈 Variable cost';
         })} total={total} editableEntries /> : null}
         {biz !== '' && scope !== 'all' ? <Breakdown mode={chart} colors={{ '🎯 Direct cost': 'var(--s1)', '🏢 Indirect cost': 'var(--s2)' }} title="🧭 Direct vs indirect cost" rows={groupSum(rows, (r) => {
-          const costDirection = budgetOf(r, buds)?.cdir;
+          const costDirection = budgetForExpense(r)?.cdir;
           return costDirection === 'Direct cost' ? '🎯 Direct cost' : '🏢 Indirect cost';
         })} total={total} editableEntries /> : null}
         {/* (budgeted vs unbudgeted stays the last chart) */}
-        {scope !== 'all' ? <Breakdown mode={chart} title="🎯 Budgeted vs unbudgeted" rows={groupSum(rows, (r) => (budgetOf(r, buds) ? '🎯 Budgeted (in a budget)' : '⚠️ Unbudgeted (no budget)'))} total={total} editableEntries /> : null}
+        {scope !== 'all' ? <Breakdown mode={chart} title="🎯 Budgeted vs unbudgeted" rows={groupSum(rows, (r) => (budgetForExpense(r) ? '🎯 Budgeted (in a budget)' : '⚠️ Unbudgeted (no budget)'))} total={total} editableEntries /> : null}
       </div>
     </>
   );
