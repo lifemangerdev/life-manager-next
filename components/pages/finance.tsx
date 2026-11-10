@@ -1762,10 +1762,15 @@ export function Budget() {
           if (name === 'share') setTimeout(guess, 50); else guess();
           return;
         }
-        // a category that's also an area (e.g. Work) fills in the Life area, when it's still empty
+        // a category that's also a life area fills it in, updating an earlier auto-match but keeping a manual choice
         if (name === 'cat') {
           const twin = prodTwinOf(list, el.cat.value);
-          if (twin && el.area && !el.area.value) { el.area.value = twin; el.area.dispatchEvent(new Event('change', { bubbles: true })); }
+          const area = el.area as HTMLSelectElement | undefined;
+          if (area && (twin ? (!area.value || area.value === area.dataset.auto) : area.value === area.dataset.auto)) {
+            area.value = twin;
+            area.dataset.auto = twin;
+            area.dispatchEvent(new Event('change', { bubbles: true }));
+          }
           return;
         }
         // 🔗 picking the item it's the same as fills in the shared details (saving copies the rest, e.g. its photo)
