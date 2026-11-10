@@ -3,7 +3,7 @@ import { Fragment, FormEvent, useContext, useEffect, useRef, useState } from 're
 import { NavCtx } from './home';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
-import { Bar, Card, Empty, Stat, Stats, Tabbed } from '../ui';
+import { Bar, Card, Empty, FullView, Stat, Stats, Tabbed } from '../ui';
 import { AttImg, chipValues, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
 import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
@@ -150,12 +150,44 @@ function FoodLogger() {
 export function Dishes() {
   const { S, list, patch, setKey } = useStore();
   const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  const [openId, setOpenId] = useState<string | null>(null);
+  const crudApi = useRef<any>(null);
+  const dish = openId ? list('dish').find((d: any) => String(d.id) === openId) : null;
+  const meals = dish ? list('meal').filter((m: any) => foodsOf(m).some((n) => same(n, dish.name)))
+    .sort((a: any, b: any) => `${b.date || ''} ${b.time || ''}`.localeCompare(`${a.date || ''} ${a.time || ''}`)) : [];
+  const spending = dish ? list('exp').filter((e: any) => String(e.dish || '') === String(dish.id) || same(e.desc, dish.name))
+    .sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || ''))) : [];
+  const spent = spending.reduce((n: number, e: any) => n + (+e.amt || 0), 0);
+  const estimate = dish ? dishCost(dish, list('bud')) : { cost: 0, missing: [] as string[] };
   return (
-    <Crud k="dish" empty="No dishes yet: add one, or log or plan a meal." editable confirmDelete="dish" extra={[costCol((d) => dishCost(d, list('bud')))]} onEdited={(before, r) => {
-      if (same(before.name, r.name)) return;
-      list('meal').filter((m: any) => foodsOf(m).some((x) => same(x, before.name))).forEach((m: any) => patch('meal', m.id, { food: foodsOf(m).map((x) => (same(x, before.name) ? r.name : x)) }));
-      if (S.mealPlan) setKey('mealPlan', renameInPlan(S.mealPlan, before.name, r.name));
-    }} />
+    <>
+      <Crud k="dish" empty="No dishes yet: add one, or log or plan a meal." editable confirmDelete="dish" extra={[costCol((d) => dishCost(d, list('bud')))]} onOpen={(d) => setOpenId(String(d.id))} controller={(api) => { crudApi.current = api; }} onEdited={(before, r) => {
+        if (same(before.name, r.name)) return;
+        list('meal').filter((m: any) => foodsOf(m).some((x) => same(x, before.name))).forEach((m: any) => patch('meal', m.id, { food: foodsOf(m).map((x) => (same(x, before.name) ? r.name : x)) }));
+        if (S.mealPlan) setKey('mealPlan', renameInPlan(S.mealPlan, before.name, r.name));
+      }} />
+      {dish ? <FullView title={<span className="withpic">{dish.photo ? <AttImg att={dish.photo} alt="" className="logo" /> : '🍲'} {dish.name}</span>} meta={[].concat(dish.mtype || []).concat(dish.cuisine || []).filter(Boolean).join(' · ') || 'Dish'} onClose={() => setOpenId(null)} onEdit={() => { crudApi.current?.edit(dish); setOpenId(null); }}>
+        <Stats>
+          <Stat l="🍴 Times eaten" v={meals.length} />
+          <Stat l="🕒 Last eaten" v={meals[0]?.date ? fmtDate(meals[0].date) : '—'} s={meals[0]?.time || undefined} />
+          <Stat l="💸 Spent in Finance" v={money(spent)} s={`${spending.length} linked expense${spending.length === 1 ? '' : 's'}`} />
+          <Stat l="🧺 Ingredient estimate" v={money(estimate.cost)} s={estimate.missing.length ? `Price or quantity missing: ${estimate.missing.join(', ')}` : 'Per serving'} />
+        </Stats>
+        <section style={{ marginTop: 24 }}>
+          <h2>🍴 Last eatings</h2>
+          {meals.length ? <div className="card lines">{meals.map((m: any) => <div className="line" key={m.id}>
+            {m.photo ? <AttImg att={m.photo} alt="" className="line-pic" /> : null}
+            <div className="line-body"><span className="line-t">{m.meal || 'Meal'}{m.time ? ` · ${m.time}` : ''}</span><span className="line-m">{fmtDate(m.date)}</span></div>
+            {+m.cal ? <span className="mu">🔥 {m.cal} kcal</span> : null}
+          </div>)}</div> : <Empty>No food-log entries for this dish yet.</Empty>}
+        </section>
+        <section style={{ marginTop: 24 }}>
+          <h2>💰 Spent</h2>
+          <p className="mu">Finance expenses linked to this dish by its dish link or name. Ingredient estimate is shown above from linked Budget prices.</p>
+          {spending.length ? <div className="tw"><table><thead><tr><th>Date</th><th>Expense</th><th>Paid to</th><th style={{ textAlign: 'right' }}>Amount</th></tr></thead><tbody>{spending.map((e: any) => <tr key={e.id}><td>{fmtDate(e.date)}</td><td>{e.desc || '—'}{e.cat ? <small className="mu" style={{ display: 'block' }}>{e.cat}</small> : null}</td><td>{e.merch || '—'}</td><td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>{money(+e.amt || 0)}</td></tr>)}</tbody><tfoot><tr><th colSpan={3}>Total</th><th style={{ textAlign: 'right' }}>{money(spent)}</th></tr></tfoot></table></div> : <Empty>No Finance expenses are linked to this dish yet.</Empty>}
+        </section>
+      </FullView> : null}
+    </>
   );
 }
 

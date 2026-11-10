@@ -541,6 +541,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
   const scope = useScope();
   const [chart, setChart] = useChartMode('expenses', 'pie');
   const [p, setP] = useState('month');
+  const [showUnbudgeted, setShowUnbudgeted] = useState(false);
   const exps = list('exp').filter(inScope(biz)), buds = list('bud').filter(inScope(biz));
   const [from, to] = periodRange(p);
   const rows = exps.filter((r: any) => (!from || r.date >= from) && (!to || r.date <= to));
@@ -567,6 +568,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
 
   return (
     <>
+      {showUnbudgeted ? <EntriesPopup title="Unbudgeted expenses" rows={unplanned} mode={chart} onClose={() => setShowUnbudgeted(false)} /> : null}
       <TxCurve rows={exps} what="Expenses" />
       <div className="an-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
         <div className="sub" role="group" aria-label="Period" style={{ margin: 0 }}>
@@ -583,7 +585,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         <Stat l="📅 Daily average" v={money(total / days)} s={`over ${days} day${days === 1 ? '' : 's'}`} />
         <Stat l="🏆 Biggest expense" v={biggest ? money(biggest.amt) : '—'} s={biggest ? biggest.desc : undefined} />
         <Stat l="🛍️ Spent on wants" v={money(wantsTotal)} s={total ? `${Math.round((wantsTotal / total) * 100)}% of spending` : undefined} />
-        <Stat l="⚠️ Unbudgeted" v={money(unplannedTotal)} s={total ? `${Math.round((unplannedTotal / total) * 100)}% of spending · ${unplanned.length} expense${unplanned.length === 1 ? '' : 's'}` : undefined} c={unplannedTotal ? 'var(--am)' : undefined} />
+        <Stat l="⚠️ Unbudgeted" v={money(unplannedTotal)} s={total ? `${Math.round((unplannedTotal / total) * 100)}% of spending · ${unplanned.length} expense${unplanned.length === 1 ? '' : 's'}` : undefined} c={unplannedTotal ? 'var(--am)' : undefined} onClick={unplanned.length ? () => setShowUnbudgeted(true) : undefined} />
       </Stats>
       {biz === '' || (biz === '*' && scope !== 'work') ? <SplitCheck rows={rows} buds={buds} from={from} to={to} days={days} /> : null}
 

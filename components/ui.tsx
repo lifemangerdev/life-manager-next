@@ -149,13 +149,10 @@ export function Popup({ title, onClose, children, expandable }: { title: ReactNo
   );
 }
 
-export const Stat = ({ l, v, c, s }: { l: string; v: ReactNode; c?: string; s?: string }) => (
-  <div className="stat">
-    <small>{l}</small>
-    <b style={c ? { color: c } : undefined}>{v}</b>
-    {s ? <small>{s}</small> : null}
-  </div>
-);
+export const Stat = ({ l, v, c, s, onClick }: { l: string; v: ReactNode; c?: string; s?: string; onClick?: () => void }) => {
+  const content = <><small>{l}</small><b style={c ? { color: c } : undefined}>{v}</b>{s ? <small>{s}</small> : null}</>;
+  return onClick ? <button type="button" className="stat stat-click" onClick={onClick}>{content}</button> : <div className="stat">{content}</div>;
+};
 
 export const Stats = ({ children }: { children: ReactNode }) => <div className="stats">{children}</div>;
 
