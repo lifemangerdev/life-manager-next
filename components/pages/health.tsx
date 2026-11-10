@@ -166,6 +166,7 @@ export function MealPlanner() {
   const { S, setKey } = useStore();
   const { list } = useStore();
   const [cellClipboard, setCellClipboard] = useState<string | null>(null);
+  const [dragSource, setDragSource] = useState<{ day: string; slot: string; index: number } | null>(null);
   const plan = S.mealPlan || {};
   const set = (day: string, slot: string, v: string) => {
     if ((plan[day]?.[slot] || '') !== v) setKey('mealPlan', { ...plan, [day]: { ...plan[day], [slot]: v } });
@@ -203,7 +204,22 @@ export function MealPlanner() {
                       const dish = dishFor(n);
                       return <Fragment key={`${n}-${i}`}>
                         {i ? <select className="mp-join" aria-label={`Join ${DAY_NAMES[d]} ${l} dishes with`} value={joins[i - 1] || 'AND'} onChange={(e) => { const next = [...joins]; next[i - 1] = e.target.value; set(d, k, planText(planned, next)); }}><option value="AND">AND</option><option value="OR">OR</option></select> : null}
-                        <span className="mp-picked-dish">
+                        <span className={'mp-picked-dish' + (dragSource?.day === d && dragSource?.slot === k && dragSource?.index === i ? ' dragging' : '')} draggable onDragStart={(e) => {
+                          e.dataTransfer.effectAllowed = 'move';
+                          e.dataTransfer.setData('text/plain', `${d}\t${k}\t${i}`);
+                          setDragSource({ day: d, slot: k, index: i });
+                        }} onDragOver={(e) => {
+                          if (dragSource?.day === d && dragSource?.slot === k) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; }
+                        }} onDrop={(e) => {
+                          e.preventDefault();
+                          if (dragSource?.day === d && dragSource?.slot === k && dragSource.index !== i) {
+                            const reordered = [...planned];
+                            const [moved] = reordered.splice(dragSource.index, 1);
+                            reordered.splice(i, 0, moved);
+                            set(d, k, planText(reordered, joins));
+                          }
+                          setDragSource(null);
+                        }} onDragEnd={() => setDragSource(null)} title="Drag to reorder">
                           {dish?.photo ? <AttImg att={dish.photo} alt={dish.name} className="mp-picked-photo" /> : <span className="mp-picked-photo mp-no-photo" aria-hidden="true">🍲</span>}
                           <span className="mp-picked-name">{dish?.name || n}</span>
                           <button type="button" aria-label={`Remove ${dish?.name || n} from ${DAY_NAMES[d]} ${l}`} onClick={() => {
