@@ -1819,6 +1819,18 @@ export function Budget() {
         const el = form.elements as any;
         // the name suggests the category and sub-category, unless you've picked one yourself (Related to changes which list it's from)
         if (name === 'name' || name === 'share') {
+          if (name === 'name' && el.sw) {
+            const software = list('sw').find((s: any) => String(s.name || '').trim().toLocaleLowerCase() === el.name.value.trim().toLocaleLowerCase());
+            const box = el.sw as HTMLInputElement | HTMLSelectElement;
+            if (!box.value || box.value === box.dataset.autoSoftware) {
+              const value = software ? String(software.id) : '';
+              if (box.value !== value) {
+                box.dataset.autoSoftware = value;
+                if (box instanceof HTMLInputElement) setFieldValue(box, value);
+                else { box.value = value; box.dispatchEvent(new Event('change', { bubbles: true })); }
+              }
+            }
+          }
           const guess = () => {
             const cat = (form.elements as any).cat as HTMLInputElement | undefined;
             if (!cat || (cat.value && cat.value !== (cat.dataset.auto || ''))) return;
@@ -1854,7 +1866,7 @@ export function Budget() {
         const sw = list('sw').find((x: any) => String(x.id) === el.sw.value);
         if (!sw) return;
         // a blank name takes the software's
-        if (!el.name.value.trim()) el.name.value = sw.name;
+        if (!el.name.value.trim()) setFieldValue(el.name, sw.name);
       }}
       // 📄 linked documents list this budget item back
       // 🗄️ archive, or bring back, the ticked items

@@ -594,7 +594,7 @@ export const C: Record<string, Collection> = {
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
       { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
       f('isHab', 'Make it a habit also?', '🎯', 'checkbox', { last: true }),
-      f('name', 'Name', '🎯'),
+      f('name', 'Name', '🎯', 'combo', { from: [['sw', 'name', '💻 Software'], ['bud', 'name', '🎯 Budget item']], logoFrom: ['sw', 'name', 'photo'], ph: 'Search software or budget items, or type a name' }),
       f('hi', 'Hindi name', '🇮🇳', 'text', { hide: true, noCol: true, noShow: true }),
       f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
       // only for an item tracked separately on each side (one used on both is simply Related to Both):
