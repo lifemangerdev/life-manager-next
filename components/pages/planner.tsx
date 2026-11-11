@@ -26,6 +26,7 @@ import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, s
 import { NavCtx } from './home';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 import { SunLine, useSunMarks } from '../Weather';
+import { shiftSchedule } from '@/lib/shiftSchedule';
 
 const PrintBtn = ({ onClick, label }: { onClick: () => void; label: string }) => (
   <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><button type="button" className="fclear" onClick={onClick}>🖨️ {label}</button></div>
@@ -2143,6 +2144,50 @@ function DayTimeline({ k, only }: { k: string; only?: (r: any) => boolean }) {
   );
 }
 
+/** A preview for late starts; the recurring ideal remains the baseline. */
+function ShiftedIdealDay({ only }: { only: (r: any) => boolean }) {
+  const { list } = useStore();
+  const [day, setDay] = useState(today());
+  const [base, setBase] = useState('04:00');
+  const [actual, setActual] = useState('06:00');
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem('lifemgr-schi-shift') || 'null');
+      if (saved?.day === today() && /^([01]\d|2[0-3]):[0-5]\d$/.test(saved.actual)) setActual(saved.actual);
+      if (/^([01]\d|2[0-3]):[0-5]\d$/.test(saved?.base || '')) setBase(saved.base);
+    } catch {}
+  }, []);
+  const update = (b: string, a: string) => {
+    setBase(b); setActual(a);
+    try { localStorage.setItem('lifemgr-schi-shift', JSON.stringify({ base: b, actual: a, day: today() })); } catch {}
+  };
+  const rows = shiftSchedule(list('schi').filter((r: any) => occursOn(r, day) && only(r)), base, actual);
+  const label = (value: number | null) => {
+    if (value === null) return '—';
+    const mins = ((value % 1440) + 1440) % 1440;
+    const time = fmtTime(`${String(Math.floor(mins / 60)).padStart(2, '0')}:${String(mins % 60).padStart(2, '0')}`);
+    const days = Math.floor(value / 1440);
+    return time + (days === 1 ? ' (next day)' : days > 1 ? ` (+${days} days)` : '');
+  };
+  return <div className="card">
+    <div className="lbar" style={{ gap: 16, flexWrap: 'wrap' }}>
+      <label>Date <input aria-label="Shifted schedule date" type="date" value={day} onChange={(e) => setDay(e.target.value || today())} /></label>
+      <label>Ideal day starts <input type="time" value={base} onChange={(e) => update(e.target.value, actual)} /></label>
+      <label>Actual day starts <input type="time" value={actual} onChange={(e) => update(base, e.target.value)} /></label>
+      <button type="button" className="fclear" onClick={() => update(base, base)}>Reset to ideal times</button>
+    </div>
+    <p className="mu">Move every activity’s start and end by the difference in day start, keeping durations and gaps. This preview leaves your saved ideal times, reminders and Now / Next unchanged.</p>
+    {!base || !actual ? <p role="status">Choose both start times to see your shifted schedule.</p> : !rows.length ? <Empty>No ideal activities scheduled for this date.</Empty> :
+      <div style={{ overflowX: 'auto' }}><table style={{ width: '100%' }}>
+        <thead><tr><th>Activity</th><th>Ideal start</th><th>Ideal end</th><th>Shifted start</th><th>Shifted end</th></tr></thead>
+        <tbody>{rows.map(({ row, start, end }) => <tr key={row.id}>
+          <td>{row.title}</td><td>{row.from ? fmtTime(row.from) : 'Anytime'}</td><td>{row.to ? fmtTime(row.to) : '—'}</td>
+          <td>{start === null ? 'Anytime' : label(start)}</td><td>{label(end)}</td>
+        </tr>)}</tbody>
+      </table></div>}
+  </div>;
+}
+
 /** "Ideal schedule on?": when ticked, the ideal schedule is the one in use (reminders, Now / Next) and the current one is off. */
 function IdealToggle() {
   const { S, setKey } = useStore();
@@ -2170,9 +2215,9 @@ export function ScheduleIdeal() {
   const past = usePastDay('schi', dv.date);
   const sunMarks = useSunMarks(dv.date || today());
   // list (table / gallery, with repeat tabs) or the 24-hour day view; remembered in this browser
-  const [mode, setModeState] = useState<'list' | 'day'>('list');
-  useEffect(() => { try { if (localStorage.getItem('lifemgr-schi-mode') === 'day') setModeState('day'); } catch {} }, []);
-  const setMode = (m: 'list' | 'day') => { setModeState(m); try { localStorage.setItem('lifemgr-schi-mode', m); } catch {} };
+  const [mode, setModeState] = useState<'list' | 'day' | 'shift'>('list');
+  useEffect(() => { try { const saved = localStorage.getItem('lifemgr-schi-mode'); if (saved === 'day' || saved === 'shift') setModeState(saved); } catch {} }, []);
+  const setMode = (m: 'list' | 'day' | 'shift') => { setModeState(m); try { localStorage.setItem('lifemgr-schi-mode', m); } catch {} };
   // total time of a set of activities, e.g. "480 min (8 hr)"
   const totalOf = (rs: any[]) => fmtSpan(rs.reduce((a: number, x: any) => a + spanMins(x.from, x.to), 0));
   // a tab for each active business (its own day, whatever its tab switch in Settings), besides 🗂️ All and 👤 Personal
@@ -2191,12 +2236,13 @@ export function ScheduleIdeal() {
           <div className="vtog" role="group" aria-label="Ideal schedule view">
             <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
             <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
+            <button type="button" className={mode === 'shift' ? 'on' : ''} aria-pressed={mode === 'shift'} onClick={() => setMode('shift')}>⏩ Shifted day</button>
           </div>
           <button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule', false)}>🖨️ Print ideal schedule</button>
         </div>
         {/* 🌅 sunrise and sunset: a line over the Day view (today); in the list they're lines between the activities */}
         {mode === 'day' ? <SunLine day={today()} onSettings={() => navTo('set', 'x')} /> : null}
-        {mode === 'day' ? <DayTimeline k="schi" only={biz === '*' ? undefined : mine} /> : <>
+        {mode === 'shift' ? <ShiftedIdealDay only={mine} /> : mode === 'day' ? <DayTimeline k="schi" only={biz === '*' ? undefined : mine} /> : <>
         {dv.tabs}
         <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><FoldAllSubs rows={inTab} />{past.asOf ? null : <ResetSubs k="schi" />}</div>
         <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{dv.view ? ` · ${dv.label.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
