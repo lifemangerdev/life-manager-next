@@ -2270,6 +2270,7 @@ export function ScheduleIdeal() {
           k="schi"
           timeMarks={sunMarks}
           asOf={shiftedView}
+          timeOrder={{ field: 'from', start: shifted ? shift.actual : shift.base || '04:00' }}
           doneTick={past.doneTick || schTick}
           line={schLine}
           titleSuffix={shifted ? (r) => {

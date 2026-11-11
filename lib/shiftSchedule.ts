@@ -16,3 +16,10 @@ export function shiftSchedule<T extends { from?: string; to?: string }>(rows: T[
     return { row, originalStart, start, end };
   }).sort((a, b) => (a.start ?? Infinity) - (b.start ?? Infinity));
 }
+
+/** Clock times before the day start belong to the following calendar morning. */
+export function scheduleDayMinute(time: string, dayStart: string) {
+  const value = minutes(time), start = minutes(dayStart);
+  if (value === null || start === null) return Infinity;
+  return value < start ? value + 1440 : value;
+}

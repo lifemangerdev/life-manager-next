@@ -1,5 +1,12 @@
 import { expect, it } from 'vitest';
-import { shiftSchedule } from '@/lib/shiftSchedule';
+import { shiftSchedule, scheduleDayMinute } from '@/lib/shiftSchedule';
+
+it('orders midnight dinner after evening activities for an 11 AM day start', () => {
+  const times = ['00:00', '18:00', '11:30', '11:00', '02:00', ''];
+  expect(times.sort((a, b) => scheduleDayMinute(a, '11:00') - scheduleDayMinute(b, '11:00')))
+    .toEqual(['11:00', '11:30', '18:00', '00:00', '02:00', '']);
+  expect(scheduleDayMinute('00:00', '04:00')).toBe(1440);
+});
 
 it('moves journaling and its end two hours later without editing the ideal', () => {
   const rows = [{ from: '04:30', to: '05:00' }];

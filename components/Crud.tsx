@@ -1,5 +1,6 @@
 'use client';
 import { createPortal } from 'react-dom';
+import { scheduleDayMinute } from '@/lib/shiftSchedule';
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
@@ -2451,6 +2452,7 @@ export function Crud({
   exportable,
   nowLine,
   timeMarks,
+  timeOrder,
   reorderable,
   subRows,
   parentField,
@@ -2513,6 +2515,8 @@ export function Crud({
   exportable?: string;
   /** a time field (e.g. 'from'): a "Now" line between the rows before and after the current time, while sorted by time */
   nowLine?: string;
+  /** Time ordering anchored at the start of a schedule day, across midnight. */
+  timeOrder?: { field: string; start: string };
   /** more lines like Now, between the rows at their times (e.g. 🌅 Sunrise, 🌇 Sunset): `field` is the rows' time field */
   timeMarks?: { field: string; marks: { key: string; at: string; label: string; cls?: string }[] };
   /** rows can be dragged into your own order (saved as `ord`), used while sorted by Default order */
@@ -2871,6 +2875,10 @@ export function Crud({
     return () => window.removeEventListener('lm-find', take);
   }, [k]);
   const cmpRows = (a: any, b: any) => {
+    if (timeOrder && (sortBy === 'default' || sortBy === `f:${timeOrder.field}`)) {
+      const x = scheduleDayMinute(a[timeOrder.field], timeOrder.start), y = scheduleDayMinute(b[timeOrder.field], timeOrder.start);
+      return (x === y ? 0 : x < y ? -1 : 1) || b.id - a.id;
+    }
     if (sortBy.startsWith('f:')) {
       const n = sortBy.slice(2), f = c.f.find((z) => z.n === n);
       // a picked row (e.g. a contact) sorts by its name, not its id
@@ -2970,7 +2978,12 @@ export function Crud({
   const marks = sortBy !== 'default' ? [] : [
     ...(nowLine ? [{ key: 'now', field: nowLine, min: nowMin, label: nowLabel, cls: '' }] : []),
     ...(timeMarks ? timeMarks.marks.map((m) => ({ key: m.key, field: timeMarks.field, min: minsOfTime(m.at), label: m.label, cls: m.cls || '' })) : []),
-  ].filter((m) => m.min >= 0).map((m) => { const i = rows.findIndex((r: any) => minsOfTime(r[m.field]) > m.min); return { ...m, at: i < 0 ? rows.length : i }; });
+  ].filter((m) => m.min >= 0).map((m) => {
+    const anchored = timeOrder?.field === m.field;
+    const min = anchored && m.min < scheduleDayMinute(timeOrder.start, timeOrder.start) ? m.min + 1440 : m.min;
+    const i = rows.findIndex((r: any) => anchored ? scheduleDayMinute(r[m.field], timeOrder.start) > min : minsOfTime(r[m.field]) > min);
+    return { ...m, min, at: i < 0 ? rows.length : i };
+  });
   // a new day (or whatever dayBreak names) starts here: a line above it
   const brk = (i: number) => !!dayBreak && i > 0 && String(paged[i]?.[dayBreak] ?? '') !== String(paged[i - 1]?.[dayBreak] ?? '');
   const withNow = (els: ReactNode[], mark: (m: { key: string; label: string; cls: string }) => ReactNode) => {
