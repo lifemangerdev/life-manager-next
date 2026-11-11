@@ -798,7 +798,10 @@ export function workIncomeRows(list: (k: string) => any[], ownerName: string) {
   }).map((e: any) => {
     const business = bizIds(e).map((id) => list('biz').find((b: any) => String(b.id) === id)?.name).filter(Boolean).join(', ') || 'Work';
     const sender = list('con').find((c: any) => String(c.name || '').trim().toLocaleLowerCase() === business.toLocaleLowerCase());
+    const sourceBank = list('bank').find((b: any) => String(b.id) === String(e.bank));
+    const source = e.pay === 'Cash' ? 'Cash' : sourceBank ? `${sourceBank.bank || 'Bank'}${sourceBank.acc ? ' ••' + String(sourceBank.acc).slice(-4) : ''}` : '';
     return { id: `work-exp-${e.id}`, sourceExpense: e.id, share: 'Personal', date: e.date, type: 'Earning', amt: e.amt,
+      receivedFrom: business + (source ? ` (${source})` : ''),
       acct: 'Other income', pay: e.pay, bank: e.pay === 'Cash' ? '' : holderBank(list, e) || '', con: sender?.id || '',
       notes: [business, e.desc || e.cat || 'Work payment'].join(' · '), owe: false, created: e.created, edited: e.edited };
   });
@@ -852,7 +855,7 @@ function MoneyInAnalytics({ side }: { side: Side }) {
       <div className="an-grid">
         <Breakdown mode={chart} title="🧩 By type" rows={groupSum(rows, (r) => topCat(typeOf(r)))} total={total} />
         <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r))} total={total} />
-        <Breakdown mode={chart} title="👤 By received from" rows={groupSum(rows, (r) => every('con').find((c: any) => String(c.id) === String(r.con))?.name || 'No one set')} total={total} />
+        <Breakdown mode={chart} title="👤 By received from" rows={groupSum(rows, (r) => r.receivedFrom || every('con').find((c: any) => String(c.id) === String(r.con))?.name || 'No one set')} total={total} />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
       </div>
     </>
