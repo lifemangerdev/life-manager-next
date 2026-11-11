@@ -114,7 +114,6 @@ export function BulkExpense({ rows, onDone }: { rows: any[]; onDone: (pairs: [an
             </label>
             {pick('cat', '🏷️ Category', cats.map((c: any) => [c.name, `${c.icon ? c.icon + ' ' : ''}${c.name}`]))}
             {subs.length && v.cat !== CLEAR ? pick('sub', '🗂️ Sub-category', subs.map((s) => [s, s]), false) : null}
-            {text('pcatg', '🛍️ Product category', 'Don’t change, or e.g. Stationery, Gifts')}
             {text('merch', '🏪 Paid to', 'Don’t change, or e.g. Amazon')}
             {pick('plc', '📍 Place', list('plc').map((p: any) => [String(p.id), p.title || 'Place']))}
             {pick('bank', '🏦 Bank account', list('bank').map((b: any) => [String(b.id), `${b.bank || 'Bank'}${b.acc ? ' ••' + String(b.acc).slice(-4) : ''}`]))}

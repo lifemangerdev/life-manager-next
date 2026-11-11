@@ -11,7 +11,7 @@ import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/
 import { NavCtx } from './home';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
-import { BIZ_CATS_KEY, bizIds, C, PRODCAT_KEY, PRODUCT_CATS, RECUR, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
+import { BIZ_CATS_KEY, bizIds, C, RECUR, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
 import { guessCategory } from '@/lib/guesscat';
 import { syncBackLinks } from '@/lib/backlinks';
 import { useBizAreas } from '../useBizAreas';
@@ -26,7 +26,7 @@ import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 import { budPrice } from '@/lib/budprice';
 import { BulkExpense } from '../BulkExpense';
-import { CategoryPage, financeGroups, openBtn, productGroups } from '../CategoryPage';
+import { CategoryPage, financeGroups, openBtn } from '../CategoryPage';
 import { fromBudget as fromBudgetPlace } from '@/lib/placeitems';
 
 /* ---------- Earning goal: a monthly target broken down per week, day and working hour (hours from the Ideal Schedule) ---------- */
@@ -714,7 +714,7 @@ export function Expenses() {
       onFormReset={() => setLinked(null)}
       onAdded={(r) => { payee(direct(r)); keepAcct(r); linkDish(r); linkCourse(r); toBank('exp', null, r); }}
       onEdited={(b, r) => { payee(direct(r)); keepAcct(r); linkDish(r); linkCourse(r); toBank('exp', b, r); }}
-      // ✏️ change the ticked expenses together (business, date, category, product category, paid to, place, bank account)
+      // ✏️ change the ticked expenses together (business, date, category, paid to, place, bank account)
       bulk={(rows, clear) => <BulkExpense rows={rows} onDone={(pairs) => { pairs.forEach(([b, r]) => { payee(direct(r)); keepAcct(r); toBank('exp', b, r); }); clear(); }} />}
       onDeleted={(r) => toBank('exp', r, null)}
       prepEdit={(r) => {
@@ -748,7 +748,6 @@ export function Expenses() {
           const same = nm ? list('exp').filter((e: any) => String(e.desc || '').trim().toLowerCase() === nm).sort((x: any, y: any) => String(y.date || '').localeCompare(String(x.date || '')))[0] : null;
           if (same) {
             if (same.nw && el.nw && !el.nw.value) el.nw.value = same.nw;
-            if ([].concat(same.pcatg || []).length && !chipValues(form, 'pcatg').length) setChipValues(form, 'pcatg', [].concat(same.pcatg || []).map(String));
             if (same.merch && el.merch && !el.merch.value) setFieldValue(el.merch, same.merch);
             if (same.brand && el.brand && !el.brand.value) setFieldValue(el.brand, same.brand);
             if (+same.unit && el.unit && !el.amt.value && !el.unit.value) setFieldValue(el.unit, String(same.unit));
@@ -768,8 +767,6 @@ export function Expenses() {
         setSplitValue(el.cat, b.cat);
         // the budget's need / want is the starting answer for its expenses
         if (b.nw && el.nw && !el.nw.value) el.nw.value = b.nw;
-        // and its product category (e.g. Stationery)
-        if ([].concat(b.pcatg || []).length && !chipValues(form, 'pcatg').length) setChipValues(form, 'pcatg', [].concat(b.pcatg || []).map(String));
         // and its price per piece (the budget's ideal price — or older budgets' price per piece — else its amount ÷ its qty), so Qty × price works out the total —
         // only while the expense's price and amount are still empty
         const unit = budPrice(b) || +b.unit || (+b.lim ? Math.round((+b.lim / (+b.qty || 1)) * 100) / 100 : 0);
@@ -1723,17 +1720,8 @@ export function Budget() {
           onMove={(r, g) => patch('bud', r.id, { wcat: g === 'No business area' ? '' : g, edited: new Date().toISOString() })}
           img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
       ) }] : []),
-        // 👤 in All and Personal: a card per 🛍️ product category (an item in several is in each) and per 🧭 life area
+        // 👤 in All and Personal: a card per 🧭 life area
         ...(!biz || biz === '*' ? [
-          { label: 'By product category', ic: '🛍️', render: (rows: any[], act: any) => (
-            <GroupedCards k="bud" rows={rows} none="No product category"
-              groupOf={(r) => [].concat(r.pcatg || []).map((x: any) => String(x).trim()).filter(Boolean)}
-              groupLabel={(g) => `${list(PRODCAT_KEY).find((c: any) => String(c.name || '').toLowerCase() === g.toLowerCase())?.icon || '🛍️'} ${g}`}
-              onOpen={act.edit}
-              // ✋ dragged into another card: an item in one product category moves there; one in several gets that one too
-              onMove={(r, g) => { const now: string[] = [].concat(r.pcatg || []); patch('bud', r.id, { pcatg: g === 'No product category' ? [] : now.length > 1 ? [...new Set([...now, g])] : [g], edited: new Date().toISOString() }); }}
-              img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
-          ) },
           { label: 'By life area', ic: '🧭', render: (rows: any[], act: any) => (
             <GroupedCards k="bud" rows={rows} none="No life area"
               groupOf={(r) => topCat(r.area || '')}
@@ -2136,32 +2124,7 @@ export function Categories() {
     </>
   );
   if (openCat) return <CategoryPage cat={openCat.c} kind={openCat.work ? '💼 Business category' : '🏷️ Finance category'} groups={financeGroups()} onBack={() => setOpenCat(null)} />;
-  return <Tabbed label="👤 Personal" main={personal} more={[['💼 Business', business], ['🛍️ Product categories', <ProductCategories key="prod" />]]} />;
-}
-
-/** Finance › Categories › 🛍️ Product categories: what kind of thing a purchase is (Stationery, Electronics…), shared by personal and work. */
-function ProductCategories() {
-  const { list, setKey } = useStore();
-  const [open, setOpen] = useState<any>(null);
-  const rows = list(PRODCAT_KEY);
-  const has = (r: any, name: string) => ([] as any[]).concat(r.pcatg ?? []).some((x) => String(x || '').trim().toLowerCase() === name.trim().toLowerCase());
-  const usedIn = (name: string) => ['bud', 'exp', 'ven'].reduce((n, k) => n + list(k).filter((r: any) => has(r, name)).length, 0);
-  // renaming one renames it on every budget item and expense
-  const renamed = (before: any, after: any) => {
-    const from = String(before.name || '').trim(), to = String(after.name || '').trim();
-    if (!from || from.toLowerCase() === to.toLowerCase()) return;
-    ['bud', 'exp', 'ven'].forEach((k) => setKey(k, list(k).map((r: any) => (has(r, from) ? { ...r, pcatg: ([] as any[]).concat(r.pcatg ?? []).map((x) => (String(x || '').trim().toLowerCase() === from.toLowerCase() ? to : x)) } : r))));
-  };
-  const addCommon = () => { let id = Date.now(); const have = new Set(rows.map((r: any) => String(r.name).toLowerCase())); setKey(PRODCAT_KEY, [...rows, ...PRODUCT_CATS.filter((n) => !have.has(n.toLowerCase())).map((name) => ({ id: id++, name, created: new Date().toISOString() }))]); };
-  if (open) return <CategoryPage cat={open} kind="🛍️ Product category" groups={productGroups()} onBack={() => setOpen(null)} />;
-  return (
-    <>
-      <Hint>What kind of thing a purchase is, e.g. ✏️ Stationery or 💻 Electronics — the same list for personal and work. Budget items, expenses and vendors ask it; a new one typed there joins this list. Renaming one renames it everywhere.</Hint>
-      {rows.length < PRODUCT_CATS.length ? <p style={{ margin: '0 0 10px' }}><button type="button" className="fclear" onClick={addCommon}>＋ Add the common ones ({PRODUCT_CATS.slice(0, 4).join(', ')}…)</button></p> : null}
-      <Crud k={PRODCAT_KEY} empty="No product categories yet — add one, or the common ones above." editable confirmDelete="product category" onEdited={renamed} onOpen={setOpen} rowAct={openBtn(setOpen)}
-        extra={[{ l: 'Used in', ic: '🔢', cell: (c) => { const n = usedIn(String(c.name || '')); return n ? `${n} item${n === 1 ? '' : 's'}` : <span className="mu">Not used yet</span>; } }]} />
-    </>
-  );
+  return <Tabbed label="👤 Personal" main={personal} more={[['💼 Business', business]]} />;
 }
 
 export const Debt = () => <SideTabs page={DebtSide} />;

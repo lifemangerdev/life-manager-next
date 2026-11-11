@@ -127,7 +127,7 @@ const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bot
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
   adh: ['docImage', 'docPdf'], pan: ['docImage', 'docPdf'], vid: ['docImage', 'docPdf'], bcert: ['docImage', 'docPdf'], dlc: ['docImage', 'docPdf'], psp: ['docImage', 'docPdf'], msh: ['docImage', 'docPdf'],
-  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr', 'cal', 'pro', 'carb', 'fat', 'fib', 'season', 'notes'], hab: ['share'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw', 'inBag'], exp: ['brand', 'merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
+  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr', 'cal', 'pro', 'carb', 'fat', 'fib', 'season', 'notes'], hab: ['share'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['tags', 'idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw', 'inBag'], exp: ['tags', 'brand', 'merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
   video: ['prio', 'tags'], ven: ['web', 'phone', 'email', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['docImage', 'docPdf', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -416,7 +416,6 @@ export const VIA = ['Equipment', 'Bodyweight'];
 export const PRODCAT_KEY = 'prodcat';
 export const PRODUCT_CATS = ['Stationery', 'Electronics', 'Groceries', 'Clothing', 'Footwear', 'Accessories', 'Personal care', 'Medicines', 'Kitchenware', 'Appliances', 'Furniture', 'Home decor', 'Cleaning supplies', 'Books', 'Toys', 'Sports & fitness', 'Jewellery', 'Software & apps', 'Tools & hardware', 'Gifts'];
 export const prodCatIcon = (l: (k: string) => any[], v: any) => l(PRODCAT_KEY).find((c: any) => String(c.name || '').trim().toLowerCase() === String(v || '').trim().toLowerCase())?.icon || '';
-const PRODCAT_F = f('pcatg', 'Product category', '🛍️', 'chips', { opt: true, o: PRODUCT_CATS, from: [[PRODCAT_KEY, 'name', '🛍️ Product category'], ['bud', 'pcatg'], ['exp', 'pcatg'], ['ven', 'pcatg']], filter: true, ph: 'e.g. Stationery, Electronics' });
 /** 💧 250 → "250 ml", 1500 → "1.5 L". */
 export const fmtWater = (ml: number) => (!ml ? '—' : ml >= 1000 ? `${Math.round(ml / 100) / 10} L` : `${Math.round(ml)} ml`);
 export const WATER_GOAL = 3000; // ml a day, until you set your own
@@ -515,7 +514,7 @@ export const C: Record<string, Collection> = {
       f('crs', 'Course', '🎓', 'ref', { ref: 'crs', rl: (r) => r.title, none: '—', hide: true, noCol: true, noShow: true }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
-      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), PRODCAT_F, f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Amount per qty', '💲', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true, mul: ['qty', 'unit'] }),
+      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Amount per qty', '💲', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true, mul: ['qty', 'unit'] }),
       f('budgetLink', 'Budget link', '🎯', 'select', { o: ['Linked with budget', 'Not linked with budget'], filter: true, hide: true, derive: (r, list) => {
         const budgets = list ? list('bud') : [];
         const explicit = r.bud !== undefined && r.bud !== '' && budgets.some((b) => String(b.id) === String(r.bud));
@@ -549,9 +548,9 @@ export const C: Record<string, Collection> = {
     sort: 'date',
     // the add / edit form in three boxes: what it was, what it cost and who was paid, and the rest
     sections: [
-      ['📝 Main', ['share', 'biz', 'desc', 'date', 'time', 'cat', 'pcatg', 'nw']],
+      ['📝 Main', ['share', 'biz', 'desc', 'date', 'time', 'cat', 'nw', 'tags']],
       ['💵 Qty & amount', ['qty', 'unit', 'amt', 'with', 'split', 'mine', 'payer', 'pay', 'bank', 'acct', 'debt', 'merch', 'brand', 'direct']],
-      ['🗂️ Other', ['plc', 'tags', 'notes', 'att']],
+      ['🗂️ Other', ['plc', 'notes', 'att']],
     ],
   },
   // ↩️ money given back to a customer (Finance › Money Out): it comes off revenue and out of the bank, and isn't an expense
@@ -623,7 +622,6 @@ export const C: Record<string, Collection> = {
       // related to both: a category for each side, personal here and work below
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]), labelWhen: ['share', ['Both'], 'Category for personal'] }),
       f('catWork', 'Category for work', '💼', 'select', { opts: (l) => catOptions(bizCatList(l)), vic: (l, v) => catIcon(bizCatList(l), v), split: 'Sub-category', opt: true, showWhen: ['share', ['Both']] }),
-      PRODCAT_F,
       // the part of life it's for: the same categories as tasks and habits (Settings)
       // not asked for a work budget (it belongs to a business)
       f('area', 'Area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),
@@ -680,12 +678,12 @@ export const C: Record<string, Collection> = {
     ],
     // the form in three boxes: what it is, what it costs, and the rest
     sections: [
-      ['📝 Main', ['varOf', 'share', 'biz', 'photo', 'name', 'relOf', 'important', 'urgent',
-        '§ 🏷️ Categories', 'cat', 'catWork', 'pcatg', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
+      ['📝 Main', ['varOf', 'share', 'biz', 'photo', 'name', 'relOf', 'important', 'urgent', 'tags',
+        '§ 🏷️ Categories', 'cat', 'catWork', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
         '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'wt', 'wtU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork']],
       ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork', 'minName', 'minBrand', 'min', 'curName', 'curBrand', 'cur', 'idealName', 'idealBrand', 'ideal', 'lim']],
-      ['🗂️ Others', ['__pics', 'notes', 'isHab', 'twin', 'plc', 'sw', 'have', 'stock', 'tags', 'docs', 'inBag', 'isBag', 'bagKept', 'inside', 'arch']],
+      ['🗂️ Others', ['__pics', 'notes', 'isHab', 'twin', 'plc', 'sw', 'have', 'stock', 'docs', 'inBag', 'isBag', 'bagKept', 'inside', 'arch']],
     ],
   },
   debt: {
@@ -1166,7 +1164,7 @@ export const C: Record<string, Collection> = {
       f('isLead', 'Lead?', '🎯', 'checkbox', { filter: true, showWhen: ['share', ['Work', 'Both']] }),
       f('isCust', 'Customer?', '🛒', 'checkbox', { filter: true, showWhen: ['share', ['Work', 'Both']] }),
       f('name', 'Vendor / Brand', '🏪', 'combo', { from: OWN_WORK, ph: 'Type a name, or pick a business or job of yours' }), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), // a work vendor picks from the business categories and the Work categories (Settings › Business); one for Both, from those and the personal ones too
-      f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l, dep) => catOptions(uniqByName([...(dep === 'Both' ? l(FIN_CATS_KEY) : []), ...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) || catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) } }), PRODCAT_F,
+      f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l, dep) => catOptions(uniqByName([...(dep === 'Both' ? l(FIN_CATS_KEY) : []), ...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) || catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) } }),
       // ⭐ a vendor you'd rather buy from: starred on the cards (and first there), and a filter
       f('pref', 'Preferred?', '⭐', 'checkbox', { filter: true }),
       // your own labels (wholesale, online, near home…): typed freely, past ones suggested, and a filter
@@ -1183,7 +1181,7 @@ export const C: Record<string, Collection> = {
     asc: true,
     // the add / edit form in two boxes: who they are, and the rest
     sections: [
-      ['📝 Main', ['name', 'logo', 'share', 'biz', 'vcat', 'pcatg', 'pref']],
+      ['📝 Main', ['name', 'logo', 'share', 'biz', 'vcat', 'pref']],
       ['🗂️ Other', ['addr', 'web', 'phone', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
     ],
   },

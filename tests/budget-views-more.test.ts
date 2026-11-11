@@ -19,7 +19,7 @@ vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => 'lif
 
 const cards = (el: Element): [string, (string | null)[]][] => [...el.querySelectorAll('.role-c')].map((g) => [g.querySelector('h4')!.textContent!.replace(/\s+\d+$/, '').replace(/\d+$/, '').trim(), [...g.querySelectorAll('.role-n')].map((n) => n.lastElementChild!.textContent)]);
 
-it('Budget has By product category, By life area and By payment recurring', async () => {
+it('Budget offers life area and payment recurring without product categories', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Budget } = await import('@/components/pages/finance');
   const el = document.createElement('div'); document.body.append(el);
@@ -27,13 +27,8 @@ it('Budget has By product category, By life area and By payment recurring', asyn
   await act(async () => { root.render(h(Budget)); });
   const view = async (re: RegExp) => { await act(async () => { ([...el.querySelectorAll('.vtog button')].find((b) => re.test(b.textContent || '')) as HTMLElement).click(); }); };
   const names = [...el.querySelectorAll('.vtog button')].map((b) => b.textContent);
-  expect(names.join(' | ')).toMatch(/By product category.*By life area.*By payment recurring/);
-
-  await view(/By product category/);
-  const pc = cards(el);
-  expect(pc.find(([g]) => /Electronics/.test(g))?.[1]).toEqual(['Headphones']);
-  expect(pc.find(([g]) => /Music/.test(g))?.[1]).toEqual(['Headphones']); // in each of its categories
-  expect(pc.find(([g]) => /No product category/.test(g))?.[1]).toEqual(['Netflix']);
+  expect(names.join(' | ')).not.toContain('By product category');
+  expect(names.join(' | ')).toMatch(/By life area.*By payment recurring/);
 
   await view(/By life area/);
   const la = cards(el);

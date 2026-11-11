@@ -3,14 +3,12 @@ import { C, PRODUCT_CATS } from '@/lib/config';
 import { newProdCats } from '@/components/ProdCatSync';
 
 describe('🛍️ product categories', () => {
-  it('are asked on budget items and expenses, right after the category', () => {
+  it('is no longer asked on budgets, expenses or vendors', () => {
+    for (const k of ['bud', 'exp', 'ven']) expect(C[k].f.some((f) => f.n === 'pcatg')).toBe(false);
     for (const k of ['bud', 'exp']) {
-      const f = C[k].f.find((x) => x.n === 'pcatg')!;
-      expect(f).toMatchObject({ l: 'Product category', t: 'chips', opt: true, filter: true });
-      expect(f.o).toEqual(PRODUCT_CATS);
+      expect(C[k].sections![0][1]).toContain('tags');
+      expect(C[k].sections!.slice(1).flatMap(([, names]) => names)).not.toContain('tags');
     }
-    const exp = C.exp.f.map((x) => x.n);
-    expect(exp.indexOf('pcatg')).toBe(exp.indexOf('cat') + 1);
   });
   it('one typed on an item joins the list, once', () => {
     expect(newProdCats({ prodcat: [{ name: 'Stationery' }], bud: [{ pcatg: ['stationery', 'Gadgets'] }, { pcatg: 'Gifts' }], exp: [{ pcatg: ['gadgets'] }] })).toEqual(['Gadgets', 'Gifts']);
@@ -18,9 +16,9 @@ describe('🛍️ product categories', () => {
 });
 
 describe('vendors and product categories', () => {
-  it('a vendor asks its product categories, right after its category, and new ones join the list', () => {
+  it('legacy vendor product categories can still be read without asking the field', () => {
     const names = C.ven.f.map((x) => x.n);
-    expect(names.indexOf('pcatg')).toBe(names.indexOf('vcat') + 1);
+    expect(names).not.toContain('pcatg');
     expect(newProdCats({ prodcat: [], ven: [{ pcatg: ['Stationery'] }] })).toEqual(['Stationery']);
   });
 });
