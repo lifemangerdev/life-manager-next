@@ -87,7 +87,6 @@ export function DocsSide({ side }: { side: Side }) {
   const unlink = (k: string, r: any) => linkedBud(k, r).forEach((b: any) => patch('bud', b.id, { docs: ([] as string[]).concat(b.docs || []).filter((x) => x !== `${k}:${r.id}`) }));
   // opens ticked when it's in the budget, with what it costs there
   const prep = (k: string) => (r: any) => { const b = linkedBud(k, r)[0]; return { ...r, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '' }; };
-  const jump = (k: string) => document.getElementById(`doc-${side}-${k}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   return (
     <>
       <div className="lbar" role="search" aria-label="Search documents" style={{ gap: 8, marginBottom: 12 }}>
@@ -97,13 +96,6 @@ export function DocsSide({ side }: { side: Side }) {
         {query ? <button type="button" className="fclear" onClick={() => setQuery('')}>Clear search</button> : null}
       </div>
       {!shownGroups.length ? <p role="status">No documents match “{query.trim()}”. Try another search or clear it.</p> : null}
-      <div className="sub">
-        {shownGroups.flatMap((grp) => grp.items).map((d) => (
-          <button key={d.k} onClick={() => jump(d.k)}>
-            {d.i} {d.t}{d.page ? '' : ` (${list(d.k).filter((r: any) => inSide(d.k, r) && matches(d, r)).length})`}
-          </button>
-        ))}
-      </div>
       {shownGroups.map((grp) => (
         <div key={grp.g}>
           <h2 className="dgrp">{grp.g}</h2>
