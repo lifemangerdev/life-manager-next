@@ -97,7 +97,8 @@ export async function readFileField(f: Field, fd: FormData, old: any, id: string
     return { v: old?.url ? null : old || null }; // clearing a link removes it
   }
   const isPdf = file.type === 'application/pdf';
-  if (f.img && isPdf) return { err: `${f.l}: please choose an image (JPG, PNG…), not a PDF.` };
+  if ((f.img || f.fileKind === 'image') && isPdf) return { err: `${f.l}: please choose an image (JPG, PNG…), not a PDF.` };
+  if (f.fileKind === 'pdf' && !isPdf) return { err: `${f.l}: please choose a PDF file.` };
   if (!isPdf && !file.type.startsWith('image/')) return { err: 'Attachment must be a photo or a PDF.' };
   if (isPdf && file.size > MAX_PDF) return { err: 'PDF is too large (max 5 MB).' };
   try {
@@ -397,19 +398,19 @@ function AttActions({ att }: { att: any }) {
     window.addEventListener('keydown', onKey);
     return () => { window.removeEventListener('keydown', onKey); URL.revokeObjectURL(src); };
   }, [src]);
-  if (att.url) return <span className="linkout"><button className="lk" title={att.url} onClick={() => openAtt(att)}>🔗 View</button><CopyBtn text={att.url} /></span>;
+  if (att.url) return <span className="linkout"><button type="button" className="lk" title={att.url} onClick={() => openAtt(att)}>🔗 View</button><CopyBtn text={att.url} /></span>;
   const isPdf = att.type === 'application/pdf';
   return (
     <span className="linkout">
-      <button className="lk" title={att.name} onClick={async () => setSrc(await attBlobUrl(att))}>{isPdf ? '📄' : '🖼️'} Preview</button>
-      <button className="lk" title={`Download ${att.name || ''}`} onClick={() => downloadAtt(att)}>⬇️ Download</button>
+      <button type="button" className="lk" title={att.name} onClick={async () => setSrc(await attBlobUrl(att))}>{isPdf ? '📄' : '🖼️'} Preview</button>
+      <button type="button" className="lk" title={`Download ${att.name || ''}`} onClick={() => downloadAtt(att)}>⬇️ Download</button>
       {src ? (
         <div className="modal-bg top" onClick={() => setSrc('')}>
           <div className="modal wide att-prev" role="dialog" aria-modal="true" aria-label={att.name || 'Preview'} onClick={(e) => e.stopPropagation()}>
             <div className="att-prev-hd">
               <h3>{att.name || 'Preview'}</h3>
-              <button className="lk" onClick={() => downloadAtt(att)}>⬇️ Download</button>
-              <button className="lk" aria-label="Close" onClick={() => setSrc('')}>✕</button>
+              <button type="button" className="lk" onClick={() => downloadAtt(att)}>⬇️ Download</button>
+              <button type="button" className="lk" aria-label="Close" onClick={() => setSrc('')}>✕</button>
             </div>
             {isPdf ? <iframe src={src} title={att.name || 'PDF'} /> : <img src={src} alt={att.name || ''} />}
           </div>
@@ -851,10 +852,10 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
         ref={fileBox}
         name={f.n}
         type="file"
-        accept={f.img ? 'image/*' : 'image/*,application/pdf'}
+        accept={f.fileKind === 'pdf' ? 'application/pdf' : f.img || f.fileKind === 'image' ? 'image/*' : 'image/*,application/pdf'}
         onChange={(e) => {
           const file = e.target.files?.[0];
-          setPrev(file && file.type.startsWith('image/') ? URL.createObjectURL(file) : '');
+          setPrev(file && (file.type.startsWith('image/') || f.fileKind === 'pdf') ? URL.createObjectURL(file) : '');
           if (file) readNumber(file, e.target.form); else setScan(null);
           // a photo with a set shape (e.g. a square profile photo) opens the cropper as soon as it's picked or pasted
           if (f.crop && file?.type.startsWith('image/') && !/-cropped\.(png|jpg)$/.test(file.name)) startCrop();
@@ -872,10 +873,16 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
         type="url"
         inputMode="url"
         defaultValue={current?.url || ''}
-        placeholder={f.img ? '…or paste a photo link · Ctrl+V a copied photo' : '…or paste a photo / PDF link · Ctrl+V a copied photo'}
+        placeholder={f.fileKind === 'pdf' ? '…or paste a PDF link' : f.img || f.fileKind === 'image' ? '…or paste a photo link · Ctrl+V a copied photo' : '…or paste a photo / PDF link · Ctrl+V a copied photo'}
         style={{ fontSize: 12, padding: '5px 8px' }}
         onChange={(e) => setPrev(isUrl(e.target.value) ? e.target.value.trim() : '')}
       />
+      {f.fileKind && !rm ? <>
+        {prev ? <div style={{ width: '100%' }}>
+          {f.fileKind === 'pdf' ? <iframe src={prev} title={`${f.l} preview`} style={{ width: '100%', height: 300, border: '1px solid var(--bd)', borderRadius: 8 }} /> : <img src={prev} className="fprev" alt={`${f.l} preview`} />}
+          <a href={prev} download={fileBox.current?.files?.[0]?.name || undefined} target="_blank" rel="noreferrer">⬇️ Download</a>
+        </div> : current ? <AttActions att={current} /> : null}
+      </> : null}
       {f.img && !rm && (prev || current) ? (
         prev ? <img className="fprev" src={prev} alt="Preview" referrerPolicy="no-referrer" /> : <AttImg att={current} alt="Current" className="fprev" />
       ) : null}
@@ -1965,7 +1972,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.t === 'file' && f.img && !v && f.avatar) return <Avatar r={r} className="logo-ic" />;
   if (f.t === 'file' && f.img && !v && f.fallbackIc) return <span className="logo-ic" aria-hidden="true">{f.fallbackIc(list, r)}</span>;
   if (f.t === 'file' && f.img && v) return <span className="linkout"><button className="lk" title={v.url || v.name} onClick={() => openAtt(v)}><AttImg att={v} alt={f.l} className="logo" /></button>{v.url ? <CopyBtn text={v.url} /> : null}</span>;
-  if (f.t === 'file') return v ? <AttActions att={v} /> : <>—</>;
+  if (f.t === 'file') return v ? <span style={{ display: 'inline-flex', flexDirection: 'column', gap: 6 }}>{f.fileKind === 'image' ? <AttImg att={v} alt={f.l} style={{ width: 100, height: 72, objectFit: 'contain' }} /> : null}<AttActions att={v} /></span> : <>—</>;
   if (f.fmt) return <>{f.fmt(v)}</>;
   if (f.vic && v) { const i = f.vic(list, v); if (i) return <>{i} {v}</>; }
   if (f.m) return <>{money(v)}</>;
