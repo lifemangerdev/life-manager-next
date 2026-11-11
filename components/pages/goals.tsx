@@ -3,6 +3,7 @@ import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 're
 import { bizIds, C, jobLabel, onSide, rowScope, Side, sideDefaults, wcatIcon, wcatValues } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
+import { overviewMatches, searchOverviewTasks } from '@/lib/goalsSearch';
 import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
 import { fmtDate, money, today } from '@/lib/util';
 import { NavCtx } from './home';
@@ -31,19 +32,20 @@ const goalArea = (rows: any[], g: any) => {
 const stepsDone = (g: any) => { const s = checkItems(g.steps); return s.length ? `${s.filter((x) => x.d).length} / ${s.length}` : ''; };
 
 /** 🌟 Vision and mission at the top of Goals: your own, and a separate one for each business and job. */
-function StatementCard({ side }: { side: Side }) {
+function StatementCard({ side, query = '' }: { side: Side; query?: string }) {
   const { S, list, setKey } = useStore();
   const work: [string, string][] = [...list('biz').map((b: any) => [String(b.id), `🏢 ${b.name}`] as [string, string]), ...list('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string])];
   const owners: [string, string][] = side === 'life' ? [[PERSONAL, '👤 Personal']] : side === 'work' ? work : [[PERSONAL, '👤 Personal'], ...work];
+  const shownOwners = owners.filter(([id, label]) => { const st = statementOf(S, id); return overviewMatches(query, label, st.vision, st.mission); });
   const [picked, setPicked] = useState('');
   const [edit, setEdit] = useState(false);
-  if (!owners.length) return null;
-  const owner = owners.some(([o]) => o === picked) ? picked : owners[0][0];
-  const name = owners.find(([o]) => o === owner)![1], mine = owner === PERSONAL;
+  if (!shownOwners.length) return query.trim() ? <p className="mu">No vision or mission matches this search.</p> : null;
+  const owner = shownOwners.some(([o]) => o === picked) ? picked : shownOwners[0][0];
+  const name = shownOwners.find(([o]) => o === owner)![1], mine = owner === PERSONAL;
   const st = statementOf(S, owner), empty = !hasStatement(st);
-  const pick = owners.length > 1 ? (
+  const pick = shownOwners.length > 1 ? (
     <select value={owner} aria-label="Whose statement" style={{ width: 'auto', marginBottom: 8 }} onChange={(e) => { setPicked(e.target.value); setEdit(false); }}>
-      {owners.map(([o, l]) => <option key={o} value={o}>{l}</option>)}
+      {shownOwners.map(([o, l]) => <option key={o} value={o}>{l}</option>)}
     </select>
   ) : null;
   if (edit || empty) {
@@ -103,16 +105,19 @@ function GoalTasks({ rows }: { rows: any[] }) {
 function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') => void }) {
   const { list, patch } = useStore();
   const scope = useScope();
+  const [query, setQuery] = useState('');
+  const matches = (r: any) => overviewMatches(query, r.title, r.text, r.name, r.why, r.notes, r.tags, r.area, r.wcat, r.cat, r.horizon);
   const side: Side = scope === 'all' ? '*' : scope;
   const t0 = today();
-  const goals = list('goal').filter((g: any) => onSide(g, side) && !g.arch && g.status !== 'Completed').sort((a: any, b: any) => (a.ord ?? 1e9) - (b.ord ?? 1e9));
-  const tasks = list('todo')
+  const goals = list('goal').filter((g: any) => onSide(g, side) && matches(g) && !g.arch && g.status !== 'Completed').sort((a: any, b: any) => (a.ord ?? 1e9) - (b.ord ?? 1e9));
+  const openTasks = list('todo')
     .filter((r: any) => !r.arch && r.status !== 'Completed' && (side === '*' || [side, 'both'].includes(rowScope(C.todo, r))))
     .sort((a: any, b: any) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || (a.ord ?? 1e9) - (b.ord ?? 1e9));
-  const MAX = 12;
+  const tasks = searchOverviewTasks(openTasks, query, matches);
+  const MAX = query.trim() ? Infinity : 12;
   // ⚡ Buy ASAP (as in Budget): items that are Important, Urgent and out of stock
   const nav = useContext(NavCtx);
-  const asap = list('bud').filter((b: any) => !b.arch && b.important && b.urgent && !b.stock && onSide(b, side));
+  const asap = list('bud').filter((b: any) => !b.arch && b.important && b.urgent && !b.stock && onSide(b, side) && matches(b));
   const price = (b: any) => +b.cur || +b.ideal || +b.min || 0;
   // ＋ the rest of them, right here (not off to Budget)
   const [allAsap, setAllAsap] = useState(false);
@@ -134,7 +139,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
   const flipKids = (r: any) => setOpenKids((o) => { const n = new Set(o); if (n.has(String(r.id))) n.delete(String(r.id)); else n.add(String(r.id)); return n; });
   const taskRow = (r: any, depth: number, seen: Set<string>): ReactNode => {
     if (seen.has(String(r.id))) return null;
-    const next = new Set(seen).add(String(r.id)), kids = kidsOf(r), open = openKids.has(String(r.id));
+    const next = new Set(seen).add(String(r.id)), kids = kidsOf(r), open = !!query.trim() || openKids.has(String(r.id));
     return (
       <Fragment key={r.id}>
         <li className={'ov-row' + (depth ? ' ov-sub' : '')} style={depth ? { paddingLeft: 4 + depth * 24 } : undefined} onClick={rowOpen(() => editTask(r))}>
@@ -160,6 +165,10 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
   const more = (n: number, level: 'goals' | 'todo', noun: string) => (n > MAX ? <button type="button" className="fclear ov-more" onClick={() => open(level)}>+{n - MAX} more {noun} →</button> : null);
   return (
     <>
+      <div className="lbar" role="search" aria-label="Search Vision and Goals" style={{ gap: 8, marginBottom: 12 }}>
+        <input type="search" aria-label="Search Vision and Goals" placeholder="Search vision, goals, tasks and Buy ASAP…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
+        {query ? <button type="button" className="fclear" onClick={() => setQuery('')}>Clear search</button> : null}
+      </div>
       <div className="lbar ov-add">
         <button type="button" className="btn addbtn" onClick={() => goalApi.current?.add(sideDefaults(side))}>＋ Add goal</button>
         <button type="button" className="btn addbtn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => addTask()}>＋ Add task</button>
@@ -168,7 +177,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
     <div className="goals-ov">
       <section className="card ov-sec">
         <div className="ov-h"><h3>🌟 Vision</h3><button type="button" className="fclear" onClick={() => open('vision')}>Open →</button></div>
-        <StatementCard side={side} />
+        <StatementCard side={side} query={query} />
       </section>
       <section className="card ov-sec">
         <div className="ov-h"><h3>🏔️ Goals <span className="mu">({goals.length})</span></h3><button type="button" className="fclear" onClick={() => open('goals')}>Open →</button></div>
@@ -183,7 +192,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
               </li>
             ))}
           </ul>
-        ) : <p className="mu">No open goals.</p>}
+        ) : <p className="mu">{query.trim() ? 'No goals match this search.' : 'No open goals.'}</p>}
         {more(goals.length, 'goals', 'goals')}
       </section>
       <section className="card ov-sec">
@@ -197,7 +206,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
               </Fragment>
             ))}
           </ul>
-        ) : <p className="mu">Nothing to do 🎉</p>}
+        ) : <p className="mu">{query.trim() ? 'No tasks match this search.' : 'Nothing to do 🎉'}</p>}
         {more(tasks.length, 'todo', 'tasks')}
         {taskEditor}
       </section>
@@ -214,7 +223,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
               </li>
             ))}
           </ul>
-        ) : <p className="mu">Nothing to buy urgently 🎉 <small>(budget items marked Important and Urgent, and out of stock, show here)</small></p>}
+        ) : <p className="mu">{query.trim() ? 'No urgent purchases match this search.' : <>Nothing to buy urgently 🎉 <small>(budget items marked Important and Urgent, and out of stock, show here)</small></>}</p>}
         {asap.length > MAX ? <button type="button" className="fclear ov-more" onClick={() => setAllAsap(!allAsap)}>{allAsap ? '− Show fewer' : `＋ Show ${asap.length - MAX} more items`}</button> : null}
       </section>
     </div>
