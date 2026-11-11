@@ -2458,6 +2458,7 @@ export function Crud({
   ownView,
   doneTick,
   titleSuffix,
+  notesUnderName = false,
   titlePrefix,
   stampFilters,
   picOf,
@@ -2564,6 +2565,8 @@ export function Crud({
   editInName?: boolean;
   /** shown right after a row's name (List, Table, Gallery), e.g. a word's Sanskrit and Hindi */
   titleSuffix?: (row: any) => ReactNode;
+  /** Show notes beneath the name in table, list and gallery views. */
+  notesUnderName?: boolean;
   /** shown right before a row's name (List, Table, Gallery), e.g. a bag's emoji */
   titlePrefix?: (row: any) => ReactNode;
   /** the filters also offer 🆕 Added on and ✏️ Edited on, each a from – to date range */
@@ -2830,7 +2833,7 @@ export function Crud({
   const photoF = c.f.find((f) => f.t === 'file' && f.img);
   const hasPics = !!photoF && !NO_MORE_PICS.includes(k);
   // the table's columns: in the form's order with extras beside their field, or the order this view asks for
-  const tblBase = showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(photoInTitle && f === photoF));
+  const tblBase = showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(notesUnderName && f.n === 'notes') && !(photoInTitle && f === photoF));
   const tblOrdered = tableOrder ? orderColumns(tblBase, extra || [], tableOrder) : null;
   const tblF = tblOrdered ? tblOrdered.cols : tblBase;
   const tblAfter = (n: string | undefined) => (tblOrdered ? (n === undefined ? [] : tblOrdered.after.get(n) || []) : extrasAfter(n));
@@ -2842,6 +2845,7 @@ export function Crud({
     patch(k, r.id, after);
     onEdited?.(r, after);
   };
+  const nameNote = (r: any) => notesUnderName && String(r.notes || '').trim() ? <RichText text={r.notes} className="expense-name-note" /> : null;
   /** Gallery card for lists without their own: photo, title, then every filled-in field. */
   const autoCard = (r: any) => {
     // the name is already the cover: it isn't written again underneath
@@ -2863,6 +2867,7 @@ export function Crud({
         ) : null}
         {nameIsCover ? null : <>{titlePrefix?.(r) ?? (titleF?.ic ? titleF.ic + ' ' : '')}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}</>}{suffix}
       </h4>}
+      {nameNote(r)}
       <dl className="kv">
         {showF
           .filter((f) => f !== titleF && f !== photoF && f.n !== 'notes' && !f.noShow && !f.mini && !hideCols?.includes(f.n) && (!f.onlyIf || f.onlyIf(r)) && (f.yn || f.inline || fieldVal(f, r) !== undefined) && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
@@ -2875,7 +2880,7 @@ export function Crud({
         {extrasAfter(undefined).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
       </dl>
       {c.f.some((f) => f.mini) ? <div className="minis">{c.f.filter((f) => f.mini).map((f) => <Cell key={f.n} f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} />)}</div> : null}
-      {r.notes ? <p style={{ margin: 0, fontSize: 13 }}><RichText text={r.notes} /></p> : null}
+      {!notesUnderName && r.notes ? <p style={{ margin: 0, fontSize: 13 }}><RichText text={r.notes} /></p> : null}
     </>
     );
   };
@@ -3270,13 +3275,13 @@ export function Crud({
                 {!photoF && picOf?.(r) ? <AttImg att={picOf(r)} alt="" className="line-pic" /> : null}
                 {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : photoF.bare || photoF.coverText ? null : photoF.avatar ? <Avatar r={r} className="line-pic" /> : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
                 <div className="line-body">
-                  {line ? <><span className="line-t">{line(r)}</span>{c.f.filter((f) => f.t === 'checklist' && !hideCols?.includes(f.n) && checkItems(r[f.n]).length).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titlePrefix?.(r)}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
+                  {line ? <><span className="line-t">{line(r)}</span>{c.f.filter((f) => f.t === 'checklist' && !hideCols?.includes(f.n) && checkItems(r[f.n]).length).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titlePrefix?.(r)}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}{nameNote(r)}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
                   {showF
                     .filter((f) => f !== titleF && f.t !== 'file' && f.n !== 'notes' && !f.noShow && !hideCols?.includes(f.n) && !(f.t === 'checkbox' && !fieldVal(f, r)) && fieldVal(f, r) !== undefined && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
                     .map((f) => (
                       <span key={f.n} className={'line-m' + (f.para ? ' line-para' : '')} title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></>}</span>
                     ))}</>}
-                  {r.notes ? <RichText className="line-n" text={r.notes} /> : null}
+                  {!notesUnderName && r.notes ? <RichText className="line-n" text={r.notes} /> : null}
                   <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} />
                 </div>
                 <span className="ract">
@@ -3359,6 +3364,7 @@ export function Crud({
                         {f === titleF ? <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} /> : null}
                         {fi === 0 && editable && !isLinked(r) && editInName ? <button type="button" className="x name-edit" title="Edit" aria-label={`Edit ${nameOf(r) || ''}`} onClick={() => startEdit(r)}>✏️</button> : null}
                       </span>
+                      {f === titleF ? nameNote(r) : null}
                     </td>
                   )).flatMap((td) => {
                     // extra columns placed right after a field (e.g. Duration after End time)
