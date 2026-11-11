@@ -2,12 +2,13 @@
 import { debtName } from '@/lib/debts';
 import { expensePhoto } from '@/lib/expensePhoto';
 import { serviceMode } from '@/lib/serviceMode';
+import { budgetAreaChanges } from '@/lib/budgetAreaSync';
 import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
 import { bizCatList, bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues } from '@/lib/config';
 import { askHave, budHave, haveStock, stockAs, stockText } from '@/lib/budstock';
-import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodIcon, prodTwinOf, renameCat, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
+import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodIcon, renameCat, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
 import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
 import { NavCtx } from './home';
@@ -1363,23 +1364,28 @@ export const budgetInTab = (r: any, biz: string | undefined, scope: string) => {
 };
 
 export function Budget() {
-  const { list, patch, add, setKey } = useStore();
+  const { list, patch: storePatch, add, setKey } = useStore();
+  const patch = (k: string, id: any, changes: any) => {
+    const before = k === 'bud' ? list('bud').find((r: any) => r.id === id) : null;
+    const synced = before && ('cat' in changes || 'area' in changes)
+      ? budgetAreaChanges(list, { ...before, ...changes }, 'area' in changes ? 'area' : 'cat') : {};
+    storePatch(k, id, { ...changes, ...synced });
+  };
   const scope = useScope();
   const buds = list('bud'), exps = list('exp');
-  // A finance category can share its name with a Life Area (e.g. Diet). Keep the budget's area in sync
-  // even when the category was filled by a default or the row was saved before the form's change handler.
-  const withBudgetLifeArea = (r: any) => {
-    if (r.area || r.share === 'Work') return r;
-    const area = prodTwinOf(list, r.cat || '');
-    if (!area) return r;
-    patch('bud', r.id, { area, edited: new Date().toISOString() });
-    return { ...r, area };
+  const withBudgetLifeArea = (r: any, before?: any) => {
+    const changed = before && r.area !== before.area && r.cat === before.cat ? 'area' : r.cat ? 'cat' : 'area';
+    const changes = budgetAreaChanges(list, r, changed);
+    if (!Object.keys(changes).length) return r;
+    storePatch('bud', r.id, { ...changes, edited: new Date().toISOString() });
+    return { ...r, ...changes };
   };
   useEffect(() => {
     list('bud').forEach((b: any) => {
-      if (b.area || b.share === 'Work') return;
-      const area = prodTwinOf(list, b.cat || '');
-      if (area) patch('bud', b.id, { area, edited: new Date().toISOString() });
+      if (!b.area || !b.cat) {
+        const changes = budgetAreaChanges(list, b, b.cat ? 'cat' : 'area');
+        if (Object.keys(changes).length) storePatch('bud', b.id, { ...changes, edited: new Date().toISOString() });
+      }
     });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const fillBudgetHindi = async (r: any, before?: any) => {
@@ -1515,7 +1521,7 @@ export function Budget() {
     // saved before brands were asked per version: its brands show as the current version's
     const old = [].concat(x.brands || []).map(String).filter(Boolean);
     if (old.length && !budgetBrands(x).length) x = { ...x, curBrand: old };
-    return x;
+    return { ...x, ...budgetAreaChanges(list, x, x.cat ? 'cat' : 'area') };
   };
   // 👜 "Is it a storage?": ticked, the item is also a storage in Lists › Bags (made the first time), with its name, photo,
   // place and what's inside; unticked, the two are unlinked (the storage stays)
@@ -1848,15 +1854,13 @@ export function Budget() {
           if (name === 'share') setTimeout(guess, 50); else guess();
           return;
         }
-        // a category that's also a life area fills it in, updating an earlier auto-match but keeping a manual choice
-        if (name === 'cat') {
-          const twin = prodTwinOf(list, el.cat.value);
-          const area = el.area as HTMLSelectElement | undefined;
-          if (area && (twin ? (!area.value || area.value === area.dataset.auto) : area.value === area.dataset.auto)) {
-            area.value = twin;
-            area.dataset.auto = twin;
-            area.dispatchEvent(new Event('change', { bubbles: true }));
+        if (name === 'cat' || name === 'area') {
+          const changes = budgetAreaChanges(list, { share: el.share?.value, cat: el.cat?.value, area: el.area?.value }, name);
+          if ('area' in changes && el.area && el.area.value !== changes.area) {
+            el.area.value = changes.area;
+            el.area.dispatchEvent(new Event('change', { bubbles: true }));
           }
+          if ('cat' in changes && el.cat && el.cat.value !== changes.cat) setSplitValue(el.cat, changes.cat);
           return;
         }
         // 🔗 picking the item it's the same as fills in the shared details (saving copies the rest, e.g. its photo)
@@ -1888,7 +1892,7 @@ export function Budget() {
       // 🏷️ Brands is asked per version (minimum, current, ideal), so it isn't in the form
       formHide={['brands']}
       onAdded={(r0) => { const r = stockFix(brandSync(null, withBudgetLifeArea(r0))); placeSync(null, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBagParent(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', null, r); twinSync(null, r); fillBudgetHindi(r); }}
-      onEdited={(b, r0) => { const r = stockFix(brandSync(b, withBudgetLifeArea({ ...r0, ...(r0.have === '' || r0.have === undefined ? { have: budHave(b) } : {}) }))); varSync(r); placeSync(b, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBagParent(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
+      onEdited={(b, r0) => { const r = stockFix(brandSync(b, withBudgetLifeArea({ ...r0, ...(r0.have === '' || r0.have === undefined ? { have: budHave(b) } : {}) }, b))); varSync(r); placeSync(b, r); bothTotal(r); syncStock(r); addVendors([r]); habSync(r); bagSync(r); syncBagParent(r); syncBackLinks(list, patch, 'bud', 'docs', 'buds', b, r); twinSync(b, r); fillBudgetHindi(r, b); }}
       onDeleted={(r) => { placeSync(r, null); habGoneFor(r); bagGone(r); syncBagParent({ ...r, inBag: '' }); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
       prepEdit={prepBud}
     />

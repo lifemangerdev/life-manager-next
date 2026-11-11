@@ -992,6 +992,7 @@ function SplitSelect({ f, cur, opts, ic, selRef }: { f: Field; cur?: any; opts: 
   useEffect(() => {
     if (first.current) { first.current = false; return; }
     hidden.current?.dispatchEvent(new Event('change', { bubbles: true }));
+    hidden.current?.dispatchEvent(new CustomEvent('chips:changed', { bubbles: true, detail: f.n }));
   }, [value]);
   useEffect(() => {
     const el = hidden.current;
