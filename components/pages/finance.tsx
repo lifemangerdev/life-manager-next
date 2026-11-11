@@ -1,5 +1,6 @@
 'use client';
 import { debtName } from '@/lib/debts';
+import { expensePhoto } from '@/lib/expensePhoto';
 import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
@@ -685,8 +686,8 @@ export function Expenses() {
       // the total of what's shown, following search and filters as they change
       fieldTotals={{ amt: (shown) => money(sumOf(shown, 'amt')) }}
       titleSuffix={(r) => (lookOf(budgetOf(r, list('bud'))) ? <Look b={budgetOf(r, list('bud'))} /> : null)}
-      // the budget item it was bought for lends its photo (or its software's logo)
-      picOf={(r) => { const b = budgetOf(r, list('bud')); return b?.photo || (b?.sw && list('sw').find((x: any) => String(x.id) === String(b.sw))?.photo) || (r.dish && list('dish').find((x: any) => String(x.id) === String(r.dish))?.photo) || (r.crs && list('crs').find((x: any) => String(x.id) === String(r.crs))?.photo) || dishOf(r)?.photo || null; }}
+      // Use linked covers before automatically found budget pictures.
+      picOf={(r) => expensePhoto(r, budgetOf(r, list('bud')), list)}
       empty={biz === '*' ? 'No expenses yet.' : biz ? `No expenses for ${bizName(biz)} yet.` : 'No expenses yet.'}
       filter={biz === '*' ? undefined : (r) => (biz ? inBiz(r, biz) : !bizIds(r).length)}
       exportable="Expenses"
