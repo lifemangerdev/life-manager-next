@@ -2292,10 +2292,16 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF, stamp
         <Fragment key={f.n}>
         <div className="fone"><small>{f.ic ? f.ic + ' ' : ''}{f.l}</small><span className={'fpick' + (flt[f.n] ? ' on' : '') + (flt[f.n] && flt[NOT + f.n] ? ' not' : '')}>
           {isNot(f.n, f.l)}
+          {f.n === 'merch' ? <SearchPick
+            opts={opts.map(([v, l]) => ({ v, l }))}
+            value={flt[f.n] || ''} onPick={(v) => pick(f.n, v)}
+            none="All" label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : undefined}
+          /> : (
           <select value={flt[f.n] || ''} onChange={(e) => (f.split ? setFlt({ ...flt, [f.n]: e.target.value, [f.n + SUBK]: '' }) : pick(f.n, e.target.value))} aria-label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : ''}>
             <option value="">All</option>
             {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
           </select>
+          )}
         </span></div>
         {subs && (subs.length || flt[f.n + SUBK]) ? (
           <div className="fone"><small>🗂️ {f.split}</small><span className={'fpick' + (flt[f.n + SUBK] ? ' on' : '') + (flt[f.n + SUBK] && flt[NOT + f.n + SUBK] ? ' not' : '')}>
