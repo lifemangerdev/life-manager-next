@@ -1,6 +1,7 @@
 'use client';
 import { debtName } from '@/lib/debts';
 import { expensePhoto } from '@/lib/expensePhoto';
+import { serviceMode } from '@/lib/serviceMode';
 import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { TxCurve } from '../TxCurve';
@@ -556,6 +557,8 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
   const [from, to] = periodRange(p);
   const rows = exps.filter((r: any) => (!from || r.date >= from) && (!to || r.date <= to));
   const total = sumOf(rows, 'amt');
+  const serviceExpenses = rows.filter((r: any) => serviceMode(budgetForExpense(r)));
+  const serviceTotal = sumOf(serviceExpenses, 'amt');
   // days covered, for the daily average
   const first = from || rows.reduce((a: string, r: any) => (r.date && r.date < a ? r.date : a), today());
   const days = Math.max(1, Math.round((new Date(to || today()).getTime() - new Date(first).getTime()) / 864e5) + 1);
@@ -608,6 +611,10 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
           const value = expenseCatValue(list(FIN_CATS_KEY), r.cat);
           return value.includes(SUB_SEP) ? catLabel(list(FIN_CATS_KEY), value) : value ? `${catLabel(list(FIN_CATS_KEY), value)} (general)` : '';
         })} total={total} wrap editableEntries /> : null}
+        <div>
+          <Breakdown mode={chart} title="🌐 Online vs offline services" rows={groupSum(serviceExpenses, (r) => serviceMode(budgetForExpense(r))!)} total={serviceTotal} editableEntries />
+          <p className="mu" style={{ fontSize: 12 }}>Service expenses only, using the linked budget’s online/offline tags. Total: {money(serviceTotal)}.</p>
+        </div>
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} editableEntries />
         <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r.bank))} total={total} editableEntries />
         <Breakdown mode={chart} title="🏪 Top paid to" rows={groupSum(rows, (r) => (String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() + (r.direct ? ' (direct)' : '') : r.direct ? '🏷️ The brand (direct)' : '❔ Not set'))} total={total} editableEntries />
@@ -1239,6 +1246,8 @@ function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolea
   const budgets = every.filter((b) => BUD_FILTERS.every(([k, , val]) => !flt[k] || val(b, list) === flt[k]));
   const choices = BUD_FILTERS.map(([k, l, val]) => [k, l, [...new Set(every.map((b) => val(b, list)))].sort()] as const).filter(([k, , o]) => o.length > 1 || flt[k]);
   const total = budgets.reduce((a, b) => a + (+b.lim || 0), 0);
+  const services = budgets.filter((b) => serviceMode(b));
+  const serviceTotal = services.reduce((sum, b) => sum + (+b.lim || 0), 0);
   const byBrand: Record<string, number> = {};
   budgets.forEach((b) => {
     const brands = [...new Set([].concat(b.brands || []).map((m: any) => String(m).trim()).filter(Boolean))];
@@ -1283,6 +1292,10 @@ function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolea
         <BudgetBreakdown title="🔁 By payment recurring" mode={chart} rows={budgetGroups(budgets, (b) => b.rec || 'Monthly')} total={total} />
         <BudgetBreakdown title="🏷️ By category" mode={chart} rows={budgetGroups(budgets, (b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} total={total} />
         <BudgetBreakdown title="🧩 By area" mode={chart} rows={budgetGroups(budgets, (b) => b.area || 'Not set')} total={total} />
+        <div>
+          <BudgetBreakdown title="🌐 Online vs offline services" mode={chart} rows={budgetGroups(services, (b) => serviceMode(b)!)} total={serviceTotal} />
+          <p className="mu" style={{ fontSize: 12 }}>Budgets marked Service, grouped by online/offline tags. Total: {money(serviceTotal)}.</p>
+        </div>
         <BudgetBreakdown title="📦 Service / Goods" mode={chart} rows={budgetGroups(budgets, (b) => b.kind || 'Not set')} total={total} />
         <BudgetBreakdown title="🏪 By where you buy" mode={chart} rows={budgetGroups(budgets, (b) => [].concat(b.merch || []).map((m: any) => String(m).trim()).filter(Boolean), true)} total={total} />
         <BudgetBreakdown title="🏷️ By brand" mode={chart} rows={budgetGroups(budgets, (b) => [].concat(b.brands || []).map((m: any) => String(m).trim()).filter(Boolean), true)} total={total} />
