@@ -2145,11 +2145,10 @@ function DayTimeline({ k, only }: { k: string; only?: (r: any) => boolean }) {
 }
 
 /** A preview for late starts; the recurring ideal remains the baseline. */
-function ShiftedIdealDay({ only }: { only: (r: any) => boolean }) {
-  const { list } = useStore();
+function useIdealDayShift() {
   const [day, setDay] = useState(today());
   const [base, setBase] = useState('04:00');
-  const [actual, setActual] = useState('06:00');
+  const [actual, setActual] = useState('04:00');
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem('lifemgr-schi-shift') || 'null');
@@ -2161,6 +2160,12 @@ function ShiftedIdealDay({ only }: { only: (r: any) => boolean }) {
     setBase(b); setActual(a);
     try { localStorage.setItem('lifemgr-schi-shift', JSON.stringify({ base: b, actual: a, day: today() })); } catch {}
   };
+  return { day, setDay, base, actual, update };
+}
+
+function ShiftedIdealDay({ only, shift }: { only: (r: any) => boolean; shift: ReturnType<typeof useIdealDayShift> }) {
+  const { list } = useStore();
+  const { day, setDay, base, actual, update } = shift;
   const rows = shiftSchedule(list('schi').filter((r: any) => occursOn(r, day) && only(r)), base, actual);
   const label = (value: number | null) => {
     if (value === null) return '—';
@@ -2176,7 +2181,7 @@ function ShiftedIdealDay({ only }: { only: (r: any) => boolean }) {
       <label>Actual day starts <input type="time" value={actual} onChange={(e) => update(base, e.target.value)} /></label>
       <button type="button" className="fclear" onClick={() => update(base, base)}>Reset to ideal times</button>
     </div>
-    <p className="mu">Move every activity’s start and end by the difference in day start, keeping durations and gaps. This preview leaves your saved ideal times, reminders and Now / Next unchanged.</p>
+    <p className="mu">Move every activity’s start and end by the difference in day start, keeping durations and gaps. These times also appear in Activities for this date. Saved ideal times, reminders and Now / Next stay unchanged.</p>
     {!base || !actual ? <p role="status">Choose both start times to see your shifted schedule.</p> : !rows.length ? <Empty>No ideal activities scheduled for this date.</Empty> :
       <div style={{ overflowX: 'auto' }}><table style={{ width: '100%' }}>
         <thead><tr><th>Activity</th><th>Ideal start</th><th>Ideal end</th><th>Shifted start</th><th>Shifted end</th></tr></thead>
@@ -2204,6 +2209,7 @@ function IdealToggle() {
 export function ScheduleIdeal() {
   const { list, patch } = useStore();
   const navTo = useContext(NavCtx);
+  const shift = useIdealDayShift();
   const sameSteps = useSameSteps('schi');
   const schTick = useSchTick('schi');
   // a business's activity is Work (charts and the Personal / Work switch use it)
@@ -2213,6 +2219,17 @@ export function ScheduleIdeal() {
   const ideal = useIdealLink();
   const dv = useScheduleDays('schi');
   const past = usePastDay('schi', dv.date);
+  const shifted = !!shift.base && !!shift.actual && shift.base !== shift.actual && (dv.date || today()) === shift.day;
+  const shiftRows = new Map(shiftSchedule(list('schi'), shift.base, shift.actual).map((x) => [x.row.id, x]));
+  const clock = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+  const shiftedView = shifted ? {
+    view: (r: any) => {
+      const original = past.asOf ? past.asOf.view(r) : r;
+      const x = shiftRows.get(r.id);
+      return !x || x.start === null ? original : { ...original, from: clock(x.start), ...(x.end === null ? {} : { to: clock(x.end) }) };
+    },
+    save: (r: any, changes: Record<string, any>) => past.asOf ? past.asOf.save(r, changes) : patch('schi', r.id, changes),
+  } : past.asOf;
   const sunMarks = useSunMarks(dv.date || today());
   // list (table / gallery, with repeat tabs) or the 24-hour day view; remembered in this browser
   const [mode, setModeState] = useState<'list' | 'day' | 'shift'>('list');
@@ -2242,8 +2259,9 @@ export function ScheduleIdeal() {
         </div>
         {/* 🌅 sunrise and sunset: a line over the Day view (today); in the list they're lines between the activities */}
         {mode === 'day' ? <SunLine day={today()} onSettings={() => navTo('set', 'x')} /> : null}
-        {mode === 'shift' ? <ShiftedIdealDay only={mine} /> : mode === 'day' ? <DayTimeline k="schi" only={biz === '*' ? undefined : mine} /> : <>
+        {mode === 'shift' ? <ShiftedIdealDay only={mine} shift={shift} /> : mode === 'day' ? <DayTimeline k="schi" only={biz === '*' ? undefined : mine} /> : <>
         {dv.tabs}
+        {shifted ? <p role="status" className="card" style={{ padding: '10px 14px' }}>⏩ Activities shifted for {fmtDate(shift.day)}: day starts at <b>{fmtTime(shift.actual)}</b> instead of {fmtTime(shift.base)}. Edit activities to change their original ideal times. <button type="button" className="fclear" onClick={() => shift.update(shift.base, shift.base)}>Reset to ideal times</button></p> : null}
         <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><FoldAllSubs rows={inTab} />{past.asOf ? null : <ResetSubs k="schi" />}</div>
         <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{dv.view ? ` · ${dv.label.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
         {/* keyed by view (and tab) so the add form starts on that view's repeat and that tab's business */}
@@ -2251,9 +2269,13 @@ export function ScheduleIdeal() {
           key={`${biz}-${dv.view}`}
           k="schi"
           timeMarks={sunMarks}
-          asOf={past.asOf}
+          asOf={shiftedView}
           doneTick={past.doneTick || schTick}
           line={schLine}
+          titleSuffix={shifted ? (r) => {
+            const x = shiftRows.get(r.id);
+            return x && (x.start >= 1440 || x.end >= 1440) ? <small className="mu"> · {x.start >= 1440 ? 'Starts' : 'Ends'} next day</small> : null;
+          } : undefined}
           freeze
           // ✏️ next to the name, in the column that stays put, so it's there however wide the table gets
           editInName
