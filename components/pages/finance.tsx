@@ -790,11 +790,26 @@ export function Expenses() {
     />
   );
 }
+/** Personal receipts from work payments, displayed without recording a second transaction. */
+export function workIncomeRows(list: (k: string) => any[], ownerName: string) {
+  const name = String(ownerName || '').trim().toLocaleLowerCase();
+  return list('exp').filter((e: any) => {
+    if ((e.share !== 'Work' && !bizIds(e).length) || e.payer === 'Someone else paid' || !(+e.amt > 0)) return false;
+    const c = rowContact(list, e);
+    return !!c && (!!c.self || [c.name, c.nick].some((n) => name && String(n || '').trim().toLocaleLowerCase() === name));
+  }).map((e: any) => {
+    const business = bizIds(e).map((id) => list('biz').find((b: any) => String(b.id) === id)?.name).filter(Boolean).join(', ') || 'Work';
+    const sender = list('con').find((c: any) => String(c.name || '').trim().toLocaleLowerCase() === business.toLocaleLowerCase());
+    return { id: `work-exp-${e.id}`, sourceExpense: e.id, share: 'Personal', date: e.date, type: 'Earning', amt: e.amt,
+      acct: 'Other income', pay: e.pay, bank: e.pay === 'Cash' ? '' : holderBank(list, e) || '', con: sender?.id || '',
+      notes: [business, e.desc || e.cat || 'Work payment'].join(' · '), owe: false, created: e.created, edited: e.edited };
+  });
+}
+
 /** Money In analytics: totals for a period, money in vs money out, the last 6 months, and where it came from. */
 function MoneyInAnalytics({ side }: { side: Side }) {
   const list = useScopedList();
   const { list: every, S } = useStore();
-  const profileName = String(S.me?.name || '').trim().toLocaleLowerCase();
   // the account it went into (cash has none), named as in Banks
   const bankLabel = (r: any) => {
     if (r.pay === 'Cash') return '💵 Cash';
@@ -803,11 +818,7 @@ function MoneyInAnalytics({ side }: { side: Side }) {
   };
   const [chart, setChart] = useChartMode('moneyin', 'pie');
   const [p, setP] = useState('month');
-  const transfers = side === 'life' ? every('exp').filter((e: any) => {
-    if ((e.share !== 'Work' && !bizIds(e).length) || e.payer === 'Someone else paid' || !(+e.amt > 0)) return false;
-    const c = rowContact(every, e);
-    return !!c && (!!c.self || [c.name, c.nick].some((n) => profileName && String(n || '').trim().toLocaleLowerCase() === profileName));
-  }).map((e: any) => ({ ...e, id: `work-exp-${e.id}`, type: 'Earning', con: rowContact(every, e)?.id || '', share: 'Personal', notes: e.desc || 'Work payment' })) : [];
+  const transfers = side !== 'work' ? workIncomeRows(every, S.me?.name) : [];
   const all = [...list('inc').filter((r: any) => onSide(r, side)), ...transfers];
   const [from, to] = periodRange(p);
   const inRange = (r: any) => (!from || r.date >= from) && (!to || r.date <= to);
@@ -863,14 +874,7 @@ export const Income = () => <SideTabs page={IncomeSide} />;
 function IncomeSide({ side }: { side: Side }) {
   const toBank = useBankFlow();
   const { S, list, add, patch } = useStore();
-  const profileName = String(S.me?.name || '').trim().toLocaleLowerCase();
-  // A Work expense paid to the account owner is already reflected in their bank balance, but it is
-  // still stored as an expense. Show those receipts here without creating a second transaction.
-  const ownerTransfers = side === 'life' ? list('exp').filter((e: any) => {
-    if ((e.share !== 'Work' && !bizIds(e).length) || e.payer === 'Someone else paid' || !(+e.amt > 0)) return false;
-    const c = rowContact(list, e);
-    return !!c && (!!c.self || [c.name, c.nick].some((n) => profileName && String(n || '').trim().toLocaleLowerCase() === profileName));
-  }).sort((a: any, b: any) => String(b.date || '').localeCompare(String(a.date || ''))) : [];
+  const ownerTransfers = side !== 'work' ? workIncomeRows(list, S.me?.name) : [];
   const debtFor = (r: any) => list('debt').find((d: any) => String(d.inc) === String(r.id));
   const owe = (r: any, before?: any) => {
     const d = debtFor(r);
@@ -881,18 +885,10 @@ function IncomeSide({ side }: { side: Side }) {
     if (d) patch('debt', d.id, { orig: Math.max(0, (+d.orig || +d.bal || 0) + (+r.amt || 0) - (before?.owe ? +before.amt || 0 : 0)), con: r.con || d.con || '', edited: new Date().toISOString() });
     else add('debt', { id: Date.now() + 1, direction: 'Owed', name, con: r.con || '', share: r.share || 'Personal', biz: bizIds(r), orig: +r.amt || 0, bal: +r.amt || 0, rate: 0, pay: '', payType: 'One-time', inc: r.id, created: new Date().toISOString() });
   };
-  const transferRows = ownerTransfers.length ? <div aria-label="Work earnings" style={{ display: 'grid', gap: 6, marginBottom: 12 }}>
-    {ownerTransfers.map((e: any) => {
-      const business = bizIds(e).map((id) => list('biz').find((b: any) => String(b.id) === id)?.name).filter(Boolean).join(', ') || 'Work';
-      return <div key={e.id} className="row" style={{ justifyContent: 'space-between', padding: '7px 10px', borderBottom: '1px solid var(--bd)' }}>
-        <span><span className="tag">💼 Earning</span> <b>{e.desc || e.cat || 'Work payment'}</b><small className="mu" style={{ display: 'block' }}>{[e.date, business].filter(Boolean).join(' · ')}</small></span>
-        <b>{money(+e.amt || 0)}</b>
-      </div>;
-    })}
-  </div> : null;
   return (
     <Tabbed label="💰 Money In" analytics={<MoneyInAnalytics side={side} />} main={
-      <>{transferRows}<Crud key={side} k="inc" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']}
+      <><Crud additionalRows={ownerTransfers} key={side} k="inc" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']}
+        rowAct={(r) => r.sourceExpense ? <small className="mu" title="Edit this payment in Money Out">💼 From work payment</small> : null}
         ownView={{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Money in" /> }}
         onAdded={(r) => { owe(r); toBank('inc', null, r); }} onEdited={(b, r) => { owe(r, b); toBank('inc', b, r); }} onDeleted={(r) => { const d = debtFor(r); if (d) patch('debt', d.id, { inc: null }); toBank('inc', r, null); }}
         extra={[{ l: 'Debt', ic: '🤝', cell: (r) => (r.owe && debtFor(r) ? <span className="tag" title="In Finance › Debts">🤝 I owe {money(+debtFor(r).bal || 0)}</span> : null) }]} /></>

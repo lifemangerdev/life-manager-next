@@ -2473,8 +2473,11 @@ export function Crud({
   rowAct,
   fieldPatch,
   asOf,
+  additionalRows = [],
 }: {
   k: string;
+  /** Linked rows included in filters, sorting and exports; edited at their source. */
+  additionalRows?: any[];
   empty?: string;
   defaults?: Record<string, string | string[]>; // lists for chips fields, e.g. a contact's languages
   /** called with the row and its new done state, may return extra fields to store */
@@ -2565,6 +2568,8 @@ export function Crud({
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
 }) {
   const { S, add, del, patch, list, readOnly } = useStore();
+  const linkedIds = new Set(additionalRows.map((r: any) => r.id));
+  const isLinked = (r: any) => linkedIds.has(r.id);
   if (readOnly) { editable = false; noAdd = true; duplicable = false; bulk = undefined; reorderable = false; doneTick = undefined; rowAct = undefined; }
   const [err, setErr] = useState('');
   const [edit, setEdit] = useState<any>(null);
@@ -2625,6 +2630,7 @@ export function Crud({
     };
   }, [formOpen]);
   const remove = (r: any) => {
+    if (isLinked(r)) return;
     if (edit?.id === r.id) setEdit(null);
     // a deleted row's children move up to its own parent (or the top level)
     if (parentField) list(k).filter((x: any) => String(x[parentField] ?? '') === String(r.id)).forEach((x: any) => patch(k, x.id, { [parentField]: r[parentField] || '' }));
@@ -2689,6 +2695,7 @@ export function Crud({
     formOnly.current = false;
   };
   const startEdit = (r: any) => {
+    if (isLinked(r)) return;
     r = nowRow(r);
     setErr('');
     formOnly.current = true;
@@ -2698,7 +2705,7 @@ export function Crud({
   controller?.({ edit: startEdit, remove: (r: any) => setPendingDel(r), add: (defs?: Record<string, string>) => openAdd(defs), duplicate: (r: any) => setPendingDup(nowRow(r)) });
   // 🗂️ All · 👤 Personal · 💼 Work (the switch at the top) leaves out the other side's rows
   const scope = useScope();
-  const bothSides = list(k).filter(filter || (() => true));
+  const bothSides = [...list(k), ...additionalRows].filter(filter || (() => true));
   const base = bothSides.filter((r: any) => inScope(c, r, scope)).map((r: any) => (asOf ? asOf.view(r) : r));
   // how many rows the switch is hiding (e.g. 3 words in 💼 Work, 61,000 more in 👤 Personal), so a short list isn't a mystery
   const otherSide = scope === 'all' || scopeLocked() ? 0 : bothSides.length - base.length;
@@ -2823,6 +2830,7 @@ export function Crud({
   const tblAfter = (n: string | undefined) => (tblOrdered ? (n === undefined ? [] : tblOrdered.after.get(n) || []) : extrasAfter(n));
   /** A yes-no switch or inline status changed from the list counts as an edit, so the list's onEdited hook (e.g. syncing linked rows) runs. */
   const flip = (r: any, f: Field, v: any) => {
+    if (isLinked(r)) return;
     if (asOf) return asOf.save(r, { [f.n]: v });
     const after = { ...r, [f.n]: v, edited: new Date().toISOString() };
     patch(k, r.id, after);
@@ -2854,13 +2862,13 @@ export function Crud({
           .filter((f) => f !== titleF && f !== photoF && f.n !== 'notes' && !f.noShow && !f.mini && !hideCols?.includes(f.n) && (!f.onlyIf || f.onlyIf(r)) && (f.yn || f.inline || fieldVal(f, r) !== undefined) && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
           .map((f) => (
             <Fragment key={f.n}>
-              <div><dt>{f.ic} {f.l}</dt><dd><Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></dd></div>
+              <div><dt>{f.ic} {f.l}</dt><dd><Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></dd></div>
               {extrasAfter(f.n).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
             </Fragment>
           ))}
         {extrasAfter(undefined).map((x) => { const v = x.cell(r); return v ? <div key={x.l}><dt>{x.ic} {x.l}</dt><dd>{v}</dd></div> : null; })}
       </dl>
-      {c.f.some((f) => f.mini) ? <div className="minis">{c.f.filter((f) => f.mini).map((f) => <Cell key={f.n} f={f} r={r} onSet={(v) => flip(r, f, v)} />)}</div> : null}
+      {c.f.some((f) => f.mini) ? <div className="minis">{c.f.filter((f) => f.mini).map((f) => <Cell key={f.n} f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} />)}</div> : null}
       {r.notes ? <p style={{ margin: 0, fontSize: 13 }}><RichText text={r.notes} /></p> : null}
     </>
     );
@@ -3000,7 +3008,7 @@ export function Crud({
     return out;
   };
   // ticked rows for bulk delete (only those still shown count)
-  const pick = useSelection(rows.map((r: any) => r.id));
+  const pick = useSelection(rows.filter((r: any) => !isLinked(r)).map((r: any) => r.id));
   // ⬇️ Export (the page header): the ticked rows, or every row shown (filters and sort apply): fields in form order, then
   // created / edited. Masked fields (ID, account and card numbers) never leave the screen in a spreadsheet.
   const sheetOf = (): Sheet => {
@@ -3252,22 +3260,22 @@ export function Crud({
                 {handle}
                 {doneTick?.missed ? <ThreeTick t={doneTick} r={r} name={nameOf(r)} /> : doneTick
                   ? <input type="checkbox" className="selck done-ck" aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} />
-                  : <input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />}
+                  : <input type="checkbox" className="selck" aria-label="Select" disabled={isLinked(r)} checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />}
                 {!photoF && picOf?.(r) ? <AttImg att={picOf(r)} alt="" className="line-pic" /> : null}
                 {photoF ? (r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="line-pic" /> : photoF.bare || photoF.coverText ? null : photoF.avatar ? <Avatar r={r} className="line-pic" /> : <span className="line-pic" aria-hidden="true">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>) : null}
                 <div className="line-body">
-                  {line ? <><span className="line-t">{line(r)}</span>{c.f.filter((f) => f.t === 'checklist' && !hideCols?.includes(f.n) && checkItems(r[f.n]).length).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titlePrefix?.(r)}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
+                  {line ? <><span className="line-t">{line(r)}</span>{c.f.filter((f) => f.t === 'checklist' && !hideCols?.includes(f.n) && checkItems(r[f.n]).length).map((f) => <span key={f.n} className="line-m line-chk" title={f.l}><Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></span>)}</> : <><span className="line-t">{ind(r) ? <span className="subarrow" aria-hidden="true">↳ </span> : null}{titlePrefix?.(r)}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}{titleSuffix?.(r)}{parentField && rows.some((x: any) => String(x[parentField] ?? '') === String(r.id)) ? <span className="mu subcount"> · {rows.filter((x: any) => String(x[parentField] ?? '') === String(r.id)).length} sub</span> : null}</span>
                   {showF
                     .filter((f) => f !== titleF && f.t !== 'file' && f.n !== 'notes' && !f.noShow && !hideCols?.includes(f.n) && !(f.t === 'checkbox' && !fieldVal(f, r)) && fieldVal(f, r) !== undefined && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
                     .map((f) => (
-                      <span key={f.n} className={'line-m' + (f.para ? ' line-para' : '')} title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></>}</span>
+                      <span key={f.n} className={'line-m' + (f.para ? ' line-para' : '')} title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></>}</span>
                     ))}</>}
                   {r.notes ? <RichText className="line-n" text={r.notes} /> : null}
                   <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} />
                 </div>
                 <span className="ract">
-                  {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                  {rowAct?.(r)}{readOnly ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
+                  {subBtn(r)}{duplicable && !isLinked(r) ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !isLinked(r) ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
+                  {rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
                 </span>
               </div>{subRows?.(r) ? <div className="subrows" style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</div> : null}</Fragment>
             );
@@ -3283,15 +3291,15 @@ export function Crud({
               style={edit?.id === r.id ? { borderColor: 'var(--ac)' } : undefined}
               onClick={onOpen ? (e) => { if (!(e.target as HTMLElement).closest('button, a, input, select, label, textarea')) onOpen(r); } : undefined}
             >
-              <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />
+              <input type="checkbox" className="selck csel" aria-label="Select" disabled={isLinked(r)} checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />
               {ind(r) && parentField ? <small className="subof">↳ under {nameOf(list(k).find((x: any) => String(x.id) === String(r[parentField])) || {}) || '—'}</small> : null}
               {(card || autoCard)(r)}
               <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} />
               {subRows?.(r) ? <div className="subrows">{subRows(r)}</div> : null}
               <Stamps r={r} />
               <div className="cact">
-                {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                {rowAct?.(r)}{readOnly ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
+                {subBtn(r)}{duplicable && !isLinked(r) ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !isLinked(r) ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
+                {rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
               </div>
             </div>
           ))}
@@ -3318,7 +3326,7 @@ export function Crud({
             <tbody>
               {withNow(paged.map((r: any, ri: number) => (
                 <Fragment key={r.id}><tr className={(brk(ri) ? 'brk ' : '') + (r.done ? 'done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r)} style={edit?.id === r.id ? { background: 'var(--acs)' } : undefined} {...dragProps(r)}>
-                  <td className="selcol">{handle}<input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
+                  <td className="selcol">{handle}<input type="checkbox" className="selck" aria-label="Select" disabled={isLinked(r)} checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
                   {doneTick?.missed ? <td><ThreeTick t={doneTick} r={r} name={nameOf(r)} /></td> : doneTick ? <td><input type="checkbox" className="done-ck" style={{ width: 'auto' }} aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} /></td> : null}
                   {!doneTick && c.done ? (
                     <td>
@@ -3340,10 +3348,10 @@ export function Crud({
                           <span className="withpic">{r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo tpic" /> : photoF.bare || photoF.coverText ? null : photoF.avatar ? <Avatar r={r} className="logo-ic tpic" /> : <span className="logo-ic tpic">{photoF.fallbackIc?.(list, r) || photoF.ic}</span>}<Cell f={f} r={r} /></span>
                         ) : f === titleF && !photoF && picOf?.(r) ? (
                           <span className="withpic"><AttImg att={picOf(r)} alt="" className="logo tpic" /><Cell f={f} r={r} /></span>
-                        ) : isUnassigned(f, r) ? <span className="unasg">{UNASSIGNED}</span> : <>{f === titleF ? titlePrefix?.(r) : null}<Cell f={f} r={r} onSet={(v) => flip(r, f, v)} /></>}
+                        ) : isUnassigned(f, r) ? <span className="unasg">{UNASSIGNED}</span> : <>{f === titleF ? titlePrefix?.(r) : null}<Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></>}
                         {f === titleF ? titleSuffix?.(r) : null}
                         {f === titleF ? <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} /> : null}
-                        {fi === 0 && editable && editInName ? <button type="button" className="x name-edit" title="Edit" aria-label={`Edit ${nameOf(r) || ''}`} onClick={() => startEdit(r)}>✏️</button> : null}
+                        {fi === 0 && editable && !isLinked(r) && editInName ? <button type="button" className="x name-edit" title="Edit" aria-label={`Edit ${nameOf(r) || ''}`} onClick={() => startEdit(r)}>✏️</button> : null}
                       </span>
                     </td>
                   )).flatMap((td) => {
@@ -3354,8 +3362,8 @@ export function Crud({
                   {tblAfter(undefined).map((x) => <td key={x.l}>{x.cell(r) ?? '—'}</td>)}
                   <td className="mu tstamp">{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}{r.edited ? <><br /><span title="Last edited">✏️ {fmtStamp(r.edited)}</span></> : null}</td>
                   <td className="ract" style={{ whiteSpace: 'nowrap' }}>
-                    {subBtn(r)}{duplicable ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !editInName ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                    {rowAct?.(r)}{readOnly ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
+                    {subBtn(r)}{duplicable && !isLinked(r) ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !isLinked(r) && !editInName ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
+                    {rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
                   </td>
                 </tr>{subRows?.(r) ? <tr className="subrows"><td colSpan={99} style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</td></tr> : null}</Fragment>
               )), (m) => <tr key={m.key} className={'nowrow' + (m.cls ? ' ' + m.cls : '')}><td colSpan={99}><span>{m.label}</span></td></tr>)}
