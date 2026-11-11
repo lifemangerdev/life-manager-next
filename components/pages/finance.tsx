@@ -28,6 +28,8 @@ import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 import { budPrice } from '@/lib/budprice';
 import { BulkExpense } from '../BulkExpense';
+import { BulkIncome } from '../BulkIncome';
+import { incomeBulkBankDeltas } from '@/lib/bulkIncome';
 import { CategoryPage, financeGroups, openBtn } from '../CategoryPage';
 import { fromBudget as fromBudgetPlace } from '@/lib/placeitems';
 
@@ -891,12 +893,17 @@ function IncomeSide({ side }: { side: Side }) {
     const who = r.con ? list('con').find((c: any) => String(c.id) === String(r.con))?.name : '';
     const name = `${who ? `Owed to ${who}` : r.type ? `Owed (${String(r.type).replace(' › ', ' ')})` : 'Money I owe'}${r.date ? ` · ${r.date}` : ''}`;
     // already a debt: a changed amount moves its balance by the difference (repayments made since are kept)
-    if (d) patch('debt', d.id, { orig: Math.max(0, (+d.orig || +d.bal || 0) + (+r.amt || 0) - (before?.owe ? +before.amt || 0 : 0)), con: r.con || d.con || '', edited: new Date().toISOString() });
+    if (d) patch('debt', d.id, { orig: Math.max(0, (+d.orig || +d.bal || 0) + (+r.amt || 0) - (before?.owe ? +before.amt || 0 : 0)), con: r.con || '', share: r.share || 'Personal', biz: bizIds(r), name, edited: new Date().toISOString() });
     else add('debt', { id: Date.now() + 1, direction: 'Owed', name, con: r.con || '', share: r.share || 'Personal', biz: bizIds(r), orig: +r.amt || 0, bal: +r.amt || 0, rate: 0, pay: '', payType: 'One-time', inc: r.id, created: new Date().toISOString() });
   };
   return (
     <Tabbed label="💰 Money In" analytics={<MoneyInAnalytics side={side} />} main={
       <><Crud additionalRows={ownerTransfers} key={side} k="inc" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} exportable="Money In" empty="No money in yet." addLabel="Add" editable confirmDelete="money in" sortFields={['pay', 'type', 'con']}
+        bulk={(rows, clear) => <BulkIncome rows={rows} onDone={(pairs) => {
+          pairs.forEach(([before, after]) => owe(after, before));
+          applyBankDeltas(incomeBulkBankDeltas(pairs, (r) => holderBank(list, r)), list('bank'), patch);
+          clear();
+        }} />}
         rowAct={(r) => r.sourceExpense ? <small className="mu" title="Edit this payment in Money Out">💼 From work payment</small> : null}
         ownView={{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Money in" /> }}
         onAdded={(r) => { owe(r); toBank('inc', null, r); }} onEdited={(b, r) => { owe(r, b); toBank('inc', b, r); }} onDeleted={(r) => { const d = debtFor(r); if (d) patch('debt', d.id, { inc: null }); toBank('inc', r, null); }}
