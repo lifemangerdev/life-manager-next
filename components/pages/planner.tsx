@@ -2960,8 +2960,10 @@ function JournalEntries() {
                   <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
                 </span>
               </div>
-              {r.photo ? <AttImg att={r.photo} alt={`Photo for ${fmtDate(r.date)}`} className="jph" /> : null}
-              <PicStrip pics={r.pics} alt={`Photo for ${fmtDate(r.date)}`} />
+              <div className="journal-photos">
+                {r.photo ? <AttImg att={r.photo} alt={`Photo for ${fmtDate(r.date)}`} className="jph" /> : null}
+                <PicStrip pics={r.pics} alt={`Photo for ${fmtDate(r.date)}`} />
+              </div>
               <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(r.html ? markMissed(cleanHtml(r.html), r.date) : plainToHtml(r.text)) }} />
               <WhatIAte date={r.date} />
               <FirstMet date={r.date} />
@@ -2985,8 +2987,10 @@ function JournalEntries() {
           onNext={vi > 0 ? () => setViewId(rows[vi - 1].id) : undefined}
         >
           <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
-          {view.photo ? <AttImg att={view.photo} alt={`Photo for ${fmtDate(view.date)}`} className="jph" /> : null}
-          <PicStrip pics={view.pics} alt={`Photo for ${fmtDate(view.date)}`} />
+          <div className="journal-photos">
+            {view.photo ? <AttImg att={view.photo} alt={`Photo for ${fmtDate(view.date)}`} className="jph" /> : null}
+            <PicStrip pics={view.pics} alt={`Photo for ${fmtDate(view.date)}`} />
+          </div>
           <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(view.html ? markMissed(cleanHtml(view.html), view.date) : plainToHtml(view.text)) }} />
           <WhatIAte date={view.date} />
           <FirstMet date={view.date} />

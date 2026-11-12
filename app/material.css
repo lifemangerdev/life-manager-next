@@ -254,3 +254,7 @@ thead th:first-child{border-top-left-radius:8px}thead th:last-child{border-top-r
 .ffilters .fpick:has(>.spick){overflow:visible}.ffilters .fpick>.spick{flex:1;min-width:0}.ffilters .fpick>.spick input{width:100%;border-radius:0 9px 9px 0}.ffilters .fpick .sug-list{min-width:200px;z-index:100}
 
 .expense-name-note{display:block;margin:4px 0 8px;font-size:12px;font-weight:400;color:var(--mu);line-height:1.5;white-space:pre-line;overflow-wrap:anywhere}.tname .expense-name-note{white-space:pre-line;min-width:180px;max-width:420px}
+/* Journal photos retain their natural size and proportions within the entry. */
+.journal-photos img,.journal-photos img.jph{display:block;width:auto;height:auto;max-width:100%;max-height:none;object-fit:contain}
+.journal-photos .picstrip{flex-direction:column;align-items:flex-start;gap:12px}
+.journal-photos .picthumb{border-radius:10px}
