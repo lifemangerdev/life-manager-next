@@ -133,6 +133,24 @@ function OnThisDay({ photos }: { photos: any[] | null }) {
   );
 }
 
+export function Scratchpad() {
+  const { S, setKey } = useStore();
+  return (
+    <section className="card" aria-labelledby="overview-scratchpad-title">
+      <h3 id="overview-scratchpad-title">📝 Scratchpad</h3>
+      <textarea
+        aria-label="Scratchpad notes"
+        placeholder="Jot down a thought, reminder, or anything on your mind…"
+        rows={5}
+        value={S.overviewScratchpad || ''}
+        onChange={(e) => setKey('overviewScratchpad', e.target.value)}
+        style={{ width: '100%', minHeight: 130, resize: 'vertical', boxSizing: 'border-box' }}
+      />
+      <small className="mu">Notes save automatically.</small>
+    </section>
+  );
+}
+
 export function Home() {
   const { S, list } = useStore();
   const { photos } = usePhotos();
@@ -191,6 +209,7 @@ export function Home() {
 
   return (
     <>
+    <Scratchpad />
     <NeedsToday />
     <WeeklyReview />
     {lifeDay >= 0 ? (
