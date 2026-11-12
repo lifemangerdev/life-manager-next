@@ -80,3 +80,30 @@ it('filters Team status tabs, treats existing members as active, and presets new
   expect([...el.querySelectorAll('button')].some((b) => b.textContent?.trim() === '🗓️ Attendance')).toBe(true);
   await act(async () => { root.unmount(); }); el.remove();
 });
+
+it('gives Wayvane Operator and Broker tabs with matching contacts and new-contact defaults', async () => {
+  window.history.replaceState({}, '', '/');
+  rows.biz.push({ id: 4, name: 'Wayvane', status: 'Active' });
+  rows.con.push(
+    { id: 40, name: 'Operator Person', side: 'Professional', biz: ['4'], bizRel: ['Operator'] },
+    { id: 41, name: 'Broker Person', side: 'Professional', biz: ['4'], bizRel: ['Broker', 'Customer'] },
+    { id: 42, name: 'Other Work Operator', side: 'Professional', biz: ['1'], bizRel: ['Operator'] },
+  );
+  const { Contacts } = await import('@/components/pages/people');
+  const el = document.createElement('div'); document.body.append(el); const root = createRoot(el);
+  const click = async (label: string) => {
+    const button = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+    expect(button, label).toBeTruthy();
+    await act(async () => { button!.click(); });
+  };
+  await act(async () => { root.render(h(Contacts)); });
+  await click('🏢 Wayvane'); await click('⚙️ Operators');
+  expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Operator Person');
+  expect(shown.con.defaults).toMatchObject({ biz: '4', bizRel: 'Operator' });
+  await click('🤝 Brokers');
+  expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Broker Person');
+  expect(shown.con.defaults).toMatchObject({ biz: '4', bizRel: 'Broker' });
+  await click('🛒 Customers');
+  expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Broker Person');
+  await act(async () => { root.unmount(); }); el.remove();
+});

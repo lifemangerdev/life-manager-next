@@ -946,7 +946,7 @@ function ShareContact({ c }: { c: any }) {
 }
 
 /** Whether a contact is a customer, someone on the team or a vendor: from their relations, or their own ticks. */
-export const hasWorkRole = (c: any, role: 'Lead' | 'Customer' | 'Team' | 'Vendor') => {
+export const hasWorkRole = (c: any, role: 'Lead' | 'Customer' | 'Team' | 'Vendor' | 'Operator' | 'Broker') => {
   const wanted = role.toLowerCase();
   const selected = ([] as string[]).concat(c.bizRel || []).filter((value) => ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'].includes(value));
   if (selected.length) return selected.some((value) => value.toLowerCase() === wanted);
@@ -1142,7 +1142,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
 
   // 📊 analytics for one tab's contacts: '*' all, '' personal, else a business's
   const scoped = useScopedList();
-  const conAnalytics = (biz: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor', teamStatus?: TeamStatus) => {
+  const conAnalytics = (biz: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor' | 'Operator' | 'Broker', teamStatus?: TeamStatus) => {
     const cs = scoped('con').filter((c: any) => !c.arch && inTeamStatus(c, teamStatus) &&
       ((biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole)))
     );
@@ -1217,8 +1217,8 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
   // a business's or a job's (wk:id) name, for its tab
   const tabName = (id: string) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : list('biz').find((b: any) => String(b.id) === id)?.name || '');
   // whose contacts a tab shows, archived or not
-  const inConTab = (c: any, biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor', teamStatus?: TeamStatus) => inTeamStatus(c, teamStatus) && (biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole));
-  const conList = (biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor', archived?: boolean, teamStatus?: TeamStatus) => (
+  const inConTab = (c: any, biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor' | 'Operator' | 'Broker', teamStatus?: TeamStatus) => inTeamStatus(c, teamStatus) && (biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole));
+  const conList = (biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor' | 'Operator' | 'Broker', archived?: boolean, teamStatus?: TeamStatus) => (
     <>
       {soon.length && !archived ? (
         <Card title="🎂 Upcoming birthdays">
@@ -1250,7 +1250,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
         defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: scope === 'work' ? 'Professional' : 'Personal' }), ...(workRole ? { bizRel: workRole } : {}), ...(workRole === 'Lead' ? { isLead: 'on' } : workRole === 'Customer' ? { isCust: 'on' } : workRole === 'Vendor' ? { isVen: 'on' } : workRole === 'Team' ? { prel: ['Team'], teamStatus: teamStatus || 'Active' } : {}) }}
         editable
         confirmDelete="contact"
-        prepEdit={(c) => { const b = budOfCon(c); return { ...c, bizRel: c.bizRel || ['Lead', 'Customer', 'Vendor', 'Team'].filter((role) => hasWorkRole(c, role as 'Lead' | 'Customer' | 'Vendor' | 'Team')) || '', inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '', budRec: b?.rec || 'Monthly' }; }}
+        prepEdit={(c) => { const b = budOfCon(c); return { ...c, bizRel: c.bizRel || ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Broker'].filter((role) => hasWorkRole(c, role as 'Lead' | 'Customer' | 'Vendor' | 'Team' | 'Operator' | 'Broker')) || '', inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '', budRec: b?.rec || 'Monthly' }; }}
         onAdded={(c) => { toBudget(c); famSync(null, c); photoToGallery(c); nickFill(c); bornFill(c); syncBackLinks(list, patch, 'con', 'edu', 'people', null, c); }}
         onEdited={(b, c) => { toBudget(c); famSync(b, c); photoToGallery(c); nickFill(c); bornFill(c, b); syncBackLinks(list, patch, 'con', 'edu', 'people', b, c); }}
         onDeleted={(c) => { const b = budOfCon(c); if (b) patch('bud', b.id, { conId: '' }); syncBackLinks(list, patch, 'con', 'edu', 'people', c, null); }}
@@ -1363,6 +1363,10 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
           more={([
             ['🎯 Leads', <ListOrAnalytics key="leads" list={conList(b.id, 'Lead')} analytics={conAnalytics(b.id, 'Lead')} />],
             ['🛒 Customers', <ListOrAnalytics key="customers" list={conList(b.id, 'Customer')} analytics={conAnalytics(b.id, 'Customer')} />],
+            ...(String(b.name || '').trim().toLowerCase() === 'wayvane' ? [
+              ['⚙️ Operators', <ListOrAnalytics key="operators" list={conList(b.id, 'Operator')} analytics={conAnalytics(b.id, 'Operator')} />],
+              ['🤝 Brokers', <ListOrAnalytics key="brokers" list={conList(b.id, 'Broker')} analytics={conAnalytics(b.id, 'Broker')} />],
+            ] as [string, ReactNode][] : []),
             ['👥 Team', teamStatusTabs(b.id)],
             ['👤 Vendor People', <ListOrAnalytics key="vendor-people" list={<><Hint>People who work at your vendor organizations. Link each person using the Organization field.</Hint>{conList(b.id, 'Vendor')}</>} analytics={conAnalytics(b.id, 'Vendor')} />],
           ] as [string, ReactNode][])}
