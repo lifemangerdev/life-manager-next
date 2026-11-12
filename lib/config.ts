@@ -209,8 +209,9 @@ export const bothCats = (l: (k: string) => any[]) => {
 const bizCats = (when: [string, string[]]): Field['alt'] => ({ when, opts: (l, dep) => catOptions(dep === 'Both' ? bothCats(l) : bizCatList(l)), vic: (l, v) => catIcon(bothCats(l), v) });
 
 const knownSince = (r: any) => {
-  if (!r.met) return '—';
-  const met = new Date(`${r.met}T00:00:00`);
+  const firstMet = [r.metOnline, r.met].filter(Boolean).sort()[0];
+  if (!firstMet) return '—';
+  const met = new Date(`${firstMet}T00:00:00`);
   const todayDate = new Date();
   todayDate.setHours(0, 0, 0, 0);
   const days = Math.max(0, Math.floor((todayDate.getTime() - met.getTime()) / 86400000));
@@ -883,7 +884,7 @@ export const C: Record<string, Collection> = {
       f('addr', 'Current living address', '🏠', 'text', { opt: true, maps: true, ph: 'Search or enter the current address' }),
       f('bday', 'Birthday', '🎂', 'date', { sec: '📅 Dates & meetings', blank: true }),
       f('anniv', 'Marriage anniversary', '💍', 'date', { blank: true }),
-      f('met', 'First met in person', '👋', 'date', { blank: true, opt: true }), f('known', 'Known since', '📆', 'text', { derive: knownSince, opt: true }), f('metAt', 'Met first at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), f('via', 'Met reference of', '🧑‍🤝‍🧑', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, addNew: 'contact' }),
+      f('metOnline', 'First met online date', '🌐', 'date', { blank: true, opt: true }), f('met', 'First met in person date', '👋', 'date', { blank: true, opt: true }), f('known', 'Known since', '📆', 'text', { derive: knownSince, opt: true }), f('metAt', 'Met first at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), f('via', 'Met reference of', '🧑‍🤝‍🧑', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, addNew: 'contact' }),
       f('last', 'Last spoke', '🕒', 'date', { blank: true }), f('followEvery', 'Stay in touch', '📞', 'select', { o: ['Every week', 'Every 2 weeks', 'Every month', 'Every 3 months', 'Every 6 months', 'Every year'], none: '—', opt: true, filter: true, noCol: true }), f('followOn', 'Follow up on', '📌', 'date', { blank: true, opt: true }),
       f('died', 'Death anniversary', '🕊️', 'date', { blank: true }),
       f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),
@@ -1200,7 +1201,7 @@ export const BUD_VAR_LOCK = C.bud.f.map((x) => x.n).filter((n) => !BUD_VAR_OWN.i
 C.bud.f.find((x) => x.n === 'varOf')!.pull!.lock = BUD_VAR_LOCK;
 
 C.nm = {
-  f: C.con.f.filter((x) => !['followEvery', 'followOn', 'edu', 'side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'spouse', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isLead', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
+  f: C.con.f.filter((x) => !['followEvery', 'followOn', 'edu', 'side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'spouse', 'metOnline', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isLead', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'
       ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true }),
           f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title'], ['pod', 'title'], ['blog', 'title']], ph: 'Search your books, movies, songs, podcasts… or type a title' })]

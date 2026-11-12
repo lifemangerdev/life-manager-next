@@ -2754,18 +2754,22 @@ export function WhatIAte({ date }: { date: string }) {
   );
 }
 
-/** 👋 Who you met for the first time that day: contacts whose "First met in person" is this date (and where). */
+/** 👋 Who you met for the first time that day: online and in-person meetings recorded in Contacts. */
 export function FirstMet({ date }: { date: string }) {
   const { list } = useStore();
   const met = list('con').filter((c: any) => c.met === date);
-  if (!met.length) return null;
+  const online = list('con').filter((c: any) => c.metOnline === date);
+  if (!met.length && !online.length) return null;
   const place = (id: any) => (id ? list('plc').find((p: any) => String(p.id) === String(id))?.title || '' : '');
   return (
     <div className="jr-ate">
-      <h4>👋 First time met <small className="mu" style={{ fontWeight: 400 }}>from your Contacts</small></h4>
+      {online.length ? <><h4>🌐 First met online <small className="mu" style={{ fontWeight: 400 }}>from your Contacts</small></h4><ul>{online.map((c: any) => <li key={c.id} className="withpic">{c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <span aria-hidden="true">👤</span>}<b>{c.name}</b></li>)}</ul></> : null}
+      {met.length ? <>
+      <h4>👋 First met in person <small className="mu" style={{ fontWeight: 400 }}>from your Contacts</small></h4>
       <ul>
         {met.map((c: any) => <li key={c.id} className="withpic">{c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <span aria-hidden="true">👤</span>}<b>{c.name}</b>{place(c.metAt) ? <span className="mu"> · at {place(c.metAt)}</span> : null}</li>)}
       </ul>
+      </> : null}
     </div>
   );
 }

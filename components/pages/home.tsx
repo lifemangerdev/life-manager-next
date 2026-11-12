@@ -162,7 +162,7 @@ export function Home() {
   const evs = list('ev').filter((e: any) => e.date >= t).sort((a: any, b: any) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 3);
   // today's & tomorrow's birthdays, anniversaries and first-met dates (no birthdays for people who've passed away)
   const relDays: [string, ReactNode][] = [];
-  ([['bday', '🎂 Birthday'], ['anniv', '💍 Marriage anniversary'], ['died', '🕊️ Death anniversary'], ['met', '👋 First met']] as const).forEach(([n, l]) =>
+  ([['bday', '🎂 Birthday'], ['anniv', '💍 Marriage anniversary'], ['died', '🕊️ Death anniversary'], ['metOnline', '🌐 First met online'], ['met', '👋 First met in person']] as const).forEach(([n, l]) =>
     [0, 1].forEach((d) => {
       const who = list('con').filter((c: any) => c[n] && !(n === 'bday' && c.died) && daysUntilAnnual(c[n]) === d).map((c: any) => c.name);
       if (who.length) relDays.push([`${l} ${d ? 'tomorrow' : 'today'}`, who.join(', ')]);
