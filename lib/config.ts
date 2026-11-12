@@ -103,7 +103,7 @@ export type Field = {
   inline?: boolean; // 'select' that can be changed straight from the list, without opening the form
 };
 
-export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string; noScope?: boolean; sections?: [string, string[]][] }; // sections: the form in titled boxes, each [title, field names] ('§ …' a sub-heading, '__pics' the More photos box); fields left out go at the end of the last box // noScope: the Life / Work switch leaves this list alone // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
+export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string; noScope?: boolean; sections?: [string, string[]][]; workSections?: [string, string[]][] }; // sections: the form in titled boxes, each [title, field names] ('§ …' a sub-heading, '__pics' the More photos box); fields left out go at the end of the last box // noScope: the Life / Work switch leaves this list alone // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
 
 const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<Field> = {}): Field => ({ n, l, ic, t, ...x });
 
@@ -903,6 +903,12 @@ export const C: Record<string, Collection> = {
       f('fb', 'Facebook', '📘', 'text', { opt: true, noShow: true, ph: 'Username or profile link', link: { tpl: 'https://www.facebook.com/{v}', from: /facebook\.com\/([^/?#]+)/i } }),
       f('yt', 'YouTube', '▶️', 'text', { opt: true, noShow: true, ph: 'Channel handle or link', link: { tpl: 'https://www.youtube.com/@{v}', from: /youtube\.com\/@?([^/?#]+)/i } }),
       f('notes', 'Notes', '🗒️'),
+    ],
+    workSections: [
+      ['Main', ['name', 'side', 'biz', 'bizRel', 'teamStatus', 'photo', 'phone', 'phone2', 'email', 'org', 'desig']],
+      ['Work & follow-up', ['prel', 'inBud', 'budCost', 'budRec', 'skills', 'metOnline', 'met', 'known', 'metAt', 'via', 'last', 'followEvery', 'followOn']],
+      ['Other details', ['li', 'tags', 'notes', '__pics']],
+      ['Personal & family (optional)', ['nick', 'gender', 'rel', 'close', 'fatherOf', 'motherOf', 'childOf', 'spouse', 'sibOf', 'grateful', 'bplace', 'bcountry', 'bstate', 'bcity', 'addr', 'bday', 'anniv', 'died', 'edu', 'langs', 'ig', 'x', 'fb', 'yt']],
     ],
     sort: 'name',
     asc: true,

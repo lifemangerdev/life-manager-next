@@ -18,6 +18,14 @@ it('always asks for a work contact type and requires an answer before saving', a
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent?.startsWith('＋ Add')) as HTMLButtonElement).click(); });
   const form = el.querySelector('form')!;
   expect((form.elements.namedItem('side') as HTMLSelectElement).value).toBe('Professional');
+  const sections = [...form.querySelectorAll('fieldset.fsect')];
+  const personal = sections.at(-1)!;
+  expect(personal.querySelector('legend')?.textContent).toBe('Personal & family (optional)');
+  for (const name of ['close', 'motherOf', 'childOf', 'spouse', 'sibOf', 'bplace', 'bcountry', 'bstate', 'bcity']) {
+    expect(personal.querySelector(`[data-f="${name}"]`), name).toBeTruthy();
+  }
+  expect(sections[0].querySelector('[data-f="bizRel"]')).toBeTruthy();
+  expect(sections[0].querySelector('[data-f="org"]')).toBeTruthy();
   const type = form.elements.namedItem('bizRel') as HTMLSelectElement;
   expect(type.closest('[data-f]')?.hasAttribute('hidden')).toBe(false);
   expect([...type.options].slice(1).map((o) => o.value)).toEqual(['Lead', 'Customer', 'Vendor', 'Team', 'Other']);

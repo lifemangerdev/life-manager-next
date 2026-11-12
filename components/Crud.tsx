@@ -3144,6 +3144,7 @@ export function Crud({
   // a field with `sec` starts a section of the form (e.g. 🌐 Social media), headed above it
   // a new row's optional questions wait under "More details" (not ones another answer brings up, or those asked first)
   const isMore = (f: Field) => !!(f.opt || f.n === 'notes') && !f.showWhen && !f.hideWhen && !f.hide && !f.derive && f.t !== 'checklist' && !ASK_FIRST[k]?.includes(f.n);
+  const formSections = scope === 'work' ? c.workSections || c.sections : c.sections;
   const moreCount = c.f.filter(isMore).length;
   const withSec = (f: Field, el: ReactNode) => {
     const body = f.sec && el ? <Fragment key={'sec-' + f.n}><div className="fsec">{f.sec}</div>{el}</Fragment> : el;
@@ -3186,16 +3187,16 @@ export function Crud({
           );
         })();
           const pics = hasPics ? (ed ? <MorePics key="__pics" current={ed.pics} /> : <MorePics key="__pics" />) : null;
-          const subs = c.sections ? subBox(ed) : null;
+          const subs = formSections ? subBox(ed) : null;
           // 🗂️ in titled boxes (the list's `sections`), every field in place; fields not listed join the last box
-          if (c.sections) {
+          if (formSections) {
             const byName = new Map(c.f.map((f) => [f.n, f]));
-            const listed = new Set(c.sections.flatMap(([, ns]) => ns));
+            const listed = new Set(formSections.flatMap(([, ns]) => ns));
             const rest = c.f.filter((f) => !listed.has(f.n)).map((f) => f.n);
-            return c.sections.map(([title, ns], si) => (
+            return formSections.map(([title, ns], si) => (
               <fieldset key={title} className="fsect">
                 <legend>{title}</legend>
-                {[...ns, ...(si === c.sections!.length - 1 ? rest : [])].map((n) => n === '__pics' ? pics
+                {[...ns, ...(si === formSections!.length - 1 ? rest : [])].map((n) => n === '__pics' ? pics
                   : n.startsWith('§ ') ? <div key={n} className="fsect-sub">{n.slice(2)}</div>
                   : byName.has(n) ? <Fragment key={n}>{one(byName.get(n)!)}</Fragment> : null)}
                 {/* ↳ sub-tasks (sub-goals…) in the Main box */}
@@ -3209,8 +3210,8 @@ export function Crud({
           </>;
         })()}
         {/* ↳ a list with sub-items without boxes (sections): its sub-items box after the fields */}
-        {c.sections ? null : subBox(ed)}
-        {moreCount >= 3 && !ed && !c.sections ? <button type="button" className="fclear fm-tog" onClick={(e) => e.currentTarget.form?.classList.toggle('fm-open')}><span className="fm-a">＋ More details ({moreCount})</span><span className="fm-b">− Fewer details</span></button> : null}
+        {formSections ? null : subBox(ed)}
+        {moreCount >= 3 && !ed && !formSections ? <button type="button" className="fclear fm-tog" onClick={(e) => e.currentTarget.form?.classList.toggle('fm-open')}><span className="fm-a">＋ More details ({moreCount})</span><span className="fm-b">− Fewer details</span></button> : null}
         <div className="modal-act" style={{ flexBasis: '100%' }}>
           {ed ? <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff', marginRight: 'auto' }} onClick={() => setPendingDel(ed)}>Delete</button> : null}
           <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={requestClose}>{t('Cancel')}</button>
