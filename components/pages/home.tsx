@@ -205,6 +205,11 @@ export function Home() {
   // either countdown can be folded to one line (remembered in this browser)
   const [lifeFold, setLifeFold] = useState<{ passed?: boolean; left?: boolean }>({});
   useEffect(() => { try { setLifeFold(JSON.parse(localStorage.getItem('lifemgr-life-fold') || '{}') || {}); } catch {} }, []);
+  // 🔢 numbers or 📊 a bar graph, for each card (remembered in this browser)
+  const [lifeView, setLifeView] = useState<{ passed?: 'bars'; left?: 'bars' }>({});
+  useEffect(() => { try { setLifeView(JSON.parse(localStorage.getItem('lifemgr-life-view') || '{}') || {}); } catch {} }, []);
+  const setView = (k: 'passed' | 'left', bars: boolean) => setLifeView((f) => { const n = { ...f, [k]: bars ? 'bars' : undefined }; try { localStorage.setItem('lifemgr-life-view', JSON.stringify(n)); } catch {} return n; });
+  const viewPick = (k: 'passed' | 'left') => <LifeViewPick bars={lifeView[k] === 'bars'} onPick={(b) => setView(k, b)} />;
   const setFold = (k: 'passed' | 'left', v: boolean) => setLifeFold((f) => { const n = { ...f, [k]: v }; try { localStorage.setItem('lifemgr-life-fold', JSON.stringify(n)); } catch {} return n; });
 
   return (
@@ -224,12 +229,15 @@ export function Home() {
         <div className="lifen">
           <div><i className="lic" aria-hidden="true">🌱</i><span>Today is day</span><b>{lifeDay.toLocaleString('en-IN')}</b><span>of your life</span></div>
         </div>
+        {viewPick('passed')}
+        {lifeView.passed === 'bars' ? <LifeDecades age={lifeDay / 365.25} years={lifeYrs} /> : (
         <div className="lifen" style={{ paddingTop: 8, borderTop: '1px solid var(--bd)' }}>
           <div><b style={{ fontSize: 19 }}>{lifeMonthsPassed.toLocaleString('en-IN')}</b><span>months passed</span></div>
           <div><b style={{ fontSize: 19 }}>{Math.floor(lifeMonthsPassed / 12).toLocaleString('en-IN')}</b><span>years passed</span></div>
           <div><b style={{ fontSize: 19 }}>{Math.floor(lifeMonthsPassed / 3).toLocaleString('en-IN')}</b><span>quarters passed</span></div>
           <div><b style={{ fontSize: 19 }}>{Math.floor(Math.max(0, lifeDay) / 7).toLocaleString('en-IN')}</b><span>weeks passed</span></div>
         </div>
+        )}
         {/* from the moment of birth: the date, at the birth time in Profile if there is one */}
         <LifeSince start={new Date(`${dob}T${/^\d{2}:\d{2}/.test(S.me?.btime || '') ? S.me.btime.slice(0, 5) : '00:00'}`).getTime()} />
       </div>
@@ -244,6 +252,14 @@ export function Home() {
         <div className="gr">⏳ Based on a life expectancy of {lifeYrs} years</div>
         {lifeLeft > 0 ? (
           <>
+            {viewPick('left')}
+            {lifeView.left === 'bars' ? <LifeUnitBars rows={[
+              ['☀️ Days', Math.max(0, lifeDay), lifeLeft],
+              ['📆 Weeks', Math.floor(Math.max(0, lifeDay) / 7), Math.floor(lifeLeft / 7)],
+              ['🌙 Months', lifeMonthsPassed, lifeMonths],
+              ['🗓️ Quarters', Math.floor(lifeMonthsPassed / 3), Math.floor(lifeMonths / 3)],
+              ['🎂 Years', Math.round((Math.max(0, lifeDay) / 365.25) * 10) / 10, Math.round((lifeLeft / 365.25) * 10) / 10],
+            ]} /> : (
             <div className="lifen">
               <div><i className="lic" aria-hidden="true">☀️</i><b>{lifeLeft.toLocaleString('en-IN')}</b><span>days left</span></div>
               <div><i className="lic" aria-hidden="true">📆</i><b>{Math.floor(lifeLeft / 7).toLocaleString('en-IN')}</b><span>weeks left</span></div>
@@ -251,6 +267,7 @@ export function Home() {
               <div><i className="lic" aria-hidden="true">🗓️</i><b>{Math.floor(lifeMonths / 3).toLocaleString('en-IN')}</b><span>quarters left</span></div>
               <div><i className="lic" aria-hidden="true">🎂</i><b>{(lifeLeft / 365.25).toFixed(1)}</b><span>years left</span></div>
             </div>
+            )}
             {lifeEnd ? <LifeClock end={lifeEnd.getTime()} /> : null}
             <div className="bar"><i style={{ width: lifePct + '%' }} /></div>
             <small className="mu">{lifePct.toFixed(1)}% of an expected {lifeYrs}-year life lived · <button className="lk" onClick={() => nav('set', 'x')}>Change life expectancy</button></small>
@@ -362,6 +379,61 @@ export function Home() {
 }
 
 /** Hours, minutes and seconds since `start` (birth), counting up every second while the page is open. */
+/** 🔢 Numbers / 📊 Bar graph, for a life card. */
+function LifeViewPick({ bars, onPick }: { bars: boolean; onPick: (bars: boolean) => void }) {
+  return (
+    <div className="life-view" role="group" aria-label="Show as">
+      <button type="button" aria-pressed={!bars} onClick={() => onPick(false)}>🔢 Numbers</button>
+      <button type="button" aria-pressed={bars} onClick={() => onPick(true)}>📊 Bar graph</button>
+    </div>
+  );
+}
+
+const DECADE_IC = ['👶', '🧒', '🧑', '💼', '🏡', '🌳', '🧓', '👴', '🪑', '🌅', '✨', '🌟', '🌠', '💫', '⭐'];
+const n0 = (v: number) => v.toLocaleString('en-IN', { maximumFractionDigits: 1 });
+
+/** 📊 Your life as a bar per decade, up to the life expectancy: filled as far as you've lived it. */
+export function LifeDecades({ age, years }: { age: number; years: number }) {
+  const n = Math.max(1, Math.ceil(years / 10));
+  return (
+    <div className="life-bars" aria-label="Your life by decade">
+      <div className="gr">📊 Your life by decade</div>
+      {Array.from({ length: n }, (_, i) => {
+        const from = i * 10, to = Math.min(years, from + 10), span = to - from;
+        const lived = Math.max(0, Math.min(span, age - from));
+        const pct = span > 0 ? (lived / span) * 100 : 0;
+        const state = pct >= 100 ? '✅ lived' : pct > 0 ? `📍 now · ${Math.round(pct)}% lived` : 'ahead';
+        return (
+          <div key={i} className={'life-bar' + (pct > 0 && pct < 100 ? ' now' : '')}>
+            <span className="life-bar-l">{DECADE_IC[i] || '•'} {n0(from)}–{n0(to)} yrs</span>
+            <div className="bar"><i style={{ width: pct + '%' }} /></div>
+            <small className="mu">{state}</small>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** 📊 Lived and left side by side for days, weeks, months, quarters and years: each bar is your whole expected life. */
+export function LifeUnitBars({ rows }: { rows: [string, number, number][] }) {
+  return (
+    <div className="life-bars" aria-label="Lived and left">
+      <div className="gr">📊 Lived <span className="life-key lived" aria-hidden="true" /> and left <span className="life-key" aria-hidden="true" /> of your expected life</div>
+      {rows.map(([l, passed, left]) => {
+        const pct = passed + left > 0 ? (passed / (passed + left)) * 100 : 0;
+        return (
+          <div key={l} className="life-bar">
+            <span className="life-bar-l">{l}</span>
+            <div className="bar" title={`${n0(passed)} lived · ${n0(left)} left`}><i style={{ width: pct + '%' }} /></div>
+            <small className="mu"><b>{n0(passed)}</b> lived · <b>{n0(left)}</b> left</small>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function LifeSince({ start }: { start: number }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const i = setInterval(() => setNow(Date.now()), 1000); return () => clearInterval(i); }, []);
