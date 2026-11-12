@@ -61,8 +61,8 @@ it('Vision and Goals › All: vision, goals and tasks once each, with no views o
   expect(text).not.toMatch(/Double revenue|Send invoice/);
   expect(el.querySelector('[aria-label="Goals view"], [aria-label="Todo view"]')).toBeNull();
   for (const h of ['🌟 Vision', '🏔️ Goals', '✅ Todo']) expect([...el.querySelectorAll('.ov-h h3')].map((x) => x.textContent).join('|')).toContain(h);
-  // a section's Open → goes to its tab
-  await click(/Open →/, '.ov-sec:nth-child(3) .ov-h button');
+  // a section's Open → goes to its tab (after 📅 Today, 🌅 Tomorrow, 🌟 Vision and 🏔️ Goals, the 5th is ✅ Todo)
+  await click(/Open →/, '.ov-sec:nth-child(5) .ov-h button');
   expect(el.querySelector('[aria-label="Vision and Goals"] [aria-selected="true"]')?.textContent).toContain('Todo');
   localStorage.removeItem('lifemgr-goal-level');
 });

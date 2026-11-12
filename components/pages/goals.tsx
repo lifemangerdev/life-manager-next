@@ -5,7 +5,7 @@ import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { overviewMatches, searchOverviewTasks } from '@/lib/goalsSearch';
 import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
-import { fmtDate, money, today } from '@/lib/util';
+import { fmtDate, ld, money, today } from '@/lib/util';
 import { NavCtx } from './home';
 import { budHave, budNeed, stockAs } from '@/lib/budstock';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
@@ -107,29 +107,48 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
   const { list, patch } = useStore();
   const scope = useScope();
   const [query, setQuery] = useState('');
+  const [goalSort, setGoalSort] = useState('due');
   const matches = (r: any) => overviewMatches(query, r.title, r.text, r.name, r.why, r.notes, r.tags, r.area, r.wcat, r.cat, r.horizon);
   const side: Side = scope === 'all' ? '*' : scope;
   const t0 = today();
-  const goals = list('goal').filter((g: any) => onSide(g, side) && matches(g) && !g.arch && g.status !== 'Completed').sort((a: any, b: any) => (a.ord ?? 1e9) - (b.ord ?? 1e9));
-  const openTasks = list('todo')
-    .filter((r: any) => !r.arch && r.status !== 'Completed' && (side === '*' || [side, 'both'].includes(rowScope(C.todo, r))))
+  const tomorrow = new Date(t0 + 'T12:00');
+  tomorrow.setDate(tomorrow.getDate() + 1);
+  const t1 = ld(tomorrow);
+  const goalItems = list('goal').filter((g: any) => onSide(g, side) && !g.arch && g.status !== 'Completed');
+  const goals = goalItems.filter((g: any) => g.kind !== 'Todo' && matches(g)).sort((a: any, b: any) => {
+    const due = String(a.by || '9999-12-31').localeCompare(String(b.by || '9999-12-31'));
+    const status = Number(b.status === 'In progress') - Number(a.status === 'In progress');
+    return (goalSort === 'status' ? status || due : due || status) || (a.ord ?? 1e9) - (b.ord ?? 1e9);
+  });
+  const asap = list('bud').filter((b: any) => !b.arch && b.important && b.urgent && !b.stock && onSide(b, side) && matches(b));
+  const openTasks = [
+    ...list('todo').filter((r: any) => !r.arch && r.status !== 'Completed' && (side === '*' || [side, 'both'].includes(rowScope(C.todo, r)))),
+    ...goalItems.filter((g: any) => g.kind === 'Todo').map((g: any) => ({
+      ...g, id: `goal-todo:${g.id}`, parent: g.parent ? `goal-todo:${g.parent}` : '',
+      text: g.title, due: g.by, overviewGoal: g,
+    })),
+    ...asap.filter((b: any) => b.due).map((b: any) => ({ ...b, id: `budget:${b.id}`, parent: '', text: b.name, overviewBudget: b })),
+  ]
     .sort((a: any, b: any) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || (a.ord ?? 1e9) - (b.ord ?? 1e9));
   const tasks = searchOverviewTasks(openTasks, query, matches);
   const MAX = query.trim() ? Infinity : 12;
+  const [goalCount, setGoalCount] = useState(12);
+  const [taskCount, setTaskCount] = useState(12);
+  const goalLimit = query.trim() ? Infinity : goalCount;
+  const taskLimit = query.trim() ? Infinity : taskCount;
   // ⚡ Buy ASAP (as in Budget): items that are Important, Urgent and out of stock
   const nav = useContext(NavCtx);
-  const asap = list('bud').filter((b: any) => !b.arch && b.important && b.urgent && !b.stock && onSide(b, side) && matches(b));
+
   const price = (b: any) => +b.cur || +b.ideal || +b.min || 0;
   // ＋ the rest of them, right here (not off to Budget)
   const [allAsap, setAllAsap] = useState(false);
-  // ✏️ a Buy ASAP item opens in Budget's own edit pop-up, right here
-  const budApi = useRef<{ edit: (row: any) => void } | null>(null);
   // a click anywhere on a row opens it, except on its own controls (tick box, status, ▸ / ▾)
-  const rowOpen = (fn: () => void) => (e: any) => { if (!(e.target as HTMLElement).closest('input, select, .grp-fold, .fclear, a')) fn(); };
+  const rowOpen = (fn: () => void) => (e: any) => { if (!(e.target as HTMLElement).closest('input, select, label, .grp-fold, .fclear, a')) fn(); };
   // ✏️ a task opens in its edit pop-up, right here
   const [taskEditor, editTask, addTask] = useTodoEditor();
   // ＋ a goal, in the Goals list's own add pop-up
   const goalApi = useRef<any>(null);
+  const budgetApi = useRef<{ edit: (row: any) => void } | null>(null);
   // ✅ tasks by priority (the Eisenhower matrix), each group under a divider; due date first within a group
   const PRIO: [string, boolean, boolean][] = [['🔥 Do first', true, true], ['📅 Schedule', true, false], ['🤝 Delegate', false, true], ['🗑️ Eliminate', false, false]];
   const prioOf = (r: any) => PRIO.findIndex(([, imp, urg]) => !!r.important === imp && !!r.urgent === urg);
@@ -137,22 +156,30 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
   const taskIds = new Set(tasks.map((r: any) => String(r.id)));
   const kidsOf = (r: any) => tasks.filter((x: any) => String(x.parent ?? '') === String(r.id));
   const byPrio = tasks.filter((r: any) => !r.parent || !taskIds.has(String(r.parent))).sort((a: any, b: any) => prioOf(a) - prioOf(b));
-  const shownTasks = byPrio.slice(0, MAX);
+  const shownTasks = byPrio.slice(0, taskLimit);
   const [openKids, setOpenKids] = useState<Set<string>>(new Set());
   const flipKids = (r: any) => setOpenKids((o) => { const n = new Set(o); if (n.has(String(r.id))) n.delete(String(r.id)); else n.add(String(r.id)); return n; });
-  const taskRow = (r: any, depth: number, seen: Set<string>): ReactNode => {
+  const taskRow = (r: any, depth: number, seen: Set<string>, dated = false): ReactNode => {
+    if (r.overviewBudget) return purchaseRow(r.overviewBudget);
     if (seen.has(String(r.id))) return null;
-    const next = new Set(seen).add(String(r.id)), kids = kidsOf(r), open = !!query.trim() || openKids.has(String(r.id));
+    const sourceGoal = r.overviewGoal;
+    const sourceKind = sourceGoal ? 'goal' : 'todo';
+    const sourceRow = sourceGoal || r;
+    const category = sourceGoal ? sourceGoal.wcat || (sourceGoal.area ? prodLabel(list(PROD_CATS_KEY), sourceGoal.area) : '') : todoCatLabel(list, r);
+    const next = new Set(seen).add(String(r.id)), kids = dated ? [] : kidsOf(r), open = !!query.trim() || openKids.has(String(r.id));
     return (
       <Fragment key={r.id}>
-        <li className={'ov-row' + (depth ? ' ov-sub' : '')} style={depth ? { paddingLeft: 4 + depth * 24 } : undefined} onClick={rowOpen(() => editTask(r))}>
-          {kids.length ? <button type="button" className="grp-fold ov-fold" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the sub-tasks of ${r.text || 'this task'}`} title={`${open ? 'Hide' : 'Show'} its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}`} onClick={() => flipKids(r)}>{open ? '▾' : '▸'}</button> : null}
-          <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
-          <button type="button" className="ov-t ov-open" title="Open this task">{r.text || 'Untitled task'}</button>
-          {r.due === t0 ? <span className="tag ov-today" title="Due today">📅 Today</span> : null}
-          {kids.length ? <small className="mu">↳ {kids.length}</small> : null}
-          <small className="mu">{[todoCatLabel(list, r), r.due && r.due !== t0 ? (r.due < t0 ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : ''].filter(Boolean).join(' · ')}</small>
-          {chip('todo', r, r.text || 'task')}
+        <li className={'ov-row' + (depth ? ' ov-sub' : '')} style={depth ? { paddingLeft: 4 + depth * 24 } : undefined} onClick={rowOpen(() => sourceGoal ? goalApi.current?.edit(sourceGoal) : editTask(r))}>
+          <div className="ov-row-check">
+            <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch(sourceKind, sourceRow.id, { status: 'Completed', ...(!sourceGoal ? { done: true } : {}), edited: new Date().toISOString() })} />
+            {kids.length ? <button type="button" className="grp-fold ov-fold" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the sub-tasks of ${r.text || 'this task'}`} title={`${open ? 'Hide' : 'Show'} its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}`} onClick={() => flipKids(r)}>{open ? '▾' : '▸'}</button> : null}
+          </div>
+          <div className="ov-row-body ov-item-line">
+            <button type="button" className="ov-t ov-open" title="Open this task">{r.text || 'Untitled task'}</button>
+            <small className="mu ov-row-category">{[category, kids.length ? `${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || '—'}</small>
+            {dueChip(sourceKind, sourceRow, r.text || 'task')}
+            {chip(sourceKind, sourceRow, r.text || 'task')}
+          </div>
         </li>
         {open ? kids.map((x: any) => taskRow(x, depth + 1, next)) : null}
       </Fragment>
@@ -160,12 +187,57 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
   };
   // 🔖 a status chip to change right there (Completed moves it off this list)
   const chip = (k: 'goal' | 'todo', r: any, name: string) => (
+    <label className="ov-control"><span className="ov-control-label">Status</span>
     <select className={'tag goal-status-chip s-' + String(r.status || 'Not started').toLowerCase().replace(/\s+/g, '-')} value={r.status || 'Not started'} aria-label={`Status for ${name}`} title="Change status"
       onChange={(e) => patch(k, r.id, { status: e.target.value, ...(k === 'todo' ? { done: e.target.value === 'Completed' } : {}), edited: new Date().toISOString() })}>
       {GOAL_STATUSES.map((v) => <option key={v} value={v}>{v === 'Completed' ? '🏆 ' : v === 'In progress' ? '▶️ ' : '🔖 '}{v}</option>)}
     </select>
+    </label>
   );
-  const more = (n: number, level: 'goals' | 'todo', noun: string) => (n > MAX ? <button type="button" className="fclear ov-more" onClick={() => open(level)}>+{n - MAX} more {noun} →</button> : null);
+  const dueChip = (k: 'goal' | 'todo' | 'bud', r: any, name: string) => {
+    const field = k === 'goal' ? 'by' : 'due';
+    const date = r[field] || '';
+    return <label className="ov-control"><span className="ov-control-label">Due date{date && date <= t0 ? <span className={date === t0 ? 'ov-date-note' : 'ov-date-note overdue'}>{date === t0 ? 'Today' : 'Overdue'}</span> : null}</span>
+    <input type="date" className={'tag ov-date-chip' + (date === t0 ? ' ov-today' : '')}
+      value={date} aria-label={`Due date for ${name}`}
+      title={date ? `Change due date · ${fmtDate(date)}${date < t0 ? ' · Overdue' : date === t0 ? ' · Today' : ''}` : 'Set due date'}
+      onClick={(e) => e.stopPropagation()}
+      onChange={(e) => patch(k, r.id, { [field]: e.target.value, edited: new Date().toISOString() })} />
+    </label>;
+  };
+  const goalRow = (g: any) => (
+    <li key={g.id} className="ov-row ov-goal-row" onClick={rowOpen(() => goalApi.current?.edit(g))}>
+      <div className="ov-row-body ov-item-line">
+        <button type="button" className="ov-t ov-open" title="Open this goal">{safeText(g.title) || 'Untitled goal'}</button>
+        <small className="mu ov-row-category">{[g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.wcat || '', g.horizon].filter(Boolean).join(' · ') || '—'}</small>
+        {dueChip('goal', g, safeText(g.title) || 'goal')}
+        {chip('goal', g, safeText(g.title) || 'goal')}
+      </div>
+    </li>
+  );
+  const purchaseRow = (b: any) => (
+    <li key={`budget:${b.id}`} className="ov-row ov-goal-row" onClick={rowOpen(() => budgetApi.current?.edit(b))}>
+      <div className="ov-row-body ov-item-line">
+        <button type="button" className="ov-t ov-open withpic" title="Edit this budget item">
+          {b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : <span aria-hidden="true">⚡ </span>}
+          {safeText(b.name) || 'Untitled item'}
+        </button>
+        <small className="mu ov-row-category">{[price(b) ? money(price(b) * (+b.qty || 1)) : '', +b.qty > 1 ? `× ${b.qty}` : '', budHave(b) ? `📦 have ${budHave(b)} of ${budNeed(b)}` : ''].filter(Boolean).join(' · ')}</small>
+        {dueChip('bud', b, safeText(b.name) || 'item')}
+        <button type="button" className="fclear" title="Bought: mark it in stock (it leaves this list)" onClick={() => patch('bud', b.id, { ...stockAs(b, true), edited: new Date().toISOString() })}>🛒 Bought</button>
+      </div>
+    </li>
+  );
+  const more = (n: number, level: 'goals' | 'todo', noun: string) => {
+    const count = level === 'goals' ? goalCount : taskCount;
+    const limit = level === 'goals' ? goalLimit : taskLimit;
+    const setCount = level === 'goals' ? setGoalCount : setTaskCount;
+    if (query.trim()) return null;
+    return <>
+      {n > limit ? <button type="button" className="fclear ov-more" onClick={() => setCount((value) => value + 12)}>+{Math.min(12, n - limit)} more {noun} →</button> : null}
+      {count > 12 && n > 12 ? <button type="button" className="fclear ov-more" onClick={() => setCount(12)}>− Show fewer {noun}</button> : null}
+    </>;
+  };
   return (
     <>
       <div className="lbar" role="search" aria-label="Search Vision and Goals" style={{ gap: 8, marginBottom: 12 }}>
@@ -177,23 +249,43 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
         <button type="button" className="btn addbtn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => addTask()}>＋ Add task</button>
       </div>
       <div className="crud-ghost"><Crud k="goal" filter={() => false} empty="" editable noAdd confirmDelete="goal" parentField="parent" childLabel="sub-goal" controller={(api) => (goalApi.current = api)} /></div>
+    <Budget editor={(api) => { budgetApi.current = api; }} />
     <div className="goals-ov">
+      {[[t0, '📅 TODAY', 'today'], [t1, '🌅 TOMORROW', 'tomorrow']].map(([date, label, day]) => {
+        const dayGoals = goals.filter((g: any) => g.by === date);
+        const dayTasks = tasks.filter((r: any) => r.due === date);
+        return (
+          <section key={date} className="card ov-sec" aria-label={day === 'today' ? 'Today' : 'Tomorrow'}>
+            <div className="ov-h"><h3>{label} <span className="mu">({dayGoals.length + dayTasks.length})</span></h3></div>
+            {dayGoals.length || dayTasks.length ? (
+              <ul className="ov-list">
+                {dayGoals.length ? <li className="hdiv ov-div" role="separator"><span>🏔️ Goals ({dayGoals.length})</span></li> : null}
+                {dayGoals.map(goalRow)}
+                {dayTasks.length ? <li className="hdiv ov-div" role="separator"><span>✅ Todo ({dayTasks.length})</span></li> : null}
+                {dayTasks.map((r: any) => taskRow(r, 0, new Set(), true))}
+              </ul>
+            ) : <p className="mu">{query.trim() ? `No goals or tasks due ${day} match this search.` : `No open goals or tasks due ${day}.`}</p>}
+          </section>
+        );
+      })}
       <section className="card ov-sec">
         <div className="ov-h"><h3>🌟 Vision</h3><button type="button" className="fclear" onClick={() => open('vision')}>Open →</button></div>
         <StatementCard side={side} query={query} />
       </section>
       <section className="card ov-sec">
-        <div className="ov-h"><h3>🏔️ Goals <span className="mu">({goals.length})</span></h3><button type="button" className="fclear" onClick={() => open('goals')}>Open →</button></div>
+        <div className="ov-h ov-goals-heading">
+          <h3>🏔️ Goals <span className="mu">({goals.length})</span></h3>
+          <div className="ov-section-actions">
+            <select aria-label="Sort goals" value={goalSort} onChange={(e) => setGoalSort(e.target.value)}>
+              <option value="due">Due date · earliest first</option>
+              <option value="status">Status · in progress first</option>
+            </select>
+            <button type="button" className="fclear" onClick={() => open('goals')}>Open →</button>
+          </div>
+        </div>
         {goals.length ? (
           <ul className="ov-list">
-            {goals.slice(0, MAX).map((g: any) => (
-              <li key={g.id} className="ov-row" onClick={rowOpen(() => goalApi.current?.edit(g))}>
-                <button type="button" className="ov-t ov-open" title="Open this goal">{safeText(g.title) || 'Untitled goal'}</button>
-                {g.by === t0 ? <span className="tag ov-today" title="Target date is today">📅 Today</span> : null}
-                <small className="mu">{[g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.wcat || '', g.horizon, g.by ? `🎯 ${fmtDate(g.by)}${g.by < t0 ? ' (passed)' : ''}` : ''].filter(Boolean).join(' · ')}</small>
-                {chip('goal', g, safeText(g.title) || 'goal')}
-              </li>
-            ))}
+            {goals.slice(0, goalLimit).map(goalRow)}
           </ul>
         ) : <p className="mu">{query.trim() ? 'No goals match this search.' : 'No open goals.'}</p>}
         {more(goals.length, 'goals', 'goals')}
@@ -210,24 +302,16 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
             ))}
           </ul>
         ) : <p className="mu">{query.trim() ? 'No tasks match this search.' : 'Nothing to do 🎉'}</p>}
-        {more(tasks.length, 'todo', 'tasks')}
+        {more(byPrio.length, 'todo', 'tasks')}
         {taskEditor}
       </section>
       <section className="card ov-sec">
         <div className="ov-h"><h3>⚡ Buy ASAP <span className="mu">({asap.length})</span></h3><button type="button" className="fclear" onClick={() => nav('fin', 'budget#buy-asap')}>Open →</button></div>
         {asap.length ? (
           <ul className="ov-list">
-            {(allAsap ? asap : asap.slice(0, MAX)).map((b: any) => (
-              <li key={b.id} className="ov-row" onClick={rowOpen(() => budApi.current?.edit(b))}>
-                {b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : null}
-                <button type="button" className="ov-t ov-open" title="Open this item">{safeText(b.name) || 'Untitled item'}</button>
-                <small className="mu">{[price(b) ? money(price(b) * (+b.qty || 1)) : '', +b.qty > 1 ? `× ${b.qty}` : '', budHave(b) ? `📦 have ${budHave(b)} of ${budNeed(b)}` : ''].filter(Boolean).join(' · ')}</small>
-                <button type="button" className="fclear" title="Bought: mark it in stock (it leaves this list)" onClick={() => patch('bud', b.id, { ...stockAs(b, true), edited: new Date().toISOString() })}>🛒 Bought</button>
-              </li>
-            ))}
+            {(allAsap ? asap : asap.slice(0, MAX)).map(purchaseRow)}
           </ul>
         ) : <p className="mu">{query.trim() ? 'No urgent purchases match this search.' : <>Nothing to buy urgently 🎉 <small>(budget items marked Important and Urgent, and out of stock, show here)</small></>}</p>}
-        <Budget editor={(api) => (budApi.current = api)} />
         {asap.length > MAX ? <button type="button" className="fclear ov-more" onClick={() => setAllAsap(!allAsap)}>{allAsap ? '− Show fewer' : `＋ Show ${asap.length - MAX} more items`}</button> : null}
       </section>
     </div>

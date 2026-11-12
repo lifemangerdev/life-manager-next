@@ -896,3 +896,32 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .withpic:has(>.hab-line){white-space:normal;min-width:0;max-width:100%}.withpic>.hab-line{flex:1 1 auto;min-width:0}.hname:has(.hab-line){min-width:220px}
 .tw td.hname{white-space:normal;min-width:200px;max-width:340px;overflow-wrap:anywhere;vertical-align:top}.hday-c>div:first-child{flex:1;min-width:0;overflow-wrap:anywhere}.hheat .card .row>span:first-child{min-width:0;flex:1 1 240px;overflow-wrap:anywhere}@media(max-width:720px){.tw td.hname{min-width:160px;max-width:220px}}
 .htop-pick{width:100%}
+
+/* Overview names, due dates and statuses share a compact row. */
+.goals-ov .ov-sec{padding:18px;min-width:0}
+.goals-ov .ov-h{margin-bottom:12px}
+.goals-ov .ov-list li.ov-row{display:grid;grid-template-columns:22px minmax(0,1fr);align-items:center;gap:10px;padding:10px 8px;border-radius:8px}
+.goals-ov .ov-list li.ov-goal-row{grid-template-columns:minmax(0,1fr)}
+.ov-row-check{display:flex;flex-direction:column;align-items:center;gap:6px}
+.ov-row-check input[type=checkbox]{width:16px;height:16px;flex:none;cursor:pointer}
+.ov-row-body{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px;row-gap:5px;min-width:0}
+.ov-row-body>.ov-t{display:block;flex:1 1 180px;width:auto;min-width:0;font-size:14px;font-weight:600;line-height:1.55;white-space:normal;overflow-wrap:anywhere}
+.ov-row-meta{display:block;order:3;flex-basis:100%;line-height:1.5;overflow-wrap:anywhere}
+.ov-row-controls{display:flex;flex:0 1 auto;flex-wrap:wrap;align-items:center;gap:8px;margin:0;max-width:100%;min-width:0}
+.ov-row-controls .ov-control,.ov-item-line>.ov-control{display:flex;flex-direction:column;gap:5px;margin:0;flex:0 1 140px;min-width:0;max-width:100%;cursor:default}
+.ov-control-label{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.ov-row-controls .tag,.ov-row-controls input.ov-date-chip,.ov-row-controls select.tag,.ov-item-line .tag,.ov-item-line input.ov-date-chip,.ov-item-line select.tag{box-sizing:border-box;width:100%;max-width:100%;min-width:0;min-height:34px;margin:0;padding:6px 9px;border:1px solid var(--bd);border-radius:8px;font-family:inherit;font-size:12px;line-height:1.4;color:var(--tx);cursor:pointer}
+.ov-row-controls input:focus-visible,.ov-row-controls select:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.ov-date-note{font-size:10px;color:var(--ac);font-weight:600}
+.ov-date-note.overdue{color:var(--rd)}
+@media(max-width:480px){.goals-ov .ov-sec{padding:14px 12px}.goals-ov .ov-list li.ov-row{padding:12px 2px;gap:8px}.ov-row-controls{gap:8px}.ov-row-controls .ov-control{flex:0 1 140px}}
+
+.ov-goals-heading{flex-wrap:wrap}.ov-section-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0}.ov-section-actions select{width:auto;max-width:100%;font-size:12px;padding:6px 9px;background:var(--sf);border:1px solid var(--bd);border-radius:8px;color:var(--tx)}
+
+/* Keep name, category, due date and status aligned in a single row. */
+.goals-ov .ov-list{overflow-x:auto}
+.goals-ov .ov-list li.ov-row:has(>.ov-item-line){min-width:640px}
+.ov-row-body.ov-item-line{display:grid;grid-template-columns:minmax(160px,1fr) minmax(100px,180px) 140px 140px;align-items:center;gap:12px;min-width:0}
+.ov-item-line>.ov-control{width:100%}
+.ov-item-line>.ov-row-category{min-width:0;line-height:1.5;overflow-wrap:anywhere}
+.ov-item-line input:focus-visible,.ov-item-line select:focus-visible{outline:2px solid var(--ac);outline-offset:2px}

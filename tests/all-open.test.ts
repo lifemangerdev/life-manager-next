@@ -51,3 +51,17 @@ it('Vision and Goals › All: a ⚡ Buy ASAP item opens in Budget’s edit pop-u
   expect(el.querySelector('.modal-bg #edit-title')?.textContent).toContain('Printer ink');
   localStorage.removeItem('lifemgr-goal-level');
 });
+
+it('Vision and Goals › All: 📅 Today and 🌅 Tomorrow list the goals and tasks due then', async () => {
+  const { today, ld } = await import('@/lib/util');
+  const t1 = new Date(today() + 'T12:00'); t1.setDate(t1.getDate() + 1);
+  rows.todo.push({ id: 3, text: 'Call the plumber', due: today(), status: 'Not started' }, { id: 4, text: 'Pay rent', due: ld(t1), status: 'Not started' });
+  localStorage.setItem('lifemgr-goal-level', 'all');
+  const { Goals } = await import('@/components/pages/goals');
+  const { el } = await mount(Goals);
+  expect(el.querySelector('[aria-label="Today"]')?.textContent).toContain('Call the plumber');
+  expect(el.querySelector('[aria-label="Tomorrow"]')?.textContent).toContain('Pay rent');
+  expect(el.querySelector('[aria-label="Today"]')?.textContent).not.toContain('Pay rent');
+  rows.todo.splice(2);
+  localStorage.removeItem('lifemgr-goal-level');
+});

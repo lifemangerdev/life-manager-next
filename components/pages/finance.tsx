@@ -1385,6 +1385,7 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
     return { ...r, ...changes };
   };
   useEffect(() => {
+    if (editor) return; // only the hidden editor (Vision and Goals): the Budget page itself does these fixes
     list('bud').forEach((b: any) => {
       if (!b.area || !b.cat) {
         const changes = budgetAreaChanges(list, b, b.cat ? 'cat' : 'area');
@@ -1402,6 +1403,7 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
     if (hi) patch('bud', r.id, { hi });
   };
   useEffect(() => {
+    if (editor) return;
     let stop = false;
     (async () => {
       const todo = list('bud').filter((b: any) => !String(b.hi || '').trim() && String(b.name || '').trim()).slice(0, 20);
@@ -1424,7 +1426,7 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
     }));
   };
   // merchants on budgets saved before this was added
-  useEffect(() => { addVendors(buds); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!editor) addVendors(buds); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // a budget linked to software shares its stock status with that software and the software's other budgets
   const syncStock = (r: any) => {
     if (!r.sw) return;
@@ -1500,6 +1502,7 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
   };
   // items saved with no current price had no total: it's now worked out from halfway between their minimum and ideal
   useEffect(() => {
+    if (editor) return;
     list('bud').forEach((r: any) => {
       if (+r.cur || +r.lim || !budPrice(r)) return;
       const lim = variableLim(r, customersOf(r)) ?? bothLim(r) ?? Math.round((+r.qty || 1) * budPrice(r) * 100) / 100;
