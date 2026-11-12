@@ -1363,10 +1363,8 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
           more={([
             ['🎯 Leads', <ListOrAnalytics key="leads" list={conList(b.id, 'Lead')} analytics={conAnalytics(b.id, 'Lead')} />],
             ['🛒 Customers', <ListOrAnalytics key="customers" list={conList(b.id, 'Customer')} analytics={conAnalytics(b.id, 'Customer')} />],
-            ...(String(b.name || '').trim().toLowerCase() === 'wayvane' ? [
-              ['⚙️ Operators', <ListOrAnalytics key="operators" list={conList(b.id, 'Operator')} analytics={conAnalytics(b.id, 'Operator')} />],
-              ['🤝 Brokers', <ListOrAnalytics key="brokers" list={conList(b.id, 'Broker')} analytics={conAnalytics(b.id, 'Broker')} />],
-            ] as [string, ReactNode][] : []),
+            ['⚙️ Operators', <ListOrAnalytics key="operators" list={conList(b.id, 'Operator')} analytics={conAnalytics(b.id, 'Operator')} />],
+            ['🤝 Brokers', <ListOrAnalytics key="brokers" list={conList(b.id, 'Broker')} analytics={conAnalytics(b.id, 'Broker')} />],
             ['👥 Team', teamStatusTabs(b.id)],
             ['👤 Vendor People', <ListOrAnalytics key="vendor-people" list={<><Hint>People who work at your vendor organizations. Link each person using the Organization field.</Hint>{conList(b.id, 'Vendor')}</>} analytics={conAnalytics(b.id, 'Vendor')} />],
           ] as [string, ReactNode][])}

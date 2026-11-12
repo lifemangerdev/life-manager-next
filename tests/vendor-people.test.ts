@@ -97,6 +97,8 @@ it('gives Wayvane Operator and Broker tabs with matching contacts and new-contac
     await act(async () => { button!.click(); });
   };
   await act(async () => { root.render(h(Contacts)); });
+  await click('🏢 Bakery'); await click('⚙️ Operators');
+  expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Other Work Operator');
   await click('🏢 Wayvane'); await click('⚙️ Operators');
   expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Operator Person');
   expect(shown.con.defaults).toMatchObject({ biz: '4', bizRel: 'Operator' });
