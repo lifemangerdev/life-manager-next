@@ -1,0 +1,49 @@
+// @vitest-environment jsdom
+import { createElement as h, act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const rows: Record<string, any[]> = {
+  biz: [{ id: 1, name: 'Bakery', status: 'Active' }],
+  wk: [{ id: 2, company: 'Office' }],
+  ven: [{ id: 10, name: 'Flour Company', share: 'Work', biz: ['1'] }, { id: 11, name: 'Office Supplier', share: 'Work', biz: ['wk:2'] }],
+  con: [{ id: 20, name: 'Supplier Person', side: 'Professional', biz: ['1'], isVen: true, org: ['ven:10'] }, { id: 21, name: 'Other Business Person', side: 'Professional', biz: ['3'], isVen: true }],
+};
+const add = vi.fn(), patch = vi.fn();
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add, patch, del() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+const shown: Record<string, any> = {};
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+vi.mock('@/components/Crud', async (o) => ({ ...(await o<any>()), Crud: (props: any) => {
+  shown[props.k] = props;
+  return h('div', { 'data-directory': props.k }, rows[props.k]?.filter(props.filter || (() => true)).map((r) => r.name).join(', '));
+} }));
+
+it('separates work organizations from their people and never creates an organization from a person', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { Contacts } = await import('@/components/pages/people');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  const click = async (label: string) => {
+    const button = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+    expect(button, label).toBeTruthy();
+    await act(async () => { button!.click(); });
+  };
+  await act(async () => { root.render(h(Contacts)); });
+  await click('🏢 Bakery');
+  await click('🏢 Organizations');
+  expect(el.querySelector('[data-directory="ven"]')?.textContent).toBe('Flour Company');
+  expect(shown.ven.defaults.biz).toBe('1');
+  await click('👤 Vendor People');
+  expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Supplier Person');
+  expect(shown.con.defaults).toMatchObject({ biz: '1', isVen: 'on', side: 'Professional' });
+  add.mockClear(); patch.mockClear();
+  await act(async () => { shown.con.onAdded(rows.con[0]); shown.con.onEdited(rows.con[0], { ...rows.con[0], name: 'Updated Person' }); });
+  expect(add.mock.calls.some(([k]) => k === 'ven')).toBe(false);
+  expect(patch.mock.calls.some(([k]) => k === 'ven')).toBe(false);
+  await click('🏢 Office');
+  await click('🏢 Organizations');
+  expect(el.querySelector('[data-directory="ven"]')?.textContent).toBe('Office Supplier');
+  await act(async () => { root.unmount(); });
+  el.remove();
+});

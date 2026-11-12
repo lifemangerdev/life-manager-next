@@ -1895,7 +1895,7 @@ function VendorGroups({ rows, onOpen, by }: { rows: any[]; onOpen: (r: any) => v
 }
 
 type OrgRole = 'Lead' | 'Customer';
-function VendorDirectory({ role }: { role?: OrgRole } = {}) {
+export function VendorDirectory({ role, business }: { role?: OrgRole; business?: string } = {}) {
   const { list, patch, add, del } = useStore();
   const scopedList = useScopedList();
   const archBtn = useArchBtn();
@@ -1955,6 +1955,7 @@ function VendorDirectory({ role }: { role?: OrgRole } = {}) {
   // businesses with a tab here: open ones you've saved vendors for
   const venBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && list('ven').some((v: any) => !v.arch && v.share !== 'Personal' && inBiz(v, b.id)));
   const rows = scopedList('ven').filter((v: any) => !v.arch).map((v: any) => ({ v, ...spent(v.name) })).sort((a: any, b: any) => b.total - a.total);
+  if (business) return venList(business);
   if (role) {
     const work = [...list('biz').map((b: any) => ({ id: String(b.id), name: b.name || 'Business' })), ...list('wk').map((j: any) => ({ id: `wk:${j.id}`, name: j.company || 'Job' }))];
     if (!work.length) return <Empty>Add a business or job first to file organization leads or customers under it.</Empty>;

@@ -854,6 +854,7 @@ export const C: Record<string, Collection> = {
       { ...BIZ_F, l: 'Which work', many: true, ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
       f('isLead', 'Lead?', '🎯', 'checkbox', { filter: true, showWhen: ['side', ['Professional', 'Both']] }),
       f('isCust', 'Customer?', '🛒', 'checkbox', { filter: true, showWhen: ['side', ['Professional', 'Both']] }),
+      f('isVen', 'Vendor person?', '👤', 'checkbox', { filter: true, showWhen: ['side', ['Professional', 'Both']] }),
       // "Add in budget?": someone you pay for work gets a budget item; staff with a designation use the designation as the budget item instead of their name
       f('inBud', 'Add in budget?', '💰', 'checkbox', { noShow: true, showWhen: ['side', ['Professional', 'Both']] }),
       f('budCost', 'Pay', '💵', 'number', { m: true, opt: true, noCol: true, noShow: true, ph: 'e.g. 20000', showWhen: ['inBud', ['on']] }),
@@ -891,7 +892,7 @@ export const C: Record<string, Collection> = {
       f('skills', 'Skills', '🛠️', 'links', { sec: 'Other info', last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']], linkNew: 'sk' }),
       f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM, create: 'designation' }),
       // where they work or what they're connected with, from Lists › Vendors (a new name adds a vendor)
-      f('org', 'Organisation (works in / related to)', '🏢', 'links', { opt: true, filter: true, links: [['ven', 'name', '🏪 Vendor', 'logo']], linkNew: 'ven', ph: 'Search your vendors, or type a new name' }),
+      f('org', 'Organization (works in / related to)', '🏢', 'links', { opt: true, filter: true, links: [['ven', 'name', '🏪 Vendor', 'logo']], linkNew: 'ven', ph: 'Search your vendors, or type a new name' }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
       // your own labels (e.g. #school, #gym, #wedding-guest); ones used on other contacts are suggested
       f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. school, gym' }),

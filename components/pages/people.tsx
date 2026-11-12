@@ -11,6 +11,7 @@ import { syncBackLinks } from '@/lib/backlinks';
 import { FOLLOW_EVERY, followDue } from '@/lib/today';
 import { fmtDur, timeWith, TimeSpent, totalMins } from './timer';
 import { activeHabits } from './planner';
+import { VendorDirectory } from './lists';
 
 const titleCase = (s: string) => s.trim().toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase());
 
@@ -1072,8 +1073,6 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
   const [showArch, setShowArchState] = useState(false);
   useEffect(() => { try { setShowArchState(localStorage.getItem('lifemgr-con-arch') === '1'); } catch {} }, []);
   const setShowArch = (v: boolean) => { setShowArchState(v); try { localStorage.setItem('lifemgr-con-arch', v ? '1' : '0'); } catch {} };
-  // "Also a vendor?": the contact is also in Lists › Vendors (e.g. a shopkeeper you know), with its name and phone kept in
-  // step; unticking unlinks them and keeps both
   // no nickname: the first word of the name (Ramesh Kumar → Ramesh)
   const firstWord = (n: any) => String(n || '').trim().split(/\s+/)[0] || '';
   // saved with a Born in place but no country / state / city: worked out from the place
@@ -1123,16 +1122,6 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
   const famSync = (before: any, after: any) => famAll([[before, after]]);
   // links set before they went both ways (or before siblings shared parents) get filled in, once per visit
   useEffect(() => { famAll(list('con').filter((c: any) => FAMILY.some((f) => linkIds(c, f).length)).map((c: any) => [null, c] as [any, any])); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // `n` keeps the ids of vendors made in one go (a bulk edit) apart
-  const venLink = (c: any, n = 0) => {
-    const linked = list('ven').find((v: any) => String(v.con) === String(c.id));
-    const vendorRelation = [].concat(c.prel || []).some((v: any) => String(v).split(' › ')[0] === 'Vendor') || [].concat(c.rel || []).includes('Professional › Vendor') || c.bizRel === 'Vendor' || c.isVen;
-    if (!vendorRelation) { if (linked) patch('ven', linked.id, { con: null }); return; }
-    const phone = c.phone ? `${c.cc && !String(c.phone).startsWith('+') ? c.cc + ' ' : ''}${c.phone}` : '';
-    const v = linked || list('ven').find((x: any) => String(x.name || '').trim().toLowerCase() === String(c.name || '').trim().toLowerCase());
-    if (v) patch('ven', v.id, { name: c.name, ...(phone ? { phone } : {}), con: c.id, edited: new Date().toISOString() });
-    else add('ven', { id: Date.now() + n, name: c.name, phone, con: c.id, notes: c.email ? `Email: ${c.email}` : '', created: new Date().toISOString() });
-  };
   // in the personal list: personal and both-sides contacts (older ones without a side: those without a business)
   const personal = (c: any) => (c.side ? c.side !== 'Professional' : !bizIds(c).length);
   const ledgerOf = (c: any) => [...list('inc'), ...list('exp')].filter((r: any) => String(r.con) === String(c.id));
@@ -1255,12 +1244,12 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
           ? { label: 'By role', ic: '⭐', first: true, render: (rows, act) => <TeamByRole rows={rows} onOpen={act.edit} /> }
           : { label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
         // a new contact starts as Not so close, speaking Hindi and English (still editable); in a business's tab it's that business's
-        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }), ...(workRole === 'Lead' ? { isLead: 'on' } : workRole === 'Customer' ? { isCust: 'on' } : {}) }}
+        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }), ...(workRole === 'Lead' ? { isLead: 'on' } : workRole === 'Customer' ? { isCust: 'on' } : workRole === 'Vendor' ? { isVen: 'on' } : {}) }}
         editable
         confirmDelete="contact"
         prepEdit={(c) => { const b = budOfCon(c); return { ...c, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '', budRec: b?.rec || 'Monthly' }; }}
-        onAdded={(c) => { toBudget(c); famSync(null, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c); syncBackLinks(list, patch, 'con', 'edu', 'people', null, c); }}
-        onEdited={(b, c) => { toBudget(c); famSync(b, c); photoToGallery(c); venLink(c); nickFill(c); bornFill(c, b); syncBackLinks(list, patch, 'con', 'edu', 'people', b, c); }}
+        onAdded={(c) => { toBudget(c); famSync(null, c); photoToGallery(c); nickFill(c); bornFill(c); syncBackLinks(list, patch, 'con', 'edu', 'people', null, c); }}
+        onEdited={(b, c) => { toBudget(c); famSync(b, c); photoToGallery(c); nickFill(c); bornFill(c, b); syncBackLinks(list, patch, 'con', 'edu', 'people', b, c); }}
         onDeleted={(c) => { const b = budOfCon(c); if (b) patch('bud', b.id, { conId: '' }); syncBackLinks(list, patch, 'con', 'edu', 'people', c, null); }}
         onChange={(form, name) => {
           suggestGender(form, name);
@@ -1293,7 +1282,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
                 <option value="-">Stop</option>
               </select>
             )}
-            {archived ? null : <BulkContacts rows={rows} onDone={(after) => { after.forEach((c, i) => { venLink(c, i); nickFill(c); }); clear(); }} />}
+            {archived ? null : <BulkContacts rows={rows} onDone={(after) => { after.forEach((c) => { nickFill(c); }); clear(); }} />}
           </>
         )}
         extra={[SOCIAL_COL('con'), { l: 'Follow-up', ic: '📞', cell: (c) => {
@@ -1321,9 +1310,9 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
     </>
   );
   // a business's tab: the ones set to have one, and any other open business you've saved contacts for
-  const bizTabs = organizationRole ? list('biz') : list('biz').filter((b: any) => tabBiz(list).includes(b) || (!['Closed', 'Sold'].includes(b.status) && list('con').some((c: any) => !c.arch && inBiz(c, b.id))));
+  const bizTabs = organizationRole ? list('biz') : list('biz').filter((b: any) => tabBiz(list).includes(b) || (!['Closed', 'Sold'].includes(b.status) && [...list('con'), ...list('ven')].some((c: any) => !c.arch && inBiz(c, b.id))));
   // and a job's tab (e.g. Cofynd) once you've saved contacts for it
-  const jobTabs = list('wk').filter((w: any) => organizationRole || list('con').some((c: any) => !c.arch && inBiz(c, `wk:${w.id}`)));
+  const jobTabs = list('wk').filter((w: any) => organizationRole || [...list('con'), ...list('ven')].some((c: any) => !c.arch && inBiz(c, `wk:${w.id}`)));
   const allWorkTabs = [...bizTabs.map((b: any) => ({ id: String(b.id), name: b.name })), ...jobTabs.map((w: any) => ({ id: `wk:${w.id}`, name: w.company || 'Job' }))];
   const workTabs = organizationRole === 'All' ? allWorkTabs.filter((work) => list('con').some((c: any) => !c.arch && inBiz(c, work.id))) : allWorkTabs;
   if (organizationRole) {
@@ -1365,7 +1354,8 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
             ['🛒 Customers', <ListOrAnalytics key="customers" list={conList(b.id, 'Customer')} analytics={conAnalytics(b.id, 'Customer')} />],
             ['👥 Team', <ListOrAnalytics key="team" list={conList(b.id, 'Team')} analytics={conAnalytics(b.id, 'Team')} />],
             ['🗓️ Attendance', <Attendance key="attend" biz={b.id} />],
-            ['🏪 Vendors', <ListOrAnalytics key="vendors" list={conList(b.id, 'Vendor')} analytics={conAnalytics(b.id, 'Vendor')} />],
+            ['🏢 Organizations', <VendorDirectory key="organizations" business={b.id} />],
+            ['👤 Vendor People', <ListOrAnalytics key="vendor-people" list={<><Hint>People who work at your vendor organizations. Link each person using the Organization field.</Hint>{conList(b.id, 'Vendor')}</>} analytics={conAnalytics(b.id, 'Vendor')} />],
           ] as [string, ReactNode][])}
         />
       )] as [string, ReactNode]), ['🙏 Grateful', <GratefulContacts key="grateful" />]]}
