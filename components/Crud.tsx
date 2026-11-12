@@ -2196,7 +2196,13 @@ export function applyFilters(fields: Field[], rows: any[], flt: Record<string, s
   const d = mainDate(fields);
   return rows.filter((r) => {
     for (const f of pickFields(fields)) {
-      if (flt[f.n] && !passesPick(valuesOf(f, r, list), flt[f.n], !!flt[NOT + f.n], f.any)) return false;
+      if (f.t === 'phone' && flt[f.n]) {
+        const query = flt[f.n].replace(/\D/g, '');
+        const number = String(fieldVal(f, r) || '');
+        const full = number ? `${r[f.cc || 'cc'] || ''}${number}`.replace(/\D/g, '') : '';
+        const matches = !!query && full.includes(query);
+        if (matches === !!flt[NOT + f.n]) return false;
+      } else if (flt[f.n] && !passesPick(valuesOf(f, r, list), flt[f.n], !!flt[NOT + f.n], f.any)) return false;
       if (f.split && flt[f.n + SUBK] && !passesPick(valuesOf(f, r, list), flt[f.n + SUBK], !!flt[NOT + f.n + SUBK])) return false;
     }
     // 🆕 added on / ✏️ edited on (from – to), on lists that offer them
@@ -2233,7 +2239,7 @@ export function applyFilters(fields: Field[], rows: any[], flt: Record<string, s
 /** Search box, one dropdown per field with choices, a date range and open/done, built from the list's own fields. */
 /** The day (this device's) of a created / edited stamp, YYYY-MM-DD. */
 const stampDay = (iso: any) => { if (!iso) return ''; const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF, stamps }: { fields: Field[]; rows: any[]; flt: Record<string, string>; setFlt: (f: Record<string, string>) => void; shown: number; done: boolean; total?: ReactNode; nameF?: Field; stamps?: boolean }) {
+export function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF, stamps }: { fields: Field[]; rows: any[]; flt: Record<string, string>; setFlt: (f: Record<string, string>) => void; shown: number; done: boolean; total?: ReactNode; nameF?: Field; stamps?: boolean }) {
   const { list } = useStore();
   const set = (key: string, v: string) => setFlt({ ...flt, [key]: v });
   const d = mainDate(fields);
@@ -2278,7 +2284,7 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF, stamp
       return { f, opts, subs };
     })
     // a dropdown only helps when rows differ on that field (keep it if it's in use)
-    .filter(({ f, opts, subs }) => opts.length > 1 || flt[f.n] || f.t === 'checkbox' || (f.filter && opts.length > 0) || (subs?.length ?? 0) > 1 || !!flt[f.n + SUBK]);
+    .filter(({ f, opts, subs }) => (f.t === 'phone' && f.filter) || opts.length > 1 || flt[f.n] || f.t === 'checkbox' || (f.filter && opts.length > 0) || (subs?.length ?? 0) > 1 || !!flt[f.n + SUBK]);
   return (
     <div className="ffilters" role="search">
       {nameF ? (
@@ -2292,8 +2298,8 @@ function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF, stamp
       {picks.map(({ f, opts, subs }) => (
         <Fragment key={f.n}>
         <div className="fone"><small>{f.ic ? f.ic + ' ' : ''}{f.l}</small><span className={'fpick' + (flt[f.n] ? ' on' : '') + (flt[f.n] && flt[NOT + f.n] ? ' not' : '')}>
-          {isNot(f.n, f.l)}
-          {f.n === 'merch' ? <SearchPick
+          {isNot(f.n, f.l, f.t === 'phone' ? 'contains' : 'is', f.t === 'phone' ? 'does not contain' : 'is not')}
+          {f.t === 'phone' ? <input type="search" inputMode="tel" value={flt[f.n] || ''} onChange={(e) => pick(f.n, e.target.value)} aria-label={`Filter by ${f.l}`} placeholder="Search number…" /> : f.n === 'merch' ? <SearchPick
             opts={opts.map(([v, l]) => ({ v, l }))}
             value={flt[f.n] || ''} onPick={(v) => pick(f.n, v)}
             none="All" label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : undefined}
