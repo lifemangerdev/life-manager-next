@@ -79,3 +79,16 @@ describe('logins', () => {
     expect(twice({ pw: [{ id: 1, user: 'me@x.com' }] }).pw[0]).toMatchObject({ user: '', email: 'me@x.com' });
   });
 });
+
+it('unifies personal vendor people with the shared Vendor relationship without changing their mode', () => {
+  const raw = { con: [
+    { id: 1, side: 'Personal', personalVendor: true },
+    { id: 2, side: 'Both', personalVendor: true, bizRel: ['Team', 'Vendor'], biz: ['7'] },
+    { id: 3, side: 'Personal', personalVendor: false },
+  ] };
+  const contacts = twice(raw).con;
+  expect(contacts[0]).toMatchObject({ side: 'Personal', bizRel: ['Vendor'] });
+  expect(contacts[1]).toMatchObject({ side: 'Both', bizRel: ['Team', 'Vendor'], biz: ['7'] });
+  expect(contacts.every((c: any) => !('personalVendor' in c))).toBe(true);
+  expect(contacts[2].bizRel).toBeUndefined();
+});

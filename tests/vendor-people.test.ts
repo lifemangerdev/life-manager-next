@@ -115,8 +115,8 @@ it('shows personal vendor people in Personal mode and keeps work-only vendors ou
   const { setScope } = await import('@/lib/scope');
   setScope('life');
   rows.con.push(
-    { id: 50, name: 'Personal Plumber', side: 'Personal', personalVendor: true, org: ['ven:10'] },
-    { id: 51, name: 'Shared Vendor Person', side: 'Both', biz: ['1'], personalVendor: true, bizRel: ['Team'] },
+    { id: 50, name: 'Personal Plumber', side: 'Personal', bizRel: ['Vendor'], org: ['ven:10'] },
+    { id: 51, name: 'Shared Vendor Person', side: 'Both', biz: ['1'], bizRel: ['Team', 'Vendor'] },
     { id: 52, name: 'Personal Friend', side: 'Personal' },
   );
   const { Contacts } = await import('@/components/pages/people');
@@ -129,8 +129,8 @@ it('shows personal vendor people in Personal mode and keeps work-only vendors ou
   await act(async () => { root.render(h(Contacts)); });
   await click('👤 Personal'); await click('👤 Vendor People');
   expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Personal Plumber, Shared Vendor Person');
-  expect(shown.con.defaults).toMatchObject({ side: 'Personal', personalVendor: 'on' });
-  expect(shown.con.defaults.bizRel).toBeUndefined();
+  expect(shown.con.defaults).toMatchObject({ side: 'Personal', bizRel: 'Vendor' });
+  expect(shown.con.defaults.personalVendor).toBeUndefined();
   expect(shown.con.defaults.biz).toBeUndefined();
   await act(async () => { root.unmount(); }); el.remove(); setScope('all');
 });

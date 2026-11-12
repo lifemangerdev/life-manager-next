@@ -851,10 +851,9 @@ export const C: Record<string, Collection> = {
       // asked first: personal, professional or both — a professional one belongs to a business (e.g. a supplier of Owala's Kitchen)
       f('name', 'Name', '👤'), // Other: neither (a helpline, a delivery person…): it's listed with personal contacts, with no relation asked
       f('side', 'Personal or professional?', '🧭', 'select', { o: ['Personal', 'Professional', 'Both', 'Other'], filter: true }),
-      f('personalVendor', 'Personal vendor person?', '👤', 'checkbox', { opt: true, filter: true, showWhen: ['side', ['Personal', 'Both']] }),
       // one of your businesses (its id: the contact shows in that business's tab) or one of your jobs ("wk:<id>")
       { ...BIZ_F, l: 'Which work', many: true, ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
-      f('bizRel', 'Professional relationship', '💼', 'chips', { o: ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'], ph: 'Select one or more professional relationships', noCreate: true, full: true, opt: true, filter: true, showWhen: ['side', ['Professional', 'Both']], needWhen: (fd) => ['Professional', 'Both'].includes(String(fd.get('side') || '')) }),
+      f('bizRel', 'Professional relationship', '💼', 'chips', { o: ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'], ph: 'Select one or more professional relationships', noCreate: true, full: true, opt: true, filter: true, labelWhen: ['side', ['Personal'], 'Relationship'], showWhen: ['side', ['Personal', 'Professional', 'Both']], needWhen: (fd) => ['Professional', 'Both'].includes(String(fd.get('side') || '')) }),
       f('teamStatus', 'Team status', '👥', 'select', { o: ['Active', 'Applicant', 'Left'], default: 'Active', filter: true, showWhen: ['bizRel', ['Team']] }),
       // "Add in budget?": someone you pay for work gets a budget item; staff with a designation use the designation as the budget item instead of their name
       f('inBud', 'Add in budget?', '💰', 'checkbox', { noShow: true, showWhen: ['side', ['Professional', 'Both']] }),
@@ -1207,7 +1206,7 @@ export const BUD_VAR_LOCK = C.bud.f.map((x) => x.n).filter((n) => !BUD_VAR_OWN.i
 C.bud.f.find((x) => x.n === 'varOf')!.pull!.lock = BUD_VAR_LOCK;
 
 C.nm = {
-  f: C.con.f.filter((x) => !['followEvery', 'followOn', 'edu', 'side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'spouse', 'metOnline', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isLead', 'isCust', 'custOf', 'personalVendor'].includes(x.n)).flatMap((x) =>
+  f: C.con.f.filter((x) => !['followEvery', 'followOn', 'edu', 'side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'spouse', 'metOnline', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isLead', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'
       ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true }),
           f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title'], ['pod', 'title'], ['blog', 'title']], ph: 'Search your books, movies, songs, podcasts… or type a title' })]

@@ -13,6 +13,12 @@ export function upgrade(raw: any) {
   if (!raw.me && raw.prof && (raw.prof.name || raw.prof.email || raw.prof.phone)) {
     raw.me = { name: raw.prof.name, email: raw.prof.email, phone: raw.prof.phone, cc: raw.prof.cc };
   }
+  // Vendor people use the same relationship in Personal and Work; the side controls their view.
+  if (Array.isArray(raw.con)) raw.con = raw.con.map((contact: any) => {
+    if (!Object.prototype.hasOwnProperty.call(contact, 'personalVendor')) return contact;
+    const { personalVendor, ...rest } = contact;
+    return personalVendor ? { ...rest, bizRel: [...new Set([].concat(rest.bizRel || []).concat('Vendor' as never))] } : rest;
+  });
   let nid = Date.now();
   // Snack became the Meal planner's own heading
   const MID = 'Afternoon ~ Evening mid';
