@@ -2761,13 +2761,15 @@ export function FirstMet({ date }: { date: string }) {
   const online = list('con').filter((c: any) => c.metOnline === date);
   if (!met.length && !online.length) return null;
   const place = (id: any) => (id ? list('plc').find((p: any) => String(p.id) === String(id))?.title || '' : '');
+  // their relation(s) to you, personal and professional, in brackets after the name
+  const relOf = (c: any) => { const r = [...new Set([...[].concat(c.rel || []), ...[].concat(c.prel || [])].map((v: any) => String(v || '').trim()).filter(Boolean))].join(', '); return r ? <span className="mu"> ({r})</span> : null; };
   return (
     <div className="jr-ate">
-      {online.length ? <><h4>🌐 First met online <small className="mu" style={{ fontWeight: 400 }}>from your Contacts</small></h4><ul>{online.map((c: any) => <li key={c.id} className="withpic">{c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <span aria-hidden="true">👤</span>}<b>{c.name}</b></li>)}</ul></> : null}
+      {online.length ? <><h4>🌐 First met online <small className="mu" style={{ fontWeight: 400 }}>from your Contacts</small></h4><ul>{online.map((c: any) => <li key={c.id} className="withpic">{c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <span aria-hidden="true">👤</span>}<b>{c.name}</b>{relOf(c)}</li>)}</ul></> : null}
       {met.length ? <>
       <h4>👋 First met in person <small className="mu" style={{ fontWeight: 400 }}>from your Contacts</small></h4>
       <ul>
-        {met.map((c: any) => <li key={c.id} className="withpic">{c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <span aria-hidden="true">👤</span>}<b>{c.name}</b>{place(c.metAt) ? <span className="mu"> · at {place(c.metAt)}</span> : null}</li>)}
+        {met.map((c: any) => <li key={c.id} className="withpic">{c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <span aria-hidden="true">👤</span>}<b>{c.name}</b>{relOf(c)}{place(c.metAt) ? <span className="mu"> · at {place(c.metAt)}</span> : null}</li>)}
       </ul>
       </> : null}
     </div>
@@ -2805,6 +2807,9 @@ export function DayMoney({ date }: { date: string }) {
   const items = (rows: any[], kind: 'exp' | 'inc' | 'debt' | 'inv', lvl: number, n = kind === 'debt' ? 'bal' : kind === 'inv' ? 'cost' : 'amt') =>
     rows.map((r: any) => <li key={`${kind}${r.id}${lvl}`} className={`lvl${lvl} jr-item`}><span>{nameOf(r, kind)}</span><span>{money(+r[n] || 0)}</span></li>);
   const R = m.rows;
+  // 🏦 each bank account's balance under the total, largest first: "HDFC Bank · Savings · Asha"
+  const banks = list('bank').filter((b: any) => !b.arch).sort((a: any, b: any) => (+b.bal || 0) - (+a.bal || 0));
+  const bankName = (b: any) => [b.bank || 'Bank account', b.atype, cons.find((c: any) => String(c.id) === String(b.con))?.name].filter(Boolean).join(' · ');
   return (
     <div className="jr-ate jr-money">
       <h4>💰 Money today <small className="mu" style={{ fontWeight: 400 }}>from Finance</small></h4>
@@ -2812,7 +2817,7 @@ export function DayMoney({ date }: { date: string }) {
         {line('Money in', m.in)}{line('Earning', m.earning, 1)}{items(R.earning, 'inc', 2)}{line('Got', m.got, 1)}{items(R.got, 'inc', 2)}{line('Debt taken', m.taken, 1)}{items(R.taken, 'inc', 2)}
         {line('Money out', m.out)}{line('Spent', m.spent, 1)}{items(R.spentOther, 'exp', 2)}{line('Needs', m.needs, 2)}{items(R.needs, 'exp', 3)}{line('Wants', m.wants, 2)}{items(R.wants, 'exp', 3)}
         {line('Donated', m.donated, 1)}{items(R.donated, 'exp', 2)}{line('Debt cleared', m.cleared, 1)}{items(R.cleared, 'exp', 2)}{line('Debt gave', m.lent, 1)}{items(R.lent, 'debt', 2)}{line('Invested', m.invested, 1)}{items(R.invested, 'inv', 2)}
-        {isToday ? <>{line('Total bank balance', m.bank)}{line('Total debt', m.debt)}</> : null}
+        {isToday ? <>{line('Total bank balance', m.bank)}{banks.map((b: any) => <li key={`bank${b.id}`} className="lvl1 jr-item"><span>{bankName(b)}</span><span>{money(+b.bal || 0)}</span></li>)}{line('Total debt', m.debt)}</> : null}
       </ul>
     </div>
   );

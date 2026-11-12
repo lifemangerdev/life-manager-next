@@ -342,6 +342,18 @@ describe('journal money', () => {
     for (const x of ['Money in', 'Earning', 'Got', 'Debt taken', 'Money out', 'Spent', 'Needs', 'Wants', 'Donated', 'Debt cleared', 'Debt gave', 'Invested', 'Total bank balance', 'Total debt']) expect(html).toContain(x);
     expect(empty).toBe('');
   });
+  it('lists each bank account’s balance under today’s total, largest first', async () => {
+    const { DayMoney } = await import('@/components/pages/planner');
+    const { today } = await import('@/lib/util');
+    const before = store.list;
+    store.list = (k: string) => (k === 'bank' ? [{ id: 1, bank: 'SBI', bal: 500 }, { id: 2, bank: 'HDFC Bank', atype: 'Savings', bal: 9000 }, { id: 3, bank: 'Old', bal: 1, arch: true }] : []);
+    const html = renderToString(h(DayMoney, { date: today() }));
+    store.list = before;
+    expect(html.indexOf('HDFC Bank · Savings')).toBeGreaterThan(html.indexOf('Total bank balance'));
+    expect(html.indexOf('SBI')).toBeGreaterThan(html.indexOf('HDFC Bank'));
+    expect(html.indexOf('Total debt')).toBeGreaterThan(html.indexOf('SBI'));
+    expect(html).not.toContain('Old');
+  });
 });
 describe('a checklist item', () => {
   it('can run over several lines', async () => {
