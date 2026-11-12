@@ -62,7 +62,7 @@ type Draft = { name: string; nick?: string; phone?: string; email?: string; bday
 
 /** A parsed contact as a stored row. */
 function toRow(d: Draft, id: number) {
-  const row: any = { id, name: d.name.trim(), nick: d.nick || '', photo: null, gender: d.gender || '', rel: '', desig: d.title || '', cc: '+91', phone: '', email: d.email || '', li: '', ig: '', x: '', bcountry: '', bstate: '', bcity: '', bday: d.bday || '', anniv: d.anniv || '', met: '', last: '', died: '', created: new Date().toISOString() };
+  const row: any = { id, name: d.name.trim(), nick: d.nick || '', photo: null, gender: d.gender || '', rel: '', desig: d.title ? [d.title] : [], cc: '+91', phone: '', email: d.email || '', li: '', ig: '', x: '', bcountry: '', bstate: '', bcity: '', bday: d.bday || '', anniv: d.anniv || '', met: '', last: '', died: '', created: new Date().toISOString() };
   if (d.phone) Object.assign(row, splitPhone(d.phone));
   const notes = [d.notes || ''];
   if (d.org) notes.push(`Company: ${d.org}`);
@@ -185,7 +185,7 @@ export function contactsToCSV(cs: any[]) {
     const last = parts.length > 1 ? parts.pop()! : '';
     const sites = [['LinkedIn', linkOf(c, 'li')], ['Instagram', linkOf(c, 'ig')], ['X', linkOf(c, 'x')]];
     return [parts.join(' '), last, c.nick || '', c.bday || '', c.gender || '', extraNotes(c), '* myContacts', c.email ? '* Other' : '', c.email || '', c.phone ? 'Mobile' : '', fullPhone(c),
-      c.desig || '', ...sites.flatMap(([l, u]) => (u ? [l, u] : ['', ''])), c.anniv ? 'Anniversary' : '', c.anniv || ''];
+      [].concat(c.desig || []).join(', '), ...sites.flatMap(([l, u]) => (u ? [l, u] : ['', ''])), c.anniv ? 'Anniversary' : '', c.anniv || ''];
   });
   return [head, ...rows].map((r) => r.map((v) => csvCell(String(v ?? ''))).join(',')).join('\r\n');
 }
@@ -203,7 +203,7 @@ export function contactsToVCard(cs: any[]) {
     if (c.email) l.push(`EMAIL;TYPE=INTERNET:${c.email}`);
     if (c.bday) l.push(`BDAY:${c.bday}`);
     if (c.anniv) l.push(`X-ANNIVERSARY:${c.anniv}`);
-    if (c.desig) l.push(`TITLE:${vEsc(c.desig)}`);
+    if ([].concat(c.desig || []).length) l.push(`TITLE:${vEsc([].concat(c.desig || []).join(', '))}`);
     ['li', 'ig', 'x'].forEach((k) => { const u = linkOf(c, k); if (u) l.push(`URL:${u}`); });
     const n = extraNotes(c);
     if (n) l.push(`NOTE:${vEsc(n)}`);

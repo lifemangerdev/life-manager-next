@@ -91,8 +91,10 @@ function Delegated({ contact, vendor }: { contact: any; vendor?: boolean }) {
  * Money in and out with a contact, or (`vendor`) every expense whose Merchant is this vendor, with a running balance.
  * `contact` is the contact, or a vendor as { id, name, photo }.
  */
+/** A contact's designations (several can be picked; older rows saved one as text). */
+export const desigsOf = (c: any): string[] => [...new Set(([] as any[]).concat(c?.desig || []).map((v) => String(v || '').trim()).filter(Boolean))];
 /** What a contact's pay means for its budget item. */
-const budgetRoleName = (c: any) => String(c.desig || '').trim();
+const budgetRoleName = (c: any) => desigsOf(c)[0] || '';
 const payPatch = (c: any, b: any) => { const cost = +c.budCost || 0; return { name: budgetRoleName(c) || c.name, rec: c.budRec || b.rec || 'Monthly', biz: bizIds(c).filter((x) => !x.startsWith('wk:')), edited: new Date().toISOString(), ...(cost ? { ideal: cost, lim: cost * (+b.qty || 1) } : {}) }; };
 /** A work budget item already there under this contact's name or designation, not yet linked: reused rather than entered twice. */
 export const findPayBudget = (buds: any[], c: any) => {
@@ -974,7 +976,7 @@ export function TeamByRole({ rows, onOpen }: { rows: any[]; onOpen: (r: any) => 
     setEditing('');
   };
   return <Fragment>
-    <GroupedCards k="con" rows={rows} extraGroups={Object.keys(roleData).filter((name) => roleData[name]?.star)} groupOf={(c) => String(c.desig || '').trim()} groupLabel={(g) => <>💼 {g}</>} none="No designation"
+    <GroupedCards k="con" rows={rows} extraGroups={Object.keys(roleData).filter((name) => roleData[name]?.star)} groupOf={(c) => desigsOf(c)} groupLabel={(g) => <>💼 {g}</>} none="No designation"
       mark={{ field: 'star', on: '⭐', off: '☆', word: 'Star', done: 'Starred' }} onOpen={onOpen}
       groupExtra={(role) => {
         const data = roleData[role] || {};
@@ -1159,7 +1161,9 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
     const countries = count((c) => c.bcountry, true);
     const states = count((c) => c.bstate, true);
     const cities = count((c) => c.bcity, true);
-    const desigs = count((c) => c.desig, true);
+    // each designation a contact has counts once
+    const desigs: Record<string, number> = {};
+    cs.forEach((c: any) => new Set(desigsOf(c).map(titleCase)).forEach((v) => { desigs[v] = (desigs[v] || 0) + 1; }));
     // each relation a contact has counts once (personal and professional)
     const relations: Record<string, number> = {};
     cs.forEach((c: any) => [...[].concat(c.rel || []), ...[].concat(c.prel || [])].forEach((v: any) => { if (v) relations[v] = (relations[v] || 0) + 1; }));

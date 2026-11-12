@@ -690,7 +690,7 @@ function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: string[]
     setQ('');
   };
   // a name not used yet offers "＋ Create" unless this field only allows configured choices
-  const dd = useDropdown(items, q, addVal, f.noCreate ? undefined : (v) => !vals.some((x) => x.toLowerCase() === v.replace(hash ? /^#+/ : /^$/, '').toLowerCase()), '', !!f.swatch);
+  const dd = useDropdown(items, q, addVal, f.noCreate ? undefined : (v) => !vals.some((x) => x.toLowerCase() === v.replace(hash ? /^#+/ : /^$/, '').toLowerCase()), f.create || '', !!f.swatch);
   return (
     <div className="chips sug" ref={box} data-chips={f.n}>
       {vals.map((v) => (

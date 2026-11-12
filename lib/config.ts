@@ -889,7 +889,8 @@ export const C: Record<string, Collection> = {
       f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),
       f('edu', 'School / college', '🏫', 'links', { sec: 'Other info', last: 3, opt: true, noCol: true, ph: 'Search your institutes, or type a new one', links: [['edu', 'name', '🏫 Institute', 'photo']], linkNew: 'edu' }),
       f('skills', 'Skills', '🛠️', 'links', { sec: 'Other info', last: 3, opt: true, ph: 'Search your skills list', links: [['sk', 'title', '🛠️ Skill', 'photo']], linkNew: 'sk' }),
-      f('desig', 'Designation', '💼', 'combo', { last: 4, opt: true, ph: 'Search or type a designation', from: DESIG_FROM, create: 'designation' }),
+      // several designations allowed (e.g. Chef and Manager); older rows saved one as plain text
+      f('desig', 'Designation', '💼', 'chips', { last: 4, opt: true, ph: 'Search or type designations', from: DESIG_FROM, create: 'designation' }),
       // where they work or what they're connected with, from Lists › Vendors (a new name adds a vendor)
       f('org', 'Organization (works in / related to)', '🏢', 'links', { opt: true, filter: true, links: [['ven', 'name', '🏪 Vendor', 'logo']], linkNew: 'ven', ph: 'Search your vendors, or type a new name' }),
       f('langs', 'Languages spoken', '🗣️', 'chips', { last: 1, opt: true, o: LANGUAGES, from: [['con', 'langs']], ph: 'Search or add a language' }),
