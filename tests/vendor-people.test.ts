@@ -83,6 +83,8 @@ it('filters Team status tabs, treats existing members as active, and presets new
 
 it('gives Wayvane Operator and Broker tabs with matching contacts and new-contact defaults', async () => {
   window.history.replaceState({}, '', '/');
+  const { setScope } = await import('@/lib/scope');
+  setScope('work');
   rows.biz.push({ id: 4, name: 'Wayvane', status: 'Active' });
   rows.con.push(
     { id: 40, name: 'Operator Person', side: 'Professional', biz: ['4'], bizRel: ['Operator'] },
@@ -102,12 +104,17 @@ it('gives Wayvane Operator and Broker tabs with matching contacts and new-contac
   await click('🏢 Wayvane'); await click('⚙️ Operators');
   expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Operator Person');
   expect(shown.con.defaults).toMatchObject({ biz: '4', bizRel: 'Operator' });
+  expect(shown.con.hideCols).toEqual(expect.arrayContaining(['side', 'nick', 'close', 'addr', 'teamStatus']));
   await click('🤝 Brokers');
   expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Broker Person');
   expect(shown.con.defaults).toMatchObject({ biz: '4', bizRel: 'Broker' });
   await click('🛒 Customers');
   expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Broker Person');
-  await act(async () => { root.unmount(); }); el.remove();
+  expect(shown.con.hideCols).toContain('teamStatus');
+  await click('👥 Team');
+  expect(shown.con.hideCols).not.toContain('teamStatus');
+  expect(shown.con.hideCols).toEqual(expect.arrayContaining(['side', 'nick', 'close', 'addr']));
+  await act(async () => { root.unmount(); }); el.remove(); setScope('all');
 });
 
 it('shows personal vendor people in Personal mode and keeps work-only vendors out', async () => {
