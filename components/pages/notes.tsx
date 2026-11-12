@@ -215,18 +215,21 @@ function NoteList({ which: tabWhich }: { which: Which }) {
       </div>
       {all.length ? (
         <div className="lbar">
-          {all.length > 1 ? <button type="button" className={'fclear' + (active ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>🔎 Filter{active ? ' (active)' : ''}</button> : null}
-          <div style={{ flex: 1 }} />
+          {/* 🔎 search, always in view: titles, words, sheet cells, tags and folders */}
+          <div role="search" style={{ flex: 1, minWidth: 180, display: 'flex', gap: 6, alignItems: 'center' }}>
+            <input type="search" placeholder="🔎 Search notes…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search notes" style={{ flex: 1, minWidth: 0 }} />
+            {q ? <span className="mu fcount" style={{ whiteSpace: 'nowrap' }}>{rows.length} of {all.length}</span> : null}
+          </div>
+          {folders.length || tags.length ? <button type="button" className={'fclear' + (folder || tag ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>⚙️ Filter{folder || tag ? ' (active)' : ''}</button> : null}
           <div className="vtog" role="group" aria-label="View">
             <button type="button" className={mode === 'table' ? 'on' : ''} aria-pressed={mode === 'table'} onClick={() => setMode('table')}>☰ Table</button>
             <button type="button" className={mode === 'gallery' ? 'on' : ''} aria-pressed={mode === 'gallery'} onClick={() => setMode('gallery')}>▦ Gallery</button>
           </div>
         </div>
       ) : null}
-      {all.length > 1 && filtersOpen ? (
-        <div className="fbar" role="search">
-          {all.length > 1 ? <>
-          <input type="search" placeholder="🔎 Search notes…" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search notes" />
+      {(folders.length || tags.length) && filtersOpen ? (
+        <div className="fbar">
+          {all.length ? <>
           {folders.length ? (
             <select value={folder} onChange={(e) => setFolder(e.target.value)} className={folder ? 'set' : ''} aria-label="Filter by folder">
               <option value="">📁 Folder: All</option>
