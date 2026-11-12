@@ -1144,7 +1144,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
   const scoped = useScopedList();
   const conAnalytics = (biz: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor' | 'Operator' | 'Broker', teamStatus?: TeamStatus) => {
     const cs = scoped('con').filter((c: any) => !c.arch && inTeamStatus(c, teamStatus) &&
-      ((biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole)))
+      ((biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || (!biz && workRole === 'Vendor' && c.personalVendor) || hasWorkRole(c, workRole)))
     );
     const count = (get: (c: any) => string, norm?: boolean) => {
       const o: Record<string, number> = {};
@@ -1217,7 +1217,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
   // a business's or a job's (wk:id) name, for its tab
   const tabName = (id: string) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : list('biz').find((b: any) => String(b.id) === id)?.name || '');
   // whose contacts a tab shows, archived or not
-  const inConTab = (c: any, biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor' | 'Operator' | 'Broker', teamStatus?: TeamStatus) => inTeamStatus(c, teamStatus) && (biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole));
+  const inConTab = (c: any, biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor' | 'Operator' | 'Broker', teamStatus?: TeamStatus) => inTeamStatus(c, teamStatus) && (biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || (!biz && workRole === 'Vendor' && c.personalVendor) || hasWorkRole(c, workRole));
   const conList = (biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor' | 'Operator' | 'Broker', archived?: boolean, teamStatus?: TeamStatus) => (
     <>
       {soon.length && !archived ? (
@@ -1247,7 +1247,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
           ? { label: 'By role', ic: '⭐', first: true, render: (rows, act) => <TeamByRole rows={rows} onOpen={act.edit} /> }
           : { label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
         // a new contact starts as Not so close, speaking Hindi and English (still editable); in a business's tab it's that business's
-        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: scope === 'work' ? 'Professional' : 'Personal' }), ...(workRole ? { bizRel: workRole } : {}), ...(workRole === 'Lead' ? { isLead: 'on' } : workRole === 'Customer' ? { isCust: 'on' } : workRole === 'Vendor' ? { isVen: 'on' } : workRole === 'Team' ? { prel: ['Team'], teamStatus: teamStatus || 'Active' } : {}) }}
+        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: scope === 'work' ? 'Professional' : 'Personal' }), ...(workRole ? !biz && workRole === 'Vendor' ? { personalVendor: 'on' } : { bizRel: workRole } : {}), ...(workRole === 'Lead' ? { isLead: 'on' } : workRole === 'Customer' ? { isCust: 'on' } : workRole === 'Vendor' ? { isVen: 'on' } : workRole === 'Team' ? { prel: ['Team'], teamStatus: teamStatus || 'Active' } : {}) }}
         editable
         confirmDelete="contact"
         prepEdit={(c) => { const b = budOfCon(c); return { ...c, bizRel: c.bizRel || ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Broker'].filter((role) => hasWorkRole(c, role as 'Lead' | 'Customer' | 'Vendor' | 'Team' | 'Operator' | 'Broker')) || '', inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '', budRec: b?.rec || 'Monthly' }; }}
@@ -1352,7 +1352,9 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
     <Tabbed
       // next to a business's tab, the main one is your personal list
       label={workTabs.length > 0 ? '👤 Personal' : 'Contacts'}
-      main={<ListOrAnalytics list={conList()} analytics={conAnalytics('')} />}
+      main={<Tabbed label="🗂️ All" main={<ListOrAnalytics list={conList()} analytics={conAnalytics('')} />} more={[
+        ['👤 Vendor People', <ListOrAnalytics key="personal-vendors" list={<><Hint>People at your personal vendors. Link their vendor using the Organization field.</Hint>{conList(undefined, 'Vendor')}</>} analytics={conAnalytics('', 'Vendor')} />],
+      ]} />}
       // always: 🗂️ All, then 👤 Personal, then each business
       before={workTabs.length ? [['🗂️ All', <ListOrAnalytics key="all" list={conList('*')} analytics={conAnalytics('*')} />]] : undefined}
       more={[...workTabs.map((b) => [`🏢 ${b.name}`, (
