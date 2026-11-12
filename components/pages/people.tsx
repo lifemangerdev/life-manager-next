@@ -948,7 +948,8 @@ function ShareContact({ c }: { c: any }) {
 /** Whether a contact is a customer, someone on the team or a vendor: from their relations, or their own ticks. */
 export const hasWorkRole = (c: any, role: 'Lead' | 'Customer' | 'Team' | 'Vendor') => {
   const wanted = role.toLowerCase();
-  if (['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'].includes(c.bizRel)) return c.bizRel.toLowerCase() === wanted;
+  const selected = ([] as string[]).concat(c.bizRel || []).filter((value) => ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'].includes(value));
+  if (selected.length) return selected.some((value) => value.toLowerCase() === wanted);
   const values = [...[].concat(c.prel || []), ...[].concat(c.rel || []), ...[].concat(c.bizRel || [])];
   if (wanted === 'lead' && c.isLead) return true;
   if (wanted === 'vendor' && c.isVen) return true;
@@ -1249,7 +1250,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
         defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: scope === 'work' ? 'Professional' : 'Personal' }), ...(workRole ? { bizRel: workRole } : {}), ...(workRole === 'Lead' ? { isLead: 'on' } : workRole === 'Customer' ? { isCust: 'on' } : workRole === 'Vendor' ? { isVen: 'on' } : workRole === 'Team' ? { prel: ['Team'], teamStatus: teamStatus || 'Active' } : {}) }}
         editable
         confirmDelete="contact"
-        prepEdit={(c) => { const b = budOfCon(c); return { ...c, bizRel: c.bizRel || ['Lead', 'Customer', 'Vendor', 'Team'].find((role) => hasWorkRole(c, role as 'Lead' | 'Customer' | 'Vendor' | 'Team')) || '', inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '', budRec: b?.rec || 'Monthly' }; }}
+        prepEdit={(c) => { const b = budOfCon(c); return { ...c, bizRel: c.bizRel || ['Lead', 'Customer', 'Vendor', 'Team'].filter((role) => hasWorkRole(c, role as 'Lead' | 'Customer' | 'Vendor' | 'Team')) || '', inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '', budRec: b?.rec || 'Monthly' }; }}
         onAdded={(c) => { toBudget(c); famSync(null, c); photoToGallery(c); nickFill(c); bornFill(c); syncBackLinks(list, patch, 'con', 'edu', 'people', null, c); }}
         onEdited={(b, c) => { toBudget(c); famSync(b, c); photoToGallery(c); nickFill(c); bornFill(c, b); syncBackLinks(list, patch, 'con', 'edu', 'people', b, c); }}
         onDeleted={(c) => { const b = budOfCon(c); if (b) patch('bud', b.id, { conId: '' }); syncBackLinks(list, patch, 'con', 'edu', 'people', c, null); }}

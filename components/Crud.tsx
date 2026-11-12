@@ -2803,7 +2803,7 @@ export function Crud({
         const el = (form.elements as any).namedItem(dep) as any;
         // a tick box counts as 'on' when ticked and '' when not; a group of tick boxes (e.g. platforms) as the ticked ones
         const group = el && typeof el.length === 'number' && !(el instanceof HTMLSelectElement) ? Array.from(el as ArrayLike<HTMLInputElement>) : null;
-        const picked = group ? group.filter((x) => x.checked).map((x) => x.value) : el?.type === 'checkbox' && el.value !== 'on' ? (el.checked ? [el.value] : []) : null;
+        const picked = group ? group.filter((x) => x.type === 'hidden' || x.checked).map((x) => x.value) : el?.type === 'checkbox' && el.value !== 'on' ? (el.checked ? [el.value] : []) : null;
         const v = el?.type === 'checkbox' && !picked ? (el.checked ? 'on' : '') : el?.value ?? '';
         return picked ? (vals.includes('*') ? picked.length > 0 : picked.some((x) => vals.includes(x))) : vals.includes('*') ? Boolean(v) : vals.includes(v);
       };
