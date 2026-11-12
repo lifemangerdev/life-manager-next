@@ -12,6 +12,7 @@ import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categorie
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, checkItems, ChecklistView, Crud, FoldAllBar, FoldBtn, Hint, LinkText, safeText, statusCls, useFolded } from '../Crud';
 import { Todo, TodoAnalytics, todoCatLabel, useTodoEditor } from './planner';
+import { Budget } from './finance';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 
 /** Sub tasks ticked off, as "3 / 5". */
@@ -121,6 +122,8 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
   const price = (b: any) => +b.cur || +b.ideal || +b.min || 0;
   // ＋ the rest of them, right here (not off to Budget)
   const [allAsap, setAllAsap] = useState(false);
+  // ✏️ a Buy ASAP item opens in Budget's own edit pop-up, right here
+  const budApi = useRef<{ edit: (row: any) => void } | null>(null);
   // a click anywhere on a row opens it, except on its own controls (tick box, status, ▸ / ▾)
   const rowOpen = (fn: () => void) => (e: any) => { if (!(e.target as HTMLElement).closest('input, select, .grp-fold, .fclear, a')) fn(); };
   // ✏️ a task opens in its edit pop-up, right here
@@ -215,15 +218,16 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
         {asap.length ? (
           <ul className="ov-list">
             {(allAsap ? asap : asap.slice(0, MAX)).map((b: any) => (
-              <li key={b.id}>
+              <li key={b.id} className="ov-row" onClick={rowOpen(() => budApi.current?.edit(b))}>
                 {b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : null}
-                <span className="ov-t">{safeText(b.name) || 'Untitled item'}</span>
+                <button type="button" className="ov-t ov-open" title="Open this item">{safeText(b.name) || 'Untitled item'}</button>
                 <small className="mu">{[price(b) ? money(price(b) * (+b.qty || 1)) : '', +b.qty > 1 ? `× ${b.qty}` : '', budHave(b) ? `📦 have ${budHave(b)} of ${budNeed(b)}` : ''].filter(Boolean).join(' · ')}</small>
                 <button type="button" className="fclear" title="Bought: mark it in stock (it leaves this list)" onClick={() => patch('bud', b.id, { ...stockAs(b, true), edited: new Date().toISOString() })}>🛒 Bought</button>
               </li>
             ))}
           </ul>
         ) : <p className="mu">{query.trim() ? 'No urgent purchases match this search.' : <>Nothing to buy urgently 🎉 <small>(budget items marked Important and Urgent, and out of stock, show here)</small></>}</p>}
+        <Budget editor={(api) => (budApi.current = api)} />
         {asap.length > MAX ? <button type="button" className="fclear ov-more" onClick={() => setAllAsap(!allAsap)}>{allAsap ? '− Show fewer' : `＋ Show ${asap.length - MAX} more items`}</button> : null}
       </section>
     </div>

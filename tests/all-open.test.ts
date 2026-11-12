@@ -13,6 +13,7 @@ const rows: Record<string, any[]> = {
     { id: 1, title: 'Run a marathon', share: 'Personal', status: 'Not started' },
     { id: 2, title: 'Double revenue', share: 'Work', status: 'Not started' },
   ],
+  bud: [{ id: 9, name: 'Printer ink', share: 'Personal', important: true, urgent: true, stock: false, qty: '1', rec: 'Monthly' }],
 };
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
@@ -39,5 +40,14 @@ it('Vision and Goals › All: a task and a goal open in their edit pop-ups on a 
   // the goal's row (not only its name) opens it too
   await click(/Run a marathon/, '.ov-row');
   expect(el.querySelector('.modal-bg #edit-title')?.textContent).toContain('Run a marathon');
+  localStorage.removeItem('lifemgr-goal-level');
+});
+
+it('Vision and Goals › All: a ⚡ Buy ASAP item opens in Budget’s edit pop-up on a click', async () => {
+  localStorage.setItem('lifemgr-goal-level', 'all');
+  const { Goals } = await import('@/components/pages/goals');
+  const { el, click } = await mount(Goals);
+  await click(/Printer ink/, '.ov-row');
+  expect(el.querySelector('.modal-bg #edit-title')?.textContent).toContain('Printer ink');
   localStorage.removeItem('lifemgr-goal-level');
 });

@@ -1363,7 +1363,11 @@ export const budgetInTab = (r: any, biz: string | undefined, scope: string) => {
   return (!bizIds(r).length && r.share !== 'Work') || r.share === 'Both';
 };
 
-export function Budget() {
+/**
+ * 💰 Budget. With `editor`, only its edit pop-up (hidden list), handed back to open an item from elsewhere — e.g. Vision and
+ * Goals' ⚡ Buy ASAP — with the same saving and syncing as here.
+ */
+export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }) => void } = {}) {
   const { list, patch: storePatch, add, setKey } = useStore();
   const patch = (k: string, id: any, changes: any) => {
     const before = k === 'bud' ? list('bud').find((r: any) => r.id === id) : null;
@@ -1785,6 +1789,7 @@ export function Budget() {
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
       noAdd={archived}
+      controller={editor && !archived ? editor : undefined}
       filter={(r) => !!r.arch === archived && inBudTab(r, biz) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
       editable
       duplicable
@@ -1900,6 +1905,7 @@ export function Budget() {
     </>
     );
   };
+  if (editor) return <div className="crud-ghost">{budList('asap', '*')}</div>;
   return (
     <Tabbed
       // next to a business's tab, the main one is your personal budget
