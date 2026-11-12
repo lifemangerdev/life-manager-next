@@ -1361,6 +1361,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
           main={<ListOrAnalytics list={conList(b.id)} analytics={conAnalytics(b.id)} />}
           analytics={conAnalytics(b.id)}
           more={([
+            ['🎯 Leads', <ListOrAnalytics key="leads" list={conList(b.id, 'Lead')} analytics={conAnalytics(b.id, 'Lead')} />],
             ['🛒 Customers', <ListOrAnalytics key="customers" list={conList(b.id, 'Customer')} analytics={conAnalytics(b.id, 'Customer')} />],
             ['👥 Team', <ListOrAnalytics key="team" list={conList(b.id, 'Team')} analytics={conAnalytics(b.id, 'Team')} />],
             ['🗓️ Attendance', <Attendance key="attend" biz={b.id} />],
