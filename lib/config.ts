@@ -855,6 +855,7 @@ export const C: Record<string, Collection> = {
       f('isLead', 'Lead?', '🎯', 'checkbox', { filter: true, showWhen: ['side', ['Professional', 'Both']] }),
       f('isCust', 'Customer?', '🛒', 'checkbox', { filter: true, showWhen: ['side', ['Professional', 'Both']] }),
       f('isVen', 'Vendor person?', '👤', 'checkbox', { filter: true, showWhen: ['side', ['Professional', 'Both']] }),
+      f('teamStatus', 'Team status', '👥', 'select', { o: ['Active', 'Applicant', 'Left'], default: 'Active', filter: true, showWhen: ['side', ['Professional', 'Both']] }),
       // "Add in budget?": someone you pay for work gets a budget item; staff with a designation use the designation as the budget item instead of their name
       f('inBud', 'Add in budget?', '💰', 'checkbox', { noShow: true, showWhen: ['side', ['Professional', 'Both']] }),
       f('budCost', 'Pay', '💵', 'number', { m: true, opt: true, noCol: true, noShow: true, ph: 'e.g. 20000', showWhen: ['inBud', ['on']] }),

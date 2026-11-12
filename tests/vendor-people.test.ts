@@ -47,3 +47,33 @@ it('separates work organizations from their people and never creates an organiza
   await act(async () => { root.unmount(); });
   el.remove();
 });
+
+it('filters Team status tabs, treats existing members as active, and presets new applicants', async () => {
+  window.history.replaceState({}, '', '/');
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  rows.con.push(
+    { id: 30, name: 'Existing Member', side: 'Professional', biz: ['1'], prel: ['Team'] },
+    { id: 31, name: 'Candidate', side: 'Professional', biz: ['1'], prel: ['Team'], teamStatus: 'Applicant' },
+    { id: 32, name: 'Former Member', side: 'Professional', biz: ['1'], prel: ['Team'], teamStatus: 'Left' },
+    { id: 33, name: 'Other Work Candidate', side: 'Professional', biz: ['wk:2'], prel: ['Team'], teamStatus: 'Applicant' },
+  );
+  const { Contacts } = await import('@/components/pages/people');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  const click = async (label: string) => {
+    const button = [...el.querySelectorAll('button')].find((b) => b.textContent?.trim() === label);
+    expect(button, label).toBeTruthy();
+    await act(async () => { button!.click(); });
+  };
+  await act(async () => { root.render(h(Contacts)); });
+  await click('🏢 Bakery'); await click('👥 Team');
+  expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Existing Member');
+  await click('📝 Applicant');
+  expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Candidate');
+  expect(shown.con.defaults).toMatchObject({ biz: '1', prel: ['Team'], teamStatus: 'Applicant' });
+  await click('🚪 Left');
+  expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Former Member');
+  await click('✅ Active');
+  expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Existing Member');
+  await act(async () => { root.unmount(); }); el.remove();
+});

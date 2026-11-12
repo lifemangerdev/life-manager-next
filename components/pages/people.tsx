@@ -13,6 +13,9 @@ import { fmtDur, timeWith, TimeSpent, totalMins } from './timer';
 import { activeHabits } from './planner';
 import { VendorDirectory } from './lists';
 
+type TeamStatus = 'Active' | 'Applicant' | 'Left';
+const inTeamStatus = (c: any, status?: TeamStatus) => !status || (c.teamStatus || 'Active') === status;
+
 const titleCase = (s: string) => s.trim().toLowerCase().replace(/\b\w/g, (m) => m.toUpperCase());
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -1136,8 +1139,8 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
 
   // 📊 analytics for one tab's contacts: '*' all, '' personal, else a business's
   const scoped = useScopedList();
-  const conAnalytics = (biz: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor') => {
-    const cs = scoped('con').filter((c: any) => !c.arch &&
+  const conAnalytics = (biz: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor', teamStatus?: TeamStatus) => {
+    const cs = scoped('con').filter((c: any) => !c.arch && inTeamStatus(c, teamStatus) &&
       ((biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole)))
     );
     const count = (get: (c: any) => string, norm?: boolean) => {
@@ -1211,8 +1214,8 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
   // a business's or a job's (wk:id) name, for its tab
   const tabName = (id: string) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : list('biz').find((b: any) => String(b.id) === id)?.name || '');
   // whose contacts a tab shows, archived or not
-  const inConTab = (c: any, biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor') => (biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole));
-  const conList = (biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor', archived?: boolean) => (
+  const inConTab = (c: any, biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor', teamStatus?: TeamStatus) => inTeamStatus(c, teamStatus) && (biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole));
+  const conList = (biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor', archived?: boolean, teamStatus?: TeamStatus) => (
     <>
       {soon.length && !archived ? (
         <Card title="🎂 Upcoming birthdays">
@@ -1221,7 +1224,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
       ) : null}
       {archived ? null : <ContactsIO />}
       <Crud
-        key={archived ? `archived-${biz || 'personal'}` : biz || 'personal'}
+        key={`${archived ? 'archived-' : ''}${biz || 'personal'}-${workRole || 'all'}-${teamStatus || 'all'}`}
         k="con"
         freeze
         editInName
@@ -1231,10 +1234,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
         fieldTotals={{ name: (rows) => `${rows.length} contact${rows.length === 1 ? '' : 's'}` }}
         empty={biz === '*' ? 'Add the people who matter.' : biz ? `No contacts for ${tabName(biz) || 'this business'} yet — add suppliers, staff and customers.` : 'Add the people who matter.'}
         // personal contacts, or (biz) one business's — each in its own tab
-        filter={archived ? (c) => !!c.arch && inConTab(c, biz, workRole)
-          : biz === '*' ? (c) => !c.arch && (!workRole || hasWorkRole(c, workRole))
-          : biz ? (c) => !c.arch && inBiz(c, biz) && (!workRole || hasWorkRole(c, workRole))
-          : (c) => !c.arch && personal(c)}
+        filter={(c) => !!c.arch === !!archived && inConTab(c, biz, workRole, teamStatus)}
         noAdd={archived}
         // 📤 Export: this tab's contacts (filters apply), or the ticked ones, to Excel, CSV or Google Sheets
         exportable={['Contacts', archived ? 'Archived' : biz === '*' ? 'All' : biz ? tabName(biz) || 'Business' : 'Personal', workRole ? `${workRole}s` : ''].filter(Boolean).join(' – ')}
@@ -1244,7 +1244,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
           ? { label: 'By role', ic: '⭐', first: true, render: (rows, act) => <TeamByRole rows={rows} onOpen={act.edit} /> }
           : { label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
         // a new contact starts as Not so close, speaking Hindi and English (still editable); in a business's tab it's that business's
-        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }), ...(workRole === 'Lead' ? { isLead: 'on' } : workRole === 'Customer' ? { isCust: 'on' } : workRole === 'Vendor' ? { isVen: 'on' } : {}) }}
+        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }), ...(workRole === 'Lead' ? { isLead: 'on' } : workRole === 'Customer' ? { isCust: 'on' } : workRole === 'Vendor' ? { isVen: 'on' } : workRole === 'Team' ? { prel: ['Team'], teamStatus: teamStatus || 'Active' } : {}) }}
         editable
         confirmDelete="contact"
         prepEdit={(c) => { const b = budOfCon(c); return { ...c, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '', budRec: b?.rec || 'Monthly' }; }}
@@ -1296,19 +1296,26 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
       />
       {archived ? null : (() => {
         // 🗄️ this tab's archived contacts, in their own section at the bottom, folded away until opened
-        const n = list('con').filter((c: any) => c.arch && inConTab(c, biz, workRole)).length;
+        const n = list('con').filter((c: any) => c.arch && inConTab(c, biz, workRole, teamStatus)).length;
         return n ? (
           <div className="done-sec">
             <button type="button" className="done-h" aria-expanded={showArch} onClick={() => setShowArch(!showArch)}>
               <span>{showArch ? '▾' : '▸'}</span> 🗄️ Archived ({n})
             </button>
-            {showArch ? conList(biz, workRole, true) : null}
+            {showArch ? conList(biz, workRole, true, teamStatus) : null}
           </div>
         ) : null;
       })()}
       {ledger && !archived ? <Ledger contact={ledger} onClose={() => setLedger(null)} /> : null}
     </>
   );
+  const teamStatusTabs = (biz: string) => {
+    const page = (status: TeamStatus) => <ListOrAnalytics key={status} list={conList(biz, 'Team', false, status)} analytics={conAnalytics(biz, 'Team', status)} />;
+    return <Tabbed key={`team-${biz}`} label="✅ Active" main={page('Active')} more={[
+      ['📝 Applicant', page('Applicant')],
+      ['🚪 Left', page('Left')],
+    ]} />;
+  };
   // a business's tab: the ones set to have one, and any other open business you've saved contacts for
   const bizTabs = organizationRole ? list('biz') : list('biz').filter((b: any) => tabBiz(list).includes(b) || (!['Closed', 'Sold'].includes(b.status) && [...list('con'), ...list('ven')].some((c: any) => !c.arch && inBiz(c, b.id))));
   // and a job's tab (e.g. Cofynd) once you've saved contacts for it
@@ -1327,7 +1334,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
     if (!teamTabs.length) return <Empty>Add a company or job to a team contact to see it here.</Empty>;
     const [first, ...rest] = teamTabs;
     const teamPage = (work: { id: string; name: string }) => (
-      <ListOrAnalytics key={work.id} list={conList(work.id, 'Team')} analytics={conAnalytics(work.id, 'Team')} />
+      teamStatusTabs(work.id)
     );
     return (
       <Tabbed
@@ -1352,7 +1359,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
           more={([
             ['🎯 Leads', <ListOrAnalytics key="leads" list={conList(b.id, 'Lead')} analytics={conAnalytics(b.id, 'Lead')} />],
             ['🛒 Customers', <ListOrAnalytics key="customers" list={conList(b.id, 'Customer')} analytics={conAnalytics(b.id, 'Customer')} />],
-            ['👥 Team', <ListOrAnalytics key="team" list={conList(b.id, 'Team')} analytics={conAnalytics(b.id, 'Team')} />],
+            ['👥 Team', teamStatusTabs(b.id)],
             ['🗓️ Attendance', <Attendance key="attend" biz={b.id} />],
             ['🏢 Organizations', <VendorDirectory key="organizations" business={b.id} />],
             ['👤 Vendor People', <ListOrAnalytics key="vendor-people" list={<><Hint>People who work at your vendor organizations. Link each person using the Organization field.</Hint>{conList(b.id, 'Vendor')}</>} analytics={conAnalytics(b.id, 'Vendor')} />],
