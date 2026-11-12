@@ -104,7 +104,8 @@ it('gives Wayvane Operator and Broker tabs with matching contacts and new-contac
   await click('🏢 Wayvane'); await click('⚙️ Operators');
   expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Operator Person');
   expect(shown.con.defaults).toMatchObject({ biz: '4', bizRel: 'Operator' });
-  expect(shown.con.hideCols).toEqual(expect.arrayContaining(['side', 'nick', 'close', 'addr', 'teamStatus']));
+  expect(shown.con.tableHide).toEqual(expect.arrayContaining(['side', 'nick', 'close', 'addr']));
+  expect(shown.con.hideCols).toContain('teamStatus');
   await click('🤝 Brokers');
   expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Broker Person');
   expect(shown.con.defaults).toMatchObject({ biz: '4', bizRel: 'Broker' });
@@ -113,9 +114,9 @@ it('gives Wayvane Operator and Broker tabs with matching contacts and new-contac
   expect(shown.con.hideCols).toContain('teamStatus');
   await click('👥 Team');
   expect(shown.con.hideCols).not.toContain('teamStatus');
-  expect(shown.con.extra.some((column: any) => column.l === 'Follow-up')).toBe(false);
-  expect(shown.con.hideCols).toEqual(expect.arrayContaining(['side', 'nick', 'addr', 'metOnline', 'met', 'known', 'metAt', 'via', 'last', 'followOn', 'org']));
-  expect(shown.con.hideCols).toEqual(expect.arrayContaining(['side', 'nick', 'close', 'addr']));
+  expect(shown.con.tableHideExtras).toContain('Follow-up');
+  expect(shown.con.tableHide).toEqual(expect.arrayContaining(['side', 'nick', 'addr', 'metOnline', 'met', 'known', 'metAt', 'via', 'last', 'followOn', 'org']));
+  expect(shown.con.tableHide).toEqual(expect.arrayContaining(['side', 'nick', 'close', 'addr']));
   await act(async () => { root.unmount(); }); el.remove(); setScope('all');
 });
 

@@ -2481,6 +2481,7 @@ export function Crud({
   childLabel,
   childIcon,
   tableHide,
+  tableHideExtras,
   tableOrder,
   totalTiles,
   bulk,
@@ -2562,6 +2563,7 @@ export function Crud({
   asOf?: { view: (r: any) => any; save: (r: any, changes: Record<string, any>) => void };
   /** columns left out of the table view only (still in the form, filters, list and gallery) */
   tableHide?: string[];
+  tableHideExtras?: string[];
   totalTiles?: (rows: any[]) => [string, ReactNode][]; // the totals above cards and lists, instead of one per field
   tableOrder?: string[]; // the table's columns in order: field names and extra columns' labels; '*' is where any others go
   lineDone?: { get: (row: any) => boolean }; // rows struck through in the List view (default: ticked rows of lists with a done box)
@@ -2841,9 +2843,9 @@ export function Crud({
   const hasPics = !!photoF && !NO_MORE_PICS.includes(k);
   // the table's columns: in the form's order with extras beside their field, or the order this view asks for
   const tblBase = showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(notesUnderName && f.n === 'notes') && !(photoInTitle && f === photoF));
-  const tblOrdered = tableOrder ? orderColumns(tblBase, extra || [], tableOrder) : null;
+  const tblOrdered = tableOrder ? orderColumns(tblBase, (extra || []).filter((column) => !tableHideExtras?.includes(column.l)), tableOrder) : null;
   const tblF = tblOrdered ? tblOrdered.cols : tblBase;
-  const tblAfter = (n: string | undefined) => (tblOrdered ? (n === undefined ? [] : tblOrdered.after.get(n) || []) : extrasAfter(n));
+  const tblAfter = (n: string | undefined) => (tblOrdered ? (n === undefined ? [] : tblOrdered.after.get(n) || []) : extrasAfter(n).filter((column) => !tableHideExtras?.includes(column.l)));
   /** A yes-no switch or inline status changed from the list counts as an edit, so the list's onEdited hook (e.g. syncing linked rows) runs. */
   const flip = (r: any, f: Field, v: any) => {
     if (isLinked(r)) return;
