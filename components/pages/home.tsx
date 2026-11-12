@@ -136,7 +136,7 @@ function OnThisDay({ photos }: { photos: any[] | null }) {
 export function Scratchpad() {
   const { S, setKey } = useStore();
   return (
-    <section className="card" aria-labelledby="overview-scratchpad-title">
+    <section className="card overview-scratchpad" aria-labelledby="overview-scratchpad-title">
       <h3 id="overview-scratchpad-title">📝 Scratchpad</h3>
       <textarea
         aria-label="Scratchpad notes"

@@ -258,3 +258,10 @@ thead th:first-child{border-top-left-radius:8px}thead th:last-child{border-top-r
 .journal-photos img,.journal-photos img.jph{display:block;width:auto;height:auto;max-width:100%;max-height:none;object-fit:contain}
 .journal-photos .picstrip{flex-direction:column;align-items:flex-start;gap:12px}
 .journal-photos .picthumb{border-radius:10px}
+
+/* A yellow sticky note for quick Overview notes, in every theme. */
+.overview-scratchpad{background:#fff3a3;border-color:#e6cd63;color:#453b16;box-shadow:0 4px 10px rgba(90,72,12,.12)}
+.overview-scratchpad h3,.overview-scratchpad .mu{color:#665720}
+.overview-scratchpad textarea{background:#fff7bd;border-color:#ddc768;color:#453b16;line-height:1.6}
+.overview-scratchpad textarea::placeholder{color:#776831;opacity:1}
+.overview-scratchpad textarea:focus-visible{border-color:#92751c;box-shadow:0 0 0 3px rgba(146,117,28,.18)}
