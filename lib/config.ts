@@ -874,8 +874,8 @@ export const C: Record<string, Collection> = {
       f('spouse', 'Married to', '💍', 'links', { opt: true, noCol: true, links: [['con', 'name', '👤 Contact', 'photo']], linkNew: 'con', ph: 'Search contacts, or type a new name' }),
       // siblings share parents in the tree (or are drawn together when no parent is known)
       f('sibOf', 'Brother / sister of', '👫', 'links', { opt: true, noCol: true, links: [['con', 'name', '👤 Contact', 'photo']], linkNew: 'con', ph: 'Search their brothers and sisters, or type a new name' }),
-      f('phone', 'Phone', '📞', 'phone', { sec: '📞 Contact info' }),
-      f('phone2', 'Secondary phone', '☎️', 'phone', { cc: 'cc2', opt: true }),
+      f('phone', 'Phone', '📞', 'phone', { sec: '📞 Contact info', filter: true }),
+      f('phone2', 'Secondary phone', '☎️', 'phone', { cc: 'cc2', opt: true, filter: true }),
       f('email', 'Email', '✉️', 'email'),
       f('bplace', 'Born in', '📍', 'text', { sec: '📍 Location', opt: true, maps: true, noCol: true, ph: 'Search the town or city — fills in the country, state and city' }), f('bcountry', 'Born in (country)', '🌍', 'combo', { opt: true, o: COUNTRIES, ph: 'Search countries' }),
       f('bstate', 'Born in (state)', '🗺️', 'combo', { opt: true, o: INDIAN_STATES, ph: 'Search or type a state' }),
