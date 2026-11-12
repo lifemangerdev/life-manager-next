@@ -852,10 +852,8 @@ export const C: Record<string, Collection> = {
       f('side', 'Personal or professional?', '🧭', 'select', { o: ['Personal', 'Professional', 'Both', 'Other'], filter: true }),
       // one of your businesses (its id: the contact shows in that business's tab) or one of your jobs ("wk:<id>")
       { ...BIZ_F, l: 'Which work', many: true, ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
-      f('isLead', 'Lead?', '🎯', 'checkbox', { filter: true, showWhen: ['side', ['Professional', 'Both']] }),
-      f('isCust', 'Customer?', '🛒', 'checkbox', { filter: true, showWhen: ['side', ['Professional', 'Both']] }),
-      f('isVen', 'Vendor person?', '👤', 'checkbox', { filter: true, showWhen: ['side', ['Professional', 'Both']] }),
-      f('teamStatus', 'Team status', '👥', 'select', { o: ['Active', 'Applicant', 'Left'], default: 'Active', filter: true, showWhen: ['side', ['Professional', 'Both']] }),
+      f('bizRel', 'Contact type', '💼', 'select', { o: ['Lead', 'Customer', 'Vendor', 'Team', 'Other'], none: 'Choose contact type', opt: true, filter: true, showWhen: ['side', ['Professional', 'Both']], needWhen: (fd) => ['Professional', 'Both'].includes(String(fd.get('side') || '')) }),
+      f('teamStatus', 'Team status', '👥', 'select', { o: ['Active', 'Applicant', 'Left'], default: 'Active', filter: true, showWhen: ['bizRel', ['Team']] }),
       // "Add in budget?": someone you pay for work gets a budget item; staff with a designation use the designation as the budget item instead of their name
       f('inBud', 'Add in budget?', '💰', 'checkbox', { noShow: true, showWhen: ['side', ['Professional', 'Both']] }),
       f('budCost', 'Pay', '💵', 'number', { m: true, opt: true, noCol: true, noShow: true, ph: 'e.g. 20000', showWhen: ['inBud', ['on']] }),

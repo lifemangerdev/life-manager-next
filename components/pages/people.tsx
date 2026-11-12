@@ -12,6 +12,7 @@ import { FOLLOW_EVERY, followDue } from '@/lib/today';
 import { fmtDur, timeWith, TimeSpent, totalMins } from './timer';
 import { activeHabits } from './planner';
 import { VendorDirectory } from './lists';
+import { useScope } from '@/lib/scope';
 
 type TeamStatus = 'Active' | 'Applicant' | 'Left';
 const inTeamStatus = (c: any, status?: TeamStatus) => !status || (c.teamStatus || 'Active') === status;
@@ -948,6 +949,7 @@ function ShareContact({ c }: { c: any }) {
 /** Whether a contact is a customer, someone on the team or a vendor: from their relations, or their own ticks. */
 export const hasWorkRole = (c: any, role: 'Lead' | 'Customer' | 'Team' | 'Vendor') => {
   const wanted = role.toLowerCase();
+  if (['Lead', 'Customer', 'Vendor', 'Team', 'Other'].includes(c.bizRel)) return c.bizRel.toLowerCase() === wanted;
   const values = [...[].concat(c.prel || []), ...[].concat(c.rel || []), ...[].concat(c.bizRel || [])];
   if (wanted === 'lead' && c.isLead) return true;
   if (wanted === 'vendor' && c.isVen) return true;
@@ -1071,6 +1073,7 @@ export function Attendance({ biz }: { biz: string }) {
 }
 
 export function Contacts({ teamOnly = false, designationOnly = false, organizationRole }: { teamOnly?: boolean; designationOnly?: boolean; organizationRole?: 'All' | 'Lead' | 'Customer' }) {
+  const scope = useScope();
   const { S, list, add, patch, del } = useStore();
   const [ledger, setLedger] = useState<any>(null);
   const [showArch, setShowArchState] = useState(false);
@@ -1244,10 +1247,10 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
           ? { label: 'By role', ic: '⭐', first: true, render: (rows, act) => <TeamByRole rows={rows} onOpen={act.edit} /> }
           : { label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
         // a new contact starts as Not so close, speaking Hindi and English (still editable); in a business's tab it's that business's
-        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: 'Personal' }), ...(workRole === 'Lead' ? { isLead: 'on' } : workRole === 'Customer' ? { isCust: 'on' } : workRole === 'Vendor' ? { isVen: 'on' } : workRole === 'Team' ? { prel: ['Team'], teamStatus: teamStatus || 'Active' } : {}) }}
+        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: scope === 'work' ? 'Professional' : 'Personal' }), ...(workRole ? { bizRel: workRole } : {}), ...(workRole === 'Lead' ? { isLead: 'on' } : workRole === 'Customer' ? { isCust: 'on' } : workRole === 'Vendor' ? { isVen: 'on' } : workRole === 'Team' ? { prel: ['Team'], teamStatus: teamStatus || 'Active' } : {}) }}
         editable
         confirmDelete="contact"
-        prepEdit={(c) => { const b = budOfCon(c); return { ...c, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '', budRec: b?.rec || 'Monthly' }; }}
+        prepEdit={(c) => { const b = budOfCon(c); return { ...c, bizRel: c.bizRel || ['Lead', 'Customer', 'Vendor', 'Team'].find((role) => hasWorkRole(c, role as 'Lead' | 'Customer' | 'Vendor' | 'Team')) || '', inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '', budRec: b?.rec || 'Monthly' }; }}
         onAdded={(c) => { toBudget(c); famSync(null, c); photoToGallery(c); nickFill(c); bornFill(c); syncBackLinks(list, patch, 'con', 'edu', 'people', null, c); }}
         onEdited={(b, c) => { toBudget(c); famSync(b, c); photoToGallery(c); nickFill(c); bornFill(c, b); syncBackLinks(list, patch, 'con', 'edu', 'people', b, c); }}
         onDeleted={(c) => { const b = budOfCon(c); if (b) patch('bud', b.id, { conId: '' }); syncBackLinks(list, patch, 'con', 'edu', 'people', c, null); }}
