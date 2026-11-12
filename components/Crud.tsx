@@ -2587,7 +2587,7 @@ export function Crud({
   const linkedIds = new Set(additionalRows.map((r: any) => r.id));
   const isLinked = (r: any) => linkedIds.has(r.id);
   if (readOnly) { editable = false; noAdd = true; duplicable = false; bulk = undefined; reorderable = false; doneTick = undefined; rowAct = undefined; }
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState<ReactNode>('');
   const [edit, setEdit] = useState<any>(null);
   const collectionBase = C[k];
   // fieldPatch: this page's own take on a field (e.g. Weaknesses: the Word box called Weakness, room for a paragraph)
@@ -3078,7 +3078,18 @@ export function Crud({
       for (const [i, [f, v]] of typed.entries()) {
         if (typed.slice(0, i).some(([, w]) => phoneKey(w) === phoneKey(v))) return setErr(`📞 ${v} is typed twice. Leave the ${f.l.toLowerCase()} blank, or use another number.`);
         const other = list(k).find((r: any) => r.id !== edit?.id && pfs.some((g) => phoneKey(r[g.n]) === phoneKey(v)));
-        if (other) return setErr(`📞 ${v} is already saved for ${nameOf(other) || 'another one'}. A phone number can be saved only once.`);
+        if (other) {
+          const message = `📞 ${v} is already saved for ${nameOf(other) || 'another one'}. A phone number can be saved only once.`;
+          if (k !== 'con') return setErr(message);
+          const businessNames = ([] as any[]).concat(other.biz || []).map((id) => String(id).startsWith('wk:')
+            ? list('wk').find((job: any) => `wk:${job.id}` === String(id))?.company
+            : list('biz').find((business: any) => String(business.id) === String(id))?.name).filter(Boolean);
+          const side = other.side === 'Both' ? 'Personal and Work' : other.side === 'Professional' || (!other.side && businessNames.length) ? 'Work' : 'Personal';
+          const matched = pfs.find((field) => phoneKey(other[field.n]) === phoneKey(v));
+          return setErr(<>{message}<br /><span>Saved in: {[side, ...businessNames, other.arch ? 'Archived' : 'Active'].join(' · ')}{matched?.n === 'phone2' ? ' · Secondary phone' : ''}</span><br />
+            <button type="button" className="lk" onClick={() => { setAdding(false); startEdit(other); }}>Open existing contact</button>
+          </>);
+        }
       }
     }
     for (const f of c.f) {
