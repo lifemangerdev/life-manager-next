@@ -28,34 +28,24 @@ it('always asks for a work contact type and requires an answer before saving', a
   expect(sections[0].querySelector('[data-f="org"]')).toBeTruthy();
   const type = form.elements.namedItem('bizRel') as HTMLSelectElement;
   expect(type.closest('[data-f]')?.hasAttribute('hidden')).toBe(false);
-  expect([...type.options].slice(1).map((o) => o.value)).toEqual(['Lead', 'Customer', 'Vendor', 'Team', 'Other']);
+  expect([...type.options].slice(1).map((o) => o.value)).toEqual(['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other']);
   expect(type.value).toBe('');
   for (const name of ['isLead', 'isCust', 'isVen']) expect(form.querySelector(`input[type=checkbox][name=${name}]`)).toBeNull();
   (form.elements.namedItem('name') as HTMLInputElement).value = 'Ashish';
   add.mockClear();
   await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   expect(add).not.toHaveBeenCalled();
-  expect(el.textContent).toContain('Contact type is needed.');
-  const relations = form.querySelector('[data-chips="prel"]')!;
-  for (const name of ['Operator', 'Competitor', 'Broker']) {
-    const input = relations.querySelector('input:not([type="hidden"])') as HTMLInputElement;
-    await act(async () => {
-      input.blur(); input.focus();
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, name);
-      input.dispatchEvent(new Event('input', { bubbles: true }));
-    });
-    const choice = [...relations.querySelectorAll('.sug-list li')].find((li) => li.textContent?.includes(name));
-    expect(choice, name).toBeTruthy();
-    await act(async () => { choice!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
-  }
-  expect([...relations.querySelectorAll<HTMLInputElement>('input[type="hidden"]')].map((input) => input.value)).toEqual(['Operator', 'Competitor', 'Broker']);
+  expect(el.textContent).toContain('Professional relationship is needed.');
+  expect(form.querySelector('[data-f="prel"]')).toBeNull();
+  expect(type.closest('[data-f]')?.textContent).toContain('Professional relationship');
   await act(async () => { type.value = 'Vendor'; type.dispatchEvent(new Event('change', { bubbles: true })); });
   await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   const contact = add.mock.calls.find(([k]) => k === 'con')?.[1];
-  expect(contact).toMatchObject({ name: 'Ashish', side: 'Professional', bizRel: 'Vendor', prel: ['Operator', 'Competitor', 'Broker'] });
+  expect(contact).toMatchObject({ name: 'Ashish', side: 'Professional', bizRel: 'Vendor' });
   expect(hasWorkRole(contact, 'Vendor')).toBe(true);
   expect(add.mock.calls.some(([k]) => k === 'ven')).toBe(false);
   expect(hasWorkRole({ bizRel: 'Other', isCust: true, prel: ['Team'] }, 'Customer')).toBe(false);
   expect(hasWorkRole({ bizRel: 'Other', prel: ['Team'] }, 'Team')).toBe(false);
+  expect(hasWorkRole({ bizRel: 'Operator', prel: ['Team'] }, 'Team')).toBe(false);
   await act(async () => { root.unmount(); }); el.remove();
 });

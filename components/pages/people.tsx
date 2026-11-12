@@ -948,7 +948,7 @@ function ShareContact({ c }: { c: any }) {
 /** Whether a contact is a customer, someone on the team or a vendor: from their relations, or their own ticks. */
 export const hasWorkRole = (c: any, role: 'Lead' | 'Customer' | 'Team' | 'Vendor') => {
   const wanted = role.toLowerCase();
-  if (['Lead', 'Customer', 'Vendor', 'Team', 'Other'].includes(c.bizRel)) return c.bizRel.toLowerCase() === wanted;
+  if (['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'].includes(c.bizRel)) return c.bizRel.toLowerCase() === wanted;
   const values = [...[].concat(c.prel || []), ...[].concat(c.rel || []), ...[].concat(c.bizRel || [])];
   if (wanted === 'lead' && c.isLead) return true;
   if (wanted === 'vendor' && c.isVen) return true;

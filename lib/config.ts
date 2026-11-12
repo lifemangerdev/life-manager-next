@@ -853,7 +853,7 @@ export const C: Record<string, Collection> = {
       f('side', 'Personal or professional?', '🧭', 'select', { o: ['Personal', 'Professional', 'Both', 'Other'], filter: true }),
       // one of your businesses (its id: the contact shows in that business's tab) or one of your jobs ("wk:<id>")
       { ...BIZ_F, l: 'Which work', many: true, ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
-      f('bizRel', 'Contact type', '💼', 'select', { o: ['Lead', 'Customer', 'Vendor', 'Team', 'Other'], none: 'Choose contact type', opt: true, filter: true, showWhen: ['side', ['Professional', 'Both']], needWhen: (fd) => ['Professional', 'Both'].includes(String(fd.get('side') || '')) }),
+      f('bizRel', 'Professional relationship', '💼', 'select', { o: ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'], none: 'Choose professional relationship', opt: true, filter: true, showWhen: ['side', ['Professional', 'Both']], needWhen: (fd) => ['Professional', 'Both'].includes(String(fd.get('side') || '')) }),
       f('teamStatus', 'Team status', '👥', 'select', { o: ['Active', 'Applicant', 'Left'], default: 'Active', filter: true, showWhen: ['bizRel', ['Team']] }),
       // "Add in budget?": someone you pay for work gets a budget item; staff with a designation use the designation as the budget item instead of their name
       f('inBud', 'Add in budget?', '💰', 'checkbox', { noShow: true, showWhen: ['side', ['Professional', 'Both']] }),
@@ -864,7 +864,6 @@ export const C: Record<string, Collection> = {
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true, crop: 1 }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
       f('rel', 'Personal relation', '🤝', 'chips', { opts: (l) => relCatValues(l, 'Personal'), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations set up in Settings › Personal', full: true, showWhen: ['side', ['Personal', 'Both']] }),
-      f('prel', 'Professional relation', '💼', 'chips', { opts: (l) => [...new Set([...relCatValues(l, 'Professional'), 'Operator', 'Competitor', 'Broker'])], vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Select one or more professional relations', full: true, showWhen: ['side', ['Professional', 'Both']] }),
       f('close', 'Closeness', '💞', 'select', { o: ['Close', 'Not so close'], none: 'Select…', opt: true, filter: true }),
       // their children among your contacts (a new name adds them as a contact): drawn in the 🌳 Hierarchy view
       f('fatherOf', 'Father of', '👨', 'links', { opt: true, noCol: true, links: [['con', 'name', '👤 Contact', 'photo']], linkNew: 'con', ph: 'Search contacts, or type a new name', hideWhen: ['gender', ['Female']] }),
@@ -906,7 +905,7 @@ export const C: Record<string, Collection> = {
     ],
     workSections: [
       ['Main', ['name', 'side', 'biz', 'bizRel', 'teamStatus', 'photo', 'phone', 'phone2', 'email', 'org', 'desig']],
-      ['Work & follow-up', ['prel', 'inBud', 'budCost', 'budRec', 'skills', 'metOnline', 'met', 'known', 'metAt', 'via', 'last', 'followEvery', 'followOn']],
+      ['Work & follow-up', [ 'inBud', 'budCost', 'budRec', 'skills', 'metOnline', 'met', 'known', 'metAt', 'via', 'last', 'followEvery', 'followOn']],
       ['Other details', ['li', 'tags', 'notes', '__pics']],
       ['Personal & family (optional)', ['nick', 'gender', 'rel', 'close', 'fatherOf', 'motherOf', 'childOf', 'spouse', 'sibOf', 'grateful', 'bplace', 'bcountry', 'bstate', 'bcity', 'addr', 'bday', 'anniv', 'died', 'edu', 'langs', 'ig', 'x', 'fb', 'yt']],
     ],
