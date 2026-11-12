@@ -113,6 +113,8 @@ it('gives Wayvane Operator and Broker tabs with matching contacts and new-contac
   expect(shown.con.hideCols).toContain('teamStatus');
   await click('👥 Team');
   expect(shown.con.hideCols).not.toContain('teamStatus');
+  expect(shown.con.extra.some((column: any) => column.l === 'Follow-up')).toBe(false);
+  expect(shown.con.hideCols).toEqual(expect.arrayContaining(['side', 'nick', 'addr', 'metOnline', 'met', 'known', 'metAt', 'via', 'last', 'followOn', 'org']));
   expect(shown.con.hideCols).toEqual(expect.arrayContaining(['side', 'nick', 'close', 'addr']));
   await act(async () => { root.unmount(); }); el.remove(); setScope('all');
 });

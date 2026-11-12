@@ -1233,7 +1233,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
         editInName
         photoInTitle
         tableHide={['photo', 'gender', 'skills', 'langs', 'biz', 'ig', 'x', 'bplace', 'bcountry', 'bstate', 'bcity', 'bday', 'anniv', 'died', 'notes']}
-        hideCols={[...(scope === 'work' ? ['side', 'nick', 'close', 'addr'] : []), ...(workRole === 'Team' ? [] : ['teamStatus'])]}
+        hideCols={[...(scope === 'work' ? ['side', 'nick', 'close', 'addr'] : []), ...(workRole === 'Team' ? ['side', 'nick', 'addr', 'metOnline', 'met', 'known', 'metAt', 'via', 'last', 'followOn', 'org'] : ['teamStatus'])]}
         // how many contacts are listed (filters included), under the Name heading
         fieldTotals={{ name: (rows) => `${rows.length} contact${rows.length === 1 ? '' : 's'}` }}
         empty={biz === '*' ? 'Add the people who matter.' : biz ? `No contacts for ${tabName(biz) || 'this business'} yet — add suppliers, staff and customers.` : 'Add the people who matter.'}
@@ -1289,10 +1289,10 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
             {archived ? null : <BulkContacts rows={rows} onDone={(after) => { after.forEach((c) => { nickFill(c); }); clear(); }} />}
           </>
         )}
-        extra={[SOCIAL_COL('con'), { l: 'Follow-up', ic: '📞', cell: (c) => {
+        extra={[SOCIAL_COL('con'), ...(workRole === 'Team' ? [] : [{ l: 'Follow-up', ic: '📞', cell: (c: any) => {
           const due = followDue(c, today());
           return due || c.followEvery ? <span className="follow"><small className={due && due <= today() ? 'late' : 'mu'}>{due ? fmtDate(due) : ''}</small><button type="button" className="fclear" onClick={() => patch('con', c.id, { last: today(), followOn: '', edited: new Date().toISOString() })}>✓ Spoke today</button></span> : null;
-        } }, { l: 'Share', ic: '📤', cell: (c) => <ShareContact c={c} /> }, { l: 'Introduced', ic: '🧑‍🤝‍🧑', cell: (c) => {
+        } }]), { l: 'Share', ic: '📤', cell: (c) => <ShareContact c={c} /> }, { l: 'Introduced', ic: '🧑‍🤝‍🧑', cell: (c) => {
           // the contacts this one is the "Met reference of"
           const met = list('con').filter((x: any) => String(x.via || '') === String(c.id));
           return met.length ? met.map((x: any) => <button key={x.id} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={(e) => { e.stopPropagation(); setLedger(x); }}>{x.name}</button>) : null;
