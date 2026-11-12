@@ -11,7 +11,6 @@ import { syncBackLinks } from '@/lib/backlinks';
 import { FOLLOW_EVERY, followDue } from '@/lib/today';
 import { fmtDur, timeWith, TimeSpent, totalMins } from './timer';
 import { activeHabits } from './planner';
-import { VendorDirectory } from './lists';
 import { useScope } from '@/lib/scope';
 
 type TeamStatus = 'Active' | 'Applicant' | 'Left';
@@ -1317,6 +1316,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
     return <Tabbed key={`team-${biz}`} label="✅ Active" main={page('Active')} more={[
       ['📝 Applicant', page('Applicant')],
       ['🚪 Left', page('Left')],
+      ['🗓️ Attendance', <Attendance key={`attendance-${biz}`} biz={biz} />],
     ]} />;
   };
   // a business's tab: the ones set to have one, and any other open business you've saved contacts for
@@ -1363,8 +1363,6 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
             ['🎯 Leads', <ListOrAnalytics key="leads" list={conList(b.id, 'Lead')} analytics={conAnalytics(b.id, 'Lead')} />],
             ['🛒 Customers', <ListOrAnalytics key="customers" list={conList(b.id, 'Customer')} analytics={conAnalytics(b.id, 'Customer')} />],
             ['👥 Team', teamStatusTabs(b.id)],
-            ['🗓️ Attendance', <Attendance key="attend" biz={b.id} />],
-            ['🏢 Organizations', <VendorDirectory key="organizations" business={b.id} />],
             ['👤 Vendor People', <ListOrAnalytics key="vendor-people" list={<><Hint>People who work at your vendor organizations. Link each person using the Organization field.</Hint>{conList(b.id, 'Vendor')}</>} analytics={conAnalytics(b.id, 'Vendor')} />],
           ] as [string, ReactNode][])}
         />

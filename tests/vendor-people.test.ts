@@ -31,9 +31,8 @@ it('separates work organizations from their people and never creates an organiza
   };
   await act(async () => { root.render(h(Contacts)); });
   await click('🏢 Bakery');
-  await click('🏢 Organizations');
-  expect(el.querySelector('[data-directory="ven"]')?.textContent).toBe('Flour Company');
-  expect(shown.ven.defaults.biz).toBe('1');
+  expect([...el.querySelectorAll('button')].some((b) => b.textContent?.trim() === '🏢 Organizations')).toBe(false);
+  expect([...el.querySelectorAll('button')].some((b) => b.textContent?.trim() === '🗓️ Attendance')).toBe(false);
   await click('👤 Vendor People');
   expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Supplier Person');
   expect(shown.con.defaults).toMatchObject({ biz: '1', isVen: 'on', side: 'Professional' });
@@ -42,7 +41,10 @@ it('separates work organizations from their people and never creates an organiza
   expect(add.mock.calls.some(([k]) => k === 'ven')).toBe(false);
   expect(patch.mock.calls.some(([k]) => k === 'ven')).toBe(false);
   await click('🏢 Office');
-  await click('🏢 Organizations');
+  await click('👤 Vendor People');
+  expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('');
+  const { VendorDirectory } = await import('@/components/pages/lists');
+  await act(async () => { root.render(h(VendorDirectory, { business: 'wk:2' })); });
   expect(el.querySelector('[data-directory="ven"]')?.textContent).toBe('Office Supplier');
   await act(async () => { root.unmount(); });
   el.remove();
@@ -75,5 +77,6 @@ it('filters Team status tabs, treats existing members as active, and presets new
   expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Former Member');
   await click('✅ Active');
   expect(el.querySelector('[data-directory="con"]')?.textContent).toBe('Existing Member');
+  expect([...el.querySelectorAll('button')].some((b) => b.textContent?.trim() === '🗓️ Attendance')).toBe(true);
   await act(async () => { root.unmount(); }); el.remove();
 });

@@ -22,6 +22,7 @@ it('always asks for a work contact type and requires an answer before saving', a
   expect(type.closest('[data-f]')?.hasAttribute('hidden')).toBe(false);
   expect([...type.options].slice(1).map((o) => o.value)).toEqual(['Lead', 'Customer', 'Vendor', 'Team', 'Other']);
   expect(type.value).toBe('');
+  for (const name of ['isLead', 'isCust', 'isVen']) expect(form.querySelector(`input[type=checkbox][name=${name}]`)).toBeNull();
   (form.elements.namedItem('name') as HTMLInputElement).value = 'Ashish';
   add.mockClear();
   await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
