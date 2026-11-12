@@ -136,7 +136,7 @@ export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredien
 export const REL_CATS_KEY = 'rcat';
 export const DEFAULT_REL_CATS: [string, string, string[]][] = [
   ['Family', '👨‍👩‍👧', ['Parents', 'Parent', 'Grandparent', 'Brother', 'Sister', 'Uncle', 'Aunt', 'Mama', 'Mami', 'Chacha', 'Chachi', 'Mausi', 'Mausa']],
-  ['Friends', '🤝', []], ['Co-workers', '💼', []], ['Partner', '❤️', []], ['Acquaintance', '👋', []], ['Professional', '💼', ['🛒 Customer', '🏪 Vendor', '👥 Team']], ['Other', '🧑', []],
+  ['Friends', '🤝', []], ['Co-workers', '💼', []], ['Partner', '❤️', []], ['Acquaintance', '👋', []], ['Professional', '💼', ['🛒 Customer', '🏪 Vendor', '👥 Team', 'Operator', 'Competitor', 'Broker']], ['Other', '🧑', []],
 ];
 /* Relationship categories nest like sub-tasks: a row's `parent` is another category's id ("Family" › "Parent" › "Mother").
  * A contact's relation is the path of names, e.g. "Family › Parent › Mother". */
@@ -864,7 +864,7 @@ export const C: Record<string, Collection> = {
       f('photo', 'Profile photo', '🖼️', 'file', { img: true, opt: true, avatar: true, crop: 1 }),
       f('gender', 'Gender', '⚧️', 'select', { last: 2, o: ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'], none: 'Select…' }),
       f('rel', 'Personal relation', '🤝', 'chips', { opts: (l) => relCatValues(l, 'Personal'), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations set up in Settings › Personal', full: true, showWhen: ['side', ['Personal', 'Both']] }),
-      f('prel', 'Professional relation', '💼', 'chips', { opts: (l) => relCatValues(l, 'Professional'), vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Choose relations set up in Settings › Professional', full: true, showWhen: ['side', ['Professional', 'Both']] }),
+      f('prel', 'Professional relation', '💼', 'chips', { opts: (l) => [...new Set([...relCatValues(l, 'Professional'), 'Operator', 'Competitor', 'Broker'])], vic: relCatIcon, oHint: 'Relationship categories', opt: true, noCreate: true, ph: 'Select one or more professional relations', full: true, showWhen: ['side', ['Professional', 'Both']] }),
       f('close', 'Closeness', '💞', 'select', { o: ['Close', 'Not so close'], none: 'Select…', opt: true, filter: true }),
       // their children among your contacts (a new name adds them as a contact): drawn in the 🌳 Hierarchy view
       f('fatherOf', 'Father of', '👨', 'links', { opt: true, noCol: true, links: [['con', 'name', '👤 Contact', 'photo']], linkNew: 'con', ph: 'Search contacts, or type a new name', hideWhen: ['gender', ['Female']] }),
