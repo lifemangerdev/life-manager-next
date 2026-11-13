@@ -954,4 +954,5 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 /* ⚠️ Vision and Goals › All: overdue goals and tasks stand out */
 .goals-ov .ov-sec.ov-overdue{border-color:var(--rd)}.goals-ov .ov-sec.ov-overdue h3{color:var(--rd)}
 /* 📌 the note on every screen (Settings › Note on every screen) */
-.top-note{display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--acs);color:var(--tx);border:1px solid color-mix(in srgb,var(--ac) 30%,transparent);font-size:14px;font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere}
+.top-note{display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:14px 18px;border-radius:14px;background:linear-gradient(135deg,var(--ac),color-mix(in srgb,var(--ac) 70%,#000));color:var(--acx,#fff);border:0;box-shadow:0 6px 18px color-mix(in srgb,var(--ac) 35%,transparent);font-size:17px;font-weight:700;line-height:1.4;letter-spacing:.01em;white-space:pre-wrap;overflow-wrap:anywhere}.top-note>span:first-child{font-size:20px;line-height:1.2}
+@media(max-width:720px){.top-note{font-size:16px;padding:12px 14px}}
