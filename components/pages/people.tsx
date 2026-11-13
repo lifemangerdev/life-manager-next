@@ -107,6 +107,37 @@ export const budgetFromContact = (c: any, id: number, cats: any[]) => ({
   cat: cats.find((x: any) => /salar|wage/i.test(x.name))?.name || '', ...payPatch(c, {}),
 });
 
+/** A vendor's (or organization's) people: contacts whose 🏢 Organization is it, with their designation and how to reach them. */
+export const vendorContacts = (cons: any[], venId: any) => cons.filter((c: any) => !c.arch && ([] as any[]).concat(c.org || []).some((k) => String(k).split('@')[0] === `ven:${venId}`))
+  .sort((a: any, b: any) => String(a.name || '').localeCompare(String(b.name || '')));
+function VendorContacts({ venId, name }: { venId: any; name: string }) {
+  const { list } = useStore();
+  const people = vendorContacts(list('con'), venId);
+  const phoneOf = (c: any) => { const p = String(c.phone || '').trim(); return p ? (p.startsWith('+') ? p : [c.cc, p].filter(Boolean).join(' ')) : ''; };
+  return (
+    <>
+      <h3 style={{ margin: '18px 0 8px' }}>👥 Contacts related to it ({people.length})</h3>
+      {people.length ? (
+        <div className="tw">
+          <table>
+            <thead><tr><th>Name</th><th>Designation</th><th>Phone</th><th>Email</th></tr></thead>
+            <tbody>
+              {people.map((c: any) => (
+                <tr key={c.id}>
+                  <td><span className="withpic">{c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : <Avatar r={c} className="logo-ic" />}{c.name || 'Unnamed'}</span></td>
+                  <td>{([] as any[]).concat(c.desig || []).filter(Boolean).join(', ') || '—'}</td>
+                  <td style={{ whiteSpace: 'nowrap' }}>{phoneOf(c) ? <a className="lk" href={`tel:${phoneOf(c).replace(/[^\d+]/g, '')}`}>{phoneOf(c)}</a> : '—'}</td>
+                  <td>{c.email ? <a className="lk" href={`mailto:${c.email}`}>{c.email}</a> : '—'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : <Empty>No contacts linked to {name} yet. In Relationships, pick it as a contact’s 🏢 Organization.</Empty>}
+    </>
+  );
+}
+
 export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: () => void; vendor?: boolean }) {
   const { list } = useStore();
   useEffect(() => {
@@ -167,6 +198,7 @@ export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: ()
         ) : (
           <Empty>{vendor ? `No expenses with “${contact.name}” as the Merchant yet.` : `Nothing linked to ${contact.name} yet. In Finance, pick them as “Paid to / for” on an expense or “Received from” in Money In.`}</Empty>
         )}
+        {vendor ? <VendorContacts venId={contact.id} name={contact.name} /> : null}
         {linkedDebts.length ? (
           <>
             <h3 style={{ margin: '18px 0 8px' }}>💳 Linked debts</h3>
