@@ -2029,6 +2029,12 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
   };
   // a tab's vendors: '*' all, a business's id, or (none) the personal ones
   const venIn = (v: any, biz?: string) => (biz === '*' ? true : biz ? inBiz(v, biz) : v.share !== 'Work');
+  // 🏘️ a building picked but no sector: take the sector the building is in
+  const sectFromBldg = (v: any) => {
+    if (!v?.bldg || v.sect) return;
+    const b = list('bldg').find((x: any) => String(x.id) === String(v.bldg));
+    if (b?.sect) patch('ven', v.id, { sect: String(b.sect) });
+  };
   const venList = (biz?: string, archived = false): ReactNode => (
         <>
           <Hint>Vendors show up as suggestions in the Merchant field when adding expenses. New merchants typed on an expense are added here automatically.</Hint>
@@ -2045,8 +2051,8 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
             confirmDelete="vendor"
             // how many vendors are listed (filters included): under the Name heading, and above the list
             fieldTotals={{ name: (rows) => `${rows.length} vendor${rows.length === 1 ? '' : 's'}` }}
-            onAdded={swVendor}
-            onEdited={(_, v) => swVendor(v)}
+            onAdded={(v) => { swVendor(v); sectFromBldg(v); }}
+            onEdited={(_, v) => { swVendor(v); sectFromBldg(v); }}
             onOpen={open}
             // 🏢 in Lead (company) / Customer (company): the company's building after its name, "Acme (Tower B)"
             titleSuffix={role ? (v) => { const b = list('bldg').find((x: any) => String(x.id) === String(v.bldg)); return b?.name ? <span className="mu" style={{ fontWeight: 400 }}> ({b.name})</span> : null; } : undefined}

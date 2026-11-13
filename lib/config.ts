@@ -1198,6 +1198,8 @@ export const C: Record<string, Collection> = {
       f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. wholesale, online' }),
       f('web', 'Website', '🔗', 'url', { opt: true }), f('phone', 'Contact', '📞', 'text', { opt: true }), f('email', 'Email', '✉️', 'email', { opt: true }),
       f('addr', 'Address', '📍', 'text', { opt: true, ph: 'Search an address or place', maps: true }),
+      // 🏘️ the sector / locality it's in, from Lists › Places › Sector / locality (a new name adds it there)
+      f('sect', 'Sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'sector' }),
       // 🏢 the building it's in, from Lists › Places › Buildings (a new name adds the building there)
       f('bldg', 'Building', '🏢', 'ref', { ref: 'bldg', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'building' }),
       // a vendor that's also a software (e.g. Canva): it shows in Lists › Software too, with its name, logo, website and platforms
@@ -1211,7 +1213,7 @@ export const C: Record<string, Collection> = {
     // the add / edit form in two boxes: who they are, and the rest
     sections: [
       ['📝 Main', ['name', 'logo', 'share', 'biz', 'isLead', 'isCust', 'vcat', 'pref']],
-      ['🗂️ Other', ['addr', 'bldg', 'web', 'phone', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
+      ['🗂️ Other', ['addr', 'sect', 'bldg', 'web', 'phone', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
     ],
   },
 

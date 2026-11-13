@@ -11,3 +11,9 @@ it('a vendor form comes in Main and Other boxes, every asked field in one', () =
   const listed = new Set(s.flatMap(([, ns]) => ns));
   expect(C.ven.f.filter((f) => !listed.has(f.n) && !f.hide).map((f) => f.n)).toEqual([]);
 });
+
+it('vendor form asks the sector / locality, linked to Places › Sector / locality', () => {
+  expect(C.ven.f.find((f) => f.n === 'sect')).toMatchObject({ t: 'ref', ref: 'sect', addNew: 'sector' });
+  const other = C.ven.sections![1][1];
+  expect(other.indexOf('sect')).toBe(other.indexOf('bldg') - 1);
+});
