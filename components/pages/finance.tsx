@@ -5,6 +5,7 @@ import { serviceMode } from '@/lib/serviceMode';
 import { budgetAreaChanges } from '@/lib/budgetAreaSync';
 import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
+import { CASH, transferCash, transferDeltas } from '@/lib/transfers';
 import { TxCurve } from '../TxCurve';
 import { bizCatList, bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues } from '@/lib/config';
 import { askHave, budHave, haveStock, stockAs, stockText } from '@/lib/budstock';
@@ -196,7 +197,7 @@ export function FinOverview() {
   const lent = sumOf(debts.filter((r: any) => r.direction === 'Lent'), 'bal');
   const bank = sumOf(list('bank'), 'bal');
   // cash in hand: everything received in cash minus everything paid in cash (Payment method = Cash)
-  const cash = sumOf(list('inc'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('exp'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('rfd'), 'amt', (r) => r.pay === 'Cash');
+  const cash = sumOf(list('inc'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('exp'), 'amt', (r) => r.pay === 'Cash') - sumOf(list('rfd'), 'amt', (r) => r.pay === 'Cash') + transferCash(list('xfer'));
   const cashSaved = sumOf(list('sav'), 'saved', (r) => r.bank === 'cash');
   return (
     <>
@@ -1140,6 +1141,12 @@ export function bankTxns(list: (k: string) => any[], bankId: any): BankTxn[] {
     ...list('exp').filter((r: any) => mine(r) && r.payer !== 'Someone else paid' && +r.amt).map((r: any): BankTxn => ({ key: `exp:${r.id}`, date: String(r.date || ''), what: r.desc || r.cat || 'Expense', who: String(r.merch || ''), amt: +r.amt, dir: 'out', kind: '🧾 Expense' })),
     ...list('rfd').filter((r: any) => mine(r) && +r.amt).map((r: any): BankTxn => ({ key: `rfd:${r.id}`, date: String(r.date || ''), what: r.notes || 'Refund', who: conName(r.con), amt: +r.amt, dir: 'out', kind: '↩️ Refund given' })),
   ];
+  // 🔁 transfers: out to the other account (or cash), in from it
+  const placeName = (id: any) => { if (String(id) === CASH) return '💵 Cash in hand'; const x = list('bank').find((y: any) => String(y.id) === String(id)); return x ? `${x.bank}${x.acc ? ' ••' + String(x.acc).slice(-4) : ''}` : ''; };
+  list('xfer').filter((r: any) => +r.amt && String(r.from) !== String(r.to) && (String(r.from) === String(bankId) || String(r.to) === String(bankId))).forEach((r: any) => {
+    const outOf = String(r.from) === String(bankId);
+    out.push({ key: `xfer:${r.id}`, date: String(r.date || ''), what: r.notes || 'Transfer', who: placeName(outOf ? r.to : r.from), amt: +r.amt, dir: outOf ? 'out' : 'in', kind: '🔁 Transfer' });
+  });
   // 👤 its holder's side: what expenses paid them came in, what money in received from them went out
   const banks = list('bank'), here = banks.find((x: any) => String(x.id) === String(bankId));
   if (here?.con) {
@@ -2283,6 +2290,10 @@ function MoneyOutSide({ side }: { side: Side }) {
   const every = moneyOut({ exp: list('exp'), rfd: list('rfd'), debt: debts, inv: list('inv'), con: list('con') }, (id) => debts.find((d: any) => String(d.id) === String(id)))
     .filter((r) => onSide(r, side) && inOutPeriod(r.date, period));
   const toBank = useBankFlow();
+  const { patch } = useStore();
+  // 🔁 a transfer moves both accounts' balances as it's added, changed or deleted
+  const moveBanks = (before: any, after: any) => applyBankDeltas(transferDeltas(before, after), list('bank'), patch);
+  const [xfer, setXfer] = useState(false);
   // ↩️ Refund given always has its tab: refunds are added there
   const kinds = OUT_KINDS.filter((k) => k === 'Refund given' || every.some((r) => r.kind === k));
   const needle = q.trim().toLowerCase();
@@ -2326,13 +2337,23 @@ function MoneyOutSide({ side }: { side: Side }) {
           {(
             <div className="sub" role="tablist" aria-label="Type">
               {(['All', ...kinds] as const).map((k) => (
-                <button key={k} role="tab" aria-selected={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>
+                <button key={k} role="tab" aria-selected={!xfer && kind === k} className={!xfer && kind === k ? 'on' : ''} onClick={() => { setXfer(false); setKind(k); }}>
                   {k === 'All' ? '🗂️ All' : `${OUT_ICON[k]} ${k}`} ({k === 'All' ? every.length : every.filter((r) => r.kind === k).length})
                 </button>
               ))}
+              {/* 🔁 not money out (it's still yours), so not counted in All or any total */}
+              <button role="tab" aria-selected={xfer} className={xfer ? 'on' : ''} onClick={() => setXfer(true)}>🔁 Transfer ({list('xfer').filter((r: any) => onSide(r, side)).length})</button>
             </div>
           )}
-          {kind === 'Refund given' ? (
+          {xfer ? (
+            <>
+              <Hint>Move your own money: from one bank account to another, or to and from 💵 Cash in hand (an ATM withdrawal is From your bank, To cash in hand). Both balances change; it isn’t money spent, so it’s in no total here.</Hint>
+              <Crud key={`xfer-${side}`} k="xfer" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} empty="No transfers yet." addLabel="Add transfer" editable confirmDelete="transfer"
+                fieldTotals={{ amt: (shown) => money(sumOf(shown, 'amt')) }}
+                tableOrder={['date', 'from', 'to', 'amt', 'notes', 'share']} tableHide={['biz']}
+                onAdded={(r) => moveBanks(null, r)} onEdited={(b, r) => moveBanks(b, r)} onDeleted={(r) => moveBanks(r, null)} />
+            </>
+          ) : kind === 'Refund given' ? (
             <Crud key={side} k="rfd" filter={(r) => onSide(r, side)} defaults={sideDefaults(side)} empty="No refunds given yet." addLabel="Add refund given" editable confirmDelete="refund"
               fieldTotals={{ amt: (shown) => money(sumOf(shown, 'amt')) }}
               tableOrder={['date', 'con', 'share', 'amt', 'pay', 'bank', 'notes']} tableHide={['biz', 'sale']}
