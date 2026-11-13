@@ -101,10 +101,26 @@ describe('journal', () => {
     expect(renderToString(h(WhatIAte, { date: '2026-01-05' }))).not.toContain('Planned dal');
     store.S = S;
     store.list = before;
-    expect(html).toContain('What I ate today?');
+    expect(html).toContain('what I ate today?');
     expect(html.indexOf('Poha')).toBeLessThan(html.indexOf('Roti'));
     expect(html).not.toContain('Rice');
     expect(none).toBe('');
+  });
+  it('shows today’s Meal planner meals, each with what was logged for it in brackets', async () => {
+    const { WhatIAte } = await import('@/components/pages/planner');
+    const { today, DAYS } = await import('@/lib/util');
+    const t = today(), day = DAYS[(new Date(t + 'T12:00').getDay() + 6) % 7];
+    const before = store.list, S = store.S;
+    store.list = (k: string) => (k === 'meal' ? [{ id: 1, date: t, meal: 'Breakfast', food: 'Poha', cal: 250 }, { id: 2, date: t, meal: 'Night', food: 'Milk' }] : before(k));
+    store.S = { ...S, mealPlan: { [day]: { breakfast: 'Oats', lunch: 'Dal rice' } } };
+    const html = renderToString(h(WhatIAte, { date: t })).replace(/<!-- -->/g, '');
+    store.S = S; store.list = before;
+    expect(html).toContain('What to eat today &amp; what I ate today?');
+    expect(html).toMatch(/<b>Breakfast<\/b> Oats <span[^>]*>\(🍽️ ate: Poha<span class="mu"> · 250 kcal<\/span>\)/);
+    expect(html).toMatch(/<b>Lunch<\/b> Dal rice <span class="mu">\(not logged yet\)/);
+    expect(html).toMatch(/<b>Night<\/b> <span class="mu">nothing planned<\/span> <span[^>]*>\(🍽️ ate: Milk\)/);
+    expect(html.indexOf('Breakfast')).toBeLessThan(html.indexOf('Lunch'));
+    expect(html.indexOf('Lunch')).toBeLessThan(html.indexOf('Night'));
   });
 });
 describe('direct or indirect cost', () => {

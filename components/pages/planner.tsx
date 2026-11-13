@@ -2735,21 +2735,40 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
 }
 
 const MEAL_ORDER = MEAL_SLOTS.map(([, l]) => l);
-/** 🍽️ What the food logger has for a journal entry's date; it follows the log, so a meal added later shows too. */
+/**
+ * 🍱 What to eat and what was eaten on a journal entry's date: each meal the Meal planner has for that day, with what the
+ * Food logger has for that meal in brackets. It follows both, so a meal logged later shows too. The plan repeats weekly
+ * and can't say what was planned on a day already gone, so past entries show only what was logged.
+ */
 export function WhatIAte({ date }: { date: string }) {
-  const { list } = useStore();
+  const { S, list } = useStore();
   const eaten = list('meal').filter((m: any) => m.date === date).sort((a: any, b: any) => String(a.time || '99').localeCompare(String(b.time || '99')) || MEAL_ORDER.indexOf(a.meal) - MEAL_ORDER.indexOf(b.meal));
-  if (!eaten.length && date !== today()) return null;
+  const planned = mealsOn(date, S.mealPlan, today());
+  if (!eaten.length && !planned.length && date !== today()) return null;
   const kcal = sumOf(eaten, 'cal');
+  const ate = (m: any) => <>{m.time ? <span className="mu">{fmtTime(m.time)} </span> : null}{foodsOf(m).join(', ')}{+m.cal ? <span className="mu"> · {+m.cal} kcal</span> : null}</>;
+  const join = (ms: any[]) => ms.map((m: any, i: number) => <Fragment key={m.id}>{i ? '; ' : ''}{ate(m)}</Fragment>);
+  // meals in the day's order: planned ones, and any logged under a meal with nothing planned
+  const slots = MEAL_ORDER.filter((l) => planned.some((x) => x.slot === l) || eaten.some((m: any) => m.meal === l));
+  const unslotted = eaten.filter((m: any) => !MEAL_ORDER.includes(m.meal));
   return (
     <div className="jr-ate">
-      <h4>🍽️ What I ate today? <small className="mu" style={{ fontWeight: 400 }}>from your Food logger</small></h4>
-      {eaten.length ? (
+      <h4>🍱 What to eat today &amp; what I ate today? <small className="mu" style={{ fontWeight: 400 }}>from your {planned.length ? 'Meal planner and ' : ''}Food logger</small></h4>
+      {planned.length ? (
+        <ul>
+          {slots.map((l) => {
+            const plan = planned.find((x) => x.slot === l), had = eaten.filter((m: any) => m.meal === l);
+            return <li key={l}><b>{l}</b> {plan ? plan.food : <span className="mu">nothing planned</span>} <span className={had.length ? '' : 'mu'}>({had.length ? <>🍽️ ate: {join(had)}</> : 'not logged yet'})</span></li>;
+          })}
+          {unslotted.map((m: any) => <li key={m.id}><b>{m.meal || 'Other'}</b> <span>(🍽️ ate: {ate(m)})</span></li>)}
+          {kcal ? <li className="mu">🔥 {kcal} kcal in all</li> : null}
+        </ul>
+      ) : eaten.length ? (
         <ul>
           {eaten.map((m: any) => <li key={m.id}>{m.time ? <span className="mu">{fmtTime(m.time)} </span> : null}<b>{m.meal}</b> {foodsOf(m).join(', ')}{+m.cal ? <span className="mu"> · {+m.cal} kcal</span> : null}</li>)}
           {kcal ? <li className="mu">🔥 {kcal} kcal in all</li> : null}
         </ul>
-      ) : <p className="mu">Nothing in your food logger yet (Diet › Food logger).</p>}
+      ) : <p className="mu">Nothing planned for today in the Meal planner, and nothing in your food logger yet (Diet › Food logger).</p>}
     </div>
   );
 }
