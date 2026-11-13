@@ -1198,6 +1198,8 @@ export const C: Record<string, Collection> = {
       f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. wholesale, online' }),
       f('web', 'Website', '🔗', 'url', { opt: true }), f('phone', 'Contact', '📞', 'text', { opt: true }), f('email', 'Email', '✉️', 'email', { opt: true }),
       f('addr', 'Address', '📍', 'text', { opt: true, ph: 'Search an address or place', maps: true }),
+      // 🏢 the building it's in, from Lists › Places › Buildings (a new name adds the building there)
+      f('bldg', 'Building', '🏢', 'ref', { ref: 'bldg', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'building' }),
       // a vendor that's also a software (e.g. Canva): it shows in Lists › Software too, with its name, logo, website and platforms
       f('isSw', 'Is it a software also?', '💻', 'checkbox'),
       f('plat', 'Platform type', '📱', 'multi', { o: PLATS, opt: true, showWhen: ['isSw', ['on']] }),
@@ -1208,8 +1210,8 @@ export const C: Record<string, Collection> = {
     asc: true,
     // the add / edit form in two boxes: who they are, and the rest
     sections: [
-      ['📝 Main', ['name', 'logo', 'share', 'biz', 'vcat', 'pref']],
-      ['🗂️ Other', ['addr', 'web', 'phone', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
+      ['📝 Main', ['name', 'logo', 'share', 'biz', 'isLead', 'isCust', 'vcat', 'pref']],
+      ['🗂️ Other', ['addr', 'bldg', 'web', 'phone', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
     ],
   },
 
