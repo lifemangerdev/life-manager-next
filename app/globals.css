@@ -938,3 +938,7 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .wprop{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;white-space:inherit;max-width:100%;overflow-wrap:anywhere}.wprop .wprop-ic{font-size:11px;opacity:0;transition:opacity .15s}.wprop:hover .wprop-ic,.wprop:focus-visible .wprop-ic{opacity:.7}.wprop:hover{color:var(--ac)}
 @media(hover:none){.wprop .wprop-ic{opacity:.5}}
 .wprop-ck{display:inline-flex;align-items:center;gap:6px;cursor:pointer}
+
+/* 🔥 a journal entry's habits that day */
+.jr-habits{list-style:none;margin:4px 0 8px;padding:0;display:grid;gap:3px}.jr-habits li.miss b{color:var(--rd)}.jr-habits li.open{color:var(--mu)}
+.jr-habits-sum{margin:2px 0 0;font-size:13px;color:var(--mu)}

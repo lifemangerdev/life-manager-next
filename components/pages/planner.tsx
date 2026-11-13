@@ -2574,6 +2574,41 @@ export function markMissed(html: string, date: string) {
   });
   return box.innerHTML;
 }
+/**
+ * 🔥 Under an entry's habit heading (e.g. "🔥 Habit tracker status"): each habit due that day, or ticked either way,
+ * with how it went: ✅ done, ❌ missed, ⏳ not marked. Follows the Habit tracker, so a habit ticked later shows too; what
+ * was written under the heading stays, after the list.
+ */
+export function addHabits(html: string, date: string, habs: any[]) {
+  const box = inertBox();
+  box.innerHTML = html;
+  const h = [...box.querySelectorAll('h2, h3')].find((x) => /habit/i.test(x.textContent || ''));
+  if (!h) return html;
+  const part: Element[] = [];
+  for (let n = h.nextElementSibling; n && !/^H[1-3]$/.test(n.tagName); n = n.nextElementSibling) part.push(n);
+  // the template's empty lines go; anything written stays
+  part.filter((n) => !(n.textContent || '').trim() && !n.querySelector('img')).forEach((n) => n.remove());
+  const doc = box.ownerDocument;
+  const day = habs.filter((x: any) => !x.arch && String(x.name || '').trim() && (hDone(x, date) || hMissed(x, date) || habDueOn(x, date, habs)))
+    .sort((a: any, b: any) => Number(hDone(b, date)) - Number(hDone(a, date)) || Number(hMissed(a, date)) - Number(hMissed(b, date)) || String(a.name).localeCompare(String(b.name)));
+  if (!day.length) {
+    const p = doc.createElement('p'); p.className = 'jr-missed'; p.textContent = 'No habits due that day.'; h.after(p);
+    return box.innerHTML;
+  }
+  const done = day.filter((x: any) => hDone(x, date)).length;
+  const ul = doc.createElement('ul'); ul.className = 'jr-habits';
+  day.forEach((x: any) => {
+    const li = doc.createElement('li'), b = doc.createElement('b');
+    const st = hDone(x, date) ? ['✅', 'Done'] : hMissed(x, date) ? ['❌', 'Missed'] : ['⏳', date < today() ? 'Not marked' : 'Not done yet'];
+    li.className = hDone(x, date) ? 'done' : hMissed(x, date) ? 'miss' : 'open';
+    b.textContent = String(x.name).trim();
+    li.append(`${st[0]} `, b, ` · ${st[1]}`);
+    ul.append(li);
+  });
+  const sum = doc.createElement('p'); sum.className = 'jr-habits-sum'; sum.textContent = `${done} of ${day.length} done`;
+  h.after(sum, ul);
+  return box.innerHTML;
+}
 /** A quote's words, for telling them apart: without quotation marks, the author or spacing. */
 export const quoteKey = (text: any) => String(text ?? '').split(/\s+~\s*/)[0].replace(/[“”"']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 /** The quote written in an entry, as its key; '' when the template's blank is untouched. */
@@ -3001,7 +3036,7 @@ function JournalEntries() {
                 </span>
               </div>
               <JournalPhotos r={r} />
-              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(r.html ? markMissed(cleanHtml(r.html), r.date) : plainToHtml(r.text)) }} />
+              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(r.html ? addHabits(markMissed(cleanHtml(r.html), r.date), r.date, list('hab')) : plainToHtml(r.text)) }} />
               <WhatIAte date={r.date} />
               <FirstMet date={r.date} />
               <DayMoney date={r.date} />
@@ -3025,7 +3060,7 @@ function JournalEntries() {
         >
           <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
           <JournalPhotos r={view} />
-          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(view.html ? markMissed(cleanHtml(view.html), view.date) : plainToHtml(view.text)) }} />
+          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(view.html ? addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')) : plainToHtml(view.text)) }} />
           <WhatIAte date={view.date} />
           <FirstMet date={view.date} />
           <DayMoney date={view.date} />
