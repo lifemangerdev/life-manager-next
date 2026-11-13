@@ -1517,8 +1517,28 @@ export function Places() {
     l: 'Time here', ic: '⏱️',
     cell: (p) => { const t = timeAtPlace(list, p.id); return t.length ? <button type="button" className="fclear" onClick={() => setOpen(p)}>⏱️ {fmtDur(totalMins(t))}</button> : null; },
   }];
+  // 📍 Places, 🏘️ Sector / Locality, 🏢 Buildings (each in a sector)
+  const [tab, setTab] = useState<'plc' | 'sect' | 'bldg'>('plc');
+  const inSect = (s: any) => list('bldg').filter((b: any) => String(b.sect) === String(s.id));
+  const tabs = (
+    <div className="sub" role="tablist" aria-label="Places">
+      {([['plc', `📍 Places (${list('plc').length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['bldg', `🏢 Buildings (${list('bldg').length})`]] as const).map(([k, l]) => (
+        <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
+      ))}
+    </div>
+  );
+  if (tab === 'sect') return (<>{tabs}
+    <Crud k="sect" editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
+      extra={[{ l: 'Buildings', ic: '🏢', cell: (s) => { const b = inSect(s); return b.length ? <span title={b.map((x: any) => x.name).join(', ')}>🏢 {b.length} · <span className="mu">{b.slice(0, 3).map((x: any) => x.name).join(', ')}{b.length > 3 ? '…' : ''}</span></span> : <span className="mu">—</span>; } }]}
+      onDeleted={(s) => inSect(s).forEach((b: any) => patch('bldg', b.id, { sect: '' }))} />
+  </>);
+  if (tab === 'bldg') return (<>{tabs}
+    <Crud k="bldg" editable confirmDelete="building" addLabel="Add building" empty="No buildings yet: add one and pick the sector / locality it's in."
+      ownView={{ label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="bldg" rows={rows} none="No sector" groupOf={(b) => { const s = list('sect').find((x: any) => String(x.id) === String(b.sect)); return s ? s.name : ''; }} groupLabel={(g) => <>🏘️ {g}</>} onOpen={act.edit} img={(b) => (b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏢</span>)} /> }} />
+  </>);
   return (
     <>
+      {tabs}
       <StatusList k="plc" label="Places" statuses={['Want to visit', 'Visited']} empty="No places yet." tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} flagTab={['freq', '⭐ Frequently visited']} allFirst extra={extra} afterSave={locate} onOpen={setOpen} />
       {open ? (
         <Popup title={<>📍 {open.title} · Time spent here</>} onClose={() => setOpen(null)}>
