@@ -111,6 +111,8 @@ export function useTheme() {
       const r = document.documentElement;
       const mode = themeNow(p);
       r.dataset.theme = mode;
+      // 🪟 Glass or Solid surfaces
+      if (p.look === 'glass') r.dataset.look = 'glass'; else delete r.dataset.look;
       const dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
       const t = THEMES[p.accent] || THEMES.black;
       r.style.setProperty('--ac', dark ? t[4] : t[1]);
@@ -124,7 +126,7 @@ export function useTheme() {
     // by time of day: changes over when the hour comes
     const i = setInterval(apply, 60000);
     return () => { mq.removeEventListener('change', apply); clearInterval(i); };
-  }, [p.mode, p.accent, p.font, p.darkFrom, p.darkTo]);
+  }, [p.mode, p.accent, p.font, p.darkFrom, p.darkTo, p.look]);
 }
 
 /** 🙏 The greeting, above the page cover (the time and the running timer are in the top strip, beside Up next). */

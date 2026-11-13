@@ -700,6 +700,13 @@ export function Settings() {
                 </select>
               </label>
               <label>
+                🪟 Style
+                <select name="look" defaultValue={p.look || 'solid'}>
+                  <option value="solid">Solid</option>
+                  <option value="glass">Glass (see-through, frosted)</option>
+                </select>
+              </label>
+              <label>
                 🔤 Font
                 <select name="font" defaultValue={p.font || 'system'}>
                   {Object.entries(FONTS).map(([k, t]) => <option key={k} value={k}>{t[0]}</option>)}

@@ -269,3 +269,16 @@ thead th:first-child{border-top-left-radius:8px}thead th:last-child{border-top-r
 /* 📸 a journal entry's photos, one under another; more than 2 two to a row on a computer */
 .journal-photos{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:0 0 10px}
 @media(min-width:721px){.journal-photos.jp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.journal-photos.jp-grid img,.journal-photos.jp-grid img.jph{width:100%;max-width:100%;margin:0}}
+/* 🪟 Glass look (Settings › Appearance › Style): see-through frosted surfaces over a soft backdrop in the theme colour */
+:root[data-look="glass"]{--glass-tint:#fff;--sf:rgba(255,255,255,.58);--pane:rgba(255,255,255,.42);--bg:rgba(255,255,255,.35);--field:rgba(255,255,255,.55);--fill:rgba(255,255,255,.5);--bd:rgba(255,255,255,.75);--glass-solid:rgba(255,255,255,.86);--lift:0 4px 24px rgba(31,38,64,.08),inset 0 1px 0 rgba(255,255,255,.6)}
+:root[data-look="glass"][data-theme="dark"]{--glass-tint:#000;--sf:rgba(30,31,38,.55);--pane:rgba(24,25,31,.5);--bg:rgba(20,21,26,.4);--field:rgba(40,41,48,.55);--fill:rgba(60,61,70,.45);--bd:rgba(255,255,255,.12);--glass-solid:rgba(28,29,35,.88);--lift:0 4px 24px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.06)}
+@media(prefers-color-scheme:dark){:root[data-look="glass"][data-theme="auto"]{--glass-tint:#000;--sf:rgba(30,31,38,.55);--pane:rgba(24,25,31,.5);--bg:rgba(20,21,26,.4);--field:rgba(40,41,48,.55);--fill:rgba(60,61,70,.45);--bd:rgba(255,255,255,.12);--glass-solid:rgba(28,29,35,.88);--lift:0 4px 24px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.06)}}
+:root[data-look="glass"] body{background:radial-gradient(60vmax 60vmax at 0% 0%,color-mix(in srgb,var(--ac) 50%,transparent),transparent 70%),radial-gradient(55vmax 55vmax at 100% 30%,color-mix(in srgb,var(--ac) 22%,#7aa2ff 18%),transparent 70%),radial-gradient(60vmax 60vmax at 40% 100%,color-mix(in srgb,var(--ac) 18%,#ff9ec4 16%),transparent 70%),color-mix(in srgb,var(--ac) 8%,color-mix(in srgb,var(--glass-tint) 92%,#888));background-attachment:fixed}
+:root[data-look="glass"] .card,:root[data-look="glass"] .stat{box-shadow:var(--lift)}
+/* the frost: on the bars and pop-up backdrops only (a filter on a card would trap pop-ups opened inside it) */
+:root[data-look="glass"] nav{background:color-mix(in srgb,var(--ac-root) 72%,transparent)!important}
+/* the top strip frosts what scrolls under it: on a layer behind its content, so pop-ups opened from it aren't trapped */
+:root[data-look="glass"] .nownext-bar,:root[data-look="glass"] .nownext{background:transparent}
+:root[data-look="glass"] .nownext-bar::before,:root[data-look="glass"] main>.nownext::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--sf);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);pointer-events:none}
+:root[data-look="glass"] .modal-bg{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+:root[data-look="glass"] .modal,:root[data-look="glass"] .modal-act,:root[data-look="glass"] .sug-list{background:var(--glass-solid)}
