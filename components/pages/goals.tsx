@@ -251,11 +251,18 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
       <div className="crud-ghost"><Crud k="goal" filter={() => false} empty="" editable noAdd confirmDelete="goal" parentField="parent" childLabel="sub-goal" controller={(api) => (goalApi.current = api)} /></div>
     <Budget editor={(api) => { budgetApi.current = api; }} />
     <div className="goals-ov">
-      {[[t0, '📅 TODAY', 'today'], [t1, '🌅 TOMORROW', 'tomorrow']].map(([date, label, day]) => {
-        const dayGoals = goals.filter((g: any) => g.by === date);
-        const dayTasks = tasks.filter((r: any) => r.due === date);
+      {/* ⚠️ Overdue (due before today, still open), 📅 Today and 🌅 Tomorrow: goals by their target date, tasks by their due date */}
+      {([['overdue', '⚠️ OVERDUE', 'Overdue', (d: string) => !!d && d < t0], ['today', '📅 TODAY', 'Today', (d: string) => d === t0], ['tomorrow', '🌅 TOMORROW', 'Tomorrow', (d: string) => d === t1]] as [string, string, string, (d: string) => boolean][]).map(([day, label, aria, on]) => {
+        const dayGoals = goals.filter((g: any) => on(String(g.by || '')));
+        const dayTasks = tasks.filter((r: any) => on(String(r.due || '')));
+        if (day === 'overdue' && !dayGoals.length && !dayTasks.length && !query.trim()) return (
+          <section key={day} className="card ov-sec" aria-label={aria}>
+            <div className="ov-h"><h3>{label} <span className="mu">(0)</span></h3></div>
+            <p className="mu">Nothing overdue 🎉</p>
+          </section>
+        );
         return (
-          <section key={date} className="card ov-sec" aria-label={day === 'today' ? 'Today' : 'Tomorrow'}>
+          <section key={day} className={'card ov-sec' + (day === 'overdue' && (dayGoals.length || dayTasks.length) ? ' ov-overdue' : '')} aria-label={aria}>
             <div className="ov-h"><h3>{label} <span className="mu">({dayGoals.length + dayTasks.length})</span></h3></div>
             {dayGoals.length || dayTasks.length ? (
               <ul className="ov-list">
@@ -264,7 +271,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
                 {dayTasks.length ? <li className="hdiv ov-div" role="separator"><span>✅ Todo ({dayTasks.length})</span></li> : null}
                 {dayTasks.map((r: any) => taskRow(r, 0, new Set(), true))}
               </ul>
-            ) : <p className="mu">{query.trim() ? `No goals or tasks due ${day} match this search.` : `No open goals or tasks due ${day}.`}</p>}
+            ) : <p className="mu">{day === 'overdue' ? (query.trim() ? 'No overdue goals or tasks match this search.' : 'Nothing overdue 🎉') : query.trim() ? `No goals or tasks due ${day} match this search.` : `No open goals or tasks due ${day}.`}</p>}
           </section>
         );
       })}

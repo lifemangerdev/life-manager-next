@@ -950,3 +950,6 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .rmd-card{padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.28)}
 .rmd-tx b{white-space:normal;overflow-wrap:anywhere}
 }
+
+/* ⚠️ Vision and Goals › All: overdue goals and tasks stand out */
+.goals-ov .ov-sec.ov-overdue{border-color:var(--rd)}.goals-ov .ov-sec.ov-overdue h3{color:var(--rd)}
