@@ -469,6 +469,23 @@ function Breakdown({ title, rows, total, mode, wrap, colors, editableEntries = f
   </>;
 }
 
+/** A row's tags as chart labels ("#trip"), or "No tag". */
+export const tagLabels = (r: any): string[] => { const t = [...new Set(([] as any[]).concat(r?.tags || []).map((x) => String(x).trim().replace(/^#+/, '')).filter(Boolean))]; return t.length ? t.map((x) => `#${x}`) : ['🔖 No tag']; };
+/**
+ * Like groupSum, for rows that can be in several groups (tags): a row's amount is split evenly between them, so the
+ * groups still add up to the total; a group's rows are every row in it.
+ */
+export const groupSumMany = (rows: any[], keys: (r: any) => string[]): Groups => {
+  const g = new Map<string, [number, number]>();
+  rows.forEach((r) => { const ks = keys(r); ks.forEach((k) => { const v = g.get(k) || [0, 0]; g.set(k, [v[0] + (+r.amt || 0) / ks.length, v[1] + 1]); }); });
+  const out: Groups = [...g.entries()].map(([k, [v, n]]) => [k, Math.round(v * 100) / 100, n] as [string, number, number]).sort((a, b) => b[1] - a[1]);
+  out.of = (label) => {
+    if (label !== 'Other' || g.has('Other')) return rows.filter((r) => keys(r).includes(label));
+    const shown = new Set(out.slice(0, 7).map(([k]) => k));
+    return rows.filter((r) => keys(r).some((k) => !shown.has(k)));
+  };
+  return out;
+};
 const budgetGroups = (rows: any[], key: (row: any) => string | string[], split = false): Groups => {
   const amounts = new Map<string, number>();
   rows.forEach((row) => {
@@ -685,6 +702,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
           <Breakdown mode={chart} title="🌐 Online vs offline services" rows={groupSum(serviceExpenses, (r) => serviceMode(budgetForExpense(r))!)} total={serviceTotal} editableEntries />
           <p className="mu" style={{ fontSize: 12 }}>Service expenses only, using the linked budget’s online/offline tags. Total: {money(serviceTotal)}.</p>
         </div>
+        <Breakdown mode={chart} title="🔖 By tag" rows={groupSumMany(rows, tagLabels)} total={total} editableEntries />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} editableEntries />
         <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r.bank))} total={total} editableEntries />
         <Breakdown mode={chart} title="🏪 Top paid to" rows={groupSum(rows, (r) => (String(r.merch || '').trim() ? '🏪 ' + String(r.merch).trim() + (r.direct ? ' (direct)' : '') : r.direct ? '🏷️ The brand (direct)' : '❔ Not set'))} total={total} editableEntries />
@@ -1374,6 +1392,7 @@ function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolea
         <BudgetBreakdown title="🔁 By payment recurring" mode={chart} rows={budgetGroups(budgets, (b) => b.rec || 'Monthly')} total={total} />
         <BudgetBreakdown title="🏷️ By category" mode={chart} rows={budgetGroups(budgets, (b) => b.cat ? catLabel(list(FIN_CATS_KEY), topCat(b.cat)) : 'Not set')} total={total} />
         <BudgetBreakdown title="🧩 By area" mode={chart} rows={budgetGroups(budgets, (b) => b.area || 'Not set')} total={total} />
+        <BudgetBreakdown title="🔖 By tag" mode={chart} rows={budgetGroups(budgets, tagLabels, true)} total={total} />
         <div>
           <BudgetBreakdown title="🌐 Online vs offline services" mode={chart} rows={budgetGroups(services, (b) => serviceMode(b)!)} total={serviceTotal} />
           <p className="mu" style={{ fontSize: 12 }}>Budgets marked Service, grouped by online/offline tags. Total: {money(serviceTotal)}.</p>
