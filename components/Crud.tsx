@@ -18,6 +18,11 @@ import { Cropper } from './Cropper';
 import { appLang, t } from '@/lib/i18n';
 import { registerSheet, Sheet } from '@/lib/export';
 import { CopyBtn, Empty, LinkOut, MaskCell, SelAll, SelBar, useSelection, YNToggle } from './ui';
+import { GroupByView, groupsBy } from './crud/GroupedCards';
+import { FilterBar, type OwnView, UNASSIGNED, applyFilters, exportCell, filterCount, isHiddenBy, isUnassigned, orderColumns, refLabel, sortRows, totalLabel } from './crud/listTools';
+
+export * from './crud/GroupedCards';
+export * from './crud/listTools';
 
 const MAX_PDF = 5 * 1024 * 1024;
 export const fmtStamp = (iso: string) => fmtDateTime(iso);
@@ -133,154 +138,6 @@ export async function readMorePics(fd: FormData, old: any[] | undefined, idBase:
   const still = new Set(out.map((a) => a.id));
   (old || []).forEach((a) => { if (!a.url && !still.has(a.id)) attDB.remove(a.id).catch(() => {}); });
   return { v: out };
-}
-
-/** 🗂️ A field rows can be grouped by: a dropdown, chips, tags, a link to another list or a tick box (not hidden ones). */
-export const groupsBy = (f: Field) => ['select', 'multi', 'chips', 'tags', 'ref', 'combo', 'checkbox'].includes(f.t || 'text') && !f.hide && !f.noShow && f.n !== 'arch';
-const GB_KEY = (k: string) => `lifemgr-groupby-${k}`;
-/**
- * 🗂️ Group by: any list as a card per value of the field picked (remembered per list in this browser). A row with several
- * values (chips, tags) is in each of their cards; a category's sub-categories are sub-cards. ✋ Dragged into another card,
- * a row takes that value (one with several values gets it added).
- */
-function GroupByView({ k, fields, rows, onOpen, nameOf, photoF, readOnly }: { k: string; fields: Field[]; rows: any[]; onOpen: (r: any) => void; nameOf: (r: any) => string; photoF?: Field; readOnly?: boolean }) {
-  const { list, patch } = useStore();
-  const [by, setByState] = useState(() => { try { const v = localStorage.getItem(GB_KEY(k)); if (v && fields.some((f) => f.n === v)) return v; } catch {} return fields[0].n; });
-  const setBy = (v: string) => { setByState(v); try { localStorage.setItem(GB_KEY(k), v); } catch {} };
-  const f = fields.find((x) => x.n === by) || fields[0];
-  const none = `No ${f.l.replace(/\?$/, '').toLowerCase()}`;
-  const yn = f.yn || ['Yes', 'No'];
-  const refs = f.t === 'ref' ? refOpts(f, list) : [];
-  const many = ['multi', 'chips', 'tags'].includes(f.t || '');
-  const values = (r: any): string[] => {
-    const v = fieldVal(f, r, list);
-    if (f.t === 'checkbox') return [v ? yn[0] : yn[1]];
-    if (f.t === 'ref') { const o = refs.find((x) => x.v === String(v ?? '')); return o ? [o.l] : []; }
-    return ([] as any[]).concat(v ?? []).map((x) => String(x ?? '').trim()).filter(Boolean);
-  };
-  const SEP = ' › ';
-  const subbed = !many && rows.some((r) => values(r).some((v) => v.includes(SEP)));
-  const top = (v: string) => (subbed ? v.split(SEP)[0] : v);
-  const opts = f.t === 'checkbox' ? yn : Array.isArray(f.o) ? (f.o as string[]) : [];
-  const move = (r: any, g: string) => {
-    if (g === none) return patch(k, r.id, { [f.n]: f.t === 'checkbox' ? false : many ? [] : '', edited: new Date().toISOString() });
-    let v: any = g;
-    if (f.t === 'checkbox') v = g === yn[0];
-    else if (f.t === 'ref') v = refs.find((x) => x.l === g)?.v ?? '';
-    else if (many) { const now: string[] = ([] as string[]).concat(r[f.n] || []); v = now.length > 1 ? [...new Set([...now, g])] : [g]; }
-    patch(k, r.id, { [f.n]: v, edited: new Date().toISOString() });
-  };
-  return (
-    <>
-      <label className="gb-pick">🗂️ Group by{' '}
-        <select value={f.n} onChange={(e) => setBy(e.target.value)} aria-label="Group by">
-          {fields.map((x) => <option key={x.n} value={x.n}>{x.ic} {x.l.replace(/\?$/, '')}</option>)}
-        </select>
-      </label>
-      <GroupedCards k={k} rows={rows} none={none} nameOf={nameOf}
-        groupOf={(r) => [...new Set(values(r).map(top))]}
-        subOf={subbed ? (r) => values(r)[0]?.split(SEP)[1] || '' : undefined}
-        groupLabel={(g) => { const ic = f.vic?.(list, g); return `${ic ? ic + ' ' : ''}${g}`; }}
-        extraGroups={opts} groupOrder={opts.length ? opts : undefined}
-        onOpen={onOpen}
-        onMove={readOnly || f.derive ? undefined : move}
-        img={(r) => (photoF && r[photoF.n] ? <AttImg att={r[photoF.n]} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">{f.ic}</span>)} />
-    </>
-  );
-}
-
-/**
- * Rows as a card per group (a team's designations, vendors' categories): each row can be marked (⭐ starred, 📌 pinned) to
- * come first in its group, right there; a row can be in several groups (`groupOf` gives a list), and one in none goes in `none`, last.
- */
-export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, groupExtra, none, mark, onOpen, img, onMove, badge, onReorder, subOf, subsOf, subLabel, groupOrder, nameOf }: {
-  k: string; rows: any[]; groupOf: (r: any) => string | string[]; groupLabel?: (g: string) => ReactNode; none: string;
-  /** a 📌 / ⭐ to mark a row (marked ones first); without it, none */
-  mark?: { field: string; on: string; off: string; word: string; done?: string }; onOpen: (r: any) => void; img: (r: any) => ReactNode;
-  groupExtra?: (g: string) => ReactNode; extraGroups?: string[];
-  /** ✋ with it, a row can be dragged (held on a phone) into another group, which it then joins (e.g. a budget item's business area);
-   *  with sub-cards, dropped in one the group is "Group › Sub" */
-  onMove?: (row: any, group: string) => void;
-  /** something small after a row's name (e.g. a budget item's 🟢 in stock / 🔴 out of stock) */
-  badge?: (row: any) => ReactNode;
-  /** ✋ dragged within its own group: the group's rows in their new order (to save, e.g. as `ord`); its rows then go by `ord` */
-  onReorder?: (rows: any[]) => void;
-  /** 🗂️ a sub-card per sub-group inside each card (e.g. a category's sub-categories): a row's sub-group, every sub-group a card has
-   *  (empty ones too, to drop into) and how its heading reads */
-  subOf?: (r: any) => string; subsOf?: (g: string) => string[]; subLabel?: (sub: string, g: string) => ReactNode;
-  /** the cards in this order (e.g. One-time, Daily, Weekly…), any others after them A–Z */
-  groupOrder?: string[];
-  /** what a row is called, when it isn't its name or title (e.g. a task's text) */
-  nameOf?: (r: any) => string;
-}) {
-  const { patch } = useStore();
-  const folds = useFolded(true);
-  const SEP = ' › ';
-  const g = (r: any): string[] => { const v = ([] as string[]).concat(groupOf(r) || []).filter(Boolean); return v.length ? v : [none]; };
-  const nameOfRow = (r: any) => (nameOf ? nameOf(r) : String(r.name ?? r.title ?? ''));
-  // a row's sub-group in a card: only one that still exists there (one since removed, e.g. a deleted sub-category, puts it in the card itself)
-  const subIn = (r: any, grp?: string) => { const v = subOf ? String(subOf(r) || '').trim() : ''; return v && (!subsOf || grp === undefined || subsOf(grp).includes(v)) ? v : ''; };
-  // a drop place: a card ("Food") or one of its sub-cards ("Food › Dairy")
-  const split = (key: string) => { const i = subOf ? key.indexOf(SEP) : -1; return i < 0 ? { top: key, sub: '' } : { top: key.slice(0, i), sub: key.slice(i + SEP.length) }; };
-  const byOrder = (a: any, b: any) => (onReorder ? (a.ord ?? 1e9) - (b.ord ?? 1e9) : 0);
-  const itemsOf = (key: string) => {
-    const { top, sub } = split(key);
-    return rows.filter((r) => g(r).includes(top) && (!subOf || subIn(r, top) === sub)).sort((a, b) => (mark ? Number(!!b[mark.field]) - Number(!!a[mark.field]) : 0) || byOrder(a, b) || nameOfRow(a).localeCompare(nameOfRow(b)));
-  };
-  // every picked one goes (or just the one dragged); within its own group, it's put where it was dropped
-  const sort = usePointerSort((_id, key, index, ids) => {
-    const moved = ids.map((id) => rows.find((x) => String(x.id) === id)).filter(Boolean) as any[];
-    const { top, sub } = split(key);
-    moved.forEach((r) => { if (onMove && (!g(r).includes(top) || (subOf && subIn(r, top) !== sub))) onMove(r, top === none ? none : key); });
-    if (onReorder) onReorder(placeManyIn(itemsOf(key), moved, index));
-  });
-  const ph = (key: string, ids: string[], i: number) => (onMove && sort.showsAt(key, i, ids) ? <div key={'ph' + i} data-sort-ph className="goal-drop-ph in-list" aria-hidden="true">Drop here</div> : null);
-  const rank = (x: string) => { const i = groupOrder ? groupOrder.indexOf(x) : -1; return i < 0 ? 1e6 : i; };
-  const groups = [...new Set([...rows.flatMap(g), ...extraGroups])].sort((a, b) => Number(a === none) - Number(b === none) || rank(a) - rank(b) || a.localeCompare(b));
-  // a card's (or sub-card's) rows, with the placeholder where a dragged one would land
-  const list = (key: string, items: any[]) => <>
-    {items.map((r, i) => [ph(key, items.map((x) => String(x.id)), i), (
-      <div key={r.id} className={'role-p' + (mark && r[mark.field] ? ' starred' : '') + (onMove ? ' sortable' : '') + (sort.dragging === String(r.id) ? ' dragging' : '')} {...(onMove ? sort.item(String(r.id), key, i) : {})}>
-        {mark ? <button type="button" className="x role-star" aria-pressed={!!r[mark.field]} aria-label={`${r[mark.field] ? 'Un' + mark.word.toLowerCase() : mark.word} ${nameOfRow(r)}`} title={r[mark.field] ? mark.done || `${mark.word}ned` : mark.word} onClick={() => patch(k, r.id, { [mark.field]: !r[mark.field], edited: new Date().toISOString() })}>{r[mark.field] ? mark.on : mark.off}</button> : null}
-        <button type="button" className="role-n withpic" onClick={() => onOpen(r)} title="Open">{img(r)}<span>{nameOfRow(r)}</span></button>{badge?.(r)}{onMove ? sort.pickBtn(String(r.id), nameOfRow(r)) : null}
-      </div>
-    )])}
-    {ph(key, items.map((x) => String(x.id)), items.length)}
-  </>;
-  const foldKeys = groups.flatMap((grp) => [`grp:${k}:${grp}`, ...(subOf && grp !== none ? [...new Set([...(subsOf?.(grp) || []), ...rows.filter((r) => g(r).includes(grp)).map((r) => subIn(r, grp))])].filter(Boolean).map((sub) => `grp:${k}:${grp}${SEP}${sub}`) : [])]);
-  return (
-    <>
-    <FoldAllBar keys={foldKeys} />
-    {onMove ? sort.pickBar : null}
-    {/* a budget item's whole name shows, wrapping, not cut off with … */}
-    <div className={'roles' + (k === 'bud' ? ' roles-wrap' : '')}>
-      {groups.map((grp) => {
-        const all = rows.filter((r) => g(r).includes(grp));
-        const items = itemsOf(grp);
-        const marked = mark ? all.filter((r) => r[mark.field]).length : 0;
-        const subs = subOf && grp !== none ? [...new Set([...(subsOf?.(grp) || []), ...all.map((r) => subIn(r, grp))])].filter(Boolean).sort((a, b) => a.localeCompare(b)) : [];
-        return (
-          <section key={grp} className={'card role-c' + (onMove && sort.dragging && sort.at?.group === grp ? ' drop-into' : '')} {...(onMove ? sort.zone(grp, items.length) : {})}>
-            <h4><FoldBtn folded={folds.is(`grp:${k}:${grp}`)} onFlip={() => folds.flip(`grp:${k}:${grp}`)} label={grp} />{grp === none ? <span className="mu">{grp}</span> : groupLabel ? groupLabel(grp) : grp} <small className="mu">{all.length}{marked && mark ? ` · ${mark.on} ${marked}` : ''}</small></h4>
-            {folds.is(`grp:${k}:${grp}`) ? null : <>
-            {groupExtra?.(grp)}
-            {list(grp, items)}
-            {subs.map((sub) => {
-              const key = `${grp}${SEP}${sub}`, its = itemsOf(key);
-              return (
-                <div key={sub} className={'role-sub' + (onMove && sort.dragging && sort.at?.group === key ? ' drop-into' : '')} {...(onMove ? sort.zone(key, its.length) : {})}>
-                  <h5><FoldBtn folded={folds.is(`grp:${k}:${key}`)} onFlip={() => folds.flip(`grp:${k}:${key}`)} label={sub} />{subLabel ? subLabel(sub, grp) : sub} <small className="mu">{its.length}</small></h5>
-                  {folds.is(`grp:${k}:${key}`) ? null : its.length || (onMove && sort.dragging && sort.at?.group === key) ? list(key, its) : <small className="mu role-sub-empty">Nothing here</small>}
-                </div>
-              );
-            })}
-            </>}
-          </section>
-        );
-      })}
-    </div>
-    </>
-  );
 }
 
 /** A row's extra photos, small; clicking one enlarges it. */
@@ -1090,9 +947,19 @@ const phoneDigits = (v: string, code: string) => {
  * 📞 Country code + number: only digits, and an Indian (+91) number is exactly 10 of them (other codes up to 15, the
  * international limit). A pasted number with its code or a leading 0 is trimmed to the number itself.
  */
+export const splitPhoneNumber = (value: string, selectedCode = '+91') => {
+  const text = value.trim();
+  const digits = text.replace(/\D/g, '');
+  const international = text.startsWith('+') || text.startsWith('00');
+  const full = text.startsWith('00') ? digits.slice(2) : digits;
+  const detected = international ? [...COUNTRY_CODES].sort(([a], [b]) => b.length - a.length).find(([code]) => full.startsWith(code.slice(1)))?.[0] : undefined;
+  const code = detected || selectedCode;
+  const input = text.startsWith('00') ? '+' + full : text;
+  return { code, number: phoneDigits(input, code).slice(0, code === '+91' ? 10 : 15) };
+};
 function PhoneInput({ f, initial, code: start }: { f: Field; initial: string; code: string }) {
-  const [code, setCode] = useState(start);
-  const [num, setNum] = useState(() => phoneDigits(initial, start));
+  const [code, setCode] = useState(() => splitPhoneNumber(initial, start).code);
+  const [num, setNum] = useState(() => splitPhoneNumber(initial, start).number);
   const india = code === '+91';
   return (
     <div style={{ display: 'flex', gap: 4 }}>
@@ -1102,7 +969,17 @@ function PhoneInput({ f, initial, code: start }: { f: Field; initial: string; co
         ))}
       </select>
       <input name={f.n} type="tel" inputMode="numeric" autoComplete="tel-national" placeholder={india ? '10-digit number' : 'Number'}
-        value={num} onChange={(e) => setNum(phoneDigits(e.target.value, code).slice(0, india ? 10 : 15))}
+        value={num} onChange={(e) => { const parsed = splitPhoneNumber(e.target.value, code); setCode(parsed.code); setNum(parsed.number); }}
+        onPaste={(e) => {
+          const text = e.clipboardData.getData('text').trim();
+          if (!text || !/^[+\d\s().-]+$/.test(text) || !/\d/.test(text)) return;
+          e.preventDefault();
+          const input = e.currentTarget;
+          const fullNumber = text.startsWith('+') || text.startsWith('00') || text.replace(/\D/g, '').length >= 10;
+          const value = fullNumber ? text : num.slice(0, input.selectionStart ?? num.length) + text + num.slice(input.selectionEnd ?? num.length);
+          const parsed = splitPhoneNumber(value, code);
+          setCode(parsed.code); setNum(parsed.number);
+        }}
         maxLength={india ? 10 : 15} pattern={india ? '\\d{10}' : '\\d{4,15}'} title={india ? 'An Indian mobile number: 10 digits, without +91' : 'Digits only, without the country code'}
         style={{ minWidth: 0, flex: 1 }} />
     </div>
@@ -1285,7 +1162,7 @@ export function linkedItems(f: Field, v: any, list: (k: string) => any[]) {
 
 function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
   const { list, add } = useStore();
-  const [vals, setVals] = useState<string[]>(initial);
+  const [vals, setVals] = useState<string[]>(() => [...new Set(initial)]);
   // values set from elsewhere (setChipValues, e.g. an exercise's equipment copied in when it's picked)
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1532,7 +1409,7 @@ export function SearchPick({ opts, value, onPick, none, label, className }: { op
 }
 
 /** The choices of a 'ref' field: its extra ones (e.g. vendors as "ven:<id>"), then the referenced rows. */
-const refOpts = (f: Field, list: (k: string) => any[]): PickOpt[] => [
+export const refOpts = (f: Field, list: (k: string) => any[]): PickOpt[] => [
   ...refExtras(f, list).map(([v, l]) => ({ v, l })),
   ...list(f.ref!).filter((r: any) => !f.linkIf || f.linkIf(r)).map((r: any) => ({ v: String(r.id), l: f.rl ? f.rl(r) : String(r.id), img: f.rimg ? r[f.rimg] : undefined })),
 ];
@@ -2039,8 +1916,8 @@ const SORTS: [string, string][] = [
   ['edited-old', 'Least recently edited'],
 ];
 // rows made before creation stamps existed use their id, which is the time they were added
-const createdAt = (r: any) => (r.created ? Date.parse(r.created) : +r.id || 0);
-const editedAt = (r: any) => (r.edited ? Date.parse(r.edited) : createdAt(r));
+export const createdAt = (r: any) => (r.created ? Date.parse(r.created) : +r.id || 0);
+export const editedAt = (r: any) => (r.edited ? Date.parse(r.edited) : createdAt(r));
 /** When a row was added: its `created` stamp, or its id (rows are numbered by the time they were added); '' when unknown. */
 export const createdIso = (r: any) => r.created || (+r.id > 1e12 ? new Date(+r.id).toISOString() : '');
 /** Separate creation and edit timestamps under a gallery card. */
@@ -2056,377 +1933,12 @@ export const Stamps = ({ r }: { r: any }) => {
 
 // far quicker than localeCompare, which a long list feels on every draw
 export const textOrder = new Intl.Collator();
-const nameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
+export const nameOrder = new Intl.Collator(undefined, { sensitivity: 'base', numeric: true });
 const baseOrder = new Intl.Collator(undefined, { sensitivity: 'base' });
 /** Lists whose one photo is an icon or logo rather than a picture of the thing: no 🖼️ More photos. */
 const NO_MORE_PICS = ['pcat', 'bank', 'muscle'];
 /** A list longer than PAGE_FROM draws PAGE_ROWS at a time. */
 export const PAGE_FROM = 500, PAGE_ROWS = 200;
-
-function sortRows(by: string, a: any, b: any, nameOf: (r: any) => any, amt: (r: any) => number) {
-  const name = (r: any) => String(nameOf(r) ?? '');
-  switch (by) {
-    case 'amt-high': return amt(b) - amt(a);
-    case 'amt-low': return amt(a) - amt(b);
-    case 'az': return nameOrder.compare(name(a), name(b));
-    case 'za': return nameOrder.compare(name(b), name(a));
-    case 'created-new': return createdAt(b) - createdAt(a);
-    case 'created-old': return createdAt(a) - createdAt(b);
-    case 'edited-new': return editedAt(b) - editedAt(a);
-    case 'edited-old': return editedAt(a) - editedAt(b);
-    default: return 0;
-  }
-}
-
-/* ---------- Filters ---------- */
-
-// field types that get their own dropdown in the filter bar
-/**
- * A table's columns in a chosen order: its fields in sequence, and which extra columns follow each field.
- * Listed items take their place, '*' takes everything not listed, and anything not listed goes last when there's no '*'.
- */
-export function orderColumns<F extends { n: string }, X extends { l: string }>(fields: F[], extras: X[], order: string[]) {
-  const f = new Map(fields.map((x) => [x.n, x])), x = new Map(extras.map((e) => [e.l, e]));
-  const listed = new Set(order);
-  const rest = [...fields.filter((a) => !listed.has(a.n)), ...extras.filter((e) => !listed.has(e.l))];
-  const seq: (F | X)[] = order.flatMap((o) => (o === '*' ? rest : [f.get(o) ?? x.get(o)].filter(Boolean) as (F | X)[]));
-  if (!listed.has('*')) seq.push(...rest);
-  const cols: F[] = [], after = new Map<string, X[]>();
-  seq.forEach((c) => {
-    if ('n' in c) { cols.push(c); return; }
-    const last = cols[cols.length - 1]?.n ?? '';
-    after.set(last, [...(after.get(last) || []), c]);
-  });
-  return { cols, after };
-}
-
-const PICK_TYPES = ['select', 'ref', 'combo', 'multi', 'tags', 'chips', 'checkbox'];
-const SEARCH_SKIP = ['file', 'password', 'checkbox'];
-// the row's name field (e.g. an expense name searched from budgets) is left to the search box: names are mostly unique
-const pickFields = (fields: Field[]) => {
-  const title = fields.find((f) => !f.t || f.t === 'text' || f.t === 'combo');
-  // plain text fields too when they ask for a filter (e.g. a login's username)
-  return fields.filter((f) => f !== title && (PICK_TYPES.includes(f.t || 'text') || f.ranges || (f.filter && f.t !== 'password')));
-};
-// the main date of a row (expenses, income, events…), not birthdays and other optional dates
-const mainDate = (fields: Field[]) => fields.find((f) => f.t === 'date' && !f.blank);
-
-/** Values a row has for a field; "Diet › Grocery" also counts as "Diet" so picking a main category matches its subs. */
-/** A total's heading: the field's name without its explanation or a repeated "Total". */
-export const totalLabel = (l: string) => { const t = l.replace(/\s*\(.*\)\s*$/, '').replace(/^total\s+/i, ''); return t[0].toUpperCase() + t.slice(1); };
-/** Whether answers hide a question: its hideWhen holds, or it has showWhen conditions and none of them does. */
-export function isHiddenBy(f: Pick<Field, 'hideWhen' | 'showWhen'>, holds: (c: [string, string[]]) => boolean) {
-  if (f.hideWhen && holds(f.hideWhen)) return true;
-  if (!f.showWhen) return false;
-  const conds: [string, string[]][] = Array.isArray(f.showWhen[0]) ? (f.showWhen as [string, string[]][]) : [f.showWhen as [string, string[]]];
-  return !conds.some(holds);
-}
-export const UNASSIGNED = 'Unassigned';
-const isBlank = (v: any) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
-/** Whether a question applies to a row at all: one that only follows certain answers (a weekly item's days) isn't "unassigned" on the others. */
-export function fieldApplies(f: Field, r: any) {
-  if (f.onlyIf && !f.onlyIf(r)) return false;
-  const holds = ([dep, vals]: [string, string[]]) => {
-    const got = ([] as any[]).concat(r[dep] ?? []).map(String).filter((x) => x && x !== 'false');
-    return vals.includes('*') || vals.includes('on') ? got.length > 0 : got.some((x) => vals.includes(x));
-  };
-  if (f.hideWhen && holds(f.hideWhen)) return false;
-  if (f.showWhen) {
-    const conds: [string, string[]][] = Array.isArray(f.showWhen[0]) ? (f.showWhen as [string, string[]][]) : [f.showWhen as [string, string[]]];
-    if (!conds.some(holds)) return false;
-  }
-  return true;
-}
-/** A blank that's worth saying so: fields you fill in, not tick boxes, files or worked-out values. */
-export const isUnassigned = (f: Field, r: any) => !['checkbox', 'file', 'password', 'checklist'].includes(f.t || '') && !f.derive && !f.mask && !f.quiet && fieldApplies(f, r) && isBlank(fieldVal(f, r));
-
-export const valuesOf = (f: Field, r: any, list?: (key: string) => any[]): string[] => {
-  const v = fieldVal(f, r, list);
-  if (f.t === 'checkbox') return [v ? 'Yes' : 'No'];
-  if (isUnassigned(f, r)) return [UNASSIGNED];
-  if (v === undefined || v === null || v === '') return [];
-  // a number filtered by ranges (e.g. length) counts as the range it falls in
-  if (f.ranges) { const r = f.ranges.find(([, lo, hi]) => +v >= lo && +v < hi); return r ? [r[0]] : []; }
-  // 'links': each picked item ("ven:12"), without an amount kept after an @
-  if (f.t === 'links') return ([] as any[]).concat(v).map((x) => String(x).split('@')[0]);
-  if (Array.isArray(v)) return v.map(String);
-  const s = String(v);
-  return s.includes(' › ') ? [s, s.split(' › ')[0]] : [s];
-};
-
-/** A 'ref' value's label: an extra choice's, or the picked row's (blank when it's gone). */
-const refLabel = (f: Field, list: (k: string) => any[], v: any): string => {
-  const e = refExtras(f, list).find(([x]) => x === String(v));
-  if (e) return String(e[1]);
-  const x = list(f.ref!).find((y: any) => String(y.id) === String(v));
-  return x ? (f.rl ? String(f.rl(x)) : String(x.id)) : '';
-};
-/** A field's value as plain text / number for a spreadsheet: picked rows by their name, ticks as Yes / No, lists joined. */
-const exportCell = (f: Field, r: any, list: (k: string) => any[]): string | number => {
-  const v = fieldVal(f, r);
-  if (f.t === 'checkbox') return f.yn ? f.yn[v ? 0 : 1] : v ? 'Yes' : 'No';
-  if (v === undefined || v === null || v === '') return '';
-  if (f.t === 'ref') return ([] as any[]).concat(v).map((x) => refLabel(f, list, x)).filter(Boolean).join(', ');
-  if (f.t === 'number') return +v || 0;
-  // a checklist (e.g. sub-activities): one per line, ticked ✓ / missed ✕, a sub-item indented
-  if (f.t === 'checklist') { const items = checkItems(v), buds = items.some((x) => budIdsOf(x).length) ? linkables(list) : []; return items.map((x) => `${x.s ? '   ↳ ' : ''}${x.d ? '✓' : x.x ? '✕' : '☐'} ${fromBudget(x, buds).t}${+x.m! > 0 ? ` (${fmtMinsShort(+x.m!)})` : ''}`).join('\n'); }
-  if (Array.isArray(v)) return v.map(safeText).join(', ');
-  return String(v);
-};
-
-/** Whether a row's values pass one dropdown: "is" the picked value, or with `not`, anything else. */
-export const passesPick = (vals: string[], picked: string, not: boolean, any?: string) => (not ? !vals.includes(picked) : vals.includes(picked) || (!!any && vals.includes(any)));
-const NOT = '__not_';
-// a category with sub-categories (`split`) filters by each in turn: its sub-category's filter is kept under this key
-const SUBK = '__sub';
-const filterCount = (flt: Record<string, string>) => Object.entries(flt).filter(([k, v]) => v && !k.startsWith(NOT)).length;
-
-// the filters' Name box: how it matches is kept with the "is not"s, so it isn't counted as a filter of its own
-const NAME_HOW = NOT + '__name';
-export const NAME_MATCH: [string, string][] = [['', 'contains'], ['start', 'starts with'], ['end', 'ends with'], ['!', 'does not contain'], ['!start', 'does not start with'], ['!end', 'does not end with']];
-export function nameMatches(value: string, text: string, how = '') {
-  const v = value.toLowerCase(), x = text.trim().toLowerCase(), way = how.replace('!', '');
-  const hit = way === 'start' ? v.startsWith(x) : way === 'end' ? v.endsWith(x) : v.includes(x);
-  return how.startsWith('!') ? !hit : hit;
-}
-
-export function applyFilters(fields: Field[], rows: any[], flt: Record<string, string>, list: (k: string) => any[], done: boolean, nameF?: Field) {
-  const q = (flt.__q || '').trim().toLowerCase();
-  const nameText = nameF ? (flt.__name || '').trim() : '';
-  const d = mainDate(fields);
-  return rows.filter((r) => {
-    for (const f of pickFields(fields)) {
-      if (f.t === 'phone' && flt[f.n]) {
-        const query = flt[f.n].replace(/\D/g, '');
-        const number = String(fieldVal(f, r) || '');
-        const full = number ? `${r[f.cc || 'cc'] || ''}${number}`.replace(/\D/g, '') : '';
-        const matches = !!query && full.includes(query);
-        if (matches === !!flt[NOT + f.n]) return false;
-      } else if (flt[f.n] && !passesPick(valuesOf(f, r, list), flt[f.n], !!flt[NOT + f.n], f.any)) return false;
-      if (f.split && flt[f.n + SUBK] && !passesPick(valuesOf(f, r, list), flt[f.n + SUBK], !!flt[NOT + f.n + SUBK])) return false;
-    }
-    // 🆕 added on / ✏️ edited on (from – to), on lists that offer them
-    for (const [key, at] of [['__c', stampDay(createdIso(r))], ['__e', stampDay(r.edited || createdIso(r))]] as const) {
-      const from = flt[key + 'f'], to = flt[key + 't'];
-      if (!from && !to) continue;
-      const inside = !!at && (!from || at >= from) && (!to || at <= to);
-      if (inside === !!flt[NOT + key]) return false;
-    }
-    if (d && (flt.__from || flt.__to)) {
-      const at = String(r[d.n] || '');
-      const inside = (!flt.__from || at >= flt.__from) && (!flt.__to || at <= flt.__to);
-      if (inside === !!flt[NOT + '__date']) return false;
-    }
-    if (done && flt.__done) if (((flt.__done === 'done') === !!r.done) === !!flt[NOT + '__done']) return false;
-    if (nameText && !nameMatches(String(fieldVal(nameF!, r) ?? ''), nameText, flt[NAME_HOW])) return false;
-    if (q) {
-      const hay = fields
-        .filter((f) => !SEARCH_SKIP.includes(f.t || 'text') && !f.mask)
-        .map((f) => {
-          if (f.t === 'ref') return ([] as any[]).concat(r[f.n] ?? []).map((v) => refLabel(f, list, v)).join(' ');
-          if (f.t === 'checklist') return checkItems(r[f.n]).map((x) => x.t).join(' ');
-          if (f.t === 'links') return linkedItems(f, r[f.n], list).map((x) => x.name).join(' ');
-          return [].concat(fieldVal(f, r) ?? '').join(' ');
-        })
-        .join(' ')
-        .toLowerCase();
-      if (hay.includes(q) === !!flt[NOT + '__q']) return false;
-    }
-    return true;
-  });
-}
-
-/** Search box, one dropdown per field with choices, a date range and open/done, built from the list's own fields. */
-/** The day (this device's) of a created / edited stamp, YYYY-MM-DD. */
-const stampDay = (iso: any) => { if (!iso) return ''; const d = new Date(iso); return Number.isNaN(d.getTime()) ? '' : `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
-export function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF, stamps }: { fields: Field[]; rows: any[]; flt: Record<string, string>; setFlt: (f: Record<string, string>) => void; shown: number; done: boolean; total?: ReactNode; nameF?: Field; stamps?: boolean }) {
-  const { list } = useStore();
-  const set = (key: string, v: string) => setFlt({ ...flt, [key]: v });
-  const d = mainDate(fields);
-  const active = filterCount(flt) > 0;
-  const pick = (n: string, v: string) => setFlt({ ...flt, [n]: v });
-  // every filter can be turned around: it's there from the start, and does nothing until the filter has a value
-  const isNot = (key: string, l: string, yes = 'is', no = 'is not') => (
-    <select value={flt[NOT + key] || ''} onChange={(e) => set(NOT + key, e.target.value)} aria-label={`${l}: ${yes} or ${no}`} title={l} className={flt[NOT + key] ? 'set fnot' : 'fnot'}>
-      <option value="">{yes}</option>
-      <option value="1">{no}</option>
-    </select>
-  );
-  const picks = pickFields(fields)
-    .map((f) => {
-      // a checkbox always offers both choices, even while every row is ticked (or none is)
-      const vals = f.t === 'checkbox' ? ['Yes', 'No']
-        : f.ranges ? f.ranges.map(([l]) => l)
-        // a dropdown that's always shown also lists a select's own choices, in their order
-        : [...new Set([...(f.filter && (f.t === 'select' || f.t === 'multi' || f.t === 'combo') && f.o ? (f.o as string[]) : []), ...rows.flatMap((r) => valuesOf(f, r, list))])];
-      const label = (v: string) => {
-        if (f.t === 'checkbox') return f.yn ? f.yn[v === 'Yes' ? 0 : 1] : v;
-        if (f.vic) { const i = f.vic(list, v); return i ? `${i} ${v}` : v; }
-        if (f.t === 'links') return linkedItems(f, v, list)[0]?.name || v;
-        if (f.t !== 'ref') return v;
-        const extra = refExtras(f, list).find(([e]) => e === v);
-        if (extra) return extra[1];
-        const x = list(f.ref!).find((y: any) => String(y.id) === v);
-        return x ? (f.rl ? f.rl(x) : v) : v;
-      };
-      let opts = vals.map((v) => [v, label(v)]);
-      // a category with sub-categories: its own dropdown lists the main ones, and a second one their subs
-      let subs: string[][] | null = null;
-      if (f.split) {
-        const main = flt[f.n] && !flt[NOT + f.n] ? flt[f.n] : '';
-        subs = opts.filter(([v]) => v.includes(' › ') && (!main || v.startsWith(main + ' › '))).map(([v, l]) => [v, main ? (f.vic?.(list, v) ? `${f.vic(list, v)} ` : '') + v.split(' › ').slice(1).join(' › ') : l]);
-        opts = opts.filter(([v]) => !v.includes(' › ') || v === flt[f.n]);
-      }
-      if (f.t !== 'checkbox' && !f.ranges && !(f.filter && (f.t === 'select' || (f.t === 'multi' && f.o)))) opts.sort((a, b) => a[1].localeCompare(b[1]));
-      // "Unassigned" always comes last
-      opts.sort((a, b) => Number(a[0] === UNASSIGNED) - Number(b[0] === UNASSIGNED));
-      subs?.sort((a, b) => a[1].localeCompare(b[1]));
-      return { f, opts, subs };
-    })
-    // a dropdown only helps when rows differ on that field (keep it if it's in use)
-    .filter(({ f, opts, subs }) => (f.t === 'phone' && f.filter) || opts.length > 1 || flt[f.n] || f.t === 'checkbox' || (f.filter && opts.length > 0) || (subs?.length ?? 0) > 1 || !!flt[f.n + SUBK]);
-  return (
-    <div className="ffilters" role="search">
-      {nameF ? (
-        <div className="fone fsearch fname"><small>{nameF.ic ? nameF.ic + ' ' : ''}{nameF.l}</small><span className={'fpick' + (flt.__name ? ' on' : '')}>
-          <select value={flt[NAME_HOW] || ''} onChange={(e) => set(NAME_HOW, e.target.value)} aria-label={`${nameF.l}: how to match`} className={'fnot' + (flt[NAME_HOW] ? ' set' : '')}>
-            {NAME_MATCH.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          <input type="search" value={flt.__name || ''} onChange={(e) => set('__name', e.target.value)} aria-label={`Filter by ${nameF.l}`} />
-        </span></div>
-      ) : null}
-      {picks.map(({ f, opts, subs }) => (
-        <Fragment key={f.n}>
-        <div className="fone"><small>{f.ic ? f.ic + ' ' : ''}{f.l}</small><span className={'fpick' + (flt[f.n] ? ' on' : '') + (flt[f.n] && flt[NOT + f.n] ? ' not' : '')}>
-          {isNot(f.n, f.l, f.t === 'phone' ? 'contains' : 'is', f.t === 'phone' ? 'does not contain' : 'is not')}
-          {f.t === 'phone' ? <input type="search" inputMode="tel" value={flt[f.n] || ''} onChange={(e) => pick(f.n, e.target.value)} aria-label={`Filter by ${f.l}`} placeholder="Search number…" /> : f.n === 'merch' ? <SearchPick
-            opts={opts.map(([v, l]) => ({ v, l }))}
-            value={flt[f.n] || ''} onPick={(v) => pick(f.n, v)}
-            none="All" label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : undefined}
-          /> : (
-          <select value={flt[f.n] || ''} onChange={(e) => (f.split ? setFlt({ ...flt, [f.n]: e.target.value, [f.n + SUBK]: '' }) : pick(f.n, e.target.value))} aria-label={`Filter by ${f.l}`} className={flt[f.n] ? 'set' : ''}>
-            <option value="">All</option>
-            {opts.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-          </select>
-          )}
-        </span></div>
-        {subs && (subs.length || flt[f.n + SUBK]) ? (
-          <div className="fone"><small>🗂️ {f.split}</small><span className={'fpick' + (flt[f.n + SUBK] ? ' on' : '') + (flt[f.n + SUBK] && flt[NOT + f.n + SUBK] ? ' not' : '')}>
-            {isNot(f.n + SUBK, f.split!)}
-            <select value={flt[f.n + SUBK] || ''} onChange={(e) => pick(f.n + SUBK, e.target.value)} aria-label={`Filter by ${f.split}`} className={flt[f.n + SUBK] ? 'set' : ''}>
-              <option value="">All</option>
-              {subs.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-            </select>
-          </span></div>
-        ) : null}
-        </Fragment>
-      ))}
-      {done ? (
-        <div className="fone"><small>☑️ Status</small><span className={'fpick' + (flt.__done ? ' on' : '') + (flt.__done && flt[NOT + '__done'] ? ' not' : '')}>
-        {isNot('__done', 'Status')}
-        <select value={flt.__done || ''} onChange={(e) => set('__done', e.target.value)} aria-label="Filter by done" className={flt.__done ? 'set' : ''}>
-          <option value="">All</option>
-          <option value="open">Open</option>
-          <option value="done">Done</option>
-        </select>
-        </span></div>
-      ) : null}
-      {d ? (
-        <div className="fone fwide"><small>{d.ic ? d.ic + ' ' : ''}{d.l}</small><span className={'fpick fdate' + (flt.__from || flt.__to ? ' on' : '') + ((flt.__from || flt.__to) && flt[NOT + '__date'] ? ' not' : '')}>
-          {isNot('__date', d.l, 'in', 'not in')}
-          <input type="date" value={flt.__from || ''} onChange={(e) => set('__from', e.target.value)} aria-label={`${d.l} from`} title={`${d.l} from`} />
-          <span className="mu">to</span>
-          <input type="date" value={flt.__to || ''} onChange={(e) => set('__to', e.target.value)} aria-label={`${d.l} to`} title={`${d.l} to`} />
-        </span></div>
-      ) : null}
-      {stamps ? ([['__c', '🆕 Added on'], ['__e', '✏️ Edited on']] as const).map(([key, l]) => (
-        <div key={key} className="fone fwide"><small>{l}</small><span className={'fpick fdate' + (flt[key + 'f'] || flt[key + 't'] ? ' on' : '') + ((flt[key + 'f'] || flt[key + 't']) && flt[NOT + key] ? ' not' : '')}>
-          {isNot(key, l, 'in', 'not in')}
-          <input type="date" value={flt[key + 'f'] || ''} onChange={(e) => set(key + 'f', e.target.value)} aria-label={`${l} from`} title={`${l} from`} />
-          <span className="mu">to</span>
-          <input type="date" value={flt[key + 't'] || ''} onChange={(e) => set(key + 't', e.target.value)} aria-label={`${l} to`} title={`${l} to`} />
-        </span></div>
-      )) : null}
-      <div className="ffoot">
-        <span className="mu fcount">{active ? `Showing ${shown} of ${rows.length}` : `${rows.length} ${t('items')}`}{total ? <> · {total}</> : null}</span>
-        <button type="button" className="fclear" onClick={() => setFlt({})} disabled={!active} title="Clear search and all filters">✕ {t('Clear filters')}</button>
-      </div>
-    </div>
-  );
-}
-
-/** A list's own view (a tree, a matrix, cards by group…), shown as one more choice next to Table, Gallery and List. */
-export type OwnView = { label: string; ic: string; first?: boolean; only?: boolean; render: (rows: any[], act: { edit: (r: any) => void; remove: (r: any) => void; add: (defaults?: Record<string, string>) => void; picked: (r: any) => boolean; toggle: (r: any) => void }) => ReactNode };
-
-/** A status's colour class, e.g. "s-in-progress" (Not started grey, In progress yellow, Completed green: see globals.css). */
-export const statusCls = (v: any) => 's-' + String(v || 'Not started').toLowerCase().replace(/\s+/g, '-');
-
-export function KanbanView({ rows, statuses, name, status = (r) => r.status || 'Not started', setStatus, renderCard, act, noStatus = 'Not set', addDefaults }: {
-  rows: any[];
-  statuses: string[];
-  name: (r: any) => string;
-  status?: (r: any) => string;
-  setStatus: (r: any, status: string) => void;
-  renderCard?: (r: any) => ReactNode;
-  act: { edit: (r: any) => void; remove: (r: any) => void; add: (defaults?: Record<string, string>) => void };
-  noStatus?: string;
-  addDefaults?: Record<string, string>;
-}) {
-  const columns = [...statuses, ...(rows.some((r) => !statuses.includes(status(r))) ? [noStatus] : [])];
-  const [dragId, setDragId] = useState<number | string | null>(null);
-  const [overColumn, setOverColumn] = useState<string | null>(null);
-  return (
-    <div className="kanban">
-      {columns.map((column) => (
-        <section
-          className={'kanban-col' + (overColumn === column ? ' kanban-dragover' : '')}
-          key={column}
-          onDragOver={(e) => { if (dragId !== null) { e.preventDefault(); e.dataTransfer.dropEffect = 'move'; setOverColumn(column); } }}
-          onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setOverColumn(null); }}
-          onDrop={(e) => {
-            e.preventDefault();
-            const id = dragId ?? e.dataTransfer.getData('text/plain');
-            const row = rows.find((r) => String(r.id) === String(id));
-            if (row) setStatus(row, column === noStatus ? '' : column);
-            setDragId(null);
-            setOverColumn(null);
-          }}
-        >
-          <div className={'kanban-head ' + statusCls(column)}>
-            <h3>{column}</h3>
-            <span>{rows.filter((r) => (column === noStatus ? !statuses.includes(status(r)) : status(r) === column)).length}</span>
-          </div>
-          <button type="button" className="kanban-add" onClick={() => act.add({ ...addDefaults, status: column === noStatus ? '' : column })}>＋ Add</button>
-          <div className="kanban-cards">
-            {rows.filter((r) => column === noStatus ? !statuses.includes(status(r)) : status(r) === column).map((r) => (
-              <article
-                className={'card kanban-card' + (String(dragId) === String(r.id) ? ' dragging' : '')}
-                key={r.id}
-                draggable
-                onDragStart={(e) => {
-                  setDragId(r.id);
-                  e.dataTransfer.effectAllowed = 'move';
-                  e.dataTransfer.setData('text/plain', String(r.id));
-                }}
-                onDragEnd={() => { setDragId(null); setOverColumn(null); }}
-              >
-                {renderCard ? renderCard(r) : <b>{name(r)}</b>}
-                <div className="kanban-actions">
-                  <select aria-label={`Status for ${name(r)}`} value={status(r)} onChange={(e) => setStatus(r, e.target.value)}>
-                    {!statuses.includes(status(r)) ? <option value={status(r)}>{status(r)}</option> : null}
-                    {statuses.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                  <button type="button" className="x" title="Edit" onClick={() => act.edit(r)}>✏️</button>
-                  <button type="button" className="x" title="Delete" onClick={() => act.remove(r)}>✕</button>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      ))}
-    </div>
-  );
-}
 
 export function Crud({
   k,
@@ -2450,6 +1962,7 @@ export function Crud({
   controller,
   sortFields,
   hideCols,
+  galleryHide,
   dayBreak,
   formHide,
   onEdited,
@@ -2518,6 +2031,7 @@ export function Crud({
   freeze?: boolean; // table: the tick box and name columns stay put while scrolling sideways (like frozen columns in a spreadsheet)
   formHide?: string[]; // fields this view doesn't ask in its form (kept, with their default or current value)
   hideCols?: string[]; // fields this view leaves off its table and cards (e.g. weekly days on a daily tab)
+  galleryHide?: string[]; // fields omitted from gallery cards only
   dayBreak?: string; // a line between rows whose value of this field (e.g. the date) differs: each day apart
   sortFields?: string[]; // extra "By <field>" sort options, e.g. ['pay', 'type']
   /** hands the page this list's edit / delete actions, so its own views (e.g. the habit tracker) can use them */
@@ -2879,7 +2393,7 @@ export function Crud({
       {nameNote(r)}
       <dl className="kv">
         {showF
-          .filter((f) => f !== titleF && f !== photoF && f.n !== 'notes' && !f.noShow && !f.mini && !hideCols?.includes(f.n) && (!f.onlyIf || f.onlyIf(r)) && (f.yn || f.inline || fieldVal(f, r) !== undefined) && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
+          .filter((f) => f !== titleF && f !== photoF && f.n !== 'notes' && !f.noShow && !f.mini && !hideCols?.includes(f.n) && !galleryHide?.includes(f.n) && (!f.onlyIf || f.onlyIf(r)) && (f.yn || f.inline || fieldVal(f, r) !== undefined) && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))
           .map((f) => (
             <Fragment key={f.n}>
               <div><dt>{f.ic} {f.l}</dt><dd><Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></dd></div>

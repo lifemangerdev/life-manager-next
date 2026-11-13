@@ -151,6 +151,7 @@ export function Dishes() {
   const { S, list, patch, setKey } = useStore();
   const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
   const [openId, setOpenId] = useState<string | null>(null);
+  const [showDishMacros, setShowDishMacros] = useState(false);
   const crudApi = useRef<any>(null);
   const dish = openId ? list('dish').find((d: any) => String(d.id) === openId) : null;
   const meals = dish ? list('meal').filter((m: any) => foodsOf(m).some((n) => same(n, dish.name)))
@@ -161,7 +162,12 @@ export function Dishes() {
   const estimate = dish ? dishCost(dish, list('bud')) : { cost: 0, missing: [] as string[] };
   return (
     <>
-      <Crud k="dish" empty="No dishes yet: add one, or log or plan a meal." editable confirmDelete="dish" extra={[costCol((d) => dishCost(d, list('bud')))]} onOpen={(d) => setOpenId(String(d.id))} controller={(api) => { crudApi.current = api; }} onEdited={(before, r) => {
+      <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
+        <button type="button" className="fclear" aria-pressed={showDishMacros} onClick={() => setShowDishMacros((v) => !v)}>
+          {showDishMacros ? '🙈 Hide macros on cards' : '🧮 Show macros on cards'}
+        </button>
+      </div>
+      <Crud k="dish" empty="No dishes yet: add one, or log or plan a meal." editable confirmDelete="dish" galleryHide={showDishMacros ? [] : ['cal', 'pro', 'carb', 'fat', 'fib']} extra={[costCol((d) => dishCost(d, list('bud')))]} onOpen={(d) => setOpenId(String(d.id))} controller={(api) => { crudApi.current = api; }} onEdited={(before, r) => {
         if (same(before.name, r.name)) return;
         list('meal').filter((m: any) => foodsOf(m).some((x) => same(x, before.name))).forEach((m: any) => patch('meal', m.id, { food: foodsOf(m).map((x) => (same(x, before.name) ? r.name : x)) }));
         if (S.mealPlan) setKey('mealPlan', renameInPlan(S.mealPlan, before.name, r.name));

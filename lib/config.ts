@@ -613,6 +613,7 @@ export const C: Record<string, Collection> = {
       f('hab', 'Habit', '🎯', 'ref', { ref: 'hab', rl: (r) => r.name, none: '—', hide: true }),
       // how often you pay (due dates, bills, totals) and how often you use it (cost per use, a linked habit): a recharge paid quarterly, used daily
       f('rec', 'Payment recurring', '🔁', 'select', { o: RECUR }),
+      f('due', 'Purchase due date', '📅', 'date', { blank: true, opt: true }),
       f('use', 'Usage recurring', '♻️', 'select', { o: [...RECUR.filter((x) => x !== 'One-time'), 'On demand'], none: 'Same as payment', opt: true, filter: true }),
       f('useDays', 'Used on', '📆', 'multi', { o: DAYS, opt: true, noCol: true, showWhen: ['use', ['Weekly']] }),
       // a weekly budget: which days of the week (Mon … Sun)
@@ -684,7 +685,7 @@ export const C: Record<string, Collection> = {
     ],
     // the form in three boxes: what it is, what it costs, and the rest
     sections: [
-      ['📝 Main', ['varOf', 'share', 'biz', 'photo', 'name', 'relOf', 'important', 'urgent', 'tags',
+      ['📝 Main', ['varOf', 'share', 'biz', 'photo', 'name', 'relOf', 'important', 'urgent', 'due', 'tags',
         '§ 🏷️ Categories', 'cat', 'catWork', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
         '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'wt', 'wtU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork']],
@@ -1249,7 +1250,7 @@ export const NAV: NavItem[] = [
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
     { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' },
-    { k: 'cloth', t: 'Grooming', g: 'Belongings' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
+    { k: 'skin', t: 'Skin care', g: 'Belongings' }, { k: 'cloth', t: 'Grooming', g: 'Belongings' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },
   { k: 'photos', t: 'Photos', i: '🖼️', subs: [{ k: 'x', t: 'Photos' }] },

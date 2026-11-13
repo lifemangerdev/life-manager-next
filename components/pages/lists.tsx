@@ -25,7 +25,7 @@ import { fromPlace } from '@/lib/placeitems';
 export { ActivityList } from './activities';
 import { CategoryPage, lifeAreaGroups, openBtn, workAreaGroups } from '../CategoryPage';
 
-type Extra = { l: string; ic?: string; cell: (row: any) => ReactNode };
+type Extra = { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode };
 
 /**
  * A list with a status field: Total + one card per status in the Analytics tab.
@@ -186,13 +186,15 @@ export function ListsOverview() {
   const { list, S } = useStore();
   const n = (k: string, st?: string) => list(k).filter((x: any) => !st || x.status === st).length;
   const of = (k: string, st: string) => `${n(k, st)} / ${n(k)}`;
+  const skinCareLinks = S.skinCareLinks || {};
+  const skinCareCount = (kind: string) => [].concat(skinCareLinks[kind] || []).filter((id: string) => list('bud').some((b: any) => String(b.id) === id)).length;
   const ideas = list('idea').filter((x: any) => !['Done', 'Dropped'].includes(x.status)).length;
   const inStock = list('sw').filter((x: any) => x.stock).length;
   const weak = list('word').filter(isWeakness);
   // newest items across these lists
   const LISTS: [string, string, string, string][] = [
     ['pcat', '🧭', 'Areas', 'name'], ['plc', '📍', 'Places', 'title'], ['pw', '🔑', 'Passwords', 'site'], ['idea', '💡', 'Ideas', 'title'],
-    ['sw', '💻', 'Software', 'name'], ['bag', '👜', 'Bags', 'name'], ['ven', '🏪', 'Vendors', 'name'],
+    ['sw', '💻', 'Software', 'name'], ['bag', '👜', 'Bags', 'name'], ['ven', '🏢', 'Organization', 'name'],
   ];
   const recent = [
     ...LISTS.flatMap(([k, i, l, nf]) => list(k).map((x: any) => ({ k, i, l, name: x[nf], at: x.created || '' }))),
@@ -213,10 +215,11 @@ export function ListsOverview() {
         <HomeCard go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
         <HomeCard go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
         <HomeCard go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} />
+        <HomeCard go="lists:skin" icon="🧴" title="Skin care" rows={[[ 'Face packs', skinCareCount('face')], ['Hair packs', skinCareCount('hair')]]} />
         <HomeCard go="lists:cloth" icon="🧴" title="Grooming" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} />
         <HomeCard go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
         <HomeCard go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.inside || []).length, 0)]]} />
-        <HomeCard go="lists:ven" icon="🏪" title="Vendors (Brands)" rows={[['Vendors', n('ven')], ['With a logo', list('ven').filter((v: any) => v.logo).length]]} />
+        <HomeCard go="lists:ven" icon="🏢" title="Organization" rows={[['Vendors', n('ven')], ['Leads', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Lead')).length], ['Customers', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Customer')).length]]} />
       </div>
       <Card title="🕒 Recently added">
         {recent.length ? recent.map((x, i) => (
@@ -1683,18 +1686,20 @@ export function Bags() {
     if (before?.bud && String(before.bud) !== String(g?.bud || '') && list('bud').some((x: any) => String(x.id) === String(before.bud))) patch('bud', before.bud, { isBag: false });
     if (g?.bud && list('bud').some((x: any) => String(x.id) === String(g.bud))) patch('bud', g.bud, { isBag: true, inside: [].concat(g.inside || []), bagKept: g.kept || '' });
   };
+  const contentsOf = (g: any) => {
+    const keys = new Set([].concat(g.inside || []).map(String));
+    return list('bud').filter((item: any) => keys.has(`bud:${item.id}`));
+  };
   // the quantity of the budget items packed in the bags on screen (a blank Qty counts as 1)
-  const qtyIn = (rows: any[]) => rows.reduce((a: number, g: any) => a + [].concat(g.inside || []).reduce((n: number, key: string) => {
-    const b = list('bud').find((x: any) => `bud:${x.id}` === key);
-    return n + (b ? +b.qty || 1 : 0);
-  }, 0), 0);
-  const insideCol: Extra = { l: "What's inside", ic: '📦', cell: (g) => {
-    const items = [].concat(g.inside || []).map((key: string) => list('bud').find((b: any) => `bud:${b.id}` === key)).filter(Boolean);
+  const qtyIn = (rows: any[]) => rows.reduce((total: number, g: any) => total + contentsOf(g).reduce((n: number, item: any) => n + (+item.qty || 1), 0), 0);
+  const insideCol: Extra = { l: "What's inside", ic: '📦', total: (rows) => `${qtyIn(rows)} qty`, cell: (g) => {
+    const items = contentsOf(g);
     return items.length ? <span style={{ display: 'flex', flexWrap: 'wrap', gap: 5 }}>{items.map((b: any) => (
       <button key={b.id} type="button" className="fclear" aria-label={`${b.name || 'Item'}: ${b.stock ? 'in stock' : 'out of stock'}`} aria-pressed={!!b.stock} title={`${b.name || 'Item'}: ${b.stock ? 'in stock' : 'out of stock'} (${stockText(b)}). Click to toggle.`} onClick={(e) => { e.stopPropagation(); patch('bud', b.id, { ...stockAs(b, !b.stock), edited: new Date().toISOString() }); }}>{b.stock ? '🟢' : '🔴'} {b.name || 'Item'}</button>
     ))}</span> : <span className="mu">No linked items inside</span>;
   } };
   return <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" titlePrefix={(g) => (g.icon ? <span className="bag-ic">{g.icon} </span> : null)} fieldTotals={{ name: (rows) => `${rows.length} bag${rows.length === 1 ? '' : 's'} · ${qtyIn(rows)} qty`, inside: (rows) => `${qtyIn(rows)} qty` }}
+    fieldPatch={{ inside: { noShow: true } }}
     extra={[insideCol]}
     onAdded={(g) => toBudget(null, g)} onEdited={(b, g) => toBudget(b, g)} onDeleted={(g) => toBudget(g, null)} />;
 }

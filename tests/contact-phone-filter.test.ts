@@ -3,7 +3,7 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { C } from '@/lib/config';
-import { FilterBar, applyFilters } from '@/components/Crud';
+import { FilterBar, applyFilters, NOT } from '@/components/Crud';
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => ({ list: () => [], S: { prof: {}, me: {} } }) }));
 const rows = [
   { id: 1, cc: '+91', phone: '98765 43210', cc2: '+44', phone2: '20-7946-0000' },
@@ -15,7 +15,7 @@ it('searches parts of primary and secondary phone numbers without formatting', (
   expect(ids({ phone: '765 432' })).toEqual([1]);
   expect(ids({ phone: '+91 987' })).toEqual([1]);
   expect(ids({ phone2: '(7946)' })).toEqual([1]);
-  expect(ids({ phone: '765', __not_phone: '1' })).toEqual([2, 3]);
+  expect(ids({ phone: '765', [NOT + 'phone']: '1' })).toEqual([2, 3]);
   expect(ids({ phone: 'letters' })).toEqual([]);
   expect(ids({ phone: '' })).toEqual([1, 2, 3]);
 });

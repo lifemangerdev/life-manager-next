@@ -17,7 +17,8 @@ it('shows Work Team contacts grouped by company or job', () => {
 it('shows a separate Work-only Designations tab with starred empty roles', () => {
   const nav = NAV.find((n) => n.k === 'rel')!;
   expect(nav.subs.find((s) => s.k === 'designations')).toMatchObject({ t: 'Designations', scope: 'work' });
-  const crud = fs.readFileSync('components/Crud.tsx', 'utf8');
+  // the list code is split across Crud.tsx and components/crud/ (grouped cards live there)
+  const crud = fs.readFileSync('components/Crud.tsx', 'utf8') + fs.readFileSync('components/crud/GroupedCards.tsx', 'utf8');
   expect(crud).toContain('extraGroups');
 });
 

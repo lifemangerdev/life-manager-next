@@ -2336,7 +2336,11 @@ export function cleanHtml(h: string) {
         [...el.attributes].forEach((a) => el.removeAttribute(a.name));
         el.className = 'mention'; el.dataset.m = m; el.dataset.go = go; if (n) el.dataset.n = n.slice(0, 200);
         el.setAttribute('href', '#');
-      } else if (ALLOWED.includes(el.tagName)) [...el.attributes].forEach((a) => el.removeAttribute(a.name));
+      } else if (ALLOWED.includes(el.tagName)) {
+        const dueTasks = el.tagName === 'DIV' && el.getAttribute('data-jr-due') === '1';
+        [...el.attributes].forEach((a) => el.removeAttribute(a.name));
+        if (dueTasks) el.setAttribute('data-jr-due', '1');
+      }
       else el.replaceWith(...el.childNodes);
     });
   };
@@ -2447,6 +2451,7 @@ export const DEFAULT_JOURNAL_TEMPLATE =
   '<h3>💭 What dream did I have last night?</h3><p><br></p>' +
   '<h3>📖 Word of the day</h3>' + WOTD_BLANK +
   '<h3>💬 Quote of the day</h3><blockquote>“ ” ~ </blockquote>' +
+  '<h3>✨ What I want to achieve by end of today?</h3><p><br></p>' +
   '<h2>🌙 Evening Reflection</h2>' +
   '<h3>✅ What I did today?</h3><ul><li><br></li></ul>' +
   '<h3>📰 What happened today?</h3><ul><li><br></li></ul>';
@@ -2550,6 +2555,27 @@ function withSection(html: string, heading: RegExp, title: string, body: string)
   h.insertAdjacentHTML('afterend', body);
   return box.innerHTML;
 }
+/** Live Todo links for the entry's own date, preserving any handwritten plans. */
+export function journalDueTasks(html: string, date: string, tasks: any[]) {
+  const box = inertBox();
+  box.innerHTML = html;
+  box.querySelectorAll('[data-jr-due]').forEach((el) => el.remove());
+  let heading = [...box.querySelectorAll('h2, h3')].find((el) => /what i want to achieve by (?:the )?end of today/i.test(el.textContent || ''));
+  if (!heading) {
+    heading = box.ownerDocument.createElement('h3');
+    heading.textContent = '✨ What I want to achieve by end of today?';
+    const evening = [...box.querySelectorAll('h2')].find((el) => /evening/i.test(el.textContent || ''));
+    if (evening) evening.before(heading); else box.append(heading);
+  }
+  const due = tasks.filter((task) => !task.arch && task.due === date)
+    .sort((a, b) => String(a.dueT || '').localeCompare(String(b.dueT || '')) || (a.ord ?? 1e9) - (b.ord ?? 1e9));
+  const body = due.length ? `<ul>${due.map((task) => {
+    const name = String(task.text || 'Untitled task');
+    return `<li>${task.status === 'Completed' || task.done ? '✅' : '☐'} <a class="mention" href="#" data-m="todo:${esc(task.id)}" data-go="todo/x" data-n="${esc(name)}">${esc(name)}</a>${task.dueT ? ` · ${esc(fmtTime(task.dueT))}` : ''}</li>`;
+  }).join('')}</ul>` : '<p>No tasks due on this day.</p>';
+  heading.insertAdjacentHTML('afterend', `<div data-jr-due="1">${body}</div>`);
+  return box.innerHTML;
+}
 const WORD_H = /word of the day/i, QUOTE_H = /quote of the day/i;
 // what's left of an untouched section: the template's own placeholders
 const PLACEHOLDER = /\b(word|meaning|e\.g\.)|[“”"~:\-–—.]/gi;
@@ -2626,6 +2652,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
   const { S } = useStore();
   const journalTimeZone = S.prof?.timeZone || Intl.DateTimeFormat().resolvedOptions().timeZone;
   const journalDate = dateTimeInZone(new Date(), journalTimeZone).date;
+  const [entryDate, setEntryDate] = useState(entry?.date || journalDate);
   const template = useRef(journalTemplate(S.jrTemplate));
   const ed = useRef<HTMLDivElement>(null);
   const [mentionKey, mentionMenu, mentionInput] = useMention(ed);
@@ -2640,6 +2667,9 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
     if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
     document.execCommand(cmd, false, a);
   };
+  useEffect(() => {
+    if (ed.current) ed.current.innerHTML = journalDueTasks(ed.current.innerHTML, entryDate, S.todo || []);
+  }, [entryDate, S.todo]);
   // 📖 each entry has its own word of the day: words other entries used aren't offered
   const usedWords = new Set(list('jr').filter((j: any) => j.id !== entry?.id && j.html).map((j: any) => typedWord(j.html)?.word.toLowerCase()).filter(Boolean));
   const freeWords = list('word').filter((w: any) => !w.arch && w.word && !usedWords.has(String(w.word).trim().toLowerCase())).sort((a: any, b: any) => textOrder.compare(String(a.word), String(b.word)));
@@ -2685,7 +2715,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
     e.preventDefault();
     if (!ed.current) return;
     const fd = new FormData(e.currentTarget);
-    const html = cleanHtml(ed.current.innerHTML);
+    const html = cleanHtml(journalDueTasks(ed.current.innerHTML, entryDate, list('todo')));
     const quoted = typedQuote(html);
     if (quoted && usedQuotes.has(quoted) && quoted !== (entry?.html ? typedQuote(entry.html) : '')) return setErr('That quote is already the quote of the day in another entry. Pick a different one.');
     const chosen = typedWord(html)?.word;
@@ -2725,7 +2755,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
       <label style={{ maxWidth: 180, flex: 'none' }}>
         📅 Date
         {entry ? (
-          <input type="date" name="date" defaultValue={entry.date} />
+          <input type="date" name="date" value={entryDate} onChange={(e) => setEntryDate(e.target.value)} />
         ) : (
           <>
             <input type="date" value={journalDate} disabled />
@@ -2755,7 +2785,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
           {TOOLBAR.map(([cmd, label, title, arg]) => (
             <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
           ))}
-          <button type="button" className="tbb" data-tip="Start over from the daily template" style={{ marginLeft: 'auto' }} onMouseDown={(e) => { e.preventDefault(); if (ed.current) ed.current.innerHTML = template.current; }}>↺ Daily template</button>
+          <button type="button" className="tbb" data-tip="Start over from the daily template" style={{ marginLeft: 'auto' }} onMouseDown={(e) => { e.preventDefault(); if (ed.current) ed.current.innerHTML = journalDueTasks(template.current, entryDate, list('todo')); }}>↺ Daily template</button>
           <button type="button" className="tbb" data-tip="Clear the page and write freely" onMouseDown={(e) => { e.preventDefault(); if (ed.current) { ed.current.innerHTML = ''; ed.current.focus(); } }}>Blank page</button>
         </div>
         <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="How was your day? (type @ to link anything, or add a dated comment)" onKeyDown={mentionKey} onInput={mentionInput} onPaste={pastePics} />{mentionMenu}
@@ -2943,7 +2973,7 @@ function JournalEntries() {
     const extra = (eaten.length ? `<h2>🍽️ What I ate</h2><ul>${eaten.map((x: any) => `<li>${x.time ? `${esc2(fmtTime(x.time))} ` : ''}<b>${esc2(x.meal)}</b> ${esc2(foodsOf(x).join(', '))}</li>`).join('')}</ul>` : '')
       + (m.in || m.out ? `<h2>💰 Money</h2><table>${rows.filter(([, v]) => v).map(([l, v]) => `<tr><th style="width:170px">${l}</th><td>${esc2(money(v))}</td></tr>`).join('')}</table>` : '')
       + (learned.length ? `<h2>📚 Learning completed</h2><ul>${learned.map((x) => `<li><b>${esc2(x.label)}</b> ${esc2(x.names.join(', '))}</li>`).join('')}</ul>` : '');
-    printRich(`📓 ${fmtDate(r.date)} · ${no(r)}`, new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' }), `${r.html ? cleanHtml(r.html) : plainToHtml(r.text)}${extra}`);
+    printRich(`📓 ${fmtDate(r.date)} · ${no(r)}`, new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' }), `${journalDueTasks(r.html ? cleanHtml(r.html) : plainToHtml(r.text), r.date, list('todo'))}${extra}`);
   };
   const [editing, setEditing] = useState<any>(null);
   const [pendingDel, setPendingDel] = useState<any>(null);
@@ -3036,7 +3066,7 @@ function JournalEntries() {
                 </span>
               </div>
               <JournalPhotos r={r} />
-              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(r.html ? addHabits(markMissed(cleanHtml(r.html), r.date), r.date, list('hab')) : plainToHtml(r.text)) }} />
+              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addHabits(markMissed(cleanHtml(r.html), r.date), r.date, list('hab')) : plainToHtml(r.text), r.date, list('todo'))) }} />
               <WhatIAte date={r.date} />
               <FirstMet date={r.date} />
               <DayMoney date={r.date} />
@@ -3060,7 +3090,7 @@ function JournalEntries() {
         >
           <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
           <JournalPhotos r={view} />
-          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(view.html ? addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')) : plainToHtml(view.text)) }} />
+          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')) : plainToHtml(view.text), view.date, list('todo'))) }} />
           <WhatIAte date={view.date} />
           <FirstMet date={view.date} />
           <DayMoney date={view.date} />
