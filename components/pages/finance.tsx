@@ -313,6 +313,72 @@ export const budgetSpent = (b: any, exps: any[], buds: any[]) => {
   return exps.filter((r) => r.date >= from && budgetOf(r, buds)?.id === b.id).reduce((a, r) => a + (+r.amt || 0), 0);
 };
 
+/** Transactions belonging to an item, including its variations and child items. */
+export function budgetTransactions(b: any, expenses: any[], budgets: any[]) {
+  const ids = new Set(budFamily(b, budgets));
+  return expenses.filter((r) => ids.has(String(budgetOf(r, budgets)?.id ?? '')))
+    .sort((a, z) => String(z.date || '').localeCompare(String(a.date || '')) || String(z.time || '').localeCompare(String(a.time || '')) || String(z.id).localeCompare(String(a.id)));
+}
+
+export function BudgetItemPage({ b, onClose, onEdit }: { b: any; onClose: () => void; onEdit?: () => void }) {
+  const { list } = useStore();
+  const budgets = list('bud');
+  const all = budgetTransactions(b, list('exp'), budgets);
+  const [period, setPeriod] = useState('all');
+  const [query, setQuery] = useState('');
+  const [from, label] = budgetPeriod(b);
+  const current = all.filter((r) => (!from || r.date >= from) && r.date <= today());
+  const sum = (rows: any[]) => rows.reduce((total, r) => total + (+r.amt || 0), 0);
+  const own = all.filter((r) => String(budgetOf(r, budgets)?.id) === String(b.id));
+  const currentOwn = current.filter((r) => String(budgetOf(r, budgets)?.id) === String(b.id));
+  const shown = (period === 'current' ? current : all).filter((r) =>
+    [r.desc, r.merch, r.brand, r.notes, r.pay, r.date, budgetOf(r, budgets)?.name].some((v) => String(v || '').toLowerCase().includes(query.trim().toLowerCase())));
+  const limit = +b.lim || 0;
+  return (
+    <FullView title={<span className="withpic">{b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : '🎯'} {b.name || b.cat || 'Budget item'}</span>}
+      meta={<span className="mu">{[b.share || 'Personal', b.cat, b.rec || 'Monthly'].filter(Boolean).join(' · ')}</span>}
+      onClose={onClose} onEdit={onEdit}>
+      <Stats>
+        <Stat l="💸 Total spent" v={money(sum(all))} s={`${all.length} transactions · includes variations and child items`} />
+        <Stat l="🎯 Spent on this item" v={money(sum(own))} s={`${own.length} transactions`} />
+        <Stat l={`📅 Spent ${label}`} v={money(sum(currentOwn))} s="This item only" />
+        <Stat l="💰 Budget amount" v={limit ? money(limit) : 'Not set'} s={limit ? `${money(Math.abs(limit - sum(currentOwn)))} ${sum(currentOwn) > limit ? 'over budget' : 'remaining'} ${label}` : undefined} />
+      </Stats>
+      <div className="card">
+        <h3>📦 Item details</h3>
+        <p>{[b.area, b.wcat, b.kind, b.nw, stockText(b)].filter(Boolean).join(' · ')}</p>
+        <CostBreakdown b={b} />
+        {b.notes ? <RichText text={b.notes} /> : null}
+      </div>
+      <h3>🧾 Transactions ({shown.length})</h3>
+      <div className="fbar">
+        <input type="search" aria-label="Search budget transactions" placeholder="Search transactions…" value={query} onChange={(e) => setQuery(e.target.value)} />
+        <select aria-label="Transaction period" value={period} onChange={(e) => setPeriod(e.target.value)}><option value="all">All time</option><option value="current">Current period · {label}</option></select>
+        <span className="fcount">Total: {money(sum(shown))}</span>
+      </div>
+      {shown.length ? <div className="card tw"><table>
+        <thead><tr><th>Date / time</th><th>Transaction</th><th>Budget item</th><th>Paid to</th><th>Qty</th><th>Amount per qty</th><th>Amount</th><th>Payment</th><th>Notes</th></tr></thead>
+        <tbody>{shown.map((r) => {
+          const bank = list('bank').find((x: any) => String(x.id) === String(r.bank));
+          const contact = list('con').find((x: any) => String(x.id) === String(r.con));
+          return <tr key={r.id}>
+            <td style={{ whiteSpace: 'nowrap' }}>{r.date ? fmtDate(r.date) : '—'}{r.time ? <div className="mu">{r.time}</div> : null}</td>
+            <td><LinkText text={r.desc || r.cat || 'Expense'} />{r.brand ? <div className="mu">{r.brand}</div> : null}</td>
+            <td>{budgetOf(r, budgets)?.name || '—'}</td>
+            <td>{(r.direct ? r.brand : r.merch) || contact?.name || '—'}</td>
+            <td>{r.qty || '—'}</td><td>{r.unit ? money(r.unit) : '—'}</td>
+            <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{money(+r.amt || 0)}</td>
+            <td>{r.pay || '—'}{bank ? <div className="mu">{bank.bank}{bank.acc ? ` ••${String(bank.acc).slice(-4)}` : ''}</div> : null}{r.payer === 'Someone else paid' ? <div className="mu">Someone else paid</div> : null}</td>
+            <td style={{ minWidth: 180 }}>{r.notes ? <RichText text={r.notes} /> : '—'}</td>
+          </tr>;
+        })}</tbody>
+      </table></div> : <Empty>{query.trim() ? 'No transactions match this search.' : 'No expenses recorded for this item in this period.'}</Empty>}
+    </FullView>
+  );
+}
+
+
+
 /* ---------- Expense analytics ---------- */
 
 const PERIODS: [string, string][] = [['today', 'Today'], ['yday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['last', 'Last month'], ['3m', 'Last 3 months'], ['year', 'This year'], ['all', 'All time']];
@@ -1377,6 +1443,10 @@ export const budgetInTab = (r: any, biz: string | undefined, scope: string) => {
  */
 export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }) => void } = {}) {
   const { list, patch: storePatch, add, setKey } = useStore();
+  // 📄 an item's own page: what was spent on it (its transactions) and its details; ✏️ Edit there opens its form
+  const [openBudgetId, setOpenBudgetId] = useState<string | null>(null);
+  const [editBudget, setEditBudget] = useState<((row: any) => void) | null>(null);
+  const openBudget = (row: any, edit?: (row: any) => void) => { setOpenBudgetId(String(row.id)); setEditBudget(() => edit || null); };
   const patch = (k: string, id: any, changes: any) => {
     const before = k === 'bud' ? list('bud').find((r: any) => r.id === id) : null;
     const synced = before && ('cat' in changes || 'area' in changes)
@@ -1706,6 +1776,8 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
   // biz: one business's budgets (its own tab), or '*' for everything (All); without it, personal ones only (the main, Buy ASAP and Buy today tabs)
   const inBudTab = (r: any, biz?: string) => budgetInTab(r, biz, scope);
   const budList = (mode: '' | 'asap' | 'today' = '', biz?: string, archived = false): ReactNode => {
+    // this list's edit pop-up, for ✏️ Edit on an item's page
+    let budgetApi: { edit: (row: any) => void } | undefined;
     // the category an item is filed by here: in a business's tab, an item for Both goes by its 💼 Category for work
     const catField = (r: any) => (biz && biz !== '*' && r.share === 'Both' ? 'catWork' : 'cat');
     // in a business's tab only business categories make a card: an item still filed under a personal one (🍽️ Diet) is under No category, to drag into a work one
@@ -1748,7 +1820,7 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
             subsOf={(g) => [].concat((bizTab ? bizCatList(list) : bothCats(list)).find((c: any) => c.name === g)?.subs || [])}
             subLabel={(sub, g) => { const ic = catIcon(bothCats(list), `${g}${SUB_SEP}${sub}`); return `${ic && ic !== catIcon(bothCats(list), g) ? ic + ' ' : ''}${sub}`; }}
             groupLabel={(g) => `${catIcon(bothCats(list), g) || '🏷️'} ${g}`}
-            onOpen={act.edit}
+            onOpen={(r) => openBudget(r, act.edit)}
             onMove={(r, g) => patch('bud', r.id, { [catField(r)]: g === 'No category' ? '' : g, edited: new Date().toISOString() })}
             img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
         ) },
@@ -1761,7 +1833,7 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
           subLabel={(sub, g) => { const ic = wcatIcon(list, `${g}${SUB_SEP}${sub}`); return `${ic ? ic + ' ' : ''}${sub}`; }}
           groupLabel={(g) => `${wcatIcon(list, g) ? wcatIcon(list, g) + ' ' : '🧩 '}${g}`}
           extraGroups={[...new Set(wcatValues(list).map((v: string) => v.split(SUB_SEP)[0]))].filter(Boolean) as string[]}
-          onOpen={act.edit}
+          onOpen={(r) => openBudget(r, act.edit)}
           // ✋ dragged into another area's card, an item takes that business area (No business area clears it)
           onMove={(r, g) => patch('bud', r.id, { wcat: g === 'No business area' ? '' : g, edited: new Date().toISOString() })}
           img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
@@ -1775,7 +1847,7 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
               groupLabel={(g) => `${prodIcon(list(PROD_CATS_KEY), g) || '🧭'} ${g}`}
               subLabel={(sub, g) => { const ic = prodIcon(list(PROD_CATS_KEY), `${g}${SUB_SEP}${sub}`); return `${ic && ic !== prodIcon(list(PROD_CATS_KEY), g) ? ic + ' ' : ''}${sub}`; }}
               extraGroups={prodCatNames(list(PROD_CATS_KEY))}
-              onOpen={act.edit}
+              onOpen={(r) => openBudget(r, act.edit)}
               // ✋ dragged into another area's card, an item takes that life area (No life area clears it)
               onMove={(r, g) => patch('bud', r.id, { area: g === 'No life area' ? '' : g, edited: new Date().toISOString() })}
               img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
@@ -1787,7 +1859,7 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
             groupOf={(r) => r.rec || 'Monthly'}
             groupLabel={(g) => `${({ 'One-time': '1️⃣', Daily: '📆', Weekly: '🗓️', Monthly: '🌙', Quarterly: '🔂', Yearly: '🎂', 'Every 5 years': '⏳' } as Record<string, string>)[g] || '🔁'} ${g}`}
             extraGroups={RECUR} groupOrder={RECUR}
-            onOpen={act.edit}
+            onOpen={(r) => openBudget(r, act.edit)}
             // ✋ dragged into another card, an item is paid that often instead
             onMove={(r, g) => patch('bud', r.id, { rec: g === 'Not set' ? 'Monthly' : g, edited: new Date().toISOString() })}
             img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">💰</span>)} badge={(r) => <>{buyQtyChip(r)}{stockDot(r)}</>} onReorder={reorderBud} />
@@ -1796,11 +1868,12 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
       parentField="varOf"
       childLabel="variation"
       childIcon="🎨"
-      titleSuffix={(r) => <><Look b={r} />{String(r.hi || '').trim() ? <span className="mu" style={{ fontWeight: 400 }}> ({String(r.hi).trim()})</span> : null}</>}
+      titleSuffix={(r) => <><Look b={r} />{String(r.hi || '').trim() ? <span className="mu" style={{ fontWeight: 400 }}> ({String(r.hi).trim()})</span> : null}<button type="button" className="lk" style={{ marginLeft: 8 }} onClick={() => openBudget(r, budgetApi?.edit)}>Open page →</button></>}
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
       noAdd={archived}
-      controller={editor && !archived ? editor : undefined}
+      controller={(api) => { budgetApi = api; if (editor && !archived) editor(api); }}
+      onOpen={(r) => openBudget(r, budgetApi?.edit)}
       filter={(r) => !!r.arch === archived && inBudTab(r, biz) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
       editable
       duplicable
@@ -1917,7 +1990,9 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
     );
   };
   if (editor) return <div className="crud-ghost">{budList('asap', '*')}</div>;
+  const openBudgetItem = openBudgetId ? list('bud').find((b: any) => String(b.id) === openBudgetId) : null;
   return (
+    <>
     <Tabbed
       // next to a business's tab, the main one is your personal budget
       label={activeBiz.length ? '👤 Personal' : 'Budget'}
@@ -1926,6 +2001,8 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
       before={[['🗂️ All', <ListOrAnalytics key="all" list={budList('', '*')} analytics={budAnalytics('*')} />]]}
       more={[...activeBiz.map((b: any) => [`🏢 ${b.name}`, <ListOrAnalytics key={b.id} list={budList('', String(b.id))} analytics={budAnalytics(String(b.id))} />] as [string, ReactNode]), ['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>], ['⚙️ Settings', <BudgetSettings key="settings" />]]}
     />
+    {openBudgetItem ? <BudgetItemPage key={openBudgetId} b={openBudgetItem} onClose={() => setOpenBudgetId(null)} onEdit={editBudget ? () => { setOpenBudgetId(null); editBudget(openBudgetItem); } : undefined} /> : null}
+    </>
   );
 }
 
