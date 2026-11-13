@@ -942,3 +942,11 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 /* 🔥 a journal entry's habits that day */
 .jr-habits{list-style:none;margin:4px 0 8px;padding:0;display:grid;gap:3px}.jr-habits li.miss b{color:var(--rd)}.jr-habits li.open{color:var(--mu)}
 .jr-habits-sum{margin:2px 0 0;font-size:13px;color:var(--mu)}
+
+/* ⏰ on a phone (and in the Android app) a reminder pops up in the middle of the screen, not in a corner */
+@media(max-width:720px){
+.rmd{left:50%;right:auto;top:50%;bottom:auto;transform:translate(-50%,-50%);width:calc(100vw - 32px);max-width:420px;max-height:calc(100vh - 32px);overflow-y:auto}
+.rmd:empty{display:none}
+.rmd-card{padding:16px;box-shadow:0 12px 40px rgba(0,0,0,.28)}
+.rmd-tx b{white-space:normal;overflow-wrap:anywhere}
+}
