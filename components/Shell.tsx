@@ -129,6 +129,16 @@ export function useTheme() {
   }, [p.mode, p.accent, p.font, p.darkFrom, p.darkTo, p.look]);
 }
 
+/** 📌 The note sticks right under the top strip: its top follows the strip's height (which wraps on a phone). */
+function stickUnderStrip(el: HTMLElement | null) {
+  if (!el || el.dataset.stuck) return;
+  el.dataset.stuck = '1';
+  const fit = () => { const bar = document.querySelector('.nownext-bar') as HTMLElement | null; el.style.top = (bar ? bar.getBoundingClientRect().height : 0) + 'px'; };
+  fit();
+  const bar = document.querySelector('.nownext-bar');
+  if (bar && typeof ResizeObserver !== 'undefined') new ResizeObserver(fit).observe(bar);
+}
+
 /** 🙏 The greeting, above the page cover (the time and the running timer are in the top strip, beside Up next). */
 export function Clock() {
   const [n, setN] = useState(new Date());
@@ -614,7 +624,7 @@ function AppShell() {
         {saveError ? <p role="status" className="card" style={{ color: 'var(--rd)', padding: '8px 12px' }}>⚠️ {saveError}</p> : null}
         <NowNext onOpen={() => go('sched', S.prof?.useIdeal ? 'ideal' : 'week')} right={<TimeAndTimer onTimer={() => go('timer', 'x')} />} />
         {/* 📌 your note on every screen (Settings › Note on every screen), to keep what matters in sight */}
-        {!readOnly && String(S.prof?.topNote || '').trim() ? <p className="top-note" role="note"><span aria-hidden="true">📌</span> <span>{String(S.prof.topNote).trim()}</span></p> : null}
+        {!readOnly && String(S.prof?.topNote || '').trim() ? <p className="top-note" role="note" ref={stickUnderStrip}><span aria-hidden="true">📌</span> <span>{String(S.prof.topNote).trim()}</span></p> : null}
         <Clock />
         <RenewalAlert />
         <PageCover key={'cover-' + pageKey} page={pageKey} />
