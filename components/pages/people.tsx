@@ -1,5 +1,6 @@
 'use client';
 import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
+import { VendorDirectory } from './lists';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
 import { BIZ_CATS_KEY, bizIds, C, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
@@ -1402,7 +1403,10 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
           analytics={conAnalytics(b.id)}
           more={([
             ['🎯 Leads', <ListOrAnalytics key="leads" list={conList(b.id, 'Lead')} analytics={conAnalytics(b.id, 'Lead')} />],
+            // 🏢 organizations (Lists › Organization) that are this business's leads / customers, beside the people
+            ['🏢 Lead (company)', <VendorDirectory key="lead-co" business={b.id} role="Lead" />],
             ['🛒 Customers', <ListOrAnalytics key="customers" list={conList(b.id, 'Customer')} analytics={conAnalytics(b.id, 'Customer')} />],
+            ['🏢 Customer (company)', <VendorDirectory key="cust-co" business={b.id} role="Customer" />],
             ['⚙️ Operators', <ListOrAnalytics key="operators" list={conList(b.id, 'Operator')} analytics={conAnalytics(b.id, 'Operator')} />],
             ['🤝 Brokers', <ListOrAnalytics key="brokers" list={conList(b.id, 'Broker')} analytics={conAnalytics(b.id, 'Broker')} />],
             ['👥 Team', teamStatusTabs(b.id)],
