@@ -696,7 +696,8 @@ export function Expenses() {
       notesUnderName
       // the total of what's shown, following search and filters as they change
       fieldTotals={{ amt: (shown) => money(sumOf(shown, 'amt')) }}
-      titleSuffix={(r) => (lookOf(budgetOf(r, list('bud'))) ? <Look b={budgetOf(r, list('bud'))} /> : null)}
+      // the linked budget item's material and purchase unit after the name (not its colour)
+      titleSuffix={(r) => { const b = budgetOf(r, list('bud')), look = b ? { ...b, color: [] } : null; return lookOf(look) ? <Look b={look} /> : null; }}
       // Use linked covers before automatically found budget pictures.
       picOf={(r) => expensePhoto(r, budgetOf(r, list('bud')), list)}
       empty={biz === '*' ? 'No expenses yet.' : biz ? `No expenses for ${bizName(biz)} yet.` : 'No expenses yet.'}
