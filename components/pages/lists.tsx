@@ -2048,6 +2048,8 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
             onAdded={swVendor}
             onEdited={(_, v) => swVendor(v)}
             onOpen={open}
+            // 🏢 in Lead (company) / Customer (company): the company's building after its name, "Acme (Tower B)"
+            titleSuffix={role ? (v) => { const b = list('bldg').find((x: any) => String(x.id) === String(v.bldg)); return b?.name ? <span className="mu" style={{ fontWeight: 400 }}> ({b.name})</span> : null; } : undefined}
             // a card per main category, or per budget item they sell; ⭐ preferred vendors come first
             ownView={[
               { label: 'By category', ic: '🏷️', render: (rows, act) => <VendorGroups rows={rows} onOpen={act.edit} by="cat" /> },

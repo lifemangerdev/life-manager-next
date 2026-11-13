@@ -5,10 +5,11 @@ import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const rows: Record<string, any[]> = {
+  bldg: [{ id: 30, name: 'Tower B' }],
   biz: [{ id: 7, name: 'Wayvane' }],
   con: [{ id: 1, name: 'Ravi', biz: ['7'], side: 'Professional', bizRel: ['Lead'] }],
   ven: [
-    { id: 20, name: 'Acme Corp', share: 'Work', biz: ['7'], isLead: true },
+    { id: 20, name: 'Acme Corp', share: 'Work', biz: ['7'], isLead: true, bldg: '30' },
     { id: 21, name: 'Globex', share: 'Work', biz: ['7'], isCust: true },
     { id: 22, name: 'Paper shop', share: 'Work', biz: ['7'] },
   ],
@@ -27,6 +28,8 @@ it('My Contacts (work) has Lead (company) and Customer (company) tabs for each b
   await click(/Wayvane/);
   await click(/Lead \(company\)/);
   expect(el.textContent).toContain('Acme Corp');
+  // the company's building after its name
+  expect(el.textContent).toContain('Acme Corp (Tower B)');
   expect(el.textContent).not.toMatch(/Globex|Paper shop/);
   await click(/Customer \(company\)/);
   expect(el.textContent).toContain('Globex');
