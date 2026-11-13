@@ -932,3 +932,8 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .life-bar{display:grid;grid-template-columns:minmax(96px,130px) minmax(0,1fr) minmax(0,auto);align-items:center;gap:10px;font-size:13px}.life-bar .bar{height:12px}.life-bar small{white-space:nowrap}.life-bar.now .life-bar-l{font-weight:600;color:var(--ac)}
 .life-key{display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--bd);vertical-align:middle}.life-key.lived{background:var(--ac)}
 @media(max-width:480px){.life-bar{grid-template-columns:minmax(84px,100px) minmax(0,1fr);row-gap:2px}.life-bar small{grid-column:2;white-space:normal}}
+
+/* ✏️ a word's detail, changed right in its details page */
+.wprop{background:none;border:0;padding:0;font:inherit;color:inherit;text-align:left;cursor:pointer;white-space:inherit;max-width:100%;overflow-wrap:anywhere}.wprop .wprop-ic{font-size:11px;opacity:0;transition:opacity .15s}.wprop:hover .wprop-ic,.wprop:focus-visible .wprop-ic{opacity:.7}.wprop:hover{color:var(--ac)}
+@media(hover:none){.wprop .wprop-ic{opacity:.5}}
+.wprop-ck{display:inline-flex;align-items:center;gap:6px;cursor:pointer}

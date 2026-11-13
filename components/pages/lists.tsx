@@ -1,7 +1,7 @@
 'use client';
 import { stockAs, stockText } from '@/lib/budstock';
 import { Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { bizIds, C, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, C, Field, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
@@ -469,7 +469,56 @@ function WordsContaining({ word, onOpen }: { word: string; onOpen: (r: any) => v
   );
 }
 
-function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void; onOpen: (r: any) => void }) {
+/** The kinds of a word's details that can be changed right in its details page. */
+const WORD_INLINE = ['text', 'select', 'combo', 'checkbox', 'chips', 'tags', 'date', 'number'];
+/**
+ * ✏️ One of a word's details, changed right in its details page: a click on it (or Enter) opens it to edit; leaving
+ * it, or Enter (Ctrl + Enter in a paragraph), saves; Esc puts it back. Lists (subjects, tags) are comma separated.
+ */
+function WordProp({ f, w }: { f: Field; w: any }) {
+  const { list, patch } = useStore();
+  const [editing, setEditingState] = useState(false);
+  // Esc closes without saving, even if the closing box then reports losing focus
+  const done = useRef(false);
+  const setEditing = (v: boolean) => { done.current = !v; setEditingState(v); };
+  const t = f.t || 'text', many = t === 'chips' || t === 'tags';
+  const shown = many ? ([] as any[]).concat(w[f.n] || []).join(', ') : t === 'checkbox' ? (w[f.n] ? 'Yes' : 'No') : String(w[f.n] ?? '');
+  const save = (v: any) => {
+    if (done.current) return;
+    const value = many ? [...new Set(String(v).split(',').map((x) => x.trim().replace(t === 'tags' ? /^#+/ : /^$/, '')).filter(Boolean))] : t === 'number' ? (String(v).trim() === '' ? '' : +v) : typeof v === 'string' ? (f.para ? v.replace(/\s+$/, '') : v.trim()) : v;
+    setEditing(false);
+    if (JSON.stringify(value) === JSON.stringify(w[f.n] ?? (many ? [] : t === 'checkbox' ? false : ''))) return;
+    if (f.n === 'word' && !String(value).trim()) return; // a word can't be left blank
+    patch('word', w.id, { [f.n]: value, edited: new Date().toISOString() });
+  };
+  if (t === 'checkbox') return <label className="wprop-ck"><input type="checkbox" checked={!!w[f.n]} aria-label={f.l} onChange={(e) => patch('word', w.id, { [f.n]: e.target.checked, edited: new Date().toISOString() })} /> {w[f.n] ? 'Yes' : 'No'}</label>;
+  if (!editing) return (
+    <button type="button" className="wprop" title={`Change ${f.l.toLowerCase()}`} aria-label={`${f.l}: ${shown || 'not set'}, change it`} onClick={() => setEditing(true)}>
+      {shown ? (f.n === 'word' ? shown : <LinkText text={shown} />) : <span className="mu">＋ Add</span>} <span className="wprop-ic" aria-hidden="true">✏️</span>
+    </button>
+  );
+  const opts: string[] = t === 'select' || t === 'combo' ? [...(Array.isArray(f.o) ? (f.o as string[]) : []), ...(f.opts ? f.opts(list) : [])] : [];
+  const keys = (e: any) => {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEditing(false); }
+    else if (e.key === 'Enter' && (!f.para || e.ctrlKey || e.metaKey)) { e.preventDefault(); save(e.currentTarget.value); }
+  };
+  if (t === 'select') return (
+    <select autoFocus defaultValue={shown} aria-label={f.l} onChange={(e) => save(e.target.value)} onBlur={() => setEditing(false)} onKeyDown={keys}>
+      <option value="">—</option>
+      {[...new Set(opts)].map((o) => <option key={o} value={o}>{f.vic?.(list, o) ? `${f.vic(list, o)} ` : ''}{o}</option>)}
+    </select>
+  );
+  if (f.para) return <textarea autoFocus rows={4} defaultValue={shown} aria-label={f.l} placeholder={f.ph} onBlur={(e) => save(e.target.value)} onKeyDown={keys} style={{ width: '100%' }} />;
+  const listId = opts.length ? `wprop-${f.n}` : undefined;
+  return (
+    <>
+      <input autoFocus type={t === 'date' ? 'date' : t === 'number' ? 'number' : 'text'} defaultValue={shown} aria-label={f.l} placeholder={many ? 'Comma separated, e.g. economics, exam' : f.ph} list={listId} onBlur={(e) => save(e.target.value)} onKeyDown={keys} style={{ width: '100%' }} />
+      {listId ? <datalist id={listId}>{[...new Set(opts)].map((o) => <option key={o} value={o} />)}</datalist> : null}
+    </>
+  );
+}
+
+export function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void; onOpen: (r: any) => void }) {
   const { S, patch, list } = useStore();
   const parentName = w.parent ? list('word').find((x: any) => String(x.id) === String(w.parent))?.word || '' : '';
   // the template ↺ Start from template uses: the word's own, else the default
@@ -511,14 +560,14 @@ function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void; onOpen
     <Popup title={<>📄 {w.word}</>} onClose={onClose} expandable>
       {w.photo ? <AttImg att={w.photo} alt={w.word} className="wsheet-cover" /> : <div className="wsheet-cover cph-text">{w.word}</div>}
       <PicStrip pics={w.pics} alt={w.word} />
-      {/* the word's own details (edit them from the list's ✏️); the sheet below is for writing about it */}
+      {/* the word's own details: ✏️ click one to change it right here (saved as you leave it); the sheet below is for writing about it */}
       <dl className="kv wsheet-kv">
         {w.parent && parentName ? <div><dt>↳ Sub-word of</dt><dd>{parentName}</dd></div> : null}
-        {C.word.f.filter((f) => f.t !== 'file' && !f.derive && !f.noShow && String([].concat(w[f.n] ?? '').join(', ')).trim()).map((f) => (
+        {C.word.f.filter((f) => f.t !== 'file' && !f.derive && !f.noShow && (WORD_INLINE.includes(f.t || 'text') || String([].concat(w[f.n] ?? '').join(', ')).trim())).map((f) => (
           <div key={f.n} className={f.para || f.n === 'notes' ? 'wide' : undefined}>
             <dt>{f.ic} {f.l}</dt>
             <dd style={f.para || f.n === 'notes' ? { whiteSpace: 'pre-line' } : undefined}>
-              {f.t === 'links' ? linkedItems(f, w[f.n], list).map((x) => `${x.label.split(' ')[0]} ${x.name}`).join(', ') : <LinkText text={[].concat(w[f.n]).join(', ')} />}
+              {WORD_INLINE.includes(f.t || 'text') ? <WordProp f={f} w={w} /> : f.t === 'links' ? linkedItems(f, w[f.n], list).map((x) => `${x.label.split(' ')[0]} ${x.name}`).join(', ') : <LinkText text={[].concat(w[f.n]).join(', ')} />}
               {f.n === 'word' && (w.sa || w.hi) ? <span className="mu"> ({[w.sa, w.hi].filter(Boolean).join(', ')})</span> : null}
             </dd>
           </div>
