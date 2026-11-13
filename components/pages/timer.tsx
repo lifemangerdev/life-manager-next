@@ -420,7 +420,7 @@ function Meditations() {
 export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () => void }) {
   const { S, setKey, add, list: every } = useStore();
   // 💼 Work: the timer is about work, so it offers work tasks and asks the business area rather than a life area
-  const inWork = useScope() === 'work';
+  const scope = useScope(), inWork = scope === 'work';
   const scoped = useScopedList();
   const list = inWork ? scoped : every;
   const areas = wcatValues(every);
@@ -540,7 +540,8 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
         </label>
       )}
       {/* the job / business / client, only for Work time */}
-      {(inWork || cat === 'Work') && (jobs.length || bizs.length || gigs.length) ? (
+      {/* 👤 not in Personal mode */}
+      {(inWork || (cat === 'Work' && scope !== 'life')) && (jobs.length || bizs.length || gigs.length) ? (
         <label style={{ flex: '1 1 160px' }}>
           💼 Which business or job
           <select name="work" defaultValue="">
@@ -638,7 +639,9 @@ function TimeAnalytics() {
 
 export function TimeTracker() {
   const { S, list, patch, add, setKey } = useStore();
-  const inWork = useScope() === 'work';
+  const scope = useScope(), inWork = scope === 'work';
+  // 👤 Personal mode: no business or job, nor business area
+  const workOnly = scope === 'life' ? ['work', 'wcat'] : undefined;
   const run = S[RUN_KEY];
   // ▶ on a past entry starts the timer again on the same task and category (a running timer is stopped and saved first)
   const resume = (r: any) => {
@@ -659,8 +662,8 @@ export function TimeTracker() {
           <p className="mu" style={{ margin: '0 0 12px' }}>Today so far: <b style={{ color: 'var(--tx)' }}>{fmtDur(todayMins)}</b> · Forgot to start the timer? Add the entry below.</p>
           <Crud
             k="tt"
-            formHide={inWork ? ['cat'] : undefined}
-            hideCols={inWork ? ['cat'] : undefined}
+            formHide={inWork ? ['cat'] : workOnly}
+            hideCols={inWork ? ['cat'] : workOnly}
             empty="Nothing tracked yet — start the timer above."
             editable
             confirmDelete="time entry"

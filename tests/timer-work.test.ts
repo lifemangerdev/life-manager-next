@@ -55,3 +55,20 @@ it('a running timer shows its business area in Work, and the life area in Person
   const life = await show();
   expect(life.querySelector('.tt-run')!.textContent).toContain('Health');
 });
+
+it('👤 Personal mode shows no business or job, nor business area, in the entries or the timer', async () => {
+  scope = 'life';
+  store.S = { prof: {}, me: {} }; // no timer running: its start form shows
+  const el = await show();
+  rows.tt.push({ id: 6, date: '2026-11-02', task: 'Gym session', cat: 'Health', start: '07:00', end: '08:00', mins: 60 });
+  const el2 = await show();
+  expect(el2.textContent).toContain('Gym session');
+  expect(el2.textContent).not.toMatch(/Which business or job|Business area/);
+  rows.tt.pop();
+  expect(el.textContent).not.toMatch(/Which business or job|Business area/);
+  const form = el.querySelector('form.tt-run') as HTMLFormElement;
+  const cat = form.elements.namedItem('cat') as HTMLSelectElement;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(cat, 'Work'); cat.dispatchEvent(new Event('change', { bubbles: true })); });
+  expect(form.textContent).not.toMatch(/Which business or job|Business area/);
+  scope = 'work';
+});
