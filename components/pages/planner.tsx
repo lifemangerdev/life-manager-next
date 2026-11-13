@@ -1,5 +1,6 @@
 'use client';
 import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { useActivityFill } from '../activityFill';
 import { bizIds, C, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
@@ -908,6 +909,7 @@ const ANYTIME = '🕒 Anytime';
 
 export function Habits() {
   const { S, list, patch, add, setKey } = useStore();
+  const actFill = useActivityFill('hab', 'name');
   const link = useSchHabLink();
   // budgets that pay for a habit (Budget › 🎯 Habit) follow its repeat and days
   // …and take its life area and photo (each keeps its own copy of the photo)
@@ -1335,7 +1337,8 @@ export function Habits() {
             dupReset={{ log: {}, isSch: false, sch: null, isBud: false, cost: '', arch: false }}
             // added on a tab, it repeats as that tab says (All: daily)
             defaults={{ rec: recTab === 'All' ? 'Daily' : recTab }}
-            onAdded={(r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); }}
+            onChange={actFill.onChange}
+            onAdded={(r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); actFill.onAdded(r); }}
             onEdited={(_, r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); }}
             onDeleted={(r) => { link.habGone(r); budgetsUnlink(r); }}
             prepEdit={prepHab}
@@ -2026,6 +2029,7 @@ function ResetSubs({ k }: { k: 'sch' | 'schi' }) {
 
 export function ScheduleWeek() {
   const { S, list } = useStore();
+  const actFill = useActivityFill('sch', 'title');
   const sameSteps = useSameSteps('sch');
   const schTick = useSchTick('sch');
   const link = useSchHabLink();
@@ -2046,7 +2050,7 @@ export function ScheduleWeek() {
           {dv.tabs}
           {/* keyed by view so the add form starts on that view's repeat */}
           {/* 🌅 sunrise and 🌇 sunset as lines between the activities, like Now */}
-          <Crud key={dv.view} k="sch" timeMarks={sunMarks} asOf={past.asOf} doneTick={past.doneTick || schTick} line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
+          <Crud key={dv.view} k="sch" timeMarks={sunMarks} asOf={past.asOf} doneTick={past.doneTick || schTick} line={schLine} freeze editInName hideCols={dv.hideCols} nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined} empty={dv.view ? `Nothing on your schedule for ${dv.label.toLowerCase()}.` : 'No activities yet.'} filter={dv.filter} editable confirmDelete="activity" extra={DURATION_COL} defaults={dv.defaults} onChange={actFill.onChange} onAdded={(r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); actFill.onAdded(r); }} onEdited={(_, r) => { sameSteps(r); link.fromSch(r); tlink.fromSch(r); schToAlbum(r); }} onDeleted={(r) => { link.schGone(r); tlink.schGone(r); }} />
         </>
       }
     />
@@ -2208,6 +2212,7 @@ function IdealToggle() {
 
 export function ScheduleIdeal() {
   const { list, patch } = useStore();
+  const actFill = useActivityFill('schi', 'title');
   const navTo = useContext(NavCtx);
   const shift = useIdealDayShift();
   const sameSteps = useSameSteps('schi');
@@ -2293,7 +2298,8 @@ export function ScheduleIdeal() {
           confirmDelete="activity"
           extra={DURATION_COL}
           prepEdit={ideal.prepIdeal}
-          onAdded={(r) => { workIfBiz(r); sameSteps(r); idealToAlbum(r); ideal.idealHabit(r); }}
+          onChange={actFill.onChange}
+          onAdded={(r) => { workIfBiz(r); sameSteps(r); idealToAlbum(r); ideal.idealHabit(r); actFill.onAdded(r); }}
           onEdited={(_, r) => { workIfBiz(r); sameSteps(r); ideal.idealEdited(r); idealToAlbum(r); ideal.idealHabit(r); }}
           onDeleted={ideal.idealGone}
         />

@@ -1,5 +1,6 @@
 'use client';
 import { FormEvent, useEffect, useRef, useState } from 'react';
+import { useActivityFill } from '../activityFill';
 import { createPortal } from 'react-dom';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { useStore } from '@/lib/store';
@@ -639,6 +640,7 @@ function TimeAnalytics() {
 
 export function TimeTracker() {
   const { S, list, patch, add, setKey } = useStore();
+  const actFill = useActivityFill('tt', 'task');
   const scope = useScope(), inWork = scope === 'work';
   // 👤 Personal mode: no business or job, nor business area
   const workOnly = scope === 'life' ? ['work', 'wcat'] : undefined;
@@ -675,8 +677,8 @@ export function TimeTracker() {
                 ? <span className="mu" style={{ fontSize: 12 }}>⏺ Running</span>
                 : <button type="button" className="ttplay" title={run ? `Stop “${run.task}” and start “${r.task}”` : `Start the timer on “${r.task}”`} onClick={() => resume(r)}>▶</button>,
             }]}
-            onChange={(form, name) => syncTodoFields(form, name, linkables(list, true), pastEntries(list))}
-            onAdded={(r) => { if (!r.mins && r.start && r.end) patch('tt', r.id, { mins: between(r.start, r.end) }); }}
+            onChange={(form, name) => { syncTodoFields(form, name, linkables(list, true), pastEntries(list)); actFill.onChange(form, name); }}
+            onAdded={(r) => { if (!r.mins && r.start && r.end) patch('tt', r.id, { mins: between(r.start, r.end) }); actFill.onAdded(r); }}
             onEdited={(_, r) => { if (r.start && r.end) patch('tt', r.id, { mins: between(r.start, r.end) }); }}
           />
         </>

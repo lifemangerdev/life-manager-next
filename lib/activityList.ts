@@ -4,7 +4,7 @@
  * name, duration, photo and notes everywhere it's used (a sub-activity's notes are its `n`).
  */
 export type Use = { k: 'sch' | 'schi' | 'hab'; id: any; where: string; main: boolean };
-export type Activity = { key: string; name: string; photo: any; mins: number | null; notes: string; uses: Use[] };
+export type Activity = { key: string; name: string; photo: any; mins: number | null; notes: string; uses: Use[]; cat?: string };
 /** notes: undefined leaves each place's own notes as they are */
 export type Change = { name: string; mins: number | null; photo: any; notes?: string };
 
@@ -18,26 +18,27 @@ const LABEL = { sch: ['🗓️', 'Current schedule'], schi: ['✨', 'Ideal sched
 /** Every activity, sub-activity, habit and sub-habit, once each (by name), A–Z. */
 export function activities(lists: { sch?: any[]; schi?: any[]; hab?: any[] }): Activity[] {
   const by = new Map<string, Activity>();
-  const put = (name: string, photo: any, mins: any, use: Use, notes?: any) => {
+  const put = (name: string, photo: any, mins: any, use: Use, notes?: any, cat?: any) => {
     const key = norm(name);
     if (!key) return;
     const a = by.get(key) || { key, name: String(name).trim(), photo: null, mins: null, notes: '', uses: [] };
     if (!a.photo && photo) a.photo = photo;
     if (!a.notes && String(notes ?? '').trim()) a.notes = String(notes).trim();
     if (a.mins == null) a.mins = num(mins);
+    if (!a.cat && String(cat ?? '').trim()) a.cat = String(cat).trim();
     if (!a.uses.some((u) => u.k === use.k && String(u.id) === String(use.id) && u.main === use.main)) a.uses.push(use);
     by.set(key, a);
   };
   (['sch', 'schi'] as const).forEach((k) => (lists[k] || []).forEach((r) => {
     if (r.arch) return;
-    put(r.title, r.photo, span(r), { k, id: r.id, where: `${LABEL[k][0]} ${LABEL[k][1]}${r.from ? ` · ${r.from}` : ''}`, main: true }, r.notes);
-    if (Array.isArray(r.sub)) r.sub.forEach((x: any) => { if (x && typeof x.t === 'string') put(x.t, x.p, x.m, { k, id: r.id, where: `${LABEL[k][0]} ${r.title || 'Untitled'}`, main: false }, x.n); });
+    put(r.title, r.photo, span(r), { k, id: r.id, where: `${LABEL[k][0]} ${LABEL[k][1]}${r.from ? ` · ${r.from}` : ''}`, main: true }, r.notes, r.cat);
+    if (Array.isArray(r.sub)) r.sub.forEach((x: any) => { if (x && typeof x.t === 'string') put(x.t, x.p, x.m, { k, id: r.id, where: `${LABEL[k][0]} ${r.title || 'Untitled'}`, main: false }, x.n, x.c || r.cat); });
   }));
   const habs = lists.hab || [];
   habs.forEach((h) => {
     if (h.arch) return;
     const main = h.parent ? habs.find((m) => String(m.id) === String(h.parent)) : null;
-    put(h.name, h.photo, num(h.minDur) ?? span(h), { k: 'hab', id: h.id, where: main ? `🎯 ${main.name || 'Habit'}` : '🎯 Habit', main: !h.parent }, h.notes);
+    put(h.name, h.photo, num(h.minDur) ?? span(h), { k: 'hab', id: h.id, where: main ? `🎯 ${main.name || 'Habit'}` : '🎯 Habit', main: !h.parent }, h.notes, h.cat);
   });
   return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -71,3 +72,9 @@ export function applyToSchedules(lists: { sch?: any[]; schi?: any[] }, key: stri
   });
   return out;
 }
+
+/** The Activity list's activity by this name (any case and spacing), or undefined. */
+export const activityNamed = (lists: { sch?: any[]; schi?: any[]; hab?: any[] }, name: any) => {
+  const key = norm(name);
+  return key ? activities(lists).find((a) => a.key === key) : undefined;
+};
