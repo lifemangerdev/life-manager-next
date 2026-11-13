@@ -20,7 +20,7 @@ import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
 import { AddPopup, ArchivedFold, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { AttImg, FoldAllBar, FoldBtn, MorePics, PicStrip, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder } from '../Crud';
+import { AttImg, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -2842,6 +2842,18 @@ export function DayMoney({ date }: { date: string }) {
   );
 }
 
+/** 📸 An entry's photos at their own size; more than 2 sit two to a row on a computer (one under another on a phone). */
+export function JournalPhotos({ r }: { r: any }) {
+  const all = [...(r.photo ? [r.photo] : []), ...(r.pics || [])];
+  if (!all.length) return null;
+  const alt = `Photo for ${fmtDate(r.date)}`;
+  return (
+    <div className={'journal-photos' + (all.length > 2 ? ' jp-grid' : '')}>
+      {all.map((a: any, i: number) => <AttImg key={a.id || i} att={a} alt={alt} className={i === 0 && r.photo ? 'jph' : 'picthumb'} />)}
+    </div>
+  );
+}
+
 // entries written before the rich-text editor are plain text
 /** An entry's text without the template's headings, shortened for the table and cards. */
 const snippet = (r: any, n: number) => {
@@ -2988,10 +3000,7 @@ function JournalEntries() {
                   <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>
                 </span>
               </div>
-              <div className="journal-photos">
-                {r.photo ? <AttImg att={r.photo} alt={`Photo for ${fmtDate(r.date)}`} className="jph" /> : null}
-                <PicStrip pics={r.pics} alt={`Photo for ${fmtDate(r.date)}`} />
-              </div>
+              <JournalPhotos r={r} />
               <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(r.html ? markMissed(cleanHtml(r.html), r.date) : plainToHtml(r.text)) }} />
               <WhatIAte date={r.date} />
               <FirstMet date={r.date} />
@@ -3015,10 +3024,7 @@ function JournalEntries() {
           onNext={vi > 0 ? () => setViewId(rows[vi - 1].id) : undefined}
         >
           <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
-          <div className="journal-photos">
-            {view.photo ? <AttImg att={view.photo} alt={`Photo for ${fmtDate(view.date)}`} className="jph" /> : null}
-            <PicStrip pics={view.pics} alt={`Photo for ${fmtDate(view.date)}`} />
-          </div>
+          <JournalPhotos r={view} />
           <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(view.html ? markMissed(cleanHtml(view.html), view.date) : plainToHtml(view.text)) }} />
           <WhatIAte date={view.date} />
           <FirstMet date={view.date} />

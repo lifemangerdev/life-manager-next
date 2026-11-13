@@ -14,7 +14,7 @@ it('a journal entry holds more photos: shown on it, and asked in its form', asyn
   const { Journal } = await import('@/components/pages/planner');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Journal)); });
-  expect(el.querySelectorAll('.picstrip img, .picstrip .picthumb').length).toBeGreaterThanOrEqual(2);
+  expect(el.querySelectorAll('.journal-photos .picthumb').length).toBeGreaterThanOrEqual(2);
   const edit = [...el.querySelectorAll('button')].find((b) => b.getAttribute('title') === 'Edit') as HTMLElement;
   await act(async () => { edit.click(); });
   expect(document.querySelector('.morepics input[type="file"][multiple]')).toBeTruthy();

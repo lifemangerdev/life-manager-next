@@ -265,3 +265,7 @@ thead th:first-child{border-top-left-radius:8px}thead th:last-child{border-top-r
 .overview-scratchpad textarea{background:#fff7bd;border-color:#ddc768;color:#453b16;line-height:1.6}
 .overview-scratchpad textarea::placeholder{color:#776831;opacity:1}
 .overview-scratchpad textarea:focus-visible{border-color:#92751c;box-shadow:0 0 0 3px rgba(146,117,28,.18)}
+
+/* 📸 a journal entry's photos, one under another; more than 2 two to a row on a computer */
+.journal-photos{display:flex;flex-direction:column;align-items:flex-start;gap:12px;margin:0 0 10px}
+@media(min-width:721px){.journal-photos.jp-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.journal-photos.jp-grid img,.journal-photos.jp-grid img.jph{width:100%;max-width:100%;margin:0}}
