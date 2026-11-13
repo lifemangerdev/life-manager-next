@@ -55,3 +55,22 @@ it('✏️ a word’s meaning and other details are changed right in its details
   await act(async () => { ck.click(); });
   expect(patch.mock.calls.length).toBe(n + 2);
 });
+
+it('🖼️ a word’s cover photo can be set from a link, or removed, in its details page', async () => {
+  const { WordSheet } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(WordSheet, { w: { ...w, photo: null }, onClose() {}, onOpen() {} })); });
+  patch.mockClear();
+  await act(async () => { ([...document.querySelectorAll('button')].find((b) => /Use a link/.test(b.textContent || '')) as HTMLElement).click(); });
+  const inp = document.querySelector('input[aria-label="Cover photo link"]') as HTMLInputElement;
+  await type(inp, 'https://example.com/cat.jpg');
+  await act(async () => { inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(patch.mock.calls.at(-1)![2].photo).toMatchObject({ type: 'link', url: 'https://example.com/cat.jpg' });
+  await act(async () => { root.render(h(WordSheet, { w: { ...w, photo: { id: 'x', type: 'link', url: 'https://example.com/cat.jpg' } }, onClose() {}, onOpen() {} })); });
+  await act(async () => { ([...document.querySelectorAll('button')].find((b) => /✕ Remove/.test(b.textContent || '')) as HTMLElement).click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(patch.mock.calls.at(-1)![2]).toMatchObject({ photo: null, picTried: true });
+  await act(async () => { root.unmount(); });
+});

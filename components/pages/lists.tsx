@@ -6,7 +6,7 @@ import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, CopyBtn, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AttImg, GroupedCards, chipValues, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { addInList, AttImg, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
@@ -469,6 +469,38 @@ function WordsContaining({ word, onOpen }: { word: string; onOpen: (r: any) => v
   );
 }
 
+/** 🖼️ A word's cover photo, changed right in its details page: a photo from the device, a link to one, or removed. */
+function WordCover({ w }: { w: any }) {
+  const { patch } = useStore();
+  const [linking, setLinking] = useState(false);
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const f = C.word.f.find((x) => x.n === 'photo')!;
+  const put = async (fd: FormData) => {
+    setBusy(true); setErr('');
+    const res = await readFileField(f, fd, w.photo, `word-${w.id}-photo`);
+    setBusy(false);
+    if ('err' in res) { setErr(res.err); return; }
+    setLinking(false);
+    patch('word', w.id, { photo: res.v, picTried: true, edited: new Date().toISOString() });
+  };
+  const one = (name: string, v: string | File) => { const fd = new FormData(); fd.set(name, v); return fd; };
+  return (
+    <div className="wsheet-cover-act">
+      <label className="fclear" style={{ cursor: 'pointer' }}>
+        {busy ? '⏳ Saving…' : w.photo ? '🖼️ Change cover photo' : '🖼️ Add a cover photo'}
+        <input type="file" accept="image/*" hidden aria-label="Cover photo" onChange={(e) => { const file = e.currentTarget.files?.[0]; e.currentTarget.value = ''; if (file) put(one('photo', file)); }} />
+      </label>
+      {linking ? (
+        <input autoFocus type="url" inputMode="url" placeholder="Paste a photo link, then Enter" aria-label="Cover photo link" style={{ flex: '1 1 220px', minWidth: 0 }}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); const v = e.currentTarget.value.trim(); if (v) put(one('photo__url', v)); } else if (e.key === 'Escape') { e.stopPropagation(); setLinking(false); setErr(''); } }} />
+      ) : <button type="button" className="fclear" onClick={() => setLinking(true)}>🔗 Use a link</button>}
+      {w.photo ? <button type="button" className="fclear" onClick={() => put(one('photo__rm', 'on'))}>✕ Remove</button> : null}
+      {err ? <span role="alert" style={{ color: 'var(--rd)', fontSize: 13 }}>{err}</span> : null}
+    </div>
+  );
+}
+
 /** The kinds of a word's details that can be changed right in its details page. */
 const WORD_INLINE = ['text', 'select', 'combo', 'checkbox', 'chips', 'tags', 'date', 'number'];
 /**
@@ -559,6 +591,7 @@ export function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void;
   return (
     <Popup title={<>📄 {w.word}</>} onClose={onClose} expandable>
       {w.photo ? <AttImg att={w.photo} alt={w.word} className="wsheet-cover" /> : <div className="wsheet-cover cph-text">{w.word}</div>}
+      <WordCover w={w} />
       <PicStrip pics={w.pics} alt={w.word} />
       {/* the word's own details: ✏️ click one to change it right here (saved as you leave it); the sheet below is for writing about it */}
       <dl className="kv wsheet-kv">
