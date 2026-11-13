@@ -282,7 +282,7 @@ const fieldMark = (f: Field) => f.needWhen ? null : (f.opt || f.n === 'notes' ||
   ? <span className="field-mark optional">(optional)</span>
   : <span className="field-mark required" title="Required">*</span>;
 
-type Sug = { v: string; hint?: string; img?: any; rank?: number };
+type Sug = { v: string; hint?: string; img?: any; rank?: number; after?: string };
 /** 🎨 a round swatch of a colour's name, beside the text (nothing for a name that isn't a colour). */
 export const Swatch = ({ c }: { c: any }) => { const bg = colourCss(c); return bg ? <span className="swatch" style={{ background: bg }} aria-hidden="true" /> : null; };
 
@@ -293,11 +293,11 @@ function useSuggestions(f: Field, k: string): Sug[] {
   // a combo with fixed options (e.g. countries) suggests those, plus anything already typed in this list
   (f.o || []).forEach((v: string) => out.set(v.toLowerCase(), { v, hint: f.oHint }));
   (f.opts ? f.opts(list) : []).forEach((v: string) => out.set(v.toLowerCase(), { v, hint: f.oHint }));
-  (f.from || [[k, f.n]]).forEach(([c, n, label], i) =>
+  (f.from || [[k, f.n]]).forEach(([c, n, label, after], i) =>
     list(c).forEach((r: any) =>
       [].concat(r[n] || []).forEach((v: string) => {
         const key = String(v).trim().toLowerCase();
-        if (key && !out.has(key)) out.set(key, { v, hint: f.sl ? f.sl(r) : label, rank: i });
+        if (key && !out.has(key)) out.set(key, { v, hint: f.sl ? f.sl(r) : label, rank: i, after: after?.(r) || undefined });
       })
     )
   );
@@ -318,7 +318,9 @@ function useDropdown(items: Sug[], q: string, onPick: (v: string) => void, creat
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const needle = q.trim().toLowerCase();
-  const matches = items.filter((s) => !needle || s.v.toLowerCase().includes(needle)).slice(0, 300);
+  // a contact can be found by its phone number too (digits only, so spaces and +91 don't matter)
+  const digits = needle.replace(/\D/g, '');
+  const matches = items.filter((s) => !needle || s.v.toLowerCase().includes(needle) || (digits.length >= 3 && !!s.after && s.after.replace(/\D/g, '').includes(digits))).slice(0, 300);
   // `create`: typing something that isn't one of the choices offers "＋ Create" for it (last, or first when nothing matches)
   const offer = !!create && !!needle && !items.some((s) => s.v.toLowerCase() === needle) && create(q.trim());
   const shown: (Sug & { isNew?: boolean })[] = offer ? [...matches, { v: q.trim(), isNew: true }] : matches;
@@ -359,7 +361,7 @@ function useDropdown(items: Sug[], q: string, onPick: (v: string) => void, creat
             {s.isNew ? <span className="sug-new">＋ Create {noun ? `${noun} ` : ''}“{s.v}”</span> : <>
             {s.img ? <AttImg att={s.img} alt="" className="logo" /> : null}
             {swatch ? <Swatch c={s.v} /> : null}
-            <span>{s.v}</span>
+            <span>{s.v}{s.after ? <span className="mu"> {s.after}</span> : null}</span>
             {s.hint ? <small className="mu">{s.hint}</small> : null}
             </>}
           </li>

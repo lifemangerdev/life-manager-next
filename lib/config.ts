@@ -90,7 +90,7 @@ export type Field = {
   web?: boolean; // a web address: typed without https:// is fine, it's added on save
   link?: { tpl: string; from: RegExp }; // social handle: stored as the username (pasted links are trimmed to it), shown as a link built from `tpl`
   rimg?: string; // photo field on the referenced row to show next to a 'ref' label (e.g. a bank logo)
-  from?: ([string, string] | [string, string, string])[]; // [collection, field, label?] pairs a 'combo' / 'chips' field takes suggestions from; the label is shown beside each one
+  from?: ([string, string] | [string, string, string] | [string, string, string, (r: any) => string])[]; // [collection, field, label?, after?] pairs a 'combo' / 'chips' field takes suggestions from; the label is shown beside each one, `after` (e.g. a contact's phone) right after the name
   yn?: [string, string]; // labels for a ticked / unticked 'checkbox' (default Yes / No)
   many?: boolean; // 'ref': several can be picked (tick boxes), saved as a list of ids, e.g. Which business
   onlyIf?: (r: any) => boolean; // shown on a row only when this holds (a list's own rows, unlike showWhen in the form)
@@ -538,7 +538,7 @@ export const C: Record<string, Collection> = {
       // contact); paying the brand itself (its own site or store) ticks "Paid the brand directly", which makes the brand who you paid
       f('brand', 'Brand', '🏷️', 'combo', { opt: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['exp', 'brand'], ['bud', 'brands']], logoFrom: ['ven', 'name', 'logo'], filter: true, create: 'brand', quiet: true }),
       f('direct', 'Paid the brand directly', '🏷️', 'checkbox', { mini: true }),
-      f('merch', 'Paid to', '🏪', 'combo', { opt: true, hideWhen: ['direct', ['on']], ph: 'A shop, app or person, e.g. Blinkit, the local shop, Ravi', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['con', 'name', '👤 Contact'], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
+      f('merch', 'Paid to', '🏪', 'combo', { opt: true, hideWhen: ['direct', ['on']], ph: 'A shop, app or person, e.g. Blinkit, the local shop, Ravi', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['con', 'name', '👤 Contact', contactPhoneLabel], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
       f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this expense' }),
       // set from "To" when it names a contact (kept for their ledger; not asked separately)
@@ -556,7 +556,7 @@ export const C: Record<string, Collection> = {
   },
   // ↩️ money given back to a customer (Finance › Money Out): it comes off revenue and out of the bank, and isn't an expense
   rfd: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date', { yesterday: true }), f('amt', 'Amount refunded', '💵', 'number', { m: true, positive: true }),
-    f('con', 'Refunded to', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', search: true, none: 'No one', addNew: 'contact' }),
+    f('con', 'Refunded to', '👤', 'ref', { ref: 'con', rl: (r) => [r.name, contactPhoneLabel(r)].filter(Boolean).join(' '), rimg: 'photo', search: true, none: 'No one', addNew: 'contact' }),
     f('sale', 'For sale', '🧾', 'ref', { ref: 'inc', rl: (r) => `${r.date || ''} · ${r.notes || r.type || 'Money in'} · ₹${r.amt || 0}`, linkIf: (r) => r.type === 'Earning', none: '—', opt: true, noCol: true }),
     f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
     f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', filter: true, hideWhen: ['pay', ['Cash']] }),
