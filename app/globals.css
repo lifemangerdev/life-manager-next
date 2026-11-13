@@ -953,3 +953,5 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 
 /* ⚠️ Vision and Goals › All: overdue goals and tasks stand out */
 .goals-ov .ov-sec.ov-overdue{border-color:var(--rd)}.goals-ov .ov-sec.ov-overdue h3{color:var(--rd)}
+/* 📌 the note on every screen (Settings › Note on every screen) */
+.top-note{display:flex;gap:8px;align-items:flex-start;margin:0 0 12px;padding:10px 14px;border-radius:12px;background:var(--acs);color:var(--tx);border:1px solid color-mix(in srgb,var(--ac) 30%,transparent);font-size:14px;font-weight:500;white-space:pre-wrap;overflow-wrap:anywhere}

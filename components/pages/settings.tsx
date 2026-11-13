@@ -715,6 +715,15 @@ export function Settings() {
               <button className="btn">Save</button>
             </form>
           </Card>
+          <Card title="📌 Note on every screen">
+            <form onSubmit={saveLook}>
+              <label>
+                Something important to keep in mind. It shows at the top of every page; leave it empty to hide it.
+                <textarea name="topNote" rows={3} defaultValue={p.topNote || ''} placeholder="e.g. Health first. Call Mom every Sunday." />
+              </label>
+              <button className="btn">Save</button>
+            </form>
+          </Card>
           <Card title="🗺️ Google Maps">
             <form onSubmit={saveLook}>
               <label>

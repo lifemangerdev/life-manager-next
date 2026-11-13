@@ -613,6 +613,8 @@ function AppShell() {
         {readOnly ? <p role="status" className="card" style={{ padding: '8px 12px' }}>👁️ View only: this is someone’s Work side, shared with you. It updates when they make changes.</p> : null}
         {saveError ? <p role="status" className="card" style={{ color: 'var(--rd)', padding: '8px 12px' }}>⚠️ {saveError}</p> : null}
         <NowNext onOpen={() => go('sched', S.prof?.useIdeal ? 'ideal' : 'week')} right={<TimeAndTimer onTimer={() => go('timer', 'x')} />} />
+        {/* 📌 your note on every screen (Settings › Note on every screen), to keep what matters in sight */}
+        {!readOnly && String(S.prof?.topNote || '').trim() ? <p className="top-note" role="note"><span aria-hidden="true">📌</span> <span>{String(S.prof.topNote).trim()}</span></p> : null}
         <Clock />
         <RenewalAlert />
         <PageCover key={'cover-' + pageKey} page={pageKey} />
