@@ -480,6 +480,11 @@ const SCH_REPEAT_F: Field[] = REPEAT_F.map((x) => (x.n === 'rec' ? { ...x, o: ['
 export const ALARM_SOUND_NAMES: [string, string][] = [['siren', 'Siren (very loud)'], ['buzzer', 'Buzzer (very loud)'], ['beeps', 'Rapid beeps (loud)'], ['klaxon', 'Fire bell (loud)'], ['pop', 'Pop'], ['chime', 'Chime (calm)'], ['marimba', 'Marimba (calm)'], ['soft', 'Soft pulse (calm)']];
 // an activity's reminder sound; blank = the default from Settings
 const SOUND_F = f('sound', 'Reminder sound', '🔊', 'select', { o: ALARM_SOUND_NAMES.map(([, l]) => l), none: 'Default (Settings)', opt: true, noCol: true });
+/** 🛒 Budget items filed under Diet (by category or life area, sub-categories too): offered as ingredients in the food logger. */
+export const dietBudgetItems = (l: (k: string) => any[]): string[] => {
+  const diet = (v: any) => String(v || '').split(SUB_SEP)[0].trim().toLowerCase() === 'diet';
+  return [...new Set(l('bud').filter((b: any) => !b.arch && (diet(b.cat) || diet(b.area)) && String(b.name || '').trim()).map((b: any) => String(b.name).trim()))];
+};
 const contactPhoneLabel = (r: any) => {
   const phone = String(r.phone || r.contact || r.mobile || '').trim();
   if (!phone) return '';
@@ -733,7 +738,7 @@ export const C: Record<string, Collection> = {
   prodcat: { f: [f('name', 'Product category', '🛍️', 'text', { ph: 'e.g. Stationery' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. ✏️' }), f('notes', 'Notes', '🗒️', 'text', { opt: true, quiet: true })], sort: 'name', asc: true, unique: 'name', noScope: true },
   // 💧 Diet › Water: how much you drank, to stay hydrated (goal: S.waterGoal ml a day)
   water: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕒', 'time', { now: true, opt: true }), f('ml', 'How much (ml)', '💧', 'number', { ph: 'e.g. 250 for a glass, 1000 for a litre', fmt: (v) => fmtWater(+v) }), f('notes', 'Notes', '🗒️', 'text', { opt: true, quiet: true })], sort: 'date', noScope: true },
-  meal: { f: [f('date', 'Date', '📅', 'date', { yesterday: true }), f('meal', 'Meal time type', '🍽️', 'select', { o: MEAL_TYPES }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }), f('food', 'Meal', '🥗', 'chips', { opt: true, from: [['dish', 'name', '🍲 Dish'], ['meal', 'food']], logoFrom: ['dish', 'name', 'photo'], ph: 'Search your dishes, or type a new one' }), f('source', 'Homemade or outside?', '🍳', 'select', { o: ['Homemade', 'Outside'], none: 'Choose homemade or outside', filter: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), // calories and macros aren't asked: they come from the meal's dishes (Diet › Dishes)
+  meal: { f: [f('date', 'Date', '📅', 'date', { yesterday: true }), f('meal', 'Meal time type', '🍽️', 'select', { o: MEAL_TYPES }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }), f('food', 'Meal or ingredients', '🥗', 'chips', { opt: true, from: [['dish', 'name', '🍲 Dish'], ['meal', 'food']], logoFrom: ['dish', 'name', 'photo'], opts: dietBudgetItems, oHint: '🛒 Diet budget item', ph: 'Search your dishes and Diet budget items, or type a new one' }), f('source', 'Homemade or outside?', '🍳', 'select', { o: ['Homemade', 'Outside'], none: 'Choose homemade or outside', filter: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), // calories and macros aren't asked: they come from the meal's dishes (Diet › Dishes)
     f('cal', 'Calories', '🔥', 'number', { opt: true, hide: true }),
     f('carb', 'Carbs (g)', '🍞', 'number', { opt: true, hide: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true, hide: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true, hide: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true, hide: true })], sort: 'date', name: 'food' },
   // sets, reps and duration are separate boxes (they used to share one "Sets × reps / duration" text box, `det`)

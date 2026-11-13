@@ -402,7 +402,7 @@ describe('the Diet page', () => {
     expect(ASK_FIRST.dish).toEqual(['photo', 'cuisine', 'mtype', 'dkind', 'ingr']);
     const by = (n: string): any => C.meal.f.find((x: any) => x.n === n);
     expect(by('time').unsure).toBe('Not sure');
-    expect([by('food').l, by('food').t, by('meal').l]).toEqual(['Meal', 'chips', 'Meal time type']);
+    expect([by('food').l, by('food').t, by('meal').l]).toEqual(['Meal or ingredients', 'chips', 'Meal time type']);
     const { MEAL_SLOTS } = await import('@/lib/meals');
     expect(by('meal').o).toEqual(MEAL_SLOTS.map(([, l]) => l));
     expect(by('photo').img).toBe(true);
