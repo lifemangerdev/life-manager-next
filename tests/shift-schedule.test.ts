@@ -24,3 +24,12 @@ it('supports earlier starts and rejects incomplete start times', () => {
   expect(shiftSchedule([{ from: '04:30', to: '05:00' }], '04:00', '03:00')[0]).toMatchObject({ start: 210, end: 240 });
   expect(shiftSchedule([], '04:00', '')).toEqual([]);
 });
+
+it('the Shifted day view does not ask for a date: it shifts today', async () => {
+  const { readFileSync } = await import('fs');
+  const src = readFileSync('components/pages/planner.tsx', 'utf8');
+  const view = src.slice(src.indexOf('function ShiftedIdealDay'), src.indexOf('/** "Ideal schedule on?"'));
+  expect(view).not.toContain('type="date"');
+  expect(view).not.toContain('Shifted schedule date');
+  expect(src).toMatch(/function useIdealDayShift\(\) \{[\s\S]*?const day = today\(\);/);
+});

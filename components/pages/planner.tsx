@@ -2150,7 +2150,8 @@ function DayTimeline({ k, only }: { k: string; only?: (r: any) => boolean }) {
 
 /** A preview for late starts; the recurring ideal remains the baseline. */
 function useIdealDayShift() {
-  const [day, setDay] = useState(today());
+  // ⏩ the shift is for today: no date to pick
+  const day = today();
   const [base, setBase] = useState('04:00');
   const [actual, setActual] = useState('04:00');
   useEffect(() => {
@@ -2164,12 +2165,12 @@ function useIdealDayShift() {
     setBase(b); setActual(a);
     try { localStorage.setItem('lifemgr-schi-shift', JSON.stringify({ base: b, actual: a, day: today() })); } catch {}
   };
-  return { day, setDay, base, actual, update };
+  return { day, base, actual, update };
 }
 
 function ShiftedIdealDay({ only, shift }: { only: (r: any) => boolean; shift: ReturnType<typeof useIdealDayShift> }) {
   const { list } = useStore();
-  const { day, setDay, base, actual, update } = shift;
+  const { day, base, actual, update } = shift;
   const rows = shiftSchedule(list('schi').filter((r: any) => occursOn(r, day) && only(r)), base, actual);
   const label = (value: number | null) => {
     if (value === null) return '—';
@@ -2180,13 +2181,12 @@ function ShiftedIdealDay({ only, shift }: { only: (r: any) => boolean; shift: Re
   };
   return <div className="card">
     <div className="lbar" style={{ gap: 16, flexWrap: 'wrap' }}>
-      <label>Date <input aria-label="Shifted schedule date" type="date" value={day} onChange={(e) => setDay(e.target.value || today())} /></label>
       <label>Ideal day starts <input type="time" value={base} onChange={(e) => update(e.target.value, actual)} /></label>
       <label>Actual day starts <input type="time" value={actual} onChange={(e) => update(base, e.target.value)} /></label>
       <button type="button" className="fclear" onClick={() => update(base, base)}>Reset to ideal times</button>
     </div>
-    <p className="mu">Move every activity’s start and end by the difference in day start, keeping durations and gaps. These times also appear in Activities for this date. Saved ideal times, reminders and Now / Next stay unchanged.</p>
-    {!base || !actual ? <p role="status">Choose both start times to see your shifted schedule.</p> : !rows.length ? <Empty>No ideal activities scheduled for this date.</Empty> :
+    <p className="mu">Move every activity’s start and end by the difference in day start, keeping durations and gaps. These times also appear in Activities for today. Saved ideal times, reminders and Now / Next stay unchanged.</p>
+    {!base || !actual ? <p role="status">Choose both start times to see your shifted schedule.</p> : !rows.length ? <Empty>No ideal activities scheduled for today.</Empty> :
       <div style={{ overflowX: 'auto' }}><table style={{ width: '100%' }}>
         <thead><tr><th>Activity</th><th>Ideal start</th><th>Ideal end</th><th>Shifted start</th><th>Shifted end</th></tr></thead>
         <tbody>{rows.map(({ row, start, end }) => <tr key={row.id}>
