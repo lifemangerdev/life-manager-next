@@ -962,3 +962,6 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .daytime{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px}.daytime input[type=time]{width:auto;padding:4px 6px}.daytime-dur{flex-direction:row;align-items:center;gap:4px;min-width:0;flex:none;font-size:13px;color:var(--mu)}.daytime-dur input{width:70px;padding:4px 6px}
 .sched-which{margin-top:0}
 .daytime-line{display:block;margin-top:6px}
+/* ⏰ …shown when you point at the activity (or move into it with the keyboard); phones have no hover, so they stay shown there */
+@media(hover:hover){.daytime-line{display:none}.line:hover .daytime-line,.line:focus-within .daytime-line{display:block}
+tr .daytime,.ccard .daytime{visibility:hidden}tr:hover .daytime,tr:focus-within .daytime,.ccard:hover .daytime,.ccard:focus-within .daytime{visibility:visible}}
