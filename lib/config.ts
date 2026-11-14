@@ -513,6 +513,8 @@ const PIN_F = () => f('pin', 'PIN code', '📮', 'text', { opt: true, filter: tr
 export const ECON_CLASSES = ['Upper class', 'Upper-middle class', 'Middle class', 'Lower-middle class', 'Lower class'];
 // several can apply (a sector with both upper and middle class homes)
 const ECON_F = () => f('eclass', 'Economic class', '💹', 'multi', { o: ECON_CLASSES, opt: true, filter: true });
+// 🏗️ who built it: a real estate developer, from Lists › Organization (a new name adds it there)
+const DEV_F = () => f('dev', 'Real estate developer', '🏗️', 'ref', { ref: 'ven', rl: (r) => r.name, rimg: 'logo', none: '—', opt: true, filter: true, search: true, addNew: 'organization' });
 export const REGION_F = (pin = true): Field[] => [REGION('city'), REGION('state'), REGION('country'), ...(pin ? [PIN_F()] : [])];
 /** 📍 Where a place is (hotels, co-living / PG, schools): address, Google Maps location, sector / locality and road */
 const WHERE_F = (): Field[] => [
@@ -1160,11 +1162,11 @@ export const C: Record<string, Collection> = {
   // 🔖 Lists › Custom tags: your own tags, suggested in every Tags box across the app
   ctag: { f: [f('name', 'Tag', '🔖', 'text', { ph: 'e.g. urgent, family, side project' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. ⭐' }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'name', asc: true, unique: 'name' },
   // 🏨 Lists › Places › Hotels
-  hotel: { f: [f('name', 'Hotel', '🏨', 'text', { ph: 'e.g. The Oberoi, Gurugram' }), ECON_F(),
+  hotel: { f: [f('name', 'Hotel', '🏨', 'text', { ph: 'e.g. The Oberoi, Gurugram' }), ECON_F(), DEV_F(),
     f('stars', 'Star rating', '⭐', 'select', { o: ['1 star', '2 star', '3 star', '4 star', '5 star', 'Unrated'], none: '—', opt: true, filter: true }),
     f('price', 'Price a night', '💰', 'number', { m: true, opt: true }), f('phone', 'Phone', '📞', 'text', { opt: true }), f('web', 'Website', '🔗', 'url', { opt: true }),
     ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
-    sections: [['📝 Main', ['name', 'eclass', 'stars', 'price', 'phone', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
+    sections: [['📝 Main', ['name', 'eclass', 'dev', 'stars', 'price', 'phone', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
   // 🛏️ Lists › Places › Co-living spaces / PG
   pg: { f: [f('name', 'Co-living space / PG', '🛏️', 'text', { ph: 'e.g. Stanza Living, Zolo, Sharma PG' }), ECON_F(),
     f('kind', 'Type', '🏠', 'select', { o: ['Co-living space', 'PG (paying guest)', 'Hostel'], none: '—', opt: true, filter: true }),
@@ -1200,13 +1202,13 @@ export const C: Record<string, Collection> = {
     ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
     sections: [['📝 Main', ['name', 'eclass', 'rtype', 'furn', 'for', 'rent', 'dep', 'avail', 'status', 'owner', 'phone', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
   // 🛍️ Lists › Places › Malls
-  mall: { f: [f('name', 'Mall', '🛍️', 'text', { ph: 'e.g. Ambience Mall, DLF CyberHub' }), ECON_F(),
+  mall: { f: [f('name', 'Mall', '🛍️', 'text', { ph: 'e.g. Ambience Mall, DLF CyberHub' }), ECON_F(), DEV_F(),
     f('hours', 'Opening hours', '🕙', 'text', { opt: true, ph: 'e.g. 10 am – 10 pm' }),
     // 🏪 the shops and brands inside, from Lists › Organization
     f('shops', 'Shops / brands inside', '🏪', 'ref', { ref: 'ven', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true }),
     f('parking', 'Parking?', '🅿️', 'checkbox', { filter: true }), f('phone', 'Phone', '📞', 'text', { opt: true }), f('web', 'Website', '🔗', 'url', { opt: true }),
     ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
-    sections: [['📝 Main', ['name', 'eclass', 'hours', 'shops', 'parking', 'phone', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
+    sections: [['📝 Main', ['name', 'eclass', 'dev', 'hours', 'shops', 'parking', 'phone', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
   // 🛣️ Lists › Places › Roads: a road, its city, and the sectors / localities it runs through
   road: { f: [f('name', 'Road', '🛣️', 'text', { ph: 'e.g. Golf Course Road, MG Road' }), ECON_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     ...REGION_F(),
@@ -1217,14 +1219,14 @@ export const C: Record<string, Collection> = {
     // the add / edit form in two boxes: the road, and the rest (photos — the cover and more — location, notes)
     sections: [['📝 Main', ['name', 'eclass', 'city', 'state', 'country', 'pin', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'tags', 'notes']]] },
   // 🏡 Lists › Places › Residentials: a housing society, township or homes, its type and who it's for, the sector / locality and road it's on
-  soc: { f: [f('name', 'Name', '🏡', 'text', { ph: 'e.g. DLF Belvedere Park, Palam Vihar' }), ECON_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+  soc: { f: [f('name', 'Name', '🏡', 'text', { ph: 'e.g. DLF Belvedere Park, Palam Vihar' }), ECON_F(), DEV_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('rtype', 'Type', '🏘️', 'select', { opts: () => RES_TYPES, none: '— Pick its type', opt: true, filter: true }),
     f('rchar', 'Characteristic', '👥', 'multi', { o: ['Standard', 'Senior living', 'Student living', 'Children living', 'Bachelors'], opt: true, filter: true }),
     f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: sectLabel, rimg: 'photo', none: '— Pick its sector', opt: true, filter: true, search: true, addNew: 'sector' }),
     f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
     f('towers', 'Towers / blocks', '🏢', 'number', { opt: true, ph: 'e.g. 12' }), f('flats', 'Flats / homes', '🚪', 'number', { opt: true, ph: 'e.g. 600' }),
     f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }), ...REGION_F(), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city' },
-  bldg: { f: [f('name', 'Office building', '🏢', 'text', { ph: 'e.g. Tower B, Galaxy Business Park' }), ECON_F(),
+  bldg: { f: [f('name', 'Office building', '🏢', 'text', { ph: 'e.g. Tower B, Galaxy Business Park' }), ECON_F(), DEV_F(),
     f('addr', 'Address', '📍', 'text', { opt: true, maps: true, ph: 'Search an address or paste a Google Maps link' }),
     ...REGION_F(),
     // 🏘️ one or more (a building on the edge of two sectors): searched and picked as chips; at least one
@@ -1233,7 +1235,7 @@ export const C: Record<string, Collection> = {
     // 🏢 the companies / organizations in it (Lists › Organization); kept in step with each one's own Office building
     f('orgs', 'Companies / organizations sitting here', '🏛️', 'ref', { ref: 'ven', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
-    sections: [['📝 Main', ['name', 'eclass', 'photo', '__pics', 'addr', 'city', 'state', 'country', 'pin', 'sect', 'road', 'orgs']], ['🗂️ Other', ['notes']]] },
+    sections: [['📝 Main', ['name', 'eclass', 'dev', 'photo', '__pics', 'addr', 'city', 'state', 'country', 'pin', 'sect', 'road', 'orgs']], ['🗂️ Other', ['notes']]] },
   plc: { f: [f('title', 'Place', '📍'), ECON_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search a place or paste a Google Maps link' }), REGION('city'), REGION('state'), REGION('country'), PIN_F(), f('carpet', 'Carpet size', '📏', 'text', { opt: true, ph: 'e.g. 850 sq ft', noCol: false }), f('super', 'Super size', '📐', 'text', { opt: true, ph: 'e.g. 1,100 sq ft' }), f('ptype', 'Place type', '🧭', 'select', { o: ['City', 'House', 'Co-study place', 'Beach', 'Mountain', 'Nature', 'Landmark', 'Restaurant / Cafe', 'Amusement / Water Park', 'Educational institute', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['Want to visit', 'Visited'] }), f('first', 'First time visited', '🛬', 'date', { blank: true }), f('lastv', 'Last time visited', '🔁', 'date', { blank: true }), f('freq', 'Visit frequently?', '⭐', 'checkbox', { filter: true }),
     // 📦 the budget items kept here (e.g. Home office: Study table, Chair), like a bag's contents; each item's 📍 Related to place follows it
     f('items', 'What’s here', '📦', 'links', { opt: true, ph: 'Search your budget items, e.g. Study table, Chair', links: [['bud', 'name', '🎯 Budget item', 'photo']] }),

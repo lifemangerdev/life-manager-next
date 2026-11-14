@@ -26,3 +26,11 @@ it('every kind of place asks its economic class, right after the name', () => {
     if (C[k].sections) expect(C[k].sections![0][1].slice(0, 2), k).toEqual(['name', 'eclass']);
   }
 });
+
+it('office buildings, residentials, hotels and malls ask their real estate developer, from Organization', () => {
+  for (const k of ['bldg', 'soc', 'hotel', 'mall']) {
+    expect(C[k].f.filter((f) => f.n === 'dev').length, k).toBe(1);
+    expect(C[k].f.find((f) => f.n === 'dev'), k).toMatchObject({ t: 'ref', ref: 'ven', search: true, addNew: 'organization' });
+  }
+  for (const k of ['plc', 'sect', 'road', 'pg', 'school', 'metro', 'room']) expect(C[k].f.some((f) => f.n === 'dev'), k).toBe(false);
+});
