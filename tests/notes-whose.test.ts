@@ -71,7 +71,8 @@ it('editing from a note open full page stays full page, and comes back to the no
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
   await act(async () => { root.render(h(Notes)); });
-  await act(async () => { (el.querySelector('.note') as HTMLElement).click(); });
+  // one click opens it to read, a moment later (a double-click would edit instead)
+  await act(async () => { (el.querySelector('.note') as HTMLElement).click(); await new Promise((r) => setTimeout(r, 300)); });
   await act(async () => { ([...document.querySelectorAll('button')].find((b) => /✏️ Edit/.test(b.textContent || '')) as HTMLElement).click(); });
   expect(document.querySelector('.modal-bg')!.className).toContain('full');
   expect(document.getElementById('note-edit-title')!.textContent).toContain('Edit note');
