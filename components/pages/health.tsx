@@ -3,7 +3,7 @@ import { Fragment, FormEvent, useContext, useEffect, useRef, useState } from 're
 import { NavCtx } from './home';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
-import { Bar, Card, Empty, FullView, Stat, Stats, Tabbed } from '../ui';
+import { Bar, Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, chipValues, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
 import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
@@ -143,7 +143,71 @@ function FoodLogger() {
   // a dish only takes the meal's figures when it's the only one in it
   const toDishes = (r: any) => { const foods = foodsOf(r); addDishes(foods, foods.length === 1 ? r : {}); };
   // each day apart; the macros are worked out for Today's totals, not shown on each meal
-  return <Crud k="meal" dayBreak="date" hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={toDishes} onEdited={(_, r) => toDishes(r)} />;
+  return <ListOrAnalytics list={<Crud k="meal" dayBreak="date" hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={toDishes} onEdited={(_, r) => toDishes(r)} />} analytics={<FoodAnalytics />} />;
+}
+
+/** 📊 Food logger analytics, for a period: totals, meal times, homemade vs outside, what you eat most, and calories day by day. */
+const FOOD_PERIODS: [string, string, number][] = [['7', 'Last 7 days', 7], ['30', 'Last 30 days', 30], ['90', 'Last 90 days', 90], ['365', 'Last year', 365], ['all', 'All time', 0]];
+export function FoodAnalytics() {
+  const { S, list } = useStore();
+  const [per, setPerState] = useState('30');
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-food-an'); if (FOOD_PERIODS.some(([k]) => k === v)) setPerState(v!); } catch {} }, []);
+  const setPer = (v: string) => { setPerState(v); try { localStorage.setItem('lifemgr-food-an', v); } catch {} };
+  const [mode, setMode] = useChartMode('meal');
+  const t = today(), days = FOOD_PERIODS.find(([k]) => k === per)![2];
+  const from = days ? (() => { const d = new Date(t + 'T12:00'); d.setDate(d.getDate() - days + 1); return ld(d); })() : '';
+  const meals = list('meal').filter((m: any) => m.date && m.date <= t && (!from || m.date >= from));
+  const dates = [...new Set(meals.map((m: any) => m.date))].sort();
+  const kcal = sumOf(meals, 'cal'), goal = +S.calGoal || 2000;
+  const cost = meals.reduce((a: number, m: any) => a + mealCost(m, list('dish'), list('bud')).cost, 0);
+  const count = (key: (m: any) => string[]) => { const o: Record<string, number> = {}; meals.forEach((m: any) => key(m).forEach((k) => { if (k) o[k] = (o[k] || 0) + 1; })); return o; };
+  const byMeal = count((m) => [m.meal || 'Other']);
+  const bySource = count((m) => [m.source || 'Not said']);
+  const byFood = count((m) => foodsOf(m));
+  const kcalBy = (key: (m: any) => string) => { const o: Record<string, number> = {}; meals.forEach((m: any) => { const k = key(m); if (+m.cal) o[k] = (o[k] || 0) + +m.cal; }); return o; };
+  const macro = (n: string) => Math.round(sumOf(meals, n));
+  // calories day by day (the last 31 days of the period at most), oldest first, against the daily goal
+  const shownDays = dates.slice(-31), perDay = kcalBy((m) => m.date), top = Math.max(goal, ...shownDays.map((d) => perDay[d] || 0), 1);
+  return (
+    <>
+      <div className="lbar" style={{ justifyContent: 'space-between', gap: 8, marginBottom: 10, flexWrap: 'wrap' }}>
+        <div className="sub" role="radiogroup" aria-label="Period" style={{ margin: 0 }}>
+          {FOOD_PERIODS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={per === k} className={per === k ? 'on' : ''} onClick={() => setPer(k)}>{l}</button>)}
+        </div>
+        <ChartModeToggle mode={mode} setMode={setMode} />
+      </div>
+      {!meals.length ? <Empty>No meals logged in this period.</Empty> : <>
+        <Stats>
+          <Stat l="Meals logged" v={meals.length} s={`on ${dates.length} day${dates.length === 1 ? '' : 's'}`} />
+          <Stat l="Calories a day" v={`${Math.round(kcal / Math.max(dates.length, 1)).toLocaleString('en-IN')} kcal`} s={`goal ${goal.toLocaleString('en-IN')} kcal`} />
+          <Stat l="Homemade" v={`${Math.round(((bySource.Homemade || 0) / meals.length) * 100)}%`} s={`${bySource.Outside || 0} from outside`} />
+          {cost ? <Stat l="Food cost" v={money(cost)} s={`${money(cost / Math.max(dates.length, 1))} a day`} /> : null}
+          <Stat l="Protein · carbs · fat" v={`${macro('pro')} · ${macro('carb')} · ${macro('fat')} g`} />
+        </Stats>
+        <div className="pie-grid">
+          <Card><Pie title="🍽️ Meals by meal time" data={byMeal} mode={mode} /></Card>
+          <Card><Pie title="🍳 Homemade or outside" data={bySource} mode={mode} /></Card>
+          <Card><Pie title="🥗 What you eat most (times)" data={byFood} mode="bar" /></Card>
+          {kcal ? <Card><Pie title="🔥 Calories by meal time" data={kcalBy((m) => m.meal || 'Other')} mode={mode} fmt={(v) => `${Math.round(v).toLocaleString('en-IN')} kcal`} /></Card> : null}
+        </div>
+        {kcal ? (
+          <Card title={`📅 Calories day by day${dates.length > 31 ? ' (last 31 days logged)' : ''}`}>
+            <div className="food-days">
+              {shownDays.map((d) => {
+                const v = Math.round(perDay[d] || 0);
+                return <div key={d} className="hb-row cnt" title={`${fmtDate(d)}: ${v} kcal`}>
+                  <span className="hb-l">{fmtDate(d)}</span>
+                  <span className="hb-track"><i style={{ width: `${(v / top) * 100}%`, background: v > goal ? 'var(--rd)' : 'var(--s1)' }} /></span>
+                  <span className="hb-v"><b>{v.toLocaleString('en-IN')}</b> <small className="mu">kcal</small></span>
+                </div>;
+              })}
+            </div>
+            <p className="mu" style={{ margin: '8px 0 0', fontSize: 12 }}>Red: over your daily goal of {goal.toLocaleString('en-IN')} kcal.</p>
+          </Card>
+        ) : null}
+      </>}
+    </>
+  );
 }
 
 /** 🍲 The dishes you eat. Renaming one follows through to the Food logger and Meal planner. */
