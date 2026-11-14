@@ -1181,7 +1181,7 @@ export const C: Record<string, Collection> = {
     // the add / edit form in two boxes: the road, and the rest (photos — the cover and more — location, notes)
     sections: [['📝 Main', ['name', 'city', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'tags', 'notes']]] },
   // 🏡 Lists › Places › Residentials: a housing society, township or homes, its type and who it's for, the sector / locality and road it's on
-  soc: { f: [f('name', 'Residential', '🏡', 'text', { ph: 'e.g. DLF Belvedere Park, Palam Vihar' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+  soc: { f: [f('name', 'Name', '🏡', 'text', { ph: 'e.g. DLF Belvedere Park, Palam Vihar' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('rtype', 'Type', '🏘️', 'select', { opts: () => RES_TYPES, none: '— Pick its type', opt: true, filter: true }),
     f('rchar', 'Characteristic', '👥', 'multi', { o: ['Standard', 'Senior living', 'Student living', 'Children living', 'Bachelors'], opt: true, filter: true }),
     f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '— Pick its sector', opt: true, filter: true, search: true, addNew: 'sector' }),

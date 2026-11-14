@@ -1636,7 +1636,7 @@ export function Places() {
     <div className="dist-bar">
       {!dist.on ? <button type="button" className="fclear" onClick={dist.enable}>📍 Show distances from where I am</button>
         : dist.err ? <span className="mu">📍 {dist.err} <button type="button" className="fclear" onClick={dist.refresh}>Try again</button></span>
-        : <span className="mu">📏 Distances from where you are{dist.busy ? ' (finding you…)' : ''} <button type="button" className="fclear" onClick={dist.refresh} title="Use where I am now">↻ Update</button></span>}
+        : <span className="mu">📏 Distances from where you are{dist.busy ? ' (finding you…)' : ''}{dist.roadErr ? <> · <span title={dist.roadErr}>straight line (~): for road distances turn on the <b>Routes API</b> for your Google Maps key (Settings › 🗺️ Google Maps)</span></> : null} <button type="button" className="fclear" onClick={dist.refresh} title="Use where I am now">↻ Update</button></span>}
     </div>
   );
   const tabs = (<>{distBar}

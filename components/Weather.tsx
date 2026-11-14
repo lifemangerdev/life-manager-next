@@ -47,9 +47,10 @@ export function WeatherLocation() {
     if (!q.trim()) return;
     setBusy(true);
     try {
-      const r = await (await fetch(`https://geocoding-api.open-meteo.com/v1/search?count=6&name=${encodeURIComponent(q.trim())}`)).json();
-      setHits(r.results || []);
-    } catch { setHits([]); setErr('Couldn’t search — check the internet connection.'); }
+      // 🔎 cities from Google's Places search (the Google Maps key in Settings)
+      const { googleSearch } = await import('@/lib/geo');
+      setHits((await googleSearch(q.trim())).map((h) => ({ id: h.id, name: h.name, latitude: h.lat, longitude: h.lon, sub: h.sub })));
+    } catch (e: any) { setHits([]); setErr(/key/i.test(String(e?.message)) ? 'Add a Google Maps API key in Settings › 🗺️ Google Maps to search, or use your location.' : 'Couldn’t search — check the internet connection.'); }
     setBusy(false);
   };
   const here = () => {
@@ -74,7 +75,7 @@ export function WeatherLocation() {
           <div className="wx-hits">
             {hits.map((h) => (
               <button key={h.id} type="button" className="fclear" onClick={() => pick({ name: h.name, lat: h.latitude, lon: h.longitude })}>
-                {h.name}<span className="mu">{[h.admin1, h.country].filter(Boolean).join(', ')}</span>
+                {h.name}<span className="mu">{h.sub}</span>
               </button>
             ))}
           </div>

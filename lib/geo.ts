@@ -1,4 +1,4 @@
-/* ---------- City / state / country from a place: a typed address or a Google Maps link, via OpenStreetMap (free, no key) ---------- */
+/* ---------- City / state / country from a place: a typed address or a Google Maps link, via Google's Places API (the app's Google Maps key) ---------- */
 
 export type Region = { city: string; state: string; country: string };
 
@@ -26,20 +26,39 @@ export async function expandMapsLink(url: string) {
   } catch { return url; }
 }
 
-const OSM = 'https://nominatim.openstreetmap.org';
-const regionOf = (a: any): Region | null =>
-  a ? { city: a.city || a.town || a.village || a.municipality || a.city_district || a.county || '', state: a.state || a.region || a.state_district || '', country: a.country || '' } : null;
+/** The Google Maps key in use: the one typed in Settings (set by the app), else the app's built-in one. */
+let mapsKey = String(process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim();
+export const setMapsKey = (k?: string) => { mapsKey = String(k || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim(); };
+export const getMapsKey = () => mapsKey;
 
-async function search(q: string) {
-  const r = await fetch(`${OSM}/search?format=json&addressdetails=1&limit=1&accept-language=en&q=${encodeURIComponent(q)}`);
-  return regionOf((await r.json())?.[0]?.address);
+const PLACES = 'https://places.googleapis.com/v1/places';
+const regionOf = (cs: any[] | undefined): Region | null => {
+  if (!Array.isArray(cs) || !cs.length) return null;
+  const of = (...types: string[]) => { for (const t of types) { const c = cs.find((x: any) => (x.types || []).includes(t)); if (c) return String(c.longText || ''); } return ''; };
+  return { city: of('locality', 'postal_town', 'administrative_area_level_3', 'sublocality', 'administrative_area_level_2'), state: of('administrative_area_level_1'), country: of('country') };
+};
+async function places(path: string, body: any, mask: string) {
+  if (!mapsKey) return null;
+  const r = await fetch(`${PLACES}:${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': mapsKey, 'X-Goog-FieldMask': mask }, body: JSON.stringify(body) });
+  return r.ok ? (await r.json())?.places?.[0] ?? null : null;
 }
-async function reverse(lat: number, lon: number) {
-  const r = await fetch(`${OSM}/reverse?format=json&addressdetails=1&zoom=14&accept-language=en&lat=${lat}&lon=${lon}`);
-  return regionOf((await r.json())?.address);
+const search = async (q: string) => regionOf((await places('searchText', { textQuery: q, maxResultCount: 1, languageCode: 'en' }, 'places.addressComponents'))?.addressComponents);
+const reverse = async (lat: number, lon: number) => regionOf((await places('searchNearby', { maxResultCount: 1, languageCode: 'en', locationRestriction: { circle: { center: { latitude: lat, longitude: lon }, radius: 200 } } }, 'places.addressComponents'))?.addressComponents);
+
+/** 📌 A typed address's coordinates, from Google's Places search. */
+export async function googleCoords(q: string): Promise<{ lat: number; lon: number } | null> {
+  try { const l = (await places('searchText', { textQuery: q, maxResultCount: 1 }, 'places.location'))?.location; return l && typeof l.latitude === 'number' ? { lat: l.latitude, lon: l.longitude } : null; } catch { return null; }
+}
+/** 🔎 Places matching a search (e.g. a city for the weather): name, area, coordinates. */
+export async function googleSearch(q: string, n = 6): Promise<{ id: string; name: string; sub: string; lat: number; lon: number }[]> {
+  if (!mapsKey) throw new Error('Add a Google Maps API key in Settings');
+  const r = await fetch(`${PLACES}:searchText`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': mapsKey, 'X-Goog-FieldMask': 'places.id,places.displayName,places.formattedAddress,places.location' }, body: JSON.stringify({ textQuery: q, maxResultCount: n, languageCode: 'en' }) });
+  const j = await r.json().catch(() => null);
+  if (!r.ok) throw new Error(j?.error?.message || `Google Places error ${r.status}`);
+  return (j?.places || []).filter((p: any) => p.location).map((p: any) => ({ id: p.id, name: p.displayName?.text || p.formattedAddress, sub: p.formattedAddress || '', lat: p.location.latitude, lon: p.location.longitude }));
 }
 
-/** City, state and country of a place, or null when it can't be found (offline, unknown place). */
+/** City, state and country of a place, or null when it can't be found (offline, unknown place, no Google Maps key). */
 export async function regionOfPlace(loc: string): Promise<Region | null> {
   const v = loc.trim();
   if (!v) return null;

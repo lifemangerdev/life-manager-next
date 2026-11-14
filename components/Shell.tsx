@@ -31,6 +31,7 @@ import { Logo } from './Logo';
 import { InstallButton } from './InstallApp';
 import { AutoBackup } from './AutoBackup';
 import { printView } from '@/lib/print';
+import { setMapsKey } from '@/lib/geo';
 import { ExportMenu } from './ExportMenu';
 import { ShareView } from './ShareView';
 import { VaultGate } from './Vault';
@@ -119,6 +120,8 @@ export function useTheme() {
       r.style.setProperty('--acs', dark ? t[5] : t[2]);
       r.style.setProperty('--acx', dark ? t[6] : t[3]);
       document.body.style.fontFamily = (FONTS[p.font] || FONTS.system)[1];
+      // 🗺️ the Google Maps key typed in Settings, for lookups outside a form (cities, distances)
+      setMapsKey(p.gmapsKey);
     };
     apply();
     const mq = matchMedia('(prefers-color-scheme: dark)');
@@ -126,7 +129,7 @@ export function useTheme() {
     // by time of day: changes over when the hour comes
     const i = setInterval(apply, 60000);
     return () => { mq.removeEventListener('change', apply); clearInterval(i); };
-  }, [p.mode, p.accent, p.font, p.darkFrom, p.darkTo, p.look]);
+  }, [p.mode, p.accent, p.font, p.darkFrom, p.darkTo, p.look, p.gmapsKey]);
 }
 
 /** ↶ Undo your last change (add, edit or delete in any list): top right of every page, and Ctrl / ⌘ Z when you're not typing. */

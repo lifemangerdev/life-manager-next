@@ -9,7 +9,7 @@ it('Appearance offers a Glass style, applied as data-look on the page', () => {
   expect(settings).toContain('<option value="glass">');
   const shell = read('components/Shell.tsx');
   expect(shell).toContain("if (p.look === 'glass') r.dataset.look = 'glass'; else delete r.dataset.look;");
-  expect(shell).toMatch(/\[p\.mode, p\.accent, p\.font, p\.darkFrom, p\.darkTo, p\.look\]/);
+  expect(shell).toMatch(/\[p\.mode, p\.accent, p\.font, p\.darkFrom, p\.darkTo, p\.look(, p\.gmapsKey)?\]/);
 });
 
 it('glass surfaces are see-through in light and dark, and cards carry no filter that would trap pop-ups', () => {

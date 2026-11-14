@@ -1,10 +1,10 @@
 'use client';
 /*
  * 📏 How far a place is from where you are now: by road from Google's Routes API (with the app's Google Maps key),
- * else a straight line ("~") when the place's Google Maps link has its coordinates. Results are kept for an hour.
+ * else a straight line ("~") to the place's coordinates (its Google Maps link, or its address found with Google). Kept for an hour.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { expandMapsLink, isMapsLink, parseMapsLink } from './geo';
+import { expandMapsLink, googleCoords, isMapsLink, parseMapsLink } from './geo';
 
 export type Here = { lat: number; lon: number };
 export type Dist = { m: number; s?: number; approx?: boolean };
@@ -56,6 +56,18 @@ export async function roadDistances(from: Here, dests: { at?: Here; text?: strin
   return out;
 }
 
+/** 📌 Where a typed address is, from Google's Places search; kept in this browser for good (an address doesn't move). */
+const GEO = 'lifemgr-geo';
+export async function coordsOf(text: string): Promise<Here | null> {
+  let cache: Record<string, Here> = {};
+  try { cache = JSON.parse(localStorage.getItem(GEO) || '{}') || {}; } catch {}
+  const k = text.trim().toLowerCase();
+  if (cache[k]) return cache[k];
+  const at = await googleCoords(text);
+  if (at) { cache[k] = at; try { localStorage.setItem(GEO, JSON.stringify(cache)); } catch {} }
+  return at;
+}
+
 const ON = 'lifemgr-dist-on', CACHE = 'lifemgr-dist', HOUR = 3600e3;
 const readCache = (): Record<string, Dist & { at: number }> => { try { return JSON.parse(localStorage.getItem(CACHE) || '{}') || {}; } catch { return {}; } };
 const writeCache = (c: Record<string, any>) => {
@@ -73,6 +85,8 @@ export function usePlaceDistances(rows: any[], key: string) {
   const [err, setErr] = useState('');
   const [found, setFound] = useState<Record<string, Dist | null>>({});
   const [busy, setBusy] = useState(false);
+  // why road distances (Google Routes) aren't there, when they aren't: shown above the list
+  const [roadErr, setRoadErr] = useState('');
   const locate = () => {
     if (typeof navigator === 'undefined' || !navigator.geolocation) { setErr('This browser can’t tell your location.'); return; }
     setBusy(true);
@@ -99,8 +113,14 @@ export function usePlaceDistances(rows: any[], key: string) {
       let road: (Dist | null)[] = todo.map(() => null);
       const usable = dests.map((d, i) => (d ? i : -1)).filter((i) => i >= 0);
       if (key && usable.length) {
-        try { const got = await roadDistances(here, usable.map((i) => dests[i]!), key); usable.forEach((i, j) => { road[i] = got[j]; }); }
-        catch { road = todo.map(() => null); }
+        try { const got = await roadDistances(here, usable.map((i) => dests[i]!), key); usable.forEach((i, j) => { road[i] = got[j]; }); if (live) setRoadErr(''); }
+        catch (e: any) { road = todo.map(() => null); if (live) setRoadErr(String(e?.message || 'Google Routes didn’t answer')); }
+      } else if (!key && live) setRoadErr('No Google Maps key');
+      // no road distance: find a typed address's coordinates, for a straight line
+      for (let i = 0; i < todo.length; i++) {
+        if (road[i] || dests[i]?.at || !dests[i]?.text) continue;
+        const at = await coordsOf(dests[i]!.text!);
+        if (at) dests[i] = { at };
       }
       const fresh: Record<string, Dist | null> = {};
       todo.forEach((w, i) => {
@@ -114,7 +134,7 @@ export function usePlaceDistances(rows: any[], key: string) {
     return () => { live = false; };
   }, [here, sig, key]);
   return {
-    on, here, err, busy, enable, refresh: locate,
+    on, here, err, busy, roadErr, enable, refresh: locate,
     has: (r: any) => !!where(r),
     get: (r: any): Dist | null | undefined => { const w = where(r); return !w ? null : found[w]; },
   };

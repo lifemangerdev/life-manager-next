@@ -398,15 +398,9 @@ async function googlePlaces(q: string, key: string): Promise<string[]> {
   return (j.suggestions || []).map((s: any) => s.placePrediction?.text?.text).filter(Boolean);
 }
 
-/** Address suggestions from OpenStreetMap (free, no key). */
-async function osmPlaces(q: string): Promise<string[]> {
-  const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=en&q=${encodeURIComponent(q)}`);
-  return r.ok ? ((await r.json()) as any[]).map((x) => String(x.display_name)) : [];
-}
-
 /**
- * Address box: suggestions while typing — from Google Places when there's a Google Maps API key (Settings or built in), else from
- * OpenStreetMap — with "Open in Google Maps" and a Google map preview of whatever's typed.
+ * Address box: suggestions while typing from Google Places (the Google Maps API key in Settings, or the app's built-in one),
+ * with "Open in Google Maps" and a Google map preview of whatever's typed.
  */
 function AddressInput({ f, initial }: { f: Field; initial: string }) {
   const { S } = useStore();
@@ -425,21 +419,19 @@ function AddressInput({ f, initial }: { f: Field; initial: string }) {
     clearTimeout(timer.current);
     // a pasted Google Maps link is used as it is, nothing to suggest
     if (q.trim().length < 4 || isMapsLink(q)) { setHits([]); return; }
-    // wait for a pause in typing (fewer paid Google calls; OpenStreetMap asks for no more than one search a second)
+    // wait for a pause in typing (fewer paid Google calls)
     timer.current = setTimeout(async () => {
       setBusy(true);
       let list: string[] = [], from = '';
-      if (key) {
+      if (!key) from = 'No suggestions: add a Google Maps API key in Settings › 🗺️ Google Maps';
+      else {
         try { list = await googlePlaces(q.trim(), key); from = 'Google'; }
-        catch (e: any) { from = `OpenStreetMap — Google said: ${e.message}`; }
-      }
-      if (!from || from.startsWith('OpenStreetMap')) {
-        try { list = await osmPlaces(q.trim()); from = from || 'OpenStreetMap'; } catch { list = []; }
+        catch (e: any) { from = `Google said: ${e.message}`; }
       }
       setHits([...new Set(list)]); setSrc(from);
       setOpen(true); setHi(-1);
       setBusy(false);
-    }, key ? 400 : 700);
+    }, 400);
   };
   const pick = (a: string) => { if (ref.current) setFieldValue(ref.current, a); setV(a); setOpen(false); setHits([]); };
   return (
