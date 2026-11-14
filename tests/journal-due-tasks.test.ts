@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
-import { cleanHtml, journalDueTasks } from '@/components/pages/planner';
+import { cleanHtml, journalDueTasks, journalTickPatch } from '@/components/pages/planner';
 
 it('links only the entry date’s tasks, including completed tasks, without replacing written plans', () => {
   const html = '<h3>✨ What I want to achieve by end of today?</h3><p>My own plan</p><h2>Evening</h2>';
@@ -14,7 +14,8 @@ it('links only the entry date’s tasks, including completed tasks, without repl
   const out = journalDueTasks(html, '2026-11-11', tasks);
   expect(out).toContain('data-m="todo:1"');
   expect(out).toContain('Write &lt;report&gt;');
-  expect(out).toContain('✅');
+  expect(out).toMatch(/<input type="checkbox"[^>]*data-jr-tick="todo:2"[^>]*checked/);
+  expect(out).not.toMatch(/data-jr-tick="todo:1"[^>]*checked/);
   expect(out).toContain('My own plan');
   expect(out).not.toContain('Tomorrow task');
   expect(out).not.toContain('Archived task');
@@ -31,4 +32,20 @@ it('adds the section to older entries and shows an empty state', () => {
   expect(out).toContain('No tasks due on this day.');
   expect(out.indexOf('What I want')).toBeLessThan(out.indexOf('Evening Reflection'));
   expect(out).toContain('<p>Notes</p>');
+});
+
+it('lists goals due that day too, each with a tick box', () => {
+  const out = journalDueTasks('<h3>✨ What I want to achieve by end of today?</h3>', '2026-11-11', [], [{ id: 9, title: 'Run 10K', by: '2026-11-11', status: 'In progress' }, { id: 10, title: 'Later', by: '2026-12-01' }]);
+  expect(out).toContain('data-jr-tick="goal:9"');
+  expect(out).toContain('data-m="goal:9" data-go="goals/x"');
+  expect(out).not.toContain('Later');
+});
+
+it('ticked is Completed; unticked goes back to how it was (In progress), else Not started', () => {
+  expect(journalTickPatch('todo', { status: 'In progress' }, true)).toMatchObject({ status: 'Completed', done: true, preDone: 'In progress' });
+  expect(journalTickPatch('todo', { status: 'Completed', preDone: 'In progress' }, false)).toMatchObject({ status: 'In progress', done: false });
+  expect(journalTickPatch('todo', { status: 'Completed' }, false)).toMatchObject({ status: 'Not started', done: false });
+  expect(journalTickPatch('goal', { status: 'Not started' }, true)).toMatchObject({ status: 'Completed' });
+  expect(journalTickPatch('goal', { status: 'Not started' }, true)).not.toHaveProperty('done');
+  expect(journalTickPatch('goal', { status: 'Completed', start: '2026-11-01' }, false)).toMatchObject({ status: 'In progress' });
 });

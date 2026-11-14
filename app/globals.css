@@ -956,3 +956,5 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 /* 📌 the note on every screen (Settings › Note on every screen) */
 .top-note{position:sticky;top:0;z-index:29;display:flex;gap:10px;align-items:flex-start;margin:0 0 14px;padding:14px 18px;border-radius:14px;background:linear-gradient(135deg,var(--ac),color-mix(in srgb,var(--ac) 70%,#000));color:var(--acx,#fff);border:0;box-shadow:0 6px 18px color-mix(in srgb,var(--ac) 35%,transparent);font-size:17px;font-weight:700;line-height:1.4;letter-spacing:.01em;white-space:pre-wrap;overflow-wrap:anywhere}.top-note>span:first-child{font-size:20px;line-height:1.2}
 @media(max-width:720px){.top-note{font-size:16px;padding:12px 14px}}
+/* ✨ the journal's "What I want to achieve": a tick box per task / goal; ticked ones are struck through */
+.rt ul.jr-due{list-style:none;padding-left:2px}.rt .jr-due-item{display:flex;align-items:baseline;gap:8px;margin:4px 0}.rt .jr-due-item input{width:18px;height:18px;flex:none;margin:0;accent-color:var(--ac);cursor:pointer;transform:translateY(3px)}.rt .jr-due-item.done>a{text-decoration:line-through;opacity:.7}

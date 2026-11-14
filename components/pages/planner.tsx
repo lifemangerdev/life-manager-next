@@ -2565,8 +2565,9 @@ function withSection(html: string, heading: RegExp, title: string, body: string)
   h.insertAdjacentHTML('afterend', body);
   return box.innerHTML;
 }
-/** Live Todo links for the entry's own date, preserving any handwritten plans. */
-export function journalDueTasks(html: string, date: string, tasks: any[]) {
+/** Live Todo (and goal) links for the entry's own date, preserving any handwritten plans.
+ *  Each has a tick box: ticked is Completed, unticked goes back to Not started / In progress (see useJournalTicks). */
+export function journalDueTasks(html: string, date: string, tasks: any[], goals: any[] = []) {
   const box = inertBox();
   box.innerHTML = html;
   box.querySelectorAll('[data-jr-due]').forEach((el) => el.remove());
@@ -2579,12 +2580,44 @@ export function journalDueTasks(html: string, date: string, tasks: any[]) {
   }
   const due = tasks.filter((task) => !task.arch && task.due === date)
     .sort((a, b) => String(a.dueT || '').localeCompare(String(b.dueT || '')) || (a.ord ?? 1e9) - (b.ord ?? 1e9));
-  const body = due.length ? `<ul>${due.map((task) => {
-    const name = String(task.text || 'Untitled task');
-    return `<li>${task.status === 'Completed' || task.done ? '✅' : '☐'} <a class="mention" href="#" data-m="todo:${esc(task.id)}" data-go="todo/x" data-n="${esc(name)}">${esc(name)}</a>${task.dueT ? ` · ${esc(fmtTime(task.dueT))}` : ''}</li>`;
-  }).join('')}</ul>` : '<p>No tasks due on this day.</p>';
+  const dueGoals = goals.filter((g) => !g.arch && g.by === date);
+  const item = (k: 'todo' | 'goal', r: any, name: string, icon: string, after: string) => {
+    const done = r.status === 'Completed' || (k === 'todo' && !r.status && !!r.done);
+    return `<li class="jr-due-item${done ? ' done' : ''}"><input type="checkbox" contenteditable="false" data-jr-tick="${k}:${esc(r.id)}"${done ? ' checked' : ''} aria-label="${esc(`${done ? 'Completed' : 'Not completed'}: ${name}`)}"> <a class="mention" href="#" data-m="${k}:${esc(r.id)}" data-go="${k === 'todo' ? 'todo/x' : 'goals/x'}" data-n="${esc(name)}">${icon}${esc(name)}</a>${after}</li>`;
+  };
+  const lines = [
+    ...due.map((task) => item('todo', task, String(task.text || 'Untitled task'), '', task.dueT ? ` · ${esc(fmtTime(task.dueT))}` : '')),
+    ...dueGoals.map((g) => item('goal', g, String(g.title || 'Untitled goal'), '🏔️ ', ' · goal')),
+  ];
+  const body = lines.length ? `<ul class="jr-due">${lines.join('')}</ul>` : '<p>No tasks due on this day.</p>';
   heading.insertAdjacentHTML('afterend', `<div data-jr-due="1">${body}</div>`);
   return box.innerHTML;
+}
+/** ✅ A tick in the journal's "What I want to achieve" list: ticked → Completed; unticked → In progress if it was started, else Not started. */
+export function journalTickPatch(k: string, row: any, ticked: boolean) {
+  const edited = new Date().toISOString();
+  if (ticked) return { status: 'Completed', ...(k === 'todo' ? { done: true } : {}), ...(row.status && row.status !== 'Completed' ? { preDone: row.status } : {}), edited };
+  const back = row.preDone === 'In progress' || row.preDone === 'Not started' ? row.preDone : (k === 'goal' && (+row.prog > 0 || row.start)) ? 'In progress' : 'Not started';
+  return { status: back, ...(k === 'todo' ? { done: false } : {}), edited };
+}
+function useJournalTicks() {
+  const { list, patch } = useStore();
+  const latest = useRef(list);
+  latest.current = list;
+  useEffect(() => {
+    const on = (e: Event) => {
+      const el = e.target as HTMLInputElement | null;
+      const tag = el?.getAttribute?.('data-jr-tick');
+      if (!tag) return;
+      const [k, id] = tag.split(':');
+      const row = latest.current(k).find((x: any) => String(x.id) === id);
+      if (!row) return;
+      patch(k, row.id, journalTickPatch(k, row, el!.checked));
+      el!.closest('li')?.classList.toggle('done', el!.checked);
+    };
+    document.addEventListener('change', on);
+    return () => document.removeEventListener('change', on);
+  }, [patch]);
 }
 const WORD_H = /word of the day/i, QUOTE_H = /quote of the day/i;
 // what's left of an untouched section: the template's own placeholders
@@ -2678,7 +2711,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
     document.execCommand(cmd, false, a);
   };
   useEffect(() => {
-    if (ed.current) ed.current.innerHTML = journalDueTasks(ed.current.innerHTML, entryDate, S.todo || []);
+    if (ed.current) ed.current.innerHTML = journalDueTasks(ed.current.innerHTML, entryDate, S.todo || [], S.goal || []);
   }, [entryDate, S.todo]);
   // 📖 each entry has its own word of the day: words other entries used aren't offered
   const usedWords = new Set(list('jr').filter((j: any) => j.id !== entry?.id && j.html).map((j: any) => typedWord(j.html)?.word.toLowerCase()).filter(Boolean));
@@ -2725,7 +2758,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
     e.preventDefault();
     if (!ed.current) return;
     const fd = new FormData(e.currentTarget);
-    const html = cleanHtml(journalDueTasks(ed.current.innerHTML, entryDate, list('todo')));
+    const html = cleanHtml(journalDueTasks(ed.current.innerHTML, entryDate, list('todo'), list('goal')));
     const quoted = typedQuote(html);
     if (quoted && usedQuotes.has(quoted) && quoted !== (entry?.html ? typedQuote(entry.html) : '')) return setErr('That quote is already the quote of the day in another entry. Pick a different one.');
     const chosen = typedWord(html)?.word;
@@ -2948,6 +2981,8 @@ export const openJournalEntry = (id: number) => { pendingJournalId = id; };
 /** Journal page: the entries, and a Template tab for the daily template new entries start from. */
 export function Journal() {
   const [tab, setTab] = useState<'j' | 'tpl'>('j');
+  // ✅ the tick boxes in "What I want to achieve by end of today?" update the task / goal
+  useJournalTicks();
   return (
     <>
       <div className="sub">
@@ -3076,7 +3111,7 @@ function JournalEntries() {
                 </span>
               </div>
               <JournalPhotos r={r} />
-              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addHabits(markMissed(cleanHtml(r.html), r.date), r.date, list('hab')) : plainToHtml(r.text), r.date, list('todo'))) }} />
+              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addHabits(markMissed(cleanHtml(r.html), r.date), r.date, list('hab')) : plainToHtml(r.text), r.date, list('todo'), list('goal'))) }} />
               <WhatIAte date={r.date} />
               <FirstMet date={r.date} />
               <DayMoney date={r.date} />
@@ -3100,7 +3135,7 @@ function JournalEntries() {
         >
           <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
           <JournalPhotos r={view} />
-          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')) : plainToHtml(view.text), view.date, list('todo'))) }} />
+          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')) : plainToHtml(view.text), view.date, list('todo'), list('goal'))) }} />
           <WhatIAte date={view.date} />
           <FirstMet date={view.date} />
           <DayMoney date={view.date} />
