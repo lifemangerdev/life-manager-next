@@ -1004,3 +1004,9 @@ tr .daytime,.ccard .daytime{visibility:hidden}tr:hover .daytime,tr:focus-within 
 .dm-me{fill:var(--ac);stroke:var(--sf);stroke-width:3}.dm-mel{font-size:12px;font-weight:700;fill:var(--ac)}
 .dm-pt{cursor:pointer}.dm-pt circle{stroke:var(--sf);stroke-width:2}.dm-pt:hover circle,.dm-pt:focus circle{r:8}.dm-pt:focus{outline:none}
 .dm-l{font-size:11.5px;fill:var(--tx);paint-order:stroke;stroke:var(--sf);stroke-width:3px;stroke-linejoin:round}
+.login-by{margin:0 0 12px;align-self:flex-start}
+.dm-bg0{stop-color:color-mix(in srgb,var(--ac) 16%,var(--sf))}.dm-bg1{stop-color:color-mix(in srgb,var(--ac) 5%,var(--sf))}
+.dm-face{stroke:color-mix(in srgb,var(--ac) 25%,transparent);stroke-width:1.5}
+.dm-band{fill:color-mix(in srgb,var(--ac) 7%,transparent)}.dm-band2{fill:color-mix(in srgb,var(--sf) 55%,transparent)}
+.dm-ic{font-size:12.5px;pointer-events:none}.dm-pt:hover circle,.dm-pt:focus circle{r:14}
+.dm-me{fill:var(--sf);stroke:var(--ac);stroke-width:3}

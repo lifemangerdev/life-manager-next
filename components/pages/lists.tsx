@@ -1657,7 +1657,7 @@ export function useAutoSect() {
  * from the centre (rings show how far). Hover for its name, distance and direction; click to open it.
  */
 const KIND_COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s6)', 'var(--s7)', 'var(--s8)'];
-export function DirectionMap({ rows, dist, nameOf, kindOf, onOpen }: { rows: any[]; dist: ReturnType<typeof usePlaceDistances>; nameOf: (r: any) => string; kindOf?: (r: any) => string; onOpen: (r: any) => void }) {
+export function DirectionMap({ rows, dist, nameOf, kindOf, iconOf, onOpen }: { rows: any[]; dist: ReturnType<typeof usePlaceDistances>; nameOf: (r: any) => string; kindOf?: (r: any) => string; iconOf?: (r: any) => string; onOpen: (r: any) => void }) {
   if (!dist.on) return <Empty><button type="button" className="fclear" onClick={dist.enable}>📍 Show distances from where I am</button> to see your places around you.</Empty>;
   if (!dist.here) return <Empty>{dist.err || 'Finding where you are…'}</Empty>;
   const pts = rows.map((r) => { const d = dist.get(r); return d?.to ? { r, d, deg: bearing(dist.here!, d.to), m: d.m } : null; }).filter(Boolean) as { r: any; d: Dist; deg: number; m: number }[];
@@ -1668,7 +1668,7 @@ export function DirectionMap({ rows, dist, nameOf, kindOf, onOpen }: { rows: any
   // rings at round distances up to the farthest place; the centre to the edge is a square-root scale so near places spread out
   const STEPS = [250, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000, 2000000, 5000000];
   const rings = STEPS.filter((x) => x < max * 1.05).slice(-4).concat(STEPS.find((x) => x >= max) || max).slice(-4);
-  const top = rings[rings.length - 1], R = 250, C = 300;
+  const top = rings[rings.length - 1], R = 240, C = 300;
   const rad = (m: number) => (Math.sqrt(m) / Math.sqrt(top)) * R;
   const at = (deg: number, m: number): [number, number] => { const a = ((deg - 90) * Math.PI) / 180, rr = rad(m); return [C + rr * Math.cos(a), C + rr * Math.sin(a)]; };
   const kinds = kindOf ? [...new Set(pts.map((p) => kindOf(p.r)))] : [];
@@ -1677,18 +1677,23 @@ export function DirectionMap({ rows, dist, nameOf, kindOf, onOpen }: { rows: any
   return (
     <div className="card dirmap">
       <svg viewBox="0 0 600 600" role="img" aria-label={`Your places around you: ${pts.length} shown by direction and distance`}>
+        <defs><radialGradient id="dm-bg"><stop offset="0%" className="dm-bg0" /><stop offset="100%" className="dm-bg1" /></radialGradient></defs>
+        {/* the compass face: tinted, with soft bands between the distance rings (outermost first) */}
+        <circle cx={C} cy={C} r={R + 8} fill="url(#dm-bg)" className="dm-face" />
+        {[...rings].reverse().map((m, i) => <circle key={'b' + m} cx={C} cy={C} r={rad(m)} className={i % 2 ? 'dm-band dm-band2' : 'dm-band'} />)}
         {rings.map((m) => <g key={m}><circle cx={C} cy={C} r={rad(m)} className="dm-ring" /><text x={C + 4} y={C - rad(m) - 3} className="dm-ringl">{fmtDist({ m })}</text></g>)}
         {[0, 45, 90, 135, 180, 225, 270, 315].map((d) => { const [x, y] = at(d, top); return <line key={d} x1={C} y1={C} x2={x} y2={y} className={d % 90 ? 'dm-axis dm-diag' : 'dm-axis'} />; })}
-        {([[0, 'N'], [45, 'NE'], [90, 'E'], [135, 'SE'], [180, 'S'], [225, 'SW'], [270, 'W'], [315, 'NW']] as [number, string][]).map(([d, l]) => { const a = ((d - 90) * Math.PI) / 180; return <text key={l} x={C + (R + 22) * Math.cos(a)} y={C + (R + 22) * Math.sin(a) + 5} textAnchor="middle" className={d % 90 ? 'dm-dir dm-dir2' : 'dm-dir'}>{l}</text>; })}
-        <circle cx={C} cy={C} r={7} className="dm-me" /><text x={C} y={C + 22} textAnchor="middle" className="dm-mel">You</text>
+        {([[0, 'N'], [45, 'NE'], [90, 'E'], [135, 'SE'], [180, 'S'], [225, 'SW'], [270, 'W'], [315, 'NW']] as [number, string][]).map(([d, l]) => { const a = ((d - 90) * Math.PI) / 180; return <text key={l} x={C + (R + 34) * Math.cos(a)} y={C + (R + 30) * Math.sin(a) + 5} textAnchor="middle" className={d % 90 ? 'dm-dir dm-dir2' : 'dm-dir'}>{l}</text>; })}
+        <circle cx={C} cy={C} r={11} className="dm-me" /><text x={C} y={C + 4.5} textAnchor="middle" className="dm-ic" aria-hidden="true">🧍</text><text x={C} y={C + 27} textAnchor="middle" className="dm-mel">You</text>
         {pts.sort((a, b) => b.m - a.m).map((p) => {
           const [x, y] = at(p.deg, p.m), right = x >= C;
           const tip = `${nameOf(p.r)} · ${fmtDist(p.d)} · ${compass(dist.here!, p.d.to!)}`;
           return (
             <g key={`${p.r.__k || ''}${p.r.id}`} className="dm-pt" tabIndex={0} role="button" aria-label={tip} onClick={() => onOpen(p.r)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(p.r); } }}>
               <title>{tip}</title>
-              <circle cx={x} cy={y} r={6} style={{ fill: color(p.r) }} />
-              <text x={x + (right ? 9 : -9)} y={y + 4} textAnchor={right ? 'start' : 'end'} className="dm-l">{short(nameOf(p.r))}</text>
+              <circle cx={x} cy={y} r={iconOf ? 12 : 6} style={{ fill: color(p.r) }} />
+              {iconOf ? <text x={x} y={y + 4.5} textAnchor="middle" className="dm-ic" aria-hidden="true">{iconOf(p.r)}</text> : null}
+              <text x={x + (right ? (iconOf ? 16 : 9) : iconOf ? -16 : -9)} y={y + 4} textAnchor={right ? 'start' : 'end'} className="dm-l">{short(nameOf(p.r))}</text>
             </g>
           );
         })}
@@ -1725,7 +1730,7 @@ function AllPlaces({ rows, kinds, dist, onOpen }: { rows: any[]; kinds: [string,
         <button type="button" role="radio" aria-checked={!only} className={!only ? 'on' : ''} onClick={() => setOnly('')}>All ({rows.length})</button>
         {kinds.map(([k, ic, l]) => { const n = rows.filter((r) => r.__k === k).length; return n ? <button key={k} type="button" role="radio" aria-checked={only === k} className={only === k ? 'on' : ''} onClick={() => setOnly(only === k ? '' : k)}>{ic} {l} ({n})</button> : null; })}
       </div>
-      {map && shown.length ? <DirectionMap rows={shown} dist={dist} nameOf={(r) => r.__name} kindOf={(r) => r.__kind} onOpen={onOpen} /> : !shown.length ? <Empty>{rows.length ? 'Nothing matches.' : 'No places yet: add them in their tabs (Places, Office buildings, Hotels…).'}</Empty> : (
+      {map && shown.length ? <DirectionMap rows={shown} dist={dist} nameOf={(r) => r.__name} kindOf={(r) => r.__kind} iconOf={(r) => r.__ic} onOpen={onOpen} /> : !shown.length ? <Empty>{rows.length ? 'Nothing matches.' : 'No places yet: add them in their tabs (Places, Office buildings, Hotels…).'}</Empty> : (
         <div className="card tw"><table className="freeze all-places">
           <thead><tr><th className="selcol" aria-label="Kind icon" /><th className="tname">📍 Name</th><th>🧩 Kind</th><th>🏘️ Sector / locality</th><th>🛣️ Road</th><th>📏 Distance</th><th>🧭 Direction</th></tr></thead>
           <tbody>{shown.map((r) => {
@@ -1822,7 +1827,8 @@ export function Places() {
     return d ? <span title={`${d} of where you are`}>{COMPASS_IC[d]} {d}</span> : dist.get(r) === undefined ? <span className="mu">…</span> : null;
   } };
   // 🧭 the compass view, for any Places list
-  const byDir = (nameOf: (r: any) => string) => ({ label: 'By direction', ic: '🧭', render: (rows: any[], act: any) => <DirectionMap rows={rows} dist={dist} nameOf={nameOf} onOpen={act.edit} /> });
+  const TAB_IC: Record<string, string> = { plc: '📍', sect: '🏘️', bldg: '🏢', road: '🛣️', soc: '🏡', hotel: '🏨', pg: '🛏️', school: '🏫', mall: '🛍️' };
+  const byDir = (nameOf: (r: any) => string) => ({ label: 'By direction', ic: '🧭', render: (rows: any[], act: any) => <DirectionMap rows={rows} dist={dist} nameOf={nameOf} iconOf={() => TAB_IC[tab] || '📍'} onOpen={act.edit} /> });
   // ↕ sort by distance: nearest or farthest first (ones without a distance last)
   const dm = (r: any) => { const d = dist.get(r); return d ? d.m : Infinity; };
   const distSorts: [string, string, (a: any, b: any) => number][] = [

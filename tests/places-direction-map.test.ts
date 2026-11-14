@@ -32,15 +32,18 @@ it('🧭 By direction: places around you on a compass (North up), in Everything 
   const svg = el.querySelector('.dirmap svg')!;
   expect(svg).not.toBeNull();
   const pts = [...svg.querySelectorAll('.dm-pt')];
-  expect(pts.map((g) => g.querySelector('text')!.textContent).sort()).toEqual(['East Hotel', 'North Hotel', 'South School']);
-  const pos = (n: string) => { const c = pts.find((g) => g.querySelector('text')!.textContent === n)!.querySelector('circle')!; return [+c.getAttribute('cx')!, +c.getAttribute('cy')!]; };
+  expect(pts.map((g) => g.querySelector('text.dm-l')!.textContent).sort()).toEqual(['East Hotel', 'North Hotel', 'South School']);
+  const pos = (n: string) => { const c = pts.find((g) => g.querySelector('text.dm-l')!.textContent === n)!.querySelector('circle')!; return [+c.getAttribute('cx')!, +c.getAttribute('cy')!]; };
   expect(pos('North Hotel')[1]).toBeLessThan(300); // above you
   expect(pos('South School')[1]).toBeGreaterThan(300); // below you
   expect(pos('East Hotel')[0]).toBeGreaterThan(300); // to the right
   expect(el.querySelector('.dirmap .clegend')!.textContent).toContain('Hotel');
+  // each dot has its kind's icon, on a tinted compass face
+  expect(pts.map((g) => g.querySelector('text.dm-ic')!.textContent).sort()).toEqual(['🏨', '🏨', '🏫']);
+  expect(svg.querySelector('.dm-face')).not.toBeNull();
   expect(el.textContent).toContain('1 without a location');
   // a click opens it in its own tab
-  await act(async () => { (pts.find((g) => g.querySelector('text')!.textContent === 'South School') as any).dispatchEvent(new MouseEvent('click', { bubbles: true })); });
+  await act(async () => { (pts.find((g) => g.querySelector('text.dm-l')!.textContent === 'South School') as any).dispatchEvent(new MouseEvent('click', { bubbles: true })); });
   expect(el.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toMatch(/Schools/);
   // the tab has its own By direction view
   expect([...el.querySelectorAll('button')].some((b) => /By direction/.test(b.textContent || ''))).toBe(true);
