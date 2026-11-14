@@ -1183,7 +1183,8 @@ export const C: Record<string, Collection> = {
   bldg: { f: [f('name', 'Office building', '🏢', 'text', { ph: 'e.g. Tower B, Galaxy Business Park' }),
     f('addr', 'Address', '📍', 'text', { opt: true, maps: true, ph: 'Search an address or place' }),
     f('loc', 'Google Maps location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
-    f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '— Pick its sector', filter: true, search: true, addNew: 'sector' }),
+    // 🏘️ one or more (a building on the edge of two sectors): searched and picked as chips; at least one
+    f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', many: true, search: true, rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', filter: true }),
     f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
     // 🏢 the companies / organizations in it (Lists › Organization); kept in step with each one's own Office building
     f('orgs', 'Companies / organizations sitting here', '🏛️', 'ref', { ref: 'ven', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true }),

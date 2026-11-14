@@ -1023,6 +1023,8 @@ function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, Reac
   return (
     <div className="refms">
       {sel.map((v) => <input key={'h' + v} type="hidden" name={f.n} value={v} />)}
+      {/* a required one (not `opt`) needs at least one picked: the browser stops the save and says so */}
+      {f.opt ? null : <input tabIndex={-1} aria-hidden="true" className="refms-req" required value={sel.length ? 'ok' : ''} onChange={() => {}} onInvalid={(e) => (e.target as HTMLInputElement).setCustomValidity(sel.length ? '' : `Pick at least one ${f.l.toLowerCase()}`)} />}
       {sel.length ? <div className="refms-chips">{sel.map((v) => { const l = opts.find(([x]) => x === v)?.[1] ?? v; return <span key={v} className="tag refms-chip">{l}<button type="button" className="x" aria-label={`Remove ${text(l)}`} onClick={() => setSel(sel.filter((x) => x !== v))}>✕</button></span>; })}</div> : null}
       <div className="sug-wrap" style={{ position: 'relative' }}>
         <input type="search" value={q} placeholder={`🔎 Search ${f.l.toLowerCase()} to add`} aria-label={`Search ${f.l}`} autoComplete="off"
