@@ -157,13 +157,18 @@ export function Home() {
     <Scratchpad />
     {/* 📅 today at a glance, two by two: weather | overdue, today's tasks and goals, Buy ASAP; today's schedule | habit tracker;
         today's diet plan | today's workout plan */}
+    {/* two columns that don't share row heights, so a short card leaves no gap under it; on a phone one column, in order 1–6 */}
     <div className="ov-grid">
-      <Weather onSettings={() => nav('set', 'x')} />
-      <div className="ov-today-r"><GoalsOverview today open={(level) => nav(level === 'todo' ? 'todo' : 'goals', 'x')} /></div>
-      <TodaySchedulePanel onOpen={() => nav('sched', 'ideal')} />
-      <TodayHabitsPanel onOpen={() => nav('habits', 'x')} />
-      <div className="ov-diet" onClick={(e) => { if (!(e.target as HTMLElement).closest('a, button')) nav('diet', 'x'); }}><TodaysDiet /></div>
-      <TodayWorkoutPanel onOpen={() => nav('health', 'x')} />
+      <div className="ov-col">
+        <div className="ov-cell" style={{ order: 1 }}><Weather onSettings={() => nav('set', 'x')} /></div>
+        <div className="ov-cell" style={{ order: 3 }}><TodaySchedulePanel onOpen={() => nav('sched', 'ideal')} /></div>
+        <div className="ov-cell ov-diet" style={{ order: 5 }} onClick={(e) => { if (!(e.target as HTMLElement).closest('a, button')) nav('diet', 'x'); }}><TodaysDiet /></div>
+      </div>
+      <div className="ov-col">
+        <div className="ov-cell ov-today-r" style={{ order: 2 }}><GoalsOverview today open={(level) => nav(level === 'todo' ? 'todo' : 'goals', 'x')} /></div>
+        <div className="ov-cell" style={{ order: 4 }}><TodayHabitsPanel onOpen={() => nav('habits', 'x')} /></div>
+        <div className="ov-cell" style={{ order: 6 }}><TodayWorkoutPanel onOpen={() => nav('health', 'x')} /></div>
+      </div>
     </div>
     {lifeDay >= 0 ? (
       <>

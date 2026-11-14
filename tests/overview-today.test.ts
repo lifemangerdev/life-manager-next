@@ -28,7 +28,10 @@ it('Overview, two by two: weather | overdue, today’s tasks and goals, Buy ASAP
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Home)); });
   // two by two: weather | overdue, today, Buy ASAP · schedule | habits · diet | workout
-  const cells = [...el.querySelector('.ov-grid')!.children];
+  // two columns (no shared rows): weather, schedule, diet | today's goals and tasks, habits, workout; read 1–6 by their order
+  const cols = [...el.querySelector('.ov-grid')!.children];
+  expect(cols.length).toBe(2);
+  const cells = [...el.querySelectorAll('.ov-grid .ov-cell')].sort((a, b) => +(a as HTMLElement).style.order - +(b as HTMLElement).style.order);
   expect(cells.length).toBe(6);
   const right = cells[1], left = cells[2];
   expect(right.textContent).toContain('⚠️ OVERDUE');
