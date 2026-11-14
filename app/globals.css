@@ -1023,3 +1023,5 @@ tr .daytime,.ccard .daytime{visibility:hidden}tr:hover .daytime,tr:focus-within 
 .sect-page section h3{margin:6px 0 6px;font-size:14px;letter-spacing:.04em;color:var(--mu)}.sect-sec{border-top:1px solid var(--bd);padding-top:8px}
 .sect-sec ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:4px 16px}.sect-sec li{padding:3px 0}
 .sect-chip{cursor:pointer;margin:0 6px 6px 0;border:0;font:inherit}
+/* 📋 copy every name in the column */
+.th-copy{margin-left:6px;display:inline-flex;vertical-align:middle}.th-copy .copy{font-size:12px;padding:0 4px}

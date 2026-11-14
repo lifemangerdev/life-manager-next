@@ -2028,6 +2028,8 @@ export function Crud({
   subRows,
   parentField,
   inheritFromParent,
+  noSubBox,
+  copyNames,
   childLabel,
   childIcon,
   tableHide,
@@ -2107,6 +2109,10 @@ export function Crud({
   parentField?: string;
   /** fields copied from the parent when the row's sub-item button is used */
   inheritFromParent?: string[];
+  /** no "↳ Sub-items" box in the form (sub-items are made from their own Parent pick) */
+  noSubBox?: boolean;
+  /** 📋 in the name column's heading: copy every listed name, top to bottom, one a line */
+  copyNames?: boolean;
   /** what a child is called on the add button, e.g. "sub-task" */
   childLabel?: string;
   childIcon?: string; // the add-a-child button shows this instead of ↳＋ (e.g. 🎨 for a budget variation), and the Duplicate pop-up offers it too
@@ -2745,7 +2751,7 @@ export function Crud({
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
   // ↳ a task's sub-tasks (a goal's sub-goals…): them, and a box to add one
-  const subBox = (ed: any) => (parentField && !readOnly ? <SubItemsBox key={'subs-' + (ed ? ed.id : 'new' + formN)} k={k} fields={c.f} parent={ed || null} parentField={parentField} label={childLabel || 'sub-item'} nameField={nameF?.n || 'name'} inherit={inheritFromParent} onAdded={onAdded} onOpen={startEdit} /> : null);
+  const subBox = (ed: any) => (parentField && !readOnly && !noSubBox ? <SubItemsBox key={'subs-' + (ed ? ed.id : 'new' + formN)} k={k} fields={c.f} parent={ed || null} parentField={parentField} label={childLabel || 'sub-item'} nameField={nameF?.n || 'name'} inherit={inheritFromParent} onAdded={onAdded} onOpen={startEdit} /> : null);
   const form = (ed: any) => {
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
     const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
@@ -2919,7 +2925,7 @@ export function Crud({
                 {c.done || doneTick ? <th title={doneTick ? 'Completed' : undefined}>{doneTick ? '✓' : null}</th> : null}
                 {tblF.map((f, fi) => (
                   <Fragment key={f.n}>
-                    <th className={fi === 0 ? 'tname' : undefined}>{f.l}{fieldTotals?.[f.n] ? <div className="thtot">Total: {fieldTotals[f.n](rows)}</div> : null}</th>
+                    <th className={fi === 0 ? 'tname' : undefined}>{f.l}{copyNames && fi === 0 && rows.length ? <span className="th-copy"><CopyBtn text={rows.map((r: any) => String(nameOf(r) ?? '').trim()).filter(Boolean).join('\n')} label={`Copy all ${rows.length.toLocaleString('en-IN')} names, top to bottom`} /></span> : null}{fieldTotals?.[f.n] ? <div className="thtot">Total: {fieldTotals[f.n](rows)}</div> : null}</th>
                     {tblAfter(f.n).map(extraTh)}
                   </Fragment>
                 ))}
