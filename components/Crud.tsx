@@ -1993,6 +1993,7 @@ export function Crud({
   freeze,
   controller,
   sortFields,
+  customSorts,
   hideCols,
   galleryHide,
   cardTop,
@@ -2070,6 +2071,8 @@ export function Crud({
   cardTop?: (r: any) => ReactNode;
   dayBreak?: string; // a line between rows whose value of this field (e.g. the date) differs: each day apart
   sortFields?: string[]; // extra "By <field>" sort options, e.g. ['pay', 'type']
+  /** sort options worked out by the page (e.g. by distance): [key, label, compare] */
+  customSorts?: [string, string, (a: any, b: any) => number][];
   /** hands the page this list's edit / delete actions, so its own views (e.g. the habit tracker) can use them */
   controller?: (api: { edit: (row: any) => void; remove: (row: any) => void; add: (defaults?: Record<string, string>) => void; duplicate: (row: any) => void }) => void; // duplicate: the ⧉ Duplicate? pop-up for that row
   /** called after an edit is saved, with the row before and after */
@@ -2380,6 +2383,7 @@ export function Crud({
     ...SORTS.filter(([v]) => (moneyF || !v.startsWith('amt-')) && !hideSorts?.includes(v)),
     // "By <field>" sorts this list asks for, e.g. payment method or type (A → Z, blanks last)
     ...(sortFields || []).map((n) => { const f = c.f.find((x) => x.n === n); return [`f:${n}`, `By ${(f?.l || n).toLowerCase()}`] as [string, string]; }),
+    ...(customSorts || []).map(([key, label]) => [`c:${key}`, label] as [string, string]),
   ];
   // sort order, remembered per list like the view
   const sortKey = `lifemgr-sort-${k}`;
@@ -2464,6 +2468,7 @@ export function Crud({
     return () => window.removeEventListener('lm-find', take);
   }, [k]);
   const cmpRows = (a: any, b: any) => {
+    if (sortBy.startsWith('c:')) { const cs = customSorts?.find(([key]) => `c:${key}` === sortBy); if (cs) return cs[2](a, b) || b.id - a.id; }
     if (timeOrder && (sortBy === 'default' || sortBy === `f:${timeOrder.field}`)) {
       const x = scheduleDayMinute(a[timeOrder.field], timeOrder.start), y = scheduleDayMinute(b[timeOrder.field], timeOrder.start);
       return (x === y ? 0 : x < y ? -1 : 1) || b.id - a.id;
