@@ -402,7 +402,7 @@ async function googlePlaces(q: string, key: string): Promise<string[]> {
  * Address box: suggestions while typing from Google Places (the Google Maps API key in Settings, or the app's built-in one),
  * with "Open in Google Maps" and a Google map preview of whatever's typed.
  */
-function AddressInput({ f, initial }: { f: Field; initial: string }) {
+export function AddressInput({ f, initial }: { f: Field; initial: string }) {
   const { S } = useStore();
   // a key typed in Settings, else the app's built-in one (.env.local)
   const key = String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim();
@@ -438,6 +438,7 @@ function AddressInput({ f, initial }: { f: Field; initial: string }) {
     <span className="addr">
       <span style={{ position: 'relative', display: 'block' }}>
         <input
+          aria-label={f.l}
           ref={ref}
           name={f.n}
           value={v}

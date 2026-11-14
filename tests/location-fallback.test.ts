@@ -36,7 +36,7 @@ it('blocked location: falls back to the Weather location; 📍 Set my location u
   const box = el.querySelector('input[aria-label="Your location"]') as HTMLInputElement;
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   await act(async () => { set.call(box, 'Cyber City, Gurugram'); box.dispatchEvent(new Event('input', { bubbles: true })); });
-  await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === '📍 Use this') as HTMLButtonElement).click(); await new Promise((r) => setTimeout(r, 40)); });
+  await act(async () => { (box.closest('form') as HTMLFormElement).requestSubmit(); await new Promise((r) => setTimeout(r, 40)); });
   expect(el.querySelector('.dist-bar')!.textContent).toContain('Set by you: Cyber City, Gurugram');
   expect(JSON.parse(localStorage.getItem('lifemgr-here')!)).toMatchObject({ lat: 28.5, lon: 77.09 });
   vi.unstubAllGlobals();
@@ -54,11 +54,13 @@ it('Settings › Default location is used before the Weather location when the d
   vi.unstubAllGlobals();
 });
 
-it('Settings has a 📍 Default location card that saves a place found with Google', async () => {
+it('Settings has a 📍 Default location card that suggests places from Google while typing, and saves one', async () => {
   const saved: any[] = [];
   store.setKey = (k: string, v: any) => saved.push([k, v]);
   store.S = { ...store.S, prof: { gmapsKey: 'KEY' } };
-  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ places: [{ location: { latitude: 28.5, longitude: 77.1 } }] }) })));
+  vi.stubGlobal('fetch', vi.fn(async (u: string) => String(u).includes('autocomplete')
+    ? { ok: true, json: async () => ({ suggestions: [{ placePrediction: { text: { text: 'Cyber City, DLF Phase 2, Gurugram' } } }] }) }
+    : { ok: true, json: async () => ({ places: [{ location: { latitude: 28.5, longitude: 77.1 } }] }) }));
   localStorage.removeItem('lifemgr-geo');
   const { Settings } = await import('@/components/pages/settings');
   const el = document.createElement('div'); document.body.append(el);
@@ -68,7 +70,9 @@ it('Settings has a 📍 Default location card that saves a place found with Goog
   expect(box).not.toBeNull();
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   await act(async () => { set.call(box, 'Cyber City'); box.dispatchEvent(new Event('input', { bubbles: true })); });
-  await act(async () => { ((box.parentElement!.querySelector('button')) as HTMLButtonElement).click(); await new Promise((r) => setTimeout(r, 30)); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
+  expect(el.textContent).toContain('Cyber City, DLF Phase 2, Gurugram'); // a Google suggestion
+  await act(async () => { (box.closest('form') as HTMLFormElement).requestSubmit(); await new Promise((r) => setTimeout(r, 30)); });
   expect(saved.at(-1)).toEqual(['prof', expect.objectContaining({ defLoc: { label: 'Cyber City', lat: 28.5, lon: 77.1 } })]);
   vi.unstubAllGlobals();
 });

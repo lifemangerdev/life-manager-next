@@ -1,6 +1,6 @@
 'use client';
 import { stockAs, stockText } from '@/lib/budstock';
-import { Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { FormEvent, Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts } from '@/lib/geo';
 import { bizIds, C, Field, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
@@ -8,7 +8,7 @@ import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, CopyBtn, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AttImg, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { addInList, AddressInput, AttImg, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
@@ -1820,17 +1820,22 @@ export function SectorPage({ s, dist, onClose, onEdit, onOpenSect, onOpenItem }:
 /** 📏 Above Places: distances on / off, where "here" is (your device, or a place you set), and a box to set it. */
 function DistBar({ dist }: { dist: ReturnType<typeof usePlaceDistances> }) {
   const [setting, setSetting] = useState(false);
-  const [text, setText] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
-  const save = async () => { setBusy(true); const e = await dist.setMine(text); setBusy(false); setErr(e); if (!e) { setSetting(false); setText(''); } };
+  const save = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const text = String(new FormData(e.currentTarget).get('here') || '').trim();
+    if (!text) return;
+    setBusy(true); const m = await dist.setMine(text); setBusy(false); setErr(m); if (!m) setSetting(false);
+  };
   const box = setting || (dist.on && !!dist.err && !dist.here) ? (
-    <span className="dist-set">
-      <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(); } }} placeholder="Where are you? e.g. Cyber City, Gurugram" aria-label="Your location" />
-      <button type="button" className="fclear" disabled={!text.trim() || busy} onClick={save}>{busy ? 'Finding…' : '📍 Use this'}</button>
+    // 🔎 Google suggestions while typing, like any address box
+    <form className="dist-set" onSubmit={save}>
+      <span className="dist-set-box"><AddressInput f={{ n: 'here', l: 'Your location', ic: '📍', t: 'text', maps: true, ph: 'Where are you? e.g. Cyber City, Gurugram' } as any} initial="" /></span>
+      <button className="fclear" disabled={busy}>{busy ? 'Finding…' : '📍 Use this'}</button>
       {setting ? <button type="button" className="x" aria-label="Cancel" onClick={() => { setSetting(false); setErr(''); }}>✕</button> : null}
       {err ? <span style={{ color: 'var(--rd)' }}>{err}</span> : null}
-    </span>
+    </form>
   ) : null;
   return (
     <div className="dist-bar">

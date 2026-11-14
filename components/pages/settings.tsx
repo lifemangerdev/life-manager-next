@@ -7,7 +7,7 @@ import { seasonGaps, seasonList, seasonOf } from '@/lib/seasons';
 import { phoneEmail, supabase } from '@/lib/supabase';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
 import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
-import { AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
+import { AddressInput, AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
 import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
 import { readBackup, applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, KEEP_DAYS, takeBackup, backupError, backupSummary, mergeBackup } from '@/lib/backup';
@@ -611,26 +611,33 @@ function DefaultLocation() {
   const { S, setKey } = useStore();
   const p = S.prof || {};
   const cur = p.defLoc as { label?: string; lat?: number; lon?: number } | undefined;
-  const [text, setText] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
-  const save = async () => {
+  const [n, setN] = useState(0); // a fresh box after saving
+  const save = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const text = String(new FormData(e.currentTarget).get('defLoc') || '').trim();
+    if (!text) return;
     setBusy(true); setMsg('');
     const { coordsOf } = await import('@/lib/distance');
     const at = await coordsOf(text);
     setBusy(false);
-    if (!at) { setMsg('Couldn’t find that place. Try a fuller address, or check the Google Maps key below.'); return; }
-    setKey('prof', { ...p, defLoc: { label: text.trim(), lat: at.lat, lon: at.lon } });
-    setText(''); setMsg('Saved ✓');
+    if (!at) { setMsg('Couldn’t find that place. Pick one of the suggestions, or check the Google Maps key below.'); return; }
+    setKey('prof', { ...p, defLoc: { label: text, lat: at.lat, lon: at.lon } });
+    setN((x) => x + 1); setMsg('Saved ✓');
   };
   return (
     <Card title="📍 Default location">
       <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Used for distances and directions in Lists › Places when this device can’t tell where you are (location blocked or not found).</p>
       {cur?.label ? <p style={{ margin: '0 0 8px' }}>Now: <b>{cur.label}</b> <button type="button" className="fclear" onClick={() => { setKey('prof', { ...p, defLoc: undefined }); setMsg(''); }}>✕ Remove</button></p> : null}
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(); } }} placeholder="e.g. Cyber City, Gurugram, or your home address" aria-label="Default location" style={{ flex: 1, minWidth: 220 }} />
-        <button type="button" className="btn" disabled={!text.trim() || busy} onClick={save}>{busy ? 'Finding…' : cur?.label ? 'Change' : 'Save'}</button>
-      </div>
+      {/* 🔎 suggestions from Google while typing, like any address box */}
+      <form onSubmit={save} className="defloc">
+        <label style={{ flex: 1, minWidth: 220 }}>
+          Search a place
+          <AddressInput key={n} f={{ n: 'defLoc', l: 'Default location', ic: '📍', t: 'text', maps: true, ph: 'e.g. Cyber City, Gurugram, or your home address' } as any} initial="" />
+        </label>
+        <button className="btn" disabled={busy}>{busy ? 'Finding…' : cur?.label ? 'Change' : 'Save'}</button>
+      </form>
       {msg ? <p role="status" className="mu" style={{ marginBottom: 0 }}>{msg}</p> : null}
     </Card>
   );
