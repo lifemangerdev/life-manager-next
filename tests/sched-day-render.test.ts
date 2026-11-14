@@ -26,7 +26,18 @@ it("📅 Today's schedule: the ideal activities with today's own times, and a st
   expect((el.querySelector('input[aria-label="Gym: duration in minutes"]') as HTMLInputElement).value).toBe('60');
   expect(el.textContent).toContain('↺ Ideal');
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  // typing doesn't save (nor re-order the list): a half-typed time stays put
+  const n = patches.length;
+  await act(async () => { set.call(start, '01:00'); start.dispatchEvent(new Event('input', { bubbles: true })); });
   await act(async () => { set.call(start, '11:00'); start.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(patches.length).toBe(n);
+  expect((el.querySelector('input[aria-label="Gym: end"]') as HTMLInputElement).value).toBe('12:00');
+  // moving to the end box (still in the same activity) doesn't save either
+  const end = el.querySelector('input[aria-label="Gym: end"]') as HTMLInputElement;
+  await act(async () => { start.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: end })); });
+  expect(patches.length).toBe(n);
+  // leaving the activity's boxes saves, keeping the duration
+  await act(async () => { end.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget: null })); });
   expect(patches.at(-1)).toEqual(['schi', 2, { times: { [t]: { from: '11:00', to: '12:00' } } }]);
   // the list view (the default) has them too
   localStorage.setItem('lifemgr-view-schi', 'list');

@@ -2157,15 +2157,29 @@ function DayTimeline({ k, only }: { k: string; only?: (r: any) => boolean }) {
 function DayTimeCell({ r, date }: { r: any; date: string }) {
   const { list, patch } = useStore();
   const raw = list('schi').find((x: any) => x.id === r.id) || r;
-  const v = onDay(raw, date), dur = spanOf(v.from, v.to);
-  const set = (from: string, to: string) => patch('schi', raw.id, { times: withDayTimes(raw, date, from, to, today()) });
+  const v = onDay(raw, date);
+  // what you're typing stays here, and is saved (and the list re-ordered) only when you leave these boxes or press Enter,
+  // so a half-typed time doesn't move the activity away while you type
+  const [draft, setDraft] = useState<{ from: string; to: string } | null>(null);
+  const shown = draft || { from: v.from || '', to: v.to || '' };
+  const dur = spanOf(shown.from, shown.to);
+  const ok = (t: string) => t === '' || /^([01]\d|2[0-3]):[0-5]\d$/.test(t);
+  const save = () => {
+    if (!draft) return;
+    setDraft(null);
+    if (!ok(draft.from) || !ok(draft.to) || (draft.from === (v.from || '') && draft.to === (v.to || ''))) return;
+    patch('schi', raw.id, { times: withDayTimes(raw, date, draft.from, draft.to, today()) });
+  };
+  const keys = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); save(); (e.target as HTMLElement).blur(); } else if (e.key === 'Escape') setDraft(null); };
   return (
-    <span className="daytime" onClick={(e) => e.stopPropagation()}>
-      <input type="time" aria-label={`${raw.title}: start`} value={v.from || ''} onChange={(e) => { const f = e.target.value; set(f, f && dur !== null ? endAfter(f, dur) : v.to || ''); }} />
+    <span className="daytime" onClick={(e) => e.stopPropagation()} onKeyDown={keys}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) save(); }}>
+      <input type="time" aria-label={`${raw.title}: start`} value={shown.from} onChange={(e) => { const f = e.target.value; setDraft({ from: f, to: f && ok(f) && dur !== null ? endAfter(f, dur) : shown.to }); }} />
       <span aria-hidden="true">–</span>
-      <input type="time" aria-label={`${raw.title}: end`} value={v.to || ''} onChange={(e) => set(v.from || '', e.target.value)} />
-      <label className="daytime-dur"><input type="number" min={0} step={5} aria-label={`${raw.title}: duration in minutes`} value={dur ?? ''} disabled={!v.from} onChange={(e) => { if (v.from && e.target.value !== '') set(v.from, endAfter(v.from, +e.target.value)); }} /> min</label>
-      {changedOn(raw, date) ? <button type="button" className="fclear" title={`Back to the ideal time, ${fmtTime(raw.from || '')}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}`} onClick={() => set(raw.from || '', raw.to || '')}>↺ Ideal</button> : null}
+      <input type="time" aria-label={`${raw.title}: end`} value={shown.to} onChange={(e) => setDraft({ from: shown.from, to: e.target.value })} />
+      <label className="daytime-dur"><input type="number" min={0} step={5} aria-label={`${raw.title}: duration in minutes`} value={dur ?? ''} disabled={!shown.from} onChange={(e) => { if (shown.from && e.target.value !== '') setDraft({ from: shown.from, to: endAfter(shown.from, +e.target.value) }); }} /> min</label>
+      {draft ? <small className="mu">Enter to save</small> : null}
+      {!draft && changedOn(raw, date) ? <button type="button" className="fclear" title={`Back to the ideal time, ${fmtTime(raw.from || '')}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}`} onClick={() => patch('schi', raw.id, { times: withDayTimes(raw, date, raw.from || '', raw.to || '', today()) })}>↺ Ideal</button> : null}
     </span>
   );
 }
