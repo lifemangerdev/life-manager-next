@@ -73,3 +73,22 @@ export async function regionOfPlace(loc: string): Promise<Region | null> {
     return null;
   }
 }
+
+/** 🏘️ The area (sector / sublocality / neighbourhood) and city an address is in, from Google; null when it can't tell. */
+export async function addressParts(loc: string): Promise<{ area: string; city: string } | null> {
+  const v = loc.trim();
+  if (!v || !mapsKey) return null;
+  try {
+    let cs: any[] | undefined;
+    if (isMapsLink(v)) {
+      const p = parseMapsLink(await expandMapsLink(v));
+      cs = p.lat !== undefined && p.lon !== undefined
+        ? (await places('searchNearby', { maxResultCount: 1, languageCode: 'en', locationRestriction: { circle: { center: { latitude: p.lat, longitude: p.lon }, radius: 200 } } }, 'places.addressComponents'))?.addressComponents
+        : p.name ? (await places('searchText', { textQuery: p.name, maxResultCount: 1, languageCode: 'en' }, 'places.addressComponents'))?.addressComponents : undefined;
+    } else cs = (await places('searchText', { textQuery: v, maxResultCount: 1, languageCode: 'en' }, 'places.addressComponents'))?.addressComponents;
+    if (!Array.isArray(cs)) return null;
+    const of = (...types: string[]) => { for (const t of types) { const c = cs!.find((x: any) => (x.types || []).includes(t)); if (c) return String(c.longText || ''); } return ''; };
+    const area = of('sublocality_level_1', 'sublocality', 'neighborhood', 'sublocality_level_2'), city = of('locality', 'postal_town', 'administrative_area_level_3');
+    return area ? { area, city } : null;
+  } catch { return null; }
+}

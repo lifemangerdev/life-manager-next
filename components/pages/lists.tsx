@@ -2,6 +2,7 @@
 import { stockAs, stockText } from '@/lib/budstock';
 import { Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fmtDist, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
+import { addressParts } from '@/lib/geo';
 import { bizIds, C, Field, NAV, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
@@ -1570,6 +1571,26 @@ function AddManySectors() {
   );
 }
 
+/**
+ * 🏘️ A saved row with an Address but no sector / locality picked: Google says which area (and city) the address is in, and
+ * it's linked to that sector in your list (matched by name), or a new one is added with its city. A picked sector is left as it is.
+ */
+export function useAutoSect() {
+  const { list, add, patch } = useStore();
+  return async (k: string, r: any) => {
+    const has = ([] as any[]).concat(r?.sect ?? []).filter(Boolean).length;
+    if (!r?.addr || has) return;
+    const parts = await addressParts(String(r.addr));
+    if (!parts) return;
+    const norm = (x: any) => String(x || '').trim().toLowerCase();
+    const same = list('sect').find((x: any) => norm(x.name) === norm(parts.area) && (!parts.city || !x.city || norm(x.city) === norm(parts.city)));
+    let id = same ? String(same.id) : '';
+    if (!id) { const nid = Date.now() + 7; add('sect', { id: nid, name: parts.area, city: parts.city, photo: null, loc: '', pin: '', notes: '', created: new Date().toISOString() }); id = String(nid); }
+    const many = !!C[k]?.f.find((f) => f.n === 'sect')?.many;
+    patch(k, r.id, { sect: many ? [id] : id });
+  };
+}
+
 /** 🗂️ Every place of every kind in one table: kind, name, sector / locality, road and distance; filter by kind, search, nearest first. */
 function AllPlaces({ rows, kinds, dist, onOpen }: { rows: any[]; kinds: [string, string, string][]; dist: ReturnType<typeof usePlaceDistances>; onOpen: (r: any) => void }) {
   const { list } = useStore();
@@ -1665,6 +1686,7 @@ export function Places() {
   };
   // 📏 how far each place is from where you are (by road with the Google Maps key, else a straight line)
   const { S } = useStore();
+  const autoSect = useAutoSect();
   // 🗂️ everything that's a place, for the 📍 Places tab: places, office buildings, residentials, hotels, co-living / PG, schools, malls
   const KINDS: [string, string, string][] = [['plc', '📍', 'Place'], ['bldg', '🏢', 'Office building'], ['soc', '🏡', 'Residential'], ['hotel', '🏨', 'Hotel'], ['pg', '🛏️', 'Co-living / PG'], ['school', '🏫', 'School'], ['mall', '🛍️', 'Mall']];
   const allRows = KINDS.flatMap(([k, ic, l]) => list(k).filter((r: any) => !r.arch).map((r: any) => ({ ...r, __k: k, __ic: ic, __kind: l, __name: String(r.title || r.name || '') })));
@@ -1718,7 +1740,7 @@ export function Places() {
     mall: ['mall', 'Add mall', 'No malls yet: add one, e.g. Ambience Mall.', '🛍️'],
   };
   if (placeKind[tab]) { const [noun, addLabel, empty, ic] = placeKind[tab]; return (<>{tabs}
-    <Crud key={tab} k={tab} freeze extra={[distCol]} editable confirmDelete={noun} addLabel={addLabel} empty={empty} tableHide={['photo']}
+    <Crud key={tab} k={tab} freeze extra={[distCol]} onAdded={(r) => autoSect(tab, r)} onEdited={(_, r) => autoSect(tab, r)} editable confirmDelete={noun} addLabel={addLabel} empty={empty} tableHide={['photo']}
       ownView={{ label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k={tab} rows={rows} none="No sector" groupOf={(x) => { const s = list('sect').find((y: any) => String(y.id) === String(x.sect)); return s ? [s.name, s.city].filter(Boolean).join(', ') : ''; }} img={(x) => (x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">{ic}</span>)} onOpen={act.edit} /> }} />
   </>); }
   if (tab === 'soc') return (<>{tabs}
@@ -1730,7 +1752,7 @@ export function Places() {
       ownView={{ label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="road" rows={rows} none="No sector" groupOf={(r) => ([] as any[]).concat(r.sects || []).map((sid: any) => { const s = list('sect').find((x: any) => String(x.id) === String(sid)); return s ? [s.name, s.city].filter(Boolean).join(', ') : ''; }).filter(Boolean)} img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🛣️</span>)} onOpen={act.edit} /> }} />
   </>);
   if (tab === 'bldg') return (<>{tabs}
-    <Crud k="bldg" freeze editable confirmDelete="office building" prepEdit={orgsIn} onAdded={(b) => syncOrgs(b)} onEdited={(before, b) => syncOrgs(b, before)} onDeleted={(b) => list('ven').filter((v: any) => String(v.bldg) === String(b.id)).forEach((v: any) => patch('ven', v.id, { bldg: '' }))}
+    <Crud k="bldg" freeze editable confirmDelete="office building" prepEdit={orgsIn} onAdded={(b) => { syncOrgs(b); autoSect('bldg', b); }} onEdited={(before, b) => { syncOrgs(b, before); autoSect('bldg', b); }} onDeleted={(b) => list('ven').filter((v: any) => String(v.bldg) === String(b.id)).forEach((v: any) => patch('ven', v.id, { bldg: '' }))}
       extra={[distCol, { l: 'Companies / organizations', ic: '🏛️', cell: (b) => { const vs = orgsIn(b).orgs.map((id: string) => list('ven').find((v: any) => String(v.id) === id)).filter(Boolean); return vs.length ? <span>{vs.map((v: any) => <span key={v.id} className="tag">🏛️ {v.name}</span>)}</span> : null; } }]}
       tableHide={['orgs']} galleryHide={['orgs']} tableOrder={['name', 'photo', 'addr', 'Distance', '*']} addLabel="Add office building" empty="No office buildings yet: add one and pick the sector / locality it's in."
       ownView={{ label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="bldg" rows={rows} none="No sector" groupOf={(b) => sectsOf(b).map((id) => { const x = list('sect').find((y: any) => String(y.id) === id); return x ? [x.name, x.city].filter(Boolean).join(', ') : ''; }).filter(Boolean)} groupLabel={(g) => <>🏘️ {g}</>} onOpen={act.edit} img={(b) => (b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏢</span>)} /> }} />
@@ -2238,6 +2260,7 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
   };
   // a tab's vendors: '*' all, a business's id, or (none) the personal ones
   const venIn = (v: any, biz?: string) => (biz === '*' ? true : biz ? inBiz(v, biz) : v.share !== 'Work');
+  const autoSect = useAutoSect();
   // 🏘️ a building picked but no sector: take the sector the building is in
   const sectFromBldg = (v: any) => {
     if (!v?.bldg || v.sect) return;
@@ -2261,8 +2284,8 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
             confirmDelete="vendor"
             // how many vendors are listed (filters included): under the Name heading, and above the list
             fieldTotals={{ name: (rows) => `${rows.length} vendor${rows.length === 1 ? '' : 's'}` }}
-            onAdded={(v) => { swVendor(v); sectFromBldg(v); }}
-            onEdited={(_, v) => { swVendor(v); sectFromBldg(v); }}
+            onAdded={(v) => { swVendor(v); if (v.bldg) sectFromBldg(v); else autoSect('ven', v); }}
+            onEdited={(_, v) => { swVendor(v); if (v.bldg) sectFromBldg(v); else autoSect('ven', v); }}
             onOpen={open}
             // 🏢 in Lead (company) / Customer (company): the company's building after its name, "Acme (Tower B)"
             titleSuffix={role ? (v) => { const b = list('bldg').find((x: any) => String(x.id) === String(v.bldg)); return b?.name ? <span className="mu" style={{ fontWeight: 400 }}> ({b.name})</span> : null; } : undefined}
