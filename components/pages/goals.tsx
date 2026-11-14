@@ -103,7 +103,8 @@ function GoalTasks({ rows }: { rows: any[] }) {
  * 🗂️ All: the vision, open goals and open tasks on one page, each in short (no views of their own, so nothing shows
  * twice); each section opens its own tab. Follows the Personal / Work switch at the top.
  */
-function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') => void }) {
+/** `today`: just 📅 Today (goals and tasks due today) and ⚡ Buy ASAP, for Overview; `open` then goes to Vision and Goals. */
+export function GoalsOverview({ open, today: compact = false }: { open: (level: 'goals' | 'todo' | 'vision') => void; today?: boolean }) {
   const { list, patch } = useStore();
   const scope = useScope();
   const [query, setQuery] = useState('');
@@ -240,6 +241,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
   };
   return (
     <>
+      {compact ? null : <>
       <div className="lbar" role="search" aria-label="Search Vision and Goals" style={{ gap: 8, marginBottom: 12 }}>
         <input type="search" aria-label="Search Vision and Goals" placeholder="Search vision, goals, tasks and Buy ASAP…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
         {query ? <button type="button" className="fclear" onClick={() => setQuery('')}>Clear search</button> : null}
@@ -248,11 +250,12 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
         <button type="button" className="btn addbtn" onClick={() => goalApi.current?.add(sideDefaults(side))}>＋ Add goal</button>
         <button type="button" className="btn addbtn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => addTask()}>＋ Add task</button>
       </div>
+      </>}
       <div className="crud-ghost"><Crud k="goal" filter={() => false} empty="" editable noAdd confirmDelete="goal" parentField="parent" childLabel="sub-goal" controller={(api) => (goalApi.current = api)} /></div>
     <Budget editor={(api) => { budgetApi.current = api; }} />
-    <div className="goals-ov">
+    <div className={'goals-ov' + (compact ? ' goals-ov-today' : '')}>
       {/* ⚠️ Overdue (due before today, still open), 📅 Today and 🌅 Tomorrow: goals by their target date, tasks by their due date */}
-      {([['overdue', '⚠️ OVERDUE', 'Overdue', (d: string) => !!d && d < t0], ['today', '📅 TODAY', 'Today', (d: string) => d === t0], ['tomorrow', '🌅 TOMORROW', 'Tomorrow', (d: string) => d === t1]] as [string, string, string, (d: string) => boolean][]).map(([day, label, aria, on]) => {
+      {([['overdue', '⚠️ OVERDUE', 'Overdue', (d: string) => !!d && d < t0], ['today', '📅 TODAY', 'Today', (d: string) => d === t0], ['tomorrow', '🌅 TOMORROW', 'Tomorrow', (d: string) => d === t1]] as [string, string, string, (d: string) => boolean][]).filter(([day]) => !compact || day === 'today').map(([day, label, aria, on]) => {
         const dayGoals = goals.filter((g: any) => on(String(g.by || '')));
         const dayTasks = tasks.filter((r: any) => on(String(r.due || '')));
         if (day === 'overdue' && !dayGoals.length && !dayTasks.length && !query.trim()) return (
@@ -275,6 +278,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
           </section>
         );
       })}
+      {compact ? taskEditor : <>
       <section className="card ov-sec">
         <div className="ov-h"><h3>🌟 Vision</h3><button type="button" className="fclear" onClick={() => open('vision')}>Open →</button></div>
         <StatementCard side={side} query={query} />
@@ -312,6 +316,7 @@ function GoalsOverview({ open }: { open: (level: 'goals' | 'todo' | 'vision') =>
         {more(byPrio.length, 'todo', 'tasks')}
         {taskEditor}
       </section>
+      </>}
       <section className="card ov-sec">
         <div className="ov-h"><h3>⚡ Buy ASAP <span className="mu">({asap.length})</span></h3><button type="button" className="fclear" onClick={() => nav('fin', 'budget#buy-asap')}>Open →</button></div>
         {asap.length ? (

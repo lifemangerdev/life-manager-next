@@ -28,7 +28,7 @@ import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, s
 import { NavCtx } from './home';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 import { SunLine, useSunMarks } from '../Weather';
-import { dayStartOf } from '@/lib/shiftSchedule';
+import { dayStartOf, scheduleDayMinute } from '@/lib/shiftSchedule';
 import { onDay, changedOn, spanOf, endAfter, withDayTimes, skippedOn, withSkip } from '@/lib/schedDay';
 
 const PrintBtn = ({ onClick, label }: { onClick: () => void; label: string }) => (
@@ -2181,6 +2181,36 @@ function DayTimeCell({ r, date }: { r: any; date: string }) {
       {draft ? <small className="mu">Enter to save</small> : null}
       {!draft && changedOn(raw, date) ? <button type="button" className="fclear" title={`Back to the ideal time, ${fmtTime(raw.from || '')}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}`} onClick={() => patch('schi', raw.id, { times: withDayTimes(raw, date, raw.from || '', raw.to || '', today()) })}>↺ Ideal</button> : null}
     </span>
+  );
+}
+
+/** 📅 Today's schedule in short (Overview): today's activities at today's own times, in day order, with a tick each;
+ *  what's on now is marked, what's over is dimmed. Opens Schedule › Today's schedule. */
+export function TodaySchedulePanel({ onOpen }: { onOpen: () => void }) {
+  const { list } = useStore();
+  const tick = useSchTick('schi');
+  const t = today(), now = new Date().toTimeString().slice(0, 5);
+  const rows = list('schi').filter((r: any) => occursOn(r, t) && !skippedOn(r, t)).map((r: any) => onDay(r, t));
+  const start = dayStartOf(rows, '04:00');
+  rows.sort((a: any, b: any) => scheduleDayMinute(a.from || '', start) - scheduleDayMinute(b.from || '', start));
+  const isNow = (r: any) => !!r.from && !!r.to && (r.to > r.from ? r.from <= now && now < r.to : now >= r.from || now < r.to);
+  const over = (r: any) => !!r.to && r.to > (r.from || '') && r.to <= now;
+  const open = () => { try { localStorage.setItem('lifemgr-sched-day', 'today'); } catch {} onOpen(); };
+  return (
+    <section className="card ov-sec ov-sched" aria-label="Today’s schedule">
+      <div className="ov-h"><h3>📅 Today’s schedule <span className="mu">({rows.length})</span></h3><button type="button" className="fclear" onClick={open}>Open →</button></div>
+      {rows.length ? (
+        <ul className="ov-list">
+          {rows.map((r: any) => (
+            <li key={r.id} className={'ov-row ov-sched-row' + (isNow(r) ? ' now' : '') + (over(r) && !schDone(r) ? ' over' : '') + (schDone(r) ? ' done' : '')}>
+              <input type="checkbox" checked={schDone(r)} aria-label={`Done: ${r.title}`} onChange={(e) => tick.set(r, e.target.checked)} />
+              <span className="ov-sched-time">{r.from ? fmtTime(r.from) : 'Anytime'}{r.to ? ` – ${fmtTime(r.to)}` : ''}</span>
+              <span className="ov-sched-t">{r.title || 'Untitled'}{isNow(r) ? <small className="ov-now"> · now</small> : null}</span>
+            </li>
+          ))}
+        </ul>
+      ) : <p className="mu">Nothing in today’s schedule. <button type="button" className="fclear" onClick={open}>Open Schedule →</button></p>}
+    </section>
   );
 }
 

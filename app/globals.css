@@ -969,3 +969,8 @@ tr .daytime,.ccard .daytime{visibility:hidden}tr:hover .daytime,tr:focus-within 
 .rec-list{list-style:none;margin:8px 0;padding:0;max-height:50vh;overflow:auto}.rec-list li{padding:6px 0;border-bottom:1px solid var(--bd)}.rec-list label{flex-direction:row;align-items:center;gap:8px;color:var(--tx);font-size:14px;flex-wrap:wrap}.rec-list input{width:auto}
 /* ↶ Undo: first of the page's buttons, top right */
 .hd .undo-btn{margin-left:auto;font-weight:600}
+/* 📅 Overview: today's schedule | today's goals, tasks and Buy ASAP */
+.ov-today{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:start;margin-bottom:16px}.ov-today .goals-ov-today{display:flex;flex-direction:column;gap:16px}.ov-today .ov-sec{margin-bottom:0}
+@media(max-width:900px){.ov-today{grid-template-columns:1fr}}
+.ov-sched-row{display:flex;align-items:baseline;gap:10px;padding:6px 4px}.ov-sched-row input{width:auto;flex:none;transform:translateY(2px)}.ov-sched-time{flex:none;min-width:130px;color:var(--mu);font-size:13px;font-variant-numeric:tabular-nums}.ov-sched-t{min-width:0;overflow-wrap:anywhere}
+.ov-sched-row.now{background:var(--acs);border-radius:10px}.ov-sched-row.now .ov-sched-time{color:var(--ac);font-weight:600}.ov-now{color:var(--ac);font-weight:700}.ov-sched-row.over{opacity:.6}.ov-sched-row.done .ov-sched-t{text-decoration:line-through;opacity:.65}

@@ -6,7 +6,8 @@ import { budgetSpent } from './finance';
 import { Running } from './timer';
 import { Weather } from '../Weather';
 import { useFullSrc, usePhotos, useStore } from '@/lib/store';
-import { NeedsToday, WeeklyReview } from './today';
+import { GoalsOverview } from './goals';
+import { TodaySchedulePanel } from './planner';
 import { ld, money, sumOf, today, weekStartOf, fmtDate } from '@/lib/util';
 import { dayItems } from './planner';
 
@@ -185,8 +186,11 @@ export function Home() {
   return (
     <>
     <Scratchpad />
-    <NeedsToday />
-    <WeeklyReview />
+    {/* 📅 today at a glance: today's schedule on the left; today's goals, tasks and ⚡ Buy ASAP on the right (as in Vision and Goals › All) */}
+    <div className="ov-today">
+      <TodaySchedulePanel onOpen={() => nav('sched', 'ideal')} />
+      <div className="ov-today-r"><GoalsOverview today open={(level) => nav(level === 'todo' ? 'todo' : 'goals', 'x')} /></div>
+    </div>
     {lifeDay >= 0 ? (
       <>
       {lifeFold.passed ? (

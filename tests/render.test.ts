@@ -654,11 +654,17 @@ describe('Quick capture', () => {
   });
 });
 describe('new screens', () => {
-  it('Overview with today list and review, and Software with its filters, draw', async () => {
+  it('Overview with today’s schedule beside today’s goals, tasks and Buy ASAP, and Software with its filters, draw', async () => {
     const { Home } = await import('@/components/pages/home');
     const html = renderToString(h(Home));
-    expect(html).toContain('Needs you today');
-    expect(html).toContain('Weekly review');
+    expect(html).toContain('Today’s schedule');
+    expect(html).toContain('📅 TODAY');
+    expect(html).toContain('⚡ Buy ASAP');
+    expect(html).not.toContain('Needs you today');
+    expect(html).not.toContain('Weekly review');
+    // only Weather and Finance are left of the period cards
+    expect(html).not.toContain('Relationships');
+    expect(html).toContain('Finance');
     const { Software } = await import('@/components/pages/lists');
     const sw = renderToString(h(Software));
     expect(sw).toContain('Mobile');
