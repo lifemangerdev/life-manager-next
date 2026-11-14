@@ -1498,6 +1498,46 @@ export const Podcasts = () => <StatusList k="pod" label="Podcasts" statuses={['T
 // 📰 a pasted blog link fills in its title and cover (where the site shares them)
 const fillBlog = (form: HTMLFormElement, name: string) => { if (name !== 'url') return; const u = ((form.elements as any).namedItem('url') as HTMLInputElement | null)?.value.trim() || ''; if (/^https?:\/\//i.test(u)) fillFromLink(form, u); };
 export const Blogs = () => <StatusList k="blog" label="Blogs" statuses={['To read', 'Reading', 'Read']} empty="No blogs or articles yet." tabs={[['To read', '📚 To read'], ['Reading', '📖 Reading'], ['Read', '✅ Read']]} person={['Author', 'author']} onChange={fillBlog} />;
+/** 📋 Many sectors / localities at once: one per line, "Name (City)" puts the city in its own field. */
+export function parseSectorLines(text: string) {
+  return text.split(/\r?\n/).map((l) => l.replace(/^\s*[-•*\d.)]+\s+/, '').trim()).filter(Boolean).map((l) => {
+    const m = l.match(/^(.*?)\s*\(([^()]+)\)\s*$/);
+    return m && m[1].trim() ? { name: m[1].trim(), city: m[2].trim() } : { name: l, city: '' };
+  });
+}
+function AddManySectors() {
+  const { list, add } = useStore();
+  const [open, setOpen] = useState(false);
+  const [text, setText] = useState('');
+  const [note, setNote] = useState('');
+  const key = (x: { name: string; city?: string }) => `${x.name.toLowerCase()}|${String(x.city || '').toLowerCase()}`;
+  const have = new Set(list('sect').map((x: any) => key({ name: String(x.name || '').trim(), city: String(x.city || '').trim() })));
+  const rows = parseSectorLines(text), seen = new Set<string>();
+  const fresh = rows.filter((x) => { const k = key(x); if (have.has(k) || seen.has(k)) return false; seen.add(k); return true; });
+  const save = () => {
+    const now = Date.now(), at = new Date().toISOString();
+    fresh.forEach((x, i) => add('sect', { id: now + i, name: x.name, city: x.city, photo: null, loc: '', pin: '', notes: '', created: at }));
+    setNote(`Added ${fresh.length} ✓${rows.length > fresh.length ? ` (${rows.length - fresh.length} already there)` : ''}`); setText('');
+  };
+  return (
+    <>
+      <button type="button" className="fclear" onClick={() => { setOpen(true); setNote(''); }}>📋 Add many</button>
+      {open ? (
+        <Popup title="📋 Add many sectors / localities" onClose={() => setOpen(false)}>
+          <label style={{ display: 'block' }}>One per line. A city in brackets goes into the City field, e.g. “Sector 62 (Gurugram)”.
+            <textarea rows={10} value={text} onChange={(e) => { setText(e.target.value); setNote(''); }} placeholder={'Sector 62 (Gurugram)\nDLF Phase 3 (Gurugram)\nKoramangala (Bengaluru)'} />
+          </label>
+          {note ? <p role="status">{note}</p> : rows.length ? <p className="mu">{fresh.length} new{rows.length > fresh.length ? ` · ${rows.length - fresh.length} already in the list or repeated (skipped)` : ''}</p> : null}
+          <div className="modal-act">
+            <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setOpen(false)}>Close</button>
+            <button type="button" className="btn" disabled={!fresh.length} onClick={save}>Add {fresh.length || ''}</button>
+          </div>
+        </Popup>
+      ) : null}
+    </>
+  );
+}
+
 export function Places() {
   const { list, patch } = useStore();
   // city / state / country (for the filters) are worked out from the location after saving
@@ -1530,6 +1570,7 @@ export function Places() {
     </div>
   );
   if (tab === 'sect') return (<>{tabs}
+    <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><AddManySectors /></div>
     <Crud k="sect" editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
       extra={[{ l: 'Buildings', ic: '🏢', cell: (s) => { const b = inSect(s); return b.length ? <span title={b.map((x: any) => x.name).join(', ')}>🏢 {b.length} · <span className="mu">{b.slice(0, 3).map((x: any) => x.name).join(', ')}{b.length > 3 ? '…' : ''}</span></span> : <span className="mu">—</span>; } }]}
       onDeleted={(s) => inSect(s).forEach((b: any) => patch('bldg', b.id, { sect: '' }))} />
