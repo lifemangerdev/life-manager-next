@@ -1965,6 +1965,7 @@ export function Crud({
   sortFields,
   hideCols,
   galleryHide,
+  cardTop,
   dayBreak,
   formHide,
   onEdited,
@@ -2035,6 +2036,8 @@ export function Crud({
   formHide?: string[]; // fields this view doesn't ask in its form (kept, with their default or current value)
   hideCols?: string[]; // fields this view leaves off its table and cards (e.g. weekly days on a daily tab)
   galleryHide?: string[]; // fields omitted from gallery cards only
+  /** something shown big on each gallery card, under its name (e.g. a bank account's balance) */
+  cardTop?: (r: any) => ReactNode;
   dayBreak?: string; // a line between rows whose value of this field (e.g. the date) differs: each day apart
   sortFields?: string[]; // extra "By <field>" sort options, e.g. ['pay', 'type']
   /** hands the page this list's edit / delete actions, so its own views (e.g. the habit tracker) can use them */
@@ -2397,6 +2400,7 @@ export function Crud({
         {nameIsCover ? null : <>{titlePrefix?.(r) ?? (titleF?.ic ? titleF.ic + ' ' : '')}{titleF?.mask ? <Cell f={titleF} r={r} /> : nameOf(r) || '—'}</>}{suffix}
       </h4>}
       {nameNote(r)}
+      {cardTop?.(r)}
       <dl className="kv">
         {showF
           .filter((f) => f !== titleF && f !== photoF && f.n !== 'notes' && !f.noShow && !f.mini && !hideCols?.includes(f.n) && !galleryHide?.includes(f.n) && (!f.onlyIf || f.onlyIf(r)) && (f.yn || f.inline || fieldVal(f, r) !== undefined) && fieldVal(f, r) !== null && fieldVal(f, r) !== '' && !(Array.isArray(fieldVal(f, r)) && !fieldVal(f, r).length))

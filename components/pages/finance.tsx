@@ -1142,6 +1142,22 @@ function SavingsSide({ side }: { side: Side }) {
   );
 }
 
+/** 💳 A bank card's balance, big: the amount (red below zero), the account type, and this month's money in and out. */
+function BankBalance({ b }: { b: any }) {
+  const { list } = useStore();
+  const month = today().slice(0, 7);
+  const txns = bankTxns(list, b.id).filter((x) => x.date.startsWith(month));
+  const sum = (dir: 'in' | 'out') => txns.filter((x) => x.dir === dir).reduce((a, x) => a + x.amt, 0);
+  const bal = +b.bal || 0, cin = sum('in'), cout = sum('out');
+  return (
+    <div className={'bank-bal' + (bal < 0 ? ' neg' : '')}>
+      <div className="bank-bal-top"><span className="bank-bal-l">Balance</span>{b.atype ? <span className="bank-bal-type">{b.atype}</span> : null}</div>
+      <div className="bank-bal-v">{b.bal === '' || b.bal == null ? <span className="mu">Not set</span> : money(bal)}</div>
+      {cin || cout ? <div className="bank-bal-m"><span className="in">↓ {money(cin)} in</span><span className="out">↑ {money(cout)} out</span><span className="mu">this month</span></div> : null}
+    </div>
+  );
+}
+
 export function Banks() {
   const { list, add } = useStore();
   const r = list('bank');
@@ -1174,6 +1190,9 @@ export function Banks() {
             confirmDelete="bank account"
             fieldTotals={{ bal: (shown) => money(sumOf(shown, 'bal')) }}
             onOpen={(b) => setOpenBank(b.id)}
+            // 💳 on each card the balance is the first thing you see, big (the table keeps its Balance column and total)
+            cardTop={(b) => <BankBalance b={b} />}
+            galleryHide={['bal']}
             // the businesses that use this account (picked here, or in Work › Business)
             extra={[{ l: 'Business', ic: '🏢', cell: (b) => { const bs = list('biz').filter((x: any) => usedBy(b).includes(String(x.id))); return bs.length ? bs.map((x: any) => <span key={x.id} className="tag">🏢 {x.name}</span>) : null; } },
               { l: 'Ledger', ic: '📒', cell: (b) => { const n = bankTxns(list, b.id).length; return <button type="button" className="fclear" onClick={() => setOpenBank(b.id)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }]}
