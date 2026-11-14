@@ -996,3 +996,11 @@ tr .daytime,.ccard .daytime{visibility:hidden}tr:hover .daytime,tr:focus-within 
 .dist-bar{display:flex;justify-content:flex-end;margin:0 0 6px;font-size:13px}
 /* 🧭 a sector's borders, one per line */
 .borders-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}.borders-list li{white-space:nowrap}.borders-near{display:flex;flex-direction:column;align-items:flex-start;gap:2px}
+/* 🧭 Places › By direction: a compass with you in the middle */
+.dirmap svg{display:block;width:100%;max-width:640px;margin:0 auto;height:auto}
+.dm-ring{fill:none;stroke:var(--bd);stroke-width:1}.dm-ringl{font-size:11px;fill:var(--mu)}
+.dm-axis{stroke:var(--bd);stroke-width:1}.dm-diag{stroke-dasharray:3 4}
+.dm-dir{font-size:15px;font-weight:700;fill:var(--tx)}.dm-dir2{font-size:12px;font-weight:600;fill:var(--mu)}
+.dm-me{fill:var(--ac);stroke:var(--sf);stroke-width:3}.dm-mel{font-size:12px;font-weight:700;fill:var(--ac)}
+.dm-pt{cursor:pointer}.dm-pt circle{stroke:var(--sf);stroke-width:2}.dm-pt:hover circle,.dm-pt:focus circle{r:8}.dm-pt:focus{outline:none}
+.dm-l{font-size:11.5px;fill:var(--tx);paint-order:stroke;stroke:var(--sf);stroke-width:3px;stroke-linejoin:round}

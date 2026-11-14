@@ -173,6 +173,13 @@ export function nearestOf(id: string, at: Record<string, Here | null>, n = 4, ma
   return Object.entries(at).filter(([k, v]) => k !== id && v).map(([k, v]) => ({ id: k, m: lineMetres(me, v!) })).filter((x) => x.m <= maxM).sort((a, b) => a.m - b.m).slice(0, n);
 }
 
+/** Degrees clockwise from North, from `from` to `to`. */
+export function bearing(from: Here, to: Here) {
+  const r = (d: number) => (d * Math.PI) / 180;
+  const y = Math.sin(r(to.lon - from.lon)) * Math.cos(r(to.lat));
+  const x = Math.cos(r(from.lat)) * Math.sin(r(to.lat)) - Math.sin(r(from.lat)) * Math.cos(r(to.lat)) * Math.cos(r(to.lon - from.lon));
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
 /** 🧭 Which way a place is from you: North, North East, East, South East, South, South West, West or North West. */
 export function compass(from: Here, to: Here) {
   const r = (d: number) => (d * Math.PI) / 180;
