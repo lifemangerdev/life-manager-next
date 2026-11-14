@@ -24,3 +24,17 @@ it('every Places table keeps its name column (and tick box) fixed when scrolling
     expect(table!.querySelector('td.tname'), t.textContent!).not.toBeNull();
   }
 });
+
+it('every Places table has ✏️ edit on the name (shown on hover), not at the end of the row', async () => {
+  const { Places } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Places)); });
+  for (const t of [...el.querySelectorAll('[role="tab"]')] as HTMLButtonElement[]) {
+    await act(async () => { t.click(); });
+    const table = el.querySelector('table');
+    if (!table || table.classList.contains('all-places')) continue;
+    const row = table.querySelector('tbody tr')!;
+    expect(row.querySelector('td.tname .name-edit'), t.textContent!).not.toBeNull();
+    expect(row.querySelector('.ract button[title="Edit"]'), t.textContent!).toBeNull();
+  }
+});
