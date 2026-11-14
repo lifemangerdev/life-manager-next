@@ -839,13 +839,13 @@ export function Settings() {
           <span>
             <b>⏰ Schedule, habit &amp; task reminders</b>
             <br />
-            <small className="mu">A pop-up and a pop sound that repeats until you dismiss it, a few minutes before an activity in Current or Ideal Schedule, a habit or a task due today starts (only items with a start time, on the days they’re due). Keep this app open in a tab to get them. The timer’s “For how long?” alarm rings even with this off.</small>
+            <small className="mu">A pop-up and a pop sound that repeats until you dismiss it, a few minutes before an activity in Today’s schedule (at today’s own times), a habit or a task due today starts (only items with a start time, on the days they’re due). Keep this app open in a tab to get them. The timer’s “For how long?” alarm rings even with this off.</small>
           </span>
         </label>
         {/* 🔔 each kind on or off */}
         {p.reminders !== 'off' ? (
           <div className="rem-kinds" role="group" aria-label="Which reminders">
-            {([['schi', '✨ Ideal schedule'], ['sch', '🗓️ Current schedule'], ['hab', '🔁 Habits'], ['todo', '✅ To-dos & goals']] as const).map(([k, l]) => (
+            {([['schi', '📅 Today’s schedule'], ['hab', '🔁 Habits'], ['todo', '✅ To-dos & goals']] as const).map(([k, l]) => (
               <label key={k} className="toggle">
                 <input type="checkbox" role="switch" checked={remOn(p, k)} onChange={(e) => setKey('prof', { ...p, [REM_KEYS[k]]: e.target.checked ? 'on' : 'off' })} />
                 <span className="sw" aria-hidden="true" />

@@ -189,7 +189,7 @@ export function Reminders() {
         const key = `${from}|${String(name).trim().toLowerCase()}`;
         if (!due.has(key)) due.set(key, { key, name, from, to, tab, sub, sound, work, src });
       };
-      // the schedule in use (the ideal one when "Ideal schedule on?" is ticked, else the current one), and habits
+      // 📅 today's schedule (the ideal activities on today, at today's own times, without the ones removed for today), and habits
       // each one on or off in Settings › Reminders
       ([['sch', 'title', 'sched', 'week'], ['schi', 'title', 'sched', 'ideal'], ['hab', 'name', 'habits', 'x']] as const).filter(([k]) => remOn(profRef.current, k)).forEach(([k, nf, tab, sub]) =>
         listRef.current(k).filter((x: any) => !(k === 'schi' && skippedOn(x, day))).map((x: any) => (k === 'schi' ? onDay(x, day) : x)).forEach((x: any) => {

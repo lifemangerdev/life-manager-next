@@ -51,6 +51,9 @@ type Ctx = {
   patch: (k: string, id: number, changes: any) => void;
   setKey: (k: string, v: any) => void;
   replaceAll: (data: any) => void;
+  /** ↶ what the last change you made was ('' when there's nothing to undo), and undoing it */
+  undoLabel?: string;
+  undo?: () => void;
   /** 🔐 'off' until a passphrase is set; 'locked': passwords and ID numbers are still encrypted here; 'open': readable */
   vault: 'off' | 'locked' | 'open';
   /** turns encryption on and saves it; gives back the recovery code */
@@ -78,6 +81,8 @@ export async function sealForStorage(s: any) {
 export const MIN_PASSWORD = 10;
 export const StoreCtx = createContext<Ctx>(null as any);
 export const useStore = () => useContext(StoreCtx);
+/** when you last clicked or pressed a key: a change soon after is yours (and can be undone) */
+let lastInput = 0;
 
 const authMessage = (msg: string) =>
   /invalid login credentials/i.test(msg) ? 'Phone number or password is incorrect.'
@@ -434,10 +439,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   }, [flush]);
 
-  const commit = useCallback((fn: (s: any) => any) => {
+  // ↶ Undo: the lists as they were before each change you made (a click or key press just before it), newest last.
+  // Changes moments apart (one save and what it sets off) are one step. Changes the app makes by itself aren't kept.
+  const undos = useRef<{ at: number; label: string; prev: Record<string, any> }[]>([]);
+  const [undoLabel, setUndoLabel] = useState('');
+  useEffect(() => {
+    const mark = () => { lastInput = Date.now(); };
+    window.addEventListener('pointerdown', mark, true); window.addEventListener('keydown', mark, true);
+    return () => { window.removeEventListener('pointerdown', mark, true); window.removeEventListener('keydown', mark, true); };
+  }, []);
+  const commit = useCallback((fn: (s: any) => any, label?: string) => {
     if (!uid) return;
     setS((prev: any) => {
       const next = withSubjects(prev, withDebtBalances(prev, fn(prev)));
+      if (label && Date.now() - lastInput < 2000) {
+        const last = undos.current[undos.current.length - 1], now = Date.now();
+        const step = last && now - last.at < 1500 ? last : { at: now, label, prev: {} as Record<string, any> };
+        if (step !== last) { undos.current.push(step); if (undos.current.length > 30) undos.current.shift(); }
+        step.at = now;
+        Object.keys(next).forEach((k) => { if (prev[k] !== next[k] && !(k in step.prev)) step.prev[k] = prev[k]; });
+        setTimeout(() => setUndoLabel(undos.current[undos.current.length - 1]?.label || ''), 0);
+      }
       new Set([...Object.keys(prev), ...Object.keys(next)]).forEach((k) => { if (prev[k] !== next[k]) dirty.current.add(k); });
       latest.current = next;
       clearTimeout(timer.current);
@@ -447,16 +469,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     });
   }, [flush, persist]);
 
-  const add = useCallback((k: string, row: any) => commit((s) => ({ ...s, [k]: [...(s[k] || []), withFinishDate(k, undefined, row, today())] })), [commit]);
+  const add = useCallback((k: string, row: any) => commit((s) => ({ ...s, [k]: [...(s[k] || []), withFinishDate(k, undefined, row, today())] }), 'adding'), [commit]);
   const del = useCallback(
-    (k: string, id: number) => commit((s) => ({ ...s, [k]: (s[k] || []).filter((r: any) => r.id !== id) })),
+    (k: string, id: number) => commit((s) => ({ ...s, [k]: (s[k] || []).filter((r: any) => r.id !== id) }), 'deleting'),
     [commit]
   );
   const patch = useCallback(
     (k: string, id: number, changes: any) =>
-      commit((s) => ({ ...s, [k]: (s[k] || []).map((r: any) => (r.id === id ? withFinishDate(k, r, { ...r, ...changes }, today()) : r)) })),
+      commit((s) => ({ ...s, [k]: (s[k] || []).map((r: any) => (r.id === id ? withFinishDate(k, r, { ...r, ...changes }, today()) : r)) }), 'the change'),
     [commit]
   );
+  const undo = useCallback(() => {
+    const step = undos.current.pop();
+    setUndoLabel(undos.current[undos.current.length - 1]?.label || '');
+    if (step) commit((s) => ({ ...s, ...step.prev }));
+  }, [commit]);
   const setKey = useCallback((k: string, v: any) => commit((s) => ({ ...s, [k]: v })), [commit]);
   // decrypted values shown in the app aren't a change: they don't count as edits to save
   const showOpened = useCallback(async () => {
@@ -536,7 +563,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   setWeekStart(S.prof && S.prof.wstart);
   const list = (k: string) => S[k] || [];
   return (
-    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, logout, syncedAt, saveError, loginPhone, add, del, patch, setKey, replaceAll, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
+    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, logout, syncedAt, saveError, loginPhone, add, del, patch, setKey, replaceAll, undo, undoLabel, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
       {children}
     </StoreCtx.Provider>
   );

@@ -129,6 +129,25 @@ export function useTheme() {
   }, [p.mode, p.accent, p.font, p.darkFrom, p.darkTo, p.look]);
 }
 
+/** ↶ Undo your last change (add, edit or delete in any list): top right of every page, and Ctrl / ⌘ Z when you're not typing. */
+function UndoButton() {
+  const { undo, undoLabel } = useStore();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.altKey || e.key.toLowerCase() !== 'z') return;
+      const el = e.target as HTMLElement | null;
+      if (el && (/^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) || el.isContentEditable)) return; // the box's own undo
+      if (!undoLabel || !undo) return;
+      e.preventDefault();
+      undo();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [undo, undoLabel]);
+  if (!undoLabel || !undo) return null;
+  return <button type="button" className="fclear undo-btn" onClick={undo} title={`Undo ${undoLabel} (Ctrl / ⌘ Z)`}>↶ Undo</button>;
+}
+
 /** 📌 The note sticks right under the top strip: its top follows the strip's height (which wraps on a phone). */
 function stickUnderStrip(el: HTMLElement | null) {
   if (!el || el.dataset.stuck) return;
@@ -631,6 +650,7 @@ function AppShell() {
         {item.k === 'home' ? <Banner /> : null}
         <div className="hd">
           <h2>{item.i} {t(item.t)}{item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}</h2>
+          {readOnly ? null : <UndoButton />}
           <button type="button" className="fclear" title="Print this page as it's set up now: its tab, view, filters and sort" onClick={() => { if (pageBody.current) printView(pageBody.current, `${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`); }}>🖨️ Print</button>
           {readOnly ? null : <ShareView root={pageBody} page={pageKey} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />}
           <CastButton />
