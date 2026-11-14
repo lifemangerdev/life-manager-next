@@ -1042,7 +1042,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   const t = f.t || 'text';
   const { list } = useStore();
   if (t === 'ref' && f.many) return <RefMany f={f} initial={([] as any[]).concat(defaults?.[f.n] ?? []).map(String).filter(Boolean)} />;
-  if (t === 'ref' && f.search) return <RefSearch f={f} initial={String(defaults?.[f.n] ?? '')} />;
+  if (t === 'ref' && f.search) return <RefSearch f={f} initial={String(defaults?.[f.n] ?? '')} self={f.ref === k && defaults?.id != null ? String(defaults.id) : undefined} />;
   if (t === 'ref' && f.addNew) return <RefAdd f={f} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'ref' && (f.search || refOpts(f, list).length > LONG_LIST)) return <RefSearch f={f} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'ref') {
@@ -1448,7 +1448,7 @@ export const refOpts = (f: Field, list: (k: string) => any[]): PickOpt[] => [
 
 /** A 'ref' field with `search`: the SearchPick, plus the hidden value the form saves. */
 /** A long list's search box, behaving as a dropdown would in its form: it submits, tells the form when picked, and takes values set from elsewhere. */
-function PickField({ name, label, none, opts, initial, boxRef }: { name: string; label: string; none: string; opts: PickOpt[]; initial: string; boxRef?: React.RefObject<any> }) {
+function PickField({ name, label, none, opts, initial, boxRef, clearable }: { name: string; label: string; none: string; opts: PickOpt[]; initial: string; boxRef?: React.RefObject<any>; clearable?: boolean }) {
   const [v, setV] = useState(initial);
   const own = useRef<HTMLInputElement>(null);
   const box = boxRef || own;
@@ -1463,13 +1463,16 @@ function PickField({ name, label, none, opts, initial, boxRef }: { name: string;
   return (
     <>
       <SearchPick opts={opts} value={v} onPick={pick} none={none} label={label} />
+      {/* ✕ an optional pick can be emptied again */}
+      {clearable && v ? <button type="button" className="fclear pick-clear" title={`Clear ${label.toLowerCase()}`} aria-label={`Clear ${label}`} onClick={() => pick('')}>✕ Clear</button> : null}
       <input ref={box as any} type="hidden" name={name} value={v} />
     </>
   );
 }
-function RefSearch({ f, initial }: { f: Field; initial: string }) {
+function RefSearch({ f, initial, self }: { f: Field; initial: string; self?: string }) {
   const { list } = useStore();
-  return <PickField name={f.n} label={f.l} none={f.none || '—'} opts={refOpts(f, list)} initial={initial} />;
+  // a row picking from its own list (↳ Sub-locality of) isn't offered itself
+  return <PickField name={f.n} label={f.l} none={f.none || '—'} opts={refOpts(f, list).filter((o) => !self || o.v !== self)} initial={initial} clearable={!!f.opt} />;
 }
 const LONG_LIST = 10;
 /** A dropdown's choices as one flat list, sub-categories named with their main one. */
@@ -2627,6 +2630,17 @@ export function Crud({
     // e.g. categories: no two rows may have the same name
     { const missing = c.f.find((f) => f.needWhen?.(fd) && !String(fd.get(f.n) ?? '').trim()); if (missing) return setErr(`${missing.l} is needed.`); }
     { const zero = c.f.find((f) => f.positive && !(Number(fromCommas(String(fd.get(f.n) ?? ''))) > 0)); if (zero) return setErr(`${zero.l} must be more than 0.`); }
+    // ↳ a row can't be its own parent, nor sit under one of its own sub-items (a loop)
+    if (parentField && edit) {
+      const pid = String(fd.get(parentField) ?? '').trim();
+      if (pid && pid === String(edit.id)) return setErr(`It can’t be a sub-item of itself: pick another ${(c.f.find((f) => f.n === parentField)?.l || 'parent').toLowerCase()}, or none.`);
+      for (let at = pid, seen = 0; at && seen < 500; seen++) {
+        const up = list(k).find((r: any) => String(r.id) === at);
+        if (!up) break;
+        if (String(up[parentField] ?? '') === String(edit.id)) return setErr(`That one is already inside this one, so it can’t also be its ${(c.f.find((f) => f.n === parentField)?.l || 'parent').toLowerCase()}.`);
+        at = String(up[parentField] ?? '');
+      }
+    }
     const uf = c.unique ? c.f.find((f) => f.n === c.unique) : undefined;
     if (uf) {
       const v = String(fd.get(uf.n) ?? '').trim();
@@ -2734,7 +2748,7 @@ export function Crud({
   const subBox = (ed: any) => (parentField && !readOnly ? <SubItemsBox key={'subs-' + (ed ? ed.id : 'new' + formN)} k={k} fields={c.f} parent={ed || null} parentField={parentField} label={childLabel || 'sub-item'} nameField={nameF?.n || 'name'} inherit={inheritFromParent} onAdded={onAdded} onOpen={startEdit} /> : null);
   const form = (ed: any) => {
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
-    const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2 } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
+    const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
     return (
       <form key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => { const n = (e as CustomEvent<string>).detail; autoCalc(el, n); applyHideWhen(el); applyPull(el, n); changeRef.current?.(el, n); }); autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
         {(() => {
