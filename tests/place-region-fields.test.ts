@@ -18,7 +18,7 @@ it('the sector / locality form: Main (name, address, sub-locality of), Location 
 });
 
 it('every kind of place asks its economic class, right after the name', () => {
-  for (const k of ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall', 'metro', 'room']) {
+  for (const k of ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall', 'metro']) {
     const f = C[k].f;
     expect(f.filter((x) => x.n === 'eclass').length, k).toBe(1);
     expect(f[1].n, k).toBe('eclass');
@@ -33,4 +33,6 @@ it('office buildings, residentials, hotels and malls ask their real estate devel
     expect(C[k].f.find((f) => f.n === 'dev'), k).toMatchObject({ t: 'ref', ref: 'ven', search: true, addNew: 'organization' });
   }
   for (const k of ['plc', 'sect', 'road', 'pg', 'school', 'metro', 'room']) expect(C[k].f.some((f) => f.n === 'dev'), k).toBe(false);
+  // rooms are inside your places: no economic class or address of their own
+  expect(C.room.f.some((f) => f.n === 'eclass' || f.n === 'addr')).toBe(false);
 });

@@ -13,7 +13,7 @@ const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() 
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('a road has a name, city and the sectors / localities it passes through (several)', () => {
-  expect(C.road.f.map((f) => f.n)).toEqual(['name', 'eclass', 'photo', 'city', 'state', 'country', 'pin', 'sects', 'loc', 'tags', 'notes']);
+  expect(C.road.f.map((f) => f.n)).toEqual(['name', 'eclass', 'photo', 'city', 'state', 'country', 'pin', 'start', 'end', 'sects', 'loc', 'tags', 'notes']);
   expect(C.road.f.find((f) => f.n === 'tags')).toMatchObject({ t: 'tags' });
   expect(C.road.f.find((f) => f.n === 'sects')).toMatchObject({ t: 'ref', ref: 'sect', many: true });
 });
@@ -38,7 +38,7 @@ it('Places has a 🛣️ Roads tab, and each sector lists its roads', async () =
 });
 
 it('the road form: Main (name, city, sectors) and Other (photos, Google Maps location, notes)', () => {
-  expect(C.road.sections).toEqual([['📝 Main', ['name', 'eclass', 'city', 'state', 'country', 'pin', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'tags', 'notes']]]);
+  expect(C.road.sections).toEqual([['📝 Main', ['name', 'eclass', 'start', 'end', 'city', 'state', 'country', 'pin', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'tags', 'notes']]]);
 });
 
 it('adding a road: its sectors / localities are a search box with chips, not a checklist', async () => {

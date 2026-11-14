@@ -506,7 +506,7 @@ const DOC_FILES = (scan?: Field['scan']): Field[] => [
 /** 🏘️ A sector / locality as it's shown everywhere: "Sector 24 (Gurugram)" */
 export const sectLabel = (r: any) => `${r?.name || ''}${r?.city ? ` (${r.city})` : ''}`;
 /** 🌍 City, state and country of a place: typed, or filled from Google once its address / location is saved; suggested from every Places list */
-const PLACE_KS = ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall', 'metro', 'room'];
+const PLACE_KS = ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall', 'metro'];
 const REGION = (n: 'city' | 'state' | 'country') => f(n, n === 'city' ? 'City' : n === 'state' ? 'State' : 'Country', n === 'city' ? '🏙️' : n === 'state' ? '🗺️' : '🌍', 'combo', { opt: true, filter: true, from: PLACE_KS.map((k) => [k, n] as [string, string]), ph: n === 'city' ? 'e.g. Gurugram' : n === 'state' ? 'e.g. Haryana' : 'e.g. India' });
 const PIN_F = () => f('pin', 'PIN code', '📮', 'text', { opt: true, filter: true, ph: 'e.g. 122002' });
 /** 💹 The economic class of a place's people / area */
@@ -1190,17 +1190,13 @@ export const C: Record<string, Collection> = {
     f('xchg', 'Interchange?', '🔀', 'checkbox', { filter: true }), f('parking', 'Parking?', '🅿️', 'checkbox', { filter: true }),
     ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
     sections: [['📝 Main', ['name', 'eclass', 'lines', 'mtype', 'xchg', 'parking', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
-  // 🛏️ Lists › Places › Rooms: a room / flat to rent (or one you've seen)
-  room: { f: [f('name', 'Room', '🛏️', 'text', { ph: 'e.g. 1RK near Cyber City, Room 204' }), ECON_F(),
-    f('rtype', 'Type', '🏠', 'select', { o: ['Single room', 'Shared room', '1 RK', 'Studio', '1 BHK', '2 BHK', '3 BHK', 'Other'], none: '—', opt: true, filter: true }),
-    f('furn', 'Furnishing', '🛋️', 'select', { o: ['Furnished', 'Semi-furnished', 'Unfurnished'], none: '—', opt: true, filter: true }),
-    f('for', 'For', '👥', 'select', { o: ['Anyone', 'Boys', 'Girls', 'Family', 'Working professionals', 'Students'], none: '—', opt: true, filter: true }),
-    f('rent', 'Rent a month', '💰', 'number', { m: true, opt: true }), f('dep', 'Deposit', '🔐', 'number', { m: true, opt: true }),
-    f('avail', 'Available from', '📅', 'date', { blank: true, opt: true }),
-    f('status', 'Status', '🔖', 'select', { o: ['To see', 'Seen', 'Shortlisted', 'Rented', 'Not for me'], none: '—', opt: true, filter: true }),
-    f('owner', 'Owner / contact', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, filter: true }), f('phone', 'Phone', '📞', 'text', { opt: true }),
-    ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
-    sections: [['📝 Main', ['name', 'eclass', 'rtype', 'furn', 'for', 'rent', 'dep', 'avail', 'status', 'owner', 'phone', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
+  // 🛏️ Lists › Places › Rooms: the rooms of your places (home office, bedroom, kitchen…), each in one of your Places
+  room: { f: [f('name', 'Room', '🛏️', 'text', { ph: 'e.g. Home office, Master bedroom, Kitchen' }),
+    f('rtype', 'Type', '🚪', 'select', { o: ['Bedroom', 'Kitchen', 'Living room', 'Home office', 'Bathroom', 'Balcony', 'Dining room', 'Store room', 'Pooja room', 'Guest room', 'Kids’ room', 'Garage', 'Other'], none: '—', opt: true, filter: true }),
+    f('plc', 'In place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '— Pick the place it’s in', opt: true, filter: true, search: true, addNew: 'place' }),
+    f('floor', 'Floor', '🏢', 'text', { opt: true, ph: 'e.g. Ground, 1st' }), f('size', 'Size', '📐', 'text', { opt: true, ph: 'e.g. 12 × 14 ft, 160 sq ft' }),
+    f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'plc',
+    sections: [['📝 Main', ['name', 'rtype', 'plc', 'floor', 'size']], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
   // 🛍️ Lists › Places › Malls
   mall: { f: [f('name', 'Mall', '🛍️', 'text', { ph: 'e.g. Ambience Mall, DLF CyberHub' }), ECON_F(), DEV_F(),
     f('hours', 'Opening hours', '🕙', 'text', { opt: true, ph: 'e.g. 10 am – 10 pm' }),
@@ -1212,12 +1208,14 @@ export const C: Record<string, Collection> = {
   // 🛣️ Lists › Places › Roads: a road, its city, and the sectors / localities it runs through
   road: { f: [f('name', 'Road', '🛣️', 'text', { ph: 'e.g. Golf Course Road, MG Road' }), ECON_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     ...REGION_F(),
+    f('start', 'Start location', '🚩', 'text', { opt: true, maps: true, ph: 'Where it starts: search a place or paste a Google Maps link' }),
+    f('end', 'End location', '🏁', 'text', { opt: true, maps: true, ph: 'Where it ends: search a place or paste a Google Maps link' }),
     f('sects', 'Sectors / localities it passes through', '🏘️', 'ref', { ref: 'sect', many: true, search: true, rl: sectLabel, rimg: 'photo', opt: true, filter: true }),
     f('loc', 'Google Maps location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
     f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. highway, traffic' }),
     f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
     // the add / edit form in two boxes: the road, and the rest (photos — the cover and more — location, notes)
-    sections: [['📝 Main', ['name', 'eclass', 'city', 'state', 'country', 'pin', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'tags', 'notes']]] },
+    sections: [['📝 Main', ['name', 'eclass', 'start', 'end', 'city', 'state', 'country', 'pin', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'tags', 'notes']]] },
   // 🏡 Lists › Places › Residentials: a housing society, township or homes, its type and who it's for, the sector / locality and road it's on
   soc: { f: [f('name', 'Name', '🏡', 'text', { ph: 'e.g. DLF Belvedere Park, Palam Vihar' }), ECON_F(), DEV_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('rtype', 'Type', '🏘️', 'select', { opts: () => RES_TYPES, none: '— Pick its type', opt: true, filter: true }),
