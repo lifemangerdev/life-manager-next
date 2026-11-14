@@ -898,6 +898,8 @@ export function Weaknesses() {
       <Hint>Your weaknesses: a word, a line or a whole paragraph. Words marked as a weakness in Study › Words (ticked “Is it a weakness of mine?”, or tagged “weakness”) are here too; one added here goes to Words, already marked.</Hint>
       {/* a weakness can be a line or a paragraph, not only a word */}
       <Crud k="word" filter={isWeakness} defaults={{ weak: 'on' }} editable photoInTitle confirmDelete="weakness" onOpen={setOpen} addLabel="Add weakness"
+        // not shown in the list, table or cards (they're still in the form): status, date learned, "is it a weakness of mine?", part of speech (e.g. Phrase / Idiom)
+        hideCols={['status', 'date', 'weak', 'pos']}
         fieldPatch={{ word: { l: 'Weakness', ic: '🪫', para: true, ph: 'A word, a line or a paragraph, e.g. I put things off when they feel big' } }}
         empty="No weaknesses yet — add one here (a word, a line or a paragraph), or mark a word as a weakness in Study › Words."
         extra={[{ l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> }]} />
