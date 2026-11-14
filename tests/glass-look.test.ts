@@ -26,3 +26,10 @@ it('in Glass, the full-page view (a journal entry) and sticky bars are solid, so
   expect(css).toMatch(/:root\[data-look="glass"\] \.fullv-page\{background:var\(--glass-solid\)/);
   for (const s of ['.fullv-bar', '.modal .tb', '.tw thead th', 'table.sheet th', '.sort-bar', '.selbar']) expect(css).toContain(`:root[data-look="glass"] ${s}`);
 });
+
+it('in Glass, a table is one even panel: frozen columns, header, hover and ticked rows match it', () => {
+  const css = read('app/material.css');
+  expect(css).toContain(':root[data-look="glass"] .tw{background:var(--glass-solid);');
+  expect(css).toContain(':root[data-look="glass"] table.freeze td.selcol,:root[data-look="glass"] table.freeze td.tname{background:var(--glass-solid)}');
+  expect(css).toMatch(/:root\[data-look="glass"\] \.tw thead th\{background:color-mix\(in srgb,var\(--ac\) 12%,var\(--glass-solid\)\)!important\}/);
+});

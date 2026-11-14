@@ -287,3 +287,13 @@ thead th:first-child{border-top-left-radius:8px}thead th:last-child{border-top-r
 :root[data-look="glass"] .fullv-page{background:var(--glass-solid);border-radius:20px;margin-top:16px;margin-bottom:16px}
 /* …and bars that stay put while things scroll under them are solid, so text doesn't mix with what's behind */
 :root[data-look="glass"] .fullv-bar,:root[data-look="glass"] .mbar,:root[data-look="glass"] .modal .tb,:root[data-look="glass"] .tw thead th,:root[data-look="glass"] table.freeze th.selcol,:root[data-look="glass"] table.freeze td.selcol,:root[data-look="glass"] table.freeze th.tname,:root[data-look="glass"] table.freeze td.tname,:root[data-look="glass"] table.sheet th,:root[data-look="glass"] .sort-bar,:root[data-look="glass"] .selbar{background:var(--glass-solid)}
+/* 🪟 Glass tables: one even panel. The frozen columns and the header must hide what scrolls under them, so they can't be
+   see-through; instead the whole table sits on the same frosted colour, and they match it exactly (hover and ticked too). */
+:root[data-look="glass"] .tw{background:var(--glass-solid);border-radius:14px}
+:root[data-look="glass"] .tw thead th{background:color-mix(in srgb,var(--ac) 12%,var(--glass-solid))!important}
+:root[data-look="glass"] table.freeze td.selcol,:root[data-look="glass"] table.freeze td.tname{background:var(--glass-solid)}
+:root[data-look="glass"] tbody tr:hover td,:root[data-look="glass"] .tw tbody tr:hover td{background:color-mix(in srgb,var(--tx) 6%,var(--glass-solid))}
+:root[data-look="glass"] .tw tbody tr:hover{background:none}
+:root[data-look="glass"] tr.picked td,:root[data-look="glass"] table.freeze tr.picked td.selcol,:root[data-look="glass"] table.freeze tr.picked td.tname{background:color-mix(in srgb,var(--ac) 16%,var(--glass-solid))}
+:root[data-look="glass"] tr.picked{background:none}
+:root[data-look="glass"] .tw td{border-bottom-color:color-mix(in srgb,var(--tx) 10%,transparent)}:root[data-look="glass"] table.freeze th.tname,:root[data-look="glass"] table.freeze td.tname{box-shadow:inset -1px 0 0 color-mix(in srgb,var(--tx) 10%,transparent)}
