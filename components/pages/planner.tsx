@@ -2571,7 +2571,9 @@ export function journalDueTasks(html: string, date: string, tasks: any[], goals:
   const dueGoals = goals.filter((g) => !g.arch && g.by === date);
   const item = (k: 'todo' | 'goal', r: any, name: string, icon: string, after: string) => {
     const done = r.status === 'Completed' || (k === 'todo' && !r.status && !!r.done);
-    return `<li class="jr-due-item${done ? ' done' : ''}"><input type="checkbox" contenteditable="false" data-jr-tick="${k}:${esc(r.id)}"${done ? ' checked' : ''} aria-label="${esc(`${done ? 'Completed' : 'Not completed'}: ${name}`)}"> <a class="mention" href="#" data-m="${k}:${esc(r.id)}" data-go="${k === 'todo' ? 'todo/x' : 'goals/x'}" data-n="${esc(name)}">${icon}${esc(name)}</a>${after}</li>`;
+    const state = done ? 'done' : r.missedOn === date ? 'miss' : 'open';
+    const said = state === 'done' ? 'Completed' : state === 'miss' ? 'Missed' : 'Not completed';
+    return `<li class="jr-due-item ${state}"><button type="button" class="jr-tick" contenteditable="false" data-jr-tick="${k}:${esc(r.id)}" data-jr-date="${esc(date)}" data-state="${state}" title="${said} — click to change" aria-label="${esc(`${said}: ${name}`)}">${state === 'done' ? '✓' : state === 'miss' ? '✕' : ''}</button> <a class="mention" href="#" data-m="${k}:${esc(r.id)}" data-go="${k === 'todo' ? 'todo/x' : 'goals/x'}" data-n="${esc(name)}">${icon}${esc(name)}</a>${after}</li>`;
   };
   const lines = [
     ...due.map((task) => item('todo', task, String(task.text || 'Untitled task'), '', task.dueT ? ` · ${esc(fmtTime(task.dueT))}` : '')),
@@ -2588,23 +2590,35 @@ export function journalTickPatch(k: string, row: any, ticked: boolean) {
   const back = row.preDone === 'In progress' || row.preDone === 'Not started' ? row.preDone : (k === 'goal' && (+row.prog > 0 || row.start)) ? 'In progress' : 'Not started';
   return { status: back, ...(k === 'todo' ? { done: false } : {}), edited };
 }
+/** The next step of a tick box: empty → ✓ Completed → ✕ missed (just a mark; the status goes back) → empty. */
+export function journalTickNext(k: string, row: any, state: string, date: string) {
+  if (state === 'open') return { ...journalTickPatch(k, row, true), missedOn: '' };
+  if (state === 'done') return { ...journalTickPatch(k, row, false), missedOn: date };
+  return { missedOn: '', edited: new Date().toISOString() };
+}
 function useJournalTicks() {
   const { list, patch } = useStore();
   const latest = useRef(list);
   latest.current = list;
   useEffect(() => {
     const on = (e: Event) => {
-      const el = e.target as HTMLInputElement | null;
-      const tag = el?.getAttribute?.('data-jr-tick');
-      if (!tag) return;
-      const [k, id] = tag.split(':');
+      const el = (e.target as HTMLElement | null)?.closest?.('[data-jr-tick]') as HTMLElement | null;
+      if (!el) return;
+      e.preventDefault(); e.stopPropagation();
+      const [k, id] = String(el.dataset.jrTick).split(':');
       const row = latest.current(k).find((x: any) => String(x.id) === id);
       if (!row) return;
-      patch(k, row.id, journalTickPatch(k, row, el!.checked));
-      el!.closest('li')?.classList.toggle('done', el!.checked);
+      const state = el.dataset.state || 'open', date = el.dataset.jrDate || today();
+      const next = state === 'open' ? 'done' : state === 'done' ? 'miss' : 'open';
+      patch(k, row.id, journalTickNext(k, row, state, date));
+      // the box shows its new step right away (also inside the editor, which isn't redrawn)
+      el.dataset.state = next;
+      el.textContent = next === 'done' ? '✓' : next === 'miss' ? '✕' : '';
+      el.closest('li')?.classList.remove('open', 'done', 'miss');
+      el.closest('li')?.classList.add(next);
     };
-    document.addEventListener('change', on);
-    return () => document.removeEventListener('change', on);
+    document.addEventListener('click', on, true);
+    return () => document.removeEventListener('click', on, true);
   }, [patch]);
 }
 const WORD_H = /word of the day/i, QUOTE_H = /quote of the day/i;

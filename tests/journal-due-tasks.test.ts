@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
-import { cleanHtml, journalDueTasks, journalTickPatch } from '@/components/pages/planner';
+import { cleanHtml, journalDueTasks, journalTickNext, journalTickPatch } from '@/components/pages/planner';
 
 it('links only the entry date’s tasks, including completed tasks, without replacing written plans', () => {
   const html = '<h3>✨ What I want to achieve by end of today?</h3><p>My own plan</p><h2>Evening</h2>';
@@ -14,8 +14,8 @@ it('links only the entry date’s tasks, including completed tasks, without repl
   const out = journalDueTasks(html, '2026-11-11', tasks);
   expect(out).toContain('data-m="todo:1"');
   expect(out).toContain('Write &lt;report&gt;');
-  expect(out).toMatch(/<input type="checkbox"[^>]*data-jr-tick="todo:2"[^>]*checked/);
-  expect(out).not.toMatch(/data-jr-tick="todo:1"[^>]*checked/);
+  expect(out).toMatch(/data-jr-tick="todo:2"[^>]*data-state="done"/);
+  expect(out).toMatch(/data-jr-tick="todo:1"[^>]*data-state="open"/);
   expect(out).toContain('My own plan');
   expect(out).not.toContain('Tomorrow task');
   expect(out).not.toContain('Archived task');
@@ -48,4 +48,19 @@ it('ticked is Completed; unticked goes back to how it was (In progress), else No
   expect(journalTickPatch('goal', { status: 'Not started' }, true)).toMatchObject({ status: 'Completed' });
   expect(journalTickPatch('goal', { status: 'Not started' }, true)).not.toHaveProperty('done');
   expect(journalTickPatch('goal', { status: 'Completed', start: '2026-11-01' }, false)).toMatchObject({ status: 'In progress' });
+});
+
+it('a tick box steps: empty → ✓ Completed → ✕ missed (just a mark, the status goes back) → empty', () => {
+  const d = '2026-11-11';
+  const done = journalTickNext('todo', { status: 'In progress' }, 'open', d);
+  expect(done).toMatchObject({ status: 'Completed', done: true, missedOn: '' });
+  const miss = journalTickNext('todo', { status: 'Completed', preDone: 'In progress' }, 'done', d);
+  expect(miss).toMatchObject({ status: 'In progress', done: false, missedOn: d });
+  const clear = journalTickNext('todo', { status: 'In progress', missedOn: d }, 'miss', d);
+  expect(clear.missedOn).toBe('');
+  expect(clear).not.toHaveProperty('status');
+  // shown as ✕ on that day's entry only
+  const html = '<h3>✨ What I want to achieve by end of today?</h3>';
+  const t = [{ id: 7, text: 'Pay rent', due: d, status: 'Not started', missedOn: d }];
+  expect(journalDueTasks(html, d, t)).toMatch(/data-state="miss"[^>]*>✕</);
 });
