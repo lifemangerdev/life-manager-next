@@ -992,3 +992,5 @@ tr .daytime,.ccard .daytime{visibility:hidden}tr:hover .daytime,tr:focus-within 
 .refms{display:flex;flex-direction:column;gap:6px;width:100%}.refms-chips{display:flex;flex-wrap:wrap;gap:6px}.refms-chip{display:inline-flex;align-items:center;gap:4px}.refms-chip .x{font-size:12px;padding:0 2px}
 .sug-list li.on{background:var(--acs)}
 .refms-req{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none;padding:0;border:0}.refms{position:relative}
+/* 📏 Places: distances from where you are */
+.dist-bar{display:flex;justify-content:flex-end;margin:0 0 6px;font-size:13px}

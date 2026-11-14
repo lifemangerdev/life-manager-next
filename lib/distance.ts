@@ -1,0 +1,121 @@
+'use client';
+/*
+ * 📏 How far a place is from where you are now: by road from Google's Routes API (with the app's Google Maps key),
+ * else a straight line ("~") when the place's Google Maps link has its coordinates. Results are kept for an hour.
+ */
+import { useEffect, useMemo, useState } from 'react';
+import { expandMapsLink, isMapsLink, parseMapsLink } from './geo';
+
+export type Here = { lat: number; lon: number };
+export type Dist = { m: number; s?: number; approx?: boolean };
+
+/** Straight-line distance in metres. */
+export function lineMetres(a: Here, b: Here) {
+  const R = 6371e3, r = (d: number) => (d * Math.PI) / 180;
+  const x = Math.sin(r(b.lat - a.lat) / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(r(b.lon - a.lon) / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(x));
+}
+
+/** "12.4 km · 25 min", "850 m", "~3.1 km" (straight line). */
+export function fmtDist(d: Dist) {
+  const dist = d.m < 1000 ? `${Math.round(d.m / 10) * 10} m` : `${(d.m / 1000).toFixed(d.m < 10000 ? 1 : 0)} km`;
+  const t = d.s ? (d.s < 3600 ? `${Math.max(1, Math.round(d.s / 60))} min` : `${Math.floor(d.s / 3600)} h ${Math.round((d.s % 3600) / 60)} min`) : '';
+  return `${d.approx ? '~' : ''}${dist}${t ? ` · ${t}` : ''}`;
+}
+
+/** Where a place is, for the distance: its Google Maps link's coordinates, else its address / name as text. */
+export async function destOf(loc: string): Promise<{ at?: Here; text?: string } | null> {
+  const v = String(loc || '').trim();
+  if (!v) return null;
+  if (isMapsLink(v)) {
+    const p = parseMapsLink(await expandMapsLink(v));
+    if (p.lat !== undefined && p.lon !== undefined) return { at: { lat: p.lat, lon: p.lon } };
+    return p.name ? { text: p.name } : null;
+  }
+  return { text: v };
+}
+
+/** Driving distance and time from `from` to each place, from Google's Routes API (25 at a time). */
+export async function roadDistances(from: Here, dests: { at?: Here; text?: string }[], key: string): Promise<(Dist | null)[]> {
+  const out: (Dist | null)[] = dests.map(() => null);
+  for (let i = 0; i < dests.length; i += 25) {
+    const part = dests.slice(i, i + 25);
+    const r = await fetch('https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': key, 'X-Goog-FieldMask': 'originIndex,destinationIndex,distanceMeters,duration,condition' },
+      body: JSON.stringify({
+        origins: [{ waypoint: { location: { latLng: { latitude: from.lat, longitude: from.lon } } } }],
+        destinations: part.map((d) => ({ waypoint: d.at ? { location: { latLng: { latitude: d.at.lat, longitude: d.at.lon } } } : { address: d.text } })),
+        travelMode: 'DRIVE',
+      }),
+    });
+    const j = await r.json().catch(() => null);
+    if (!r.ok || !Array.isArray(j)) throw new Error(j?.error?.message || `Google Routes error ${r.status}`);
+    j.forEach((e: any) => { if (e.condition === 'ROUTE_EXISTS' && e.distanceMeters !== undefined) out[i + e.destinationIndex] = { m: +e.distanceMeters, s: parseInt(String(e.duration || '0'), 10) || undefined }; });
+  }
+  return out;
+}
+
+const ON = 'lifemgr-dist-on', CACHE = 'lifemgr-dist', HOUR = 3600e3;
+const readCache = (): Record<string, Dist & { at: number }> => { try { return JSON.parse(localStorage.getItem(CACHE) || '{}') || {}; } catch { return {}; } };
+const writeCache = (c: Record<string, any>) => {
+  const now = Date.now();
+  try { localStorage.setItem(CACHE, JSON.stringify(Object.fromEntries(Object.entries(c).filter(([, v]: any) => now - v.at < HOUR)))); } catch {}
+};
+
+/**
+ * 📍 Distances for rows with a location (`loc`, else `addr`): turned on once (it asks for your location), remembered after.
+ * `get(row)` gives the distance, or null while working it out / when there's no location.
+ */
+export function usePlaceDistances(rows: any[], key: string) {
+  const [on, setOn] = useState(false);
+  const [here, setHere] = useState<Here | null>(null);
+  const [err, setErr] = useState('');
+  const [found, setFound] = useState<Record<string, Dist | null>>({});
+  const [busy, setBusy] = useState(false);
+  const locate = () => {
+    if (typeof navigator === 'undefined' || !navigator.geolocation) { setErr('This browser can’t tell your location.'); return; }
+    setBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      (p) => { setHere({ lat: p.coords.latitude, lon: p.coords.longitude }); setErr(''); setBusy(false); },
+      () => { setErr('Location is off for this site: allow it in the browser to see distances.'); setBusy(false); },
+      { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60e3 },
+    );
+  };
+  useEffect(() => { try { if (localStorage.getItem(ON) === '1') { setOn(true); locate(); } } catch {} }, []);
+  const enable = () => { try { localStorage.setItem(ON, '1'); } catch {} setOn(true); locate(); };
+  const where = (r: any) => String(r.loc || r.addr || '').trim();
+  const sig = useMemo(() => rows.map(where).filter(Boolean).sort().join('\n'), [rows]);
+  useEffect(() => {
+    if (!here) return;
+    let live = true;
+    const okey = `${here.lat.toFixed(2)},${here.lon.toFixed(2)}`;
+    (async () => {
+      const cache = readCache(), now = Date.now(), res: Record<string, Dist | null> = {};
+      const todo = [...new Set(sig.split('\n').filter(Boolean))].filter((w) => { const c = cache[`${okey}|${w}`]; if (c && now - c.at < HOUR) { res[w] = c; return false; } return true; });
+      if (live) setFound((f) => ({ ...f, ...res }));
+      if (!todo.length) return;
+      const dests = await Promise.all(todo.map((w) => destOf(w).catch(() => null)));
+      let road: (Dist | null)[] = todo.map(() => null);
+      const usable = dests.map((d, i) => (d ? i : -1)).filter((i) => i >= 0);
+      if (key && usable.length) {
+        try { const got = await roadDistances(here, usable.map((i) => dests[i]!), key); usable.forEach((i, j) => { road[i] = got[j]; }); }
+        catch { road = todo.map(() => null); }
+      }
+      const fresh: Record<string, Dist | null> = {};
+      todo.forEach((w, i) => {
+        const d = road[i] || (dests[i]?.at ? { m: lineMetres(here, dests[i]!.at!), approx: true } : null);
+        fresh[w] = d;
+        if (d) cache[`${okey}|${w}`] = { ...d, at: now };
+      });
+      writeCache(cache);
+      if (live) setFound((f) => ({ ...f, ...fresh }));
+    })();
+    return () => { live = false; };
+  }, [here, sig, key]);
+  return {
+    on, here, err, busy, enable, refresh: locate,
+    has: (r: any) => !!where(r),
+    get: (r: any): Dist | null | undefined => { const w = where(r); return !w ? null : found[w]; },
+  };
+}

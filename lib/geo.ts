@@ -18,7 +18,7 @@ export function parseMapsLink(url: string): { lat?: number; lon?: number; name?:
 }
 
 /** Short links (maps.app.goo.gl/…) only say where they go after a redirect, read through the link preview service. */
-async function expand(url: string) {
+export async function expandMapsLink(url: string) {
   if (!/goo\.gl\//i.test(url)) return url;
   try {
     const j = await (await fetch(`https://api.microlink.io/?url=${encodeURIComponent(url)}`)).json();
@@ -45,7 +45,7 @@ export async function regionOfPlace(loc: string): Promise<Region | null> {
   if (!v) return null;
   try {
     if (isMapsLink(v)) {
-      const p = parseMapsLink(await expand(v));
+      const p = parseMapsLink(await expandMapsLink(v));
       if (p.lat !== undefined && p.lon !== undefined) return await reverse(p.lat, p.lon);
       return p.name ? await search(p.name) : null;
     }

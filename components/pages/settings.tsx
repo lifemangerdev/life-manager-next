@@ -735,7 +735,7 @@ export function Settings() {
             <p className="mu" style={{ marginBottom: 0, fontSize: 13 }}>
               With a key, address boxes (e.g. Vendors) suggest addresses from Google Places; without one they use OpenStreetMap.
               To get a key: in <a href="https://console.cloud.google.com/google/maps-apis" target="_blank" rel="noopener noreferrer">Google Cloud Console</a>,
-              enable <b>Places API (New)</b>, create an API key, and restrict it to this site and to Places API. Google bills per search beyond its free
+              enable <b>Places API (New)</b> (and <b>Routes API</b> for road distances in Lists › Places), create an API key, and restrict it to this site and to those APIs. Google bills per search beyond its free
               monthly allowance. The key is stored only in this browser and included in Export data.
             </p>
           </Card>
