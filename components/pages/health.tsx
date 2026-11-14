@@ -4,7 +4,7 @@ import { NavCtx } from './home';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
-import { AttImg, chipValues, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
+import { AttImg, chipValues, copyAtt, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
 import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
@@ -116,9 +116,19 @@ function IngredientList() {
 
 const DISH_FIGS = ['cal', 'carb', 'pro', 'fib', 'fat'];
 /** Adds any names not in the Dishes list yet. */
+/** 🛒 The photo of the budget item with this name (a Diet item picked as a food), if it has one. */
+export const budgetPhoto = (list: (k: string) => any[], name: any) => {
+  const n = String(name || '').trim().toLowerCase();
+  return n ? list('bud').find((b: any) => !b.arch && b.photo && String(b.name || '').trim().toLowerCase() === n)?.photo : undefined;
+};
+
 function useAddDishes() {
   const { list, add } = useStore();
-  return (names: any[], from: any = {}) => newDishes(names, list('dish')).forEach((name, i) => add('dish', { id: Date.now() + 20 + i, name, created: new Date().toISOString(), ...Object.fromEntries(DISH_FIGS.filter((n) => from[n]).map((n) => [n, from[n]])) }));
+  // a new dish named after a budget item (e.g. a Diet item picked in the Food logger) takes its photo too
+  return (names: any[], from: any = {}) => newDishes(names, list('dish')).forEach(async (name, i) => {
+    const id = Date.now() + 20 + i, pic = budgetPhoto(list, name);
+    add('dish', { id, name, created: new Date().toISOString(), ...Object.fromEntries(DISH_FIGS.filter((n) => from[n]).map((n) => [n, from[n]])), ...(pic ? { photo: await copyAtt(pic, `dish-${id}-photo`) } : {}) });
+  });
 }
 
 /** 🍴 Meals eaten: picking a dish fills in its calories and macros, and a new name joins Dishes. */
@@ -141,7 +151,14 @@ function FoodLogger() {
     form.dataset.dishFigs = JSON.stringify(auto);
   };
   // a dish only takes the meal's figures when it's the only one in it
-  const toDishes = (r: any) => { const foods = foodsOf(r); addDishes(foods, foods.length === 1 ? r : {}); };
+  const toDishes = (r: any) => { const foods = foodsOf(r); addDishes(foods, foods.length === 1 ? r : {}); takePhoto(r); };
+  // 🛒 a meal without a photo of its own takes the photo of the first budget item in it
+  const { patch } = useStore();
+  const takePhoto = async (r: any) => {
+    if (r.photo) return;
+    const pic = foodsOf(r).map((n) => budgetPhoto(list, n)).find(Boolean);
+    if (pic) patch('meal', r.id, { photo: await copyAtt(pic, `meal-${r.id}-photo`) });
+  };
   // each day apart; the macros are worked out for Today's totals, not shown on each meal
   return <ListOrAnalytics list={<Crud k="meal" dayBreak="date" hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={toDishes} onEdited={(_, r) => toDishes(r)} />} analytics={<FoodAnalytics />} />;
 }
