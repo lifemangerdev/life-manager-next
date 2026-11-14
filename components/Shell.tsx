@@ -307,18 +307,29 @@ function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => voi
 }
 
 function Login() {
-  const { login, signup } = useStore();
+  const { login, signup, resetPassword } = useStore();
+  // 📱 phone (as always) or ✉️ email; remembered on this device
+  const [by, setByState] = useState<'phone' | 'email'>('phone');
+  useEffect(() => { try { if (localStorage.getItem('lifemgr-login-by') === 'email') setByState('email'); } catch {} }, []);
+  const setBy = (v: 'phone' | 'email') => { setByState(v); setError(''); setNote(''); try { localStorage.setItem('lifemgr-login-by', v); } catch {} };
   const [phone, setPhone] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [note, setNote] = useState('');
   const [creating, setCreating] = useState(false);
+  const [forgot, setForgot] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    setBusy(true);
+    setBusy(true); setNote('');
     try {
-      setError(await (creating ? signup : login)(phone, password));
+      if (forgot) {
+        const err = await (resetPassword ? resetPassword(email) : Promise.resolve('Password reset isn’t available here.'));
+        setError(err);
+        if (!err) setNote(`A link to set a new password is on its way to ${email.trim()}. Open it on this device. Check spam if you can’t see it.`);
+      } else setError(await (creating ? signup : login)(by === 'email' ? email : phone, password));
     } catch (err) {
       console.error('Could not sign in.', err);
       setError('Could not sign in. Check your internet connection and try again.');
@@ -331,46 +342,100 @@ function Login() {
     <main className="login-wrap">
       <section className="card login-card">
         <h2 className="login-logo"><Logo size={40} /></h2>
-        <p className="mu">{creating ? 'Create your account.' : 'Sign in to continue.'}</p>
+        <p className="mu">{forgot ? 'Reset your password.' : creating ? 'Create your account.' : 'Sign in to continue.'}</p>
+        {forgot ? null : (
+          <div className="vtog login-by" role="group" aria-label="Sign in with">
+            <button type="button" className={by === 'phone' ? 'on' : ''} aria-pressed={by === 'phone'} onClick={() => setBy('phone')}>📱 Phone</button>
+            <button type="button" className={by === 'email' ? 'on' : ''} aria-pressed={by === 'email'} onClick={() => setBy('email')}>✉️ Email</button>
+          </div>
+        )}
         <form onSubmit={submit}>
+          {by === 'email' || forgot ? (
+            <label>
+              ✉️ Email
+              <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" required />
+            </label>
+          ) : (
+            <label>
+              📱 Phone number
+              <span className="login-phone-control">
+                <span className="login-country-code" aria-label="Country code">+91</span>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
+                  autoComplete="tel-national"
+                  maxLength={10}
+                  pattern="[0-9]{10}"
+                  title="Enter your 10-digit phone number"
+                  placeholder="10-digit phone number"
+                  required
+                />
+              </span>
+            </label>
+          )}
+          {forgot ? null : (
+            <label>
+              🔑 Password
+              <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={creating ? 'new-password' : 'current-password'} minLength={creating ? 6 : undefined} required />
+            </label>
+          )}
+          {error ? <p role="alert" style={{ color: 'var(--rd)' }}>{error}</p> : null}
+          {note ? <p role="status" style={{ color: 'var(--ac)' }}>{note}</p> : null}
+          <button className="btn" disabled={busy}>{busy ? 'Please wait…' : forgot ? 'Send reset link' : creating ? 'Create account' : 'Login'}</button>
+        </form>
+        {forgot ? (
+          <p className="mu login-warning"><a href="#" onClick={(e) => { e.preventDefault(); setForgot(false); setError(''); setNote(''); }}>← Back to log in</a></p>
+        ) : (
+          <>
+            {!creating ? (
+              <p className="mu login-warning" style={{ marginTop: 0 }}>
+                {by === 'email'
+                  ? <a href="#" onClick={(e) => { e.preventDefault(); setForgot(true); setError(''); }}>Forgot password?</a>
+                  : <>Forgot your password? A phone-number account can’t get a reset email, so ask the app’s owner to reset it, or sign in with email next time.</>}
+              </p>
+            ) : null}
+            <p className="mu login-warning">
+              {creating ? 'Already have an account? ' : 'New here? '}
+              <a href="#" onClick={(e) => { e.preventDefault(); setCreating(!creating); setError(''); setNote(''); }}>{creating ? 'Log in' : 'Create an account'}</a>
+              {' '}· Your data is saved to your account, so it is the same on every device you sign in on.
+            </p>
+          </>
+        )}
+      </section>
+    </main>
+  );
+}
+
+/** 🔑 Opened from a password-reset email: choose a new password, then the app opens. */
+function NewPassword() {
+  const { setNewPassword } = useStore();
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  return (
+    <main className="login-wrap">
+      <section className="card login-card">
+        <h2 className="login-logo"><Logo size={40} /></h2>
+        <p className="mu">Set a new password for your account.</p>
+        <form onSubmit={async (e) => { e.preventDefault(); setBusy(true); setError(setNewPassword ? await setNewPassword(password) : 'Not available here.'); setBusy(false); }}>
           <label>
-            📱 Phone number
-            <span className="login-phone-control">
-              <span className="login-country-code" aria-label="Country code">+91</span>
-              <input
-                type="tel"
-                inputMode="numeric"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value.replace(/\D/g, '').slice(0, 10))}
-                autoComplete="tel-national"
-                maxLength={10}
-                pattern="[0-9]{10}"
-                title="Enter your 10-digit phone number"
-                placeholder="10-digit phone number"
-                required
-              />
-            </span>
-          </label>
-          <label>
-            🔑 Password
-            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete={creating ? 'new-password' : 'current-password'} minLength={creating ? 6 : undefined} required />
+            🔑 New password
+            <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} autoComplete="new-password" required />
           </label>
           {error ? <p role="alert" style={{ color: 'var(--rd)' }}>{error}</p> : null}
-          <button className="btn" disabled={busy}>{busy ? 'Please wait…' : creating ? 'Create account' : 'Login'}</button>
+          <button className="btn" disabled={busy}>{busy ? 'Please wait…' : 'Save new password'}</button>
         </form>
-        <p className="mu login-warning">
-          {creating ? 'Already have an account? ' : 'New here? '}
-          <a href="#" onClick={(e) => { e.preventDefault(); setCreating(!creating); setError(''); }}>{creating ? 'Log in' : 'Create an account'}</a>
-          {' '}· Your data is saved to your account, so it is the same on every device you sign in on.
-        </p>
       </section>
     </main>
   );
 }
 
 export default function Shell() {
-  const { authReady, authenticated } = useStore();
+  const { authReady, authenticated, recovering } = useStore();
   if (!authReady) return <Preloader />;
+  if (authenticated && recovering) return <NewPassword />;
   return authenticated ? <AppShell /> : <Login />;
 }
 

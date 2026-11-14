@@ -9,7 +9,7 @@ import { withSubjects } from './wordsubjects';
 import { FIN_CATS_KEY, PROD_CATS_KEY, seedFinCats, seedProdCats, withCatIcons, withProdIcons } from './categories';
 import { createVault, hasPlain, isSealed, mapSections, openRows, rewrapVault, SEALED, sealRows, unlockVault, VaultMeta } from './vault';
 import { REPEAT_KEYS, upgrade, withRepeat, withTodoStatus } from './upgrade';
-import { emailPhone, phoneEmail, supabase, supabaseConfigured } from './supabase';
+import { emailPhone, isRealEmail, loginEmail, phoneEmail, supabase, supabaseConfigured } from './supabase';
 import { Preloader } from '@/components/Preloader';
 import { checkRestricted, doneFile, dropSnapshot, isOffline, isRestricted, lastUser, pendingFile, pendingFiles, queueFile, readSnapshot, rememberUser, storedUserId, writeSnapshot } from './offline';
 import { url as sbUrl, key as sbKey } from './supabase';
@@ -38,8 +38,14 @@ type Ctx = {
   authReady: boolean;
   authenticated: boolean;
   /** '' when signed in, otherwise what went wrong */
-  login: (phone: string, password: string) => Promise<string>;
-  signup: (phone: string, password: string) => Promise<string>;
+  /** a 10-digit phone number or an email */
+  login: (id: string, password: string) => Promise<string>;
+  signup: (id: string, password: string) => Promise<string>;
+  /** ✉️ an email account: a link to set a new password; '' when sent, else what went wrong */
+  resetPassword?: (email: string) => Promise<string>;
+  /** 🔑 opened from a password-reset link: set the new password ('' when done) */
+  recovering?: boolean;
+  setNewPassword?: (password: string) => Promise<string>;
   logout: () => Promise<void>;
   syncedAt: string;
   /** set while changes haven't reached Supabase (they keep retrying) */
@@ -84,9 +90,10 @@ export const useStore = () => useContext(StoreCtx);
 /** when you last clicked or pressed a key: a change soon after is yours (and can be undone) */
 let lastInput = 0;
 
-const authMessage = (msg: string) =>
-  /invalid login credentials/i.test(msg) ? 'Phone number or password is incorrect.'
-  : /already registered/i.test(msg) ? 'This phone number already has an account. Log in instead.'
+const authMessage = (msg: string, email = false) =>
+  /invalid login credentials/i.test(msg) ? `${email ? 'Email' : 'Phone number'} or password is incorrect.`
+  : /already registered/i.test(msg) ? `This ${email ? 'email' : 'phone number'} already has an account. Log in instead.`
+  : /rate limit|too many/i.test(msg) ? 'Too many tries just now. Wait a few minutes and try again.'
   : /fetch/i.test(msg) ? 'Could not reach the server. Check your internet connection.'
   : msg;
 
@@ -349,6 +356,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return;
     }
     const { data: sub } = supabase.auth.onAuthStateChange((_event, session) => {
+      // 🔑 opened from a password-reset email: ask for the new password before anything else
+      if (_event === 'PASSWORD_RECOVERY') setRecovering(true);
       let id = session?.user.id || null;
       // 📴 offline, Supabase can't refresh an expired login and reports nobody; the session it keeps here still says who it is
       if (!id && _event === 'INITIAL_SESSION' && typeof navigator !== 'undefined' && navigator.onLine === false) id = storedUserId((supabase.auth as any).storageKey) || lastUser() || null;
@@ -422,15 +431,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => { clearTimeout(soon); if (liveCh === live) liveCh = null; supabase.removeChannel(live); };
   }, [authenticated, pull]);
 
-  const login = useCallback(async (phone: string, password: string) => {
-    const { error } = await supabase.auth.signInWithPassword({ email: phoneEmail(phone), password });
-    return error ? authMessage(error.message) : '';
+  // 📱 a phone number logs in as its made-up address (as always); ✉️ an email as itself
+  const login = useCallback(async (id: string, password: string) => {
+    const { error } = await supabase.auth.signInWithPassword({ email: loginEmail(id), password });
+    return error ? authMessage(error.message, id.includes('@')) : '';
   }, []);
-  const signup = useCallback(async (phone: string, password: string) => {
+  const signup = useCallback(async (id: string, password: string) => {
+    if (id.includes('@') && !isRealEmail(id)) return 'Enter a valid email address.';
     if (password.length < MIN_PASSWORD) return `Use a password of at least ${MIN_PASSWORD} characters.`;
-    const { data, error } = await supabase.auth.signUp({ email: phoneEmail(phone), password });
-    if (error) return authMessage(error.message);
+    const { data, error } = await supabase.auth.signUp({ email: loginEmail(id), password });
+    if (error) return authMessage(error.message, id.includes('@'));
     if (!data.session) return 'Account created, but Supabase is waiting for an email confirmation. Turn off “Confirm email” in Supabase › Authentication › Sign In / Providers › Email, then log in.';
+    return '';
+  }, []);
+  const resetPassword = useCallback(async (email: string) => {
+    if (!isRealEmail(email)) return 'Enter the email address your account uses.';
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), { redirectTo: `${window.location.origin}/` });
+    return error ? authMessage(error.message, true) : '';
+  }, []);
+  const [recovering, setRecovering] = useState(false);
+  const setNewPassword = useCallback(async (password: string) => {
+    if (password.length < MIN_PASSWORD) return `Use a password of at least ${MIN_PASSWORD} characters.`;
+    const { error } = await supabase.auth.updateUser({ password });
+    if (error) return authMessage(error.message, true);
+    setRecovering(false);
     return '';
   }, []);
   const logout = useCallback(async () => {
@@ -563,7 +587,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   setWeekStart(S.prof && S.prof.wstart);
   const list = (k: string) => S[k] || [];
   return (
-    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, logout, syncedAt, saveError, loginPhone, add, del, patch, setKey, replaceAll, undo, undoLabel, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
+    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, resetPassword, recovering, setNewPassword, logout, syncedAt, saveError, loginPhone, add, del, patch, setKey, replaceAll, undo, undoLabel, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
       {children}
     </StoreCtx.Provider>
   );
