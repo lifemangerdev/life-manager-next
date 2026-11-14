@@ -1,7 +1,7 @@
 'use client';
 import { stockAs, stockText } from '@/lib/budstock';
 import { Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { bizIds, C, Field, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, C, Field, NAV, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
@@ -1498,6 +1498,37 @@ export const Podcasts = () => <StatusList k="pod" label="Podcasts" statuses={['T
 // 📰 a pasted blog link fills in its title and cover (where the site shares them)
 const fillBlog = (form: HTMLFormElement, name: string) => { if (name !== 'url') return; const u = ((form.elements as any).namedItem('url') as HTMLInputElement | null)?.value.trim() || ''; if (/^https?:\/\//i.test(u)) fillFromLink(form, u); };
 export const Blogs = () => <StatusList k="blog" label="Blogs" statuses={['To read', 'Reading', 'Read']} empty="No blogs or articles yet." tabs={[['To read', '📚 To read'], ['Reading', '📖 Reading'], ['Read', '✅ Read']]} person={['Author', 'author']} onChange={fillBlog} />;
+/** 🔖 Where each tag is used: list name → how many rows, across every list with a Tags field. */
+export function tagUses(list: (k: string) => any[]) {
+  const uses = new Map<string, { tag: string; where: Map<string, number> }>();
+  Object.entries(C).forEach(([k, c]) => c.f.filter((f) => f.t === 'tags').forEach((f) => list(k).forEach((r: any) => ([] as any[]).concat(r[f.n] || []).forEach((t: any) => {
+    const tag = String(t || '').trim().replace(/^#+/, ''), key = tag.toLowerCase();
+    if (!tag) return;
+    const u = uses.get(key) || { tag, where: new Map<string, number>() };
+    const name = ADD_NAMES[k] || NAV.flatMap((n) => n.subs).find((s) => s.k === k)?.t || k;
+    u.where.set(name, (u.where.get(name) || 0) + 1);
+    uses.set(key, u);
+  }))));
+  return uses;
+}
+const ADD_NAMES: Record<string, string> = { exp: 'Expenses', inc: 'Money in', bud: 'Budget', todo: 'Todo', goal: 'Goals', word: 'Words', road: 'Roads', ven: 'Organization', bank: 'Banks', con: 'Contacts', note: 'Notes' };
+export function CustomTags() {
+  const { list, add } = useStore();
+  const uses = tagUses(list);
+  const mine = new Set(list('ctag').map((r: any) => String(r.name || '').trim().replace(/^#+/, '').toLowerCase()));
+  const loose = [...uses.values()].filter((u) => !mine.has(u.tag.toLowerCase())).sort((a, b) => a.tag.localeCompare(b.tag));
+  const addLoose = () => { const now = Date.now(), at = new Date().toISOString(); loose.forEach((u, i) => add('ctag', { id: now + i, name: u.tag, icon: '', notes: '', created: at })); };
+  return (
+    <>
+      <Hint>Your own tags. Every Tags box in the app (expenses, budget, tasks, roads…) suggests them first; each one shows where it’s used.</Hint>
+      {loose.length ? <div className="lbar" style={{ marginBottom: 8, gap: 8, flexWrap: 'wrap' }}><span className="mu">{loose.length} tag{loose.length === 1 ? '' : 's'} already used but not here: {loose.slice(0, 8).map((u) => `#${u.tag}`).join(', ')}{loose.length > 8 ? '…' : ''}</span><button type="button" className="fclear" onClick={addLoose}>＋ Add {loose.length === 1 ? 'it' : `all ${loose.length}`}</button></div> : null}
+      <Crud k="ctag" editable confirmDelete="custom tag" addLabel="Add custom tag" empty="No custom tags yet: add one, e.g. urgent or family."
+        titlePrefix={(r) => (r.icon ? `${r.icon} ` : '🔖 ')}
+        extra={[{ l: 'Used in', ic: '📍', cell: (r) => { const u = uses.get(String(r.name || '').trim().replace(/^#+/, '').toLowerCase()); return u ? <span>{[...u.where.entries()].map(([w, n]) => <span key={w} className="tag">{w} · {n}</span>)}</span> : <span className="mu">Not used yet</span>; } }]} />
+    </>
+  );
+}
+
 /** 📋 Many sectors / localities at once: one per line, "Name (City)" puts the city in its own field. */
 export function parseSectorLines(text: string) {
   return text.split(/\r?\n/).map((l) => l.replace(/^\s*[-•*\d.)]+\s+/, '').trim()).filter(Boolean).map((l) => {
@@ -1582,7 +1613,7 @@ export function Places() {
       ownView={{ label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="soc" rows={rows} none="No sector" groupOf={(x) => { const s = list('sect').find((y: any) => String(y.id) === String(x.sect)); return s ? [s.name, s.city].filter(Boolean).join(', ') : ''; }} img={(x) => (x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏡</span>)} onOpen={act.edit} /> }} />
   </>);
   if (tab === 'road') return (<>{tabs}
-    <Crud k="road" editable confirmDelete="road" addLabel="Add road" onDeleted={(r) => list('soc').filter((x: any) => String(x.road) === String(r.id)).forEach((x: any) => patch('soc', x.id, { road: '' }))} empty="No roads yet: add one, e.g. Golf Course Road, and pick the sectors / localities it passes through."
+    <Crud k="road" editable confirmDelete="road" addLabel="Add road" tableHide={['photo']} onDeleted={(r) => list('soc').filter((x: any) => String(x.road) === String(r.id)).forEach((x: any) => patch('soc', x.id, { road: '' }))} empty="No roads yet: add one, e.g. Golf Course Road, and pick the sectors / localities it passes through."
       ownView={{ label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="road" rows={rows} none="No sector" groupOf={(r) => ([] as any[]).concat(r.sects || []).map((sid: any) => { const s = list('sect').find((x: any) => String(x.id) === String(sid)); return s ? [s.name, s.city].filter(Boolean).join(', ') : ''; }).filter(Boolean)} img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🛣️</span>)} onOpen={act.edit} /> }} />
   </>);
   if (tab === 'bldg') return (<>{tabs}

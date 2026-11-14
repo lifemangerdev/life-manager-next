@@ -1127,14 +1127,17 @@ export const C: Record<string, Collection> = {
     f('city', 'City', '🏙️', 'combo', { opt: true, filter: true, from: [['sect', 'city'], ['plc', 'city']], ph: 'e.g. Noida' }),
     f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
     f('pin', 'PIN code', '📮', 'text', { opt: true, ph: 'e.g. 201301' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
+  // 🔖 Lists › Custom tags: your own tags, suggested in every Tags box across the app
+  ctag: { f: [f('name', 'Tag', '🔖', 'text', { ph: 'e.g. urgent, family, side project' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. ⭐' }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'name', asc: true, unique: 'name' },
   // 🛣️ Lists › Places › Roads: a road, its city, and the sectors / localities it runs through
   road: { f: [f('name', 'Road', '🛣️', 'text', { ph: 'e.g. Golf Course Road, MG Road' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('city', 'City', '🏙️', 'combo', { opt: true, filter: true, from: [['road', 'city'], ['sect', 'city'], ['plc', 'city']], ph: 'e.g. Gurugram' }),
     f('sects', 'Sectors / localities it passes through', '🏘️', 'ref', { ref: 'sect', many: true, search: true, rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', opt: true, filter: true }),
     f('loc', 'Google Maps location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
+    f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. highway, traffic' }),
     f('notes', 'Notes', '🗒️')], sort: 'name', asc: true,
     // the add / edit form in two boxes: the road, and the rest (photos — the cover and more — location, notes)
-    sections: [['📝 Main', ['name', 'city', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'notes']]] },
+    sections: [['📝 Main', ['name', 'city', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'tags', 'notes']]] },
   // 🏡 Lists › Places › Residentials: a housing society, township or homes, its type and who it's for, the sector / locality and road it's on
   soc: { f: [f('name', 'Residential', '🏡', 'text', { ph: 'e.g. DLF Belvedere Park, Palam Vihar' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('rtype', 'Type', '🏘️', 'select', { opts: () => RES_TYPES, none: '— Pick its type', opt: true, filter: true }),
@@ -1286,7 +1289,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }], hrAfter: true },
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' }, { k: 'tags', t: 'Custom tags' },
     { k: 'skin', t: 'Skin care', g: 'Belongings' }, { k: 'cloth', t: 'Grooming', g: 'Belongings' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },

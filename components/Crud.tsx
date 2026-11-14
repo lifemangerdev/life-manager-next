@@ -293,6 +293,8 @@ function useSuggestions(f: Field, k: string): Sug[] {
   // a combo with fixed options (e.g. countries) suggests those, plus anything already typed in this list
   (f.o || []).forEach((v: string) => out.set(v.toLowerCase(), { v, hint: f.oHint }));
   (f.opts ? f.opts(list) : []).forEach((v: string) => out.set(v.toLowerCase(), { v, hint: f.oHint }));
+  // 🔖 every Tags box suggests your custom tags (Lists › Custom tags) first
+  if (f.t === 'tags') list('ctag').forEach((r: any) => { const v = String(r.name || '').trim().replace(/^#+/, ''); if (v) out.set(v.toLowerCase(), { v, hint: `${r.icon ? r.icon + ' ' : '🔖 '}Custom tag`, rank: -1 }); });
   (f.from || [[k, f.n]]).forEach(([c, n, label, after], i) =>
     list(c).forEach((r: any) =>
       [].concat(r[n] || []).forEach((v: string) => {
@@ -1930,7 +1932,7 @@ const AUTO_PIC = ['goal', 'word', 'bud', 'todo', 'hab', 'sch', 'schi', 'bag', 'p
 const NOUNS: Record<string, string> = {
   frl: 'client', ht: 'height', wt: 'weight', inc: 'income', debt: 'debt', inv: 'investment', meal: 'meal', dish: 'dish', exer: 'exercise', yoga: 'pose', pod: 'podcast', water: 'drink', wp: 'workout', wl: 'workout', chk: 'checkup', wk: 'job',
   prj: 'project', tl: 'time log', mt: 'meeting', sk: 'skill', todo: 'task', ev: 'event', pw: 'login', shop: 'item', hab: 'habit', mus: 'song', sav: 'savings goal', biz: 'business', crs: 'course', video: 'video', nm: 'person', word: 'word', cdoc: 'document',
-  idea: 'idea', bag: 'bag', sect: 'sector / locality', bldg: 'office building', road: 'road', soc: 'residential', qt: 'quote', goal: 'goal', fb: 'feature request', bug: 'bug report',
+  idea: 'idea', bag: 'bag', sect: 'sector / locality', bldg: 'office building', ctag: 'custom tag', road: 'road', soc: 'residential', qt: 'quote', goal: 'goal', fb: 'feature request', bug: 'bug report',
 };
 
 // lists that open in the List view until another view is picked

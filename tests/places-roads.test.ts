@@ -13,7 +13,8 @@ const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() 
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('a road has a name, city and the sectors / localities it passes through (several)', () => {
-  expect(C.road.f.map((f) => f.n)).toEqual(['name', 'photo', 'city', 'sects', 'loc', 'notes']);
+  expect(C.road.f.map((f) => f.n)).toEqual(['name', 'photo', 'city', 'sects', 'loc', 'tags', 'notes']);
+  expect(C.road.f.find((f) => f.n === 'tags')).toMatchObject({ t: 'tags' });
   expect(C.road.f.find((f) => f.n === 'sects')).toMatchObject({ t: 'ref', ref: 'sect', many: true });
 });
 
@@ -28,6 +29,8 @@ it('Places has a 🛣️ Roads tab, and each sector lists its roads', async () =
   await act(async () => { tab(/Roads/).click(); });
   expect(el.textContent).toContain('MG Road');
   expect(el.textContent).toContain('NH 48');
+  // the table has no Photo column
+  expect([...el.querySelectorAll('thead th')].some((th) => /Photo/.test(th.textContent || ''))).toBe(false);
   await act(async () => { tab(/Sector/).click(); });
   const row = [...el.querySelectorAll('tbody tr')].find((tr) => tr.textContent?.includes('Sector 24'))!;
   expect(row.textContent).toContain('🛣️ 2');
@@ -35,7 +38,7 @@ it('Places has a 🛣️ Roads tab, and each sector lists its roads', async () =
 });
 
 it('the road form: Main (name, city, sectors) and Other (photos, Google Maps location, notes)', () => {
-  expect(C.road.sections).toEqual([['📝 Main', ['name', 'city', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'notes']]]);
+  expect(C.road.sections).toEqual([['📝 Main', ['name', 'city', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'tags', 'notes']]]);
 });
 
 it('adding a road: its sectors / localities are a search box with chips, not a checklist', async () => {
