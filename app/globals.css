@@ -1038,3 +1038,4 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 .rt ul[data-chk]>li[data-done]::before,.ed ul[data-chk]>li[data-done]::before{background:var(--ac);border-color:var(--ac)}
 .rt ul[data-chk]>li[data-done]::after,.ed ul[data-chk]>li[data-done]::after{content:'✓';position:absolute;left:3px;top:.05em;font-size:12px;font-weight:700;color:var(--acx,#fff);pointer-events:none}
 .rt ul[data-chk]>li[data-done],.ed ul[data-chk]>li[data-done]{text-decoration:line-through;color:var(--mu)}
+.fextra .near-filters{justify-content:flex-start;margin:4px 0 6px}

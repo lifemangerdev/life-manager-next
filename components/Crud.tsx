@@ -2032,6 +2032,7 @@ export function Crud({
   noSubBox,
   copyNames,
   openInTable,
+  filtersExtra,
   childLabel,
   childIcon,
   tableHide,
@@ -2117,6 +2118,8 @@ export function Crud({
   copyNames?: boolean;
   /** in the table too, the name opens the row (onOpen): a click on it, or 📄 beside it; the text is the button's title */
   openInTable?: string;
+  /** more filters of the page's own, shown at the top of ⚙️ Filters (e.g. Places' distance and direction) */
+  filtersExtra?: ReactNode;
   /** what a child is called on the add button, e.g. "sub-task" */
   childLabel?: string;
   childIcon?: string; // the add-a-child button shows this instead of ↳＋ (e.g. 🎨 for a budget variation), and the Duplicate pop-up offers it too
@@ -2847,6 +2850,7 @@ export function Crud({
           </div>
         ) : null}
       </div>
+      {hasFilters && filtersOpen && filtersExtra ? <div className="fextra">{filtersExtra}</div> : null}
       {hasFilters && filtersOpen ? <FilterBar fields={hideCols ? c.f.filter((f) => !hideCols.includes(f.n)) : c.f} rows={base} flt={flt} setFlt={setFlt} nameF={nameF} stamps={stampFilters} shown={rows.length} done={!!c.done} total={moneyF ? <b className="ftotal">Total {moneyF.l.toLowerCase()}: {money(rows.reduce((a: number, r: any) => a + (+r[moneyF.n] || 0), 0))}</b> : null} /> : null}
       {otherSide ? (
         <p className="mu scopenote">

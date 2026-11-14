@@ -42,9 +42,13 @@ it('🧭 By direction: places around you on a compass (North up), in Everything 
   expect(pts.map((g) => g.querySelector('text.dm-ic')!.textContent).sort()).toEqual(['🏨', '🏨', '🏫']);
   expect(svg.querySelector('.dm-face')).not.toBeNull();
   expect(el.textContent).toContain('1 without a location');
-  // a click opens it in its own tab
+  // a click opens its page
   await act(async () => { (pts.find((g) => g.querySelector('text.dm-l')!.textContent === 'South School') as any).dispatchEvent(new MouseEvent('click', { bubbles: true })); });
-  expect(el.querySelector('[role="tab"][aria-selected="true"]')!.textContent).toMatch(/Schools/);
+  // it opens the place's own page
+  expect(el.ownerDocument.querySelector('.sect-page')).not.toBeNull();
+  expect(el.ownerDocument.body.textContent).toContain('South School');
+  await act(async () => { (el.ownerDocument.querySelector('.fullv-bar button') as HTMLButtonElement).click(); });
+  await act(async () => { ([...el.querySelectorAll('[role="tab"]')].find((b) => /Schools/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   // the tab has its own By direction view
   expect([...el.querySelectorAll('button')].some((b) => /By direction/.test(b.textContent || ''))).toBe(true);
   vi.unstubAllGlobals();

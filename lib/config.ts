@@ -511,7 +511,8 @@ const REGION = (n: 'city' | 'state' | 'country') => f(n, n === 'city' ? 'City' :
 const PIN_F = () => f('pin', 'PIN code', '📮', 'text', { opt: true, filter: true, ph: 'e.g. 122002' });
 /** 💹 The economic class of a place's people / area */
 export const ECON_CLASSES = ['Upper class', 'Upper-middle class', 'Middle class', 'Lower-middle class', 'Lower class'];
-const ECON_F = () => f('eclass', 'Economic class', '💹', 'select', { o: ECON_CLASSES, none: '—', opt: true, filter: true, ranked: true });
+// several can apply (a sector with both upper and middle class homes)
+const ECON_F = () => f('eclass', 'Economic class', '💹', 'multi', { o: ECON_CLASSES, opt: true, filter: true });
 export const REGION_F = (pin = true): Field[] => [REGION('city'), REGION('state'), REGION('country'), ...(pin ? [PIN_F()] : [])];
 /** 📍 Where a place is (hotels, co-living / PG, schools): address, Google Maps location, sector / locality and road */
 const WHERE_F = (): Field[] => [
