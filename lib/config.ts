@@ -1124,6 +1124,12 @@ export const C: Record<string, Collection> = {
     f('city', 'City', '🏙️', 'combo', { opt: true, filter: true, from: [['sect', 'city'], ['plc', 'city']], ph: 'e.g. Noida' }),
     f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
     f('pin', 'PIN code', '📮', 'text', { opt: true, ph: 'e.g. 201301' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
+  // 🛣️ Lists › Places › Roads: a road, its city, and the sectors / localities it runs through
+  road: { f: [f('name', 'Road', '🛣️', 'text', { ph: 'e.g. Golf Course Road, MG Road' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+    f('city', 'City', '🏙️', 'combo', { opt: true, filter: true, from: [['road', 'city'], ['sect', 'city'], ['plc', 'city']], ph: 'e.g. Gurugram' }),
+    f('sects', 'Sectors / localities it passes through', '🏘️', 'ref', { ref: 'sect', many: true, rl: (r) => [r.name, r.city].filter(Boolean).join(', '), opt: true, filter: true }),
+    f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
+    f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   bldg: { f: [f('name', 'Building', '🏢', 'text', { ph: 'e.g. Tower B, Galaxy Business Park' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '— Pick its sector', filter: true, search: true, addNew: 'sector' }),
     f('btype', 'Type', '🧭', 'select', { o: ['Residential', 'Office', 'Shop / Mall', 'Hospital', 'School / College', 'Government', 'Other'], none: '—', opt: true, filter: true }),
