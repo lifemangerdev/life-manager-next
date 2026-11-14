@@ -1,16 +1,14 @@
 'use client';
 import { ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 import { autoSaver } from '@/lib/autosave';
-import { onDay } from '@/lib/workout';
-import { festivalOn, FIXED_DAYS, MOVING_FESTIVALS, todoOpen } from '@/lib/config';
+import { festivalOn, FIXED_DAYS, MOVING_FESTIVALS } from '@/lib/config';
 import { budgetSpent } from './finance';
-import { fmtDur, Running, totalMins } from './timer';
-import { useBody } from './health';
+import { Running } from './timer';
 import { Weather } from '../Weather';
 import { useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { NeedsToday, WeeklyReview } from './today';
-import { daysUntilAnnual, ld, money, sumOf, today, todayName, weekStartOf, fmtDate, fmtTime } from '@/lib/util';
-import { activeHabits, hDone, dayItems, habDueOn, openJournalEntry } from './planner';
+import { ld, money, sumOf, today, weekStartOf, fmtDate } from '@/lib/util';
+import { dayItems } from './planner';
 
 export const NavCtx = createContext<(tab: string, sub: string) => void>(() => {});
 
@@ -53,31 +51,6 @@ export function HomeCard({ go, icon, title, rows }: { go?: string; icon: string;
 const red = (v: ReactNode, cond: boolean) => (cond ? <span style={{ color: 'var(--rd)' }}>{v}</span> : v);
 
 const fmtDay = (iso: string) => fmtDate(iso);
-
-/** The date `days` days or `years` years before today (29 Feb falls back to 28 Feb in non-leap years). */
-const daysAgo = (days: number) => { const d = new Date(); d.setDate(d.getDate() - days); return ld(d); };
-const yearsAgo = (years: number) => {
-  const d = new Date(), y = d.getFullYear() - years, m = d.getMonth();
-  return ld(new Date(y, m, Math.min(d.getDate(), new Date(y, m + 1, 0).getDate())));
-};
-/** A month back on the same day (31 Mar → 28 / 29 Feb). */
-const monthsAgo = (months: number) => {
-  const d = new Date(), y = d.getFullYear(), m = d.getMonth() - months;
-  return ld(new Date(y, m, Math.min(d.getDate(), new Date(y, m + 1, 0).getDate())));
-};
-// the Words card: words learned on these days
-const WORD_BACK: [string, () => string][] = [
-  ['Today', () => daysAgo(0)], ['7 days ago', () => daysAgo(7)], ['1 month ago', () => monthsAgo(1)], ['1 year ago', () => yearsAgo(1)], ['5 years ago', () => yearsAgo(5)],
-];
-const JR_BACK: [string, () => string][] = [
-  ['Today', () => daysAgo(0)], ['7 days ago', () => daysAgo(7)], ['30 days ago', () => daysAgo(30)],
-  ['1 year ago', () => yearsAgo(1)], ['5 years ago', () => yearsAgo(5)], ['10 years ago', () => yearsAgo(10)], ['20 years ago', () => yearsAgo(20)],
-];
-/** First few words of a journal entry, as plain text. */
-const jrSnippet = (r: any) => {
-  const t = (r.html ? r.html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"') : String(r.text || '')).replace(/\s+/g, ' ').trim();
-  return t ? (t.length > 32 ? t.slice(0, 31) + '…' : t) : r.photo ? '📷 Photo' : '✓ Written';
-};
 
 /** Photos taken on today's date in earlier years ("2 years ago · 24 Oct 2024"). */
 function OnThisDay({ photos }: { photos: any[] | null }) {
@@ -178,28 +151,11 @@ export function Home() {
   const [pFrom, pTo] = periodRange(per, t);
   const pLabel = PERIODS.find(([k]) => k === per)![1].toLowerCase();
   const inP = (d: any) => !!d && String(d).slice(0, 10) >= pFrom && String(d).slice(0, 10) <= pTo;
-  const pDays = Math.round((new Date(pTo + 'T12:00').getTime() - new Date(pFrom + 'T12:00').getTime()) / 864e5) + 1;
-  const isToday = per === 'today';
-  const goal = +S.calGoal || 2000;
-  const kcal = sumOf(list('meal'), 'cal', (r) => inP(r.date));
   const inc = sumOf(list('inc'), 'amt', (r) => inP(r.date));
   const exp = sumOf(list('exp'), 'amt', (r) => inP(r.date));
   const nw = sumOf(list('inv'), 'val') + sumOf(list('bank'), 'bal') - sumOf(list('debt'), 'bal');
   const tl = sumOf(list('bud'), 'lim');
   const used = list('bud').reduce((a: number, b: any) => a + budgetSpent(b, list('exp'), list('bud')), 0);
-  const body = useBody();
-  const td = todayName();
-  const plan = list('wp').filter((r: any) => onDay(r, td)).map((r: any) => r.ex).join(', ');
-  const open = list('todo').filter(todoOpen);
-  const evs = list('ev').filter((e: any) => e.date >= t).sort((a: any, b: any) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || ''))).slice(0, 3);
-  // today's & tomorrow's birthdays, anniversaries and first-met dates (no birthdays for people who've passed away)
-  const relDays: [string, ReactNode][] = [];
-  ([['bday', '🎂 Birthday'], ['anniv', '💍 Marriage anniversary'], ['died', '🕊️ Death anniversary'], ['metOnline', '🌐 First met online'], ['met', '👋 First met in person']] as const).forEach(([n, l]) =>
-    [0, 1].forEach((d) => {
-      const who = list('con').filter((c: any) => c[n] && !(n === 'bday' && c.died) && daysUntilAnnual(c[n]) === d).map((c: any) => c.name);
-      if (who.length) relDays.push([`${l} ${d ? 'tomorrow' : 'today'}`, who.join(', ')]);
-    }));
-  const job = list('wk').find((j: any) => !j.end);
   const dob = S.me && S.me.dob;
   const lifeDay = dob ? Math.round((new Date(t).getTime() - new Date(dob).getTime()) / 864e5) : -1;
   const dobDate = dob ? new Date(dob + 'T12:00') : null;
@@ -319,74 +275,6 @@ export function Home() {
         ['Budget used', tl ? red(Math.round((used / tl) * 100) + '%', used > tl) : 'Not set'],
         ['Net worth', money(nw)],
       ]} />
-      <HomeCard go="health:x" icon="🏃" title="Physical" rows={[
-        isToday ? [`Workout today (${td})`, plan || 'Rest day'] : [`Workout days ${pLabel}`, new Set(list('wl').filter((r: any) => inP(r.date)).map((r: any) => r.date)).size],
-        ['Weight / BMI', body.w ? `${body.w.w} kg${body.bmi ? ` · ${body.bmi.toFixed(1)}` : ''}` : '—'],
-      ]} />
-      <HomeCard go="diet:x" icon="🥗" title="Diet" rows={[
-        ['Diet type', S.dtype || 'Not set'],
-        isToday ? ['Calories today', red(`${kcal} / ${goal} kcal`, kcal > goal)] : [`Calories ${pLabel}`, `${kcal.toLocaleString('en-IN')} kcal · ${Math.round(kcal / pDays).toLocaleString('en-IN')} a day`],
-        [`Meals logged ${pLabel}`, list('meal').filter((r: any) => inP(r.date)).length],
-      ]} />
-      <HomeCard go="work:wk" icon="💼" title="Work" rows={[
-        ['Current job', job ? `${job.role} · ${job.company}` : 'None'],
-        ['Freelance', list('frl').filter((x: any) => x.status === 'Ongoing').map((x: any) => x.client).join(', ') || 'None ongoing'],
-        ['Business', list('biz').filter((b: any) => b.status === 'Active').map((b: any) => b.name + (b.role ? ` (${b.role})` : '')).join(', ') || 'None'],
-        [`Time tracked ${pLabel}`, fmtDur(totalMins(list('tt').filter((r: any) => inP(r.date)))) || '0m'],
-      ]} />
-      {/* today: its open tasks, by time (a task's start time, else its due time); another period: what was done and is due in it */}
-      {isToday ? null : <HomeCard go="todo:x" icon="✅" title={`Todo · ${pLabel}`} rows={[
-        ['Completed', list('todo').filter((x: any) => x.status === 'Completed' && inP(x.edited || x.created)).length],
-        ['Due and still open', open.filter((x: any) => inP(x.due)).length],
-        ['Added', list('todo').filter((x: any) => inP(x.created)).length],
-      ]} />}
-      {!isToday ? null : <HomeCard go="todo:x" icon="✅" title="Today's todo" rows={(() => {
-        const tdy = open.filter((x: any) => x.due === t).sort((a: any, b: any) => String(a.from || a.dueT || '99').localeCompare(String(b.from || b.dueT || '99')));
-        return tdy.length ? tdy.map((x: any) => [x.text || 'Untitled task', x.from || x.dueT ? fmtTime(x.from || x.dueT) : ''] as [string, ReactNode]) : [['Nothing due today', ''] as [string, ReactNode]];
-      })()} />}
-      {/* today: the habits due that aren't marked yet (neither ✓ done nor ✗ missed), by start time; another period: how many were done */}
-      {isToday ? null : <HomeCard go="habits:x" icon="🔁" title={`Habits · ${pLabel}`} rows={(() => {
-        const hs = activeHabits(list('hab')), days: string[] = [];
-        for (const d = new Date(pFrom + 'T12:00'); ld(d) <= pTo && days.length < 3700; d.setDate(d.getDate() + 1)) days.push(ld(d));
-        let due = 0, done = 0, miss = 0;
-        hs.forEach((h: any) => days.forEach((d) => { if (!habDueOn(h, d, list('hab'))) return; due++; if (hDone(h, d)) done++; else if ((h.log || {})[d] === 'x') miss++; }));
-        const best = hs.map((h: any) => [h.name, days.filter((d) => hDone(h, d)).length] as [string, number]).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).slice(0, 3);
-        return [['Done', `${done} of ${due} due${due ? ` (${Math.round((done / due) * 100)}%)` : ''}`], ['Missed', miss], ...best.map(([n, k]) => [`⭐ ${n}`, `${k}×`] as [string, ReactNode])];
-      })()} />}
-      {!isToday ? null : <HomeCard go="habits:x" icon="🔁" title="Habits pending today" rows={(() => {
-        const left = activeHabits(list('hab')).filter((h: any) => habDueOn(h, t, list('hab')) && !hDone(h, t) && (h.log || {})[t] !== 'x')
-          .sort((a: any, b: any) => String(a.from || '99').localeCompare(String(b.from || '99')));
-        return left.length ? left.map((h: any) => [h.name || 'Untitled habit', h.from ? fmtTime(h.from) : ''] as [string, ReactNode]) : [['All marked for today 🎉', ''] as [string, ReactNode]];
-      })()} />}
-      {/* today: what's coming up; another period: the events in it (the latest few) */}
-      <HomeCard go="cal:x" icon="📅" title={isToday ? 'Calendar' : `Calendar · ${pLabel}`} rows={(() => {
-        if (isToday) return evs.length ? evs.map((e: any) => [fmtDate(e.date) + (e.time ? ' ' + fmtTime(e.time) : ''), e.title] as [string, ReactNode]) : [['Upcoming', 'Nothing scheduled']];
-        const inPer = list('ev').filter((e: any) => inP(e.date)).sort((a: any, b: any) => (b.date + (b.time || '')).localeCompare(a.date + (a.time || '')));
-        return [['Events', inPer.length] as [string, ReactNode], ...inPer.slice(0, 3).map((e: any) => [fmtDate(e.date) + (e.time ? ' ' + fmtTime(e.time) : ''), e.title] as [string, ReactNode])];
-      })()} />
-      <HomeCard go="rel:contacts" icon="👥" title="Relationships" rows={relDays.length ? relDays : [['Today & tomorrow', 'Nothing special']]} />
-      {isToday ? null : <HomeCard go="jr:x" icon="📓" title={`Journal · ${pLabel}`} rows={(() => {
-        const es = list('jr').filter((e: any) => inP(e.date)).sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)));
-        return [[`Entries`, `${es.length} of ${pDays} day${pDays === 1 ? '' : 's'}`] as [string, ReactNode], ...es.slice(0, 2).map((e: any) => [fmtDate(e.date), <button key={e.id} className="lk" title={`Open entry for ${fmtDate(e.date)}`} onClick={() => { openJournalEntry(e.id); nav('jr', 'x'); }}>{jrSnippet(e)}</button>] as [string, ReactNode])];
-      })()} />}
-      {!isToday ? null : <HomeCard icon="📓" title="Journal" rows={JR_BACK.map(([l, at]) => {
-        const d = at(), e = list('jr').find((r: any) => r.date === d);
-        return [l, e ? <button className="lk" title={`Open entry for ${fmtDate(d)}`} onClick={() => { openJournalEntry(e.id); nav('jr', 'x'); }}>{jrSnippet(e)}</button> : <span className="mu">—</span>] as [string, ReactNode];
-      })} />}
-      {/* words learned today, and on this day a week, a month, a year and five years ago */}
-      <HomeCard go="study:word" icon="🔤" title="Words" rows={(() => {
-        const all = list('word').filter((w: any) => !w.arch), st = (v: string) => all.filter((w: any) => (w.status || 'Learning') === v).length;
-        const counts: ([string, ReactNode] | [string])[] = [['Total words', all.length], [`Added ${pLabel}`, all.filter((w: any) => inP(w.date)).length], ['⏸️ Not started', st('Not started')], ['🧠 Learning', st('Learning')], ['✅ Learned', st('Mastered')], ['Learned on']];
-        return [...counts, ...WORD_BACK.map(([l, at]) => {
-          const ws = all.filter((w: any) => w.date === at()).map((w: any) => w.word).filter(Boolean);
-          return [l, ws.length ? ws.join(', ') : <span className="mu">—</span>] as [string, ReactNode];
-        })];
-      })()} />
-      <HomeCard go="docs:x" icon="🗂️" title="Documents" rows={(() => {
-        const miss = ([['Aadhaar Card', 'adh'], ['PAN Card', 'pan'], ['Voter ID', 'vid'], ['Birth Certificate', 'bcert'], ['Driving Licence', 'dlc'], ['Passport', 'psp'], ['Marksheets', 'msh']] as const)
-          .filter(([, k]) => !list(k).length).map(([l]) => [l, red('Missing', true)] as [string, ReactNode]);
-        return miss.length ? miss : [['All documents', '✓ Added']];
-      })()} />
     </div>
     </>
   );
