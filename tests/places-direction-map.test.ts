@@ -47,14 +47,14 @@ it('🧭 By direction: places around you on a compass (North up), in Everything 
   vi.unstubAllGlobals();
 });
 
-it('bulk ✏️ Set a field offers ↳ Part of for sectors (not the ticked ones as parent)', async () => {
+it('bulk ✏️ Set a field offers ↳ Sub-locality of for sectors (not the ticked ones as parent)', async () => {
   const { BulkSet } = await import('@/components/pages/lists');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(BulkSet, { k: 'sect', rows: [data.sect[1], data.sect[2]] })); });
   const field = el.querySelector('select[aria-label="Field to set"]') as HTMLSelectElement;
-  expect([...field.options].some((o) => /Part of/.test(o.textContent || ''))).toBe(true);
+  expect([...field.options].some((o) => /Sub-locality of/.test(o.textContent || ''))).toBe(true);
   await act(async () => { field.value = 'parent'; field.dispatchEvent(new Event('change', { bubbles: true })); });
-  const val = el.querySelector('select[aria-label="New Part of"]') as HTMLSelectElement;
+  const val = el.querySelector('select[aria-label="New Sub-locality of"]') as HTMLSelectElement;
   expect([...val.options].map((o) => o.textContent).filter((t) => t !== '— (clear)')).toEqual(['Sector 24 (Gurugram)']);
   await act(async () => { val.value = '10'; val.dispatchEvent(new Event('change', { bubbles: true })); });
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === 'Set on 2') as HTMLButtonElement).click(); });

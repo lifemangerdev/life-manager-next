@@ -1141,14 +1141,18 @@ export const C: Record<string, Collection> = {
   stp: { f: [f('date', 'Date', '📅', 'date'), f('steps', 'Steps', '👟', 'number', { ph: 'e.g. 8500', fmt: (v) => (+v ? (+v).toLocaleString('en-IN') : '—') }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date' },
   // 🏘️ Lists › Places › Sector / Locality, and 🏢 the buildings in each (a building is in one sector)
   sect: { f: [f('name', 'Sector / locality', '🏘️', 'text', { ph: 'e.g. Sector 62, Koramangala' }),
-    // 🧭 the sectors / localities next to it (picked, or kept from the nearest ones Google Maps finds)
-    f('borders', 'Borders', '🧭', 'ref', { ref: 'sect', many: true, search: true, rl: sectLabel, opt: true, filter: true }),
+    // 📍 searched with Google (or a pasted Google Maps link): city, state, country and PIN are filled from it after saving
+    f('loc', 'Address', '📍', 'text', { opt: true, maps: true, ph: 'Search it with Google, or paste a Google Maps link' }),
     // ↳ a locality inside a bigger one (e.g. S Block inside DLF Phase 3): it's listed indented under it
-    f('parent', 'Part of', '↳', 'ref', { ref: 'sect', rl: sectLabel, none: '— (not part of another)', opt: true, search: true, noCol: true, noShow: true }),
-    f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+    f('parent', 'Sub-locality of', '↳', 'ref', { ref: 'sect', rl: sectLabel, none: '— (not part of another)', opt: true, search: true, noCol: true, noShow: true }),
     ...REGION_F(),
-    f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
-    f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
+    // 🧭 the sectors / localities next to it (picked, or kept from the nearest ones Google Maps finds)
+    f('borders', 'Borders with', '🧭', 'ref', { ref: 'sect', many: true, search: true, rl: sectLabel, opt: true, filter: true }),
+    f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. posh, market' }),
+    f('notes', 'Notes', '🗒️'),
+    f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true })], sort: 'name', asc: true,
+    // the add / edit form in three boxes: what it is, where it is, and the rest
+    sections: [['📝 Main', ['name', 'loc', 'parent']], ['📍 Location info', ['city', 'pin', 'state', 'country', 'borders']], ['🗂️ Other', ['tags', 'notes', 'photo', '__pics']]] },
   // 🔖 Lists › Custom tags: your own tags, suggested in every Tags box across the app
   ctag: { f: [f('name', 'Tag', '🔖', 'text', { ph: 'e.g. urgent, family, side project' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. ⭐' }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'name', asc: true, unique: 'name' },
   // 🏨 Lists › Places › Hotels
