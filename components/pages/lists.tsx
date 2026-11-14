@@ -7,7 +7,7 @@ import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, CopyBtn, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AttImg, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { addInList, AttImg, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
@@ -1570,6 +1570,48 @@ function AddManySectors() {
   );
 }
 
+/** 🗂️ Every place of every kind in one table: kind, name, sector / locality, road and distance; filter by kind, search, nearest first. */
+function AllPlaces({ rows, kinds, dist, onOpen }: { rows: any[]; kinds: [string, string, string][]; dist: ReturnType<typeof usePlaceDistances>; onOpen: (r: any) => void }) {
+  const { list } = useStore();
+  const [only, setOnly] = useState<string>('');
+  const [q, setQ] = useState('');
+  const [near, setNear] = useState(false);
+  const sectName = (r: any) => ([] as any[]).concat(r.sect ?? []).map((id) => list('sect').find((x: any) => String(x.id) === String(id))?.name).filter(Boolean).join(', ');
+  const roadName = (r: any) => (r.road ? list('road').find((x: any) => String(x.id) === String(r.road))?.name || '' : '');
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = rows.filter((r) => (!only || r.__k === only) && words.every((w) => `${r.__name} ${r.__kind} ${sectName(r)} ${roadName(r)} ${r.city || ''} ${r.addr || ''}`.toLowerCase().includes(w)));
+  const m = (r: any) => { const d = dist.get(r); return d ? d.m : Infinity; };
+  shown.sort((a, b) => (near ? m(a) - m(b) : 0) || a.__name.localeCompare(b.__name));
+  return (
+    <>
+      <div className="lbar" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Search every place" aria-label="Search every place" style={{ flex: 1, minWidth: 180 }} />
+        {dist.on ? <label className="toggle" style={{ flex: 'none' }}><input type="checkbox" checked={near} onChange={(e) => setNear(e.target.checked)} /><span className="sw" aria-hidden="true" /><span>Nearest first</span></label> : null}
+      </div>
+      <div className="sub" role="radiogroup" aria-label="Kind" style={{ marginTop: 0 }}>
+        <button type="button" role="radio" aria-checked={!only} className={!only ? 'on' : ''} onClick={() => setOnly('')}>All ({rows.length})</button>
+        {kinds.map(([k, ic, l]) => { const n = rows.filter((r) => r.__k === k).length; return n ? <button key={k} type="button" role="radio" aria-checked={only === k} className={only === k ? 'on' : ''} onClick={() => setOnly(only === k ? '' : k)}>{ic} {l} ({n})</button> : null; })}
+      </div>
+      {!shown.length ? <Empty>{rows.length ? 'Nothing matches.' : 'No places yet: add them in their tabs (Places, Office buildings, Hotels…).'}</Empty> : (
+        <div className="card tw"><table className="freeze all-places">
+          <thead><tr><th className="selcol" aria-label="Kind icon" /><th className="tname">📍 Name</th><th>🧩 Kind</th><th>🏘️ Sector / locality</th><th>🛣️ Road</th><th>📏 Distance</th></tr></thead>
+          <tbody>{shown.map((r) => {
+            const d = dist.on ? dist.get(r) : undefined;
+            return (
+              <tr key={`${r.__k}:${r.id}`} style={{ cursor: 'pointer' }} onClick={() => onOpen(r)} title={`Open in ${r.__kind}s`}>
+                <td className="selcol" aria-hidden="true">{r.__ic}</td>
+                <td className="tname"><span className="withpic">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : null}<b>{r.__name || '—'}</b></span></td>
+                <td>{r.__kind}</td><td>{sectName(r) || '—'}</td><td>{roadName(r) || '—'}</td>
+                <td>{!dist.on ? <span className="mu">—</span> : !dist.has(r) ? <span className="mu" title="No location saved">—</span> : d === undefined ? <span className="mu">…</span> : d === null ? <span className="mu">?</span> : <b>{fmtDist(d)}</b>}</td>
+              </tr>
+            );
+          })}</tbody>
+        </table></div>
+      )}
+    </>
+  );
+}
+
 export function Places() {
   const { list, patch } = useStore();
   // city / state / country (for the filters) are worked out from the location after saving
@@ -1623,8 +1665,14 @@ export function Places() {
   };
   // 📏 how far each place is from where you are (by road with the Google Maps key, else a straight line)
   const { S } = useStore();
-  const dist = usePlaceDistances(list(tab), String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim());
-  const distCol: Extra = { l: 'Distance', ic: '📏', after: tab === 'plc' ? 'title' : 'name', cell: (r) => {
+  // 🗂️ everything that's a place, for the 📍 Places tab: places, office buildings, residentials, hotels, co-living / PG, schools, malls
+  const KINDS: [string, string, string][] = [['plc', '📍', 'Place'], ['bldg', '🏢', 'Office building'], ['soc', '🏡', 'Residential'], ['hotel', '🏨', 'Hotel'], ['pg', '🛏️', 'Co-living / PG'], ['school', '🏫', 'School'], ['mall', '🛍️', 'Mall']];
+  const allRows = KINDS.flatMap(([k, ic, l]) => list(k).filter((r: any) => !r.arch).map((r: any) => ({ ...r, __k: k, __ic: ic, __kind: l, __name: String(r.title || r.name || '') })));
+  const [plcView, setPlcViewState] = useState<'all' | 'plc'>('all');
+  useEffect(() => { try { if (localStorage.getItem('lifemgr-places-view') === 'plc') setPlcViewState('plc'); } catch {} }, []);
+  const setPlcView = (v: 'all' | 'plc') => { setPlcViewState(v); try { localStorage.setItem('lifemgr-places-view', v); } catch {} };
+  const dist = usePlaceDistances(tab === 'plc' && plcView === 'all' ? allRows : list(tab), String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim());
+  const distCol: Extra = { l: 'Distance', ic: '📏', after: tab === 'plc' ? 'title' : tab === 'bldg' ? 'addr' : 'name', cell: (r) => {
     if (!dist.on) return null;
     if (!dist.has(r)) return <span className="mu" title="Add its Google Maps location (or address) to see how far it is">—</span>;
     const d = dist.get(r);
@@ -1674,12 +1722,22 @@ export function Places() {
   if (tab === 'bldg') return (<>{tabs}
     <Crud k="bldg" freeze editable confirmDelete="office building" prepEdit={orgsIn} onAdded={(b) => syncOrgs(b)} onEdited={(before, b) => syncOrgs(b, before)} onDeleted={(b) => list('ven').filter((v: any) => String(v.bldg) === String(b.id)).forEach((v: any) => patch('ven', v.id, { bldg: '' }))}
       extra={[distCol, { l: 'Companies / organizations', ic: '🏛️', cell: (b) => { const vs = orgsIn(b).orgs.map((id: string) => list('ven').find((v: any) => String(v.id) === id)).filter(Boolean); return vs.length ? <span>{vs.map((v: any) => <span key={v.id} className="tag">🏛️ {v.name}</span>)}</span> : null; } }]}
-      tableHide={['orgs']} galleryHide={['orgs']} tableOrder={['name', 'photo', '*']} addLabel="Add office building" empty="No office buildings yet: add one and pick the sector / locality it's in."
+      tableHide={['orgs']} galleryHide={['orgs']} tableOrder={['name', 'photo', 'addr', 'Distance', '*']} addLabel="Add office building" empty="No office buildings yet: add one and pick the sector / locality it's in."
       ownView={{ label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="bldg" rows={rows} none="No sector" groupOf={(b) => sectsOf(b).map((id) => { const x = list('sect').find((y: any) => String(y.id) === id); return x ? [x.name, x.city].filter(Boolean).join(', ') : ''; }).filter(Boolean)} groupLabel={(g) => <>🏘️ {g}</>} onOpen={act.edit} img={(b) => (b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏢</span>)} /> }} />
   </>);
+  // 🗂️ Everything: one table of every place of every kind; a click opens it in its own tab
+  const openIn = (r: any) => { findInList(r.__k, r.__name); if (r.__k === 'plc') setPlcView('plc'); else setTab(r.__k as any); };
+  const viewPick = (
+    <div className="vtog" role="group" aria-label="Show" style={{ marginBottom: 10 }}>
+      <button type="button" className={plcView === 'all' ? 'on' : ''} aria-pressed={plcView === 'all'} onClick={() => setPlcView('all')}>🗂️ Everything ({allRows.length})</button>
+      <button type="button" className={plcView === 'plc' ? 'on' : ''} aria-pressed={plcView === 'plc'} onClick={() => setPlcView('plc')}>📍 Places list ({list('plc').length})</button>
+    </div>
+  );
+  if (plcView === 'all') return (<>{tabs}{viewPick}<AllPlaces rows={allRows} kinds={KINDS} dist={dist} onOpen={openIn} /></>);
   return (
     <>
       {tabs}
+      {viewPick}
       <StatusList k="plc" freeze label="Places" statuses={['Want to visit', 'Visited']} empty="No places yet." tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} flagTab={['freq', '⭐ Frequently visited']} allFirst extra={[distCol, ...extra]} afterSave={locate} onOpen={setOpen} />
       {open ? (
         <Popup title={<>📍 {open.title} · Time spent here</>} onClose={() => setOpen(null)}>
