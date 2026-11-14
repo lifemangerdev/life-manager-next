@@ -33,3 +33,25 @@ it('Places has a 🛣️ Roads tab, and each sector lists its roads', async () =
   expect(row.textContent).toContain('🛣️ 2');
   expect(row.textContent).toContain('MG Road, NH 48');
 });
+
+it('the road form: Main (name, city, sectors) and Other (photos, Google Maps location, notes)', () => {
+  expect(C.road.sections).toEqual([['📝 Main', ['name', 'city', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'notes']]]);
+});
+
+it('adding a road: its sectors / localities are a search box with chips, not a checklist', async () => {
+  const { Crud } = await import('@/components/Crud');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Crud as any, { k: 'road', editable: true, empty: 'none', addLabel: 'Add road' })); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Add road/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  const doc = el.ownerDocument;
+  expect(doc.querySelector('input[type="checkbox"][name="sects"]')).toBeNull();
+  const box = doc.querySelector('input[aria-label^="Search Sectors / localities"]') as HTMLInputElement;
+  expect(box).not.toBeNull();
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  await act(async () => { box.focus(); set.call(box, 'dlf'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  const opts = [...doc.querySelectorAll('.refms .sug-list li')].map((li) => li.textContent);
+  expect(opts).toEqual(['DLF Phase 3, Gurugram']);
+  await act(async () => { doc.querySelector('.refms .sug-list li')!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+  expect([...doc.querySelectorAll('input[type="hidden"][name="sects"]')].map((i) => (i as HTMLInputElement).value)).toEqual(['11']);
+  expect(doc.querySelector('.refms-chip')!.textContent).toContain('DLF Phase 3');
+});

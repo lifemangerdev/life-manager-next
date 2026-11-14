@@ -1127,9 +1127,11 @@ export const C: Record<string, Collection> = {
   // 🛣️ Lists › Places › Roads: a road, its city, and the sectors / localities it runs through
   road: { f: [f('name', 'Road', '🛣️', 'text', { ph: 'e.g. Golf Course Road, MG Road' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('city', 'City', '🏙️', 'combo', { opt: true, filter: true, from: [['road', 'city'], ['sect', 'city'], ['plc', 'city']], ph: 'e.g. Gurugram' }),
-    f('sects', 'Sectors / localities it passes through', '🏘️', 'ref', { ref: 'sect', many: true, rl: (r) => [r.name, r.city].filter(Boolean).join(', '), opt: true, filter: true }),
-    f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
-    f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
+    f('sects', 'Sectors / localities it passes through', '🏘️', 'ref', { ref: 'sect', many: true, search: true, rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', opt: true, filter: true }),
+    f('loc', 'Google Maps location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
+    f('notes', 'Notes', '🗒️')], sort: 'name', asc: true,
+    // the add / edit form in two boxes: the road, and the rest (photos — the cover and more — location, notes)
+    sections: [['📝 Main', ['name', 'city', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'notes']]] },
   // 🏡 Lists › Places › Residential society: a housing society, the sector / locality and road it's on
   soc: { f: [f('name', 'Residential society', '🏡', 'text', { ph: 'e.g. DLF Belvedere Park, Palam Vihar Society' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '— Pick its sector', opt: true, filter: true, search: true, addNew: 'sector' }),

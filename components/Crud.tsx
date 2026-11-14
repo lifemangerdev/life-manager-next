@@ -997,6 +997,7 @@ function RefMany({ f, initial }: { f: Field; initial: string[] }) {
     ...list(f.ref!).map((r: any) => [String(r.id), <span key={r.id} className="withpic">{f.rimg && r[f.rimg] ? <AttImg att={r[f.rimg]} alt="" className="logo" /> : null}{f.rl ? f.rl(r) : r.id}</span>] as [string, ReactNode]),
   ];
   if (!opts.length) return <span className="mu">{f.none || 'Nothing to pick yet'}</span>;
+  if (f.search) return <RefManySearch f={f} opts={opts} sel={sel} setSel={setSel} />;
   return (
     <div className="ms">
       {opts.map(([v, l]) => (
@@ -1004,6 +1005,39 @@ function RefMany({ f, initial }: { f: Field; initial: string[] }) {
           <input type="checkbox" name={f.n} value={v} checked={sel.includes(v)} onChange={(e) => setSel(e.target.checked ? [...sel, v] : sel.filter((x) => x !== v))} /> {l}
         </label>
       ))}
+    </div>
+  );
+}
+
+/** 🔎 A searchable `many` ref (`search: true`): the picked ones as chips (✕ takes one off), and a box to search and add more. */
+function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, ReactNode][]; sel: string[]; setSel: (v: string[]) => void }) {
+  const [q, setQ] = useState('');
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const text = (n: ReactNode): string => (typeof n === 'string' ? n : (n as any)?.props?.children ? ([] as any[]).concat((n as any).props.children).map(text).join('') : '');
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const found = opts.filter(([v, l]) => !sel.includes(v) && words.every((w) => text(l).toLowerCase().includes(w))).slice(0, 30);
+  const pick = (v: string) => { setSel([...sel, v]); setQ(''); setHi(0); };
+  return (
+    <div className="refms">
+      {sel.map((v) => <input key={'h' + v} type="hidden" name={f.n} value={v} />)}
+      {sel.length ? <div className="refms-chips">{sel.map((v) => { const l = opts.find(([x]) => x === v)?.[1] ?? v; return <span key={v} className="tag refms-chip">{l}<button type="button" className="x" aria-label={`Remove ${text(l)}`} onClick={() => setSel(sel.filter((x) => x !== v))}>✕</button></span>; })}</div> : null}
+      <div className="sug-wrap" style={{ position: 'relative' }}>
+        <input type="search" value={q} placeholder={`🔎 Search ${f.l.toLowerCase()} to add`} aria-label={`Search ${f.l}`} autoComplete="off"
+          onChange={(e) => { setQ(e.target.value); setOpen(true); setHi(0); }} onFocus={() => setOpen(true)} onBlur={() => setTimeout(() => setOpen(false), 150)}
+          onKeyDown={(e) => {
+            if (e.key === 'ArrowDown') { e.preventDefault(); setHi(Math.min(hi + 1, found.length - 1)); }
+            else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(Math.max(hi - 1, 0)); }
+            else if (e.key === 'Enter') { e.preventDefault(); if (found[hi]) pick(found[hi][0]); }
+            else if (e.key === 'Escape') setOpen(false);
+            else if (e.key === 'Backspace' && !q && sel.length) setSel(sel.slice(0, -1));
+          }} />
+        {open && found.length ? (
+          <ul className="sug-list" role="listbox">
+            {found.map(([v, l], i) => <li key={v} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); pick(v); }}>{l}</li>)}
+          </ul>
+        ) : open && q && !found.length ? <ul className="sug-list"><li className="mu">No match</li></ul> : null}
+      </div>
     </div>
   );
 }

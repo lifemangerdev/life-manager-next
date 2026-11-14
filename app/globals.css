@@ -988,3 +988,6 @@ tr .daytime,.ccard .daytime{visibility:hidden}tr:hover .daytime,tr:focus-within 
 .bank-bal-v{font-size:26px;font-weight:700;line-height:1.25;margin-top:2px;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}.bank-bal.neg .bank-bal-v{color:var(--rd)}
 .bank-bal-m{display:flex;flex-wrap:wrap;gap:4px 12px;margin-top:6px;font-size:12.5px}.bank-bal-m .in{color:#1f9d55;font-weight:600}.bank-bal-m .out{color:var(--rd);font-weight:600}
 .food-days{display:flex;flex-direction:column;gap:4px}
+/* 🔎 a searchable multi-pick: chips, then a search box */
+.refms{display:flex;flex-direction:column;gap:6px;width:100%}.refms-chips{display:flex;flex-wrap:wrap;gap:6px}.refms-chip{display:inline-flex;align-items:center;gap:4px}.refms-chip .x{font-size:12px;padding:0 2px}
+.sug-list li.on{background:var(--acs)}
