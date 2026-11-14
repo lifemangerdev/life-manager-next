@@ -14,8 +14,9 @@ const patches: any[] = [];
 const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch(k: string, id: any, c: any) { patches.push([k, id, c]); }, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('office building form: Main (name, address, Google Maps location, sector, road, companies) and Other (photos, notes)', () => {
-  expect(C.bldg.sections).toEqual([['📝 Main', ['name', 'addr', 'loc', 'sect', 'road', 'orgs']], ['🗂️ Other', ['photo', '__pics', 'notes']]]);
+it('office building form: Main (name, photos, address, Google Maps location, sector, road, companies) and Other (notes)', () => {
+  // photos (the cover and more) in Main, right after the name
+  expect(C.bldg.sections).toEqual([['📝 Main', ['name', 'photo', '__pics', 'addr', 'loc', 'sect', 'road', 'orgs']], ['🗂️ Other', ['notes']]]);
   // one or several sectors, searched and picked; at least one
   expect(C.bldg.f.find((f) => f.n === 'sect')).toMatchObject({ t: 'ref', ref: 'sect', many: true, search: true });
   expect(C.bldg.f.find((f) => f.n === 'sect')!.opt).toBeFalsy();
