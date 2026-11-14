@@ -965,3 +965,4 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 /* ⏰ …shown when you point at the activity (or move into it with the keyboard); phones have no hover, so they stay shown there */
 @media(hover:hover){.daytime-line{display:none}.line:hover .daytime-line,.line:focus-within .daytime-line{display:block}
 tr .daytime,.ccard .daytime{visibility:hidden}tr:hover .daytime,tr:focus-within .daytime,.ccard:hover .daytime,.ccard:focus-within .daytime{visibility:visible}}
+.day-removed{display:inline-flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:13px;color:var(--mu)}

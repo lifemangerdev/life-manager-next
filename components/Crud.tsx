@@ -2001,6 +2001,7 @@ export function Crud({
   totalTiles,
   bulk,
   rowAct,
+  delAs,
   fieldPatch,
   asOf,
   additionalRows = [],
@@ -2074,6 +2075,8 @@ export function Crud({
   bulk?: (rows: any[], clear: () => void) => ReactNode;
   /** one more button beside a row's ✏️ and ✕ */
   rowAct?: (r: any) => ReactNode;
+  /** ✕ does this instead of deleting the row (e.g. removes it from one day only), with its own button label; no confirmation */
+  delAs?: { label: string; run: (rows: any[]) => void };
   fieldPatch?: Record<string, Partial<Field>>;
   /** shows rows as they were on a past day (e.g. a schedule's ⏪ Yesterday): `view` gives a row's look that day, and ticks changed in the list go to `save`, not the row; edit and duplicate use the row as it is now */
   asOf?: { view: (r: any) => any; save: (r: any, changes: Record<string, any>) => void };
@@ -2110,7 +2113,8 @@ export function Crud({
   const collectionBase = C[k];
   // fieldPatch: this page's own take on a field (e.g. Weaknesses: the Word box called Weakness, room for a paragraph)
   const c = collectionBase ? { ...collectionBase, f: collectionBase.f.filter((f) => !f.profileWhen || f.profileWhen(S.prof)).map((f) => (fieldPatch?.[f.n] ? { ...f, ...fieldPatch[f.n] } : f)) } : collectionBase;
-  const [pendingDel, setPendingDel] = useState<any>(null);
+  const [pendingDel, setPendingDelState] = useState<any>(null);
+  const setPendingDel = (r: any) => { if (r && delAs) delAs.run([r]); else setPendingDelState(r); };
   // ⧉ asks first, like delete
   const [pendingDup, setPendingDup] = useState<any>(null);
   const [formN, setFormN] = useState(0);
@@ -2559,7 +2563,7 @@ export function Crud({
   const sheetRef = useRef(sheetOf);
   sheetRef.current = sheetOf;
   useEffect(() => registerSheet(() => sheetRef.current()), []);
-  const removeMany = () => { rows.filter((r: any) => pick.has(r.id)).forEach(remove); pick.clear(); };
+  const removeMany = () => { const picked = rows.filter((r: any) => pick.has(r.id)); if (delAs) delAs.run(picked); else picked.forEach(remove); pick.clear(); };
 
   /** `edit` is the row being edited in the pop-up, or null for the add form */
   // one save at a time: while a save waits (reading photos, a slow list) more clicks on Add / Save, or Enter, do nothing,
@@ -2823,7 +2827,7 @@ export function Crud({
                 </div>
                 <span className="ract">
                   {subBtn(r)}{duplicable && !isLinked(r) ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !isLinked(r) ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                  {rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
+                  {rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title={delAs?.label || 'Delete'} aria-label={delAs?.label || 'Delete'} onClick={() => setPendingDel(r)}>✕</button>}
                 </span>
               </div>{subRows?.(r) ? <div className="subrows" style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</div> : null}</Fragment>
             );
@@ -2847,7 +2851,7 @@ export function Crud({
               <Stamps r={r} />
               <div className="cact">
                 {subBtn(r)}{duplicable && !isLinked(r) ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !isLinked(r) ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                {rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
+                {rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title={delAs?.label || 'Delete'} aria-label={delAs?.label || 'Delete'} onClick={() => setPendingDel(r)}>✕</button>}
               </div>
             </div>
           ))}
@@ -2912,7 +2916,7 @@ export function Crud({
                   <td className="mu tstamp">{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}{r.edited ? <><br /><span title="Last edited">✏️ {fmtStamp(r.edited)}</span></> : null}</td>
                   <td className="ract" style={{ whiteSpace: 'nowrap' }}>
                     {subBtn(r)}{duplicable && !isLinked(r) ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !isLinked(r) && !editInName ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                    {rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title="Delete" onClick={() => setPendingDel(r)}>✕</button>}
+                    {rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title={delAs?.label || 'Delete'} aria-label={delAs?.label || 'Delete'} onClick={() => setPendingDel(r)}>✕</button>}
                   </td>
                 </tr>{subRows?.(r) ? <tr className="subrows"><td colSpan={99} style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</td></tr> : null}</Fragment>
               )), (m) => <tr key={m.key} className={'nowrow' + (m.cls ? ' ' + m.cls : '')}><td colSpan={99}><span>{m.label}</span></td></tr>)}

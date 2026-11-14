@@ -28,7 +28,7 @@ import { NavCtx } from './home';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 import { SunLine, useSunMarks } from '../Weather';
 import { dayStartOf } from '@/lib/shiftSchedule';
-import { onDay, changedOn, spanOf, endAfter, withDayTimes } from '@/lib/schedDay';
+import { onDay, changedOn, spanOf, endAfter, withDayTimes, skippedOn, withSkip } from '@/lib/schedDay';
 
 const PrintBtn = ({ onClick, label }: { onClick: () => void; label: string }) => (
   <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><button type="button" className="fclear" onClick={onClick}>🖨️ {label}</button></div>
@@ -1611,7 +1611,7 @@ export const remOn = (prof: any, k: RemKind) => {
 export function scheduleItems(list: (k: string) => any[], prof?: any) {
   const t = today();
   const it: { t: string; e?: string; i: string; n: string; c?: string }[] = [];
-  list(activeSched(prof)).map((x) => onDay(x, t)).forEach((x) => {
+  list(activeSched(prof)).filter((x) => !skippedOn(x, t)).map((x) => onDay(x, t)).forEach((x) => {
     if (occursOn(x, t)) it.push({ t: x.from || '', e: x.to || '', i: x.isHab ? '🎯' : '🗓️', n: x.title, c: x.cat });
   });
   list('ev').filter((e) => e.date === t).forEach((e) => it.push({ t: e.time || '', i: '📅', n: e.title, c: 'Event' }));
@@ -2216,15 +2216,19 @@ export function ScheduleIdeal() {
     const sideCols = biz === '*' ? [] : biz ? ['cat'] : ['wcat'];
     if (which !== 'ideal') {
       // 📅 that day: the ideal activities on it, each with that day's own start, end and duration
-      const onIt = list('schi').filter((r: any) => mine(r) && occursOn(r, date)).map((r: any) => onDay(r, date));
+      const onIt = list('schi').filter((r: any) => mine(r) && occursOn(r, date) && !skippedOn(r, date)).map((r: any) => onDay(r, date));
+      // 🗑️ removed from this day only: listed so they can come back
+      const removed = list('schi').filter((r: any) => mine(r) && occursOn(r, date) && skippedOn(r, date));
+      const skip = (rs: any[], on: boolean) => rs.forEach((r: any) => { const now = list('schi').find((x: any) => x.id === r.id) || r; patch('schi', now.id, { skip: withSkip(now, date, on, today()) }); });
       const moved = onIt.filter((r: any) => changedOn(list('schi').find((x: any) => x.id === r.id), date)).length;
       const label = which === 'today' ? 'today' : 'tomorrow';
       return (
         <>
           {dayTabs}
-          <Hint>{`The same activities as your ideal schedule, for ${label} (${fmtDate(date)}). Change a start time, end time or duration here and only ${label} changes; your ideal schedule stays as it is. Add or rename activities in ✨ Ideal schedule.`}</Hint>
+          <Hint>{`The same activities as your ideal schedule, for ${label} (${fmtDate(date)}). Change a start time, end time or duration here, or ✕ remove an activity, and only ${label} changes; your ideal schedule and Activity list stay as they are. Add or rename activities in ✨ Ideal schedule.`}</Hint>
           <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <FoldAllSubs rows={onIt} />
+            {removed.length ? <span className="day-removed">🗑️ Removed from {label}: {removed.map((r: any) => <button key={r.id} type="button" className="fclear" title={`Put “${r.title}” back in ${label}’s schedule`} onClick={() => skip([r], false)}>↺ {r.title}</button>)}</span> : null}
             {moved ? <button type="button" className="fclear" onClick={() => list('schi').forEach((r: any) => { if (mine(r) && changedOn(r, date)) patch('schi', r.id, { times: withDayTimes(r, date, r.from || '', r.to || '', today()) }); })}>↺ All back to ideal times ({moved})</button> : null}
           </div>
           <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time {label}: <b style={{ color: 'var(--tx)' }}>{totalOf(onIt) || '0 min (0 hr)'}</b> across {onIt.length} activit{onIt.length === 1 ? 'y' : 'ies'}</p>
@@ -2243,7 +2247,9 @@ export function ScheduleIdeal() {
             nowLine={which === 'today' ? 'from' : undefined}
             empty={bizName ? `Nothing in ${bizName}’s schedule for ${label}.` : `Nothing in your schedule for ${label}.`}
             photoInTitle
-            filter={(r) => mine(r) && occursOn(r, date)}
+            filter={(r) => mine(r) && occursOn(r, date) && !skippedOn(r, date)}
+            // ✕ takes it off this day only; it stays in the ideal schedule and the Activity list
+            delAs={{ label: `Remove from ${label}’s schedule (stays in the ideal schedule)`, run: (rs) => skip(rs, true) }}
             extra={[{ l: which === 'today' ? 'Today’s time' : 'Tomorrow’s time', ic: '⏰', after: 'title', cell: (x: any) => <DayTimeCell r={x} date={date} /> }, DURATION_COL[1]]}
           />
         </>

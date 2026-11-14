@@ -36,3 +36,14 @@ export function withDayTimes(r: any, date: string, from: string, to: string, tod
   if (from !== (r.from || '') || to !== (r.to || '')) times[date] = { from, to };
   return times;
 }
+
+/** 🗑️ Removed from that day's schedule only (Today's / Tomorrow's): the activity stays in the ideal schedule. */
+export const skippedOn = (r: any, date: string) => Array.isArray(r?.skip) && r.skip.includes(date);
+
+/** The activity's `skip` dates with that date added (on) or taken out; dates over a week old are dropped. */
+export function withSkip(r: any, date: string, on: boolean, todayIs: string) {
+  const old = new Date(todayIs + 'T12:00'); old.setDate(old.getDate() - 7);
+  const cut = `${old.getFullYear()}-${String(old.getMonth() + 1).padStart(2, '0')}-${String(old.getDate()).padStart(2, '0')}`;
+  const kept = (Array.isArray(r?.skip) ? r.skip : []).filter((d: string) => d >= cut && d !== date);
+  return on ? [...kept, date] : kept;
+}
