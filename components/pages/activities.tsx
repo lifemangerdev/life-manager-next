@@ -58,7 +58,7 @@ export function ActivityList() {
               <li key={a.key}>
                 <span className="act-pic">{a.photo ? <AttImg att={a.photo} alt="" className="logo" /> : <span aria-hidden="true">🧩</span>}</span>
                 <span className="act-main">
-                  <b>{a.name}</b>{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}
+                  <b>{a.name}</b>{' '}<LevelBadge a={a} />{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}
                   {a.notes ? <span className="act-notes mu">🗒️ {a.notes}</span> : null}
                   <span className="act-uses">
                     {a.uses.map((u) => <button key={`${u.k}-${u.id}-${u.main}`} type="button" className={'tag' + (u.main ? ' act-main-use' : '')} title={u.main ? 'The activity itself — open it' : 'A sub-activity of it — open it'} onClick={() => nav(...OPEN[u.k])}>{u.main ? '' : '↳ '}{u.where}</button>)}
@@ -90,6 +90,13 @@ export function ActivityList() {
       }} /> : null}
     </>
   );
+}
+
+/** 🧩 Main activity, ↳ Sub-activity, or both (used as an activity somewhere and as a sub-activity elsewhere). */
+export function LevelBadge({ a }: { a: Activity }) {
+  const main = a.uses.some((u) => u.main), sub = a.uses.some((u) => !u.main);
+  const [cls, label] = main && sub ? ['both', '🧩 Main + ↳ Sub'] : main ? ['main', '🧩 Main activity'] : ['sub', '↳ Sub-activity'];
+  return <span className={`act-level ${cls}`} title={main && sub ? 'An activity in one place, a sub-activity in another' : main ? 'An activity in its own right' : 'A sub-activity of another activity or habit'}>{label}</span>;
 }
 
 function EditActivity({ a, onClose, onSave }: { a: Activity; onClose: () => void; onSave: (ch: Change) => void }) {
