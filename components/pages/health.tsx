@@ -8,7 +8,7 @@ import { AttImg, chipValues, copyAtt, Crud, LinkText, SearchPick, setChipValues,
 import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
 import { MEAL_SLOTS } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
-import { dishCost, foodsOf, mealCost, newDishes, planJoins, planLines, planText, renameInPlan } from '@/lib/dishes';
+import { dishCost, dishMacros, foodsOf, mealCost, newDishes, planJoins, planLines, planText, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
 
@@ -144,7 +144,8 @@ function FoodLogger() {
     DISH_FIGS.forEach((n) => {
       const box = el.namedItem(n);
       if (!box || (box.value && box.value !== auto[n])) return;
-      const total = dishes.reduce((a: number, d: any) => a + (+d[n] || 0), 0);
+      // a dish's own figure, else what its ingredients' nutrition adds up to
+      const total = Math.round(dishes.reduce((a: number, d: any) => a + (+d[n] || (dishMacros(d, list('bud')) as any)?.[n] || 0), 0) * 10) / 10;
       auto[n] = total ? String(total) : '';
       setFieldValue(box, auto[n]);
     });
@@ -229,6 +230,19 @@ export function FoodAnalytics() {
 
 /** 🍲 The dishes you eat. Renaming one follows through to the Food logger and Meal planner. */
 export function Dishes() {
+  // 🥗 the macros worked out from the ingredients' nutrition, filled in as ingredients change (a figure you typed stays)
+  const fillDishMacros = (form: HTMLFormElement) => {
+    const el = form.elements as any, auto = JSON.parse(form.dataset.ingrFigs || '{}');
+    const m = dishMacros({ ingr: new FormData(form).getAll('ingr').map(String) }, list('bud'));
+    if (!m) return;
+    (['cal', 'pro', 'carb', 'fat', 'fib'] as const).forEach((n) => {
+      const box = el.namedItem(n);
+      if (!box || (box.value && box.value !== auto[n])) return;
+      auto[n] = m[n] ? String(m[n]) : '';
+      setFieldValue(box, auto[n]);
+    });
+    form.dataset.ingrFigs = JSON.stringify(auto);
+  };
   const { S, list, patch, setKey } = useStore();
   const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
   const [openId, setOpenId] = useState<string | null>(null);
@@ -248,7 +262,7 @@ export function Dishes() {
           {showDishMacros ? '🙈 Hide macros on cards' : '🧮 Show macros on cards'}
         </button>
       </div>
-      <Crud k="dish" empty="No dishes yet: add one, or log or plan a meal." editable confirmDelete="dish" galleryHide={showDishMacros ? [] : ['cal', 'pro', 'carb', 'fat', 'fib']} extra={[costCol((d) => dishCost(d, list('bud')))]} onOpen={(d) => setOpenId(String(d.id))} controller={(api) => { crudApi.current = api; }} onEdited={(before, r) => {
+      <Crud k="dish" onChange={fillDishMacros} empty="No dishes yet: add one, or log or plan a meal." editable confirmDelete="dish" galleryHide={showDishMacros ? [] : ['cal', 'pro', 'carb', 'fat', 'fib']} extra={[costCol((d) => dishCost(d, list('bud')))]} onOpen={(d) => setOpenId(String(d.id))} controller={(api) => { crudApi.current = api; }} onEdited={(before, r) => {
         if (same(before.name, r.name)) return;
         list('meal').filter((m: any) => foodsOf(m).some((x) => same(x, before.name))).forEach((m: any) => patch('meal', m.id, { food: foodsOf(m).map((x) => (same(x, before.name) ? r.name : x)) }));
         if (S.mealPlan) setKey('mealPlan', renameInPlan(S.mealPlan, before.name, r.name));

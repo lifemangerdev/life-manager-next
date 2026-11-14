@@ -81,11 +81,13 @@ export function isHiddenBy(f: Pick<Field, 'hideWhen' | 'showWhen'>, holds: (c: [
 export const UNASSIGNED = 'Unassigned';
 export const isBlank = (v: any) => v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length);
 /** Whether a question applies to a row at all: one that only follows certain answers (a weekly item's days) isn't "unassigned" on the others. */
+/** A show / hide value: as it is, or "~pattern" for any value that matches (e.g. '~diet|food' for food categories). */
+export const valIn = (vals: string[], x: string) => vals.includes(x) || vals.some((p) => p.startsWith('~') && new RegExp(p.slice(1), 'i').test(x));
 export function fieldApplies(f: Field, r: any) {
   if (f.onlyIf && !f.onlyIf(r)) return false;
   const holds = ([dep, vals]: [string, string[]]) => {
     const got = ([] as any[]).concat(r[dep] ?? []).map(String).filter((x) => x && x !== 'false');
-    return vals.includes('*') || vals.includes('on') ? got.length > 0 : got.some((x) => vals.includes(x));
+    return vals.includes('*') || vals.includes('on') ? got.length > 0 : got.some((x) => valIn(vals, x));
   };
   if (f.hideWhen && holds(f.hideWhen)) return false;
   if (f.showWhen) {

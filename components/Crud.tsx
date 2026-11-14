@@ -19,7 +19,7 @@ import { appLang, t } from '@/lib/i18n';
 import { registerSheet, Sheet } from '@/lib/export';
 import { CopyBtn, Empty, LinkOut, MaskCell, SelAll, SelBar, useSelection, YNToggle } from './ui';
 import { GroupByView, groupsBy } from './crud/GroupedCards';
-import { FilterBar, type OwnView, UNASSIGNED, applyFilters, exportCell, filterCount, isHiddenBy, isUnassigned, orderColumns, refLabel, sortRows, totalLabel } from './crud/listTools';
+import { FilterBar, type OwnView, UNASSIGNED, applyFilters, exportCell, filterCount, isHiddenBy, isUnassigned, orderColumns, valIn, refLabel, sortRows, totalLabel } from './crud/listTools';
 
 export * from './crud/GroupedCards';
 export * from './crud/listTools';
@@ -1204,6 +1204,9 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
     el?.addEventListener('chips:set', on);
     return () => el?.removeEventListener('chips:set', on);
   }, []);
+  // tells the form when the links change (e.g. a dish's ingredients, so its macros are worked out again)
+  const firstRun = useRef(true);
+  useEffect(() => { if (firstRun.current) { firstRun.current = false; return; } requestAnimationFrame(() => box.current?.dispatchEvent(new CustomEvent('chips:changed', { bubbles: true, detail: f.n }))); }, [vals, f.n]);
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -2385,7 +2388,7 @@ export function Crud({
         const group = el && typeof el.length === 'number' && !(el instanceof HTMLSelectElement) ? Array.from(el as ArrayLike<HTMLInputElement>) : null;
         const picked = group ? group.filter((x) => x.type === 'hidden' || x.checked).map((x) => x.value) : el?.type === 'checkbox' && el.value !== 'on' ? (el.checked ? [el.value] : []) : null;
         const v = el?.type === 'checkbox' && !picked ? (el.checked ? 'on' : '') : el?.value ?? '';
-        return picked ? (vals.includes('*') ? picked.length > 0 : picked.some((x) => vals.includes(x))) : vals.includes('*') ? Boolean(v) : vals.includes(v);
+        return picked ? (vals.includes('*') ? picked.length > 0 : picked.some((x) => valIn(vals, x))) : vals.includes('*') ? Boolean(v) : valIn(vals, v);
       };
       const answer = (n: string) => String((form.elements as any).namedItem(n)?.value ?? '').trim().toLowerCase();
       const other = !!f.notIfOther && !!answer(f.notIfOther[0]) && answer(f.notIfOther[0]) !== answer(f.notIfOther[1]) && !(form.elements as any).namedItem(f.n)?.checked;

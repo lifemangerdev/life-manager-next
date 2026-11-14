@@ -70,3 +70,22 @@ export const mealCost = (m: any, dishes: any[], buds: any[]) => {
   const parts = foodsOf(m).map((n) => dishes.find((d) => key(d.name) === key(n))).filter(Boolean).map((d) => dishCost(d, buds));
   return { cost: Math.round(parts.reduce((a, p) => a + p.cost, 0) * 100) / 100, missing: parts.flatMap((p) => p.missing) };
 };
+
+/** 🥗 A dish's macros from its ingredients: each food item's nutrition (per so many base units) × the amount used. Null when none is known. */
+export function dishMacros(dish: any, buds: any[]): { cal: number; pro: number; carb: number; fat: number; fib: number } | null {
+  const out = { cal: 0, pro: 0, carb: 0, fat: 0, fib: 0 };
+  let known = false;
+  ([].concat(dish?.ingr || []) as string[]).forEach((stored) => {
+    const [key, amt] = String(stored).split('@');
+    const [k, id] = key.split(':');
+    const b = k === 'bud' ? buds.find((x: any) => String(x.id) === id) : null;
+    if (!b || !(+b.nPer > 0) || !(+amt > 0)) return;
+    const f = +amt / +b.nPer;
+    ([['cal', 'nCal'], ['pro', 'nPro'], ['carb', 'nCarb'], ['fat', 'nFat'], ['fib', 'nFib']] as const).forEach(([to, from]) => {
+      if (+b[from] > 0) { out[to] += +b[from] * f; known = true; }
+    });
+  });
+  if (!known) return null;
+  (Object.keys(out) as (keyof typeof out)[]).forEach((x) => { out[x] = Math.round(out[x] * 10) / 10; });
+  return out;
+}

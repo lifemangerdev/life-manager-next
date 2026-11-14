@@ -283,6 +283,8 @@ export const LEARNING_RESOURCES: [string, string, string, string][] = [
 // a business or job of yours can also be a vendor or a software you use personally
 const OWN_WORK: [string, string, string][] = [['biz', 'name', '🏢 Business'], ['wk', 'company', '💼 Job']];
 // the same as the Meal planner's headings
+/** a food category (as the Food logger and dishes see it): Diet, food, grocery, ingredients, kitchen */
+const FOOD_CAT = '~diet|food|grocer|ingredient|kitchen|cogs';
 const MEAL_TYPES = MEAL_SLOTS.map(([, l]) => l);
 const NOT_MET_PICK: Partial<Field> = { opt: true, from: [['nm', 'name']], sl: (r) => [].concat(r.roles || []).join(', '), logoFrom: ['nm', 'name', 'photo'] };
 // Doc checklist: is a photocopy / the original ready to hand over?
@@ -689,6 +691,11 @@ export const C: Record<string, Collection> = {
       f('buyQty', 'Purchase unit value', '🔢', 'number', { opt: true, ph: 'e.g. 1', hideWhen: ['kind', ['Service']] }),
       // related to both: what's bought for work can come in a different size
       f('buyQtyWork', 'Purchase unit value for work', '💼', 'number', { opt: true, ph: 'Leave empty if the same', showWhen: ['share', ['Both']], hideWhen: ['kind', ['Service']] }),
+      // 🥗 a food item's nutrition (from its pack), per so many base units (100 g, 1 piece…): a dish's macros are worked out from these
+      f('nPer', 'Nutrition per (base units)', '🥗', 'number', { opt: true, ph: 'e.g. 100 (per 100 g), or 1 (per piece)', showWhen: ['cat', [FOOD_CAT]] }),
+      f('nCal', 'Calories', '🔥', 'number', { opt: true, showWhen: ['cat', [FOOD_CAT]] }), f('nPro', 'Protein (g)', '💪', 'number', { opt: true, showWhen: ['cat', [FOOD_CAT]] }),
+      f('nCarb', 'Carbs (g)', '🍞', 'number', { opt: true, showWhen: ['cat', [FOOD_CAT]] }), f('nFat', 'Fats (g)', '🥑', 'number', { opt: true, showWhen: ['cat', [FOOD_CAT]] }),
+      f('nFib', 'Fiber (g)', '🌾', 'number', { opt: true, showWhen: ['cat', [FOOD_CAT]] }),
       // an item for Both can need a different number on each side: Qty is the personal one, and the total covers both
       f('qtyWork', 'Qty for work', '💼', 'number', { opt: true, noCol: true, showWhen: ['share', ['Both']] }),
       f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),
@@ -719,7 +726,7 @@ export const C: Record<string, Collection> = {
       ['📝 Main', ['varOf', 'share', 'biz', 'photo', 'name', 'relOf', 'important', 'urgent', 'due', 'tags',
         '§ 🏷️ Categories', 'cat', 'catWork', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
-        '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'wt', 'wtU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork']],
+        '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'wt', 'wtU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', '§ 🥗 Nutrition', 'nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib']],
       ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork', 'minName', 'minBrand', 'min', 'curName', 'curBrand', 'cur', 'idealName', 'idealBrand', 'ideal', 'lim']],
       ['🗂️ Others', ['__pics', 'notes', 'isHab', 'twin', 'plc', 'sw', 'have', 'stock', 'docs', 'inBag', 'isBag', 'bagKept', 'inside', 'arch']],
     ],
