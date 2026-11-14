@@ -2233,7 +2233,8 @@ export function ScheduleIdeal() {
             asOf={{ view: (r: any) => onDay(r, date), save: (r: any, changes: Record<string, any>) => patch('schi', r.id, changes) }}
             timeOrder={{ field: 'from', start: orderOn(date) }}
             doneTick={which === 'today' ? schTick : undefined}
-            line={schLine}
+            // the list view: the sentence, then that day's start, end and duration to change (the table has them as a column)
+            line={(r: any) => <><SchLine r={r} /><span className="daytime-line"><DayTimeCell r={r} date={date} /></span></>}
             freeze
             noAdd
             hideCols={['rec', 'days', 'start', 'from', 'to', ...sideCols]}

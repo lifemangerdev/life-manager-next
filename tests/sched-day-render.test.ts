@@ -28,6 +28,14 @@ it("📅 Today's schedule: the ideal activities with today's own times, and a st
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   await act(async () => { set.call(start, '11:00'); start.dispatchEvent(new Event('input', { bubbles: true })); });
   expect(patches.at(-1)).toEqual(['schi', 2, { times: { [t]: { from: '11:00', to: '12:00' } } }]);
+  // the list view (the default) has them too
+  localStorage.setItem('lifemgr-view-schi', 'list');
+  const el2 = document.createElement('div'); document.body.append(el2);
+  await act(async () => { createRoot(el2).render(h(ScheduleIdeal)); });
+  expect(el2.querySelector('.lines')).not.toBeNull();
+  expect((el2.querySelector('.lines input[aria-label="Gym: start"]') as HTMLInputElement).value).toBe('09:00');
+  expect(el2.querySelector('.lines input[aria-label="Gym: end"]')).not.toBeNull();
+  expect(el2.querySelector('.lines input[aria-label="Gym: duration in minutes"]')).not.toBeNull();
   // the ideal tab still lists the ideal time
   await act(async () => { (([...el.querySelectorAll('button')].find((b) => b.textContent === '✨ Ideal schedule')) as HTMLButtonElement).click(); });
   expect(el.querySelector('input[aria-label="Gym: start"]')).toBeNull();
