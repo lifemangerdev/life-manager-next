@@ -14,7 +14,7 @@ const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() 
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('a mall: opening hours, shops inside (from Organization), parking, and where it is', () => {
-  expect(C.mall.sections).toEqual([['📝 Main', ['name', 'hours', 'shops', 'parking', 'phone', 'web', 'addr', 'city', 'state', 'country', 'pin', 'sect', 'road']], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]]);
+  expect(C.mall.sections).toEqual([['📝 Main', ['name', 'eclass', 'hours', 'shops', 'parking', 'phone', 'web', 'addr', 'city', 'state', 'country', 'pin', 'sect', 'road']], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]]);
   expect(C.mall.f.find((f) => f.n === 'shops')).toMatchObject({ t: 'ref', ref: 'ven', many: true, search: true });
 });
 

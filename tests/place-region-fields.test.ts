@@ -10,9 +10,19 @@ it('every kind of place asks city, state, country and PIN code (once each)', () 
 });
 
 it('the sector / locality form: Main (name, address, sub-locality of), Location info (city, PIN, state, country, borders with), Other (tags, notes, photo)', () => {
-  expect(C.sect.sections).toEqual([['📝 Main', ['name', 'loc', 'parent']], ['📍 Location info', ['city', 'pin', 'state', 'country', 'borders']], ['🗂️ Other', ['tags', 'notes', 'photo', '__pics']]]);
+  expect(C.sect.sections).toEqual([['📝 Main', ['name', 'eclass', 'loc', 'parent']], ['📍 Location info', ['city', 'pin', 'state', 'country', 'borders']], ['🗂️ Other', ['tags', 'notes', 'photo', '__pics']]]);
   expect(C.sect.f.find((f) => f.n === 'loc')).toMatchObject({ l: 'Address', maps: true });
   expect(C.sect.f.find((f) => f.n === 'parent')!.l).toBe('Sub-locality of');
   expect(C.sect.f.find((f) => f.n === 'borders')!.l).toBe('Borders with');
   expect(C.sect.f.find((f) => f.n === 'tags')).toMatchObject({ t: 'tags' });
+});
+
+it('every kind of place asks its economic class, right after the name', () => {
+  for (const k of ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall', 'metro', 'room']) {
+    const f = C[k].f;
+    expect(f.filter((x) => x.n === 'eclass').length, k).toBe(1);
+    expect(f[1].n, k).toBe('eclass');
+    expect(f[1]).toMatchObject({ t: 'select', o: ['Upper class', 'Upper-middle class', 'Middle class', 'Lower-middle class', 'Lower class'], filter: true });
+    if (C[k].sections) expect(C[k].sections![0][1].slice(0, 2), k).toEqual(['name', 'eclass']);
+  }
 });

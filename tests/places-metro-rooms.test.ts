@@ -14,8 +14,8 @@ const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() 
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('metro stations and rooms ask where they are, with their own details, and no duplicate names in a city', () => {
-  expect(C.metro.sections![0][1]).toEqual(['name', 'lines', 'mtype', 'xchg', 'parking', 'addr', 'city', 'state', 'country', 'pin', 'sect', 'road']);
-  expect(C.room.sections![0][1].slice(0, 10)).toEqual(['name', 'rtype', 'furn', 'for', 'rent', 'dep', 'avail', 'status', 'owner', 'phone']);
+  expect(C.metro.sections![0][1]).toEqual(['name', 'eclass', 'lines', 'mtype', 'xchg', 'parking', 'addr', 'city', 'state', 'country', 'pin', 'sect', 'road']);
+  expect(C.room.sections![0][1].slice(0, 11)).toEqual(['name', 'eclass', 'rtype', 'furn', 'for', 'rent', 'dep', 'avail', 'status', 'owner', 'phone']);
   for (const k of ['metro', 'room']) expect([C[k].unique, C[k].uniqueIn], k).toEqual(['name', 'city']);
 });
 
