@@ -93,3 +93,13 @@ export async function addressParts(loc: string): Promise<{ area: string; city: s
     return area ? { area, city } : null;
   } catch { return null; }
 }
+
+/** 📍 A place found with Google from its name (e.g. "Sector 24, Gurugram"): a Google Maps link to it (with its coordinates), or null. */
+export async function googleMapsLinkFor(q: string): Promise<string | null> {
+  try {
+    const p = await places('searchText', { textQuery: q, maxResultCount: 1, languageCode: 'en' }, 'places.id,places.location');
+    const l = p?.location;
+    if (!l || typeof l.latitude !== 'number') return null;
+    return `https://www.google.com/maps/search/?api=1&query=${l.latitude},${l.longitude}${p.id ? `&query_place_id=${encodeURIComponent(p.id)}` : ''}`;
+  } catch { return null; }
+}

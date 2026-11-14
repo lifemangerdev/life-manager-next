@@ -2,7 +2,7 @@
 import { stockAs, stockText } from '@/lib/budstock';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
-import { addressParts } from '@/lib/geo';
+import { addressParts, googleMapsLinkFor } from '@/lib/geo';
 import { bizIds, C, Field, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
@@ -1817,6 +1817,30 @@ export function SectorPage({ s, dist, onClose, onEdit, onOpenSect, onOpenItem }:
   );
 }
 
+/**
+ * 📍 A sector / locality without an Address gets one from Google: "name, city" searched, saved as a Google Maps link to it;
+ * then its empty city / state / country / PIN are filled from there. Each is tried once on this device (a miss isn't retried).
+ */
+const LOC_TRIED = 'lifemgr-sect-loc-tried';
+export function useAutoSectLoc() {
+  const { patch } = useStore();
+  const fillRegion = useFillRegion();
+  const tried = () => { try { return new Set<string>(JSON.parse(localStorage.getItem(LOC_TRIED) || '[]')); } catch { return new Set<string>(); } };
+  const mark = (key: string) => { const t = tried(); t.add(key); try { localStorage.setItem(LOC_TRIED, JSON.stringify([...t].slice(-2000))); } catch {} };
+  return async (r: any) => {
+    if (!r?.name || String(r.loc || '').trim()) return;
+    const q = [String(r.name).trim(), String(r.city || '').trim()].filter(Boolean).join(', ');
+    const key = `${r.id}|${q.toLowerCase()}`;
+    if (tried().has(key)) return;
+    mark(key);
+    const link = await googleMapsLinkFor(q);
+    if (!link) return;
+    patch('sect', r.id, { loc: link });
+    // only the empty ones: a typed city stays
+    await fillRegion('sect', { ...r, loc: link }, { ...r, loc: link });
+  };
+}
+
 /** 📏 Above Places: distances on / off, where "here" is (your device, or a place you set), and a box to set it. */
 function DistBar({ dist }: { dist: ReturnType<typeof usePlaceDistances> }) {
   const [setting, setSetting] = useState(false);
@@ -1949,6 +1973,7 @@ export function Places() {
   const { S } = useStore();
   const autoSect = useAutoSect();
   const fillRegion = useFillRegion();
+  const autoSectLoc = useAutoSectLoc();
   // 🗂️ everything that's a place, for the 📍 Places tab: places, office buildings, residentials, hotels, co-living / PG, schools, malls
   const KINDS: [string, string, string][] = [['plc', '📍', 'Place'], ['bldg', '🏢', 'Office building'], ['soc', '🏡', 'Residential'], ['hotel', '🏨', 'Hotel'], ['pg', '🛏️', 'Co-living / PG'], ['school', '🏫', 'School'], ['mall', '🛍️', 'Mall']];
   const allRows = KINDS.flatMap(([k, ic, l]) => list(k).filter((r: any) => !r.arch).map((r: any) => ({ ...r, __k: k, __ic: ic, __kind: l, __name: String(r.title || r.name || '') })));
@@ -1991,6 +2016,13 @@ export function Places() {
       ))}
     </div>
   </>);
+  // 📍 existing sectors without an Address: found with Google, one after another, while the Sector / locality tab is open
+  useEffect(() => {
+    if (tab !== 'sect') return;
+    let live = true;
+    (async () => { for (const r of list('sect')) { if (!live) return; if (!String(r.loc || '').trim()) await autoSectLoc(r); } })();
+    return () => { live = false; };
+  }, [tab]); // eslint-disable-line react-hooks/exhaustive-deps
   // 🧭 each sector's nearest neighbours from your list, placed with Google Maps (its location, else "name, city")
   const sectAt = useCoords(tab === 'sect' ? list('sect') : [], (x) => String(x.loc || '').trim() || [x.name, x.city].filter(Boolean).join(', '));
   const sectName = (id: any) => { const x = list('sect').find((y: any) => String(y.id) === String(id)); return x ? sectLabel(x) : ''; };
@@ -2005,7 +2037,7 @@ export function Places() {
   } };
   if (tab === 'sect') return (<>{tabs}
     <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><AddManySectors /></div>
-    <Crud k="sect" freeze editInName noSubBox copyNames onOpen={(x) => setSectPage(x)} controller={(api) => { sectApi.current = api; }} ownView={[byDir((r) => sectLabel(r))]} hideCols={['borders']} bulk={(rows, clear) => <BulkSet k={'sect'} rows={rows} onDone={clear} />} titleSuffix={(x) => (x.city ? <span className="mu" style={{ fontWeight: 400 }}> ({x.city})</span> : null)} customSorts={distSorts} tableHide={['notes', 'photo', 'pin']} onChange={parentCity} onAdded={(r) => { cityFromParent(r); fillRegion('sect', r); }} onEdited={(before, r) => { cityFromParent(r); fillRegion('sect', r, before); }} parentField="parent" childLabel="sub-locality" inheritFromParent={['city']} editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
+    <Crud k="sect" freeze editInName noSubBox copyNames onOpen={(x) => setSectPage(x)} controller={(api) => { sectApi.current = api; }} ownView={[byDir((r) => sectLabel(r))]} hideCols={['borders']} bulk={(rows, clear) => <BulkSet k={'sect'} rows={rows} onDone={clear} />} titleSuffix={(x) => (x.city ? <span className="mu" style={{ fontWeight: 400 }}> ({x.city})</span> : null)} customSorts={distSorts} tableHide={['notes', 'photo', 'pin']} onChange={parentCity} onAdded={(r) => { cityFromParent(r); fillRegion('sect', r); void autoSectLoc(r); }} onEdited={(before, r) => { cityFromParent(r); fillRegion('sect', r, before); void autoSectLoc(r); }} parentField="parent" childLabel="sub-locality" inheritFromParent={['city']} editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
       extra={[distCol, dirCol, bordersCol, { l: 'Residentials', ic: '🏡', cell: (s) => { const xs = socsIn(s); return xs.length ? <span title={xs.map((x: any) => x.name).join(', ')}>🏡 {xs.length} · <span className="mu">{xs.slice(0, 3).map((x: any) => x.name).join(', ')}{xs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Roads', ic: '🛣️', cell: (s) => { const rs = roadsIn(s); return rs.length ? <span title={rs.map((x: any) => x.name).join(', ')}>🛣️ {rs.length} · <span className="mu">{rs.slice(0, 3).map((x: any) => x.name).join(', ')}{rs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Office buildings', ic: '🏢', cell: (s) => { const b = inSect(s); return b.length ? <span title={b.map((x: any) => x.name).join(', ')}>🏢 {b.length} · <span className="mu">{b.slice(0, 3).map((x: any) => x.name).join(', ')}{b.length > 3 ? '…' : ''}</span></span> : <span className="mu">—</span>; } }]}
       onDeleted={(s) => { list('sect').filter((x: any) => ([] as any[]).concat(x.borders || []).map(String).includes(String(s.id))).forEach((x: any) => patch('sect', x.id, { borders: ([] as any[]).concat(x.borders || []).map(String).filter((b) => b !== String(s.id)) })); inSect(s).forEach((b: any) => patch('bldg', b.id, { sect: sectsOf(b).filter((x) => x !== String(s.id)) })); socsIn(s).forEach((x: any) => patch('soc', x.id, { sect: '' })); (['hotel', 'pg', 'school', 'mall'] as const).forEach((k) => list(k).filter((x: any) => String(x.sect) === String(s.id)).forEach((x: any) => patch(k, x.id, { sect: '' }))); roadsIn(s).forEach((r: any) => patch('road', r.id, { sects: ([] as any[]).concat(r.sects || []).filter((x: any) => String(x) !== String(s.id)) })); }} />
     {sectPage ? (() => { const cur = list('sect').find((x: any) => x.id === sectPage.id) || sectPage; return <SectorPage s={cur} dist={dist} onClose={() => setSectPage(null)} onEdit={() => { setSectPage(null); sectApi.current?.edit(cur); }} onOpenSect={(x) => setSectPage(x)} onOpenItem={(k, r) => { setSectPage(null); findInList(k, r.name || ''); setTab(k as any); }} />; })() : null}
