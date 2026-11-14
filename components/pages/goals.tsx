@@ -103,7 +103,7 @@ function GoalTasks({ rows }: { rows: any[] }) {
  * 🗂️ All: the vision, open goals and open tasks on one page, each in short (no views of their own, so nothing shows
  * twice); each section opens its own tab. Follows the Personal / Work switch at the top.
  */
-/** `today`: just 📅 Today (goals and tasks due today) and ⚡ Buy ASAP, for Overview; `open` then goes to Vision and Goals. */
+/** `today`: just ⚠️ Overdue, 📅 Today (goals and tasks due today) and ⚡ Buy ASAP, for Overview; `open` then goes to Vision and Goals. */
 export function GoalsOverview({ open, today: compact = false }: { open: (level: 'goals' | 'todo' | 'vision') => void; today?: boolean }) {
   const { list, patch } = useStore();
   const scope = useScope();
@@ -255,7 +255,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     <Budget editor={(api) => { budgetApi.current = api; }} />
     <div className={'goals-ov' + (compact ? ' goals-ov-today' : '')}>
       {/* ⚠️ Overdue (due before today, still open), 📅 Today and 🌅 Tomorrow: goals by their target date, tasks by their due date */}
-      {([['overdue', '⚠️ OVERDUE', 'Overdue', (d: string) => !!d && d < t0], ['today', '📅 TODAY', 'Today', (d: string) => d === t0], ['tomorrow', '🌅 TOMORROW', 'Tomorrow', (d: string) => d === t1]] as [string, string, string, (d: string) => boolean][]).filter(([day]) => !compact || day === 'today').map(([day, label, aria, on]) => {
+      {([['overdue', '⚠️ OVERDUE', 'Overdue', (d: string) => !!d && d < t0], ['today', '📅 TODAY', 'Today', (d: string) => d === t0], ['tomorrow', '🌅 TOMORROW', 'Tomorrow', (d: string) => d === t1]] as [string, string, string, (d: string) => boolean][]).filter(([day]) => !compact || day === 'overdue' || day === 'today').map(([day, label, aria, on]) => {
         const dayGoals = goals.filter((g: any) => on(String(g.by || '')));
         const dayTasks = tasks.filter((r: any) => on(String(r.due || '')));
         if (day === 'overdue' && !dayGoals.length && !dayTasks.length && !query.trim()) return (

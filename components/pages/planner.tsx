@@ -2184,6 +2184,38 @@ function DayTimeCell({ r, date }: { r: any; date: string }) {
   );
 }
 
+/** 🔁 Habit tracker in short (Overview): today's habits by time, each with the tracker's tick (blank → ✓ done → ✕ missed → blank). */
+export function TodayHabitsPanel({ onOpen }: { onOpen: () => void }) {
+  const { list, patch } = useStore();
+  const t = today(), all = list('hab');
+  const rows = activeHabits(all).filter((h: any) => habDueOn(h, t, all)).sort((a: any, b: any) => String(a.from || '99').localeCompare(String(b.from || '99')));
+  const toggle = (h: any) => {
+    const log = { ...(h.log || {}) };
+    if (hDone(h, t)) log[t] = 'x'; else if (hMissed(h, t)) delete log[t]; else log[t] = 1;
+    patch('hab', h.id, { log });
+  };
+  const done = rows.filter((h: any) => hDone(h, t)).length;
+  return (
+    <section className="card ov-sec" aria-label="Habit tracker">
+      <div className="ov-h"><h3>🔁 Habit tracker <span className="mu">({done} of {rows.length} done)</span></h3><button type="button" className="fclear" onClick={onOpen}>Open →</button></div>
+      {rows.length ? (
+        <ul className="ov-list">
+          {rows.map((h: any) => {
+            const ok = hDone(h, t), miss = !ok && hMissed(h, t);
+            return (
+              <li key={h.id} className={'ov-row ov-sched-row' + (ok ? ' done' : '')}>
+                <button type="button" className={'hab-tick' + (ok ? ' on' : miss ? ' miss' : '')} aria-label={`${h.name}: ${ok ? 'done' : miss ? 'missed' : 'not marked'} — click to change`} title="Click: ✓ done → ✕ missed → blank" onClick={() => toggle(h)}>{ok ? '✓' : miss ? '✕' : ''}</button>
+                <span className="ov-sched-time">{h.from ? fmtTime(h.from) : 'Anytime'}{h.to ? ` – ${fmtTime(h.to)}` : ''}</span>
+                <span className="ov-sched-t">{h.name || 'Untitled habit'}</span>
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="mu">No habits due today.</p>}
+    </section>
+  );
+}
+
 /** 📅 Today's schedule in short (Overview): today's activities at today's own times, in day order, with a tick each;
  *  what's on now is marked, what's over is dimmed. Opens Schedule › Today's schedule. */
 export function TodaySchedulePanel({ onOpen }: { onOpen: () => void }) {

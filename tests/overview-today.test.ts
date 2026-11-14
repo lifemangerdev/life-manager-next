@@ -16,16 +16,28 @@ const data: Record<string, any[]> = {
   todo: [{ id: 10, text: 'Pay rent', due: t, status: 'Not started' }, { id: 11, text: 'Later task', due: '2099-01-01', status: 'Not started' }],
   goal: [{ id: 20, title: 'Finish course', by: t, status: 'In progress' }],
   bud: [{ id: 30, name: 'Milk', important: true, urgent: true, stock: false }],
+  hab: [{ id: 40, name: 'Meditate', from: '05:30', rec: 'Daily', log: { [t]: 1 } }, { id: 41, name: 'Journal', from: '22:00', rec: 'Daily' }],
+  wp: [{ id: 50, day: 'Every day', ex: 'Plank', phase: 'Core' }],
 };
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('Overview: today’s schedule on the left (today’s times, in order, without removed ones); today’s goals, tasks and Buy ASAP on the right', async () => {
+it('Overview, two by two: weather | overdue, today’s tasks and goals, Buy ASAP · today’s schedule | habit tracker · diet | workout', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Home } = await import('@/components/pages/home');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Home)); });
-  const left = el.querySelector('.ov-today > .ov-sched')!, right = el.querySelector('.ov-today > .ov-today-r')!;
+  // two by two: weather | overdue, today, Buy ASAP · schedule | habits · diet | workout
+  const cells = [...el.querySelector('.ov-grid')!.children];
+  expect(cells.length).toBe(6);
+  const right = cells[1], left = cells[2];
+  expect(right.textContent).toContain('⚠️ OVERDUE');
+  expect(cells[3].textContent).toContain('🔁 Habit tracker');
+  expect(cells[3].textContent).toContain('1 of 2 done');
+  expect([...cells[3].querySelectorAll('.ov-sched-t')].map((x) => x.textContent)).toEqual(['Meditate', 'Journal']);
+  expect(cells[4].textContent).toContain('Today’s diet');
+  expect(cells[5].textContent).toContain('Today’s workout plan');
+  expect(cells[5].textContent).toContain('Plank');
   expect([...left.querySelectorAll('.ov-sched-t')].map((x) => x.textContent?.replace(/ · now$/, ''))).toEqual(['Wake up', 'Read', 'Breakfast']);
   expect(right.textContent).toContain('📅 TODAY');
   expect(right.textContent).toContain('Pay rent');

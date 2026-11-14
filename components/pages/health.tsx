@@ -205,7 +205,7 @@ const costCol = (of: (r: any) => { cost: number; missing: string[] }) => ({
 
 /** 🗓️ What to eat through the week: one box per day and meal, saved as you leave it. */
 /** 🍽️ Today's diet: what the meal plan says for today, meal by meal, with each dish's photo (Diet › Today). */
-function TodaysDiet() {
+export function TodaysDiet() {
   const { S, list } = useStore();
   const eatToday = (S.mealPlan || {})[todayName()] || {};
   const dishPic = (n: string) => list('dish').find((x: any) => same(x.name, n))?.photo;
@@ -881,6 +881,27 @@ function FitnessEquipment() {
       </div>
     )}
   </Card>;
+}
+
+/** 🏋️ Today's workout plan in short (Overview): the plan's exercises for today, by workout type and muscle. */
+export function TodayWorkoutPanel({ onOpen }: { onOpen: () => void }) {
+  const { S, list } = useStore();
+  const td = todayName();
+  const plan = list('wp').filter((r: any) => onDay(r, td));
+  const groups = new Map<string, any[]>();
+  plan.forEach((r: any) => { const g = r.day === COOL_DOWN ? '🧊 Cool-down' : r.phase || r.mus || 'Exercises'; groups.set(g, [...(groups.get(g) || []), r]); });
+  const muscles = (Array.isArray(S.wpDays?.[td]) ? S.wpDays[td] : [...new Set(plan.map((r: any) => r.mus).filter(Boolean))]).join(' + ');
+  return (
+    <section className="card ov-sec" aria-label="Today’s workout plan">
+      <div className="ov-h"><h3>🏋️ Today’s workout plan{muscles ? <span className="mu"> · {muscles}</span> : null}</h3><button type="button" className="fclear" onClick={onOpen}>Open →</button></div>
+      {plan.length ? [...groups.entries()].map(([g, rs]) => (
+        <div key={g} className="ov-wo">
+          <div className="hdiv ov-div" role="separator"><span>{g} ({rs.length})</span></div>
+          <ul className="ov-list">{rs.map((r: any) => <li key={r.id} className="ov-row ov-sched-row"><span className="ov-sched-t">{r.ex || 'Exercise'}</span>{r.mus && g !== r.mus ? <small className="mu">💪 {r.mus}</small> : null}{+r.dur ? <small className="mu">⏱️ {fmtMins(+r.dur)}</small> : null}</li>)}</ul>
+        </div>
+      )) : <p className="mu">Rest day: nothing in the workout plan for {td}.</p>}
+    </section>
+  );
 }
 
 export function Workout() {

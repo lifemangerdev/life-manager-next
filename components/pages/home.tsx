@@ -2,13 +2,13 @@
 import { ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 import { autoSaver } from '@/lib/autosave';
 import { festivalOn, FIXED_DAYS, MOVING_FESTIVALS } from '@/lib/config';
-import { budgetSpent } from './finance';
 import { Running } from './timer';
 import { Weather } from '../Weather';
 import { useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { GoalsOverview } from './goals';
-import { TodaySchedulePanel } from './planner';
-import { ld, money, sumOf, today, weekStartOf, fmtDate } from '@/lib/util';
+import { TodayHabitsPanel, TodaySchedulePanel } from './planner';
+import { TodaysDiet, TodayWorkoutPanel } from './health';
+import { ld, today, fmtDate } from '@/lib/util';
 import { dayItems } from './planner';
 
 export const NavCtx = createContext<(tab: string, sub: string) => void>(() => {});
@@ -17,23 +17,6 @@ export const NavCtx = createContext<(tab: string, sub: string) => void>(() => {}
  * Overview card; with `go` the whole card opens that page, without it the card is static (its rows can hold their own buttons).
  * A row with no value (`[label]`) is a divider heading.
  */
-/** 📅 The Overview's periods, and the days each covers (up to today). */
-type Period = 'today' | 'yesterday' | 'week' | 'month' | 'lastMonth' | 'year' | 'lastYear' | 'y5' | 'y10';
-const PERIODS: [Period, string][] = [['today', 'Today'], ['yesterday', 'Yesterday'], ['week', 'This week'], ['month', 'This month'], ['lastMonth', 'Last month'], ['year', 'This year'], ['lastYear', 'Last year'], ['y5', 'Last 5 years'], ['y10', 'Last 10 years']];
-function periodRange(p: Period, t: string): [string, string] {
-  const d = new Date(t + 'T12:00'), y = d.getFullYear(), mo = d.getMonth();
-  const day = (yy: number, mm: number, dd: number) => ld(new Date(yy, mm, dd, 12));
-  if (p === 'today') return [t, t];
-  if (p === 'yesterday') { const x = day(y, mo, d.getDate() - 1); return [x, x]; }
-  if (p === 'week') return [weekStartOf(t), t];
-  if (p === 'month') return [day(y, mo, 1), t];
-  if (p === 'lastMonth') return [day(y, mo - 1, 1), day(y, mo, 0)];
-  if (p === 'year') return [day(y, 0, 1), t];
-  if (p === 'lastYear') return [day(y - 1, 0, 1), day(y - 1, 11, 31)];
-  // the last 5 / 10 years up to today
-  return [day(y - (p === 'y5' ? 5 : 10), mo, d.getDate() + 1), t];
-}
-
 export function HomeCard({ go, icon, title, rows }: { go?: string; icon: string; title: string; rows: ([string, ReactNode] | [string])[] }) {
   const nav = useContext(NavCtx);
   const body = (
@@ -49,7 +32,6 @@ export function HomeCard({ go, icon, title, rows }: { go?: string; icon: string;
   return <button className="hc" onClick={() => nav(t, s)}>{body}</button>;
 }
 
-const red = (v: ReactNode, cond: boolean) => (cond ? <span style={{ color: 'var(--rd)' }}>{v}</span> : v);
 
 const fmtDay = (iso: string) => fmtDate(iso);
 
@@ -144,19 +126,6 @@ export function Home() {
   const { photos } = usePhotos();
   const nav = useContext(NavCtx);
   const t = today();
-  // 📅 the period the cards cover (remembered in this browser): money, calories, meals, workouts, tasks, habits, events,
-  // journal entries, words and time tracked in it; snapshots (net worth, weight, job, documents) stay as they are
-  const [per, setPerState] = useState<Period>('month');
-  useEffect(() => { try { const v = localStorage.getItem('lifemgr-ov-period') as Period; if (PERIODS.some(([k]) => k === v)) setPerState(v); } catch {} }, []);
-  const setPer = (v: Period) => { setPerState(v); try { localStorage.setItem('lifemgr-ov-period', v); } catch {} };
-  const [pFrom, pTo] = periodRange(per, t);
-  const pLabel = PERIODS.find(([k]) => k === per)![1].toLowerCase();
-  const inP = (d: any) => !!d && String(d).slice(0, 10) >= pFrom && String(d).slice(0, 10) <= pTo;
-  const inc = sumOf(list('inc'), 'amt', (r) => inP(r.date));
-  const exp = sumOf(list('exp'), 'amt', (r) => inP(r.date));
-  const nw = sumOf(list('inv'), 'val') + sumOf(list('bank'), 'bal') - sumOf(list('debt'), 'bal');
-  const tl = sumOf(list('bud'), 'lim');
-  const used = list('bud').reduce((a: number, b: any) => a + budgetSpent(b, list('exp'), list('bud')), 0);
   const dob = S.me && S.me.dob;
   const lifeDay = dob ? Math.round((new Date(t).getTime() - new Date(dob).getTime()) / 864e5) : -1;
   const dobDate = dob ? new Date(dob + 'T12:00') : null;
@@ -186,10 +155,15 @@ export function Home() {
   return (
     <>
     <Scratchpad />
-    {/* 📅 today at a glance: today's schedule on the left; today's goals, tasks and ⚡ Buy ASAP on the right (as in Vision and Goals › All) */}
-    <div className="ov-today">
-      <TodaySchedulePanel onOpen={() => nav('sched', 'ideal')} />
+    {/* 📅 today at a glance, two by two: weather | overdue, today's tasks and goals, Buy ASAP; today's schedule | habit tracker;
+        today's diet plan | today's workout plan */}
+    <div className="ov-grid">
+      <Weather onSettings={() => nav('set', 'x')} />
       <div className="ov-today-r"><GoalsOverview today open={(level) => nav(level === 'todo' ? 'todo' : 'goals', 'x')} /></div>
+      <TodaySchedulePanel onOpen={() => nav('sched', 'ideal')} />
+      <TodayHabitsPanel onOpen={() => nav('habits', 'x')} />
+      <div className="ov-diet" onClick={(e) => { if (!(e.target as HTMLElement).closest('a, button')) nav('diet', 'x'); }}><TodaysDiet /></div>
+      <TodayWorkoutPanel onOpen={() => nav('health', 'x')} />
     </div>
     {lifeDay >= 0 ? (
       <>
@@ -266,20 +240,6 @@ export function Home() {
     ) : (
       <button className="mu" style={{ display: 'block', marginBottom: 14, background: 'none', border: 0, padding: 0, font: 'inherit', cursor: 'pointer', textAlign: 'left' }} onClick={() => nav('goals', 'x')}>🌟 Write your vision &amp; mission statement in Goals &amp; Projects</button>
     )}
-    <div className="ovper" role="radiogroup" aria-label="Show the cards for">
-      <span className="mu">📅 Showing</span>
-      {PERIODS.map(([k, l]) => <button key={k} type="button" role="radio" aria-checked={per === k} className={per === k ? 'on' : ''} onClick={() => setPer(k)}>{l}</button>)}
-      <small className="mu">{pFrom === pTo ? fmtDate(pFrom) : `${fmtDate(pFrom)} – ${fmtDate(pTo)}`}</small>
-    </div>
-    <div className="hg">
-      <Weather onSettings={() => nav('set', 'x')} />
-      <HomeCard go="fin:overview" icon="💰" title="Finance" rows={[
-        [`Income ${pLabel}`, money(inc)], [`Expenses ${pLabel}`, money(exp)],
-        ['Savings', red(money(inc - exp), inc < exp)],
-        ['Budget used', tl ? red(Math.round((used / tl) * 100) + '%', used > tl) : 'Not set'],
-        ['Net worth', money(nw)],
-      ]} />
-    </div>
     </>
   );
 }

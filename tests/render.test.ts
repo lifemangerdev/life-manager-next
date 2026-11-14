@@ -662,9 +662,9 @@ describe('new screens', () => {
     expect(html).toContain('⚡ Buy ASAP');
     expect(html).not.toContain('Needs you today');
     expect(html).not.toContain('Weekly review');
-    // only Weather and Finance are left of the period cards
     expect(html).not.toContain('Relationships');
-    expect(html).toContain('Finance');
+    expect(html).toContain('Habit tracker');
+    expect(html).toContain('Today’s workout plan');
     const { Software } = await import('@/components/pages/lists');
     const sw = renderToString(h(Software));
     expect(sw).toContain('Mobile');

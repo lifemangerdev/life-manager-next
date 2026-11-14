@@ -974,3 +974,9 @@ tr .daytime,.ccard .daytime{visibility:hidden}tr:hover .daytime,tr:focus-within 
 @media(max-width:900px){.ov-today{grid-template-columns:1fr}}
 .ov-sched-row{display:flex;align-items:baseline;gap:10px;padding:6px 4px}.ov-sched-row input{width:auto;flex:none;transform:translateY(2px)}.ov-sched-time{flex:none;min-width:130px;color:var(--mu);font-size:13px;font-variant-numeric:tabular-nums}.ov-sched-t{min-width:0;overflow-wrap:anywhere}
 .ov-sched-row.now{background:var(--acs);border-radius:10px}.ov-sched-row.now .ov-sched-time{color:var(--ac);font-weight:600}.ov-now{color:var(--ac);font-weight:700}.ov-sched-row.over{opacity:.6}.ov-sched-row.done .ov-sched-t{text-decoration:line-through;opacity:.65}
+/* 📅 Overview, two by two (one column on a phone): each box fills its cell */
+.ov-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;align-items:stretch;margin-bottom:16px}.ov-grid>*{min-width:0}.ov-grid>.card,.ov-grid>*>.card,.ov-grid .ov-sec{margin-bottom:0}.ov-grid>.card{height:100%}
+.ov-grid .goals-ov-today{display:flex;flex-direction:column;gap:12px}.ov-diet{cursor:pointer}.ov-diet>.card{height:100%}
+@media(max-width:900px){.ov-grid{grid-template-columns:1fr}}
+.hab-tick{flex:none;width:20px;height:20px;padding:0;border:2px solid var(--bd);border-radius:5px;background:var(--sf);color:#fff;font:700 13px/16px system-ui,sans-serif;cursor:pointer;transform:translateY(4px)}.hab-tick.on{background:#1f9d55;border-color:#1f9d55}.hab-tick.miss{background:var(--rd);border-color:var(--rd)}
+.ov-wo .ov-list{margin:0}.ov-wo .ov-sched-row small{margin-left:auto}
