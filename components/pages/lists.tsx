@@ -1595,6 +1595,21 @@ export function Places() {
   const socsIn = (s: any) => list('soc').filter((x: any) => String(x.sect) === String(s.id));
   const roadsIn = (s: any) => list('road').filter((r: any) => ([] as any[]).concat(r.sects || []).map(String).includes(String(s.id)));
   const inSect = (s: any) => list('bldg').filter((b: any) => String(b.sect) === String(s.id));
+  // 🏛️ an office building's companies: picked on it, or (Organization) ones that name it as their office building
+  // (one picked here but since moved to another building in its own form isn't counted here any more)
+  const orgsIn = (b: any) => {
+    const vens = list('ven'), here = (v: any) => !v.bldg || String(v.bldg) === String(b.id);
+    const picked = ([] as any[]).concat(b.orgs || []).map(String).filter((id) => { const v = vens.find((x: any) => String(x.id) === id); return v && here(v); });
+    return { ...b, orgs: [...new Set([...picked, ...vens.filter((v: any) => String(v.bldg) === String(b.id)).map((v: any) => String(v.id))])] };
+  };
+  const syncOrgs = (b: any, before?: any) => {
+    const now = ([] as any[]).concat(b.orgs || []).map(String), was = ([] as any[]).concat(before?.orgs || []).map(String);
+    list('ven').forEach((v: any) => {
+      const id = String(v.id);
+      if (now.includes(id) && String(v.bldg) !== String(b.id)) patch('ven', v.id, { bldg: String(b.id) });
+      else if (!now.includes(id) && was.includes(id) && String(v.bldg) === String(b.id)) patch('ven', v.id, { bldg: '' });
+    });
+  };
   const tabs = (
     <div className="sub" role="tablist" aria-label="Places">
       {([['plc', `📍 Places (${list('plc').length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`]] as const).map(([k, l]) => (
@@ -1604,7 +1619,7 @@ export function Places() {
   );
   if (tab === 'sect') return (<>{tabs}
     <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><AddManySectors /></div>
-    <Crud k="sect" parentField="parent" childLabel="sub-locality" inheritFromParent={['city']} editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
+    <Crud k="sect" tableHide={['photo', 'pin']} parentField="parent" childLabel="sub-locality" inheritFromParent={['city']} editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
       extra={[{ l: 'Residentials', ic: '🏡', cell: (s) => { const xs = socsIn(s); return xs.length ? <span title={xs.map((x: any) => x.name).join(', ')}>🏡 {xs.length} · <span className="mu">{xs.slice(0, 3).map((x: any) => x.name).join(', ')}{xs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Roads', ic: '🛣️', cell: (s) => { const rs = roadsIn(s); return rs.length ? <span title={rs.map((x: any) => x.name).join(', ')}>🛣️ {rs.length} · <span className="mu">{rs.slice(0, 3).map((x: any) => x.name).join(', ')}{rs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Office buildings', ic: '🏢', cell: (s) => { const b = inSect(s); return b.length ? <span title={b.map((x: any) => x.name).join(', ')}>🏢 {b.length} · <span className="mu">{b.slice(0, 3).map((x: any) => x.name).join(', ')}{b.length > 3 ? '…' : ''}</span></span> : <span className="mu">—</span>; } }]}
       onDeleted={(s) => { inSect(s).forEach((b: any) => patch('bldg', b.id, { sect: '' })); socsIn(s).forEach((x: any) => patch('soc', x.id, { sect: '' })); roadsIn(s).forEach((r: any) => patch('road', r.id, { sects: ([] as any[]).concat(r.sects || []).filter((x: any) => String(x) !== String(s.id)) })); }} />
   </>);
@@ -1617,7 +1632,9 @@ export function Places() {
       ownView={{ label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="road" rows={rows} none="No sector" groupOf={(r) => ([] as any[]).concat(r.sects || []).map((sid: any) => { const s = list('sect').find((x: any) => String(x.id) === String(sid)); return s ? [s.name, s.city].filter(Boolean).join(', ') : ''; }).filter(Boolean)} img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🛣️</span>)} onOpen={act.edit} /> }} />
   </>);
   if (tab === 'bldg') return (<>{tabs}
-    <Crud k="bldg" editable confirmDelete="office building" addLabel="Add office building" empty="No office buildings yet: add one and pick the sector / locality it's in."
+    <Crud k="bldg" editable confirmDelete="office building" prepEdit={orgsIn} onAdded={(b) => syncOrgs(b)} onEdited={(before, b) => syncOrgs(b, before)} onDeleted={(b) => list('ven').filter((v: any) => String(v.bldg) === String(b.id)).forEach((v: any) => patch('ven', v.id, { bldg: '' }))}
+      extra={[{ l: 'Companies / organizations', ic: '🏛️', cell: (b) => { const vs = orgsIn(b).orgs.map((id: string) => list('ven').find((v: any) => String(v.id) === id)).filter(Boolean); return vs.length ? <span>{vs.map((v: any) => <span key={v.id} className="tag">🏛️ {v.name}</span>)}</span> : null; } }]}
+      tableHide={['orgs', 'photo']} galleryHide={['orgs']} addLabel="Add office building" empty="No office buildings yet: add one and pick the sector / locality it's in."
       ownView={{ label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="bldg" rows={rows} none="No sector" groupOf={(b) => { const s = list('sect').find((x: any) => String(x.id) === String(b.sect)); return s ? s.name : ''; }} groupLabel={(g) => <>🏘️ {g}</>} onOpen={act.edit} img={(b) => (b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏢</span>)} /> }} />
   </>);
   return (

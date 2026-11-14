@@ -1149,10 +1149,15 @@ export const C: Record<string, Collection> = {
     f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
     f('towers', 'Towers / blocks', '🏢', 'number', { opt: true, ph: 'e.g. 12' }), f('flats', 'Flats / homes', '🚪', 'number', { opt: true, ph: 'e.g. 600' }),
     f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
-  bldg: { f: [f('name', 'Office building', '🏢', 'text', { ph: 'e.g. Tower B, Galaxy Business Park' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+  bldg: { f: [f('name', 'Office building', '🏢', 'text', { ph: 'e.g. Tower B, Galaxy Business Park' }),
+    f('addr', 'Address', '📍', 'text', { opt: true, maps: true, ph: 'Search an address or place' }),
+    f('loc', 'Google Maps location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
     f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '— Pick its sector', filter: true, search: true, addNew: 'sector' }),
-    f('btype', 'Type', '🧭', 'select', { o: ['Residential', 'Office', 'Shop / Mall', 'Hospital', 'School / College', 'Government', 'Other'], none: '—', opt: true, filter: true }),
-    f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
+    f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
+    // 🏢 the companies / organizations in it (Lists › Organization); kept in step with each one's own Office building
+    f('orgs', 'Companies / organizations sitting here', '🏛️', 'ref', { ref: 'ven', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true }),
+    f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true,
+    sections: [['📝 Main', ['name', 'addr', 'loc', 'sect', 'road', 'orgs']], ['🗂️ Other', ['photo', '__pics', 'notes']]] },
   plc: { f: [f('title', 'Place', '📍'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search a place or paste a Google Maps link' }), f('city', 'City', '🏙️', 'combo', { hide: true, filter: true }), f('state', 'State', '🗺️', 'combo', { hide: true, filter: true }), f('country', 'Country', '🌍', 'combo', { hide: true, filter: true }), f('carpet', 'Carpet size', '📏', 'text', { opt: true, ph: 'e.g. 850 sq ft', noCol: false }), f('super', 'Super size', '📐', 'text', { opt: true, ph: 'e.g. 1,100 sq ft' }), f('ptype', 'Place type', '🧭', 'select', { o: ['City', 'House', 'Co-study place', 'Beach', 'Mountain', 'Nature', 'Landmark', 'Restaurant / Cafe', 'Amusement / Water Park', 'Educational institute', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['Want to visit', 'Visited'] }), f('first', 'First time visited', '🛬', 'date', { blank: true }), f('lastv', 'Last time visited', '🔁', 'date', { blank: true }), f('freq', 'Visit frequently?', '⭐', 'checkbox', { filter: true }),
     // 📦 the budget items kept here (e.g. Home office: Study table, Chair), like a bag's contents; each item's 📍 Related to place follows it
     f('items', 'What’s here', '📦', 'links', { opt: true, ph: 'Search your budget items, e.g. Study table, Chair', links: [['bud', 'name', '🎯 Budget item', 'photo']] }),

@@ -42,7 +42,7 @@ it('a sector / locality can be part of another: listed indented under it, and a 
   const { newSubItem } = await import('@/components/Crud');
   expect(newSubItem(C.sect.f, 'parent', 'name', ['city'], { id: 10, name: 'DLF Phase 3', city: 'Gurugram' }, 'S Block', 99)).toMatchObject({ id: 99, name: 'S Block', parent: '10', city: 'Gurugram' });
   const src = (await import('fs')).readFileSync('components/pages/lists.tsx', 'utf8');
-  expect(src).toContain('<Crud k="sect" parentField="parent" childLabel="sub-locality" inheritFromParent={[\'city\']}');
+  expect(src).toContain('parentField="parent" childLabel="sub-locality" inheritFromParent={[\'city\']}');
 });
 
 it('the sub-locality shows indented under its parent', async () => {
