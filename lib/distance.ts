@@ -103,7 +103,7 @@ async function googleHere(key: string): Promise<Here | null> {
  * `fallback`: a place to use when the device won't say where you are (e.g. the Weather location). Order: the device
  * (asked twice, the second time precisely), a location you set yourself, the fallback, then Google's guess from your network.
  */
-export function usePlaceDistances(rows: any[], key: string, fallback?: { name?: string; lat?: number; lon?: number }) {
+export function usePlaceDistances(rows: any[], key: string, fallback?: { name?: string; lat?: number; lon?: number }, preferred?: { label?: string; lat?: number; lon?: number }) {
   const [on, setOn] = useState(false);
   const [here, setHere] = useState<Here | null>(null);
   const [err, setErr] = useState('');
@@ -117,6 +117,8 @@ export function usePlaceDistances(rows: any[], key: string, fallback?: { name?: 
   const useFallbacks = async (why: string) => {
     const m = mine();
     if (m) { setHere({ lat: m.lat, lon: m.lon }); setSource(`Set by you${m.label ? `: ${m.label}` : ''}`); setErr(''); return; }
+    // 📍 Settings › Default location
+    if (preferred && typeof preferred.lat === 'number' && typeof preferred.lon === 'number') { setHere({ lat: preferred.lat, lon: preferred.lon }); setSource(`Default location${preferred.label ? `: ${preferred.label}` : ''}`); setErr(''); return; }
     if (fallback && typeof fallback.lat === 'number' && typeof fallback.lon === 'number') { setHere({ lat: fallback.lat, lon: fallback.lon! }); setSource(`Weather location${fallback.name ? `: ${fallback.name}` : ''}`); setErr(''); return; }
     const g = await googleHere(key);
     if (g) { setHere(g); setSource('Approximate, from your network'); setErr(''); return; }

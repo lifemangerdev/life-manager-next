@@ -41,3 +41,34 @@ it('blocked location: falls back to the Weather location; 📍 Set my location u
   expect(JSON.parse(localStorage.getItem('lifemgr-here')!)).toMatchObject({ lat: 28.5, lon: 77.09 });
   vi.unstubAllGlobals();
 });
+
+it('Settings › Default location is used before the Weather location when the device can’t say', async () => {
+  store.S = { ...store.S, prof: { gmapsKey: 'KEY', defLoc: { label: 'Home, Sector 15', lat: 28.45, lon: 77.04 } } };
+  Object.defineProperty(navigator, 'geolocation', { configurable: true, value: { getCurrentPosition: (_ok: any, no: any) => no({ code: 2 }) } });
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 403, json: async () => ({}) })));
+  localStorage.setItem('lifemgr-dist-on', '1'); localStorage.removeItem('lifemgr-here');
+  const { Places } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Places)); await new Promise((r) => setTimeout(r, 40)); });
+  expect(el.querySelector('.dist-bar')!.textContent).toContain('Default location: Home, Sector 15');
+  vi.unstubAllGlobals();
+});
+
+it('Settings has a 📍 Default location card that saves a place found with Google', async () => {
+  const saved: any[] = [];
+  store.setKey = (k: string, v: any) => saved.push([k, v]);
+  store.S = { ...store.S, prof: { gmapsKey: 'KEY' } };
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ places: [{ location: { latitude: 28.5, longitude: 77.1 } }] }) })));
+  localStorage.removeItem('lifemgr-geo');
+  const { Settings } = await import('@/components/pages/settings');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Settings)); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /🗂️ All/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  const box = el.querySelector('input[aria-label="Default location"]') as HTMLInputElement;
+  expect(box).not.toBeNull();
+  const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
+  await act(async () => { set.call(box, 'Cyber City'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  await act(async () => { ((box.parentElement!.querySelector('button')) as HTMLButtonElement).click(); await new Promise((r) => setTimeout(r, 30)); });
+  expect(saved.at(-1)).toEqual(['prof', expect.objectContaining({ defLoc: { label: 'Cyber City', lat: 28.5, lon: 77.1 } })]);
+  vi.unstubAllGlobals();
+});

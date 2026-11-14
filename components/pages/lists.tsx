@@ -1953,7 +1953,7 @@ export function Places() {
   const sectApi = useRef<{ edit: (r: any) => void } | null>(null);
   useEffect(() => { try { if (localStorage.getItem('lifemgr-places-view') === 'plc') setPlcViewState('plc'); } catch {} }, []);
   const setPlcView = (v: 'all' | 'plc') => { setPlcViewState(v); try { localStorage.setItem('lifemgr-places-view', v); } catch {} };
-  const dist = usePlaceDistances(tab === 'plc' && plcView === 'all' ? allRows : list(tab), String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim(), S.weatherLoc);
+  const dist = usePlaceDistances(tab === 'plc' && plcView === 'all' ? allRows : list(tab), String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim(), S.weatherLoc, S.prof?.defLoc);
   const distCol: Extra = { l: 'Distance', ic: '📏', after: tab === 'plc' ? 'title' : tab === 'bldg' ? 'addr' : 'name', cell: (r) => {
     if (!dist.on) return null;
     if (!dist.has(r)) return <span className="mu" title="Add its Google Maps location (or address) to see how far it is">—</span>;

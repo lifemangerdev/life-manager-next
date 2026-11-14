@@ -606,6 +606,36 @@ function ShortcutsCard() {
   );
 }
 
+/** 📍 Settings › Default location: used for distances in Places when this device can't say where you are. */
+function DefaultLocation() {
+  const { S, setKey } = useStore();
+  const p = S.prof || {};
+  const cur = p.defLoc as { label?: string; lat?: number; lon?: number } | undefined;
+  const [text, setText] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true); setMsg('');
+    const { coordsOf } = await import('@/lib/distance');
+    const at = await coordsOf(text);
+    setBusy(false);
+    if (!at) { setMsg('Couldn’t find that place. Try a fuller address, or check the Google Maps key below.'); return; }
+    setKey('prof', { ...p, defLoc: { label: text.trim(), lat: at.lat, lon: at.lon } });
+    setText(''); setMsg('Saved ✓');
+  };
+  return (
+    <Card title="📍 Default location">
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>Used for distances and directions in Lists › Places when this device can’t tell where you are (location blocked or not found).</p>
+      {cur?.label ? <p style={{ margin: '0 0 8px' }}>Now: <b>{cur.label}</b> <button type="button" className="fclear" onClick={() => { setKey('prof', { ...p, defLoc: undefined }); setMsg(''); }}>✕ Remove</button></p> : null}
+      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+        <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(); } }} placeholder="e.g. Cyber City, Gurugram, or your home address" aria-label="Default location" style={{ flex: 1, minWidth: 220 }} />
+        <button type="button" className="btn" disabled={!text.trim() || busy} onClick={save}>{busy ? 'Finding…' : cur?.label ? 'Change' : 'Save'}</button>
+      </div>
+      {msg ? <p role="status" className="mu" style={{ marginBottom: 0 }}>{msg}</p> : null}
+    </Card>
+  );
+}
+
 export function Settings() {
   const [modePick, setModePick] = useState<string | null>(null);
   const { S, setKey, replaceAll, logout, syncedAt } = useStore();
@@ -724,6 +754,7 @@ export function Settings() {
               <button className="btn">Save</button>
             </form>
           </Card>
+          <DefaultLocation />
           <Card title="🗺️ Google Maps">
             <form onSubmit={saveLook}>
               <label>
