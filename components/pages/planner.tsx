@@ -2191,6 +2191,8 @@ export function ScheduleIdeal() {
   const sunMarks = useSunMarks(which === 'ideal' ? dv.date || today() : date);
   // the day starts at your Wake up (else the first activity from 4 AM), so it isn't pushed to the end of the list
   const orderOn = (d: string) => dayStartOf(list('schi').filter((r: any) => occursOn(r, d)).map((r: any) => onDay(r, d)), '04:00');
+  // ✨ the ideal list: its own (ideal) times, never a day's changed ones; on All, every activity counts
+  const idealOrder = dayStartOf(list('schi').filter((r: any) => !dv.date || occursOn(r, dv.date)), '04:00');
   // list (table / gallery, with repeat tabs) or the 24-hour day view; remembered in this browser
   const [mode, setModeState] = useState<'list' | 'day'>('list');
   useEffect(() => { try { if (localStorage.getItem('lifemgr-schi-mode') === 'day') setModeState('day'); } catch {} }, []);
@@ -2272,7 +2274,7 @@ export function ScheduleIdeal() {
           timeMarks={sunMarks}
           asOf={past.asOf}
           // the day starts at your Wake up (else the first activity from 4 AM)
-          timeOrder={{ field: 'from', start: orderOn(dv.date || today()) }}
+          timeOrder={{ field: 'from', start: idealOrder }}
           doneTick={past.doneTick || schTick}
           line={schLine}
           freeze
