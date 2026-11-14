@@ -2031,6 +2031,7 @@ export function Crud({
   inheritFromParent,
   noSubBox,
   copyNames,
+  openInTable,
   childLabel,
   childIcon,
   tableHide,
@@ -2114,6 +2115,8 @@ export function Crud({
   noSubBox?: boolean;
   /** 📋 in the name column's heading: copy every listed name, top to bottom, one a line */
   copyNames?: boolean;
+  /** in the table too, the name opens the row (onOpen): a click on it, or 📄 beside it; the text is the button's title */
+  openInTable?: string;
   /** what a child is called on the add button, e.g. "sub-task" */
   childLabel?: string;
   childIcon?: string; // the add-a-child button shows this instead of ↳＋ (e.g. 🎨 for a budget variation), and the Duplicate pop-up offers it too
@@ -2952,7 +2955,7 @@ export function Crud({
                   ) : null}
                   {tblF.map((f, fi) => (
                     // the name column has room to wrap (and the sub-item arrow beside it); long text wraps; short values stay on one line
-                    <td key={f.n} className={fi === 0 ? 'tname' : f.para ? 'twrap tnotes tpara' : f.n === 'notes' ? 'twrap tnotes' : f.wide || f.t === 'tags' || f.t === 'chips' || f.t === 'multi' || f.t === 'links' ? 'twrap' : undefined} style={fi === 0 && ind(r) ? { paddingLeft: 10 + ind(r) * 24 } : undefined}>
+                    <td key={f.n} onClick={fi === 0 && onOpen && openInTable ? (e) => { if (!(e.target as HTMLElement).closest('button, a, input, select, label, textarea')) onOpen(r); } : undefined} className={fi === 0 ? (onOpen && openInTable ? 'tname topen' : 'tname') : f.para ? 'twrap tnotes tpara' : f.n === 'notes' ? 'twrap tnotes' : f.wide || f.t === 'tags' || f.t === 'chips' || f.t === 'multi' || f.t === 'links' ? 'twrap' : undefined} style={fi === 0 && ind(r) ? { paddingLeft: 10 + ind(r) * 24 } : undefined}>
                       <span className={fi === 0 ? 'tname-in' : undefined}>
                         {fi === 0 && ind(r) ? <span className="subarrow" aria-hidden="true">↳</span> : null}
                         {photoInTitle && f === titleF && photoF ? (
@@ -2964,6 +2967,7 @@ export function Crud({
                         {f === titleF ? titleSuffix?.(r) : null}
                         {f === titleF ? <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} /> : null}
                         {fi === 0 && editable && !isLinked(r) && editInName ? <button type="button" className="x name-edit" title="Edit" aria-label={`Edit ${nameOf(r) || ''}`} onClick={() => startEdit(r)}>✏️</button> : null}
+                        {fi === 0 && onOpen && openInTable ? <button type="button" className="x name-edit name-open" title={openInTable} aria-label={`${openInTable}: ${nameOf(r) || ''}`} onClick={() => onOpen(r)}>📄</button> : null}
                       </span>
                       {f === titleF ? nameNote(r) : null}
                     </td>

@@ -1841,6 +1841,23 @@ export function useAutoSectLoc() {
   };
 }
 
+/** 🔎 Places within a distance, and / or in some directions, from you. */
+const WITHIN: [number, string][] = [[0, 'Any distance'], [500, 'Within 500 m'], [1000, 'Within 1 km'], [2000, 'Within 2 km'], [5000, 'Within 5 km'], [10000, 'Within 10 km'], [20000, 'Within 20 km'], [50000, 'Within 50 km']];
+const DIRS: [string, string][] = [['North', 'N'], ['North East', 'NE'], ['East', 'E'], ['South East', 'SE'], ['South', 'S'], ['South West', 'SW'], ['West', 'W'], ['North West', 'NW']];
+function NearFilters({ within, dirs, onChange }: { within: number; dirs: string[]; onChange: (within: number, dirs: string[]) => void }) {
+  return (
+    <div className="near-filters" role="group" aria-label="Distance and direction filters">
+      <select aria-label="Distance" value={within} onChange={(e) => onChange(+e.target.value, dirs)} className={within ? 'set' : undefined}>
+        {WITHIN.map(([m, l]) => <option key={m} value={m}>📏 {l}</option>)}
+      </select>
+      <span className="near-dirs" role="group" aria-label="Direction">
+        {DIRS.map(([d, s]) => <button key={d} type="button" aria-pressed={dirs.includes(d)} className={dirs.includes(d) ? 'on' : ''} title={d} onClick={() => onChange(within, dirs.includes(d) ? dirs.filter((x) => x !== d) : [...dirs, d])}>{COMPASS_IC[d]} {s}</button>)}
+      </span>
+      {within || dirs.length ? <button type="button" className="fclear" onClick={() => onChange(0, [])}>✕ Clear</button> : null}
+    </div>
+  );
+}
+
 /** 📏 Above Places: distances on / off, where "here" is (your device, or a place you set), and a box to set it. */
 function DistBar({ dist }: { dist: ReturnType<typeof usePlaceDistances> }) {
   const [setting, setSetting] = useState(false);
@@ -1981,6 +1998,11 @@ export function Places() {
   // 🏘️ a sector / locality opened as its own page
   const [sectPage, setSectPage] = useState<any>(null);
   const sectApi = useRef<{ edit: (r: any) => void } | null>(null);
+  // 🔎 filters on distance (within) and direction from you, for every Places list; remembered on this device
+  const [within, setWithinState] = useState(0);
+  const [dirs, setDirsState] = useState<string[]>([]);
+  useEffect(() => { try { const f = JSON.parse(localStorage.getItem('lifemgr-places-near') || '{}'); if (+f.within > 0) setWithinState(+f.within); if (Array.isArray(f.dirs)) setDirsState(f.dirs); } catch {} }, []);
+  const saveNear = (w: number, d: string[]) => { setWithinState(w); setDirsState(d); try { localStorage.setItem('lifemgr-places-near', JSON.stringify({ within: w, dirs: d })); } catch {} };
   useEffect(() => { try { if (localStorage.getItem('lifemgr-places-view') === 'plc') setPlcViewState('plc'); } catch {} }, []);
   const setPlcView = (v: 'all' | 'plc') => { setPlcViewState(v); try { localStorage.setItem('lifemgr-places-view', v); } catch {} };
   const dist = usePlaceDistances(tab === 'plc' && plcView === 'all' ? allRows : list(tab), String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim(), S.weatherLoc, S.prof?.defLoc);
@@ -2008,7 +2030,14 @@ export function Places() {
     ['dist-asc', 'Distance (nearest first)', (a, b) => dm(a) - dm(b)],
     ['dist-desc', 'Distance (farthest first)', (a, b) => { const x = dm(a), y = dm(b); return x === Infinity || y === Infinity ? x - y : y - x; }],
   ];
-  const distBar = <DistBar dist={dist} />;
+  const nearOk = (r: any) => {
+    if (!dist.on || (!within && !dirs.length)) return true;
+    const d = dist.get(r);
+    if (within && !(d && d.m <= within)) return false;
+    if (dirs.length && !(d?.to && dist.here && dirs.includes(compass(dist.here, d.to)))) return false;
+    return true;
+  };
+  const distBar = <><DistBar dist={dist} />{dist.on && dist.here ? <NearFilters within={within} dirs={dirs} onChange={saveNear} /> : null}</>;
   const tabs = (<>{distBar}
     <div className="sub" role="tablist" aria-label="Places">
       {([['plc', `📍 Places (${list('plc').length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`]] as const).map(([k, l]) => (
@@ -2037,7 +2066,7 @@ export function Places() {
   } };
   if (tab === 'sect') return (<>{tabs}
     <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><AddManySectors /></div>
-    <Crud k="sect" freeze editInName noSubBox copyNames onOpen={(x) => setSectPage(x)} controller={(api) => { sectApi.current = api; }} ownView={[byDir((r) => sectLabel(r))]} hideCols={['borders']} bulk={(rows, clear) => <BulkSet k={'sect'} rows={rows} onDone={clear} />} titleSuffix={(x) => (x.city ? <span className="mu" style={{ fontWeight: 400 }}> ({x.city})</span> : null)} customSorts={distSorts} tableHide={['notes', 'photo', 'pin']} onChange={parentCity} onAdded={(r) => { cityFromParent(r); fillRegion('sect', r); void autoSectLoc(r); }} onEdited={(before, r) => { cityFromParent(r); fillRegion('sect', r, before); void autoSectLoc(r); }} parentField="parent" childLabel="sub-locality" inheritFromParent={['city']} editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
+    <Crud k="sect" freeze filter={nearOk} editInName noSubBox copyNames openInTable="Open its page" onOpen={(x) => setSectPage(x)} controller={(api) => { sectApi.current = api; }} ownView={[byDir((r) => sectLabel(r))]} hideCols={['borders']} bulk={(rows, clear) => <BulkSet k={'sect'} rows={rows} onDone={clear} />} titleSuffix={(x) => (x.city ? <span className="mu" style={{ fontWeight: 400 }}> ({x.city})</span> : null)} customSorts={distSorts} tableHide={['notes', 'photo', 'pin']} onChange={parentCity} onAdded={(r) => { cityFromParent(r); fillRegion('sect', r); void autoSectLoc(r); }} onEdited={(before, r) => { cityFromParent(r); fillRegion('sect', r, before); void autoSectLoc(r); }} parentField="parent" childLabel="sub-locality" inheritFromParent={['city']} editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
       extra={[distCol, dirCol, bordersCol, { l: 'Residentials', ic: '🏡', cell: (s) => { const xs = socsIn(s); return xs.length ? <span title={xs.map((x: any) => x.name).join(', ')}>🏡 {xs.length} · <span className="mu">{xs.slice(0, 3).map((x: any) => x.name).join(', ')}{xs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Roads', ic: '🛣️', cell: (s) => { const rs = roadsIn(s); return rs.length ? <span title={rs.map((x: any) => x.name).join(', ')}>🛣️ {rs.length} · <span className="mu">{rs.slice(0, 3).map((x: any) => x.name).join(', ')}{rs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Office buildings', ic: '🏢', cell: (s) => { const b = inSect(s); return b.length ? <span title={b.map((x: any) => x.name).join(', ')}>🏢 {b.length} · <span className="mu">{b.slice(0, 3).map((x: any) => x.name).join(', ')}{b.length > 3 ? '…' : ''}</span></span> : <span className="mu">—</span>; } }]}
       onDeleted={(s) => { list('sect').filter((x: any) => ([] as any[]).concat(x.borders || []).map(String).includes(String(s.id))).forEach((x: any) => patch('sect', x.id, { borders: ([] as any[]).concat(x.borders || []).map(String).filter((b) => b !== String(s.id)) })); inSect(s).forEach((b: any) => patch('bldg', b.id, { sect: sectsOf(b).filter((x) => x !== String(s.id)) })); socsIn(s).forEach((x: any) => patch('soc', x.id, { sect: '' })); (['hotel', 'pg', 'school', 'mall'] as const).forEach((k) => list(k).filter((x: any) => String(x.sect) === String(s.id)).forEach((x: any) => patch(k, x.id, { sect: '' }))); roadsIn(s).forEach((r: any) => patch('road', r.id, { sects: ([] as any[]).concat(r.sects || []).filter((x: any) => String(x) !== String(s.id)) })); }} />
     {sectPage ? (() => { const cur = list('sect').find((x: any) => x.id === sectPage.id) || sectPage; return <SectorPage s={cur} dist={dist} onClose={() => setSectPage(null)} onEdit={() => { setSectPage(null); sectApi.current?.edit(cur); }} onOpenSect={(x) => setSectPage(x)} onOpenItem={(k, r) => { setSectPage(null); findInList(k, r.name || ''); setTab(k as any); }} />; })() : null}
@@ -2050,19 +2079,19 @@ export function Places() {
     mall: ['mall', 'Add mall', 'No malls yet: add one, e.g. Ambience Mall.', '🛍️'],
   };
   if (placeKind[tab]) { const [noun, addLabel, empty, ic] = placeKind[tab]; return (<>{tabs}
-    <Crud key={tab} k={tab} freeze editInName copyNames bulk={(rows, clear) => <BulkSet k={tab} rows={rows} onDone={clear} />} customSorts={distSorts} extra={[distCol, dirCol]} onAdded={(r) => { autoSect(tab, r); fillRegion(tab, r); }} onEdited={(before, r) => { autoSect(tab, r); fillRegion(tab, r, before); }} editable confirmDelete={noun} addLabel={addLabel} empty={empty} tableHide={['notes', 'photo']}
+    <Crud key={tab} k={tab} freeze filter={nearOk} editInName copyNames bulk={(rows, clear) => <BulkSet k={tab} rows={rows} onDone={clear} />} customSorts={distSorts} extra={[distCol, dirCol]} onAdded={(r) => { autoSect(tab, r); fillRegion(tab, r); }} onEdited={(before, r) => { autoSect(tab, r); fillRegion(tab, r, before); }} editable confirmDelete={noun} addLabel={addLabel} empty={empty} tableHide={['notes', 'photo']}
       ownView={[byDir((r) => r.name || ''), { label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k={tab} rows={rows} none="No sector" groupOf={(x) => { const s = list('sect').find((y: any) => String(y.id) === String(x.sect)); return s ? sectLabel(s) : ''; }} img={(x) => (x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">{ic}</span>)} onOpen={act.edit} /> }]} />
   </>); }
   if (tab === 'soc') return (<>{tabs}
-    <Crud k="soc" freeze editInName copyNames tableHide={['notes']} bulk={(rows, clear) => <BulkSet k={'soc'} rows={rows} onDone={clear} />} onAdded={(r) => fillRegion('soc', r)} onEdited={(before, r) => fillRegion('soc', r, before)} customSorts={distSorts} extra={[distCol, dirCol]} editable confirmDelete="residential" addLabel="Add residential" empty="No residentials yet: add one (a society, township or homes) and pick the sector / locality it's in."
+    <Crud k="soc" freeze filter={nearOk} editInName copyNames tableHide={['notes']} bulk={(rows, clear) => <BulkSet k={'soc'} rows={rows} onDone={clear} />} onAdded={(r) => fillRegion('soc', r)} onEdited={(before, r) => fillRegion('soc', r, before)} customSorts={distSorts} extra={[distCol, dirCol]} editable confirmDelete="residential" addLabel="Add residential" empty="No residentials yet: add one (a society, township or homes) and pick the sector / locality it's in."
       ownView={[byDir((r) => r.name || ''), { label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="soc" rows={rows} none="No sector" groupOf={(x) => { const s = list('sect').find((y: any) => String(y.id) === String(x.sect)); return s ? sectLabel(s) : ''; }} img={(x) => (x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏡</span>)} onOpen={act.edit} /> }]} />
   </>);
   if (tab === 'road') return (<>{tabs}
-    <Crud k="road" freeze editInName copyNames bulk={(rows, clear) => <BulkSet k={'road'} rows={rows} onDone={clear} />} onAdded={(r) => fillRegion('road', r)} onEdited={(before, r) => fillRegion('road', r, before)} customSorts={distSorts} extra={[distCol, dirCol]} editable confirmDelete="road" addLabel="Add road" tableHide={['notes', 'photo']} onDeleted={(r) => (['soc', 'bldg', 'hotel', 'pg', 'school', 'mall'] as const).forEach((k) => list(k).filter((x: any) => String(x.road) === String(r.id)).forEach((x: any) => patch(k, x.id, { road: '' })))} empty="No roads yet: add one, e.g. Golf Course Road, and pick the sectors / localities it passes through."
+    <Crud k="road" freeze filter={nearOk} editInName copyNames bulk={(rows, clear) => <BulkSet k={'road'} rows={rows} onDone={clear} />} onAdded={(r) => fillRegion('road', r)} onEdited={(before, r) => fillRegion('road', r, before)} customSorts={distSorts} extra={[distCol, dirCol]} editable confirmDelete="road" addLabel="Add road" tableHide={['notes', 'photo']} onDeleted={(r) => (['soc', 'bldg', 'hotel', 'pg', 'school', 'mall'] as const).forEach((k) => list(k).filter((x: any) => String(x.road) === String(r.id)).forEach((x: any) => patch(k, x.id, { road: '' })))} empty="No roads yet: add one, e.g. Golf Course Road, and pick the sectors / localities it passes through."
       ownView={[byDir((r) => r.name || ''), { label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="road" rows={rows} none="No sector" groupOf={(r) => ([] as any[]).concat(r.sects || []).map((sid: any) => { const s = list('sect').find((x: any) => String(x.id) === String(sid)); return s ? sectLabel(s) : ''; }).filter(Boolean)} img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🛣️</span>)} onOpen={act.edit} /> }]} />
   </>);
   if (tab === 'bldg') return (<>{tabs}
-    <Crud k="bldg" freeze editInName copyNames bulk={(rows, clear) => <BulkSet k={'bldg'} rows={rows} onDone={clear} />} customSorts={distSorts} editable confirmDelete="office building" prepEdit={orgsIn} onAdded={(b) => { syncOrgs(b); autoSect('bldg', b); fillRegion('bldg', b); }} onEdited={(before, b) => { syncOrgs(b, before); autoSect('bldg', b); fillRegion('bldg', b, before); }} onDeleted={(b) => list('ven').filter((v: any) => String(v.bldg) === String(b.id)).forEach((v: any) => patch('ven', v.id, { bldg: '' }))}
+    <Crud k="bldg" freeze filter={nearOk} editInName copyNames bulk={(rows, clear) => <BulkSet k={'bldg'} rows={rows} onDone={clear} />} customSorts={distSorts} editable confirmDelete="office building" prepEdit={orgsIn} onAdded={(b) => { syncOrgs(b); autoSect('bldg', b); fillRegion('bldg', b); }} onEdited={(before, b) => { syncOrgs(b, before); autoSect('bldg', b); fillRegion('bldg', b, before); }} onDeleted={(b) => list('ven').filter((v: any) => String(v.bldg) === String(b.id)).forEach((v: any) => patch('ven', v.id, { bldg: '' }))}
       extra={[distCol, dirCol, { l: 'Companies / organizations', ic: '🏛️', cell: (b) => { const vs = orgsIn(b).orgs.map((id: string) => list('ven').find((v: any) => String(v.id) === id)).filter(Boolean); return vs.length ? <span>{vs.map((v: any) => <span key={v.id} className="tag">🏛️ {v.name}</span>)}</span> : null; } }]}
       tableHide={['notes', 'orgs']} galleryHide={['orgs']} tableOrder={['name', 'photo', 'addr', 'Distance', 'Direction', '*']} addLabel="Add office building" empty="No office buildings yet: add one and pick the sector / locality it's in."
       ownView={[byDir((r) => r.name || ''), { label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="bldg" rows={rows} none="No sector" groupOf={(b) => sectsOf(b).map((id) => { const x = list('sect').find((y: any) => String(y.id) === id); return x ? sectLabel(x) : ''; }).filter(Boolean)} groupLabel={(g) => <>🏘️ {g}</>} onOpen={act.edit} img={(b) => (b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏢</span>)} /> }]} />
@@ -2075,12 +2104,12 @@ export function Places() {
       <button type="button" className={plcView === 'plc' ? 'on' : ''} aria-pressed={plcView === 'plc'} onClick={() => setPlcView('plc')}>📍 Places list ({list('plc').length})</button>
     </div>
   );
-  if (plcView === 'all') return (<>{tabs}{viewPick}<AllPlaces rows={allRows} kinds={KINDS} dist={dist} onOpen={openIn} /></>);
+  if (plcView === 'all') return (<>{tabs}{viewPick}<AllPlaces rows={allRows.filter(nearOk)} kinds={KINDS} dist={dist} onOpen={openIn} /></>);
   return (
     <>
       {tabs}
       {viewPick}
-      <StatusList k="plc" freeze editInName copyNames ownView={[byDir((r) => r.title || '')]} tableHide={['notes']} bulkMore={(ticked) => <BulkSet k="plc" rows={ticked} />} customSorts={distSorts} label="Places" statuses={['Want to visit', 'Visited']} empty="No places yet." tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} flagTab={['freq', '⭐ Frequently visited']} allFirst extra={[distCol, dirCol, ...extra]} afterSave={locate} onOpen={setOpen} />
+      <StatusList k="plc" freeze only={nearOk} editInName copyNames ownView={[byDir((r) => r.title || '')]} tableHide={['notes']} bulkMore={(ticked) => <BulkSet k="plc" rows={ticked} />} customSorts={distSorts} label="Places" statuses={['Want to visit', 'Visited']} empty="No places yet." tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} flagTab={['freq', '⭐ Frequently visited']} allFirst extra={[distCol, dirCol, ...extra]} afterSave={locate} onOpen={setOpen} />
       {open ? (
         <Popup title={<>📍 {open.title} · Time spent here</>} onClose={() => setOpen(null)}>
           <TimeSpent rows={timeAtPlace(list, open.id)} empty={`No time logged at ${open.title} yet. In the Time Tracker, pick it as the Place on an entry.`} />
