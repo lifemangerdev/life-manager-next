@@ -59,3 +59,31 @@ export async function keepSmallCopy(id: string, src: string) {
     db.transaction('p', 'readwrite').objectStore('p').put(small, id);
   } catch { /* next time */ }
 }
+
+/*
+ * The photo list (thumbnails only) from the last visit, per account: Photos opens with it straight away and is then
+ * brought up to date. Kept in memory too, so going back to Photos in the same visit is instant.
+ */
+const lists = new Map<string, any[]>();
+const openList = () => new Promise<IDBDatabase>((ok, no) => {
+  const r = indexedDB.open('lifemgr-photo-list', 1);
+  r.onupgradeneeded = () => r.result.createObjectStore('l');
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => no(r.error);
+});
+export async function savedPhotoList(uid: string): Promise<any[] | null> {
+  if (!uid) return null;
+  const had = lists.get(uid);
+  if (had) return had;
+  try {
+    const db = await openList();
+    const got: any = await new Promise((ok) => { const q = db.transaction('l').objectStore('l').get(uid); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); });
+    if (Array.isArray(got)) lists.set(uid, got);
+    return Array.isArray(got) ? got : null;
+  } catch { return null; }
+}
+export async function savePhotoList(uid: string, rows: any[]) {
+  if (!uid) return;
+  lists.set(uid, rows);
+  try { (await openList()).transaction('l', 'readwrite').objectStore('l').put(rows, uid); } catch { /* next visit fetches it again */ }
+}

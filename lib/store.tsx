@@ -30,6 +30,7 @@ const blank = () => ({ [FIN_CATS_KEY]: seedFinCats(), [PROD_CATS_KEY]: seedProdC
 
 // the signed-in user's id, for the rows written below (row-level security also checks it on the server)
 let uid = '';
+import { savePhotoList, savedPhotoList } from './photocache';
 // the phone number they log in with: the profile's phone always matches it
 let loginPhone = '';
 
@@ -680,13 +681,15 @@ export async function sendPendingFiles() {
 export const photoDB = {
   ...files('p'),
   /** Every photo without its full image (`_lite`, with its thumbnail): what lists need, a fraction of the download. */
-  thumbs: async (): Promise<any[]> => {
+  // `onPage`: what has arrived so far, after each page (so the first photos show before the rest have come)
+  thumbs: async (onPage?: (sofar: any[]) => void): Promise<any[]> => {
     const out: any[] = [];
     for (let from = 0; ; from += PAGE) {
       const { data, error } = await supabase.rpc('photo_thumbs', { from_row: from, page_size: PAGE });
       if (error) return photoDB.all();
       out.push(...(data as any[]));
       if ((data as any[]).length < PAGE) return out;
+      onPage?.(out.slice());
     }
   },
 };
@@ -770,8 +773,13 @@ export function usePhotos() {
   const [photos, setPhotos] = useState<any[] | null>(null);
   const here = useRef(true);
   const load = useCallback(async () => {
-    const got = await photoDB.thumbs().catch(() => []);
+    // ⚡ last visit's list first (this device), then the fresh one; with nothing saved, each page shows as it comes
+    const me = uid, saved = await savedPhotoList(me);
+    if (saved && here.current) setPhotos((now) => now || saved);
+    const got = await photoDB.thumbs((sofar) => { if (!saved && here.current) setPhotos(sofar); }).catch(() => null);
+    if (!got) { if (here.current) setPhotos((now) => now || []); return; }
     if (here.current) setPhotos(got);
+    savePhotoList(me, got);
   }, []);
   useEffect(() => {
     here.current = true;
