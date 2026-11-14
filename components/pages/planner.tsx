@@ -12,7 +12,8 @@ import { finishedOn } from '@/lib/resources';
 import { needOrWant } from './finance';
 import { pct, Rate, schCompletion } from '@/lib/schstats';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
-import { attDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
+import { attDB, backupDB, photoDB, photoToAlbum, useStore } from '@/lib/store';
+import { readBackup } from '@/lib/backup';
 import { COVERS_KEY, coverToAlbum } from '../PageCover';
 import { printTables } from '@/lib/print';
 import { t as tr } from '@/lib/i18n';
@@ -2169,6 +2170,94 @@ function DayTimeCell({ r, date }: { r: any; date: string }) {
   );
 }
 
+/**
+ * 🛟 Ideal schedule activities that are gone now but are in a saved backup (Settings › Backups): pick and put them back,
+ * with their links to habits and the old schedule. Only those activities come back; nothing else is overwritten.
+ */
+export function missingFromBackups(backups: { at: string; data: any }[], current: { schi: any[]; hab: any[]; sch: any[] }) {
+  const have = new Set(current.schi.map((r: any) => String(r.id)));
+  const found = new Map<string, { row: any; at: string; links: [string, any][] }>();
+  // newest backup first: the latest copy of each activity wins
+  for (const b of backups) {
+    for (const row of [].concat(b.data?.schi || []) as any[]) {
+      const id = String(row?.id);
+      if (!row || row.id == null || have.has(id) || found.has(id)) continue;
+      const links: [string, any][] = [];
+      for (const k of ['hab', 'sch'] as const) for (const was of [].concat(b.data?.[k] || []) as any[]) {
+        if (String(was?.ideal) !== id) continue;
+        const now = current[k].find((x: any) => String(x.id) === String(was.id));
+        if (now && !now.ideal) links.push([k, now]);
+      }
+      found.set(id, { row, at: b.at, links });
+    }
+  }
+  return [...found.values()].sort((a, b) => String(a.row.from || '99').localeCompare(String(b.row.from || '99')));
+}
+
+function RecoverIdeal() {
+  const { list, add, patch } = useStore();
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState('');
+  const [items, setItems] = useState<ReturnType<typeof missingFromBackups> | null>(null);
+  const [pick, setPick] = useState<Set<string>>(new Set());
+  const [note, setNote] = useState('');
+  const look = async () => {
+    setOpen(true); setItems(null); setNote(''); setBusy('Looking through your saved backups…');
+    try {
+      const all = await backupDB.list();
+      const backups: { at: string; data: any }[] = [];
+      for (const b of all) { try { const x = await readBackup(b.id); if (x?.data) backups.push({ at: x.at || b.at, data: x.data }); } catch {} }
+      const found = missingFromBackups(backups, { schi: list('schi'), hab: list('hab'), sch: list('sch') });
+      setItems(found); setPick(new Set(found.map((x) => String(x.row.id))));
+      if (!all.length) setNote('No saved backups yet (Settings › Backups).');
+    } catch { setNote('Could not read your backups. Check your connection and try again.'); }
+    setBusy('');
+  };
+  const restore = () => {
+    const chosen = (items || []).filter((x) => pick.has(String(x.row.id)));
+    chosen.forEach(({ row, links }) => {
+      if (!list('schi').some((r: any) => String(r.id) === String(row.id))) add('schi', row);
+      links.forEach(([k, x]) => patch(k, x.id, { ideal: row.id }));
+    });
+    setItems((items || []).filter((x) => !pick.has(String(x.row.id))));
+    setNote(`Put back ${chosen.length} activit${chosen.length === 1 ? 'y' : 'ies'} ✓`);
+  };
+  return (
+    <>
+      <button type="button" className="fclear" onClick={look} title="Find ideal schedule activities that were deleted, in your saved backups, and put them back">🛟 Recover deleted activities</button>
+      {open ? (
+        <div className="modal-bg" onClick={() => setOpen(false)}>
+          <div className="modal wide" role="dialog" aria-modal="true" aria-labelledby="rec-title" onClick={(e) => e.stopPropagation()}>
+            <h3 id="rec-title" style={{ marginTop: 0 }}>🛟 Recover deleted activities</h3>
+            {busy ? <p className="mu" role="status">{busy}</p> : null}
+            {note ? <p role="status">{note}</p> : null}
+            {items && !items.length && !busy ? <p className="mu">Nothing to recover: every activity in your saved backups is in your ideal schedule.</p> : null}
+            {items && items.length ? (
+              <>
+                <p className="mu" style={{ marginTop: 0 }}>These were in your ideal schedule in a saved backup but aren’t now. Only the ones you tick come back; nothing else changes.</p>
+                <label className="toggle" style={{ padding: '2px 0' }}><input type="checkbox" checked={pick.size === items.length} onChange={(e) => setPick(e.target.checked ? new Set(items.map((x) => String(x.row.id))) : new Set())} /><span className="sw" aria-hidden="true" /><span>Select all ({items.length})</span></label>
+                <ul className="rec-list">
+                  {items.map(({ row, at }) => {
+                    const id = String(row.id);
+                    return (
+                      <li key={id}><label><input type="checkbox" checked={pick.has(id)} onChange={() => setPick((p) => { const n = new Set(p); if (n.has(id)) n.delete(id); else n.add(id); return n; })} />
+                        <b>{row.title || 'Untitled'}</b>{row.from ? <span className="mu"> · {fmtTime(row.from)}{row.to ? ` – ${fmtTime(row.to)}` : ''}</span> : null}<span className="mu"> · backup of {fmtDateTime(at)}</span></label></li>
+                    );
+                  })}
+                </ul>
+              </>
+            ) : null}
+            <div className="modal-act">
+              <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setOpen(false)}>Close</button>
+              {items && items.length ? <button type="button" className="btn" disabled={!pick.size} onClick={restore}>↺ Put back {pick.size}</button> : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 export function ScheduleIdeal() {
   const { list, patch } = useStore();
   const actFill = useActivityFill('schi', 'title');
@@ -2265,7 +2354,7 @@ export function ScheduleIdeal() {
             <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
             <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
           </div>
-          <button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule', false)}>🖨️ Print ideal schedule</button>
+          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><RecoverIdeal /><button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule', false)}>🖨️ Print ideal schedule</button></span>
         </div>
         {/* 🌅 sunrise and sunset: a line over the Day view (today); in the list they're lines between the activities */}
         {mode === 'day' ? <SunLine day={today()} onSettings={() => navTo('set', 'x')} /> : null}
