@@ -22,7 +22,7 @@ import { regionOfPlace } from '@/lib/geo';
 import { Contacts as OrganizationContacts, hasWorkRole, Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
 import { inertBox } from '@/lib/links';
-import { cleanHtml, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
+import { cleanHtml, makeChecklist, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
 import { fromPlace } from '@/lib/placeitems';
 export { ActivityList } from './activities';
 import { CategoryPage, lifeAreaGroups, openBtn, workAreaGroups } from '../CategoryPage';
@@ -579,6 +579,7 @@ export function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void;
   useEffect(() => saver.flush, [saver]);
   const changed = () => { if (ed.current) { saver.change(ed.current.innerHTML); setWrote(true); } };
   const run = (cmd: string, arg?: string) => {
+    if (cmd === 'checklist') { makeChecklist(); return; }
     let a: string | undefined = undefined;
     if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
     document.execCommand(cmd, false, a);

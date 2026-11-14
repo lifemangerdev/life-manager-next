@@ -9,7 +9,7 @@ import { blankSheet, cellName, evaluate, showValue, toCSV } from '@/lib/sheet';
 import { AddPopup, CopyBtn, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
 import { bizIds, jobLabel } from '@/lib/config';
 import { createdIso, fmtStamp, Stamps } from '../Crud';
-import { cleanHtml, TOOLBAR } from './planner';
+import { cleanHtml, makeChecklist, tickChecklistAt, toggleChecklistItem, TOOLBAR } from './planner';
 import { printRich } from '@/lib/print';
 
 const plain = (html: string) => {
@@ -64,6 +64,7 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
     if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = note?.html ? cleanHtml(note.html) : ''; }
   };
   const run = (cmd: string, arg?: string) => {
+    if (cmd === 'checklist') { makeChecklist(); return; }
     let a: string | undefined = undefined;
     if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
     document.execCommand(cmd, false, a);
@@ -201,6 +202,20 @@ function NoteList({ which: tabWhich }: { which: Which }) {
   const vi = rows.findIndex((n: any) => n.id === viewId), view = vi >= 0 ? rows[vi] : null;
   const pick = useSelection(rows.map((n: any) => n.id));
   const stop = (e: { stopPropagation: () => void }) => e.stopPropagation();
+  // ☑ a checklist item ticked straight on a card or the full page (no need to open the editor)
+  const tick = (n: any) => (e: React.MouseEvent) => {
+    const hit = tickChecklistAt(e);
+    if (!hit) return false;
+    e.stopPropagation();
+    patch('note', n.id, { html: toggleChecklistItem(n.html || '', hit.index), edited: new Date().toISOString() });
+    return true;
+  };
+  // 🖱️ one click opens a note to read, a double-click opens it to edit (the single click waits a moment to tell them apart)
+  const clickTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const openOrEdit = (n: any) => ({
+    onClick: (e: React.MouseEvent) => { if (tick(n)(e)) return; clearTimeout(clickTimer.current); clickTimer.current = setTimeout(() => setViewId(n.id), 230); },
+    onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); clearTimeout(clickTimer.current); setViewId(null); setEditing(n); },
+  });
 
   return (
     <>
@@ -258,7 +273,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
               {rows.map((n: any) => {
                 const txt = n.kind === 'sheet' ? `📊 Sheet · ${n.sheet?.rows || 0} × ${n.sheet?.cols || 0}` : plain(n.html);
                 return (
-                  <tr key={n.id} className={pick.has(n.id) ? 'picked' : ''} onClick={() => setViewId(n.id)} style={{ cursor: 'pointer' }} title="Open full page">
+                  <tr key={n.id} className={pick.has(n.id) ? 'picked' : ''} {...openOrEdit(n)} style={{ cursor: 'pointer' }} title="Click to open · double-click to edit">
                     <td className="selcol" onClick={stop}><input type="checkbox" className="selck" aria-label="Select" checked={pick.has(n.id)} onChange={() => pick.toggle(n.id)} /></td>
                     <td style={{ fontWeight: 600 }}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</td>
                     <td className="mu" style={{ maxWidth: 360 }}>{(n.voice || []).length ? `🎙️ ${n.voice.length} · ` : ''}{txt.length > 90 ? txt.slice(0, 89) + '…' : txt || '—'}</td>
@@ -281,7 +296,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
       ) : rows.length ? (
         <div className={'cgrid' + (pick.some ? ' selmode' : '')}>
           {rows.map((n: any) => (
-            <div key={n.id} className={'card ccard note' + (pick.has(n.id) ? ' picked' : '')} onClick={() => setViewId(n.id)} role="button" tabIndex={0} title="Open full page" onKeyDown={(e) => e.key === 'Enter' && setViewId(n.id)}>
+            <div key={n.id} className={'card ccard note' + (pick.has(n.id) ? ' picked' : '')} {...openOrEdit(n)} role="button" tabIndex={0} title="Click to open · double-click to edit" onKeyDown={(e) => e.key === 'Enter' && setViewId(n.id)}>
               <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(n.id)} onClick={stop} onKeyDown={stop} onChange={() => pick.toggle(n.id)} />
               <div className="cact">
                 <button className="x" title={n.pin ? 'Unpin' : 'Pin to top'} onClick={(e) => { e.stopPropagation(); patch('note', n.id, { pin: !n.pin }); }}>{n.pin ? '📌' : '📍'}</button>
@@ -332,7 +347,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
           {view.kind === 'sheet'
             // 📊 a sheet is edited right here; changes are saved as you go
             ? <SheetEditor key={view.id} sheet={view.sheet} name={view.title || 'sheet'} onChange={(sh) => patch('note', view.id, { sheet: sh, edited: new Date().toISOString() })} />
-            : <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(view.html || '') || ((view.voice || []).length ? '' : '<p class="mu">This note is empty.</p>')) }} />}
+            : <div className="rt" title="Double-click to edit" onClick={(e) => { tick(view)(e); }} onDoubleClick={() => { setEditing(view); setEditFull(view.id); setViewId(null); }} dangerouslySetInnerHTML={{ __html: linkHtml(cleanHtml(view.html || '') || ((view.voice || []).length ? '' : '<p class="mu">This note is empty.</p>')) }} />}
         </FullView>
       ) : null}
       {editing ? (

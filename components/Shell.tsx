@@ -132,6 +132,20 @@ export function useTheme() {
   }, [p.mode, p.accent, p.font, p.darkFrom, p.darkTo, p.look, p.gmapsKey]);
 }
 
+/** ☑ In any editor, a click on a checklist item's box ticks / unticks it (saved with the text). */
+function ChecklistClicks() {
+  useEffect(() => {
+    const on = (e: MouseEvent) => {
+      const li = (e.target as HTMLElement | null)?.closest?.('.ed ul[data-chk] > li') as HTMLElement | null;
+      if (!li || e.clientX - li.getBoundingClientRect().left > 26) return;
+      if (li.hasAttribute('data-done')) li.removeAttribute('data-done'); else li.setAttribute('data-done', '1');
+    };
+    document.addEventListener('click', on);
+    return () => document.removeEventListener('click', on);
+  }, []);
+  return null;
+}
+
 /** ↶ Undo your last change (add, edit or delete in any list): top right of every page, and Ctrl / ⌘ Z when you're not typing. */
 function UndoButton() {
   const { undo, undoLabel } = useStore();
@@ -720,6 +734,7 @@ function AppShell() {
         <div className="hd">
           <h2>{item.i} {t(item.t)}{item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}</h2>
           {readOnly ? null : <UndoButton />}
+          <ChecklistClicks />
           <button type="button" className="fclear" title="Print this page as it's set up now: its tab, view, filters and sort" onClick={() => { if (pageBody.current) printView(pageBody.current, `${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`); }}>🖨️ Print</button>
           {readOnly ? null : <ShareView root={pageBody} page={pageKey} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />}
           <CastButton />

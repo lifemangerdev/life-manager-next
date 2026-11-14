@@ -2512,8 +2512,12 @@ export function cleanHtml(h: string) {
         el.setAttribute('href', '#');
       } else if (ALLOWED.includes(el.tagName)) {
         const dueTasks = el.tagName === 'DIV' && el.getAttribute('data-jr-due') === '1';
+        // ☑ a checklist (a list marked data-chk) and its ticked items (data-done) keep their marks
+        const chk = el.tagName === 'UL' && el.hasAttribute('data-chk'), done = el.tagName === 'LI' && el.hasAttribute('data-done');
         [...el.attributes].forEach((a) => el.removeAttribute(a.name));
         if (dueTasks) el.setAttribute('data-jr-due', '1');
+        if (chk) el.setAttribute('data-chk', '1');
+        if (done) el.setAttribute('data-done', '1');
       }
       else el.replaceWith(...el.childNodes);
     });
@@ -2613,8 +2617,37 @@ function insertStamp(box: HTMLElement) {
 export const TOOLBAR: [string, string, string, string?][] = [
   ['bold', 'B', 'Bold'], ['italic', 'I', 'Italic'], ['underline', 'U', 'Underline'], ['strikeThrough', 'S', 'Strikethrough'],
   ['formatBlock', 'H', 'Heading', 'h3'], ['insertUnorderedList', '• List', 'Bulleted list'], ['insertOrderedList', '1. List', 'Numbered list'],
-  ['formatBlock', '❝', 'Quote', 'blockquote'], ['removeFormat', '✕ Clear', 'Clear formatting'],
+  ['formatBlock', '❝', 'Quote', 'blockquote'], ['checklist', '☑ Checklist', 'Checklist'], ['removeFormat', '✕ Clear', 'Clear formatting'],
 ];
+
+/** ☑ The toolbar's Checklist: turns the line(s) into a list with a tick box per item (or back into plain lines). */
+export function makeChecklist() {
+  const sel = window.getSelection();
+  const at = (sel?.anchorNode instanceof Element ? sel.anchorNode : sel?.anchorNode?.parentElement) as HTMLElement | null;
+  const inChk = at?.closest('ul[data-chk]');
+  if (inChk) { document.execCommand('insertUnorderedList'); return; }
+  const inUl = at?.closest('ul');
+  if (!inUl) document.execCommand('insertUnorderedList');
+  const s2 = window.getSelection();
+  const el = (s2?.anchorNode instanceof Element ? s2.anchorNode : s2?.anchorNode?.parentElement) as HTMLElement | null;
+  el?.closest('ul')?.setAttribute('data-chk', '1');
+}
+/** ☑ A click on a checklist item's box (its left edge) ticks / unticks it; true when it did. */
+export function tickChecklistAt(e: { target: EventTarget | null; clientX: number }) {
+  const li = (e.target as HTMLElement | null)?.closest?.('ul[data-chk] > li') as HTMLElement | null;
+  if (!li || e.clientX - li.getBoundingClientRect().left > 26) return null;
+  const list = [...(li.closest('.rt, .ed')?.querySelectorAll('ul[data-chk] > li') || [])];
+  return { li, index: list.indexOf(li) };
+}
+/** The note's HTML with its n-th checklist item ticked / unticked. */
+export function toggleChecklistItem(html: string, index: number) {
+  const t = document.createElement('template');
+  t.innerHTML = html;
+  const li = [...t.content.querySelectorAll('ul[data-chk] > li')][index] as HTMLElement | undefined;
+  if (!li) return html;
+  if (li.hasAttribute('data-done')) li.removeAttribute('data-done'); else li.setAttribute('data-done', '1');
+  return t.innerHTML;
+}
 
 const esc = (v: any) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
 const WOTD_BLANK = '<p><b>Word</b> :- meaning</p><p><i>E.g.</i> </p>';
@@ -2678,6 +2711,7 @@ export function JournalTemplateEditor({ storeKey = 'jrTemplate', def = DEFAULT_J
     if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml((own ? value : S[storeKey]) || def); }
   };
   const run = (cmd: string, arg?: string) => {
+    if (cmd === 'checklist') { makeChecklist(); return; }
     let a: string | undefined = undefined;
     if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
     document.execCommand(cmd, false, a);
@@ -2884,6 +2918,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
     if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = entry ? (entry.html ? cleanHtml(entry.html) : plainToHtml(entry.text)) : template.current; }
   };
   const run = (cmd: string, arg?: string) => {
+    if (cmd === 'checklist') { makeChecklist(); return; }
     let a: string | undefined = undefined;
     if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
     document.execCommand(cmd, false, a);

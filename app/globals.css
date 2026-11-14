@@ -1031,3 +1031,10 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 .near-filters{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:flex-end;margin:0 0 8px}.near-filters select{width:auto}.near-filters select.set{border-color:var(--ac)}
 .near-dirs{display:inline-flex;flex-wrap:wrap;gap:4px}.near-dirs button{font:inherit;font-size:12.5px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:99px;padding:3px 8px;cursor:pointer}.near-dirs button.on{background:var(--ac);color:var(--acx,#fff);border-color:var(--ac)}
 .th-count{font-weight:500;color:var(--mu)}
+/* ☑ a checklist in notes / the journal: a box per item, ticked ones struck through */
+.rt ul[data-chk],.ed ul[data-chk]{list-style:none;padding-left:4px}
+.rt ul[data-chk]>li,.ed ul[data-chk]>li{position:relative;padding-left:26px;margin:3px 0}
+.rt ul[data-chk]>li::before,.ed ul[data-chk]>li::before{content:'';position:absolute;left:0;top:.2em;width:16px;height:16px;border:2px solid var(--mu);border-radius:4px;cursor:pointer;box-sizing:border-box}
+.rt ul[data-chk]>li[data-done]::before,.ed ul[data-chk]>li[data-done]::before{background:var(--ac);border-color:var(--ac)}
+.rt ul[data-chk]>li[data-done]::after,.ed ul[data-chk]>li[data-done]::after{content:'✓';position:absolute;left:3px;top:.05em;font-size:12px;font-weight:700;color:var(--acx,#fff);pointer-events:none}
+.rt ul[data-chk]>li[data-done],.ed ul[data-chk]>li[data-done]{text-decoration:line-through;color:var(--mu)}
