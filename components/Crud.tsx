@@ -1275,6 +1275,25 @@ export const checkItems = (v: any): CheckItem[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
   : typeof v === 'string' ? v.split('\n').map((t) => t.trim()).filter(Boolean).map((t) => ({ t }))
   : [];
+/**
+ * ♻️ A sub-activity typed again: the sub-steps it has elsewhere (this checklist first, then the others given), so they
+ * needn't be typed twice. Matched by name, ignoring case and spaces; ticks and ✕ marks aren't copied. Empty if none.
+ */
+export function knownSubSteps(text: string, here: any[], others: any[][], at = -1): CheckItem[] {
+  const key = (t: any) => String(t || '').trim().replace(/\s+/g, ' ').toLowerCase();
+  const want = key(text);
+  if (!want) return [];
+  for (const [list, skip] of [[here, at], ...others.map((o) => [o, -1] as const)] as const) {
+    const xs = checkItems(list);
+    for (let i = 0; i < xs.length; i++) {
+      if (i === skip || xs[i].s || key(xs[i].t) !== want) continue;
+      const kids: CheckItem[] = [];
+      for (let j = i + 1; j < xs.length && xs[j].s; j++) { const { d: _d, x: _x, ...y } = xs[j]; if (y.t.trim()) kids.push(y); }
+      if (kids.length) return kids;
+    }
+  }
+  return [];
+}
 /** An item linked to a budget item (`b`) takes its name and photo from it, so they stay the same; if that's deleted, the name it had stays. */
 /** The budget items a checklist item is linked to (older items hold one id). */
 /**
@@ -1515,6 +1534,15 @@ function ChecklistInput({ name, initial, budLink, subCat }: { name: string; init
   useEffect(() => { if (focus !== null) { boxes.current[focus]?.focus(); setFocus(null); } }, [focus, items]);
   const set = (i: number, ch: Partial<CheckItem>) => setItems(items.map((x, j) => { if (j !== i) return x; const y = { ...x, ...ch }; if (!y.s) delete y.s; return y; }));
   const insert = (i: number, sub: boolean) => { const n = [...items]; n.splice(i + 1, 0, blank(sub)); setItems(n); setFocus(i + 1); };
+  const [filled, setFilled] = useState('');
+  const fillKnown = (i: number) => {
+    const x = items[i];
+    if (!x || x.s || !x.t.trim() || items[i + 1]?.s) return;
+    const kids = knownSubSteps(x.t, items, [...list('schi'), ...list('sch')].map((r: any) => r.sub), i);
+    if (!kids.length) return;
+    const n = [...items]; n.splice(i + 1, 0, ...kids.map((k) => ({ ...k }))); setItems(n);
+    setFilled(`♻️ Added ${kids.length} sub-step${kids.length === 1 ? '' : 's'} of “${x.t.trim()}” from where you have it already — change them here if this one differs.`);
+  };
   // 🗑️ a sub-activity with a name is removed only once you say so (an empty line just goes)
   const [askDel, setAskDel] = useState<number | null>(null);
   const remove = (i: number) => {
@@ -1583,6 +1611,7 @@ function ChecklistInput({ name, initial, budLink, subCat }: { name: string; init
   return (
     <div className="chk-ed">
       <input type="hidden" name={name} value={saved.length ? JSON.stringify(saved) : ''} />
+      {filled ? <p className="mu chk-filled" role="status" style={{ fontSize: 12, margin: '0 0 6px' }}>{filled} <button type="button" className="fclear" onClick={() => setFilled("")} aria-label="Dismiss">✕</button></p> : null}
       {askDel !== null && items[askDel] ? createPortal(
         <div className="modal-bg chk-del" onClick={(e) => { e.stopPropagation(); setAskDel(null); }} onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAskDel(null); } }}>
           <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="chk-del-title" onClick={(e) => e.stopPropagation()}>
@@ -1614,6 +1643,8 @@ function ChecklistInput({ name, initial, budLink, subCat }: { name: string; init
             // with budget items linked, typing gives it a name of its own; clearing it goes back to theirs
             onChange={(e) => { set(i, budIdsOf(x).length ? { t: e.target.value, own: e.target.value.trim() ? 1 : undefined } : { t: e.target.value }); fit(e.target); }}
             placeholder={x.s ? 'Sub-item' : i ? 'Item' : 'First item'}
+            // ♻️ a schedule's sub-activity typed again brings its sub-steps with it
+            onBlur={subCat ? () => fillKnown(i) : undefined}
             onKeyDown={(e) => {
               if (e.nativeEvent.isComposing) return;
               if (e.altKey && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); move(i, e.key === 'ArrowUp' ? -1 : 1); }
