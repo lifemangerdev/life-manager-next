@@ -7,8 +7,8 @@ import { bizIds, C, Field, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } 
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
-import { ArchivedFold, Card, ChartModeToggle, CopyBtn, Empty, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AttImg, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { ArchivedFold, Card, ChartModeToggle, CopyBtn, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
+import { addInList, AttImg, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
@@ -1758,6 +1758,65 @@ export function DirectionMap({ rows, dist, nameOf, kindOf, iconOf, onOpen }: { r
   );
 }
 
+/**
+ * 🏘️ A sector / locality's own page: its details, then everything in it — residentials, office buildings, co-living / PGs,
+ * schools, hotels and malls (each opens in its own tab). Things in its sub-localities count too, marked with where they are.
+ */
+const IN_SECT: [string, string, string][] = [['soc', '🏡', 'Residentials'], ['bldg', '🏢', 'Office buildings'], ['pg', '🛏️', 'Co-living spaces / PGs'], ['school', '🏫', 'Schools'], ['hotel', '🏨', 'Hotels'], ['mall', '🛍️', 'Malls']];
+export function SectorPage({ s, dist, onClose, onEdit, onOpenSect, onOpenItem }: { s: any; dist: ReturnType<typeof usePlaceDistances>; onClose: () => void; onEdit: () => void; onOpenSect: (x: any) => void; onOpenItem: (k: string, r: any) => void }) {
+  const { list } = useStore();
+  const sects = list('sect');
+  const byId = (id: any) => sects.find((x: any) => String(x.id) === String(id));
+  // this one and every sub-locality under it
+  const family = new Set<string>([String(s.id)]);
+  for (let grew = true; grew;) { grew = false; sects.forEach((x: any) => { if (x.parent && family.has(String(x.parent)) && !family.has(String(x.id))) { family.add(String(x.id)); grew = true; } }); }
+  const kids = sects.filter((x: any) => String(x.parent ?? '') === String(s.id));
+  const parent = byId(s.parent);
+  const borders = ([] as any[]).concat(s.borders || []).map(byId).filter(Boolean);
+  const inIt = (r: any) => ([] as any[]).concat(r.sect ?? []).map(String).filter((id) => family.has(id));
+  const d = dist.on ? dist.get(s) : undefined;
+  const facts: [string, ReactNode][] = ([
+    ['📍 Address', s.loc ? <LinkText text={String(s.loc)} /> : null],
+    ['↳ Sub-locality of', parent ? <button type="button" className="lk" onClick={() => onOpenSect(parent)}>{sectLabel(parent)}</button> : null],
+    ['🏙️ City', s.city], ['📮 PIN code', s.pin], ['🗺️ State', s.state], ['🌍 Country', s.country],
+    ['📏 From you', d ? `${fmtDist(d)}${d.to && dist.here ? ` · ${COMPASS_IC[compass(dist.here, d.to)]} ${compass(dist.here, d.to)}` : ''}` : null],
+    ['🔖 Tags', ([] as any[]).concat(s.tags || []).length ? ([] as any[]).concat(s.tags).map((t: string) => <span key={t} className="tag">#{t}</span>) : null],
+  ] as [string, ReactNode][]).filter(([, v]) => v !== null && v !== undefined && v !== '');
+  const counts = IN_SECT.map(([k]) => list(k).filter((r: any) => inIt(r).length).length);
+  return (
+    <FullView title={<>🏘️ {sectLabel(s)}</>} meta={<span className="mu">{counts.reduce((a, n) => a + n, 0)} places in it{kids.length ? ` · ${kids.length} sub-localit${kids.length === 1 ? 'y' : 'ies'}` : ''}</span>} onClose={onClose} onEdit={onEdit}>
+      <div className="sect-page">
+        {s.photo ? <AttImg att={s.photo} alt="" className="sect-cover" /> : null}
+        {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl> : null}
+        {kids.length ? <section><h3>↳ Sub-localities ({kids.length})</h3><p>{kids.map((x: any) => <button key={x.id} type="button" className="tag sect-chip" onClick={() => onOpenSect(x)}>{sectLabel(x)}</button>)}</p></section> : null}
+        {borders.length ? <section><h3>🧭 Borders with ({borders.length})</h3><p>{borders.map((x: any) => <button key={x.id} type="button" className="tag sect-chip" onClick={() => onOpenSect(x)}>{sectLabel(x)}</button>)}</p></section> : null}
+        {IN_SECT.map(([k, ic, label], i) => {
+          const rows = list(k).filter((r: any) => inIt(r).length).sort((a: any, b: any) => String(a.name || '').localeCompare(String(b.name || '')));
+          return (
+            <section key={k} className="sect-sec">
+              <h3>{ic} {label.toUpperCase()} <span className="mu">({counts[i]})</span></h3>
+              {rows.length ? (
+                <ul>{rows.map((r: any) => {
+                  const where = inIt(r).filter((id) => id !== String(s.id)).map((id) => byId(id)?.name).filter(Boolean);
+                  const dd = dist.on ? dist.get(r) : undefined;
+                  return (
+                    <li key={r.id}>
+                      <button type="button" className="lk withpic" onClick={() => onOpenItem(k, r)}>{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : null}{r.name || 'Untitled'}</button>
+                      {where.length ? <small className="mu"> · in {where.join(', ')}</small> : null}
+                      {dd ? <small className="mu"> · {fmtDist(dd)}</small> : null}
+                    </li>
+                  );
+                })}</ul>
+              ) : <p className="mu">None yet.</p>}
+            </section>
+          );
+        })}
+        {s.notes ? <section><h3>🗒️ Notes</h3><RichText text={String(s.notes)} /></section> : null}
+      </div>
+    </FullView>
+  );
+}
+
 /** 📏 Above Places: distances on / off, where "here" is (your device, or a place you set), and a box to set it. */
 function DistBar({ dist }: { dist: ReturnType<typeof usePlaceDistances> }) {
   const [setting, setSetting] = useState(false);
@@ -1889,6 +1948,9 @@ export function Places() {
   const KINDS: [string, string, string][] = [['plc', '📍', 'Place'], ['bldg', '🏢', 'Office building'], ['soc', '🏡', 'Residential'], ['hotel', '🏨', 'Hotel'], ['pg', '🛏️', 'Co-living / PG'], ['school', '🏫', 'School'], ['mall', '🛍️', 'Mall']];
   const allRows = KINDS.flatMap(([k, ic, l]) => list(k).filter((r: any) => !r.arch).map((r: any) => ({ ...r, __k: k, __ic: ic, __kind: l, __name: String(r.title || r.name || '') })));
   const [plcView, setPlcViewState] = useState<'all' | 'plc'>('all');
+  // 🏘️ a sector / locality opened as its own page
+  const [sectPage, setSectPage] = useState<any>(null);
+  const sectApi = useRef<{ edit: (r: any) => void } | null>(null);
   useEffect(() => { try { if (localStorage.getItem('lifemgr-places-view') === 'plc') setPlcViewState('plc'); } catch {} }, []);
   const setPlcView = (v: 'all' | 'plc') => { setPlcViewState(v); try { localStorage.setItem('lifemgr-places-view', v); } catch {} };
   const dist = usePlaceDistances(tab === 'plc' && plcView === 'all' ? allRows : list(tab), String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim(), S.weatherLoc);
@@ -1938,9 +2000,10 @@ export function Places() {
   } };
   if (tab === 'sect') return (<>{tabs}
     <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><AddManySectors /></div>
-    <Crud k="sect" freeze editInName ownView={[byDir((r) => sectLabel(r))]} hideCols={['borders']} bulk={(rows, clear) => <BulkSet k={'sect'} rows={rows} onDone={clear} />} titleSuffix={(x) => (x.city ? <span className="mu" style={{ fontWeight: 400 }}> ({x.city})</span> : null)} customSorts={distSorts} tableHide={['notes', 'photo', 'pin']} onChange={parentCity} onAdded={(r) => { cityFromParent(r); fillRegion('sect', r); }} onEdited={(before, r) => { cityFromParent(r); fillRegion('sect', r, before); }} parentField="parent" childLabel="sub-locality" inheritFromParent={['city']} editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
+    <Crud k="sect" freeze editInName onOpen={(x) => setSectPage(x)} controller={(api) => { sectApi.current = api; }} ownView={[byDir((r) => sectLabel(r))]} hideCols={['borders']} bulk={(rows, clear) => <BulkSet k={'sect'} rows={rows} onDone={clear} />} titleSuffix={(x) => (x.city ? <span className="mu" style={{ fontWeight: 400 }}> ({x.city})</span> : null)} customSorts={distSorts} tableHide={['notes', 'photo', 'pin']} onChange={parentCity} onAdded={(r) => { cityFromParent(r); fillRegion('sect', r); }} onEdited={(before, r) => { cityFromParent(r); fillRegion('sect', r, before); }} parentField="parent" childLabel="sub-locality" inheritFromParent={['city']} editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
       extra={[distCol, dirCol, bordersCol, { l: 'Residentials', ic: '🏡', cell: (s) => { const xs = socsIn(s); return xs.length ? <span title={xs.map((x: any) => x.name).join(', ')}>🏡 {xs.length} · <span className="mu">{xs.slice(0, 3).map((x: any) => x.name).join(', ')}{xs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Roads', ic: '🛣️', cell: (s) => { const rs = roadsIn(s); return rs.length ? <span title={rs.map((x: any) => x.name).join(', ')}>🛣️ {rs.length} · <span className="mu">{rs.slice(0, 3).map((x: any) => x.name).join(', ')}{rs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Office buildings', ic: '🏢', cell: (s) => { const b = inSect(s); return b.length ? <span title={b.map((x: any) => x.name).join(', ')}>🏢 {b.length} · <span className="mu">{b.slice(0, 3).map((x: any) => x.name).join(', ')}{b.length > 3 ? '…' : ''}</span></span> : <span className="mu">—</span>; } }]}
       onDeleted={(s) => { list('sect').filter((x: any) => ([] as any[]).concat(x.borders || []).map(String).includes(String(s.id))).forEach((x: any) => patch('sect', x.id, { borders: ([] as any[]).concat(x.borders || []).map(String).filter((b) => b !== String(s.id)) })); inSect(s).forEach((b: any) => patch('bldg', b.id, { sect: sectsOf(b).filter((x) => x !== String(s.id)) })); socsIn(s).forEach((x: any) => patch('soc', x.id, { sect: '' })); (['hotel', 'pg', 'school', 'mall'] as const).forEach((k) => list(k).filter((x: any) => String(x.sect) === String(s.id)).forEach((x: any) => patch(k, x.id, { sect: '' }))); roadsIn(s).forEach((r: any) => patch('road', r.id, { sects: ([] as any[]).concat(r.sects || []).filter((x: any) => String(x) !== String(s.id)) })); }} />
+    {sectPage ? (() => { const cur = list('sect').find((x: any) => x.id === sectPage.id) || sectPage; return <SectorPage s={cur} dist={dist} onClose={() => setSectPage(null)} onEdit={() => { setSectPage(null); sectApi.current?.edit(cur); }} onOpenSect={(x) => setSectPage(x)} onOpenItem={(k, r) => { setSectPage(null); findInList(k, r.name || ''); setTab(k as any); }} />; })() : null}
   </>);
   // 🏨 Hotels, 🛏️ Co-living / PG, 🏫 Schools: each with where it is, and a By sector view
   const placeKind: Record<string, [string, string, string, string]> = {
