@@ -15,7 +15,7 @@ const ALBUMS_KEY = 'albumList';
 type Use = { ic: string; l: string; go?: [string, string]; origin?: boolean };
 // copies made by schedules and habits: [icon, what, page, name field]
 const FROM: Record<string, [string, string, [string, string], string]> = {
-  sch: ['🗓️', 'Schedule', ['sched', 'week'], 'title'], schi: ['✨', 'Ideal schedule', ['sched', 'ideal'], 'title'], hab: ['🔁', 'Habit', ['habits', 'x'], 'name'],
+  sch: ['🗓️', 'Schedule', ['sched', 'ideal'], 'title'], schi: ['🗓️', 'Schedule', ['sched', 'ideal'], 'title'], hab: ['🔁', 'Habit', ['habits', 'x'], 'name'],
 };
 const FROM_TAG: Record<string, string> = { Schedule: 'sch', 'Ideal schedule': 'schi', Habit: 'hab' };
 /**

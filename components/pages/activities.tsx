@@ -6,7 +6,7 @@ import { Card, Empty, Popup, Stat, Stats, useScopedList } from '../ui';
 import { AttImg, CheckPhoto, copyAtt, fmtMinsShort, Hint } from '../Crud';
 import { NavCtx } from './home';
 
-const OPEN: Record<string, [string, string]> = { sch: ['sched', 'week'], schi: ['sched', 'ideal'], hab: ['habits', 'x'] };
+const OPEN: Record<string, [string, string]> = { sch: ['sched', 'ideal'], schi: ['sched', 'ideal'], hab: ['habits', 'x'] };
 
 /**
  * 🧩 Lists › Activity list: every activity and sub-activity of the Current and Ideal schedules and every habit and

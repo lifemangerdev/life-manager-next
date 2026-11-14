@@ -25,14 +25,6 @@ it('supports earlier starts and rejects incomplete start times', () => {
   expect(shiftSchedule([], '04:00', '')).toEqual([]);
 });
 
-it('the Shifted day view does not ask for a date: it shifts today', async () => {
-  const { readFileSync } = await import('fs');
-  const src = readFileSync('components/pages/planner.tsx', 'utf8');
-  const view = src.slice(src.indexOf('function ShiftedIdealDay'), src.indexOf('/** "Ideal schedule on?"'));
-  expect(view).not.toContain('type="date"');
-  expect(view).not.toContain('Shifted schedule date');
-  expect(src).toMatch(/function useIdealDayShift\(\) \{[\s\S]*?const day = today\(\);/);
-});
 
 it('Wake up stays first when the ideal day start is set later than it', () => {
   const rows = [{ title: 'Breakfast', from: '07:00', to: '07:30' }, { title: 'Wake up', from: '04:00', to: '04:30' }, { title: 'Sleep', from: '22:00', to: '04:00' }, { title: 'Read', from: '00:30', to: '01:00' }];
@@ -54,11 +46,3 @@ it('with no Wake up, the first activity at or after the ideal day start moves to
   expect(shiftSchedule(rows, '04:00', '09:00').map((x) => [x.row.title, x.start])).toEqual([['Walk', 9 * 60], ['Gym', 9 * 60 + 30], ['Read', 28 * 60 + 30]]);
 });
 
-it('the ideal schedule list and the Shifted day table shift from today\'s first activity', async () => {
-  const { readFileSync } = await import('fs');
-  const src = readFileSync('components/pages/planner.tsx', 'utf8');
-  expect(src).toContain("const orderStart = dayStartOf(list('schi').filter((r: any) => occursOn(r, today())), shift.base || '04:00');");
-  expect(src).toContain("shiftSchedule(list('schi'), shift.base, shift.actual, orderStart)");
-  expect(src).toContain("timeOrder={{ field: 'from', start: shifted ? shift.actual : orderStart }}");
-  expect(src).toContain('<ShiftedIdealDay only={mine} shift={shift} first={orderStart} />');
-});

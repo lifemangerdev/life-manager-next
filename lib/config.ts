@@ -1263,7 +1263,7 @@ export const NAV: NavItem[] = [
   { k: 'jr', t: 'Journal', i: '📓', subs: [{ k: 'x', t: 'Journal' }] },
   // time: what's on when, and where it went
   { k: 'cal', t: 'Calendar', i: '📅', sub: 'Time', subs: [{ k: 'x', t: 'Calendar' }] },
-  { k: 'sched', t: 'Schedule', i: '🗓️', sub: 'Time', subs: [{ k: 'week', t: 'Current Schedule' }, { k: 'ideal', t: 'Ideal Schedule' }] },
+  { k: 'sched', t: 'Schedule', i: '🗓️', sub: 'Time', subs: [{ k: 'ideal', t: 'Schedule' }] },
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }], hrAfter: true },
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [

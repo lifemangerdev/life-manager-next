@@ -37,7 +37,7 @@ import { VaultGate } from './Vault';
 import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest, MoneyOut } from './pages/finance';
 import { Statements } from './pages/statements';
 import { Diet, Physical } from './pages/health';
-import { Calendar, Habits, Journal, DailyTicksReset, JournalDailyScheduler, NowNext, ProductivityAlbumBackfill, ScheduleIdeal, ScheduleWeek } from './pages/planner';
+import { Calendar, Habits, Journal, DailyTicksReset, JournalDailyScheduler, NowNext, ProductivityAlbumBackfill, ScheduleIdeal } from './pages/planner';
 import { AppUsage, RUN_KEY, stopTimer, TimeTracker } from './pages/timer';
 import { useUsageTracker } from '@/lib/usage';
 import { Banner, Home, NavCtx } from './pages/home';
@@ -76,7 +76,7 @@ const PAGES: Record<string, ComponentType> = {
   'diet:x': Diet, 'health:x': Physical,
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
   'rel:all': AllContacts, 'rel:contacts': Contacts, 'rel:team': Team, 'rel:designations': Designations, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
-  'goals:x': Goals, 'todo:x': Goals, 'habits:x': Habits, 'cal:x': Calendar, 'sched:week': ScheduleWeek, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
+  'goals:x': Goals, 'todo:x': Goals, 'habits:x': Habits, 'cal:x': Calendar, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
   'lists:ov': ListsOverview, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:skin': SkinCare, 'study:bk': Books, 'study:mv': Movies, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Organization,
   'notes:x': Notes,
   'photos:x': Photos,
@@ -622,7 +622,7 @@ function AppShell() {
       <main>
         {readOnly ? <p role="status" className="card" style={{ padding: '8px 12px' }}>👁️ View only: this is someone’s Work side, shared with you. It updates when they make changes.</p> : null}
         {saveError ? <p role="status" className="card" style={{ color: 'var(--rd)', padding: '8px 12px' }}>⚠️ {saveError}</p> : null}
-        <NowNext onOpen={() => go('sched', S.prof?.useIdeal ? 'ideal' : 'week')} right={<TimeAndTimer onTimer={() => go('timer', 'x')} />} />
+        <NowNext onOpen={() => go('sched', 'ideal')} right={<TimeAndTimer onTimer={() => go('timer', 'x')} />} />
         {/* 📌 your note on every screen (Settings › Note on every screen), to keep what matters in sight */}
         {!readOnly && String(S.prof?.topNote || '').trim() ? <p className="top-note" role="note" ref={stickUnderStrip}><span aria-hidden="true">📌</span> <span>{String(S.prof.topNote).trim()}</span></p> : null}
         <Clock />

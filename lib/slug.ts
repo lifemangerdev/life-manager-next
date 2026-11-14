@@ -20,7 +20,8 @@ const OLD_NAMES: Record<string, string> = { habits: 'habit-tracker', goals: 'vis
 const OLD_SUBS: Record<string, string> = { 'relationships/contacts': 'my-contacts', 'relationships/not-met': 'figures', 'lists/clothing': 'grooming' };
 const subSlug = (page: string, sub: string) => OLD_SUBS[`${page}/${sub}`] || sub;
 // and pages moved to another section: Lists › Quotes is Study › Quotes now
-const MOVED: Record<string, { tab: string; sub: string }> = { 'lists/quotes': { tab: 'study', sub: 'qt' } };
+// 🗓️ Schedule is one page now: the old Current / Ideal schedule addresses open it
+const MOVED: Record<string, { tab: string; sub: string }> = { 'lists/quotes': { tab: 'study', sub: 'qt' }, 'schedule/current-schedule': { tab: 'sched', sub: 'ideal' }, 'schedule/ideal-schedule': { tab: 'sched', sub: 'ideal' } };
 
 /** The page an address means; null when it isn't one. */
 export function parseRoute(path: string): { tab: string; sub: string } | null {
