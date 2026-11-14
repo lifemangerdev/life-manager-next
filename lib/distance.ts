@@ -114,7 +114,7 @@ export function usePlaceDistances(rows: any[], key: string, fallback?: { name?: 
   // where "here" came from: '' the device, else e.g. "Set by you: Cyber City" / "Weather location: Gurugram" / "Approximate"
   const [source, setSource] = useState('');
   const mine = (): (Here & { label?: string }) | null => { try { const m = JSON.parse(localStorage.getItem(MINE) || 'null'); return m && typeof m.lat === 'number' ? m : null; } catch { return null; } };
-  const useFallbacks = async (why: string) => {
+  const tryFallbacks = async (why: string) => {
     const m = mine();
     if (m) { setHere({ lat: m.lat, lon: m.lon }); setSource(`Set by you${m.label ? `: ${m.label}` : ''}`); setErr(''); return; }
     // 📍 Settings › Default location
@@ -128,11 +128,11 @@ export function usePlaceDistances(rows: any[], key: string, fallback?: { name?: 
   const locate = async () => {
     setBusy(true);
     try {
-      if (typeof navigator === 'undefined' || !navigator.geolocation) { await useFallbacks('This browser can’t tell your location: set your location below.'); return; }
+      if (typeof navigator === 'undefined' || !navigator.geolocation) { await tryFallbacks('This browser can’t tell your location: set your location below.'); return; }
       try {
         const p = await ask({ enableHighAccuracy: false, timeout: 12000, maximumAge: 10 * 60e3 }).catch((e) => (e?.code === 1 ? Promise.reject(e) : ask({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })));
         setHere({ lat: p.coords.latitude, lon: p.coords.longitude }); setSource(''); setErr('');
-      } catch (e: any) { await useFallbacks(geoError(e?.code || 3)); }
+      } catch (e: any) { await tryFallbacks(geoError(e?.code || 3)); }
     } finally { setBusy(false); }
   };
   /** 📍 use this place as where you are (until cleared): from a typed address, found with Google */
