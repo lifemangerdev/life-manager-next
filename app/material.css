@@ -282,3 +282,8 @@ thead th:first-child{border-top-left-radius:8px}thead th:last-child{border-top-r
 :root[data-look="glass"] .nownext-bar::before,:root[data-look="glass"] main>.nownext::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--sf);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);pointer-events:none}
 :root[data-look="glass"] .modal-bg{-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
 :root[data-look="glass"] .modal,:root[data-look="glass"] .modal-act,:root[data-look="glass"] .sug-list{background:var(--glass-solid)}
+/* 🪟 Glass: whatever covers the page (the full-page view, e.g. a journal entry) gets its own backdrop, so the page under it doesn't show through */
+:root[data-look="glass"] .fullv{background:radial-gradient(60vmax 60vmax at 0% 0%,color-mix(in srgb,var(--ac) 30%,transparent),transparent 70%),color-mix(in srgb,var(--ac) 6%,color-mix(in srgb,var(--glass-tint) 94%,#888))}
+:root[data-look="glass"] .fullv-page{background:var(--glass-solid);border-radius:20px;margin-top:16px;margin-bottom:16px}
+/* …and bars that stay put while things scroll under them are solid, so text doesn't mix with what's behind */
+:root[data-look="glass"] .fullv-bar,:root[data-look="glass"] .mbar,:root[data-look="glass"] .modal .tb,:root[data-look="glass"] .tw thead th,:root[data-look="glass"] table.freeze th.selcol,:root[data-look="glass"] table.freeze td.selcol,:root[data-look="glass"] table.freeze th.tname,:root[data-look="glass"] table.freeze td.tname,:root[data-look="glass"] table.sheet th,:root[data-look="glass"] .sort-bar,:root[data-look="glass"] .selbar{background:var(--glass-solid)}

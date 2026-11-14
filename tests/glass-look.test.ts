@@ -19,3 +19,10 @@ it('glass surfaces are see-through in light and dark, and cards carry no filter 
   expect(css).toMatch(/:root\[data-look="glass"\]\[data-theme="auto"\]/);
   expect(css).not.toMatch(/data-look="glass"\] \.card[^{]*\{[^}]*backdrop-filter/);
 });
+
+it('in Glass, the full-page view (a journal entry) and sticky bars are solid, so the page behind does not show through', () => {
+  const css = read('app/material.css');
+  expect(css).toMatch(/:root\[data-look="glass"\] \.fullv\{background:[^}]*color-mix\(in srgb,var\(--glass-tint\) 94%,#888\)\)\}/);
+  expect(css).toMatch(/:root\[data-look="glass"\] \.fullv-page\{background:var\(--glass-solid\)/);
+  for (const s of ['.fullv-bar', '.modal .tb', '.tw thead th', 'table.sheet th', '.sort-bar', '.selbar']) expect(css).toContain(`:root[data-look="glass"] ${s}`);
+});
