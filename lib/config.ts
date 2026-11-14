@@ -503,6 +503,15 @@ const DOC_FILES = (scan?: Field['scan']): Field[] => [
   f('att', 'Other / previously uploaded attachment', '📎', 'file', { opt: true, scan }),
 ];
 
+/** 📍 Where a place is (hotels, co-living / PG, schools): address, Google Maps location, sector / locality and road */
+const WHERE_F = (): Field[] => [
+  f('addr', 'Address', '📍', 'text', { opt: true, maps: true, ph: 'Search an address or place' }),
+  f('loc', 'Google Maps location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
+  f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'sector' }),
+  f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
+];
+const WHERE = ['addr', 'loc', 'sect', 'road'];
+
 /** 🏡 A residential's type: apartments split by height */
 export const RES_TYPES: any[] = ['Single-family detached homes', 'Townhomes', { g: 'Apartment / Condo', o: ['Low-rise apartment', 'Mid-rise apartment', 'High-rise apartment'] }, 'Duplex / Triplex / Quadplex', 'Township'];
 
@@ -1132,6 +1141,28 @@ export const C: Record<string, Collection> = {
     f('pin', 'PIN code', '📮', 'text', { opt: true, ph: 'e.g. 201301' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   // 🔖 Lists › Custom tags: your own tags, suggested in every Tags box across the app
   ctag: { f: [f('name', 'Tag', '🔖', 'text', { ph: 'e.g. urgent, family, side project' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. ⭐' }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'name', asc: true, unique: 'name' },
+  // 🏨 Lists › Places › Hotels
+  hotel: { f: [f('name', 'Hotel', '🏨', 'text', { ph: 'e.g. The Oberoi, Gurugram' }),
+    f('stars', 'Star rating', '⭐', 'select', { o: ['1 star', '2 star', '3 star', '4 star', '5 star', 'Unrated'], none: '—', opt: true, filter: true }),
+    f('price', 'Price a night', '💰', 'number', { m: true, opt: true }), f('phone', 'Phone', '📞', 'text', { opt: true }), f('web', 'Website', '🔗', 'url', { opt: true }),
+    ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true,
+    sections: [['📝 Main', ['name', 'stars', 'price', 'phone', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
+  // 🛏️ Lists › Places › Co-living spaces / PG
+  pg: { f: [f('name', 'Co-living space / PG', '🛏️', 'text', { ph: 'e.g. Stanza Living, Zolo, Sharma PG' }),
+    f('kind', 'Type', '🏠', 'select', { o: ['Co-living space', 'PG (paying guest)', 'Hostel'], none: '—', opt: true, filter: true }),
+    f('for', 'For', '👥', 'select', { o: ['Boys', 'Girls', 'Co-ed', 'Working professionals', 'Students'], none: '—', opt: true, filter: true }),
+    f('sharing', 'Room sharing', '🛌', 'multi', { o: ['Single', 'Double', 'Triple', 'Dormitory'], opt: true, filter: true }),
+    f('rent', 'Rent a month', '💰', 'number', { m: true, opt: true }), f('meals', 'Meals included?', '🍱', 'checkbox', { filter: true }),
+    f('phone', 'Phone', '📞', 'text', { opt: true }), ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true,
+    sections: [['📝 Main', ['name', 'kind', 'for', 'sharing', 'rent', 'meals', 'phone', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
+  // 🏫 Lists › Places › Schools
+  school: { f: [f('name', 'School', '🏫', 'text', { ph: 'e.g. Delhi Public School, Sector 45' }),
+    f('stype', 'Type', '🏛️', 'select', { o: ['Private', 'Government', 'International', 'Play school'], none: '—', opt: true, filter: true }),
+    f('board', 'Board', '📚', 'select', { o: ['CBSE', 'ICSE / ISC', 'State board', 'IB', 'Cambridge (IGCSE)', 'Other'], none: '—', opt: true, filter: true }),
+    f('classes', 'Classes', '🎒', 'select', { o: ['Pre-school', 'Up to 5th', 'Up to 8th', 'Up to 10th', 'Up to 12th'], none: '—', opt: true, filter: true }),
+    f('fee', 'Fees a year', '💰', 'number', { m: true, opt: true }), f('phone', 'Phone', '📞', 'text', { opt: true }), f('web', 'Website', '🔗', 'url', { opt: true }),
+    ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true,
+    sections: [['📝 Main', ['name', 'stype', 'board', 'classes', 'fee', 'phone', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
   // 🛣️ Lists › Places › Roads: a road, its city, and the sectors / localities it runs through
   road: { f: [f('name', 'Road', '🛣️', 'text', { ph: 'e.g. Golf Course Road, MG Road' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('city', 'City', '🏙️', 'combo', { opt: true, filter: true, from: [['road', 'city'], ['sect', 'city'], ['plc', 'city']], ph: 'e.g. Gurugram' }),

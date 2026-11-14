@@ -1932,7 +1932,7 @@ const AUTO_PIC = ['goal', 'word', 'bud', 'todo', 'hab', 'sch', 'schi', 'bag', 'p
 const NOUNS: Record<string, string> = {
   frl: 'client', ht: 'height', wt: 'weight', inc: 'income', debt: 'debt', inv: 'investment', meal: 'meal', dish: 'dish', exer: 'exercise', yoga: 'pose', pod: 'podcast', water: 'drink', wp: 'workout', wl: 'workout', chk: 'checkup', wk: 'job',
   prj: 'project', tl: 'time log', mt: 'meeting', sk: 'skill', todo: 'task', ev: 'event', pw: 'login', shop: 'item', hab: 'habit', mus: 'song', sav: 'savings goal', biz: 'business', crs: 'course', video: 'video', nm: 'person', word: 'word', cdoc: 'document',
-  idea: 'idea', bag: 'bag', sect: 'sector / locality', bldg: 'office building', ctag: 'custom tag', road: 'road', soc: 'residential', qt: 'quote', goal: 'goal', fb: 'feature request', bug: 'bug report',
+  idea: 'idea', bag: 'bag', sect: 'sector / locality', bldg: 'office building', ctag: 'custom tag', hotel: 'hotel', pg: 'co-living space / PG', school: 'school', road: 'road', soc: 'residential', qt: 'quote', goal: 'goal', fb: 'feature request', bug: 'bug report',
 };
 
 // lists that open in the List view until another view is picked

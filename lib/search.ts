@@ -8,7 +8,7 @@ import { C, NAV } from './config';
 const SOURCES: [string, string, string][] = [
   ['goal', 'goals', 'x'], ['todo', 'todo', 'x'], ['hab', 'habits', 'x'], ['sch', 'sched', 'ideal'], ['schi', 'sched', 'ideal'], ['ev', 'cal', 'x'], ['tt', 'timer', 'x'],
   ['jr', 'jr', 'x'], ['note', 'notes', 'x'],
-  ['word', 'study', 'word'], ['wsub', 'study', 'subj'], ['edu', 'study', 'edu'], ['sk', 'study', 'sk'], ['plc', 'lists', 'plc'], ['sect', 'lists', 'plc'], ['bldg', 'lists', 'plc'], ['road', 'lists', 'plc'], ['soc', 'lists', 'plc'], ['ctag', 'lists', 'tags'], ['sw', 'lists', 'sw'], ['pw', 'lists', 'pw'], ['idea', 'lists', 'idea'], ['bag', 'lists', 'bag'], ['pcat', 'lists', 'area'], ['qt', 'study', 'qt'], ['ven', 'lists', 'ven'],
+  ['word', 'study', 'word'], ['wsub', 'study', 'subj'], ['edu', 'study', 'edu'], ['sk', 'study', 'sk'], ['plc', 'lists', 'plc'], ['sect', 'lists', 'plc'], ['bldg', 'lists', 'plc'], ['road', 'lists', 'plc'], ['soc', 'lists', 'plc'], ['hotel', 'lists', 'plc'], ['pg', 'lists', 'plc'], ['school', 'lists', 'plc'], ['ctag', 'lists', 'tags'], ['sw', 'lists', 'sw'], ['pw', 'lists', 'pw'], ['idea', 'lists', 'idea'], ['bag', 'lists', 'bag'], ['pcat', 'lists', 'area'], ['qt', 'study', 'qt'], ['ven', 'lists', 'ven'],
   ['bk', 'study', 'bk'], ['video', 'study', 'video'], ['crs', 'study', 'crs'], ['mus', 'study', 'mus'], ['mv', 'study', 'mv'], ['dcm', 'study', 'dcm'], ['pod', 'study', 'pod'], ['blog', 'study', 'blog'],
   ['con', 'rel', 'contacts'], ['nm', 'rel', 'notmet'],
   ['exp', 'fin', 'exp'], ['inc', 'fin', 'inc'], ['rfd', 'fin', 'out'], ['xfer', 'fin', 'out'], ['bank', 'fin', 'banks'], ['bud', 'fin', 'budget'], ['sav', 'fin', 'sav'], ['debt', 'fin', 'debt'], ['inv', 'fin', 'invest'],
