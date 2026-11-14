@@ -1,0 +1,26 @@
+// @vitest-environment jsdom
+import { createElement as h, act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const one = (name: string) => [{ id: 1, name, title: name }];
+const data: Record<string, any[]> = { plc: one('Home'), sect: one('Sector 24'), bldg: one('Tower B'), road: one('MG Road'), soc: one('Belvedere'), hotel: one('Oberoi'), pg: one('Stanza'), school: one('DPS'), mall: one('Ambience') };
+const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+
+it('every Places table keeps its name column (and tick box) fixed when scrolling sideways', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  for (const k of Object.keys(data)) localStorage.setItem(`lifemgr-view-${k}`, 'table');
+  const { Places } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Places)); });
+  const tabs = [...el.querySelectorAll('[role="tab"]')] as HTMLButtonElement[];
+  expect(tabs.length).toBe(9);
+  for (const t of tabs) {
+    await act(async () => { t.click(); });
+    const table = el.querySelector('table');
+    expect(table?.classList.contains('freeze'), t.textContent!).toBe(true);
+    expect(table!.querySelector('td.tname'), t.textContent!).not.toBeNull();
+  }
+});
