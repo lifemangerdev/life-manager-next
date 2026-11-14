@@ -7,6 +7,8 @@ export function ExportMenu({ root, title }: { root: RefObject<HTMLDivElement | n
   const box = useRef<HTMLDetailsElement>(null);
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState('');
+  // 📊 copied for Google Sheets: the next step (open a new sheet, paste) stays in view
+  const [copied, setCopied] = useState(0);
   const run = async (label: string, work: (el: HTMLElement) => Promise<string | void>) => {
     if (!root.current || busy) return;
     setBusy(label); setMsg('');
@@ -34,8 +36,15 @@ export function ExportMenu({ root, title }: { root: RefObject<HTMLDivElement | n
         <button type="button" disabled={!!busy} onClick={() => run('PDF', (el) => toPDF(el, title))}>📕 PDF</button>
         <button type="button" disabled={!!busy} onClick={() => run('image', (el) => toPNG(el, title))}>🖼️ PNG image</button>
         <button type="button" disabled={!!busy} onClick={() => data('CSV', (s) => toCSV(s))}>📄 CSV</button>
-        <button type="button" disabled={!!busy} onClick={() => data('copy', async (s) => ((await toGoogleSheets(s)) ? '✓ Copied: click cell A1 in the new sheet and paste.' : '✓ Copied: open sheets.new and paste.'))}>📊 Google Sheets</button>
-        {msg ? <small className="xport-n" role="status">{msg}</small> : null}
+        <button type="button" disabled={!!busy} onClick={() => data('copy', async (s) => { await toGoogleSheets(s); setCopied(s.rows.length); return ' '; })}>📊 Google Sheets</button>
+        {copied ? (
+          <div className="xport-gs" role="status">
+            <b>✓ Copied {copied.toLocaleString('en-IN')} row{copied === 1 ? '' : 's'}.</b>
+            <a className="btn" href="https://sheets.new" target="_blank" rel="noopener noreferrer" onClick={() => setTimeout(() => setCopied(0), 500)}>Open a new Google Sheet ↗</a>
+            <small className="mu">…then click cell A1 and press Ctrl + V (⌘ V on a Mac) to paste.</small>
+          </div>
+        ) : null}
+        {msg.trim() ? <small className="xport-n" role="status">{msg}</small> : null}
       </div>
     </details>
   );

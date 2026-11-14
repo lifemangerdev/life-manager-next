@@ -1,6 +1,8 @@
 'use client';
 import { stockAs, stockText } from '@/lib/budstock';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { buildRows, keyOf, matchField, rowsFromPaste, sheetCsvUrl } from '@/lib/importRows';
+import { loadXlsx } from '@/lib/export';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
 import { bizIds, C, Field, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
@@ -1875,6 +1877,101 @@ export function PlacePage({ k, r, dist, onClose, onEdit, onOpenSect }: { k: stri
   );
 }
 
+/**
+ * 📥 Import into a Places tab: an Excel / CSV file, cells pasted from Google Sheets or Excel, or a Google Sheets link
+ * (shared as "anyone with the link"). Columns are matched to fields by their headings (change any), with a preview.
+ */
+export function PlacesImport({ k, label }: { k: string; label: string }) {
+  const { list, add } = useStore();
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<any[][] | null>(null);
+  const [map, setMap] = useState<string[]>([]);
+  const [paste, setPaste] = useState('');
+  const [link, setLink] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const takeRows = (all: any[][]) => {
+    const [head = [], ...body] = all.filter((r) => r.some((c) => String(c ?? '').trim()));
+    if (!body.length) { setMsg('No rows found under the headings.'); return; }
+    setRows([head, ...body]); setMap(head.map((h: any) => matchField(k, String(h ?? '')))); setMsg('');
+  };
+  const sheetRows = async (data: ArrayBuffer | string) => {
+    const X = await loadXlsx();
+    const wb = typeof data === 'string' ? X.read(data, { type: 'string', cellDates: true }) : X.read(data, { cellDates: true });
+    return X.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '' }) as any[][];
+  };
+  const fromFile = async (f: File) => { setBusy(true); try { takeRows(await sheetRows(await f.arrayBuffer())); } catch { setMsg('Couldn’t read that file. Use an Excel (.xlsx) or CSV file.'); } setBusy(false); };
+  const fromLink = async () => {
+    const url = sheetCsvUrl(link);
+    if (!url) { setMsg('That isn’t a Google Sheets link.'); return; }
+    setBusy(true);
+    try { const r = await fetch(url); if (!r.ok) throw new Error(); takeRows(await sheetRows(await r.text())); }
+    catch { setMsg('Couldn’t open that sheet. Share it as “Anyone with the link can view”, or copy its cells and paste them below.'); }
+    setBusy(false);
+  };
+  // a linked pick (sector, road, organization, place…) by its name; a new name is added to that list
+  const made = new Map<string, string>();
+  const bare = (t: string) => t.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  const pick = (ref: string, text: string) => {
+    const nf = C[ref].f[0].n, t = keyOf(bare(text));
+    const hit = list(ref).find((x: any) => keyOf(x[nf]) === t || (ref === 'sect' && keyOf(sectLabel(x)) === keyOf(text)));
+    if (hit) return String(hit.id);
+    if (made.has(`${ref}|${t}`)) return made.get(`${ref}|${t}`)!;
+    const id = Date.now() + Math.floor(Math.random() * 1e6);
+    add(ref, { id, [nf]: bare(text), created: new Date().toISOString() });
+    made.set(`${ref}|${t}`, String(id));
+    return String(id);
+  };
+  const nameN = C[k].f[0].n;
+  const preview = rows ? buildRows(k, rows.slice(1), map, list(k), () => 'x') : null;
+  const doImport = () => {
+    if (!rows) return;
+    const { rows: out, skipped } = buildRows(k, rows.slice(1), map, list(k), pick);
+    const now = Date.now(), at = new Date().toISOString();
+    out.forEach((r, i) => add(k, { id: now + i, ...r, created: at }));
+    setMsg(`Added ${out.length} ✓${skipped ? ` · ${skipped} skipped (no name, or already there)` : ''}`); setRows(null); setPaste(''); setLink('');
+  };
+  const fields = C[k].f.filter((f) => f.t !== 'file' && !f.derive);
+  return (
+    <>
+      <button type="button" className="fclear" onClick={() => { setOpen(true); setMsg(''); }}>📥 Import</button>
+      {open ? (
+        <Popup title={`📥 Import ${label}`} onClose={() => { setOpen(false); setRows(null); }}>
+          {!rows ? (
+            <div className="imp">
+              <p className="mu" style={{ marginTop: 0 }}>The first row should be the headings (e.g. Name, City, Address, In sector / locality). Each column is matched to a field; you can change any before adding.</p>
+              <label>📗 Excel or CSV file<input type="file" accept=".xlsx,.xls,.csv,text/csv" onChange={(e) => { const f = e.target.files?.[0]; if (f) void fromFile(f); }} /></label>
+              <label>🔗 Google Sheets link<span className="imp-row"><input value={link} onChange={(e) => setLink(e.target.value)} placeholder="https://docs.google.com/spreadsheets/d/…" /><button type="button" className="fclear" disabled={!link.trim() || busy} onClick={fromLink}>Open</button></span></label>
+              <label>📋 Or paste cells (copied from Google Sheets or Excel)<textarea rows={6} value={paste} onChange={(e) => setPaste(e.target.value)} placeholder={'Name\tCity\tAddress'} /></label>
+              <button type="button" className="btn" disabled={!paste.trim() || busy} onClick={() => takeRows(rowsFromPaste(paste))}>Next →</button>
+            </div>
+          ) : (
+            <div className="imp">
+              <p className="mu" style={{ marginTop: 0 }}>{rows.length - 1} row{rows.length === 2 ? '' : 's'} found. Match each column:</p>
+              <div className="imp-map">
+                {rows[0].map((h: any, i: number) => (
+                  <label key={i}><span>{String(h || `Column ${i + 1}`)} <small className="mu">e.g. {String(rows[1]?.[i] ?? '').slice(0, 30)}</small></span>
+                    <select aria-label={`Field for ${String(h || `column ${i + 1}`)}`} value={map[i] || ''} onChange={(e) => setMap((m) => m.map((x, j) => (j === i ? e.target.value : x)))}>
+                      <option value="">— Leave out</option>
+                      {fields.map((f) => <option key={f.n} value={f.n}>{f.ic} {f.l}</option>)}
+                    </select>
+                  </label>
+                ))}
+              </div>
+              {!map.includes(nameN) ? <p style={{ color: 'var(--rd)' }}>Pick which column is the {C[k].f[0].l.toLowerCase()}.</p> : <p className="mu">{preview!.rows.length} to add{preview!.skipped ? ` · ${preview!.skipped} skipped (no name, or already there)` : ''}. New sectors, roads or organizations named in it are added to their lists.</p>}
+              <div className="modal-act">
+                <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setRows(null)}>← Back</button>
+                <button type="button" className="btn" disabled={!map.includes(nameN) || !preview!.rows.length} onClick={doImport}>Add {preview!.rows.length}</button>
+              </div>
+            </div>
+          )}
+          {msg ? <p role="status">{msg}</p> : null}
+        </Popup>
+      ) : null}
+    </>
+  );
+}
+
 /** 🔎 Places within a distance, and / or in some directions, from you. */
 const WITHIN: [number, string][] = [[0, 'Any distance'], [500, 'Within 500 m'], [1000, 'Within 1 km'], [2000, 'Within 2 km'], [5000, 'Within 5 km'], [10000, 'Within 10 km'], [20000, 'Within 20 km'], [50000, 'Within 50 km']];
 const DIRS: [string, string][] = [['North', 'N'], ['North East', 'NE'], ['East', 'E'], ['South East', 'SE'], ['South', 'S'], ['South West', 'SW'], ['West', 'W'], ['North West', 'NW']];
@@ -2083,12 +2180,16 @@ export function Places() {
     {sectPage ? (() => { const cur = list('sect').find((x: any) => x.id === sectPage.id) || sectPage; return <SectorPage s={cur} dist={dist} onClose={() => setSectPage(null)} onEdit={() => { setSectPage(null); sectApi.current?.edit(cur); }} onOpenSect={(x) => setSectPage(x)} onOpenItem={(k, r) => { setSectPage(null); findInList(k, r.name || ''); setTab(k as any); }} />; })() : null}
     {placePage ? (() => { const cur = list(placePage.k).find((x: any) => x.id === placePage.r.id) || placePage.r; return <PlacePage k={placePage.k} r={cur} dist={dist} onClose={() => setPlacePage(null)} onOpenSect={(x) => { setPlacePage(null); setSectPage(x); }} onEdit={() => { setPlacePage(null); if (curApi.current?.k === placePage.k && placePage.k === tab) curApi.current.edit(cur); else { findInList(placePage.k, String(cur.title || cur.name || '')); if (placePage.k === 'plc') setPlcView('plc'); setTab(placePage.k as any); } }} />; })() : null}
   </>);
+  // 📥 Import into the open tab (not Everything, which is every tab at once)
+  const TAB_NAMES: Record<string, string> = { plc: 'places', sect: 'sectors / localities', bldg: 'office buildings', road: 'roads', soc: 'residentials', hotel: 'hotels', pg: 'co-living spaces / PGs', school: 'schools', mall: 'malls', metro: 'metro stations', room: 'rooms' };
+  const importBar = tab === 'plc' && plcView === 'all' ? null : <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} /></div>;
   const tabs = (<>{pages}{distBar}
     <div className="sub" role="tablist" aria-label="Places">
       {([['plc', `📍 Places (${list('plc').length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
         <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
       ))}
     </div>
+    {importBar}
   </>);
   // 📍 existing sectors without an Address: found with Google, one after another, while the Sector / locality tab is open
   useEffect(() => {

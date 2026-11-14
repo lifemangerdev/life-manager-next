@@ -6,7 +6,7 @@ export type Sheet = { name: string; head: string[]; rows: (string | number)[][] 
 
 const XLSX_URL = 'https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';
 let xlsx: Promise<any> | null = null;
-const loadXlsx = () =>
+export const loadXlsx = () =>
   (xlsx ||= new Promise((res, rej) => {
     const w = window as any;
     if (w.XLSX) return res(w.XLSX);
@@ -46,13 +46,12 @@ export function toCSV(s: Sheet) {
   save(new Blob(['﻿' + text], { type: 'text/csv;charset=utf-8' }), fileName(s, 'csv'));
 }
 
-/** Tab-separated rows on the clipboard (what Google Sheets pastes into cells), then a new blank sheet to paste into. */
+/** The rows as Google Sheets pastes them: tab-separated cells, one row a line. */
+export const sheetText = (s: Sheet) => [s.head, ...s.rows].map((r) => r.map((v) => String(v ?? '').replace(/[\t\n\r]+/g, ' ')).join('\t')).join('\n');
+/** 📊 Copy the rows for Google Sheets (the new sheet is opened from a button after, so it's clear to paste there). */
 export async function toGoogleSheets(s: Sheet) {
-  const text = [s.head, ...s.rows].map((r) => r.map((v) => String(v ?? '').replace(/[\t\n\r]+/g, ' ')).join('\t')).join('\n');
-  // copy while this page still has focus (browsers refuse it after another tab opens), then open the new sheet
-  await navigator.clipboard.writeText(text);
-  const w = window.open('https://sheets.new', '_blank');
-  return !!w;
+  await navigator.clipboard.writeText(sheetText(s));
+  return true;
 }
 
 /* ---------- Exporting a whole page: what its lists hold (spreadsheets), or how it looks (PDF, PNG) ---------- */
