@@ -27,7 +27,7 @@ import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, s
 import { NavCtx } from './home';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 import { SunLine, useSunMarks } from '../Weather';
-import { shiftSchedule, dayStartOf, shiftClock } from '@/lib/shiftSchedule';
+import { shiftSchedule, dayStartOf } from '@/lib/shiftSchedule';
 
 const PrintBtn = ({ onClick, label }: { onClick: () => void; label: string }) => (
   <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><button type="button" className="fclear" onClick={onClick}>🖨️ {label}</button></div>
@@ -2168,10 +2168,10 @@ function useIdealDayShift() {
   return { day, base, actual, update };
 }
 
-function ShiftedIdealDay({ only, shift }: { only: (r: any) => boolean; shift: ReturnType<typeof useIdealDayShift> }) {
+function ShiftedIdealDay({ only, shift, first }: { only: (r: any) => boolean; shift: ReturnType<typeof useIdealDayShift>; first: string }) {
   const { list } = useStore();
   const { day, base, actual, update } = shift;
-  const rows = shiftSchedule(list('schi').filter((r: any) => occursOn(r, day) && only(r)), base, actual);
+  const rows = shiftSchedule(list('schi').filter((r: any) => occursOn(r, day) && only(r)), base, actual, first);
   const label = (value: number | null) => {
     if (value === null) return '—';
     const mins = ((value % 1440) + 1440) % 1440;
@@ -2183,8 +2183,9 @@ function ShiftedIdealDay({ only, shift }: { only: (r: any) => boolean; shift: Re
     <div className="lbar" style={{ gap: 16, flexWrap: 'wrap' }}>
       <label>Ideal day starts <input type="time" value={base} onChange={(e) => update(e.target.value, actual)} /></label>
       <label>Actual day starts <input type="time" value={actual} onChange={(e) => update(base, e.target.value)} /></label>
-      <button type="button" className="fclear" onClick={() => update(base, base)}>Reset to ideal times</button>
+      <button type="button" className="fclear" onClick={() => update(base, first)}>Reset to ideal times</button>
     </div>
+    <p className="mu" style={{ margin: '0 0 6px' }}>⏰ Your day’s first activity starts at <b>{fmtTime(first)}</b>; it moves to the actual day start.</p>
     <p className="mu">Move every activity’s start and end by the difference in day start, keeping durations and gaps. These times also appear in Activities for today. Saved ideal times, reminders and Now / Next stay unchanged.</p>
     {!base || !actual ? <p role="status">Choose both start times to see your shifted schedule.</p> : !rows.length ? <Empty>No ideal activities scheduled for today.</Empty> :
       <div style={{ overflowX: 'auto' }}><table style={{ width: '100%' }}>
@@ -2224,9 +2225,10 @@ export function ScheduleIdeal() {
   const ideal = useIdealLink();
   const dv = useScheduleDays('schi');
   const past = usePastDay('schi', dv.date);
-  const shifted = !!shift.base && !!shift.actual && shift.base !== shift.actual && (dv.date || today()) === shift.day;
-  const orderStart = dayStartOf(list('schi'), shift.base || '04:00');
-  const shiftRows = new Map(shiftSchedule(list('schi'), shift.base, shift.actual).map((x) => [x.row.id, x]));
+  // ⏰ today's first activity (Wake up): a shift moves it to the actual day start, and the rest by the same amount
+  const orderStart = dayStartOf(list('schi').filter((r: any) => occursOn(r, today())), shift.base || '04:00');
+  const shifted = !!shift.base && !!shift.actual && orderStart !== shift.actual && (dv.date || today()) === shift.day;
+  const shiftRows = new Map(shiftSchedule(list('schi'), shift.base, shift.actual, orderStart).map((x) => [x.row.id, x]));
   const clock = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   const shiftedView = shifted ? {
     view: (r: any) => {
@@ -2265,9 +2267,9 @@ export function ScheduleIdeal() {
         </div>
         {/* 🌅 sunrise and sunset: a line over the Day view (today); in the list they're lines between the activities */}
         {mode === 'day' ? <SunLine day={today()} onSettings={() => navTo('set', 'x')} /> : null}
-        {mode === 'shift' ? <ShiftedIdealDay only={mine} shift={shift} /> : mode === 'day' ? <DayTimeline k="schi" only={biz === '*' ? undefined : mine} /> : <>
+        {mode === 'shift' ? <ShiftedIdealDay only={mine} shift={shift} first={orderStart} /> : mode === 'day' ? <DayTimeline k="schi" only={biz === '*' ? undefined : mine} /> : <>
         {dv.tabs}
-        {shifted ? <p role="status" className="card" style={{ padding: '10px 14px' }}>⏩ Activities shifted for {fmtDate(shift.day)}: day starts at <b>{fmtTime(shift.actual)}</b> instead of {fmtTime(shift.base)}. Edit activities to change their original ideal times. <button type="button" className="fclear" onClick={() => shift.update(shift.base, shift.base)}>Reset to ideal times</button></p> : null}
+        {shifted ? <p role="status" className="card" style={{ padding: '10px 14px' }}>⏩ Activities shifted for {fmtDate(shift.day)}: day starts at <b>{fmtTime(shift.actual)}</b> instead of {fmtTime(orderStart)}. Edit activities to change their original ideal times. <button type="button" className="fclear" onClick={() => shift.update(shift.base, orderStart)}>Reset to ideal times</button></p> : null}
         <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><FoldAllSubs rows={inTab} />{past.asOf ? null : <ResetSubs k="schi" />}</div>
         <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{dv.view ? ` · ${dv.label.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
         {/* keyed by view (and tab) so the add form starts on that view's repeat and that tab's business */}
@@ -2277,7 +2279,7 @@ export function ScheduleIdeal() {
           timeMarks={sunMarks}
           asOf={shiftedView}
           // the day starts at your Wake up (or the ideal day start), moved by the shift when one is on
-          timeOrder={{ field: 'from', start: shifted ? shiftClock(orderStart, shift.base, shift.actual) : orderStart }}
+          timeOrder={{ field: 'from', start: shifted ? shift.actual : orderStart }}
           doneTick={past.doneTick || schTick}
           line={schLine}
           titleSuffix={shifted ? (r) => {
