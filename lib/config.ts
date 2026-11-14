@@ -506,7 +506,7 @@ const DOC_FILES = (scan?: Field['scan']): Field[] => [
 /** 🏘️ A sector / locality as it's shown everywhere: "Sector 24 (Gurugram)" */
 export const sectLabel = (r: any) => `${r?.name || ''}${r?.city ? ` (${r.city})` : ''}`;
 /** 🌍 City, state and country of a place: typed, or filled from Google once its address / location is saved; suggested from every Places list */
-const PLACE_KS = ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall'];
+const PLACE_KS = ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall', 'metro', 'room'];
 const REGION = (n: 'city' | 'state' | 'country') => f(n, n === 'city' ? 'City' : n === 'state' ? 'State' : 'Country', n === 'city' ? '🏙️' : n === 'state' ? '🗺️' : '🌍', 'combo', { opt: true, filter: true, from: PLACE_KS.map((k) => [k, n] as [string, string]), ph: n === 'city' ? 'e.g. Gurugram' : n === 'state' ? 'e.g. Haryana' : 'e.g. India' });
 const PIN_F = () => f('pin', 'PIN code', '📮', 'text', { opt: true, filter: true, ph: 'e.g. 122002' });
 export const REGION_F = (pin = true): Field[] => [REGION('city'), REGION('state'), REGION('country'), ...(pin ? [PIN_F()] : [])];
@@ -1177,6 +1177,24 @@ export const C: Record<string, Collection> = {
     f('fee', 'Fees a year', '💰', 'number', { m: true, opt: true }), f('phone', 'Phone', '📞', 'text', { opt: true }), f('web', 'Website', '🔗', 'url', { opt: true }),
     ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
     sections: [['📝 Main', ['name', 'stype', 'board', 'classes', 'fee', 'phone', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
+  // 🚇 Lists › Places › Metro stations
+  metro: { f: [f('name', 'Metro station', '🚇', 'text', { ph: 'e.g. MG Road, Cyber City' }),
+    f('lines', 'Line(s)', '🛤️', 'chips', { opt: true, filter: true, from: [['metro', 'lines']], ph: 'e.g. Yellow Line, Rapid Metro' }),
+    f('mtype', 'Type', '🚉', 'select', { o: ['Metro', 'Rapid Metro', 'Light rail', 'RRTS', 'Monorail', 'Other'], none: '—', opt: true, filter: true }),
+    f('xchg', 'Interchange?', '🔀', 'checkbox', { filter: true }), f('parking', 'Parking?', '🅿️', 'checkbox', { filter: true }),
+    ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
+    sections: [['📝 Main', ['name', 'lines', 'mtype', 'xchg', 'parking', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
+  // 🛏️ Lists › Places › Rooms: a room / flat to rent (or one you've seen)
+  room: { f: [f('name', 'Room', '🛏️', 'text', { ph: 'e.g. 1RK near Cyber City, Room 204' }),
+    f('rtype', 'Type', '🏠', 'select', { o: ['Single room', 'Shared room', '1 RK', 'Studio', '1 BHK', '2 BHK', '3 BHK', 'Other'], none: '—', opt: true, filter: true }),
+    f('furn', 'Furnishing', '🛋️', 'select', { o: ['Furnished', 'Semi-furnished', 'Unfurnished'], none: '—', opt: true, filter: true }),
+    f('for', 'For', '👥', 'select', { o: ['Anyone', 'Boys', 'Girls', 'Family', 'Working professionals', 'Students'], none: '—', opt: true, filter: true }),
+    f('rent', 'Rent a month', '💰', 'number', { m: true, opt: true }), f('dep', 'Deposit', '🔐', 'number', { m: true, opt: true }),
+    f('avail', 'Available from', '📅', 'date', { blank: true, opt: true }),
+    f('status', 'Status', '🔖', 'select', { o: ['To see', 'Seen', 'Shortlisted', 'Rented', 'Not for me'], none: '—', opt: true, filter: true }),
+    f('owner', 'Owner / contact', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, filter: true }), f('phone', 'Phone', '📞', 'text', { opt: true }),
+    ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
+    sections: [['📝 Main', ['name', 'rtype', 'furn', 'for', 'rent', 'dep', 'avail', 'status', 'owner', 'phone', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
   // 🛍️ Lists › Places › Malls
   mall: { f: [f('name', 'Mall', '🛍️', 'text', { ph: 'e.g. Ambience Mall, DLF CyberHub' }),
     f('hours', 'Opening hours', '🕙', 'text', { opt: true, ph: 'e.g. 10 am – 10 pm' }),

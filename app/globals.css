@@ -1030,3 +1030,4 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 /* 🔎 Places: distance and direction filters */
 .near-filters{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;justify-content:flex-end;margin:0 0 8px}.near-filters select{width:auto}.near-filters select.set{border-color:var(--ac)}
 .near-dirs{display:inline-flex;flex-wrap:wrap;gap:4px}.near-dirs button{font:inherit;font-size:12.5px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);border-radius:99px;padding:3px 8px;cursor:pointer}.near-dirs button.on{background:var(--ac);color:var(--acx,#fff);border-color:var(--ac)}
+.th-count{font-weight:500;color:var(--mu)}

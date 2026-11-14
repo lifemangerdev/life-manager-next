@@ -1930,7 +1930,7 @@ const AUTO_PIC = ['goal', 'word', 'bud', 'todo', 'hab', 'sch', 'schi', 'bag', 'p
 const NOUNS: Record<string, string> = {
   frl: 'client', ht: 'height', wt: 'weight', inc: 'income', debt: 'debt', inv: 'investment', meal: 'meal', dish: 'dish', exer: 'exercise', yoga: 'pose', pod: 'podcast', water: 'drink', wp: 'workout', wl: 'workout', chk: 'checkup', wk: 'job',
   prj: 'project', tl: 'time log', mt: 'meeting', sk: 'skill', todo: 'task', ev: 'event', pw: 'login', shop: 'item', hab: 'habit', mus: 'song', sav: 'savings goal', biz: 'business', crs: 'course', video: 'video', nm: 'person', word: 'word', cdoc: 'document',
-  idea: 'idea', bag: 'bag', sect: 'sector / locality', bldg: 'office building', ctag: 'custom tag', hotel: 'hotel', pg: 'co-living space / PG', school: 'school', mall: 'mall', road: 'road', soc: 'residential', qt: 'quote', goal: 'goal', fb: 'feature request', bug: 'bug report',
+  idea: 'idea', bag: 'bag', sect: 'sector / locality', bldg: 'office building', ctag: 'custom tag', hotel: 'hotel', pg: 'co-living space / PG', school: 'school', mall: 'mall', metro: 'metro station', room: 'room', road: 'road', soc: 'residential', qt: 'quote', goal: 'goal', fb: 'feature request', bug: 'bug report',
 };
 
 // lists that open in the List view until another view is picked
@@ -2929,7 +2929,7 @@ export function Crud({
                 {c.done || doneTick ? <th title={doneTick ? 'Completed' : undefined}>{doneTick ? '✓' : null}</th> : null}
                 {tblF.map((f, fi) => (
                   <Fragment key={f.n}>
-                    <th className={fi === 0 ? 'tname' : undefined}>{f.l}{copyNames && fi === 0 && rows.length ? <span className="th-copy"><CopyBtn text={rows.map((r: any) => String(nameOf(r) ?? '').trim()).filter(Boolean).join('\n')} label={`Copy all ${rows.length.toLocaleString('en-IN')} names, top to bottom`} /></span> : null}{fieldTotals?.[f.n] ? <div className="thtot">Total: {fieldTotals[f.n](rows)}</div> : null}</th>
+                    <th className={fi === 0 ? 'tname' : undefined}>{f.l}{copyNames && fi === 0 ? <span className="th-count"> ({rows.length.toLocaleString('en-IN')})</span> : null}{copyNames && fi === 0 && rows.length ? <span className="th-copy"><CopyBtn text={rows.map((r: any) => String(nameOf(r) ?? '').trim()).filter(Boolean).join('\n')} label={`Copy all ${rows.length.toLocaleString('en-IN')} names, top to bottom`} /></span> : null}{fieldTotals?.[f.n] ? <div className="thtot">Total: {fieldTotals[f.n](rows)}</div> : null}</th>
                     {tblAfter(f.n).map(extraTh)}
                   </Fragment>
                 ))}

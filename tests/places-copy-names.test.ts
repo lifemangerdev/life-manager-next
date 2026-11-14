@@ -17,6 +17,8 @@ it('📋 in the name heading copies every listed name, top to bottom; the sector
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Places)); });
   await act(async () => { ([...el.querySelectorAll('[role="tab"]')].find((b) => /Sector/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  // the heading counts what's listed
+  expect(el.querySelector('thead th.tname')!.textContent).toContain('Sector / locality (3)');
   const btn = el.querySelector('thead th.tname .th-copy button') as HTMLButtonElement;
   expect(btn.getAttribute('aria-label')).toBe('Copy all 3 names, top to bottom');
   await act(async () => { btn.click(); await new Promise((r) => setTimeout(r, 10)); });
