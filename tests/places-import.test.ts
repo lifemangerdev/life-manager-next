@@ -30,7 +30,7 @@ it('📥 Import in a Places tab: paste cells, check the columns, add (a new sect
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Places)); });
   await act(async () => { ([...el.querySelectorAll('[role="tab"]')].find((b) => /Hotels/.test(b.textContent || '')) as HTMLButtonElement).click(); });
-  await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === '📥 Import') as HTMLButtonElement).click(); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /📥 Import/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   const doc = el.ownerDocument;
   const ta = doc.querySelector('.imp textarea') as HTMLTextAreaElement;
   const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!;
