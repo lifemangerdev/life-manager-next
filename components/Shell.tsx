@@ -173,7 +173,8 @@ export function Clock() {
   const { S } = useStore();
   return (
     <div className="greetbar">
-      <div className="gr">🙏 {t('Namaste')} {(S.me && S.me.name) || 'Dev'}, {greet}</div>
+      {/* 🙏 with your name from Profile, or just "Namaste" until it's set */}
+      <div className="gr">🙏 {t('Namaste')}{String(S.me?.name || '').trim() ? ` ${String(S.me.name).trim()}` : ''}, {greet}</div>
     </div>
   );
 }
