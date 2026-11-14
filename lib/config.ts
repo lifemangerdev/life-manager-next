@@ -1130,6 +1130,12 @@ export const C: Record<string, Collection> = {
     f('sects', 'Sectors / localities it passes through', '🏘️', 'ref', { ref: 'sect', many: true, rl: (r) => [r.name, r.city].filter(Boolean).join(', '), opt: true, filter: true }),
     f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
     f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
+  // 🏡 Lists › Places › Residential society: a housing society, the sector / locality and road it's on
+  soc: { f: [f('name', 'Residential society', '🏡', 'text', { ph: 'e.g. DLF Belvedere Park, Palam Vihar Society' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+    f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '— Pick its sector', opt: true, filter: true, search: true, addNew: 'sector' }),
+    f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
+    f('towers', 'Towers / blocks', '🏢', 'number', { opt: true, ph: 'e.g. 12' }), f('flats', 'Flats / homes', '🚪', 'number', { opt: true, ph: 'e.g. 600' }),
+    f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   bldg: { f: [f('name', 'Building', '🏢', 'text', { ph: 'e.g. Tower B, Galaxy Business Park' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '— Pick its sector', filter: true, search: true, addNew: 'sector' }),
     f('btype', 'Type', '🧭', 'select', { o: ['Residential', 'Office', 'Shop / Mall', 'Hospital', 'School / College', 'Government', 'Other'], none: '—', opt: true, filter: true }),
