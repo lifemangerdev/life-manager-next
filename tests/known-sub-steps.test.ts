@@ -15,3 +15,15 @@ describe('knownSubSteps', () => {
     expect(knownSubSteps('Brush teeth', here, [], 4)).toHaveLength(2);
   });
 });
+
+import { activitySteps } from '@/components/Crud';
+describe('activitySteps', () => {
+  const rows = [{ id: 1, title: 'Morning routine', sub: [{ t: 'Brush teeth', d: true }, { t: 'Paste', s: 1 }, { t: 'Shower' }] }, { id: 2, title: 'Gym', sub: [{ t: 'Warm up' }, { t: 'Stretch', s: 1 }] }];
+  it("brings a schedule activity's sub-activities as sub-steps", () => {
+    expect(activitySteps('morning ROUTINE', rows)).toEqual([{ t: 'Brush teeth', s: 1 }, { t: 'Shower', s: 1 }]);
+  });
+  it('falls back to the sub-steps a sub-activity has elsewhere', () => {
+    expect(activitySteps('Warm up', rows)).toEqual([{ t: 'Stretch', s: 1 }]);
+    expect(activitySteps('Nothing', rows)).toEqual([]);
+  });
+});

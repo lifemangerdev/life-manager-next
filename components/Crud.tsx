@@ -19,6 +19,7 @@ import { appLang, t } from '@/lib/i18n';
 import { registerSheet, Sheet } from '@/lib/export';
 import { CopyBtn, Empty, LinkOut, MaskCell, SelAll, SelBar, useSelection, YNToggle } from './ui';
 import { GroupByView, groupsBy } from './crud/GroupedCards';
+import { activities, norm as actKey } from '@/lib/activityList';
 import { FilterBar, type OwnView, UNASSIGNED, applyFilters, exportCell, filterCount, isHiddenBy, isUnassigned, orderColumns, valIn, refLabel, sortRows, totalLabel } from './crud/listTools';
 
 export * from './crud/GroupedCards';
@@ -1294,6 +1295,16 @@ export function knownSubSteps(text: string, here: any[], others: any[][], at = -
   }
   return [];
 }
+/**
+ * 🧩 The sub-steps an activity brings when a sub-activity is linked to it: a schedule activity's own Sub items (its
+ * sub-activities become sub-steps), else the sub-steps that name has under another activity. Ticks aren't copied.
+ */
+export function activitySteps(name: string, rows: any[], here: any[] = [], at = -1): CheckItem[] {
+  const want = actKey(name);
+  const row = want ? rows.find((r: any) => r && !r.arch && actKey(r.title) === want && checkItems(r.sub).length) : null;
+  if (row) return checkItems(row.sub).filter((x) => !x.s && x.t.trim()).map(({ d: _d, x: _x, s: _s, ...y }) => ({ ...y, s: 1 as const }));
+  return knownSubSteps(name, here, rows.map((r: any) => r?.sub), at);
+}
 /** An item linked to a budget item (`b`) takes its name and photo from it, so they stay the same; if that's deleted, the name it had stays. */
 /** The budget items a checklist item is linked to (older items hold one id). */
 /**
@@ -1535,6 +1546,22 @@ function ChecklistInput({ name, initial, budLink, subCat }: { name: string; init
   const set = (i: number, ch: Partial<CheckItem>) => setItems(items.map((x, j) => { if (j !== i) return x; const y = { ...x, ...ch }; if (!y.s) delete y.s; return y; }));
   const insert = (i: number, sub: boolean) => { const n = [...items]; n.splice(i + 1, 0, blank(sub)); setItems(n); setFocus(i + 1); };
   const [filled, setFilled] = useState('');
+  // 🧩 Activity list (schedules and habits): what a sub-activity or sub-sub-activity can be linked to
+  const acts = subCat ? activities({ sch: list('sch'), schi: list('schi'), hab: list('hab') }) : [];
+  const linkAct = (i: number, key: string) => {
+    const a = acts.find((y) => y.key === key), x = items[i];
+    if (!a || !x) return;
+    const y: CheckItem = { ...x, t: a.name, own: undefined };
+    if (!y.p && a.photo) y.p = a.photo;
+    if (y.m == null && a.mins != null) y.m = a.mins;
+    if (!y.n && a.notes) y.n = a.notes;
+    const n = [...items]; n[i] = y;
+    // a sub-activity (not a sub-sub one) brings that activity's steps, unless it has its own already
+    const kids = !x.s && !items[i + 1]?.s ? activitySteps(a.name, [...list('schi'), ...list('sch')], items, i) : [];
+    n.splice(i + 1, 0, ...kids.map((k) => ({ ...k })));
+    setItems(n);
+    setFilled(`🧩 Linked to “${a.name}”${kids.length ? `, with its ${kids.length} sub-step${kids.length === 1 ? '' : 's'}` : ''}. Edits in Lists › Activity list change it here too.`);
+  };
   const fillKnown = (i: number) => {
     const x = items[i];
     if (!x || x.s || !x.t.trim() || items[i + 1]?.s) return;
@@ -1661,6 +1688,12 @@ function ChecklistInput({ name, initial, budLink, subCat }: { name: string; init
           {budIdsOf(x).length === 1 ? (fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null) : <CheckPhoto p={x.p} onSet={(p) => set(i, { p })} />}
           {/* 💰 budget items it uses: one (e.g. Socks) gives it that item's name and photo; several (e.g. Toothbrush, Toothpaste) keep its own name */}
           {budIdsOf(x).length > 1 ? null : buds_(x, i)}
+          {subCat && acts.length ? (
+            <SearchPick className={'chk-deleg' + (acts.some((a) => a.key === actKey(x.t)) ? ' set' : '')} value=""
+              opts={acts.filter((a) => a.key !== actKey(x.t)).map((a) => ({ v: a.key, l: a.name, img: a.photo, hint: a.uses.some((u) => u.main) ? '🧩 Activity' : '↳ Sub-activity' }))}
+              none={acts.some((a) => a.key === actKey(x.t)) ? '🧩 Linked' : '🧩 Activity'} label={`Link ${x.t || (x.s ? 'sub-sub-activity' : 'sub-activity')} to an activity`}
+              onPick={(k) => { if (k) linkAct(i, k); }} />
+          ) : null}
           {subCat ? (
             <select className={'chk-cat' + (x.c ? ' set' : '')} value={x.c || ''} title="Category (blank: the activity's)" aria-label={`Category of ${x.t || 'item'}`} onChange={(e) => set(i, { c: e.target.value || undefined })}>
               <option value="">🧩 Activity's category</option>
