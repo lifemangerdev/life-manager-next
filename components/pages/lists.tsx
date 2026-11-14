@@ -1758,6 +1758,33 @@ export function DirectionMap({ rows, dist, nameOf, kindOf, iconOf, onOpen }: { r
   );
 }
 
+/** 📏 Above Places: distances on / off, where "here" is (your device, or a place you set), and a box to set it. */
+function DistBar({ dist }: { dist: ReturnType<typeof usePlaceDistances> }) {
+  const [setting, setSetting] = useState(false);
+  const [text, setText] = useState('');
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const save = async () => { setBusy(true); const e = await dist.setMine(text); setBusy(false); setErr(e); if (!e) { setSetting(false); setText(''); } };
+  const box = setting || (dist.on && !!dist.err && !dist.here) ? (
+    <span className="dist-set">
+      <input value={text} onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void save(); } }} placeholder="Where are you? e.g. Cyber City, Gurugram" aria-label="Your location" />
+      <button type="button" className="fclear" disabled={!text.trim() || busy} onClick={save}>{busy ? 'Finding…' : '📍 Use this'}</button>
+      {setting ? <button type="button" className="x" aria-label="Cancel" onClick={() => { setSetting(false); setErr(''); }}>✕</button> : null}
+      {err ? <span style={{ color: 'var(--rd)' }}>{err}</span> : null}
+    </span>
+  ) : null;
+  return (
+    <div className="dist-bar">
+      {!dist.on ? <><button type="button" className="fclear" onClick={dist.enable}>📍 Show distances from where I am</button><button type="button" className="fclear" onClick={() => setSetting(true)}>…or set my location</button></>
+        : dist.err && !dist.here ? <span className="mu">📍 {dist.err} <button type="button" className="fclear" onClick={dist.refresh}>↻ Try again</button></span>
+        : <span className="mu">📏 Distances from {dist.source ? <b>{dist.source}</b> : 'where you are'}{dist.busy ? ' (finding you…)' : ''}{dist.roadErr ? <> · <span title={dist.roadErr}>straight line (~): for road distances turn on the <b>Routes API</b> for your Google Maps key (Settings › 🗺️ Google Maps)</span></> : null}
+          {' '}<button type="button" className="fclear" onClick={dist.refresh} title="Use where this device is now">↻ {dist.source ? 'Use my device' : 'Update'}</button>
+          {setting ? null : <button type="button" className="fclear" onClick={() => setSetting(true)}>📍 Set my location</button>}</span>}
+      {box}
+    </div>
+  );
+}
+
 /** 🗂️ Every place of every kind in one table: kind, name, sector / locality, road and distance; filter by kind, search, nearest first. */
 function AllPlaces({ rows, kinds, dist, onOpen }: { rows: any[]; kinds: [string, string, string][]; dist: ReturnType<typeof usePlaceDistances>; onOpen: (r: any) => void }) {
   const { list } = useStore();
@@ -1864,7 +1891,7 @@ export function Places() {
   const [plcView, setPlcViewState] = useState<'all' | 'plc'>('all');
   useEffect(() => { try { if (localStorage.getItem('lifemgr-places-view') === 'plc') setPlcViewState('plc'); } catch {} }, []);
   const setPlcView = (v: 'all' | 'plc') => { setPlcViewState(v); try { localStorage.setItem('lifemgr-places-view', v); } catch {} };
-  const dist = usePlaceDistances(tab === 'plc' && plcView === 'all' ? allRows : list(tab), String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim());
+  const dist = usePlaceDistances(tab === 'plc' && plcView === 'all' ? allRows : list(tab), String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim(), S.weatherLoc);
   const distCol: Extra = { l: 'Distance', ic: '📏', after: tab === 'plc' ? 'title' : tab === 'bldg' ? 'addr' : 'name', cell: (r) => {
     if (!dist.on) return null;
     if (!dist.has(r)) return <span className="mu" title="Add its Google Maps location (or address) to see how far it is">—</span>;
@@ -1889,13 +1916,7 @@ export function Places() {
     ['dist-asc', 'Distance (nearest first)', (a, b) => dm(a) - dm(b)],
     ['dist-desc', 'Distance (farthest first)', (a, b) => { const x = dm(a), y = dm(b); return x === Infinity || y === Infinity ? x - y : y - x; }],
   ];
-  const distBar = (
-    <div className="dist-bar">
-      {!dist.on ? <button type="button" className="fclear" onClick={dist.enable}>📍 Show distances from where I am</button>
-        : dist.err ? <span className="mu">📍 {dist.err} <button type="button" className="fclear" onClick={dist.refresh}>Try again</button></span>
-        : <span className="mu">📏 Distances from where you are{dist.busy ? ' (finding you…)' : ''}{dist.roadErr ? <> · <span title={dist.roadErr}>straight line (~): for road distances turn on the <b>Routes API</b> for your Google Maps key (Settings › 🗺️ Google Maps)</span></> : null} <button type="button" className="fclear" onClick={dist.refresh} title="Use where I am now">↻ Update</button></span>}
-    </div>
-  );
+  const distBar = <DistBar dist={dist} />;
   const tabs = (<>{distBar}
     <div className="sub" role="tablist" aria-label="Places">
       {([['plc', `📍 Places (${list('plc').length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`]] as const).map(([k, l]) => (

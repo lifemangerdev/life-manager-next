@@ -79,7 +79,31 @@ const writeCache = (c: Record<string, any>) => {
  * 📍 Distances for rows with a location (`loc`, else `addr`): turned on once (it asks for your location), remembered after.
  * `get(row)` gives the distance, or null while working it out / when there's no location.
  */
-export function usePlaceDistances(rows: any[], key: string) {
+const MINE = 'lifemgr-here'; // a location you set yourself: { lat, lon, label }
+const isApp = () => typeof navigator !== 'undefined' && /; wv\)|Android.*Version\/\d/.test(navigator.userAgent || '');
+/** Why the browser didn't give your location, and what to do about it. */
+export function geoError(code: number) {
+  if (code === 1) return isApp()
+    ? 'Location is blocked for the app: allow it in your phone’s Settings › Apps › Life Manager › Permissions, or set your location below.'
+    : 'Location is blocked for this site: click the 🔒 / ⓘ by the address bar › Site settings › Location › Allow, then ↻ Try again. Or set your location below.';
+  if (code === 2) return 'Your device couldn’t find where you are (on a Mac: System Settings › Privacy & Security › Location Services, on for your browser). Or set your location below.';
+  return 'Finding your location took too long: ↻ Try again, or set your location below.';
+}
+/** 📍 Roughly where you are from your network, with Google (the Geolocation API on the Maps key). */
+async function googleHere(key: string): Promise<Here | null> {
+  if (!key) return null;
+  try {
+    const r = await fetch(`https://www.googleapis.com/geolocation/v1/geolocate?key=${encodeURIComponent(key)}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ considerIp: true }) });
+    const j = await r.json().catch(() => null);
+    return r.ok && j?.location ? { lat: j.location.lat, lon: j.location.lng } : null;
+  } catch { return null; }
+}
+
+/**
+ * `fallback`: a place to use when the device won't say where you are (e.g. the Weather location). Order: the device
+ * (asked twice, the second time precisely), a location you set yourself, the fallback, then Google's guess from your network.
+ */
+export function usePlaceDistances(rows: any[], key: string, fallback?: { name?: string; lat?: number; lon?: number }) {
   const [on, setOn] = useState(false);
   const [here, setHere] = useState<Here | null>(null);
   const [err, setErr] = useState('');
@@ -87,17 +111,39 @@ export function usePlaceDistances(rows: any[], key: string) {
   const [busy, setBusy] = useState(false);
   // why road distances (Google Routes) aren't there, when they aren't: shown above the list
   const [roadErr, setRoadErr] = useState('');
-  const locate = () => {
-    if (typeof navigator === 'undefined' || !navigator.geolocation) { setErr('This browser can’t tell your location.'); return; }
-    setBusy(true);
-    navigator.geolocation.getCurrentPosition(
-      (p) => { setHere({ lat: p.coords.latitude, lon: p.coords.longitude }); setErr(''); setBusy(false); },
-      () => { setErr('Location is off for this site: allow it in the browser to see distances.'); setBusy(false); },
-      { enableHighAccuracy: false, timeout: 15000, maximumAge: 5 * 60e3 },
-    );
+  // where "here" came from: '' the device, else e.g. "Set by you: Cyber City" / "Weather location: Gurugram" / "Approximate"
+  const [source, setSource] = useState('');
+  const mine = (): (Here & { label?: string }) | null => { try { const m = JSON.parse(localStorage.getItem(MINE) || 'null'); return m && typeof m.lat === 'number' ? m : null; } catch { return null; } };
+  const useFallbacks = async (why: string) => {
+    const m = mine();
+    if (m) { setHere({ lat: m.lat, lon: m.lon }); setSource(`Set by you${m.label ? `: ${m.label}` : ''}`); setErr(''); return; }
+    if (fallback && typeof fallback.lat === 'number' && typeof fallback.lon === 'number') { setHere({ lat: fallback.lat, lon: fallback.lon! }); setSource(`Weather location${fallback.name ? `: ${fallback.name}` : ''}`); setErr(''); return; }
+    const g = await googleHere(key);
+    if (g) { setHere(g); setSource('Approximate, from your network'); setErr(''); return; }
+    setErr(why);
   };
-  useEffect(() => { try { if (localStorage.getItem(ON) === '1') { setOn(true); locate(); } } catch {} }, []);
-  const enable = () => { try { localStorage.setItem(ON, '1'); } catch {} setOn(true); locate(); };
+  const ask = (opts: PositionOptions) => new Promise<GeolocationPosition>((ok, no) => navigator.geolocation.getCurrentPosition(ok, no, opts));
+  const locate = async () => {
+    setBusy(true);
+    try {
+      if (typeof navigator === 'undefined' || !navigator.geolocation) { await useFallbacks('This browser can’t tell your location: set your location below.'); return; }
+      try {
+        const p = await ask({ enableHighAccuracy: false, timeout: 12000, maximumAge: 10 * 60e3 }).catch((e) => (e?.code === 1 ? Promise.reject(e) : ask({ enableHighAccuracy: true, timeout: 20000, maximumAge: 0 })));
+        setHere({ lat: p.coords.latitude, lon: p.coords.longitude }); setSource(''); setErr('');
+      } catch (e: any) { await useFallbacks(geoError(e?.code || 3)); }
+    } finally { setBusy(false); }
+  };
+  /** 📍 use this place as where you are (until cleared): from a typed address, found with Google */
+  const setMine = async (text: string) => {
+    const at = await coordsOf(text);
+    if (!at) return 'Couldn’t find that place. Try a fuller address, or check the Google Maps key in Settings.';
+    try { localStorage.setItem(MINE, JSON.stringify({ ...at, label: text.trim() })); } catch {}
+    setHere(at); setSource(`Set by you: ${text.trim()}`); setErr(''); setOn(true); try { localStorage.setItem(ON, '1'); } catch {}
+    return '';
+  };
+  const clearMine = () => { try { localStorage.removeItem(MINE); } catch {} void locate(); };
+  useEffect(() => { try { if (localStorage.getItem(ON) === '1') { setOn(true); const m = mine(); if (m) { setHere({ lat: m.lat, lon: m.lon }); setSource(`Set by you${m.label ? `: ${m.label}` : ''}`); } else void locate(); } } catch {} }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const enable = () => { try { localStorage.setItem(ON, '1'); } catch {} setOn(true); void locate(); };
   // the Address first (what's edited now), else an older Google Maps location
   const where = (r: any) => String(r.addr || r.loc || '').trim();
   const sig = useMemo(() => rows.map(where).filter(Boolean).sort().join('\n'), [rows]);
@@ -136,7 +182,7 @@ export function usePlaceDistances(rows: any[], key: string) {
     return () => { live = false; };
   }, [here, sig, key]);
   return {
-    on, here, err, busy, roadErr, enable, refresh: locate,
+    on, here, err, busy, roadErr, source, enable, refresh: () => { try { localStorage.removeItem(MINE); } catch {} void locate(); }, setMine, clearMine, hasMine: () => !!mine(),
     has: (r: any) => !!where(r),
     get: (r: any): Dist | null | undefined => { const w = where(r); return !w ? null : found[w]; },
   };
