@@ -20,6 +20,8 @@ export const ICONS: Record<string, ReactNode> = {
   // an open book
   Learning: <><path d="M20 10c-4-3-10-4-16-3v24c6-1 12 0 16 3 4-3 10-4 16-3V7c-6-1-12 0-16 3z" fill={MINT} /><path d="M20 10v24" /><path d="M8 14h7M8 19h7M25 14h7" stroke={GREEN} /></>,
   // a bell, ringing
+  // a map pin over a road
+  Places: <><path d="M4 33 14 23l8 6 14-14" stroke={GREEN} /><path d="M20 4a8 8 0 0 1 8 8c0 6-8 14-8 14s-8-8-8-14a8 8 0 0 1 8-8z" fill={SUN} /><circle cx="20" cy="12" r="3" fill={MINT} /></>,
   Reminders: <><path d="M10 27V18a10 10 0 0 1 20 0v9l3 4H7z" fill={SUN} /><path d="M17 34a3 3 0 0 0 6 0" /><path d="M20 5v3" /><path d="M4 12a12 12 0 0 1 4-7M36 12a12 12 0 0 0-4-7" stroke={GREEN} /></>,
 };
 export const AreaIcon = ({ name, className }: { name: string; className?: string }) => <Art w={40} h={40} className={className}>{ICONS[name]}</Art>;
