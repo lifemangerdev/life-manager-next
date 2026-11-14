@@ -27,7 +27,7 @@ import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, s
 import { NavCtx } from './home';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 import { SunLine, useSunMarks } from '../Weather';
-import { shiftSchedule } from '@/lib/shiftSchedule';
+import { shiftSchedule, dayStartOf, shiftClock } from '@/lib/shiftSchedule';
 
 const PrintBtn = ({ onClick, label }: { onClick: () => void; label: string }) => (
   <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><button type="button" className="fclear" onClick={onClick}>🖨️ {label}</button></div>
@@ -2225,6 +2225,7 @@ export function ScheduleIdeal() {
   const dv = useScheduleDays('schi');
   const past = usePastDay('schi', dv.date);
   const shifted = !!shift.base && !!shift.actual && shift.base !== shift.actual && (dv.date || today()) === shift.day;
+  const orderStart = dayStartOf(list('schi'), shift.base || '04:00');
   const shiftRows = new Map(shiftSchedule(list('schi'), shift.base, shift.actual).map((x) => [x.row.id, x]));
   const clock = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
   const shiftedView = shifted ? {
@@ -2275,7 +2276,8 @@ export function ScheduleIdeal() {
           k="schi"
           timeMarks={sunMarks}
           asOf={shiftedView}
-          timeOrder={{ field: 'from', start: shifted ? shift.actual : shift.base || '04:00' }}
+          // the day starts at your Wake up (or the ideal day start), moved by the shift when one is on
+          timeOrder={{ field: 'from', start: shifted ? shiftClock(orderStart, shift.base, shift.actual) : orderStart }}
           doneTick={past.doneTick || schTick}
           line={schLine}
           titleSuffix={shifted ? (r) => {

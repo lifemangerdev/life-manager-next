@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { shiftSchedule, scheduleDayMinute } from '@/lib/shiftSchedule';
+import { shiftSchedule, scheduleDayMinute, dayStartOf, shiftClock } from '@/lib/shiftSchedule';
 
 it('orders midnight dinner after evening activities for an 11 AM day start', () => {
   const times = ['00:00', '18:00', '11:30', '11:00', '02:00', ''];
@@ -32,4 +32,18 @@ it('the Shifted day view does not ask for a date: it shifts today', async () => 
   expect(view).not.toContain('type="date"');
   expect(view).not.toContain('Shifted schedule date');
   expect(src).toMatch(/function useIdealDayShift\(\) \{[\s\S]*?const day = today\(\);/);
+});
+
+it('Wake up stays first when the ideal day start is set later than it', () => {
+  const rows = [{ title: 'Breakfast', from: '07:00', to: '07:30' }, { title: 'Wake up', from: '04:00', to: '04:30' }, { title: 'Sleep', from: '22:00', to: '04:00' }, { title: 'Read', from: '00:30', to: '01:00' }];
+  expect(dayStartOf(rows, '05:00')).toBe('04:00');
+  // no shift: Wake up first, after-midnight reading last
+  expect(shiftSchedule(rows, '05:00', '05:00').map((x) => x.row.title)).toEqual(['Wake up', 'Breakfast', 'Sleep', 'Read']);
+  // shifted by 2 hours: still Wake up first, at 6:00
+  const shifted = shiftSchedule(rows, '05:00', '07:00');
+  expect(shifted[0].row.title).toBe('Wake up');
+  expect(shifted[0].start).toBe(6 * 60);
+  expect(shiftClock('04:00', '05:00', '07:00')).toBe('06:00');
+  // no Wake up activity: the ideal day start is used
+  expect(dayStartOf([{ title: 'Gym', from: '06:00' }], '05:00')).toBe('05:00');
 });
