@@ -47,3 +47,17 @@ it("a removed day doesn't ring, and the next day does", () => {
   expect(skippedOn({ skip: [t] }, t)).toBe(true);
   expect(withSkip({ skip: ['2000-01-01'] }, t, true, t)).toEqual([t]);
 });
+
+it('📋 Make same as ideal schedule: changed times and removed activities go back to the ideal schedule, for that day only', async () => {
+  rows[0].times = { [t]: { from: '09:00', to: '09:30' } }; rows[1].skip = [t];
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
+  const btn = [...el.querySelectorAll('button')].find((b) => b.textContent?.startsWith('📋 Make same as ideal schedule')) as HTMLButtonElement;
+  expect(btn.textContent).toContain('(2 changes)');
+  expect(btn.disabled).toBe(false);
+  patches.length = 0;
+  await act(async () => { btn.click(); });
+  expect(patches).toEqual([['schi', 1, { times: {}, skip: [] }], ['schi', 2, { times: {}, skip: [] }]]);
+  expect(dels).toEqual([]);
+});

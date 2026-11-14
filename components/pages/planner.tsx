@@ -2332,7 +2332,9 @@ export function ScheduleIdeal() {
           <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <FoldAllSubs rows={onIt} />
             {removed.length ? <span className="day-removed">🗑️ Removed from {label}: {removed.map((r: any) => <button key={r.id} type="button" className="fclear" title={`Put “${r.title}” back in ${label}’s schedule`} onClick={() => skip([r], false)}>↺ {r.title}</button>)}</span> : null}
-            {moved ? <button type="button" className="fclear" onClick={() => list('schi').forEach((r: any) => { if (mine(r) && changedOn(r, date)) patch('schi', r.id, { times: withDayTimes(r, date, r.from || '', r.to || '', today()) }); })}>↺ All back to ideal times ({moved})</button> : null}
+            {/* 📋 the whole day back to the ideal schedule (its times, and the activities removed for this day): you can change it again after */}
+            <button type="button" className="fclear" disabled={!moved && !removed.length} title={moved || removed.length ? `Every activity at its ideal time again, and the ${removed.length} removed one${removed.length === 1 ? '' : 's'} back, for ${label} only` : `${label[0].toUpperCase()}${label.slice(1)}’s schedule is already the same as the ideal schedule`}
+              onClick={() => list('schi').forEach((r: any) => { if (mine(r) && occursOn(r, date) && (changedOn(r, date) || skippedOn(r, date))) patch('schi', r.id, { times: withDayTimes(r, date, r.from || '', r.to || '', today()), skip: withSkip(r, date, false, today()) }); })}>📋 Make same as ideal schedule{moved + removed.length ? ` (${moved + removed.length} change${moved + removed.length === 1 ? '' : 's'})` : ''}</button>
           </div>
           <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time {label}: <b style={{ color: 'var(--tx)' }}>{totalOf(onIt) || '0 min (0 hr)'}</b> across {onIt.length} activit{onIt.length === 1 ? 'y' : 'ies'}</p>
           <Crud
