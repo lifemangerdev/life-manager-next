@@ -1123,7 +1123,10 @@ export const C: Record<string, Collection> = {
   wt: { f: [f('date', 'Weighed on', '📅', 'date'), f('w', 'Weight', '⚖️', 'number', { ph: 'kg, e.g. 68.5', fmt: (v) => (+v ? `${+v} kg` : '—') }), f('wa', 'Waist circumference', '📐', 'number', { opt: true, ph: 'cm at the navel, e.g. 82', fmt: (v) => (+v ? `${+v} cm` : '—') }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date' },
   stp: { f: [f('date', 'Date', '📅', 'date'), f('steps', 'Steps', '👟', 'number', { ph: 'e.g. 8500', fmt: (v) => (+v ? (+v).toLocaleString('en-IN') : '—') }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date' },
   // 🏘️ Lists › Places › Sector / Locality, and 🏢 the buildings in each (a building is in one sector)
-  sect: { f: [f('name', 'Sector / locality', '🏘️', 'text', { ph: 'e.g. Sector 62, Koramangala' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+  sect: { f: [f('name', 'Sector / locality', '🏘️', 'text', { ph: 'e.g. Sector 62, Koramangala' }),
+    // ↳ a locality inside a bigger one (e.g. S Block inside DLF Phase 3): it's listed indented under it
+    f('parent', 'Part of', '↳', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), none: '— (not part of another)', opt: true, search: true, noCol: true, noShow: true }),
+    f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('city', 'City', '🏙️', 'combo', { opt: true, filter: true, from: [['sect', 'city'], ['plc', 'city']], ph: 'e.g. Noida' }),
     f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
     f('pin', 'PIN code', '📮', 'text', { opt: true, ph: 'e.g. 201301' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },

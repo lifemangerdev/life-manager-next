@@ -35,3 +35,26 @@ it('📋 Lists › Places has 🏘️ Sector / Locality and 🏢 Office building
   expect(cards.some((t) => t.includes('Sector 62'))).toBe(true);
   expect(cards.some((t) => t.includes('Koramangala'))).toBe(true);
 });
+
+it('a sector / locality can be part of another: listed indented under it, and a new sub-locality takes its city', async () => {
+  const { C } = await import('@/lib/config');
+  expect(C.sect.f.find((f) => f.n === 'parent')).toMatchObject({ t: 'ref', ref: 'sect', search: true });
+  const { newSubItem } = await import('@/components/Crud');
+  expect(newSubItem(C.sect.f, 'parent', 'name', ['city'], { id: 10, name: 'DLF Phase 3', city: 'Gurugram' }, 'S Block', 99)).toMatchObject({ id: 99, name: 'S Block', parent: '10', city: 'Gurugram' });
+  const src = (await import('fs')).readFileSync('components/pages/lists.tsx', 'utf8');
+  expect(src).toContain('<Crud k="sect" parentField="parent" childLabel="sub-locality" inheritFromParent={[\'city\']}');
+});
+
+it('the sub-locality shows indented under its parent', async () => {
+  rows.sect.push({ id: 12, name: 'S Block', city: 'Noida', parent: '10' });
+  localStorage.setItem('lifemgr-view-sect', 'list');
+  const { Places } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Places)); });
+  await act(async () => { ([...el.querySelectorAll('[role="tab"]')].find((b) => /Sector/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  const lines = [...el.querySelectorAll('.lines .line')];
+  const names = lines.map((l) => (l.textContent || '').match(/Sector 62|S Block|Koramangala/)?.[0]);
+  expect(names.indexOf('S Block')).toBe(names.indexOf('Sector 62') + 1);
+  expect(lines[names.indexOf('S Block')].classList.contains('child')).toBe(true);
+  rows.sect.pop();
+});
