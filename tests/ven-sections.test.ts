@@ -17,3 +17,10 @@ it('vendor form asks the sector / locality, linked to Places › Sector / locali
   const other = C.ven.sections![1][1];
   expect(other.indexOf('sect')).toBe(other.indexOf('bldg') - 1);
 });
+
+it('an organization / vendor asks its business nature (pick one, or type your own), in Main', () => {
+  expect(C.ven.f.find((f) => f.n === 'bnature')).toMatchObject({ t: 'combo', filter: true });
+  expect(C.ven.f.find((f) => f.n === 'bnature')!.o).toEqual(expect.arrayContaining(['Manufacturer', 'Retailer', 'Service provider', 'Real estate developer']));
+  const main = C.ven.sections![0][1];
+  expect(main.indexOf('bnature')).toBe(main.indexOf('vcat') + 1);
+});

@@ -1299,6 +1299,8 @@ export const C: Record<string, Collection> = {
       f('name', 'Vendor / Brand', '🏪', 'combo', { from: OWN_WORK, ph: 'Type a name, or pick a business or job of yours' }), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), // a work vendor picks from the business categories and the Work categories (Settings › Business); one for Both, from those and the personal ones too
       f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l, dep) => catOptions(uniqByName([...(dep === 'Both' ? l(FIN_CATS_KEY) : []), ...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) || catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) } }),
       // ⭐ a vendor you'd rather buy from: starred on the cards (and first there), and a filter
+      // 🏭 what kind of business it is (pick or type your own; past ones suggested)
+      f('bnature', 'Business nature', '🏭', 'combo', { opt: true, filter: true, o: ['Manufacturer', 'Wholesaler / Distributor', 'Retailer', 'Service provider', 'Trader', 'E-commerce', 'Real estate developer', 'Consultant / Agency', 'Freelancer', 'Government', 'Non-profit', 'Other'], from: [['ven', 'bnature']], ph: 'e.g. Retailer, Manufacturer' }),
       f('pref', 'Preferred?', '⭐', 'checkbox', { filter: true }),
       // your own labels (wholesale, online, near home…): typed freely, past ones suggested, and a filter
       f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. wholesale, online' }),
@@ -1318,7 +1320,7 @@ export const C: Record<string, Collection> = {
     asc: true,
     // the add / edit form in two boxes: who they are, and the rest
     sections: [
-      ['📝 Main', ['name', 'logo', 'share', 'biz', 'isLead', 'isCust', 'vcat', 'pref']],
+      ['📝 Main', ['name', 'logo', 'share', 'biz', 'isLead', 'isCust', 'vcat', 'bnature', 'pref']],
       ['🗂️ Other', ['addr', 'sect', 'bldg', 'web', 'phone', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
     ],
   },
