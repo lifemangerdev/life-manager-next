@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { expandMapsLink, googleCoords, isMapsLink, parseMapsLink } from './geo';
 
 export type Here = { lat: number; lon: number };
-export type Dist = { m: number; s?: number; approx?: boolean };
+export type Dist = { m: number; s?: number; approx?: boolean; to?: Here };
 
 /** Straight-line distance in metres. */
 export function lineMetres(a: Here, b: Here) {
@@ -107,7 +107,7 @@ export function usePlaceDistances(rows: any[], key: string) {
     const okey = `${here.lat.toFixed(2)},${here.lon.toFixed(2)}`;
     (async () => {
       const cache = readCache(), now = Date.now(), res: Record<string, Dist | null> = {};
-      const todo = [...new Set(sig.split('\n').filter(Boolean))].filter((w) => { const c = cache[`${okey}|${w}`]; if (c && now - c.at < HOUR) { res[w] = c; return false; } return true; });
+      const todo = [...new Set(sig.split('\n').filter(Boolean))].filter((w) => { const c = cache[`${okey}|${w}`]; if (c && now - c.at < HOUR && c.to) { res[w] = c; return false; } return true; });
       if (live) setFound((f) => ({ ...f, ...res }));
       if (!todo.length) return;
       const dests = await Promise.all(todo.map((w) => destOf(w).catch(() => null)));
@@ -117,15 +117,16 @@ export function usePlaceDistances(rows: any[], key: string) {
         try { const got = await roadDistances(here, usable.map((i) => dests[i]!), key); usable.forEach((i, j) => { road[i] = got[j]; }); if (live) setRoadErr(''); }
         catch (e: any) { road = todo.map(() => null); if (live) setRoadErr(String(e?.message || 'Google Routes didn’t answer')); }
       } else if (!key && live) setRoadErr('No Google Maps key');
-      // no road distance: find a typed address's coordinates, for a straight line
+      // a typed address's coordinates (for a straight line, and its direction from you)
       for (let i = 0; i < todo.length; i++) {
-        if (road[i] || dests[i]?.at || !dests[i]?.text) continue;
+        if (dests[i]?.at || !dests[i]?.text) continue;
         const at = await coordsOf(dests[i]!.text!);
         if (at) dests[i] = { at };
       }
       const fresh: Record<string, Dist | null> = {};
       todo.forEach((w, i) => {
-        const d = road[i] || (dests[i]?.at ? { m: lineMetres(here, dests[i]!.at!), approx: true } : null);
+        const to = dests[i]?.at;
+        const d = road[i] ? { ...road[i]!, ...(to ? { to } : {}) } : to ? { m: lineMetres(here, to), approx: true, to } : null;
         fresh[w] = d;
         if (d) cache[`${okey}|${w}`] = { ...d, at: now };
       });
@@ -171,3 +172,13 @@ export function nearestOf(id: string, at: Record<string, Here | null>, n = 4, ma
   if (!me) return [];
   return Object.entries(at).filter(([k, v]) => k !== id && v).map(([k, v]) => ({ id: k, m: lineMetres(me, v!) })).filter((x) => x.m <= maxM).sort((a, b) => a.m - b.m).slice(0, n);
 }
+
+/** 🧭 Which way a place is from you: North, North East, East, South East, South, South West, West or North West. */
+export function compass(from: Here, to: Here) {
+  const r = (d: number) => (d * Math.PI) / 180;
+  const y = Math.sin(r(to.lon - from.lon)) * Math.cos(r(to.lat));
+  const x = Math.cos(r(from.lat)) * Math.sin(r(to.lat)) - Math.sin(r(from.lat)) * Math.cos(r(to.lat)) * Math.cos(r(to.lon - from.lon));
+  const deg = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+  return ['North', 'North East', 'East', 'South East', 'South', 'South West', 'West', 'North West'][Math.round(deg / 45) % 8];
+}
+export const COMPASS_IC: Record<string, string> = { North: '⬆️', 'North East': '↗️', East: '➡️', 'South East': '↘️', South: '⬇️', 'South West': '↙️', West: '⬅️', 'North West': '↖️' };
