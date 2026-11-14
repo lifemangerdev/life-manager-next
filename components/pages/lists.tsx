@@ -1658,48 +1658,102 @@ export function useAutoSect() {
  */
 const KIND_COLORS = ['var(--s1)', 'var(--s2)', 'var(--s3)', 'var(--s4)', 'var(--s5)', 'var(--s6)', 'var(--s7)', 'var(--s8)'];
 export function DirectionMap({ rows, dist, nameOf, kindOf, iconOf, onOpen }: { rows: any[]; dist: ReturnType<typeof usePlaceDistances>; nameOf: (r: any) => string; kindOf?: (r: any) => string; iconOf?: (r: any) => string; onOpen: (r: any) => void }) {
+  // 🔍 zoom = how far the compass reaches (its edge); 0 = fit all
+  const [reach, setReach] = useState(0);
+  // a bubble of places that sit together, opened to pick one
+  const [group, setGroup] = useState<any[] | null>(null);
   if (!dist.on) return <Empty><button type="button" className="fclear" onClick={dist.enable}>📍 Show distances from where I am</button> to see your places around you.</Empty>;
   if (!dist.here) return <Empty>{dist.err || 'Finding where you are…'}</Empty>;
   const pts = rows.map((r) => { const d = dist.get(r); return d?.to ? { r, d, deg: bearing(dist.here!, d.to), m: d.m } : null; }).filter(Boolean) as { r: any; d: Dist; deg: number; m: number }[];
   const missing = rows.filter((r) => dist.has(r) && dist.get(r) === undefined).length;
   const noLoc = rows.filter((r) => !dist.has(r)).length;
   if (!pts.length) return <Empty>{missing ? 'Working out where your places are…' : 'No places with a location here yet: add an address to see them around you.'}</Empty>;
-  const max = Math.max(...pts.map((p) => p.m), 500);
-  // rings at round distances up to the farthest place; the centre to the edge is a square-root scale so near places spread out
-  const STEPS = [250, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000, 2000000, 5000000];
-  const rings = STEPS.filter((x) => x < max * 1.05).slice(-4).concat(STEPS.find((x) => x >= max) || max).slice(-4);
-  const top = rings[rings.length - 1], R = 240, C = 300;
-  const rad = (m: number) => (Math.sqrt(m) / Math.sqrt(top)) * R;
+  const far = Math.max(...pts.map((p) => p.m), 500);
+  const STEPS = [100, 200, 300, 500, 750, 1000, 1500, 2000, 3000, 5000, 7500, 10000, 15000, 20000, 30000, 50000, 100000, 200000, 500000, 1000000, 2000000, 5000000];
+  const fitTop = STEPS.find((x) => x >= far) || far;
+  const top = reach || fitTop;
+  const zoomIn = () => { const i = STEPS.indexOf(top); if (i > 0) setReach(STEPS[i - 1]); };
+  const zoomOut = () => { const i = STEPS.indexOf(top); if (i >= 0 && i < STEPS.length - 1 && STEPS[i + 1] <= fitTop) setReach(STEPS[i + 1]); else setReach(0); };
+  // rings: up to four round distances inside the edge
+  const RINGS = [100, 250, 500, 1000, 2000, 5000, 10000, 20000, 50000, 100000, 200000, 500000, 1000000, 2000000, 5000000];
+  const rings = [...RINGS.filter((x) => x < top).slice(-3), top];
+  const R = 240, C = 300;
+  // fit all: square-root (near places spread out); zoomed in: even, so places in one direction spread along it
+  const rad = (m: number) => (reach ? Math.min(m, top) / top : Math.sqrt(Math.min(m, top)) / Math.sqrt(top)) * R;
   const at = (deg: number, m: number): [number, number] => { const a = ((deg - 90) * Math.PI) / 180, rr = rad(m); return [C + rr * Math.cos(a), C + rr * Math.sin(a)]; };
   const kinds = kindOf ? [...new Set(pts.map((p) => kindOf(p.r)))] : [];
   const color = (r: any) => (kindOf ? KIND_COLORS[kinds.indexOf(kindOf(r)) % 8] : 'var(--ac)');
   const short = (t: string) => (t.length > 18 ? t.slice(0, 17) + '…' : t);
+  const tipOf = (p: { r: any; d: Dist }) => `${nameOf(p.r)} · ${fmtDist(p.d)} · ${compass(dist.here!, p.d.to!)}`;
+  // 🫧 places closer than a dot's width on screen become one bubble with a count (nearest first in it)
+  const placed = pts.map((p) => { const [x, y] = at(p.deg, p.m); return { ...p, x, y, out: p.m > top }; }).sort((a, b) => a.m - b.m);
+  const bubbles: { x: number; y: number; items: typeof placed }[] = [];
+  placed.forEach((p) => { const b = bubbles.find((q) => Math.hypot(q.x - p.x, q.y - p.y) < 20); if (b) b.items.push(p); else bubbles.push({ x: p.x, y: p.y, items: [p] }); });
+  // 🏷️ a name only where it doesn't run into another (hover any dot for its name)
+  const boxes: [number, number, number, number][] = [];
+  const fits = (x: number, y: number, w: number, right: boolean) => { const b: [number, number, number, number] = [right ? x : x - w, y - 9, right ? x + w : x, y + 5]; if (b[0] < 4 || b[2] > 596 || boxes.some((o) => !(b[2] < o[0] || b[0] > o[2] || b[3] < o[1] || b[1] > o[3]))) return false; boxes.push(b); return true; };
+  bubbles.forEach((b) => boxes.push([b.x - 13, b.y - 13, b.x + 13, b.y + 13]));
+  const shown = placed.filter((p) => !p.out).length;
+  // 🧭 the same places as a list, by direction, nearest first
+  const byDir = new Map<string, typeof placed>();
+  placed.forEach((p) => { const c = compass(dist.here!, p.d.to!); byDir.set(c, [...(byDir.get(c) || []), p]); });
   return (
     <div className="card dirmap">
-      <svg viewBox="0 0 600 600" role="img" aria-label={`Your places around you: ${pts.length} shown by direction and distance`}>
+      <div className="dm-tools" role="group" aria-label="Zoom">
+        <button type="button" className="fclear" onClick={zoomIn} disabled={STEPS.indexOf(top) <= 0} title="Zoom in: closer places spread out">＋</button>
+        <span className="mu">Up to {fmtDist({ m: top })}</span>
+        <button type="button" className="fclear" onClick={zoomOut} disabled={!reach} title="Zoom out">−</button>
+        {reach ? <button type="button" className="fclear" onClick={() => setReach(0)}>Fit all</button> : null}
+      </div>
+      <svg viewBox="0 0 600 600" role="img" aria-label={`Your places around you: ${shown} within ${fmtDist({ m: top })}, by direction and distance`}>
         <defs><radialGradient id="dm-bg"><stop offset="0%" className="dm-bg0" /><stop offset="100%" className="dm-bg1" /></radialGradient></defs>
-        {/* the compass face: tinted, with soft bands between the distance rings (outermost first) */}
         <circle cx={C} cy={C} r={R + 8} fill="url(#dm-bg)" className="dm-face" />
         {[...rings].reverse().map((m, i) => <circle key={'b' + m} cx={C} cy={C} r={rad(m)} className={i % 2 ? 'dm-band dm-band2' : 'dm-band'} />)}
         {rings.map((m) => <g key={m}><circle cx={C} cy={C} r={rad(m)} className="dm-ring" /><text x={C + 4} y={C - rad(m) - 3} className="dm-ringl">{fmtDist({ m })}</text></g>)}
         {[0, 45, 90, 135, 180, 225, 270, 315].map((d) => { const [x, y] = at(d, top); return <line key={d} x1={C} y1={C} x2={x} y2={y} className={d % 90 ? 'dm-axis dm-diag' : 'dm-axis'} />; })}
         {([[0, 'N'], [45, 'NE'], [90, 'E'], [135, 'SE'], [180, 'S'], [225, 'SW'], [270, 'W'], [315, 'NW']] as [number, string][]).map(([d, l]) => { const a = ((d - 90) * Math.PI) / 180; return <text key={l} x={C + (R + 34) * Math.cos(a)} y={C + (R + 30) * Math.sin(a) + 5} textAnchor="middle" className={d % 90 ? 'dm-dir dm-dir2' : 'dm-dir'}>{l}</text>; })}
         <circle cx={C} cy={C} r={11} className="dm-me" /><text x={C} y={C + 4.5} textAnchor="middle" className="dm-ic" aria-hidden="true">🧍</text><text x={C} y={C + 27} textAnchor="middle" className="dm-mel">You</text>
-        {pts.sort((a, b) => b.m - a.m).map((p) => {
-          const [x, y] = at(p.deg, p.m), right = x >= C;
-          const tip = `${nameOf(p.r)} · ${fmtDist(p.d)} · ${compass(dist.here!, p.d.to!)}`;
+        {bubbles.map((b, i) => {
+          if (b.items.length > 1) {
+            const tip = `${b.items.length} places here: ${b.items.map((p) => nameOf(p.r)).join(', ')}`;
+            return (
+              <g key={'c' + i} className="dm-pt dm-cl" tabIndex={0} role="button" aria-label={`${tip}. Open to pick one`} onClick={() => setGroup(b.items.map((p) => p.r))} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setGroup(b.items.map((p) => p.r)); } }}>
+                <title>{tip}</title>
+                <circle cx={b.x} cy={b.y} r={13} />
+                <text x={b.x} y={b.y + 4.5} textAnchor="middle" className="dm-cn">{b.items.length}</text>
+              </g>
+            );
+          }
+          const p = b.items[0], label = short(nameOf(p.r)), w = label.length * 6.4;
+          // the label on the outer side, else the other side, else none (hover shows it)
+          const pref = p.x >= C, side = p.out ? null : fits(p.x + (pref ? 16 : -16), p.y + 4, w, pref) ? pref : fits(p.x + (pref ? -16 : 16), p.y + 4, w, !pref) ? !pref : null;
+          const lx = p.x + (side ? 16 : -16);
           return (
-            <g key={`${p.r.__k || ''}${p.r.id}`} className="dm-pt" tabIndex={0} role="button" aria-label={tip} onClick={() => onOpen(p.r)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(p.r); } }}>
-              <title>{tip}</title>
-              <circle cx={x} cy={y} r={iconOf ? 12 : 6} style={{ fill: color(p.r) }} />
-              {iconOf ? <text x={x} y={y + 4.5} textAnchor="middle" className="dm-ic" aria-hidden="true">{iconOf(p.r)}</text> : null}
-              <text x={x + (right ? (iconOf ? 16 : 9) : iconOf ? -16 : -9)} y={y + 4} textAnchor={right ? 'start' : 'end'} className="dm-l">{short(nameOf(p.r))}</text>
+            <g key={`${p.r.__k || ''}${p.r.id}`} className={'dm-pt' + (p.out ? ' dm-out' : '')} tabIndex={0} role="button" aria-label={tipOf(p)} onClick={() => onOpen(p.r)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onOpen(p.r); } }}>
+              <title>{tipOf(p)}{p.out ? ' (farther than the edge)' : ''}</title>
+              <circle cx={p.x} cy={p.y} r={iconOf ? 12 : 6} style={{ fill: color(p.r) }} />
+              {iconOf ? <text x={p.x} y={p.y + 4.5} textAnchor="middle" className="dm-ic" aria-hidden="true">{iconOf(p.r)}</text> : null}
+              {side !== null ? <text x={lx} y={p.y + 4} textAnchor={side ? 'start' : 'end'} className="dm-l">{label}</text> : null}
             </g>
           );
         })}
       </svg>
+      {group ? (
+        <div className="dm-group" role="dialog" aria-label="Places here">
+          <div className="lbar" style={{ justifyContent: 'space-between', marginBottom: 4 }}><b>{group.length} places here</b><button type="button" className="x" aria-label="Close" onClick={() => setGroup(null)}>✕</button></div>
+          <ul>{group.map((r) => { const d = dist.get(r); return <li key={`${r.__k || ''}${r.id}`}><button type="button" className="lk" onClick={() => { setGroup(null); onOpen(r); }}>{iconOf ? iconOf(r) + ' ' : ''}{nameOf(r)}</button> <span className="mu">{d ? `${fmtDist(d)}${d.to ? ` · ${compass(dist.here!, d.to)}` : ''}` : ''}</span></li>; })}</ul>
+        </div>
+      ) : null}
       {kinds.length > 1 ? <div className="clegend">{kinds.map((k) => <span key={k}><i style={{ background: KIND_COLORS[kinds.indexOf(k) % 8] }} />{k}</span>)}</div> : null}
-      <p className="mu" style={{ margin: '6px 0 0', fontSize: 12 }}>North is up. {pts.length} shown{missing ? ` · ${missing} still being placed` : ''}{noLoc ? ` · ${noLoc} without a location` : ''}. Nearer places are spread out so they don’t overlap.</p>
+      <p className="mu" style={{ margin: '6px 0 0', fontSize: 12 }}>North is up. {shown} within {fmtDist({ m: top })}{placed.length > shown ? ` · ${placed.length - shown} farther (faded on the edge)` : ''}{missing ? ` · ${missing} still being placed` : ''}{noLoc ? ` · ${noLoc} without a location` : ''}. A number is several places together: click it, or zoom in.</p>
+      <details className="dm-list">
+        <summary>🧭 List by direction</summary>
+        <div className="dm-cols">
+          {['North', 'North East', 'East', 'South East', 'South', 'South West', 'West', 'North West'].filter((c) => byDir.has(c)).map((c) => (
+            <div key={c}><b>{COMPASS_IC[c]} {c}</b><ul>{byDir.get(c)!.map((p) => <li key={`${p.r.__k || ''}${p.r.id}`}><button type="button" className="lk" onClick={() => onOpen(p.r)}>{nameOf(p.r)}</button> <span className="mu">{fmtDist(p.d)}</span></li>)}</ul></div>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }

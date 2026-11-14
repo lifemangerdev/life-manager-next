@@ -1010,3 +1010,9 @@ tr .daytime,.ccard .daytime{visibility:hidden}tr:hover .daytime,tr:focus-within 
 .dm-band{fill:color-mix(in srgb,var(--ac) 7%,transparent)}.dm-band2{fill:color-mix(in srgb,var(--sf) 55%,transparent)}
 .dm-ic{font-size:12.5px;pointer-events:none}.dm-pt:hover circle,.dm-pt:focus circle{r:14}
 .dm-me{fill:var(--sf);stroke:var(--ac);stroke-width:3}
+/* 🧭 By direction: zoom, bubbles of several places, faded ones past the edge, a list by direction */
+.dm-tools{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-bottom:4px;font-size:13px}.dm-tools .fclear{min-width:32px;font-weight:700}
+.dm-cl circle{fill:var(--tx);stroke:var(--sf);stroke-width:2}.dm-cn{font-size:12px;font-weight:700;fill:var(--sf);pointer-events:none}
+.dm-out{opacity:.45}
+.dm-group{margin:6px auto 0;max-width:420px;border:1px solid var(--bd);border-radius:12px;padding:10px 12px;background:var(--sf)}.dm-group ul{list-style:none;margin:0;padding:0;max-height:220px;overflow:auto}.dm-group li{padding:4px 0}
+.dm-list{margin-top:10px}.dm-list summary{cursor:pointer;font-weight:600}.dm-cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px 18px;margin-top:8px}.dm-cols ul{list-style:none;margin:4px 0 0;padding:0;font-size:14px}.dm-cols li{padding:2px 0}
