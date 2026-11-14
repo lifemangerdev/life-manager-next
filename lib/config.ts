@@ -503,6 +503,9 @@ const DOC_FILES = (scan?: Field['scan']): Field[] => [
   f('att', 'Other / previously uploaded attachment', '📎', 'file', { opt: true, scan }),
 ];
 
+/** 🏡 A residential's type: apartments split by height */
+export const RES_TYPES: any[] = ['Single-family detached homes', 'Townhomes', { g: 'Apartment / Condo', o: ['Low-rise apartment', 'Mid-rise apartment', 'High-rise apartment'] }, 'Duplex / Triplex / Quadplex', 'Township'];
+
 export const C: Record<string, Collection> = {
   /* ---------- Finance ---------- */
   exp: {
@@ -1132,8 +1135,10 @@ export const C: Record<string, Collection> = {
     f('notes', 'Notes', '🗒️')], sort: 'name', asc: true,
     // the add / edit form in two boxes: the road, and the rest (photos — the cover and more — location, notes)
     sections: [['📝 Main', ['name', 'city', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'notes']]] },
-  // 🏡 Lists › Places › Residential society: a housing society, the sector / locality and road it's on
-  soc: { f: [f('name', 'Residential society', '🏡', 'text', { ph: 'e.g. DLF Belvedere Park, Palam Vihar Society' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+  // 🏡 Lists › Places › Residentials: a housing society, township or homes, its type and who it's for, the sector / locality and road it's on
+  soc: { f: [f('name', 'Residential', '🏡', 'text', { ph: 'e.g. DLF Belvedere Park, Palam Vihar' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+    f('rtype', 'Type', '🏘️', 'select', { opts: () => RES_TYPES, none: '— Pick its type', opt: true, filter: true }),
+    f('rchar', 'Characteristic', '👥', 'multi', { o: ['Standard', 'Senior living', 'Student living', 'Children living', 'Bachelors'], opt: true, filter: true }),
     f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '— Pick its sector', opt: true, filter: true, search: true, addNew: 'sector' }),
     f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
     f('towers', 'Towers / blocks', '🏢', 'number', { opt: true, ph: 'e.g. 12' }), f('flats', 'Flats / homes', '🚪', 'number', { opt: true, ph: 'e.g. 600' }),
