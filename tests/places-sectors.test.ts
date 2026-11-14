@@ -14,7 +14,7 @@ const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || []
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => 'all' }));
 
-it('📋 Lists › Places has 🏘️ Sector / Locality and 🏢 Buildings tabs; a building is in a sector', async () => {
+it('📋 Lists › Places has 🏘️ Sector / Locality and 🏢 Office buildings tabs; an office building is in a sector', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   localStorage.clear();
   const { C } = await import('@/lib/config');
@@ -28,7 +28,7 @@ it('📋 Lists › Places has 🏘️ Sector / Locality and 🏢 Buildings tabs;
   expect(el.textContent).toContain('Sector 62');
   expect(el.textContent).toContain('🏢 2');
   expect(el.textContent).toContain('Tower B');
-  await click(/Buildings \(3\)/);
+  await click(/Office buildings \(3\)/);
   expect(el.textContent).toContain('Forum Mall');
   await click(/By sector/);
   const cards = [...el.querySelectorAll('.role-c')].map((c) => c.querySelector('h4')?.textContent || '');

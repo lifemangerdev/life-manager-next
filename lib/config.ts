@@ -1143,7 +1143,7 @@ export const C: Record<string, Collection> = {
     f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
     f('towers', 'Towers / blocks', '🏢', 'number', { opt: true, ph: 'e.g. 12' }), f('flats', 'Flats / homes', '🚪', 'number', { opt: true, ph: 'e.g. 600' }),
     f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
-  bldg: { f: [f('name', 'Building', '🏢', 'text', { ph: 'e.g. Tower B, Galaxy Business Park' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+  bldg: { f: [f('name', 'Office building', '🏢', 'text', { ph: 'e.g. Tower B, Galaxy Business Park' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '— Pick its sector', filter: true, search: true, addNew: 'sector' }),
     f('btype', 'Type', '🧭', 'select', { o: ['Residential', 'Office', 'Shop / Mall', 'Hospital', 'School / College', 'Government', 'Other'], none: '—', opt: true, filter: true }),
     f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
@@ -1219,8 +1219,8 @@ export const C: Record<string, Collection> = {
       f('addr', 'Address', '📍', 'text', { opt: true, ph: 'Search an address or place', maps: true }),
       // 🏘️ the sector / locality it's in, from Lists › Places › Sector / locality (a new name adds it there)
       f('sect', 'Sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'sector' }),
-      // 🏢 the building it's in, from Lists › Places › Buildings (a new name adds the building there)
-      f('bldg', 'Building', '🏢', 'ref', { ref: 'bldg', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'building' }),
+      // 🏢 the office building it's in, from Lists › Places › Office buildings (a new name adds it there)
+      f('bldg', 'Office building', '🏢', 'ref', { ref: 'bldg', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'office building' }),
       // a vendor that's also a software (e.g. Canva): it shows in Lists › Software too, with its name, logo, website and platforms
       f('isSw', 'Is it a software also?', '💻', 'checkbox'),
       f('plat', 'Platform type', '📱', 'multi', { o: PLATS, opt: true, showWhen: ['isSw', ['on']] }),
