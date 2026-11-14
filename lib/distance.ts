@@ -98,7 +98,8 @@ export function usePlaceDistances(rows: any[], key: string) {
   };
   useEffect(() => { try { if (localStorage.getItem(ON) === '1') { setOn(true); locate(); } } catch {} }, []);
   const enable = () => { try { localStorage.setItem(ON, '1'); } catch {} setOn(true); locate(); };
-  const where = (r: any) => String(r.loc || r.addr || '').trim();
+  // the Address first (what's edited now), else an older Google Maps location
+  const where = (r: any) => String(r.addr || r.loc || '').trim();
   const sig = useMemo(() => rows.map(where).filter(Boolean).sort().join('\n'), [rows]);
   useEffect(() => {
     if (!here) return;
@@ -138,4 +139,35 @@ export function usePlaceDistances(rows: any[], key: string) {
     has: (r: any) => !!where(r),
     get: (r: any): Dist | null | undefined => { const w = where(r); return !w ? null : found[w]; },
   };
+}
+
+/**
+ * 🧭 Where each row is (its Google Maps location / address, else its name and city), found with Google and kept:
+ * for working out which sectors / localities border each other.
+ */
+export function useCoords(rows: any[], textOf: (r: any) => string) {
+  const [at, setAt] = useState<Record<string, Here | null>>({});
+  const sig = rows.map((r) => `${r.id}=${textOf(r)}`).join('\n');
+  useEffect(() => {
+    let live = true;
+    (async () => {
+      for (const r of rows) {
+        const t = textOf(r).trim();
+        if (!t) continue;
+        const d = await destOf(t).catch(() => null);
+        const here = d?.at || (d?.text ? await coordsOf(d.text) : null);
+        if (!live) return;
+        setAt((m) => ({ ...m, [String(r.id)]: here }));
+      }
+    })();
+    return () => { live = false; };
+  }, [sig]); // eslint-disable-line react-hooks/exhaustive-deps
+  return at;
+}
+
+/** The nearest others to `id` (up to `n`, within `maxM` metres), nearest first, with how far. */
+export function nearestOf(id: string, at: Record<string, Here | null>, n = 4, maxM = 6000) {
+  const me = at[id];
+  if (!me) return [];
+  return Object.entries(at).filter(([k, v]) => k !== id && v).map(([k, v]) => ({ id: k, m: lineMetres(me, v!) })).filter((x) => x.m <= maxM).sort((a, b) => a.m - b.m).slice(0, n);
 }

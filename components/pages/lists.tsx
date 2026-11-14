@@ -1,7 +1,7 @@
 'use client';
 import { stockAs, stockText } from '@/lib/budstock';
 import { Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { fmtDist, usePlaceDistances } from '@/lib/distance';
+import { fmtDist, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { bizIds, C, Field, NAV, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
@@ -1694,11 +1694,21 @@ export function Places() {
       ))}
     </div>
   </>);
+  // 🧭 each sector's nearest neighbours from your list, placed with Google Maps (its location, else "name, city")
+  const sectAt = useCoords(tab === 'sect' ? list('sect') : [], (x) => String(x.loc || '').trim() || [x.name, x.city].filter(Boolean).join(', '));
+  const sectName = (id: any) => list('sect').find((x: any) => String(x.id) === String(id))?.name || '';
+  const bordersCol: Extra = { l: 'Borders', ic: '🧭', cell: (s) => {
+    const kept = ([] as any[]).concat(s.borders || []).map(String).filter((id) => sectName(id));
+    if (kept.length) return <span>{kept.map((id) => <span key={id} className="tag">🧭 {sectName(id)}</span>)}</span>;
+    const near = nearestOf(String(s.id), sectAt);
+    if (!near.length) return sectAt[String(s.id)] === undefined ? <span className="mu">…</span> : <span className="mu">—</span>;
+    return <span className="mu">Nearest: {near.map((x) => `${sectName(x.id)} (${fmtDist({ m: x.m, approx: true })})`).join(', ')} <button type="button" className="fclear" title="Keep these as its borders" onClick={(e) => { e.stopPropagation(); patch('sect', s.id, { borders: near.map((x) => x.id) }); }}>✓ Keep</button></span>;
+  } };
   if (tab === 'sect') return (<>{tabs}
     <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><AddManySectors /></div>
     <Crud k="sect" freeze tableHide={['photo', 'pin']} onChange={parentCity} onAdded={cityFromParent} onEdited={(_, r) => cityFromParent(r)} parentField="parent" childLabel="sub-locality" inheritFromParent={['city']} editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
-      extra={[distCol, { l: 'Residentials', ic: '🏡', cell: (s) => { const xs = socsIn(s); return xs.length ? <span title={xs.map((x: any) => x.name).join(', ')}>🏡 {xs.length} · <span className="mu">{xs.slice(0, 3).map((x: any) => x.name).join(', ')}{xs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Roads', ic: '🛣️', cell: (s) => { const rs = roadsIn(s); return rs.length ? <span title={rs.map((x: any) => x.name).join(', ')}>🛣️ {rs.length} · <span className="mu">{rs.slice(0, 3).map((x: any) => x.name).join(', ')}{rs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Office buildings', ic: '🏢', cell: (s) => { const b = inSect(s); return b.length ? <span title={b.map((x: any) => x.name).join(', ')}>🏢 {b.length} · <span className="mu">{b.slice(0, 3).map((x: any) => x.name).join(', ')}{b.length > 3 ? '…' : ''}</span></span> : <span className="mu">—</span>; } }]}
-      onDeleted={(s) => { inSect(s).forEach((b: any) => patch('bldg', b.id, { sect: sectsOf(b).filter((x) => x !== String(s.id)) })); socsIn(s).forEach((x: any) => patch('soc', x.id, { sect: '' })); (['hotel', 'pg', 'school', 'mall'] as const).forEach((k) => list(k).filter((x: any) => String(x.sect) === String(s.id)).forEach((x: any) => patch(k, x.id, { sect: '' }))); roadsIn(s).forEach((r: any) => patch('road', r.id, { sects: ([] as any[]).concat(r.sects || []).filter((x: any) => String(x) !== String(s.id)) })); }} />
+      extra={[distCol, bordersCol, { l: 'Residentials', ic: '🏡', cell: (s) => { const xs = socsIn(s); return xs.length ? <span title={xs.map((x: any) => x.name).join(', ')}>🏡 {xs.length} · <span className="mu">{xs.slice(0, 3).map((x: any) => x.name).join(', ')}{xs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Roads', ic: '🛣️', cell: (s) => { const rs = roadsIn(s); return rs.length ? <span title={rs.map((x: any) => x.name).join(', ')}>🛣️ {rs.length} · <span className="mu">{rs.slice(0, 3).map((x: any) => x.name).join(', ')}{rs.length > 3 ? '…' : ''}</span></span> : null; } }, { l: 'Office buildings', ic: '🏢', cell: (s) => { const b = inSect(s); return b.length ? <span title={b.map((x: any) => x.name).join(', ')}>🏢 {b.length} · <span className="mu">{b.slice(0, 3).map((x: any) => x.name).join(', ')}{b.length > 3 ? '…' : ''}</span></span> : <span className="mu">—</span>; } }]}
+      onDeleted={(s) => { list('sect').filter((x: any) => ([] as any[]).concat(x.borders || []).map(String).includes(String(s.id))).forEach((x: any) => patch('sect', x.id, { borders: ([] as any[]).concat(x.borders || []).map(String).filter((b) => b !== String(s.id)) })); inSect(s).forEach((b: any) => patch('bldg', b.id, { sect: sectsOf(b).filter((x) => x !== String(s.id)) })); socsIn(s).forEach((x: any) => patch('soc', x.id, { sect: '' })); (['hotel', 'pg', 'school', 'mall'] as const).forEach((k) => list(k).filter((x: any) => String(x.sect) === String(s.id)).forEach((x: any) => patch(k, x.id, { sect: '' }))); roadsIn(s).forEach((r: any) => patch('road', r.id, { sects: ([] as any[]).concat(r.sects || []).filter((x: any) => String(x) !== String(s.id)) })); }} />
   </>);
   // 🏨 Hotels, 🛏️ Co-living / PG, 🏫 Schools: each with where it is, and a By sector view
   const placeKind: Record<string, [string, string, string, string]> = {

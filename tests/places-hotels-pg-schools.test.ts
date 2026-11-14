@@ -14,10 +14,11 @@ const data: Record<string, any[]> = {
 const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('hotels, co-living / PG and schools each ask where they are (address, map, sector, road), in Main / Other', () => {
+it('hotels, co-living / PG and schools each ask where they are (address, sector, road), in Main / Other', () => {
   for (const k of ['hotel', 'pg', 'school']) {
     const main = C[k].sections![0][1];
-    expect(main.slice(-4), k).toEqual(['addr', 'loc', 'sect', 'road']);
+    expect(main.slice(-3), k).toEqual(['addr', 'sect', 'road']);
+    expect(C[k].f.some((f) => f.n === 'loc'), k).toBe(false);
     expect(C[k].sections![1][1], k).toEqual(['photo', '__pics', 'tags', 'notes']);
   }
   expect(C.school.f.find((f) => f.n === 'board')).toMatchObject({ t: 'select' });

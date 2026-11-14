@@ -505,12 +505,12 @@ const DOC_FILES = (scan?: Field['scan']): Field[] => [
 
 /** 📍 Where a place is (hotels, co-living / PG, schools): address, Google Maps location, sector / locality and road */
 const WHERE_F = (): Field[] => [
-  f('addr', 'Address', '📍', 'text', { opt: true, maps: true, ph: 'Search an address or place' }),
-  f('loc', 'Google Maps location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
+  // 📍 one Address box (search it, or paste a Google Maps link): an older Google Maps location still counts for distance
+  f('addr', 'Address', '📍', 'text', { opt: true, maps: true, ph: 'Search an address or paste a Google Maps link' }),
   f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'sector' }),
   f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
 ];
-const WHERE = ['addr', 'loc', 'sect', 'road'];
+const WHERE = ['addr', 'sect', 'road'];
 
 /** 🏡 A residential's type: apartments split by height */
 export const RES_TYPES: any[] = ['Single-family detached homes', 'Townhomes', { g: 'Apartment / Condo', o: ['Low-rise apartment', 'Mid-rise apartment', 'High-rise apartment'] }, 'Duplex / Triplex / Quadplex', 'Township'];
@@ -1133,6 +1133,8 @@ export const C: Record<string, Collection> = {
   stp: { f: [f('date', 'Date', '📅', 'date'), f('steps', 'Steps', '👟', 'number', { ph: 'e.g. 8500', fmt: (v) => (+v ? (+v).toLocaleString('en-IN') : '—') }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date' },
   // 🏘️ Lists › Places › Sector / Locality, and 🏢 the buildings in each (a building is in one sector)
   sect: { f: [f('name', 'Sector / locality', '🏘️', 'text', { ph: 'e.g. Sector 62, Koramangala' }),
+    // 🧭 the sectors / localities next to it (picked, or kept from the nearest ones Google Maps finds)
+    f('borders', 'Borders', '🧭', 'ref', { ref: 'sect', many: true, search: true, rl: (r) => [r.name, r.city].filter(Boolean).join(', '), opt: true, filter: true }),
     // ↳ a locality inside a bigger one (e.g. S Block inside DLF Phase 3): it's listed indented under it
     f('parent', 'Part of', '↳', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), none: '— (not part of another)', opt: true, search: true, noCol: true, noShow: true }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
@@ -1189,15 +1191,14 @@ export const C: Record<string, Collection> = {
     f('towers', 'Towers / blocks', '🏢', 'number', { opt: true, ph: 'e.g. 12' }), f('flats', 'Flats / homes', '🚪', 'number', { opt: true, ph: 'e.g. 600' }),
     f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   bldg: { f: [f('name', 'Office building', '🏢', 'text', { ph: 'e.g. Tower B, Galaxy Business Park' }),
-    f('addr', 'Address', '📍', 'text', { opt: true, maps: true, ph: 'Search an address or place' }),
-    f('loc', 'Google Maps location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
+    f('addr', 'Address', '📍', 'text', { opt: true, maps: true, ph: 'Search an address or paste a Google Maps link' }),
     // 🏘️ one or more (a building on the edge of two sectors): searched and picked as chips; at least one
     f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', many: true, search: true, rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', filter: true }),
     f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
     // 🏢 the companies / organizations in it (Lists › Organization); kept in step with each one's own Office building
     f('orgs', 'Companies / organizations sitting here', '🏛️', 'ref', { ref: 'ven', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true,
-    sections: [['📝 Main', ['name', 'photo', '__pics', 'addr', 'loc', 'sect', 'road', 'orgs']], ['🗂️ Other', ['notes']]] },
+    sections: [['📝 Main', ['name', 'photo', '__pics', 'addr', 'sect', 'road', 'orgs']], ['🗂️ Other', ['notes']]] },
   plc: { f: [f('title', 'Place', '📍'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search a place or paste a Google Maps link' }), f('city', 'City', '🏙️', 'combo', { hide: true, filter: true }), f('state', 'State', '🗺️', 'combo', { hide: true, filter: true }), f('country', 'Country', '🌍', 'combo', { hide: true, filter: true }), f('carpet', 'Carpet size', '📏', 'text', { opt: true, ph: 'e.g. 850 sq ft', noCol: false }), f('super', 'Super size', '📐', 'text', { opt: true, ph: 'e.g. 1,100 sq ft' }), f('ptype', 'Place type', '🧭', 'select', { o: ['City', 'House', 'Co-study place', 'Beach', 'Mountain', 'Nature', 'Landmark', 'Restaurant / Cafe', 'Amusement / Water Park', 'Educational institute', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['Want to visit', 'Visited'] }), f('first', 'First time visited', '🛬', 'date', { blank: true }), f('lastv', 'Last time visited', '🔁', 'date', { blank: true }), f('freq', 'Visit frequently?', '⭐', 'checkbox', { filter: true }),
     // 📦 the budget items kept here (e.g. Home office: Study table, Chair), like a bag's contents; each item's 📍 Related to place follows it
     f('items', 'What’s here', '📦', 'links', { opt: true, ph: 'Search your budget items, e.g. Study table, Chair', links: [['bud', 'name', '🎯 Budget item', 'photo']] }),
