@@ -31,10 +31,12 @@ it('the Borders column shows the nearest sectors found with Google Maps, and ✓
   await act(async () => { ([...el.querySelectorAll('[role="tab"]')].find((b) => /Sector/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
   const row = (n: string) => [...el.querySelectorAll('tbody tr')].find((tr) => (tr.querySelector('td.tname')?.textContent || '').includes(n))!;
-  expect(row('Sector 24').textContent).toMatch(/Nearest: DLF Phase 3 \(~\d/);
+  expect(row('Sector 24').textContent).toMatch(/Nearest:DLF Phase 3 \(Gurugram\) \(~\d/);
+  // one per line
+  expect(row('Sector 24').querySelectorAll('.borders-list li').length).toBeGreaterThan(0);
   expect(row('Sector 24').textContent).not.toContain('Noida');
   // one with borders kept shows them
-  expect(row('Noida Sector 62').textContent).toContain('🧭 Sector 24');
+  expect(row('Noida Sector 62').textContent).toContain('🧭 Sector 24 (Gurugram)');
   await act(async () => { (row('Sector 24').querySelector('button[title="Keep these as its borders"]') as HTMLButtonElement).click(); });
   expect(patches.at(-1)[2].borders[0]).toBe('2');
   vi.unstubAllGlobals();

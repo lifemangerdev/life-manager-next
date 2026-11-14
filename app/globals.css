@@ -994,3 +994,5 @@ tr .daytime,.ccard .daytime{visibility:hidden}tr:hover .daytime,tr:focus-within 
 .refms-req{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none;padding:0;border:0}.refms{position:relative}
 /* 📏 Places: distances from where you are */
 .dist-bar{display:flex;justify-content:flex-end;margin:0 0 6px;font-size:13px}
+/* 🧭 a sector's borders, one per line */
+.borders-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}.borders-list li{white-space:nowrap}.borders-near{display:flex;flex-direction:column;align-items:flex-start;gap:2px}

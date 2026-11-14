@@ -17,7 +17,7 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => stor
 it('hotels, co-living / PG and schools each ask where they are (address, sector, road), in Main / Other', () => {
   for (const k of ['hotel', 'pg', 'school']) {
     const main = C[k].sections![0][1];
-    expect(main.slice(-3), k).toEqual(['addr', 'sect', 'road']);
+    expect(main.slice(-7), k).toEqual(['addr', 'city', 'state', 'country', 'pin', 'sect', 'road']);
     expect(C[k].f.some((f) => f.n === 'loc'), k).toBe(false);
     expect(C[k].sections![1][1], k).toEqual(['photo', '__pics', 'tags', 'notes']);
   }

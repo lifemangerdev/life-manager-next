@@ -503,14 +503,22 @@ const DOC_FILES = (scan?: Field['scan']): Field[] => [
   f('att', 'Other / previously uploaded attachment', '📎', 'file', { opt: true, scan }),
 ];
 
+/** 🏘️ A sector / locality as it's shown everywhere: "Sector 24 (Gurugram)" */
+export const sectLabel = (r: any) => `${r?.name || ''}${r?.city ? ` (${r.city})` : ''}`;
+/** 🌍 City, state and country of a place: typed, or filled from Google once its address / location is saved; suggested from every Places list */
+const PLACE_KS = ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall'];
+const REGION = (n: 'city' | 'state' | 'country') => f(n, n === 'city' ? 'City' : n === 'state' ? 'State' : 'Country', n === 'city' ? '🏙️' : n === 'state' ? '🗺️' : '🌍', 'combo', { opt: true, filter: true, from: PLACE_KS.map((k) => [k, n] as [string, string]), ph: n === 'city' ? 'e.g. Gurugram' : n === 'state' ? 'e.g. Haryana' : 'e.g. India' });
+const PIN_F = () => f('pin', 'PIN code', '📮', 'text', { opt: true, filter: true, ph: 'e.g. 122002' });
+export const REGION_F = (pin = true): Field[] => [REGION('city'), REGION('state'), REGION('country'), ...(pin ? [PIN_F()] : [])];
 /** 📍 Where a place is (hotels, co-living / PG, schools): address, Google Maps location, sector / locality and road */
 const WHERE_F = (): Field[] => [
   // 📍 one Address box (search it, or paste a Google Maps link): an older Google Maps location still counts for distance
   f('addr', 'Address', '📍', 'text', { opt: true, maps: true, ph: 'Search an address or paste a Google Maps link' }),
-  f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'sector' }),
+  ...REGION_F(),
+  f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: sectLabel, rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'sector' }),
   f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
 ];
-const WHERE = ['addr', 'sect', 'road'];
+const WHERE = ['addr', 'city', 'state', 'country', 'pin', 'sect', 'road'];
 
 /** 🏡 A residential's type: apartments split by height */
 export const RES_TYPES: any[] = ['Single-family detached homes', 'Townhomes', { g: 'Apartment / Condo', o: ['Low-rise apartment', 'Mid-rise apartment', 'High-rise apartment'] }, 'Duplex / Triplex / Quadplex', 'Township'];
@@ -1134,13 +1142,13 @@ export const C: Record<string, Collection> = {
   // 🏘️ Lists › Places › Sector / Locality, and 🏢 the buildings in each (a building is in one sector)
   sect: { f: [f('name', 'Sector / locality', '🏘️', 'text', { ph: 'e.g. Sector 62, Koramangala' }),
     // 🧭 the sectors / localities next to it (picked, or kept from the nearest ones Google Maps finds)
-    f('borders', 'Borders', '🧭', 'ref', { ref: 'sect', many: true, search: true, rl: (r) => [r.name, r.city].filter(Boolean).join(', '), opt: true, filter: true }),
+    f('borders', 'Borders', '🧭', 'ref', { ref: 'sect', many: true, search: true, rl: sectLabel, opt: true, filter: true }),
     // ↳ a locality inside a bigger one (e.g. S Block inside DLF Phase 3): it's listed indented under it
-    f('parent', 'Part of', '↳', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), none: '— (not part of another)', opt: true, search: true, noCol: true, noShow: true }),
+    f('parent', 'Part of', '↳', 'ref', { ref: 'sect', rl: sectLabel, none: '— (not part of another)', opt: true, search: true, noCol: true, noShow: true }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
-    f('city', 'City', '🏙️', 'combo', { opt: true, filter: true, from: [['sect', 'city'], ['plc', 'city']], ph: 'e.g. Noida' }),
+    ...REGION_F(),
     f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
-    f('pin', 'PIN code', '📮', 'text', { opt: true, ph: 'e.g. 201301' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
+    f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   // 🔖 Lists › Custom tags: your own tags, suggested in every Tags box across the app
   ctag: { f: [f('name', 'Tag', '🔖', 'text', { ph: 'e.g. urgent, family, side project' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. ⭐' }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'name', asc: true, unique: 'name' },
   // 🏨 Lists › Places › Hotels
@@ -1175,31 +1183,32 @@ export const C: Record<string, Collection> = {
     sections: [['📝 Main', ['name', 'hours', 'shops', 'parking', 'phone', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
   // 🛣️ Lists › Places › Roads: a road, its city, and the sectors / localities it runs through
   road: { f: [f('name', 'Road', '🛣️', 'text', { ph: 'e.g. Golf Course Road, MG Road' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
-    f('city', 'City', '🏙️', 'combo', { opt: true, filter: true, from: [['road', 'city'], ['sect', 'city'], ['plc', 'city']], ph: 'e.g. Gurugram' }),
-    f('sects', 'Sectors / localities it passes through', '🏘️', 'ref', { ref: 'sect', many: true, search: true, rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', opt: true, filter: true }),
+    ...REGION_F(),
+    f('sects', 'Sectors / localities it passes through', '🏘️', 'ref', { ref: 'sect', many: true, search: true, rl: sectLabel, rimg: 'photo', opt: true, filter: true }),
     f('loc', 'Google Maps location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }),
     f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. highway, traffic' }),
     f('notes', 'Notes', '🗒️')], sort: 'name', asc: true,
     // the add / edit form in two boxes: the road, and the rest (photos — the cover and more — location, notes)
-    sections: [['📝 Main', ['name', 'city', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'tags', 'notes']]] },
+    sections: [['📝 Main', ['name', 'city', 'state', 'country', 'pin', 'sects']], ['🗂️ Other', ['photo', '__pics', 'loc', 'tags', 'notes']]] },
   // 🏡 Lists › Places › Residentials: a housing society, township or homes, its type and who it's for, the sector / locality and road it's on
   soc: { f: [f('name', 'Name', '🏡', 'text', { ph: 'e.g. DLF Belvedere Park, Palam Vihar' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('rtype', 'Type', '🏘️', 'select', { opts: () => RES_TYPES, none: '— Pick its type', opt: true, filter: true }),
     f('rchar', 'Characteristic', '👥', 'multi', { o: ['Standard', 'Senior living', 'Student living', 'Children living', 'Bachelors'], opt: true, filter: true }),
-    f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '— Pick its sector', opt: true, filter: true, search: true, addNew: 'sector' }),
+    f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', rl: sectLabel, rimg: 'photo', none: '— Pick its sector', opt: true, filter: true, search: true, addNew: 'sector' }),
     f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
     f('towers', 'Towers / blocks', '🏢', 'number', { opt: true, ph: 'e.g. 12' }), f('flats', 'Flats / homes', '🚪', 'number', { opt: true, ph: 'e.g. 600' }),
-    f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
+    f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search it or paste a Google Maps link' }), ...REGION_F(), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   bldg: { f: [f('name', 'Office building', '🏢', 'text', { ph: 'e.g. Tower B, Galaxy Business Park' }),
     f('addr', 'Address', '📍', 'text', { opt: true, maps: true, ph: 'Search an address or paste a Google Maps link' }),
+    ...REGION_F(),
     // 🏘️ one or more (a building on the edge of two sectors): searched and picked as chips; at least one
-    f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', many: true, search: true, rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', filter: true }),
+    f('sect', 'In sector / locality', '🏘️', 'ref', { ref: 'sect', many: true, search: true, rl: sectLabel, rimg: 'photo', filter: true }),
     f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
     // 🏢 the companies / organizations in it (Lists › Organization); kept in step with each one's own Office building
     f('orgs', 'Companies / organizations sitting here', '🏛️', 'ref', { ref: 'ven', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true,
-    sections: [['📝 Main', ['name', 'photo', '__pics', 'addr', 'sect', 'road', 'orgs']], ['🗂️ Other', ['notes']]] },
-  plc: { f: [f('title', 'Place', '📍'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search a place or paste a Google Maps link' }), f('city', 'City', '🏙️', 'combo', { hide: true, filter: true }), f('state', 'State', '🗺️', 'combo', { hide: true, filter: true }), f('country', 'Country', '🌍', 'combo', { hide: true, filter: true }), f('carpet', 'Carpet size', '📏', 'text', { opt: true, ph: 'e.g. 850 sq ft', noCol: false }), f('super', 'Super size', '📐', 'text', { opt: true, ph: 'e.g. 1,100 sq ft' }), f('ptype', 'Place type', '🧭', 'select', { o: ['City', 'House', 'Co-study place', 'Beach', 'Mountain', 'Nature', 'Landmark', 'Restaurant / Cafe', 'Amusement / Water Park', 'Educational institute', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['Want to visit', 'Visited'] }), f('first', 'First time visited', '🛬', 'date', { blank: true }), f('lastv', 'Last time visited', '🔁', 'date', { blank: true }), f('freq', 'Visit frequently?', '⭐', 'checkbox', { filter: true }),
+    sections: [['📝 Main', ['name', 'photo', '__pics', 'addr', 'city', 'state', 'country', 'pin', 'sect', 'road', 'orgs']], ['🗂️ Other', ['notes']]] },
+  plc: { f: [f('title', 'Place', '📍'), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search a place or paste a Google Maps link' }), REGION('city'), REGION('state'), REGION('country'), PIN_F(), f('carpet', 'Carpet size', '📏', 'text', { opt: true, ph: 'e.g. 850 sq ft', noCol: false }), f('super', 'Super size', '📐', 'text', { opt: true, ph: 'e.g. 1,100 sq ft' }), f('ptype', 'Place type', '🧭', 'select', { o: ['City', 'House', 'Co-study place', 'Beach', 'Mountain', 'Nature', 'Landmark', 'Restaurant / Cafe', 'Amusement / Water Park', 'Educational institute', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['Want to visit', 'Visited'] }), f('first', 'First time visited', '🛬', 'date', { blank: true }), f('lastv', 'Last time visited', '🔁', 'date', { blank: true }), f('freq', 'Visit frequently?', '⭐', 'checkbox', { filter: true }),
     // 📦 the budget items kept here (e.g. Home office: Study table, Chair), like a bag's contents; each item's 📍 Related to place follows it
     f('items', 'What’s here', '📦', 'links', { opt: true, ph: 'Search your budget items, e.g. Study table, Chair', links: [['bud', 'name', '🎯 Budget item', 'photo']] }),
     f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
@@ -1270,7 +1279,7 @@ export const C: Record<string, Collection> = {
       f('web', 'Website', '🔗', 'url', { opt: true }), f('phone', 'Contact', '📞', 'text', { opt: true }), f('email', 'Email', '✉️', 'email', { opt: true }),
       f('addr', 'Address', '📍', 'text', { opt: true, ph: 'Search an address or place', maps: true }),
       // 🏘️ the sector / locality it's in, from Lists › Places › Sector / locality (a new name adds it there)
-      f('sect', 'Sector / locality', '🏘️', 'ref', { ref: 'sect', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'sector' }),
+      f('sect', 'Sector / locality', '🏘️', 'ref', { ref: 'sect', rl: sectLabel, rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'sector' }),
       // 🏢 the office building it's in, from Lists › Places › Office buildings (a new name adds it there)
       f('bldg', 'Office building', '🏢', 'ref', { ref: 'bldg', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'office building' }),
       // a vendor that's also a software (e.g. Canva): it shows in Lists › Software too, with its name, logo, website and platforms

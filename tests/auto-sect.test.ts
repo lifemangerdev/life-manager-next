@@ -38,3 +38,18 @@ it('a new area becomes a new sector / locality, with its city; a picked sector i
   await run('hotel', { id: 3, addr: 'Somewhere', sect: '10' });
   expect(patches.length).toBe(n);
 });
+
+it('saving an address fills city, state, country and PIN code from Google; a changed address updates them, otherwise only empty ones', async () => {
+  const { setMapsKey } = await import('@/lib/geo'); setMapsKey('KEY');
+  vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ({ places: [{ addressComponents: [
+    { longText: 'Gurugram', types: ['locality'] }, { longText: 'Haryana', types: ['administrative_area_level_1'] }, { longText: 'India', types: ['country'] }, { longText: '122002', types: ['postal_code'] }] }] }) })));
+  const { useFillRegion } = await import('@/components/pages/lists');
+  let fill: any;
+  const P = () => { fill = useFillRegion(); return null; };
+  await act(async () => { createRoot(document.createElement('div')).render(h(P)); });
+  await fill('hotel', { id: 5, addr: 'Cyber City, Gurugram' });
+  expect(patches.at(-1)).toEqual(['hotel', 5, { city: 'Gurugram', state: 'Haryana', country: 'India', pin: '122002' }]);
+  // same address, a typed city kept; only the empty PIN filled
+  await fill('hotel', { id: 6, addr: 'Cyber City', city: 'Gurgaon', state: 'Haryana', country: 'India' }, { addr: 'Cyber City' });
+  expect(patches.at(-1)).toEqual(['hotel', 6, { pin: '122002' }]);
+});

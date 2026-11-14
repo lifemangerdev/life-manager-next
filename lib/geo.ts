@@ -1,6 +1,6 @@
 /* ---------- City / state / country from a place: a typed address or a Google Maps link, via Google's Places API (the app's Google Maps key) ---------- */
 
-export type Region = { city: string; state: string; country: string };
+export type Region = { city: string; state: string; country: string; pin?: string };
 
 const isUrl = (v: string) => /^https?:\/\/\S+$/i.test(v.trim());
 export const isMapsLink = (v: string) => isUrl(v) && /(google\.[a-z.]+\/maps|maps\.google\.|maps\.app\.goo\.gl|goo\.gl\/maps)/i.test(v);
@@ -35,7 +35,8 @@ const PLACES = 'https://places.googleapis.com/v1/places';
 const regionOf = (cs: any[] | undefined): Region | null => {
   if (!Array.isArray(cs) || !cs.length) return null;
   const of = (...types: string[]) => { for (const t of types) { const c = cs.find((x: any) => (x.types || []).includes(t)); if (c) return String(c.longText || ''); } return ''; };
-  return { city: of('locality', 'postal_town', 'administrative_area_level_3', 'sublocality', 'administrative_area_level_2'), state: of('administrative_area_level_1'), country: of('country') };
+  const pin = of('postal_code');
+  return { city: of('locality', 'postal_town', 'administrative_area_level_3', 'sublocality', 'administrative_area_level_2'), state: of('administrative_area_level_1'), country: of('country'), ...(pin ? { pin } : {}) };
 };
 async function places(path: string, body: any, mask: string) {
   if (!mapsKey) return null;
