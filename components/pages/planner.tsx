@@ -1393,7 +1393,7 @@ export function calItems(d: string, list: (k: string) => any[], me?: any, prof?:
   if (me?.dob && me.dob.slice(5) === md && yearsSince(me.dob, d) >= 0) out.push({ k: 'bday', t: `🎂 Your birthday (${yearsSince(me.dob, d)})` });
   // timed items show their time-of-day icon (🌅 ☀️ 🌇 🌙 🌌)
   const todIcon = (t?: string) => (t ? timeOfDay(t).split(' ')[0] + ' ' : '');
-  list('ev').filter((e) => e.date === d).forEach((e) => out.push({ k: 'ev', t: (e.time ? todIcon(e.time) + fmtTime(e.time) + ' ' : '📅 ') + e.title }));
+  list('ev').filter((e) => e.date === d).forEach((e) => out.push({ k: 'ev', t: (e.time ? todIcon(e.time) + fmtTime(e.time) + (e.end ? ' ~ ' + fmtTime(e.end) : '') + ' ' : '📅 ') + e.title }));
   list('mt').filter((m) => m.date === d).forEach((m) => out.push({ k: 'mt', t: '💼 ' + (m.time ? fmtTime(m.time) + ' ' : '') + m.title }));
   // a task with a start time shows as a time block (start – end), else at its due time
   const block = (a?: string, b?: string) => (a ? todIcon(a) + fmtTime(a) + (b ? '–' + fmtTime(b) : '') + ' ' : '');
@@ -2087,7 +2087,7 @@ export function plansOn(day: string, list: (k: string) => any[], want: Plans = {
   if (want.ev) [['ev', '📌'], ['mt', '💼']].forEach(([k, ic]) => list(k).filter((x: any) => x.date === day).forEach((x: any) => {
     const title = safeText(x.title) || 'Event', s = toMins(x.time);
     if (s < 0) anytime.push({ id: `${k}-${x.id}`, kind: 'ev', title: `${ic} ${title}` });
-    else timed.push({ id: `${k}-${x.id}`, kind: 'ev', title, s, e: Math.min(s + 30, 1440), ic });
+    else { const e = toMins(x.end); timed.push({ id: `${k}-${x.id}`, kind: 'ev', title, s, e: Math.min(e > s ? e : s + 30, 1440), ic }); }
   }));
   if (want.goal) list('goal').filter((g: any) => !g.arch && g.status !== 'Completed').forEach((g: any) => {
     if (g.by !== day && g.start !== day) return;
@@ -2156,7 +2156,7 @@ export function dayAddDefaults(kind: DayAddKind, day: string, at?: string, mins 
   if (kind === 'todo') return { due: day, ...(at ? { from: at, to: end } : {}) };
   if (kind === 'goal') return { kind: 'Goal', start: day, by: day, ...(at ? { from: at, to: end } : {}) };
   if (kind === 'hab') return { rec: 'Daily', start: day, ...(at ? { from: at, to: end } : {}) };
-  return { date: day, ...(at ? { time: at } : {}) };
+  return { date: day, ...(at ? { time: at, end } : {}) };
 }
 
 /**

@@ -15,7 +15,7 @@ describe('＋ adding from the Day view', () => {
     expect(dayAddDefaults('todo', '2026-11-16', '10:30', 15)).toEqual({ due: '2026-11-16', from: '10:30', to: '10:45' });
     expect(dayAddDefaults('goal', '2026-11-16', '09:00', 60)).toMatchObject({ by: '2026-11-16', from: '09:00', to: '10:00' });
     expect(dayAddDefaults('hab', '2026-11-16', '06:00', 30)).toMatchObject({ rec: 'Daily', start: '2026-11-16', from: '06:00', to: '06:30' });
-    expect(dayAddDefaults('ev', '2026-11-16', '18:00')).toEqual({ date: '2026-11-16', time: '18:00' });
+    expect(dayAddDefaults('ev', '2026-11-16', '18:00')).toEqual({ date: '2026-11-16', time: '18:00', end: '18:30' });
     expect(dayAddDefaults('todo', '2026-11-16')).toEqual({ due: '2026-11-16' });
   });
 

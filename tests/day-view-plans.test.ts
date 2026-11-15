@@ -10,7 +10,7 @@ const lists: Record<string, any[]> = {
     { id: 5, text: 'Done one', due: '2026-11-16', from: '09:00', status: 'Completed' },
     { id: 6, text: 'Other day', due: '2026-11-17', from: '09:00' },
   ],
-  ev: [{ id: 1, title: 'Dentist', date: '2026-11-16', time: '16:30' }, { id: 2, title: 'Holiday', date: '2026-11-16' }],
+  ev: [{ id: 1, title: 'Dentist', date: '2026-11-16', time: '16:30' }, { id: 3, title: 'Wedding', date: '2026-11-16', time: '19:00', end: '23:00' }, { id: 2, title: 'Holiday', date: '2026-11-16' }],
   mt: [{ id: 1, title: 'Standup', date: '2026-11-16', time: '09:30' }],
   goal: [{ id: 1, title: 'Run 5k', by: '2026-11-16' }, { id: 2, title: 'Learn Spanish', start: '2026-11-16' }, { id: 3, title: 'Old', by: '2026-11-16', status: 'Completed' }],
 };
@@ -25,6 +25,7 @@ describe('⏱️ time blocking in the Day view', () => {
     expect(at('Pay rent')).toMatchObject({ s: 1080, e: 1110 });
     expect(at('Dentist')).toMatchObject({ s: 990, e: 1020, kind: 'ev' });
     expect(at('Standup')).toMatchObject({ s: 570, kind: 'ev', ic: '💼' });
+    expect(at('Wedding')).toMatchObject({ s: 1140, e: 1380 });
     expect(timed.some((x) => x.title === 'Done one' || x.title === 'Other day')).toBe(false);
     expect(anytime.map((x) => x.title)).toEqual(['Buy milk', '📌 Holiday', '🏔️ Run 5k (target)', '▶️ Learn Spanish starts']);
   });
