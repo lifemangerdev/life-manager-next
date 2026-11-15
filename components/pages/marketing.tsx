@@ -1,7 +1,7 @@
 'use client';
 import { useStore } from '@/lib/store';
 import { money } from '@/lib/util';
-import { Hint, Crud } from '../Crud';
+import { Hint, Crud, GroupedCards, AttImg } from '../Crud';
 import { Stat, Stats, Tabbed } from '../ui';
 import { SocialMedia } from './photos';
 
@@ -14,7 +14,12 @@ export function Marketing() {
     <Tabbed
       label="📣 Social media"
       main={<><Hint>Content saved for posting: add the photo, its post copy, the platforms and when to post it, then move it from 💡 Idea to ✅ Ready, 📅 Scheduled and 🚀 Posted.</Hint><SocialMedia /></>}
-      more={[['🎯 Campaigns', <Campaigns key="camp" />]]}
+      more={[
+        ['🎯 Campaigns', <Campaigns key="camp" />],
+        ['📡 Channels', <MarketingList key="mchan" k="mchan" add="Add channel" hint="Where you reach customers: owned (your Instagram, website), paid (ads), earned (word of mouth), partners and offline. What each costs and brings in a month." empty="No channels yet: add one, e.g. Instagram or Google Ads." />],
+        ['🧭 Touchpoints', <MarketingList key="touch" k="touch" add="Add touchpoint" hint="Every place a customer meets the business, from first hearing of it to telling friends: the signboard, the WhatsApp reply, the packaging. How good each is now, and what to improve." empty="No touchpoints yet: add one, e.g. Shop signboard or Delivery packaging." group="stage" />],
+        ['👥 Target audience', <MarketingList key="aud" k="aud" add="Add audience" hint="Who you're for, a persona each: age, where they are, what they care about and struggle with, and where they spend their time." empty="No audience yet: add one, e.g. Busy office-goers." />],
+      ]}
     />
   );
 }
@@ -37,6 +42,17 @@ function Campaigns() {
       ) : null}
       <Crud k="camp" editable pinnable editInName copyNames photoInTitle confirmDelete="campaign" addLabel="Add campaign"
         defaults={{ side: 'Professional' }} empty="No campaigns yet: add one, e.g. a festival offer or a launch week." />
+    </>
+  );
+}
+
+/** 📡 / 🧭 / 👥 a marketing list (work: kept on the 💼 side), with a "By stage" view for touchpoints. */
+function MarketingList({ k, add, hint, empty, group }: { k: string; add: string; hint: string; empty: string; group?: string }) {
+  return (
+    <>
+      <Hint>{hint}</Hint>
+      <Crud k={k} editable pinnable editInName copyNames photoInTitle confirmDelete={add.replace(/^Add /, '')} addLabel={add} defaults={{ side: 'Professional' }} empty={empty}
+        ownView={group ? { label: 'By journey stage', ic: '🪜', render: (rows, act) => <GroupedCards k={k} rows={rows} groupOf={(r) => r[group] || ''} none="No stage" groupLabel={(g) => <>🪜 {g}</>} onOpen={act.edit} img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🧭</span>)} /> } : undefined} />
     </>
   );
 }

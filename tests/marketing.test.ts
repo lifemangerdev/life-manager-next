@@ -35,3 +35,16 @@ it('📣 social media content: only that album, by post status; 🎯 campaigns w
   expect(el.textContent).toContain('Diwali week');
   expect(el.textContent).toContain('₹100 a lead');
 });
+
+it('📡 Channels, 🧭 Touchpoints (by journey stage) and 👥 Target audience are Marketing tabs', async () => {
+  for (const k of ['mchan', 'touch', 'aud']) expect(C[k].f.find((f) => f.n === 'side'), k).toMatchObject({ hide: true });
+  expect(C.touch.f.find((f) => f.n === 'stage')!.o).toEqual(['Awareness', 'Consideration', 'Purchase', 'Experience / delivery', 'Retention', 'Advocacy']);
+  data.touch = [{ id: 1, name: 'Shop signboard', stage: 'Awareness', side: 'Professional' }];
+  const { Marketing } = await import('@/components/pages/marketing');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Marketing)); });
+  const tabs = [...el.querySelectorAll('button')].map((b) => b.textContent);
+  for (const t of ['🎯 Campaigns', '📡 Channels', '🧭 Touchpoints', '👥 Target audience']) expect(tabs).toContain(t);
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === '🧭 Touchpoints') as HTMLButtonElement).click(); });
+  expect(el.textContent).toContain('Shop signboard');
+});
