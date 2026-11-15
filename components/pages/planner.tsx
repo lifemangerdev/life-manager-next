@@ -2061,23 +2061,66 @@ export function ScheduleWeek() {
   );
 }
 
-const HOUR_PX = 52;
+// 🕒 the Day view's grid: a line every 15, 30 or 45 minutes or every hour; finer steps get taller, so short blocks read
+export const DAY_STEPS: [number, string, number][] = [[15, '15 min', 176], [30, '30 min', 112], [45, '45 min', 80], [60, '1 hr', 52]];
 const toMins = (t?: string) => (t && /^\d{1,2}:\d{2}/.test(t) ? +t.split(':')[0] * 60 + +t.split(':')[1].slice(0, 2) : -1);
+const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+type Plans = { todo: boolean; goal: boolean; ev: boolean };
+
+/**
+ * ⏱️ For time blocking: a day's to-dos, goals and calendar events, as blocks (timed ones) and chips (untimed ones).
+ * A to-do is due that day (open ones): Start–End time, else Start + Duration, else its Due time for 30 min. A calendar
+ * event or meeting at its time, for 30 min. A goal is a chip on its target date or start date.
+ */
+export function plansOn(day: string, list: (k: string) => any[], want: Plans = { todo: true, goal: true, ev: true }) {
+  const timed: { id: string; kind: 'todo' | 'ev'; title: string; s: number; e: number; ic: string }[] = [];
+  const anytime: { id: string; kind: 'todo' | 'goal' | 'ev'; title: string }[] = [];
+  if (want.todo) list('todo').filter((t: any) => t.due === day && todoOpen(t) && !t.arch).forEach((t: any) => {
+    const title = safeText(t.text) || 'To-do', s = toMins(t.from) >= 0 ? toMins(t.from) : toMins(t.dueT);
+    if (s < 0) return void anytime.push({ id: `todo-${t.id}`, kind: 'todo', title });
+    let e = toMins(t.from) >= 0 ? toMins(t.to) : -1;
+    if (e <= s) e = s + (toMins(t.from) >= 0 && +t.dur > 0 ? +t.dur : 30);
+    timed.push({ id: `todo-${t.id}`, kind: 'todo', title, s, e: Math.min(e, 1440), ic: '✅' });
+  });
+  if (want.ev) [['ev', '📌'], ['mt', '💼']].forEach(([k, ic]) => list(k).filter((x: any) => x.date === day).forEach((x: any) => {
+    const title = safeText(x.title) || 'Event', s = toMins(x.time);
+    if (s < 0) anytime.push({ id: `${k}-${x.id}`, kind: 'ev', title: `${ic} ${title}` });
+    else timed.push({ id: `${k}-${x.id}`, kind: 'ev', title, s, e: Math.min(s + 30, 1440), ic });
+  }));
+  if (want.goal) list('goal').filter((g: any) => !g.arch && g.status !== 'Completed').forEach((g: any) => {
+    if (g.by === day) anytime.push({ id: `goal-${g.id}`, kind: 'goal', title: `🏔️ ${safeText(g.title) || 'Goal'} (target)` });
+    else if (g.start === day) anytime.push({ id: `goal-${g.id}`, kind: 'goal', title: `▶️ ${safeText(g.title) || 'Goal'} starts` });
+  });
+  return { timed, anytime };
+}
 
 /**
  * A 24-hour day of a schedule: each activity due that day is a card placed at its time, as tall as it lasts.
  * Overlapping activities sit side by side; one that runs past midnight shows at both ends of the day.
+ * `fixed`: just that day (Today's / Tomorrow's schedule), at that day's own times, without the ones removed from it.
+ * To-dos, goals and calendar events of the day can be shown with them, for time blocking.
  */
-function DayTimeline({ k, only }: { k: string; only?: (r: any) => boolean }) {
-  const { list } = useStore();
-  const [day, setDay] = useState(today());
+function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean; fixed?: string }) {
+  // 👤 Personal / 💼 Work (the switch): only that side's activities, to-dos, goals and events, like the list views
+  const list = useScopedList();
+  const raw = useStore().list;
+  const [picked, setDay] = useState(today());
+  const day = fixed || picked;
   const box = useRef<HTMLDivElement>(null);
-  const cats = list(PROD_CATS_KEY);
+  const cats = raw(PROD_CATS_KEY);
+  // ⏱️ the grid step, and which of to-dos / goals / events show: remembered in this browser
+  const [step, setStepState] = useState(60);
+  const [want, setWantState] = useState<Plans>({ todo: true, goal: true, ev: true });
+  useEffect(() => { try { const v = +(localStorage.getItem('lifemgr-dayv-step') || 0); if (DAY_STEPS.some(([m]) => m === v)) setStepState(v); const w = JSON.parse(localStorage.getItem('lifemgr-dayv-plans') || 'null'); if (w && typeof w === 'object') setWantState((x) => ({ ...x, ...w })); } catch {} }, []);
+  const setStep = (v: number) => { setStepState(v); try { localStorage.setItem('lifemgr-dayv-step', String(v)); } catch {} };
+  const toggle = (key: keyof Plans) => setWantState((x) => { const n = { ...x, [key]: !x[key] }; try { localStorage.setItem('lifemgr-dayv-plans', JSON.stringify(n)); } catch {} return n; });
+  const HOUR_PX = DAY_STEPS.find(([m]) => m === step)?.[2] || 52;
   // `only`: just some of the activities (e.g. one business's, on the ideal schedule's business tabs)
-  const due = list(k).filter((x: any) => occursOn(x, day) && (!only || only(x)));
+  const due = list(k).filter((x: any) => occursOn(x, day) && (!only || only(x)) && (!fixed || !skippedOn(x, day))).map((x: any) => (fixed ? onDay(x, day) : x));
   const untimed = due.filter((x: any) => toMins(x.from) < 0);
-  // one segment per block on screen: [start, end) in minutes
-  type Seg = { x: any; s: number; e: number; col: number; cols: number };
+  const plans = plansOn(day, list, want);
+  // one segment per block on screen: [start, end) in minutes; a plan is a to-do or event block
+  type Seg = { x: any; s: number; e: number; col: number; cols: number; plan?: (typeof plans.timed)[number] };
   const segs: Seg[] = [];
   due.forEach((x: any) => {
     const s = toMins(x.from);
@@ -2087,6 +2130,7 @@ function DayTimeline({ k, only }: { k: string; only?: (r: any) => boolean }) {
     if (e > s) segs.push({ x, s, e, col: 0, cols: 1 });
     else { segs.push({ x, s, e: 1440, col: 0, cols: 1 }); segs.push({ x, s: 0, e, col: 0, cols: 1 }); }
   });
+  plans.timed.forEach((p) => segs.push({ x: { id: p.id, title: p.title }, s: p.s, e: p.e, col: 0, cols: 1, plan: p }));
   segs.sort((a, b) => a.s - b.s || b.e - a.e);
   // side-by-side columns within each group of overlapping blocks
   let group: Seg[] = [], groupEnd = -1;
@@ -2102,7 +2146,7 @@ function DayTimeline({ k, only }: { k: string; only?: (r: any) => boolean }) {
     const i = Math.max(0, prodCatNames(cats).indexOf(cat));
     return `var(--s${(i % 8) + 1})`;
   };
-  const shift = (n: number) => { const d = new Date(day + 'T12:00'); d.setDate(d.getDate() + n); setDay(ld(d)); };
+  const shift = (n: number) => { const d = new Date(picked + 'T12:00'); d.setDate(d.getDate() + n); setDay(ld(d)); };
   // the now line moves every minute
   const [nowM, setNowM] = useState(() => new Date().getHours() * 60 + new Date().getMinutes());
   useEffect(() => { const i = setInterval(() => setNowM(new Date().getHours() * 60 + new Date().getMinutes()), 30000); return () => clearInterval(i); }, []);
@@ -2111,33 +2155,55 @@ function DayTimeline({ k, only }: { k: string; only?: (r: any) => boolean }) {
     const first = segs.length ? segs[0].s : 360;
     if (box.current) box.current.scrollTop = Math.max(0, (first / 60 - 0.5) * HOUR_PX);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [day]);
-  const total = segs.reduce((a, g) => a + (g.e - g.s), 0);
+  }, [day, step]);
+  const acts = segs.filter((g) => !g.plan);
+  const total = acts.reduce((a, g) => a + (g.e - g.s), 0);
+  const lines = Array.from({ length: 1440 / step }, (_, i) => i * step);
   return (
     <div className="card">
       <div className="cn">
-        <button onClick={() => shift(-1)} aria-label="Previous day">‹</button>
+        {fixed ? null : <button onClick={() => shift(-1)} aria-label="Previous day">‹</button>}
         <b>{new Date(day + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</b>
-        <button onClick={() => shift(1)} aria-label="Next day">›</button>
-        <button onClick={() => setDay(today())}>Today</button>
-        <span className="mu" style={{ fontSize: 13, marginLeft: 'auto' }}>{segs.length ? `${due.length - untimed.length} timed · ${fmtSpan(total)}` : 'Nothing timed on this day'}</span>
+        {fixed ? null : <><button onClick={() => shift(1)} aria-label="Next day">›</button><button onClick={() => setDay(today())}>Today</button></>}
+        <span className="mu" style={{ fontSize: 13, marginLeft: 'auto' }}>{acts.length ? `${due.length - untimed.length} timed · ${fmtSpan(total)}` : 'Nothing timed on this day'}{plans.timed.length ? ` · ${plans.timed.length} to-do / event block${plans.timed.length === 1 ? '' : 's'}` : ''}</span>
       </div>
-      {untimed.length ? <div style={{ marginBottom: 8 }}><span className="mu" style={{ fontSize: 12 }}>Anytime: </span>{untimed.map((x: any) => <span key={x.id} className="tag">{x.title}</span>)}</div> : null}
+      <div className="dayv-tools">
+        <span className="vtog" role="group" aria-label="Show a line every">
+          {DAY_STEPS.map(([m, l]) => <button key={m} type="button" className={step === m ? 'on' : ''} aria-pressed={step === m} onClick={() => setStep(m)}>{l}</button>)}
+        </span>
+        <span className="dayv-show" role="group" aria-label="Also show">
+          {([['todo', '✅ To-dos'], ['goal', '🏔️ Goals'], ['ev', '📌 Events']] as const).map(([key, l]) => <label key={key}><input type="checkbox" checked={want[key]} onChange={() => toggle(key)} /> {l}</label>)}
+        </span>
+      </div>
+      {untimed.length || plans.anytime.length ? (
+        <div style={{ marginBottom: 8 }}>
+          <span className="mu" style={{ fontSize: 12 }}>Anytime: </span>
+          {untimed.map((x: any) => <span key={x.id} className="tag">{x.title}</span>)}
+          {plans.anytime.map((p) => <span key={p.id} className={`tag dayv-chip dayv-${p.kind}`} title={p.kind === 'todo' ? 'Due today, no time yet: give it a start time to block it on the day' : undefined}>{p.kind === 'todo' ? '✅ ' : ''}{p.title}</span>)}
+        </div>
+      ) : null}
       <div className="dayv" ref={box}>
         <div className="dayv-grid" style={{ height: 24 * HOUR_PX }}>
-          {Array.from({ length: 24 }, (_, h) => (
-            <div key={h} className="dayv-hr" style={{ top: h * HOUR_PX }}><span>{fmtTime(String(h).padStart(2, '0') + ':00')}</span></div>
+          {lines.map((m) => (
+            <div key={m} className={'dayv-hr' + (m % 60 ? ' dayv-sub' : '')} style={{ top: (m / 60) * HOUR_PX }}><span>{fmtTime(hhmm(m))}</span></div>
           ))}
-          {day === today() ? <div className="dayv-now" style={{ top: (nowM / 60) * HOUR_PX }} title="Now"><span>{fmtTime(`${String(Math.floor(nowM / 60)).padStart(2, '0')}:${String(nowM % 60).padStart(2, '0')}`)}</span></div> : null}
+          {day === today() ? <div className="dayv-now" style={{ top: (nowM / 60) * HOUR_PX }} title="Now"><span>{fmtTime(hhmm(nowM))}</span></div> : null}
           <div className="dayv-lane">
             {segs.map((g, i) => {
               const h = ((g.e - g.s) / 60) * HOUR_PX;
+              const pos = { top: (g.s / 60) * HOUR_PX, height: Math.max(h - 2, 18), left: `calc(${(g.col / g.cols) * 100}% + 2px)`, width: `calc(${100 / g.cols}% - 4px)` };
+              if (g.plan) return (
+                <div key={g.x.id + '-' + i} className={`dayv-card dayv-plan dayv-${g.plan.kind}` + (h < 40 ? ' tight' : '')} style={pos} title={`${g.plan.kind === 'todo' ? 'To-do' : 'Event'}: ${g.plan.title} · ${fmtTime(hhmm(g.s))} ~ ${fmtTime(hhmm(g.e))}`}>
+                  <b>{g.plan.ic} {g.plan.title}</b>
+                  <small>{fmtTime(hhmm(g.s))} ~ {fmtTime(hhmm(g.e))} · {g.plan.kind === 'todo' ? 'To-do' : 'Event'}</small>
+                </div>
+              );
               const c = colorOf(g.x.cat);
               return (
                 <div
                   key={g.x.id + '-' + i}
                   className={'dayv-card' + (h < 40 ? ' tight' : '')}
-                  style={{ top: (g.s / 60) * HOUR_PX, height: Math.max(h - 2, 18), left: `calc(${(g.col / g.cols) * 100}% + 2px)`, width: `calc(${100 / g.cols}% - 4px)`, borderLeftColor: c, background: `color-mix(in srgb, ${c} 16%, var(--sf))` }}
+                  style={{ ...pos, borderLeftColor: c, background: `color-mix(in srgb, ${c} 16%, var(--sf))` }}
                   title={`${g.x.title} · ${fmtTime(g.x.from)}${g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''} · ${fmtSpan(spanMins(g.x.from, g.x.to))}${g.x.cat ? ' · ' + g.x.cat : ''}`}
                 >
                   <b className="withpic">{g.x.photo ? <AttImg att={g.x.photo} alt="" className="logo" /> : null}{g.x.title}</b>
@@ -2343,7 +2409,8 @@ export function ScheduleIdeal() {
   // a business's activity is Work (charts and the Personal / Work switch use it)
   // older activities have no Related to: a business's one counts as Work
   const workIfBiz = (r: any) => { if (r.share === 'Work' && r.cat !== 'Work') patch('schi', r.id, { cat: 'Work' }); };
-  const sideOf = (r: any) => r.share || (bizIds(r).length ? 'Work' : 'Personal');
+  // 💼 linked to a business or job: work (or both, when it says Both), never on 👤 Personal alone, whatever Related to says
+  const sideOf = (r: any) => (bizIds(r).length ? (r.share === 'Both' ? 'Both' : 'Work') : r.share || 'Personal');
   const ideal = useIdealLink();
   // ✨ Ideal schedule (every activity, with its repeat tabs) · 📅 Today's · 🌅 Tomorrow's: remembered in this browser
   const [which, setWhichState] = useState<'ideal' | 'today' | 'tomorrow'>('today');
@@ -2373,6 +2440,12 @@ export function ScheduleIdeal() {
       ))}
     </div>
   );
+  const modeTog = (
+    <div className="vtog" role="group" aria-label="Schedule view" style={{ marginBottom: 8 }}>
+      <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
+      <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
+    </div>
+  );
   // '*' = all activities, '' = personal ones, else a business's id
   const body = (biz: string) => {
     // 👤 Personal: Personal and Both activities; a business's tab: Work and Both ones for it
@@ -2390,6 +2463,7 @@ export function ScheduleIdeal() {
       return (
         <>
           {dayTabs}
+          {modeTog}
           <Hint>{`The same activities as your ideal schedule, for ${label} (${fmtDate(date)}). Change a start time, end time or duration here, or ✕ remove an activity, and only ${label} changes; your ideal schedule and Activity list stay as they are. Add or rename activities in ✨ Ideal schedule.`}</Hint>
           <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <FoldAllSubs rows={onIt} />
@@ -2399,7 +2473,8 @@ export function ScheduleIdeal() {
               onClick={() => list('schi').forEach((r: any) => { if (mine(r) && occursOn(r, date) && (changedOn(r, date) || skippedOn(r, date))) patch('schi', r.id, { times: withDayTimes(r, date, r.from || '', r.to || '', today()), skip: withSkip(r, date, false, today()) }); })}>📋 Make same as ideal schedule{moved + removed.length ? ` (${moved + removed.length} change${moved + removed.length === 1 ? '' : 's'})` : ''}</button>
           </div>
           <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time {label}: <b style={{ color: 'var(--tx)' }}>{totalOf(onIt) || '0 min (0 hr)'}</b> across {onIt.length} activit{onIt.length === 1 ? 'y' : 'ies'}</p>
-          <Crud
+          {/* 🕒 that day on a 24-hour grid, with its to-dos, goals and calendar events for time blocking */}
+          {mode === 'day' ? <><SunLine day={date} onSettings={() => navTo('set', 'x')} /><DayTimeline k="schi" only={biz === '*' ? undefined : mine} fixed={date} /></> : <Crud
             key={`${biz}-${which}`}
             k="schi"
             timeMarks={sunMarks}
@@ -2418,7 +2493,7 @@ export function ScheduleIdeal() {
             // ✕ takes it off this day only; it stays in the ideal schedule and the Activity list
             delAs={{ label: `Remove from ${label}’s schedule (stays in the ideal schedule)`, run: (rs) => skip(rs, true) }}
             extra={[{ l: which === 'today' ? 'Today’s time' : 'Tomorrow’s time', ic: '⏰', after: 'title', cell: (x: any) => <DayTimeCell r={x} date={date} /> }, DURATION_COL[1]]}
-          />
+          />}
         </>
       );
     }

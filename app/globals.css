@@ -102,6 +102,13 @@ form label[hidden],form .mf[hidden]{display:none!important}
 .dayv-grid{position:relative;margin-left:64px}
 .dayv-hr{position:absolute;left:-64px;right:0;border-top:1px solid var(--bd);height:0}.dayv-hr span{position:absolute;left:6px;top:-8px;font-size:11px;color:var(--mu);background:var(--bg);padding:0 4px;white-space:nowrap}
 .dayv-hr:first-child span{top:2px}
+/* 🕒 Day view: finer grid lines (15 / 30 / 45 min) fainter than the hour ones; to-dos and events as dashed blocks */
+.dayv-hr.dayv-sub{border-top-style:dashed;opacity:.55}.dayv-hr.dayv-sub span{font-size:10px}
+.dayv-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 8px}
+.dayv-show{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}.dayv-show label{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
+.dayv-card.dayv-plan{border:1.5px dashed var(--ac);border-left-width:4px;background:color-mix(in srgb,var(--ac) 10%,var(--sf))}
+.dayv-card.dayv-ev{border-color:var(--s3);background:color-mix(in srgb,var(--s3) 12%,var(--sf))}
+.tag.dayv-chip.dayv-todo{border:1px dashed var(--ac)}.tag.dayv-chip.dayv-goal{border:1px dashed var(--s5)}
 .dayv-lane{position:absolute;inset:0 6px 0 0}
 .dayv-card{position:absolute;border-left:4px solid;border-radius:8px;padding:4px 8px;overflow:hidden;display:flex;flex-direction:column;gap:1px;box-shadow:0 1px 3px rgba(0,0,0,.08);font-size:13px}
 .dayv-card b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dayv-card small{color:var(--mu);font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
