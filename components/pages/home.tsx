@@ -1,4 +1,5 @@
 'use client';
+import { useScope } from '@/lib/scope';
 import { ReactNode, createContext, useContext, useEffect, useRef, useState } from 'react';
 import { autoSaver } from '@/lib/autosave';
 import { festivalOn, FIXED_DAYS, MOVING_FESTIVALS } from '@/lib/config';
@@ -123,7 +124,10 @@ export function Scratchpad() {
 
 export function Home() {
   const { S, list } = useStore();
-  const { photos } = usePhotos();
+  const { photos: everyPhoto } = usePhotos();
+  // 👤 / 💼 the switch: On this day shows only that side's photos (one with nothing set is personal)
+  const pScope = useScope();
+  const photos = everyPhoto === null ? null : everyPhoto.filter((x: any) => { const side = x?.share === 'Both' ? 'both' : x?.share === 'Work' || ([] as any[]).concat(x?.biz ?? []).filter(Boolean).length ? 'work' : 'life'; return pScope === 'all' || side === 'both' || side === pScope; });
   const nav = useContext(NavCtx);
   const t = today();
   const dob = S.me && S.me.dob;

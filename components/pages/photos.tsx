@@ -5,6 +5,38 @@ import { fmtDate, today } from '@/lib/util';
 import { AddPopup, Card, CopyBtn, Empty, Popup, SelBar, useSelection } from '../ui';
 import { isUrl } from '../Crud';
 import { NavCtx } from './home';
+import { useScope } from '@/lib/scope';
+import { bizIds, jobLabel } from '@/lib/config';
+
+/** 👤 / 💼 which side a photo is on: Work (or a business's / job's), Both, else personal (older photos with nothing set). */
+export const photoSide = (x: any): 'life' | 'work' | 'both' => (x?.share === 'Both' ? 'both' : x?.share === 'Work' || bizIds(x).length ? 'work' : 'life');
+/** Shown in this Personal / Work mode? */
+export const photoInScope = (x: any, scope: string) => scope === 'all' || photoSide(x) === 'both' || photoSide(x) === scope;
+/** 📌 pinned photos first, then newest first. */
+const photoOrder = (a: any, b: any) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.date).localeCompare(String(a.date)) || b.id - a.id;
+
+/** 👥 Related to (Personal / Work / Both) and which business or job: on adding a photo, and in its details. */
+function PhotoSide({ share, biz, onChange, names }: { share: string; biz: string; onChange?: (share: string, biz: string) => void; names?: boolean }) {
+  const { list } = useStore();
+  const owners: [string, string][] = [...list('biz').map((b: any) => [String(b.id), `🏢 ${b.name || 'Business'}`] as [string, string]), ...list('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string])];
+  return (
+    <span className="pside">
+      <label>👥 Related to
+        <select name={names ? 'share' : undefined} defaultValue={onChange ? undefined : share} value={onChange ? share : undefined} onChange={(e) => onChange?.(e.target.value, e.target.value === 'Personal' ? '' : biz)}>
+          {['Personal', 'Work', 'Both'].map((o) => <option key={o} value={o}>{o}</option>)}
+        </select>
+      </label>
+      {owners.length ? (
+        <label>🏢 Which business or job
+          <select name={names ? 'biz' : undefined} defaultValue={onChange ? undefined : biz} value={onChange ? biz : undefined} onChange={(e) => onChange?.(e.target.value ? (share === 'Personal' ? 'Work' : share) : share, e.target.value)}>
+            <option value="">—</option>
+            {owners.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+          </select>
+        </label>
+      ) : null}
+    </span>
+  );
+}
 
 export const PASSPORT_ALBUM = 'Passport-size photographs';
 // album name → id of its cover photo (albums without one use their newest photo)
@@ -158,6 +190,7 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
   const [askDel, setAskDel] = useState(false);
   // ✂️ the open photo's background removed, on this device: saved as a new photo next to it (the original stays)
   const [bg, setBg] = useState('');
+  const scope = useScope();
   const cutOut = async (cur: any) => {
     try {
       setBg('Getting the photo…');
@@ -225,13 +258,15 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
   const curSrc = useFullSrc(open && photos ? photos.find((x) => x.id === open && (!fixedAlbum || x.album === fixedAlbum)) || null : null);
   if (photos === null) return <Empty>Loading photos…</Empty>;
 
-  const pool = fixedAlbum ? photos.filter((x) => x.album === fixedAlbum) : photos;
-  const albums = [...new Set([...photos.map((x) => x.album), ...(S[ALBUMS_KEY] || [])])].sort();
+  // 👤 / 💼 the switch: only this side's photos (passport photos are always yours)
+  const sided = fixedAlbum ? photos : photos.filter((x) => photoInScope(x, scope));
+  const pool = fixedAlbum ? sided.filter((x) => x.album === fixedAlbum) : sided;
+  const albums = [...new Set([...sided.map((x) => x.album), ...(scope === 'work' ? [] : S[ALBUMS_KEY] || [])])].sort();
   const tags = [...new Set(pool.flatMap((x) => x.tags || []))].sort();
   const list = pool
     .filter((x) => fixedAlbum || !album || x.album === album)
     .filter((x) => !tag || (x.tags || []).includes(tag))
-    .sort((a, b) => b.date.localeCompare(a.date) || b.id - a.id);
+    .sort(photoOrder);
   const cur = open ? pool.find((x) => x.id === open) : null;
 
   const upload = async (e: FormEvent<HTMLFormElement>, done: () => void) => {
@@ -247,6 +282,8 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
       album: fixedAlbum || String(fd.get('album') || '').trim() || 'General',
       caption: String(fd.get('caption') || ''),
       tags: [...new Set(String(fd.get('tags') || '').split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean))],
+      // 👥 Personal / Work / Both, and a business or job
+      ...(fixedAlbum ? {} : { share: String(fd.get('share') || 'Personal'), ...(String(fd.get('biz') || '') ? { biz: [String(fd.get('biz'))] } : {}) }),
     });
     setMsg('Uploading…');
     try {
@@ -269,6 +306,8 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
     await photoDB.put({ ...photo, album });
     await reload();
   };
+  // a photo's details changed (pinned, Personal / Work…), saved as it is otherwise
+  const savePhoto = async (photo: any, ch: Record<string, any>) => { await photoDB.put({ ...photo, ...ch }); await reload(); };
 
   const removeMany = async () => {
     for (const x of list.filter((x) => pick.has(x.id))) await photoDB.remove(x.id);
@@ -304,6 +343,7 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
             </label>
           )}
           <label>💬 {fixedAlbum ? 'Size / purpose' : 'Caption'}<input name="caption" placeholder={fixedAlbum ? 'e.g. 35×45 mm, white background' : ''} /></label>
+          {fixedAlbum ? null : <PhotoSide names share={scope === 'work' ? 'Work' : 'Personal'} biz="" />}
           <label>🏷️ Tags<input name="tags" list="tagl" placeholder="e.g. family, trip — or a contact's name" autoComplete="off" /><datalist id="tagl">{tags.map((t) => <option key={t} value={t} />)}</datalist></label>
           <button className="btn">Upload</button>
         </form>
@@ -356,6 +396,7 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
               <img src={x.th || x.data || x.url} alt={x.caption} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
               {/* where it came from, e.g. 👤 a contact's photo, 📓 a journal entry's */}
               {(() => { const u = photoUses(x, listOf)[0]; return u && u.ic !== '🖼️' ? <i className="puse" title={u.l} aria-label={u.l}>{u.ic}</i> : null; })()}
+              {x.pinned ? <i className="ppin" title="Pinned to the top" aria-label="Pinned">📌</i> : null}
               <span>{x.caption || fmtDate(x.date)}</span>
             </button>
           ))}
@@ -378,6 +419,8 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
             ))}</p>
             {(cur.tags || []).length ? <p>{cur.tags.map((t: string) => <button key={t} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => { setTag(t); setOpen(null); }}>{cur.con ? '👤' : '#'} {t}</button>)}</p> : null}
             {fixedAlbum ? null : <AlbumMove key={cur.id} photo={cur} albums={albums} onMove={(album) => move(cur, album)} />}
+            {fixedAlbum ? null : <PhotoSide key={`side-${cur.id}`} share={cur.share || 'Personal'} biz={String(bizIds(cur)[0] || '')} onChange={(share, b) => void savePhoto(cur, { share, biz: b ? [b] : [] })} />}
+            <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} aria-pressed={!!cur.pinned} onClick={() => void savePhoto(cur, { pinned: cur.pinned ? undefined : Date.now() })}>{cur.pinned ? '📌 Unpin' : '📌 Pin to top'}</button>{' '}
             {onCover ? <><button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => onCover(cur)}>🖼️ Set as album cover</button>{' '}</> : null}
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} disabled={bgBusy} onClick={() => cutOut(cur)} title="Cut out the subject, on this device (the first time downloads a ~40 MB AI model)">✂️ {bgBusy ? 'Working…' : 'Remove background'}</button>{' '}
             <button className="btn" onClick={() => { setOpen(null); setBg(''); }}>Close</button>{' '}
@@ -426,15 +469,18 @@ export function Photos() {
 function Albums({ covers, setCovers, saved, setSaved, onOpen }: {
   covers: Record<string, number>; setCovers: (c: Record<string, number>) => void; saved: string[]; setSaved: (l: string[]) => void; onOpen: (album: string) => void;
 }) {
-  const { photos, reload } = usePhotos();
+  const { photos: everyPhoto, reload } = usePhotos();
+  const scope = useScope();
+  // 👤 / 💼 the switch: only this side's photos and albums
+  const photos = everyPhoto === null ? null : everyPhoto.filter((x) => photoInScope(x, scope));
   const [renaming, setRenaming] = useState('');
   const [name, setName] = useState('');
   const [picking, setPicking] = useState('');
   const [err, setErr] = useState('');
   const [newName, setNewName] = useState<string | null>(null);
   if (photos === null) return <Empty>Loading albums…</Empty>;
-  const albums = [...new Set([...photos.map((x) => x.album), ...saved])].sort();
-  const inAlbum = (a: string) => photos.filter((x) => x.album === a).sort((p, q) => q.date.localeCompare(p.date) || q.id - p.id);
+  const albums = [...new Set([...photos.map((x) => x.album), ...(scope === 'work' ? [] : saved)])].sort();
+  const inAlbum = (a: string) => photos.filter((x) => x.album === a).sort(photoOrder);
   const coverOf = (a: string) => { const ps = inAlbum(a); return ps.find((x) => x.id === covers[a]) || ps[0]; };
 
   const rename = async (from: string) => {
