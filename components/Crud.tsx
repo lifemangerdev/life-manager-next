@@ -203,6 +203,16 @@ function MultiCheck({ f, initial }: { f: Field; initial: string[] }) {
   const opts = f.o === DAYS ? weekDays() : (f.o as string[]);
   const [sel, setSel] = useState<string[]>(initial.filter((o) => opts.includes(o)));
   const all = sel.length === opts.length, some = sel.length > 0 && !all;
+  // under headings (e.g. feelings: 🌞 Pleasant, 🌿 Calm…), as chips to tick
+  if (f.groups) return (
+    <div className="ms ms-groups">
+      {f.groups.map(([g, xs]) => (
+        <div key={g} className="ms-group"><b>{g}</b>
+          <div>{xs.map((o) => <label key={o} className={'ms-chip' + (sel.includes(o) ? ' on' : '')}><input type="checkbox" name={f.n} value={o} checked={sel.includes(o)} onChange={(e) => setSel(e.target.checked ? [...sel, o] : sel.filter((x) => x !== o))} /> {o}</label>)}</div>
+        </div>
+      ))}
+    </div>
+  );
   return (
     <div className="ms">
       {f.any ? null : (
@@ -1090,6 +1100,14 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
     return <input name={f.n} type="checkbox" defaultChecked={!!defaults?.[f.n]} />;
   }
   if (t === 'phone') return <PhoneInput f={f} initial={String(defaults?.[f.n] ?? '')} code={String(defaults?.[f.cc || 'cc'] || cc || '+91')} />;
+  // 😊 big buttons in a row (the mood faces), one picked
+  if (t === 'select' && f.pills) return (
+    <div className="pills" role="radiogroup" aria-label={f.l}>
+      {((f.o || []) as string[]).slice().reverse().map((o, i) => { const [ic, ...w] = o.split(' '); return (
+        <label key={o} className="pill"><input type="radio" name={f.n} value={o} defaultChecked={defaults?.[f.n] === o} required={!f.opt && i === 0} /><span className="pill-ic">{ic}</span><small>{w.join(' ')}</small></label>
+      ); })}
+    </div>
+  );
   if (t === 'select') return <SelectBox f={f} cur={defaults?.[f.n]} />;
   const def = defaults?.[f.n] ?? (t === 'date' && !f.blank && f.n !== 'dob' ? today() : f.now ? new Date().toTimeString().slice(0, 5) : '');
   if (t === 'color') return <input name={f.n} type="color" defaultValue={String(def || '#5b8ff9')} required={isRequired(f)} title={f.ph} />;

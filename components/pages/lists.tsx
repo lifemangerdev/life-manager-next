@@ -6,7 +6,7 @@ import { buildRows, keyOf, matchField, nameFieldOf, rowsFromPaste, sheetCsvUrl }
 import { loadXlsx } from '@/lib/export';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, C, Field, isPinned, jobLabel, MOODS, FEELINGS, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, C, Field, isPinned, jobLabel, MOODS, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { cm, fmtDate, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
@@ -3596,7 +3596,9 @@ export function Moods() {
               {done ? <p className="mu" role="status" style={{ margin: '6px 0 0', fontSize: 13 }}>{done}</p> : null}
             </div>
           </Card>
-          <Crud k="mood" editable confirmDelete="mood entry" addLabel="Add with details" empty="Nothing logged yet: tap how you feel above." dayBreak="date" />
+          {/* ＋ with details: starts today, at the time it is now */}
+          <Crud k="mood" editable confirmDelete="mood entry" addLabel="Add with details" empty="Nothing logged yet: tap how you feel above." dayBreak="date"
+            defaults={{ time: (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })() }} />
         </>
       )}
       analytics={<MoodAnalytics rows={rows} />}

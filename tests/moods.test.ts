@@ -45,3 +45,17 @@ it('📓 a journal entry shows that day’s feelings, and logs one with a tap', 
   await act(async () => { (el.querySelector('button[aria-label="Log: Okay"]') as HTMLButtonElement).click(); });
   expect(added[0]).toEqual(['mood', expect.objectContaining({ date: today(), mood: '😐 Okay' })]);
 });
+
+it('＋ Add with details: now’s time, the mood as faces, feelings grouped with emojis, no “What I was doing”', async () => {
+  const { Moods } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Moods)); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Add with details/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  const form = document.querySelector('form') as HTMLFormElement;
+  const d = new Date(), now = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  expect((form.elements.namedItem('time') as HTMLInputElement).value.slice(0, 2)).toBe(now.slice(0, 2));
+  expect([...form.querySelectorAll('.pills .pill small')].map((x) => x.textContent)).toEqual(['Terrible', 'Bad', 'Okay', 'Good', 'Great']);
+  expect([...form.querySelectorAll('.ms-group > b')].map((x) => x.textContent)).toEqual(['🌞 Pleasant', '🌿 Calm', '🌧️ Low', '⚡ Tense']);
+  expect(form.textContent).toContain('😊 Happy');
+  expect(form.textContent).not.toContain('What I was doing');
+});
