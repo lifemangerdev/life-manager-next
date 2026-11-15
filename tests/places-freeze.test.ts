@@ -64,3 +64,23 @@ it('🏘️ Sector / Locality indents a sub-locality under its parent, and a sub
   expect(cell('DLF Phase 3').style.paddingLeft).toBe('34px');
   expect(cell('U Block').style.paddingLeft).toBe('58px');
 });
+
+it('↳ a sector’s form shows its inner sub-localities; saving keeps them in step with each one’s Sub-locality of', async () => {
+  const { Places } = await import('@/components/pages/lists');
+  const patches: any[] = [];
+  store.patch = (k: string, id: any, ch: any) => patches.push([k, id, ch]);
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Places)); });
+  const tab = [...el.querySelectorAll('[role="tab"]')].find((t) => /Sector \/ Locality/.test(t.textContent || '')) as HTMLButtonElement;
+  await act(async () => { tab.click(); });
+  const edit = el.querySelector('button[aria-label="Edit Sector 24"]') as HTMLButtonElement;
+  await act(async () => { edit.click(); });
+  const form = document.querySelector('form') as HTMLFormElement;
+  expect(form.textContent).toContain('Inner sub-localities');
+  expect(new FormData(form).getAll('kids').map(String)).toEqual(['2']);
+  await act(async () => { form.requestSubmit(); });
+  expect(patches.some(([k, id, ch]) => k === 'sect' && id === 1 && 'kids' in ch && ch.kids === undefined)).toBe(true);
+  // DLF Phase 3 stays in it: nothing unlinked
+  expect(patches.some(([, id, ch]) => id === 2 && 'parent' in ch)).toBe(false);
+  store.patch = () => {};
+});

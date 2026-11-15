@@ -1173,6 +1173,9 @@ export const C: Record<string, Collection> = {
     f('loc', 'Address', '📍', 'text', { opt: true, maps: true, ph: 'Search it with Google, or paste a Google Maps link' }),
     // ↳ a locality inside a bigger one (e.g. S Block inside DLF Phase 3): it's listed indented under it
     f('parent', 'Sub-locality of', '↳', 'ref', { ref: 'sect', rl: sectLabel, none: '— (not part of another)', opt: true, search: true, noCol: true, noShow: true }),
+    // ↳ the other way round: the sub-localities inside it (Places › Sub-localities). Not kept on the row: picking one sets its
+    // Sub-locality of to this one (and unpicking clears it), and the form shows the ones that are in it now
+    f('kids', 'Inner sub-localities', '↳', 'ref', { ref: 'sect', many: true, search: true, rl: sectLabel, opt: true, noCol: true, noShow: true }),
     ...REGION_F(),
     // 🧭 the sectors / localities next to it (picked, or kept from the nearest ones Google Maps finds)
     f('borders', 'Borders with', '🧭', 'ref', { ref: 'sect', many: true, search: true, rl: sectLabel, opt: true, filter: true }),
@@ -1180,7 +1183,7 @@ export const C: Record<string, Collection> = {
     f('notes', 'Notes', '🗒️'),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true })], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
     // the add / edit form in three boxes: what it is, where it is, and the rest
-    sections: [['📝 Main', ['name', 'eclass', 'loc', 'parent']], ['📍 Location info', ['city', 'pin', 'state', 'country', 'borders']], ['🗂️ Other', ['tags', 'notes', 'photo', '__pics']]] },
+    sections: [['📝 Main', ['name', 'eclass', 'loc', 'parent', 'kids']], ['📍 Location info', ['city', 'pin', 'state', 'country', 'borders']], ['🗂️ Other', ['tags', 'notes', 'photo', '__pics']]] },
   // 🔖 Lists › Custom tags: your own tags, suggested in every Tags box across the app
   ctag: { f: [f('name', 'Tag', '🔖', 'text', { ph: 'e.g. urgent, family, side project' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. ⭐' }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'name', asc: true, unique: 'name' },
   // 🏨 Lists › Places › Hotels
