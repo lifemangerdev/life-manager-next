@@ -1099,6 +1099,17 @@ export const C: Record<string, Collection> = {
       ['📝 Main', ['word', 'parent', 'meaning', 'ex', 'photo']],
       ['🗂️ Other', ['subj', 'area', 'prio', 'tags', 'found', 'pos', 'weak', 'sa', 'hi', 'lang', 'tpl', 'date', 'status', '__pics']],
     ] },
+  // 🎤 Study › Fav Music › Fav singers: the singers you love (each shows the songs of theirs in your list)
+  sing: { f: [f('name', 'Singer', '🎤', 'combo', { from: [['mus', 'artist'], ['nm', 'name']], ph: 'e.g. Arijit Singh' }),
+    f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+    f('genre', 'Genres', '🎸', 'multi', { o: ['Pop', 'Rock', 'Hip-Hop / Rap', 'R&B / Soul', 'Electronic / Dance', 'Indie', 'Jazz', 'Blues', 'Classical', 'Country', 'Folk', 'Metal', 'Punk', 'Reggae', 'Latin', 'K-Pop', 'Bollywood', 'Indian Classical', 'Sufi', 'Devotional', 'Lo-fi', 'Soundtrack', 'Other'], opt: true, filter: true }),
+    f('lang', 'Languages', '🗣️', 'chips', { opt: true, filter: true, from: [['mus', 'lang'], ['sing', 'lang']], ph: 'e.g. Hindi, Punjabi' }),
+    f('country', 'From', '🌍', 'combo', { opt: true, filter: true, from: [['sing', 'country']], ph: 'e.g. India' }),
+    f('why', 'Why I love them', '💜', 'text', { para: true, opt: true, ph: 'Their voice, their range, the memories…' }),
+    f('url', 'Listen link', '🎧', 'url', { opt: true, ph: 'Spotify / YouTube channel' }),
+    f('rank', 'Favourite rank', '🏆', 'number', { opt: true, ph: '1 = most loved' }),
+    f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }),
+    f('notes', 'Notes', '🗒️')], sort: 'rank', asc: true, unique: 'name' },
   mus: { f: [f('title', 'Song', '🎵', 'text', { opt: true }), f('photo', 'Cover art', '🖼️', 'file', { img: true, opt: true }), f('artist', 'Singer', '🎤', 'combo', { ...NOT_MET_PICK, from: [['nm', 'name'], ['mus', 'artist']], ph: 'Search figures or type a singer' }), f('lyr', 'Lyricist', '✍️', 'combo', { ...NOT_MET_PICK, from: [['nm', 'name'], ['mus', 'lyr']], ph: 'Search figures or type a lyricist' }), f('album', 'Album', '💿', 'text', { opt: true }), f('dur', 'Duration', '⏱️', 'text', { opt: true, p: '[0-9]{1,3}:[0-5][0-9]', ph: 'm:ss, e.g. 3:45' }), f('pls', 'Playlists', '📃', 'chips', { opt: true, from: [['mpl', 'name'], ['mus', 'pls']], ph: 'Pick or type a playlist' }), f('genre', 'Genre', '🎸', 'select', { o: MUSIC_GENRES, none: 'Select genre', opt: true, filter: true }), LANG_F(), f('url', 'Listen link', '🔗', 'text', { opt: true, askFirst: true, web: true, ph: 'Spotify / YouTube link' }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
   crs: {
     f: [

@@ -1096,18 +1096,19 @@ export function Music() {
     r.forEach((x: any) => { const v = String(x[n] || '').trim(); if (v) by[v] = (by[v] || 0) + 1; });
     return Object.entries(by).sort((a, b) => b[1] - a[1])[0]?.[0] || '—';
   };
-  const [tab, setTab] = useState<'songs' | 'pl' | 'an'>('songs');
+  const [tab, setTab] = useState<'songs' | 'sing' | 'pl' | 'an'>('songs');
   // a playlist opened from the Playlists tab: its songs, with new songs added straight into it
   const [pl, setPl] = useState('');
   return (
     <>
       <div className="sub">
         <button className={tab === 'songs' ? 'on' : ''} onClick={() => { setTab('songs'); setPl(''); }}>🎵 Favourite Music</button>
+        <button className={tab === 'sing' ? 'on' : ''} onClick={() => { setTab('sing'); setPl(''); }}>🎤 Fav singers ({list('sing').length})</button>
         <button className={tab === 'pl' ? 'on' : ''} onClick={() => { setTab('pl'); setPl(''); }}>📃 Playlists</button>
         <button className={tab === 'an' ? 'on' : ''} onClick={() => setTab('an')}>📊 Analytics</button>
         <InfoTip text="Paste a YouTube or Spotify link in “Listen link” and the song name, duration, language and cover art are filled in — plus the singer when the title or channel names one (Spotify also gives the album). The language is a guess from the title — change it if it’s off." />
       </div>
-      {tab === 'an' ? (
+      {tab === 'sing' ? <FavSingers /> : tab === 'an' ? (
         <Stats>
           <Stat l="🎵 Songs" v={r.length} />
           <Stat l="📃 Playlists" v={playlistNames(list).length} />
@@ -3190,5 +3191,30 @@ export function Competitors() {
       }
       analytics={analytics}
     />
+  );
+}
+
+/**
+ * 🎤 Fav Music › Fav singers: the singers you love, each with the songs of theirs in your Favourite Music (matched by
+ * name), a photo from Figures when they're there, and ＋ to add every singer you already have songs of.
+ */
+function FavSingers() {
+  const { list, add, patch } = useStore();
+  const key = (v: any) => String(v ?? '').trim().toLowerCase();
+  const songs = list('mus');
+  const songsOf = (r: any) => songs.filter((m: any) => key(m.artist) === key(r.name));
+  const have = new Set(list('sing').map((x: any) => key(x.name)));
+  const missing = [...new Map(songs.map((m: any) => [key(m.artist), String(m.artist || '').trim()])).entries()].filter(([k, n]) => k && n && !have.has(k)).map(([, n]) => n);
+  // the photo they have in Figures (Not met), when this one has none
+  const figPhoto = (r: any) => list('nm').find((x: any) => key(x.name) === key(r.name))?.photo;
+  const addAll = () => { const now = Date.now(); missing.forEach((n, i) => { const photo = figPhoto({ name: n }); add('sing', { id: now + i, name: n, ...(photo ? { photo } : {}), created: new Date().toISOString() }); }); };
+  return (
+    <>
+      <Hint>The singers you love. Each shows their songs from your Favourite Music (by the singer’s name on the song). 🏆 Rank them to put your most loved first.</Hint>
+      {missing.length ? <div className="lbar" style={{ justifyContent: 'flex-start' }}><button type="button" className="fclear" onClick={addAll} title={missing.join(', ')}>＋ Add the {missing.length} singer{missing.length === 1 ? '' : 's'} from your songs</button></div> : null}
+      <Crud k="sing" editable pinnable editInName copyNames photoInTitle confirmDelete="singer" addLabel="Add singer" empty="No favourite singers yet: add one, or add the singers of your songs above."
+        onAdded={(r) => { if (!r.photo && figPhoto(r)) patch('sing', r.id, { photo: figPhoto(r) }); }}
+        extra={[{ l: 'Your songs', ic: '🎵', after: 'name', cell: (r) => { const xs = songsOf(r); return xs.length ? <span title={xs.map((m: any) => m.title).join(', ')}><b>{xs.length}</b> <span className="mu">· {xs.slice(0, 3).map((m: any) => m.title).join(', ')}{xs.length > 3 ? '…' : ''}</span></span> : <span className="mu">—</span>; } }]} />
+    </>
   );
 }
