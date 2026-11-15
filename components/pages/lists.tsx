@@ -1864,10 +1864,20 @@ export function PlacePage({ k, r, dist, onClose, onEdit, onOpenSect }: { k: stri
   };
   const d = dist.on ? dist.get(r) : undefined;
   const fields = C[k].f.filter((f) => f.n !== 'notes' && f !== C[k].f[0]);
-  const facts = fields.map((f) => [f, shown(f)] as const).filter(([, v]) => v !== null);
+  // 📏 how far and 🧭 which way it is from you, right under its name
+  const dir = d?.to && dist.here ? compass(dist.here, d.to) : '';
+  const far: [string, string, ReactNode][] = [
+    ['__dist', '📏 Distance', !dist.has(r) ? <span className="mu">Add its address to see how far it is</span>
+      : !dist.on ? <button type="button" className="lk" onClick={dist.enable}>📍 Show distance from me</button>
+      : d === undefined ? <span className="mu">Working it out…</span>
+      : d === null ? <span className="mu">Couldn’t work it out (check the Google Maps key in Settings)</span>
+      : <b title={d.approx ? 'Straight line (Google couldn’t give the road distance)' : 'By road, from where you are now'}>{fmtDist(d)}{d.approx ? <span className="mu" style={{ fontWeight: 400 }}> (straight line)</span> : null}</b>],
+    ['__dir', '🧭 Direction', dir ? <span>{COMPASS_IC[dir]} {dir} of you</span> : dist.on && dist.has(r) && d === undefined ? <span className="mu">Working it out…</span> : null],
+  ];
+  const facts = [...far.filter(([, , v]) => v !== null).map(([n, l, v]) => [{ n, ic: '', l } as unknown as Field, v] as const), ...fields.map((f) => [f, shown(f)] as const).filter(([, v]) => v !== null)];
   const name = String(r.title || r.name || 'Untitled');
   return (
-    <FullView title={name} meta={<span className="mu">{d ? `📏 ${fmtDist(d)}${d.to && dist.here ? ` · ${COMPASS_IC[compass(dist.here, d.to)]} ${compass(dist.here, d.to)} of you` : ''}` : null}</span>} onClose={onClose} onEdit={onEdit}>
+    <FullView title={name} onClose={onClose} onEdit={onEdit}>
       <div className="sect-page">
         {r.photo ? <AttImg att={r.photo} alt="" className="sect-cover" /> : null}
         {facts.length ? <dl className="kv">{facts.map(([f, v]) => <div key={f.n}><dt>{f.ic} {f.l}</dt><dd>{v}</dd></div>)}</dl> : <p className="mu">No details yet: ✏️ Edit to add some.</p>}
@@ -2197,7 +2207,8 @@ export function Places() {
   const saveNear = (w: number, d: string[]) => { setWithinState(w); setDirsState(d); try { localStorage.setItem('lifemgr-places-near', JSON.stringify({ within: w, dirs: d })); } catch {} };
   useEffect(() => { try { if (localStorage.getItem('lifemgr-places-view') === 'plc') setPlcViewState('plc'); } catch {} }, []);
   const setPlcView = (v: 'all' | 'plc') => { setPlcViewState(v); try { localStorage.setItem('lifemgr-places-view', v); } catch {} };
-  const dist = usePlaceDistances(tab === 'plc' && plcView === 'all' ? allRows : list(tab), String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim(), S.weatherLoc, S.prof?.defLoc);
+  // 📄 a place opened from a sector's page (another tab's) is worked out too, so its page can say how far it is
+  const dist = usePlaceDistances([...(tab === 'plc' && plcView === 'all' ? allRows : list(tab)), ...(placePage ? [placePage.r] : [])], String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim(), S.weatherLoc, S.prof?.defLoc);
   const distCol: Extra = { l: 'Distance', ic: '📏', after: tab === 'plc' ? 'title' : tab === 'bldg' ? 'addr' : 'name', cell: (r) => {
     if (!dist.on) return null;
     if (!dist.has(r)) return <span className="mu" title="Add its Google Maps location (or address) to see how far it is">—</span>;
