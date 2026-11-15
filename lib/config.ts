@@ -1474,6 +1474,10 @@ export const C: Record<string, Collection> = {
       // 🏭 what kind of business it is (pick or type your own; past ones suggested)
       // 🤝 where you stand with them: ✅ Active (working with us), 🛟 Backup (can work with), ⛔ Rejected (not working with)
       f('vstatus', 'Status', '🤝', 'select', { o: ['Active', 'Backup', 'Rejected'], vic: (_l, v) => ({ Active: '✅', Backup: '🛟', Rejected: '⛔' } as Record<string, string>)[v] || '', none: '—', opt: true, filter: true, inline: true }),
+      // 🌐 its social pages (opened from the card and table)
+      f('ig', 'Instagram', '📸', 'url', { opt: true, noCol: true, ph: 'https://instagram.com/…' }),
+      f('xl', 'X (Twitter)', '𝕏', 'url', { opt: true, noCol: true, ph: 'https://x.com/…' }),
+      f('li', 'LinkedIn', '💼', 'url', { opt: true, noCol: true, ph: 'https://linkedin.com/company/…' }),
       f('bnature', 'Business nature', '🏭', 'combo', { opt: true, filter: true, o: ['Manufacturer', 'Wholesaler / Distributor', 'Retailer', 'Service provider', 'Trader', 'E-commerce', 'Real estate developer', 'Consultant / Agency', 'Freelancer', 'Government', 'Non-profit', 'Other'], from: [['ven', 'bnature']], ph: 'e.g. Retailer, Manufacturer' }),
       f('pref', 'Preferred?', '⭐', 'checkbox', { filter: true }),
       // your own labels (wholesale, online, near home…): typed freely, past ones suggested, and a filter
@@ -1495,6 +1499,7 @@ export const C: Record<string, Collection> = {
     // the add / edit form in two boxes: who they are, and the rest
     sections: [
       ['📝 Main', ['name', 'logo', 'share', 'biz', 'wcat', 'vstatus', 'isLead', 'isCust', 'vcat', 'bnature', 'pref']],
+      ['🌐 Social media', ['ig', 'xl', 'li']],
       ['🗂️ Other', ['addr', 'sect', 'bldg', 'web', 'phone', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
     ],
   },
