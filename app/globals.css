@@ -1092,3 +1092,5 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 
 /* 💼 business profile (Profile in Work mode) */
 .bizprof{display:grid;gap:0}.bizprof-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px 14px}.bizprof-grid label{display:grid;gap:4px;font-size:13px;color:var(--mu)}.bizprof-grid label.wide{grid-column:1/-1}.bizprof-grid input,.bizprof-grid textarea{color:var(--tx)}
+
+.ct-pic{width:28px;height:28px;border-radius:6px;object-fit:cover;flex:none}.lk.ct-open{background:none;border:0;padding:0;color:inherit;cursor:pointer;font:inherit;text-align:left}.lk.ct-open:hover b{text-decoration:underline}

@@ -2171,7 +2171,8 @@ function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon, onMoveSubs }: {
         <div key={c.id}>
           <div className="ct-row ct-main">
             <input type="checkbox" className="selck" aria-label={`Select ${c.name}`} checked={act.picked(c)} onChange={() => act.toggle(c)} />
-            <span><b>{c.icon ? `${c.icon} ` : ''}{c.name}</b> <small className="mu">{uses(c.name)} expense{uses(c.name) === 1 ? '' : 's'}</small></span>
+            {c.photo ? <AttImg att={c.photo} alt="" className="logo ct-pic" /> : null}
+            <span>{onOpen ? <button type="button" className="lk ct-open" title="Open its page: everything filed under it" onClick={() => onOpen(c)}><b>{c.icon ? `${c.icon} ` : ''}{c.name}</b></button> : <b>{c.icon ? `${c.icon} ` : ''}{c.name}</b>} <small className="mu">{uses(c.name)} expense{uses(c.name) === 1 ? '' : 's'}</small></span>
             <button type="button" className="x" title="Add a sub-category" aria-label={`Add a sub-category to ${c.name}`} onClick={() => { const v = window.prompt(`New sub-category of ${c.name}`); if (v !== null) change(c, null, v); }}>↳＋</button>
             {onOpen ? <button type="button" className="x" title="Open its page: everything filed under it" aria-label={`Open ${c.name}`} onClick={() => onOpen(c)}>↗</button> : null}
             <button type="button" className="x" title="Edit" aria-label={`Edit ${c.name}`} onClick={() => act.edit(c)}>✏️</button>
@@ -2210,7 +2211,9 @@ export function Categories() {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const card = (c: any, work: boolean, tag: ReactNode) => (
     <>
-      <h4>{c.icon ? c.icon + ' ' : ''}{c.name}</h4>
+      {/* 🖼️ its cover photo, like Lists › Areas (no icon or chart colour on the card) */}
+      {c.photo ? <AttImg att={c.photo} alt={c.name} className="cph" /> : null}
+      <h4>{c.name}</h4>
       <div>{(c.subs || []).length ? c.subs.map((s: string) => <span key={s} className="tag">{s}</span>) : <span className="mu">No sub-categories</span>}</div>
       {tag ? <div>{tag}</div> : null}
       <small className="mu">{used(c.name, work)} expense{used(c.name, work) === 1 ? '' : 's'}</small>
@@ -2261,7 +2264,8 @@ export function Categories() {
           const t = catTxn(list, setKey);
           syncTwin(t.list, t.setKey, 'fin', c, after, S.ttRun);
         })}
-        ownView={{ label: 'Indented', ic: '↳', only: true, render: (rows, act) => (
+        onOpen={(c) => setOpenCat({ c, work: false })} rowAct={openBtn((c) => setOpenCat({ c, work: false }))} galleryHide={['icon', 'color']}
+        ownView={{ label: 'Indented', ic: '↳', first: true, render: (rows, act) => (
           <CatTree rows={rows} act={act} uses={(v) => usedIn(v, false)} onMoveSubs={moveSubs(FIN_CATS_KEY, false)} onOpen={(c) => setOpenCat({ c, work: false })} onSubIcon={(c, sub, icon) => patch(FIN_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs, moved) => {
             patch(FIN_CATS_KEY, c.id, { subs, edited: new Date().toISOString() });
             if (moved) { const t = catTxn(list, setKey); renameFinUses(t.list, t.setKey, `${c.name}${SUB_SEP}${moved[0]}`, `${c.name}${SUB_SEP}${moved[1]}`); }
@@ -2284,7 +2288,8 @@ export function Categories() {
       <Hint>Used by anything Related to Work: expenses, budgets and vendors, for all your businesses. Renaming one also updates the work rows filed under it. One with the same name as a main Business area stays the same in both.</Hint>
       <Crud k={BIZ_CATS_KEY} empty="No business categories — add one." editable reorderable confirmDelete="category"
         bulk={bulkEmoji((c, icon) => { const after = { ...c, icon, edited: new Date().toISOString() }; patch(BIZ_CATS_KEY, c.id, after); biz.onFinEdited(c, after); })}
-        ownView={{ label: 'Indented', ic: '↳', only: true, render: (rows, act) => (
+        onOpen={(c) => setOpenCat({ c, work: true })} rowAct={openBtn((c) => setOpenCat({ c, work: true }))} galleryHide={['icon', 'color']}
+        ownView={{ label: 'Indented', ic: '↳', first: true, render: (rows, act) => (
           <CatTree rows={rows} act={act} uses={(v) => usedIn(v, true)} onMoveSubs={moveSubs(BIZ_CATS_KEY, true)} onOpen={(c) => setOpenCat({ c, work: true })} onSubIcon={(c, sub, icon) => patch(BIZ_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs) => {
             const after = { ...c, subs, edited: new Date().toISOString() };
             patch(BIZ_CATS_KEY, c.id, after);

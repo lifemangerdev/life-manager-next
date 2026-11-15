@@ -708,8 +708,8 @@ describe('Finance categories, indented', () => {
     const html = renderToString(h(Categories));
     store.list = list;
     expect(html).toContain('ct-sub');
-    // always this view: no buttons to leave it, and a saved choice can't hide it
-    expect(html).not.toContain('aria-label="View"');
+    // it opens indented, and Table, Gallery and List are there too
+    for (const v of ['Table', 'Gallery', 'List', 'Indented']) expect(html).toContain(v);
     expect(html).toContain('Grocery');
   });
 });
