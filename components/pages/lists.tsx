@@ -26,7 +26,7 @@ import { useBizAreas } from '../useBizAreas';
 import { syncBackLinks } from '@/lib/backlinks';
 import { regionOfPlace } from '@/lib/geo';
 import { Contacts as OrganizationContacts, hasWorkRole, Ledger } from './people';
-import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
+import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerFor, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
 import { inertBox } from '@/lib/links';
 import { cleanHtml, makeChecklist, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
 import { fromPlace } from '@/lib/placeitems';
@@ -1571,7 +1571,14 @@ function fillFromLink(form: HTMLFormElement, url: string) {
 export const isShort = (r: any) => /youtube\.com\/shorts\/|instagram\.com\/reels?\/|tiktok\.com\/|facebook\.com\/reel/i.test(String(r?.url || '')) || (+r?.dur > 0 && +r.dur <= 1);
 /** Videos: 🗂️ All · ▶️ Videos (longer ones) · 📱 Shorts (Reels) · 📊 Analytics; each list keeps its To watch / In progress / Watched tabs. */
 export function Videos() {
-  const { list, patch } = useStore();
+  const { S, list, patch, add, setKey } = useStore();
+  const nav = useContext(NavCtx);
+  // ▶ the Time Tracker on a video (filed under Study, like a course), and the time invested in it
+  const vidLink = (r: any) => `video:${r.id}`;
+  const play = (r: any) => (String(S[RUN_KEY]?.todoId || '') === vidLink(r)
+    ? <span className="mu">⏺ Running</span>
+    : <button type="button" className="ttplay" title={`Start timer for “${r.title}”`} aria-label={`Start timer for ${r.title}`} onClick={() => { startTimerFor(r.title || 'Video', 'Study', vidLink(r), S[RUN_KEY], add, setKey); nav('timer', 'x'); }}>▶</button>);
+  const timeCol: Extra = { l: 'Time invested', ic: '⏱️', cell: (r) => <span className="ttime">{fmtDur(totalMins(list('tt').filter((t: any) => String(t.todoId) === vidLink(r))))}{play(r)}</span> };
   const all = list('video');
   // 🖼️ a video without a cover takes its course's (a module without one, its course's): a copy, so it stays if the course's changes
   const copying = useRef(new Set<string>());
@@ -1603,7 +1610,7 @@ export function Videos() {
     take('lang', 'lang'); take('inst', 'creator');
   };
   const vlist = (key: string, only?: (r: any) => boolean, empty = 'No videos saved yet.') => (
-    <StatusList key={key} k="video" label="Videos" noAnalytics only={only} statuses={['To watch', 'In progress', 'Watched']} empty={empty} tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} person={['Creator / YouTuber', 'creator']} onChange={fromCourse} extra={[skillsCol('video')]} sortFields={['prio']} />
+    <StatusList key={key} k="video" label="Videos" noAnalytics only={only} statuses={['To watch', 'In progress', 'Watched']} empty={empty} tabs={[['To watch', '🍿 To watch'], ['In progress', '▶️ In progress'], ['Watched', '✅ Watched']]} person={['Creator / YouTuber', 'creator']} onChange={fromCourse} extra={[timeCol, skillsCol('video')]} rowAct={play} sortFields={['prio']} />
   );
   const longs = all.filter((r: any) => !isShort(r)), shorts = all.filter(isShort);
   const mins = (rs: any[]) => rs.reduce((a: number, r: any) => a + (+r.dur || 0), 0);

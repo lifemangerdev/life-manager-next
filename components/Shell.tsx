@@ -25,6 +25,7 @@ import { MeContactSync } from './MeContactSync';
 import { WORK_HIDDEN_TABS } from '@/lib/workshare';
 import { flippedTheme, themeNow } from '@/lib/dnd';
 import { AskClaude } from './AskClaude';
+import { JournalFab } from './JournalFab';
 import { QuickCapture } from './QuickCapture';
 import { PageCover } from './PageCover';
 import { Logo } from './Logo';
@@ -650,6 +651,7 @@ function AppShell() {
         <NativeAlarms />
         <MuscleWords />
         <AskClaude />
+        <JournalFab go={go} here={route.tab === 'jr'} />
         <QuickCapture go={go} />
         <LockScreen />
         <WorkShareSync />

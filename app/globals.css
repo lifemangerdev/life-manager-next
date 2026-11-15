@@ -1124,3 +1124,5 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 .mood-days{display:flex;align-items:flex-end;gap:3px;height:90px}.mood-day{flex:1;height:100%;display:flex;align-items:flex-end}.mood-day i{display:block;width:100%;border-radius:4px 4px 0 0}
 .fsect-all{display:flex;gap:8px;justify-content:flex-end;margin:0 0 6px}.fsect-tog{background:none;border:0;padding:0;font:inherit;font-weight:600;cursor:pointer;color:inherit}
 .fsect.fold .fsect-a::before{content:'▾';margin-right:6px}.fsect.fold.shut .fsect-a::before{content:'▸'}.fsect.shut>:not(legend){display:none!important}
+.jr-fab{position:fixed;right:16px;bottom:64px;z-index:150;padding:10px 16px;border:1px solid var(--bd);border-radius:24px;background:var(--sf);color:var(--tx);font:inherit;font-weight:600;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.15)}.jr-fab:hover{border-color:var(--ac)}
+@media print{.jr-fab{display:none}}

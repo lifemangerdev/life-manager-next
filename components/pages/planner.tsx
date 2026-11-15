@@ -1,4 +1,5 @@
 'use client';
+import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
 import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
 import { bizIds, C, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues } from '@/lib/config';
@@ -3507,8 +3508,7 @@ const snippet = (r: any, n: number) => {
 const plainToHtml = (t: string) => `<p style="white-space:pre-wrap;margin:4px 0 0">${String(t || '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c])}</p>`;
 
 /** Entry the Journal page opens in full view next time it mounts (set by the Overview card before navigating). */
-let pendingJournalId: number | null = null;
-export const openJournalEntry = (id: number) => { pendingJournalId = id; };
+export { openJournalEntry };
 
 /** Journal page: the entries, and a Template tab for the daily template new entries start from. */
 export function Journal() {
@@ -3554,7 +3554,7 @@ function JournalEntries() {
   };
   const [editing, setEditing] = useState<any>(null);
   const [pendingDel, setPendingDel] = useState<any>(null);
-  const [viewId, setViewId] = useState<number | null>(() => { const id = pendingJournalId; pendingJournalId = null; return id; });
+  const [viewId, setViewId] = useState<number | null>(() => takeJournalEntry());
   const [full, fullBtn] = useFullEditor();
   const remove = (r: any) => {
     [r.photo, ...[].concat(r.pics || [])].forEach((a: any) => { if (a && !a.url) attDB.remove(a.id).catch(() => {}); });
