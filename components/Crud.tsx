@@ -2,7 +2,7 @@
 import { createPortal } from 'react-dom';
 import { scheduleDayMinute } from '@/lib/shiftSchedule';
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
+import { ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
 import { MEAL_SLOTS } from '@/lib/meals';
 import { blocksOf, boldParts, indentLines, inList, isFormatted, ListNode, nextMarker, toggleList } from '@/lib/richtext';
@@ -2599,8 +2599,8 @@ export function Crud({
     return (c.asc ? cmp : -cmp) || b.id - a.id;
   };
   // 📌 pin / unpin a row: it stays at the top of the list
-  const pinBtn = (r: any) => (pinnable && !readOnly ? <button type="button" className={'x pin-btn' + (r.pin ? ' on' : '')} title={r.pin ? 'Unpin (back to its usual place)' : 'Pin to top'} aria-label={`${r.pin ? 'Unpin' : 'Pin'} ${nameOf(r) || 'row'}`} aria-pressed={!!r.pin} onClick={() => patch(k, r.id, { pin: r.pin ? undefined : Date.now() })}>📌</button> : null);
-  const sortedRows = applyFilters(c.f, base, flt, list, !!c.done, nameF).sort((a, b) => (pinnable ? (b.pin ? 1 : 0) - (a.pin ? 1 : 0) : 0) || cmpRows(a, b));
+  const pinBtn = (r: any) => (pinnable && !readOnly ? <button type="button" className={'x pin-btn' + (isPinned(r) ? ' on' : '')} title={isPinned(r) ? 'Unpin (back to its usual place)' : 'Pin to top'} aria-label={`${isPinned(r) ? 'Unpin' : 'Pin'} ${nameOf(r) || 'row'}`} aria-pressed={isPinned(r)} onClick={() => patch(k, r.id, pinPatch(r))}>📌</button> : null);
+  const sortedRows = applyFilters(c.f, base, flt, list, !!c.done, nameF).sort((a, b) => (pinnable ? (isPinned(b) ? 1 : 0) - (isPinned(a) ? 1 : 0) : 0) || cmpRows(a, b));
   // parent → children tree (each level in the current sort order); a child whose parent is filtered out shows at the top level
   const depth = new Map<any, number>();
   const rows = (() => {
@@ -2686,7 +2686,7 @@ export function Crud({
   // 📌 pinned rows in their own section, like the habit tracker's: a "📌 Pinned (n)" divider above them and an
   // "Everything else (n)" one above the rest (a sub-row goes with its top row)
   const byIdAll = new Map(rows.map((r: any) => [String(r.id), r]));
-  const pinGroup = (r: any) => { let cur = r; for (let n = 0; parentField && cur?.[parentField] && n < 20; n++) { const up = byIdAll.get(String(cur[parentField])); if (!up) break; cur = up; } return !!cur?.pin; };
+  const pinGroup = (r: any) => { let cur = r; for (let n = 0; parentField && cur?.[parentField] && n < 20; n++) { const up = byIdAll.get(String(cur[parentField])); if (!up) break; cur = up; } return isPinned(cur); };
   const pinnedN = pinnable ? rows.filter(pinGroup).length : 0;
   const pinHead = (i: number): string => {
     if (!pinnedN || pinnedN === rows.length || !paged[i]) return '';

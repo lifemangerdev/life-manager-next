@@ -6,7 +6,7 @@ import { buildRows, keyOf, matchField, rowsFromPaste, sheetCsvUrl } from '@/lib/
 import { loadXlsx } from '@/lib/export';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, C, Field, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, C, Field, isPinned, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
@@ -2104,7 +2104,7 @@ function AllPlaces({ rows, kinds, dist, onOpen, onPage }: { rows: any[]; kinds: 
   const shown = rows.filter((r) => (!only || r.__k === only) && words.every((w) => `${r.__name} ${r.__kind} ${sectName(r)} ${roadName(r)} ${r.city || ''} ${r.addr || ''}`.toLowerCase().includes(w)));
   const m = (r: any) => { const d = dist.get(r); return d ? d.m : Infinity; };
   // 📌 pinned ones (pinned in their own tab) first
-  shown.sort((a, b) => { const x = m(a), y = m(b); return (b.pin ? 1 : 0) - (a.pin ? 1 : 0) || (order === 'asc' ? x - y : order === 'desc' ? (x === Infinity || y === Infinity ? x - y : y - x) : 0) || a.__name.localeCompare(b.__name); });
+  shown.sort((a, b) => { const x = m(a), y = m(b); return (isPinned(b) ? 1 : 0) - (isPinned(a) ? 1 : 0) || (order === 'asc' ? x - y : order === 'desc' ? (x === Infinity || y === Infinity ? x - y : y - x) : 0) || a.__name.localeCompare(b.__name); });
   return (
     <>
       <div className="lbar" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
@@ -2125,8 +2125,8 @@ function AllPlaces({ rows, kinds, dist, onOpen, onPage }: { rows: any[]; kinds: 
           <tbody>{shown.map((r, i) => {
             const d = dist.on ? dist.get(r) : undefined;
             // 📌 pinned ones in their own section, as in each tab
-            const pinN = shown.filter((x) => x.pin).length;
-            const head = !pinN || pinN === shown.length ? '' : i === 0 && r.pin ? `📌 Pinned (${pinN})` : i > 0 && shown[i - 1].pin && !r.pin ? `Everything else (${shown.length - pinN})` : '';
+            const pinN = shown.filter(isPinned).length;
+            const head = !pinN || pinN === shown.length ? '' : i === 0 && isPinned(r) ? `📌 Pinned (${pinN})` : i > 0 && isPinned(shown[i - 1]) && !isPinned(r) ? `Everything else (${shown.length - pinN})` : '';
             return (
               <Fragment key={`${r.__k}:${r.id}`}>{head ? <tr className="hdivrow"><td colSpan={99}><div className="hdiv pin-div" role="separator"><span>{head}</span></div></td></tr> : null}
               <tr style={{ cursor: 'pointer' }} onClick={() => onOpen(r)} title={`Open in ${r.__kind}s`}>

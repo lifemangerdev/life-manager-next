@@ -89,7 +89,8 @@ it('📌 a place can be pinned to the top of its tab', async () => {
   const { Places } = await import('@/components/pages/lists');
   const patches: any[] = [];
   const saved = data.mall;
-  data.mall = [{ id: 1, name: 'Ambience' }, { id: 2, name: 'Zebra Mall', pin: 5 }];
+  // a PIN code (Places' `pin`) is not a pin to the top
+  data.mall = [{ id: 1, name: 'Ambience', pin: '122002' }, { id: 2, name: 'Zebra Mall', pin: '122001', pinned: 5 }, { id: 3, name: 'Cyber Hub', pin: '122002' }];
   store.patch = (k: string, id: any, ch: any) => patches.push([k, id, ch]);
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Places)); });
@@ -99,9 +100,9 @@ it('📌 a place can be pinned to the top of its tab', async () => {
   expect(names[0]).toContain('Zebra Mall');
   // in their own section, like the habit tracker's
   const divs = [...el.querySelectorAll('tr.hdivrow')].map((x) => x.textContent);
-  expect(divs).toEqual(['📌 Pinned (1)', 'Everything else (1)']);
+  expect(divs).toEqual(['📌 Pinned (1)', 'Everything else (2)']);
   const pin = el.querySelector('button[aria-label="Pin Ambience"]') as HTMLButtonElement;
   await act(async () => { pin.click(); });
-  expect(patches.find(([k, id]) => k === 'mall' && id === 1)?.[2].pin).toBeGreaterThan(0);
+  expect(patches.find(([k, id]) => k === 'mall' && id === 1)?.[2].pinned).toBeGreaterThan(0);
   data.mall = saved; store.patch = () => {};
 });

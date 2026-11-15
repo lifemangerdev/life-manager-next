@@ -391,6 +391,13 @@ export const wcatIcon = (l: (k: string) => any[], v: string) => {
   return '';
 };
 /** Asked once the life area is Work. */
+/**
+ * 📌 Pinned to the top of its list: kept as `pinned` (a time). Places' `pin` is their PIN code, so it never counts; an
+ * early pin saved as `pin` (a time, not a PIN code) still does, until it's unpinned.
+ */
+export const isPinned = (r: any) => !!r?.pinned || (typeof r?.pin === 'number' && r.pin > 1e11);
+/** The change that pins or unpins a row. */
+export const pinPatch = (r: any) => (isPinned(r) ? { pinned: undefined, ...(typeof r?.pin === 'number' && r.pin > 1e11 ? { pin: undefined } : {}) } : { pinned: Date.now() });
 export const WCAT_F = f('wcat', 'Business area', '🧩', 'select', { opts: wcatValues, vic: wcatIcon, none: '—', opt: true, filter: true, showWhen: [['cat', ['Work']], ['biz', ['*']]] }); // or once a business is picked
 
 // how often a schedule activity or habit repeats; shared (rolled up) between an activity and its linked habit
