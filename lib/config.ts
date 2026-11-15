@@ -1331,7 +1331,7 @@ export const C: Record<string, Collection> = {
       // 🏘️ the sector / locality it's in, from Lists › Places › Sector / locality (a new name adds it there)
       f('sect', 'Sector / locality', '🏘️', 'ref', { ref: 'sect', rl: sectLabel, rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'sector' }),
       // 🏢 the office building it's in, from Lists › Places › Office buildings (a new name adds it there)
-      f('bldg', 'Office building', '🏢', 'ref', { ref: 'bldg', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'office building' }),
+      f('bldg', 'Office building', '🏢', 'ref', { ref: 'bldg', rl: sectLabel, rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'office building' }),
       // a vendor that's also a software (e.g. Canva): it shows in Lists › Software too, with its name, logo, website and platforms
       f('isSw', 'Is it a software also?', '💻', 'checkbox'),
       f('plat', 'Platform type', '📱', 'multi', { o: PLATS, opt: true, showWhen: ['isSw', ['on']] }),
