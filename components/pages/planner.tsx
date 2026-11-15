@@ -1331,6 +1331,8 @@ export function Habits() {
           <Crud
             k="hab"
             editable
+            // the tick box and Name stay put while the table scrolls sideways
+            freeze
             photoInTitle
             reorderable
             confirmDelete="habit"
