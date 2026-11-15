@@ -557,6 +557,19 @@ const WHERE = ['addr', 'city', 'state', 'country', 'pin', 'sect', 'road'];
 export const RES_TYPES: any[] = ['Single-family detached homes', 'Townhomes', { g: 'Apartment / Condo', o: ['Low-rise apartment', 'Mid-rise apartment', 'High-rise apartment'] }, 'Duplex / Triplex / Quadplex', 'Township'];
 
 
+/**
+ * 🕘 When a place is open: its working days, and one opening–closing time for them all, or (ticked) each day's own.
+ */
+const WEEK_DAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+const WORK_HOURS_F = (): Field[] => [
+  f('wdays', 'Working days', '📅', 'multi', { o: WEEK_DAYS, opt: true, filter: true }),
+  f('diffHours', 'Different timings on different days?', '🔀', 'checkbox', { noCol: true }),
+  f('tOpen', 'Opens at', '🕘', 'time', { opt: true, hideWhen: ['diffHours', ['on']] }),
+  f('tClose', 'Closes at', '🕖', 'time', { opt: true, hideWhen: ['diffHours', ['on']] }),
+  ...WEEK_DAYS.map((d) => f(`h${d.slice(0, 3)}`, `${d} timings`, '🕘', 'text', { opt: true, noCol: true, showWhen: ['diffHours', ['on']], ph: 'e.g. 09:00–19:00 (blank: closed)' })),
+];
+const WORK_HOURS = ['wdays', 'diffHours', 'tOpen', 'tClose', ...WEEK_DAYS.map((d) => `h${d.slice(0, 3)}`)];
+
 /** ✅ Ready?: this category / area is sorted (organised, nothing left to settle); on finance categories and areas, filterable. */
 const READY_CAT_F = () => f('ready', 'Ready? (sorted)', '✅', 'checkbox', { yn: ['Sorted', 'Not sorted yet'], filter: true });
 /** 🔗 Link with (asked when adding a category or area): the twin list's ones that aren't linked yet; picking one takes its name. */
@@ -1290,13 +1303,15 @@ export const C: Record<string, Collection> = {
     // 👥 the people there, linked with Relationships › contacts (a new one can be added right here)
     ...([['founder', 'Founder', '🚀'], ['salesMgr', 'Sales manager', '💼'], ['commMgr', 'Community manager', '🤝'], ['facMgr', 'Facility manager', '🛠️']] as const).map(([n, l, ic]) =>
       f(n, l, ic, 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, addNew: 'contact', noCol: true })),
+    ...WORK_HOURS_F(),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
     sections: [
       ['📝 Main', ['name', 'brand', 'email', 'phone']],
       ['📍 Location', ['addr', 'sect', 'city', 'state', 'pin', 'road', 'country']],
       ['👥 Contact info', ['founder', 'salesMgr', 'commMgr', 'facMgr']],
       ['💰 Pricing', ['monthRate', 'cabinRate', 'dayRate']],
-      ['🗂️ Others', ['tags', 'photo', '__pics', 'eclass', 'seats', 'hours', 'amen', 'rating', 'web', 'notes']],
+      ['🕘 Working days & timings', ['hours', ...WORK_HOURS]],
+      ['🗂️ Others', ['tags', 'photo', '__pics', 'eclass', 'seats', 'amen', 'rating', 'web', 'notes']],
     ] },
   // 🚦 Lists › Places › Chowks: traffic intersections (crossings, roundabouts), with the roads that meet there
   chowk: { f: [f('name', 'Chowk / intersection', '🚦', 'text', { ph: 'e.g. IFFCO Chowk, Rajiv Chowk' }), ECON_F(),
@@ -1354,8 +1369,9 @@ export const C: Record<string, Collection> = {
     f('road', 'On road', '🛣️', 'ref', { ref: 'road', rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', none: '—', opt: true, filter: true, search: true, addNew: 'road' }),
     // 🏢 the companies / organizations in it (Lists › Organization); kept in step with each one's own Office building
     f('orgs', 'Companies / organizations sitting here', '🏛️', 'ref', { ref: 'ven', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true }),
+    ...WORK_HOURS_F(),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
-    sections: [['📝 Main', ['name', 'eclass', 'dev', 'pstat', 'photo', 'addr', 'city', 'state', 'country', 'pin', 'sect', 'road', 'orgs']], ['🗂️ Other', ['__pics', 'notes']]] },
+    sections: [['📝 Main', ['name', 'eclass', 'dev', 'pstat', 'photo', 'addr', 'city', 'state', 'country', 'pin', 'sect', 'road', 'orgs']], ['🕘 Working days & timings', WORK_HOURS], ['🗂️ Other', ['__pics', 'notes']]] },
   plc: { f: [f('title', 'Place', '📍'), ECON_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search a place or paste a Google Maps link' }), REGION('city'), REGION('state'), REGION('country'), PIN_F(), f('carpet', 'Carpet size', '📏', 'text', { opt: true, ph: 'e.g. 850 sq ft', noCol: false }), f('super', 'Super size', '📐', 'text', { opt: true, ph: 'e.g. 1,100 sq ft' }), f('ptype', 'Place type', '🧭', 'select', { o: ['City', 'House', 'Co-study place', 'Beach', 'Mountain', 'Nature', 'Landmark', 'Restaurant / Cafe', 'Amusement / Water Park', 'Educational institute', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['Want to visit', 'Visited'] }), f('first', 'First time visited', '🛬', 'date', { blank: true }), f('lastv', 'Last time visited', '🔁', 'date', { blank: true }), f('freq', 'Visit frequently?', '⭐', 'checkbox', { filter: true }),
     // 📦 the budget items kept here (e.g. Home office: Study table, Chair), like a bag's contents; each item's 📍 Related to place follows it
     f('items', 'What’s here', '📦', 'links', { opt: true, ph: 'Search your budget items, e.g. Study table, Chair', links: [['bud', 'name', '🎯 Budget item', 'photo']] }),

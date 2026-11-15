@@ -21,14 +21,23 @@ it('🤝 a vendor has a status: Active (working with us), Backup (can work with)
 
 it('💻 a co-working space’s form: Main, Location, Contact info (linked contacts), Others; every field has a place', () => {
   const s = C.cowork.sections!;
-  expect(s.map(([t]) => t)).toEqual(['📝 Main', '📍 Location', '👥 Contact info', '💰 Pricing', '🗂️ Others']);
+  expect(s.map(([t]) => t)).toEqual(['📝 Main', '📍 Location', '👥 Contact info', '💰 Pricing', '🕘 Working days & timings', '🗂️ Others']);
   expect(s[0][1]).toEqual(['name', 'brand', 'email', 'phone']);
   expect(s[1][1].slice(0, 5)).toEqual(['addr', 'sect', 'city', 'state', 'pin']);
   expect(s[2][1]).toEqual(['founder', 'salesMgr', 'commMgr', 'facMgr']);
   for (const n of s[2][1]) expect(C.cowork.f.find((f) => f.n === n)).toMatchObject({ t: 'ref', ref: 'con', addNew: 'contact' });
   expect(s[3][1]).toEqual(['monthRate', 'cabinRate', 'dayRate']);
   expect(C.cowork.f.find((f) => f.n === 'cabinRate')!.l).toContain('excl. taxes');
-  expect(s[4][1][0]).toBe('tags');
+  expect(s[5][1][0]).toBe('tags');
   const listed = new Set(s.flatMap(([, ns]) => ns));
   expect(C.cowork.f.filter((f) => !listed.has(f.n) && !f.hide).map((f) => f.n)).toEqual([]);
+});
+
+it('🕘 co-working spaces and office buildings ask their working days, and one timing for all or each day’s own', () => {
+  for (const k of ['cowork', 'bldg']) {
+    const f = (n: string) => C[k].f.find((x) => x.n === n)!;
+    expect(f('wdays'), k).toMatchObject({ t: 'multi', o: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'] });
+    expect(f('tOpen'), k).toMatchObject({ t: 'time', hideWhen: ['diffHours', ['on']] });
+    expect(f('hMon'), k).toMatchObject({ showWhen: ['diffHours', ['on']] });
+  }
 });
