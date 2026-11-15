@@ -20,6 +20,7 @@ import { MIN_PASSWORD } from '@/lib/store';
 import { DARK_FROM, DARK_TO } from '@/lib/dnd';
 import { previewSound, SOUNDS } from '../Reminders';
 import { firstName, speak, testCloudVoice, withName } from '@/lib/speak';
+import { WidgetLinks } from '../WidgetInstall';
 import { remOn, REM_KEYS } from './planner';
 import { APP_LANGS } from '@/lib/i18n';
 
@@ -762,6 +763,7 @@ export function Settings() {
             </form>
           </Card>
           <DefaultLocation />
+          <Card title="📲 Home-screen shortcuts"><WidgetLinks /></Card>
           <Card title="🗺️ Google Maps">
             <form onSubmit={saveLook}>
               <label>

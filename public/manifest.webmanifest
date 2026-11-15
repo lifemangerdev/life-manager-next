@@ -10,10 +10,77 @@
   "orientation": "any",
   "background_color": "#f6f5f1",
   "theme_color": "#2f7a5b",
-  "categories": ["productivity", "lifestyle", "finance"],
+  "categories": [
+    "productivity",
+    "lifestyle",
+    "finance"
+  ],
   "icons": [
-    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Schedule",
+      "short_name": "Schedule",
+      "url": "/schedule",
+      "icons": [
+        {
+          "src": "/w/schedule/icon",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Diet",
+      "short_name": "Diet",
+      "url": "/diet",
+      "icons": [
+        {
+          "src": "/w/diet/icon",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Habit Tracker",
+      "short_name": "Habits",
+      "url": "/habit-tracker",
+      "icons": [
+        {
+          "src": "/w/habit-tracker/icon",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Vision and Goals",
+      "short_name": "Goals",
+      "url": "/vision-and-goals",
+      "icons": [
+        {
+          "src": "/w/vision-and-goals/icon",
+          "sizes": "512x512",
+          "type": "image/png"
+        }
+      ]
+    }
   ]
 }

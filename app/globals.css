@@ -1081,3 +1081,9 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 .gmap-box{width:100%;height:min(70vh,560px);border-radius:12px;overflow:hidden;background:var(--fill)}.gmap-el{width:100%;height:100%}
 .gmap-card{font:14px/1.4 system-ui,sans-serif;color:#1d2320;padding:2px}.gmap-card .lk{font-weight:700;font-size:15px}
 .imp-btn{font-weight:600}
+/* 📲 home-screen shortcut pages (/w/<page>) */
+.widget-pg{max-width:560px;margin:0 auto;padding:32px 16px;display:grid;gap:20px}
+.widget-card{background:var(--sf);border:1px solid var(--bd);border-radius:16px;padding:24px;display:grid;gap:12px;justify-items:start}
+.widget-card h1{margin:0;font-size:24px}.widget-ic{border-radius:22%;box-shadow:0 4px 14px rgba(0,0,0,.15)}
+.widget-steps{margin:0;padding-left:20px;display:grid;gap:4px}
+.widget-more h2{font-size:15px;margin:0 0 8px}.widget-more div{display:flex;flex-wrap:wrap;gap:6px}.widget-more a{text-decoration:none}
