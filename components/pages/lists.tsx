@@ -1599,13 +1599,19 @@ export function BulkSet({ k, rows, onDone }: { k: string; rows: any[]; onDone?: 
     // a row can't be part of itself, so a ticked row isn't offered as the parent
     : f.t === 'ref' ? list(f.ref!).filter((r: any) => !(f.n === 'parent' && f.ref === k && rows.some((x) => String(x.id) === String(r.id)))).map((r: any) => [String(r.id), String(f.rl ? f.rl(r) : r.name || r.title || r.id)])
     : f.t === 'checkbox' ? [['1', 'Yes'], ['', 'No']] : null;
+  // 💡 a typed field (brand / operator, city, lines, tags…): what's already used, offered as you type (a new one can be typed)
+  const suggest: string[] = !f || choices ? [] : [...new Set([
+    ...((Array.isArray(f.o) ? f.o : []) as any[]).filter((o) => typeof o === 'string'),
+    ...((f.from || []) as [string, string][]).flatMap(([lk, ln]) => list(lk).flatMap((r: any) => ([] as any[]).concat(r?.[ln] ?? []))),
+    ...list(k).flatMap((r: any) => ([] as any[]).concat(r?.[f.n] ?? [])),
+  ].map((x) => String(x ?? '').trim()).filter((x) => x && x !== '[object Object]'))].sort((a, b) => a.localeCompare(b));
   const apply = () => {
     if (!f) return;
     const edited = new Date().toISOString();
     rows.forEach((r) => {
       const value = f.t === 'checkbox' ? v === '1' : f.t === 'number' ? (v === '' ? '' : +v)
         : f.t === 'tags' ? [...new Set([...([] as any[]).concat(r[f.n] || []), v.trim().replace(/^#+/, '')].filter(Boolean))]
-        : (f.t === 'ref' && f.many) || f.t === 'multi' ? (v ? [v] : []) : v;
+        : (f.t === 'ref' && f.many) || f.t === 'multi' || f.t === 'chips' ? (v ? [v] : []) : v;
       patch(k, r.id, { [f.n]: value, edited });
     });
     setN(''); setV(''); onDone?.();
@@ -1618,7 +1624,8 @@ export function BulkSet({ k, rows, onDone }: { k: string; rows: any[]; onDone?: 
       </select>
       {f ? (choices
         ? <select aria-label={`New ${f.l}`} value={v} onChange={(e) => setV(e.target.value)} style={{ width: 'auto', maxWidth: 220 }}><option value="">{f.t === 'checkbox' ? 'No' : '— (clear)'}</option>{choices.filter(([c]) => c !== '').map(([c, l]) => <option key={c} value={c}>{l}</option>)}</select>
-        : <input aria-label={`New ${f.l}`} value={v} onChange={(e) => setV(e.target.value)} placeholder={f.t === 'tags' ? 'Tag to add' : `New ${f.l.toLowerCase()} (empty clears)`} type={f.t === 'number' ? 'number' : 'text'} style={{ width: 180 }} />) : null}
+        : <input aria-label={`New ${f.l}`} list={suggest.length ? `bulk-${k}-${f.n}` : undefined} value={v} onChange={(e) => setV(e.target.value)} placeholder={f.t === 'tags' ? 'Tag to add' : `New ${f.l.toLowerCase()} (empty clears)`} type={f.t === 'number' ? 'number' : 'text'} style={{ width: 180 }} />) : null}
+      {f && suggest.length ? <datalist id={`bulk-${k}-${f.n}`}>{suggest.map((x) => <option key={x} value={x} />)}</datalist> : null}
       {f ? <button type="button" className="fclear" disabled={f.t === 'tags' && !v.trim()} onClick={apply}>Set on {rows.length.toLocaleString('en-IN')}</button> : null}
     </span>
   );
