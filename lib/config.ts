@@ -1144,7 +1144,7 @@ export const C: Record<string, Collection> = {
     f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }),
     f('notes', 'Notes', '🗒️')], sort: 'rank', asc: true, unique: 'name' },
   mus: { f: [f('title', 'Song', '🎵', 'text', { opt: true }), f('photo', 'Cover art', '🖼️', 'file', { img: true, opt: true }), f('artist', 'Singer', '🎤', 'combo', { ...NOT_MET_PICK, from: [['nm', 'name'], ['mus', 'artist']], ph: 'Search figures or type a singer' }), f('lyr', 'Lyricist', '✍️', 'combo', { ...NOT_MET_PICK, from: [['nm', 'name'], ['mus', 'lyr']], ph: 'Search figures or type a lyricist' }), f('album', 'Album', '💿', 'text', { opt: true }), f('dur', 'Duration', '⏱️', 'text', { opt: true, p: '[0-9]{1,3}:[0-5][0-9]', ph: 'm:ss, e.g. 3:45' }), f('pls', 'Playlists', '📃', 'chips', { opt: true, from: [['mpl', 'name'], ['mus', 'pls']], ph: 'Pick or type a playlist' }), f('genre', 'Genre', '🎸', 'select', { o: MUSIC_GENRES, none: 'Select genre', opt: true, filter: true }), LANG_F(), f('url', 'Listen link', '🔗', 'text', { opt: true, askFirst: true, web: true, ph: 'Spotify / YouTube link' }), // ❤️ a song you love most: the heart by its name (click to switch), and a filter
-    f('love', 'Loved?', '❤️', 'checkbox', { yn: ['❤️ Loved', 'Not loved'], filter: true, noCol: true, opt: true }),
+    f('love', 'Loved?', '❤️', 'checkbox', { yn: ['❤️ Loved', 'Not loved'], filter: true, noCol: true, opt: true, hide: true, noShow: true }),
     f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'e.g. workout, rainy day, road trip' }),
     f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
   crs: {

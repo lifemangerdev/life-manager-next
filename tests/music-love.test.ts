@@ -24,3 +24,20 @@ it('🎵 songs have ❤️ love (click the heart by the name; a filter) and tags
   await act(async () => { heart.click(); });
   expect(patches).toEqual([['mus', 2, { love: true }]]);
 });
+
+it('❤️ is only the heart by the name: no Loved? switch in the form or on cards, but still a filter', async () => {
+  const { Crud } = await import('@/components/Crud');
+  const el = document.createElement('div'); document.body.append(el);
+  let api: any;
+  localStorage.setItem('lifemgr-view-mus', 'gallery');
+  await act(async () => { createRoot(el).render(h(Crud as any, { k: 'mus', empty: '', editable: true, controller: (a: any) => (api = a) })); });
+  expect(el.querySelector('.ccard')!.textContent).not.toContain('Loved');
+  await act(async () => { api.edit(data.mus[0]); });
+  const form = document.querySelector('form') as HTMLFormElement;
+  expect(form.textContent).not.toContain('Loved?');
+  // its value is kept when the song is saved
+  expect((form.elements.namedItem('love') as HTMLInputElement | null)?.value).toBeTruthy();
+  const filt = [...el.querySelectorAll('button')].find((b) => /Filter/.test(b.textContent || '')) as HTMLButtonElement;
+  await act(async () => { filt.click(); });
+  expect(el.textContent).toMatch(/Loved/);
+});
