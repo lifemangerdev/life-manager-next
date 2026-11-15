@@ -84,3 +84,21 @@ it('↳ a sector’s form shows its inner sub-localities; saving keeps them in s
   expect(patches.some(([, id, ch]) => id === 2 && 'parent' in ch)).toBe(false);
   store.patch = () => {};
 });
+
+it('📌 a place can be pinned to the top of its tab', async () => {
+  const { Places } = await import('@/components/pages/lists');
+  const patches: any[] = [];
+  const saved = data.mall;
+  data.mall = [{ id: 1, name: 'Ambience' }, { id: 2, name: 'Zebra Mall', pin: 5 }];
+  store.patch = (k: string, id: any, ch: any) => patches.push([k, id, ch]);
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Places)); });
+  const tab = [...el.querySelectorAll('[role="tab"]')].find((t) => /Malls/.test(t.textContent || '')) as HTMLButtonElement;
+  await act(async () => { tab.click(); });
+  const names = [...el.querySelectorAll('td.tname')].map((td) => td.textContent || '');
+  expect(names[0]).toContain('Zebra Mall');
+  const pin = el.querySelector('button[aria-label="Pin Ambience"]') as HTMLButtonElement;
+  await act(async () => { pin.click(); });
+  expect(patches.find(([k, id]) => k === 'mall' && id === 1)?.[2].pin).toBeGreaterThan(0);
+  data.mall = saved; store.patch = () => {};
+});

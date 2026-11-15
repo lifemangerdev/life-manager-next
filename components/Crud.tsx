@@ -2110,6 +2110,7 @@ export function Crud({
   totalTiles,
   bulk,
   rowAct,
+  pinnable,
   delAs,
   fieldPatch,
   asOf,
@@ -2196,6 +2197,7 @@ export function Crud({
   bulk?: (rows: any[], clear: () => void) => ReactNode;
   /** one more button beside a row's ✏️ and ✕ */
   rowAct?: (r: any) => ReactNode;
+  pinnable?: boolean; // 📌 Pin to top: pinned rows come first (in their usual order), whatever the sort
   /** ✕ does this instead of deleting the row (e.g. removes it from one day only), with its own button label; no confirmation */
   delAs?: { label: string; run: (rows: any[]) => void };
   fieldPatch?: Record<string, Partial<Field>>;
@@ -2596,7 +2598,9 @@ export function Crud({
     const cmp = typeof x === 'number' && typeof y === 'number' ? x - y : textOrder.compare(String(x), String(y));
     return (c.asc ? cmp : -cmp) || b.id - a.id;
   };
-  const sortedRows = applyFilters(c.f, base, flt, list, !!c.done, nameF).sort(cmpRows);
+  // 📌 pin / unpin a row: it stays at the top of the list
+  const pinBtn = (r: any) => (pinnable && !readOnly ? <button type="button" className={'x pin-btn' + (r.pin ? ' on' : '')} title={r.pin ? 'Unpin (back to its usual place)' : 'Pin to top'} aria-label={`${r.pin ? 'Unpin' : 'Pin'} ${nameOf(r) || 'row'}`} aria-pressed={!!r.pin} onClick={() => patch(k, r.id, { pin: r.pin ? undefined : Date.now() })}>📌</button> : null);
+  const sortedRows = applyFilters(c.f, base, flt, list, !!c.done, nameF).sort((a, b) => (pinnable ? (b.pin ? 1 : 0) - (a.pin ? 1 : 0) : 0) || cmpRows(a, b));
   // parent → children tree (each level in the current sort order); a child whose parent is filtered out shows at the top level
   const depth = new Map<any, number>();
   const rows = (() => {
@@ -2978,7 +2982,7 @@ export function Crud({
                 </div>
                 <span className="ract">
                   {subBtn(r)}{duplicable && !isLinked(r) ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !isLinked(r) ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                  {rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title={delAs?.label || 'Delete'} aria-label={delAs?.label || 'Delete'} onClick={() => setPendingDel(r)}>✕</button>}
+                  {pinBtn(r)}{rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title={delAs?.label || 'Delete'} aria-label={delAs?.label || 'Delete'} onClick={() => setPendingDel(r)}>✕</button>}
                 </span>
               </div>{subRows?.(r) ? <div className="subrows" style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</div> : null}</Fragment>
             );
@@ -3002,7 +3006,7 @@ export function Crud({
               <Stamps r={r} />
               <div className="cact">
                 {subBtn(r)}{duplicable && !isLinked(r) ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !isLinked(r) ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                {rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title={delAs?.label || 'Delete'} aria-label={delAs?.label || 'Delete'} onClick={() => setPendingDel(r)}>✕</button>}
+                {pinBtn(r)}{rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title={delAs?.label || 'Delete'} aria-label={delAs?.label || 'Delete'} onClick={() => setPendingDel(r)}>✕</button>}
               </div>
             </div>
           ))}
@@ -3068,7 +3072,7 @@ export function Crud({
                   <td className="mu tstamp">{createdIso(r) ? fmtStamp(createdIso(r)) : '—'}{r.edited ? <><br /><span title="Last edited">✏️ {fmtStamp(r.edited)}</span></> : null}</td>
                   <td className="ract" style={{ whiteSpace: 'nowrap' }}>
                     {subBtn(r)}{duplicable && !isLinked(r) ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !isLinked(r) && !editInName ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
-                    {rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title={delAs?.label || 'Delete'} aria-label={delAs?.label || 'Delete'} onClick={() => setPendingDel(r)}>✕</button>}
+                    {pinBtn(r)}{rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title={delAs?.label || 'Delete'} aria-label={delAs?.label || 'Delete'} onClick={() => setPendingDel(r)}>✕</button>}
                   </td>
                 </tr>{subRows?.(r) ? <tr className="subrows"><td colSpan={99} style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</td></tr> : null}</Fragment>
               )), (m) => <tr key={m.key} className={'nowrow' + (m.cls ? ' ' + m.cls : '')}><td colSpan={99}><span>{m.label}</span></td></tr>)}

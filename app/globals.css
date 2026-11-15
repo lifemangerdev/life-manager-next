@@ -104,6 +104,7 @@ form label[hidden],form .mf[hidden]{display:none!important}
 .dayv-hr:first-child span{top:2px}
 /* 🕒 Day view: finer grid lines (15 / 30 / 45 min) fainter than the hour ones; to-dos and events as dashed blocks */
 .dayv-hr.dayv-sub{border-top-style:dashed;opacity:.55}.dayv-hr.dayv-sub span{font-size:10px}
+.x.pin-btn{opacity:.35;filter:grayscale(1)}.x.pin-btn:hover,.x.pin-btn.on{opacity:1;filter:none}
 .tblocks{list-style:none;margin:0;padding:0;display:grid;gap:4px}.tblocks li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:4px 6px;border-radius:8px}.tblocks li.now{background:color-mix(in srgb,var(--ac) 12%,transparent)}.tblocks li.over{opacity:.55}.tblocks-t{font-variant-numeric:tabular-nums;white-space:nowrap}
 .dayv-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 8px}
 .dayv-show{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}.dayv-show label{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
