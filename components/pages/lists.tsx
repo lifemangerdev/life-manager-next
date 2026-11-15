@@ -2484,6 +2484,7 @@ export function LifeAreas() {
           if (before.name !== after.name) renameProdUses(t.list, t.setKey, before.name, after.name, S.ttRun);
           // the same category in Finance › Categories (e.g. Work) follows
           syncTwin(t.list, t.setKey, 'prod', before, after, S.ttRun);
+          biz.onPersonalEdited('prod', before, after);
         }}
       />
         </>

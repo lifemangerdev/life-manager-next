@@ -2279,6 +2279,7 @@ export function Categories() {
           if (before.name !== after.name) renameFinUses(t.list, t.setKey, before.name, after.name);
           // the same category in Lists › Areas (e.g. Work) follows
           syncTwin(t.list, t.setKey, 'fin', before, after, S.ttRun);
+          biz.onPersonalEdited('fin', before, after);
         }}
       />
     </>

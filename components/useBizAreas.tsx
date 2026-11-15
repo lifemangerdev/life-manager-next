@@ -1,12 +1,29 @@
 'use client';
 import { useEffect } from 'react';
 import { useStore } from '@/lib/store';
-import { catTxn, renameCat, SUB_SEP } from '@/lib/categories';
+import { catTxn, FIN_CATS_KEY, PROD_CATS_KEY, renameCat, SUB_SEP } from '@/lib/categories';
+import { copyAtt } from './Crud';
 import { BIZ_CATS_KEY, bizIds, relPath, WORK_CATS_KEY } from '@/lib/config';
 
 /** Business areas (stored as `wcat`, Lists › Areas) and finance categories for business (Finance › Categories) stay linked by name. */
 export function useBizAreas() {
-  const { list, setKey } = useStore();
+  const { list, setKey, patch } = useStore();
+  /*
+   * 🖼️ Linked twins share their cover photo too (business category ↔ business area, finance category ↔ life area): a photo
+   * added or changed on one is copied to the other (its own copy, so deleting one never takes the other's), and a pair
+   * where only one has a photo is filled in when the page opens.
+   */
+  const photoKey = (p: any) => (p ? String(p.url || p.id || '') : '');
+  const copyPhoto = async (key: string, twin: any, photo: any) => {
+    if (!twin) return;
+    const p = await copyAtt(photo || null, `${key}-${twin.id}-photo`, twin.photo).catch(() => null);
+    if (photo && !p) return;
+    patch(key, twin.id, { photo: p || null, edited: new Date().toISOString() });
+  };
+  const photoChanged = (key: string, twin: any, before: any, after: any) => { if (twin && photoKey(before?.photo) !== photoKey(after?.photo)) void copyPhoto(key, twin, after.photo); };
+  const personalTwin = (side: 'fin' | 'prod', name: any) => list(side === 'fin' ? PROD_CATS_KEY : FIN_CATS_KEY).find((c: any) => sameName(c.name, name));
+  /** After a personal finance category or life area was edited: its twin gets the new cover photo. */
+  const onPersonalEdited = (side: 'fin' | 'prod', before: any, after: any) => photoChanged(side === 'fin' ? PROD_CATS_KEY : FIN_CATS_KEY, personalTwin(side, after.name) || personalTwin(side, before.name), before, after);
   // a finance category and a main Work category with the same name are one category: name, emoji, sub-categories and deleting go to both
   const sameName = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
   const finTwin = (name: any) => list(BIZ_CATS_KEY).find((c: any) => sameName(c.name, name));
@@ -47,7 +64,13 @@ export function useBizAreas() {
     if (nf !== fin) setKey(BIZ_CATS_KEY, nf);
     if (nw !== work) setKey(WORK_CATS_KEY, nw);
   };
-  useEffect(() => { alignTwins(list(BIZ_CATS_KEY), list(WORK_CATS_KEY)); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    alignTwins(list(BIZ_CATS_KEY), list(WORK_CATS_KEY));
+    // a linked pair with a cover photo on one side only: the other gets a copy
+    const fill = (aKey: string, bKey: string, bOf: (a: any) => any) => list(aKey).forEach((a: any) => { const b = bOf(a); if (b && a.photo && !b.photo) void copyPhoto(bKey, b, a.photo); else if (b && b.photo && !a.photo) void copyPhoto(aKey, a, b.photo); });
+    fill(BIZ_CATS_KEY, WORK_CATS_KEY, (f) => workTwin(f.name));
+    fill(FIN_CATS_KEY, PROD_CATS_KEY, (f) => personalTwin('fin', f.name));
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const onFinEdited = (before: any, after: any) => {
     const t = catTxn(list, setKey);
     if (before.name !== after.name) moveFinUses(t, before.name, after.name);
@@ -57,6 +80,7 @@ export function useBizAreas() {
     if (renamed) moveFinUses(t, after.name + SUB_SEP + gone[0], after.name + SUB_SEP + fresh[0]);
     let twin = workTwin(before.name);
     if (!twin) return;
+    photoChanged(WORK_CATS_KEY, twin, before, after);
     const ch: any = twinChanges(before, after, list(WORK_CATS_KEY), twin);
     if (Object.keys(ch).length) {
       t.setKey(WORK_CATS_KEY, t.list(WORK_CATS_KEY).map((c: any) => (c.id === twin.id ? { ...c, ...ch } : c)));
@@ -92,6 +116,7 @@ export function useBizAreas() {
     const from = relPath(rows, before), to = relPath(rows.map((r: any) => (r.id === after.id ? after : r)), after);
     if (from && from !== to) moveWorkUses(t, from, to);
     const twin = !before.parent && !after.parent ? finTwin(before.name) : null;
+    photoChanged(BIZ_CATS_KEY, twin, before, after);
     if (twin) {
       const ch: any = twinChanges(before, after, list(BIZ_CATS_KEY), twin);
       if (Object.keys(ch).length) t.setKey(BIZ_CATS_KEY, list(BIZ_CATS_KEY).map((c: any) => (c === twin ? { ...c, ...ch } : c)));
@@ -132,5 +157,5 @@ export function useBizAreas() {
       : fins.filter((c: any) => c !== f));
   };
   const linked = (show: boolean, other: string) => (show ? <span className="tag" title={`Its name, emoji and sub-categories stay the same in ${other}, and deleting it removes both`}>🔗 Linked</span> : null);
-  return { onFinAdded, onFinEdited, onFinDeleted, onWorkAdded, onWorkEdited, onWorkDeleted, workTwin, finTwin, linked };
+  return { onFinAdded, onFinEdited, onFinDeleted, onWorkAdded, onWorkEdited, onWorkDeleted, onPersonalEdited, workTwin, finTwin, linked };
 }
