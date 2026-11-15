@@ -50,12 +50,13 @@ it('📡 Channels, 🧭 Touchpoints (by journey stage) and 👥 Target audience 
 });
 
 it('📚 Marketing › Words: words about marketing from the word list, whatever their side', async () => {
-  data.word = [{ id: 1, word: 'Funnel', subj: ['Marketing'] }, { id: 2, word: 'Brand equity', tags: ['branding'] }, { id: 3, word: 'Photosynthesis', subj: ['Biology'] }];
+  data.word = [{ id: 1, word: 'Funnel', subj: ['Marketing'] }, { id: 2, word: 'Brand equity', tags: ['branding'] }, { id: 3, word: 'Photosynthesis', subj: ['Biology'] }, { id: 4, word: 'Content marketing' }];
   const { Marketing } = await import('@/components/pages/marketing');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Marketing)); });
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === '📚 Words') as HTMLButtonElement).click(); });
   expect(el.textContent).toContain('Funnel');
   expect(el.textContent).toContain('Brand equity');
+  expect(el.textContent).toContain('Content marketing');
   expect(el.textContent).not.toContain('Photosynthesis');
 });

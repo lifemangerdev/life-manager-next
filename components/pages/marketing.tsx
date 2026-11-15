@@ -59,11 +59,12 @@ function MarketingList({ k, add, hint, empty, group }: { k: string; add: string;
 }
 
 /** 📚 Marketing › Words: the words in your word list that are about marketing (by subject, area or tag); added here, a word gets the Marketing subject. */
-export const isMarketingWord = (w: any) => [w?.subj, w?.area, w?.tags].flatMap((v) => ([] as any[]).concat(v ?? [])).some((x) => /marketing|branding|advertis|sales|seo/i.test(String(x)));
+// (the word itself too, e.g. “Marketing mix”, “Content marketing”)
+export const isMarketingWord = (w: any) => [w?.word, w?.subj, w?.area, w?.tags].flatMap((v) => ([] as any[]).concat(v ?? [])).some((x) => /marketing|branding|advertis|sales|seo/i.test(String(x)));
 function MarketingWords() {
   return (
     <>
-      <Hint>Words from your word list about marketing: a subject, life area or tag with marketing, branding, advertising, sales or SEO in it. One added here gets the Marketing subject.</Hint>
+      <Hint>Words from your word list about marketing: the word itself, or its subject, life area or tag, has marketing, branding, advertising, sales or SEO in it. One added here gets the Marketing subject.</Hint>
       <Crud k="word" editable photoInTitle quickAdd anySide confirmDelete="word" addLabel="Add word" filter={isMarketingWord} defaults={{ subj: 'Marketing' }} empty="No marketing words yet: add one, e.g. Funnel or Brand equity." />
     </>
   );
