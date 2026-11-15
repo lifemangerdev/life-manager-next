@@ -2683,6 +2683,17 @@ export function Crud({
     return { ...m, min, at: i < 0 ? rows.length : i };
   });
   // a new day (or whatever dayBreak names) starts here: a line above it
+  // 📌 pinned rows in their own section, like the habit tracker's: a "📌 Pinned (n)" divider above them and an
+  // "Everything else (n)" one above the rest (a sub-row goes with its top row)
+  const byIdAll = new Map(rows.map((r: any) => [String(r.id), r]));
+  const pinGroup = (r: any) => { let cur = r; for (let n = 0; parentField && cur?.[parentField] && n < 20; n++) { const up = byIdAll.get(String(cur[parentField])); if (!up) break; cur = up; } return !!cur?.pin; };
+  const pinnedN = pinnable ? rows.filter(pinGroup).length : 0;
+  const pinHead = (i: number): string => {
+    if (!pinnedN || pinnedN === rows.length || !paged[i]) return '';
+    if (i === 0) return pinGroup(paged[0]) ? `📌 Pinned (${pinnedN})` : '';
+    return pinGroup(paged[i - 1]) && !pinGroup(paged[i]) ? `Everything else (${rows.length - pinnedN})` : '';
+  };
+  const pinDiv = (i: number, row?: boolean) => { const t = pinHead(i); if (!t) return null; const d = <div className="hdiv pin-div" role="separator"><span>{t}</span></div>; return row ? <tr className="hdivrow"><td colSpan={99}>{d}</td></tr> : d; };
   const brk = (i: number) => !!dayBreak && i > 0 && String(paged[i]?.[dayBreak] ?? '') !== String(paged[i - 1]?.[dayBreak] ?? '');
   const withNow = (els: ReactNode[], mark: (m: { key: string; label: string; cls: string }) => ReactNode) => {
     const out = [...els];
@@ -2962,7 +2973,7 @@ export function Crud({
           {withNow(paged.map((r: any, ri: number) => {
             const done = lineDone ? lineDone.get(r) : !!(c.done && r.done);
             return (
-              <Fragment key={r.id}><div className={'line' + (brk(ri) ? ' brk' : '') + (done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')} style={ind(r) ? { paddingLeft: 16 + ind(r) * 30 } : undefined} {...dragProps(r)}
+              <Fragment key={r.id}>{pinDiv(ri)}<div className={'line' + (brk(ri) ? ' brk' : '') + (done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')} style={ind(r) ? { paddingLeft: 16 + ind(r) * 30 } : undefined} {...dragProps(r)}
                 onClick={onOpen ? (e) => { if (!(e.target as HTMLElement).closest('button, a, input, select, label, textarea')) onOpen(r); } : undefined}>
                 {handle}
                 {doneTick?.missed ? <ThreeTick t={doneTick} r={r} name={nameOf(r)} /> : doneTick
@@ -2990,9 +3001,8 @@ export function Crud({
         </div>
       ) : view === 'gallery' && rows.length ? (
         <div className={'cgrid' + (pick.some ? ' selmode' : '')} data-k={k}>
-          {paged.map((r: any) => (
-            <div
-              key={r.id}
+          {paged.map((r: any, gi: number) => (
+            <Fragment key={r.id}>{pinDiv(gi)}<div
               className={'card ccard' + (r.done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')}
               {...dragProps(r)}
               style={edit?.id === r.id ? { borderColor: 'var(--ac)' } : undefined}
@@ -3008,7 +3018,7 @@ export function Crud({
                 {subBtn(r)}{duplicable && !isLinked(r) ? <button className="x" title="Duplicate" onClick={() => setPendingDup(nowRow(r))}>⧉</button> : null}{editable && !isLinked(r) ? <button className="x" title="Edit" onClick={() => startEdit(r)}>✏️</button> : null}
                 {pinBtn(r)}{rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title={delAs?.label || 'Delete'} aria-label={delAs?.label || 'Delete'} onClick={() => setPendingDel(r)}>✕</button>}
               </div>
-            </div>
+            </div></Fragment>
           ))}
         </div>
       ) : (
@@ -3032,7 +3042,7 @@ export function Crud({
             </thead>
             <tbody>
               {withNow(paged.map((r: any, ri: number) => (
-                <Fragment key={r.id}><tr className={(brk(ri) ? 'brk ' : '') + (r.done ? 'done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r)} style={edit?.id === r.id ? { background: 'var(--acs)' } : undefined} {...dragProps(r)}>
+                <Fragment key={r.id}>{pinDiv(ri, true)}<tr className={(brk(ri) ? 'brk ' : '') + (r.done ? 'done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r)} style={edit?.id === r.id ? { background: 'var(--acs)' } : undefined} {...dragProps(r)}>
                   <td className="selcol">{handle}<input type="checkbox" className="selck" aria-label="Select" disabled={isLinked(r)} checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
                   {doneTick?.missed ? <td><ThreeTick t={doneTick} r={r} name={nameOf(r)} /></td> : doneTick ? <td><input type="checkbox" className="done-ck" style={{ width: 'auto' }} aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} /></td> : null}
                   {!doneTick && c.done ? (

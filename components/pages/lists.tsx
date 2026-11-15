@@ -2122,16 +2122,20 @@ function AllPlaces({ rows, kinds, dist, onOpen, onPage }: { rows: any[]; kinds: 
         : view === 'dir' && shown.length ? <DirectionMap rows={shown} dist={dist} nameOf={(r) => r.__name} kindOf={(r) => r.__kind} iconOf={(r) => r.__ic} onOpen={onPage || onOpen} /> : !shown.length ? <Empty>{rows.length ? 'Nothing matches.' : 'No places yet: add them in their tabs (Places, Office buildings, Hotels…).'}</Empty> : (
         <div className="card tw"><table className="freeze all-places">
           <thead><tr><th className="selcol" aria-label="Kind icon" /><th className="tname">📍 Name<span className="th-copy"><CopyBtn text={shown.map((r) => r.__name).filter(Boolean).join('\n')} label={`Copy all ${shown.length.toLocaleString('en-IN')} names, top to bottom`} /></span></th><th>🧩 Kind</th><th>🏘️ Sector / locality</th><th>🛣️ Road</th><th>📏 Distance</th><th>🧭 Direction</th></tr></thead>
-          <tbody>{shown.map((r) => {
+          <tbody>{shown.map((r, i) => {
             const d = dist.on ? dist.get(r) : undefined;
+            // 📌 pinned ones in their own section, as in each tab
+            const pinN = shown.filter((x) => x.pin).length;
+            const head = !pinN || pinN === shown.length ? '' : i === 0 && r.pin ? `📌 Pinned (${pinN})` : i > 0 && shown[i - 1].pin && !r.pin ? `Everything else (${shown.length - pinN})` : '';
             return (
-              <tr key={`${r.__k}:${r.id}`} style={{ cursor: 'pointer' }} onClick={() => onOpen(r)} title={`Open in ${r.__kind}s`}>
+              <Fragment key={`${r.__k}:${r.id}`}>{head ? <tr className="hdivrow"><td colSpan={99}><div className="hdiv pin-div" role="separator"><span>{head}</span></div></td></tr> : null}
+              <tr style={{ cursor: 'pointer' }} onClick={() => onOpen(r)} title={`Open in ${r.__kind}s`}>
                 <td className="selcol" aria-hidden="true">{r.__ic}</td>
                 <td className="tname"><span className="withpic">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : null}<b>{r.__name || '—'}</b></span></td>
                 <td>{r.__kind}</td><td>{sectName(r) || '—'}</td><td>{roadName(r) || '—'}</td>
                 <td>{!dist.on ? <span className="mu">—</span> : !dist.has(r) ? <span className="mu" title="No location saved">—</span> : d === undefined ? <span className="mu">…</span> : d === null ? <span className="mu">?</span> : <b>{fmtDist(d)}</b>}</td>
                 <td>{dist.here && d?.to ? (() => { const c = compass(dist.here!, d.to!); return <span>{COMPASS_IC[c]} {c}</span>; })() : <span className="mu">—</span>}</td>
-              </tr>
+              </tr></Fragment>
             );
           })}</tbody>
         </table></div>

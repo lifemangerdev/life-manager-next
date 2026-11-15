@@ -97,6 +97,9 @@ it('📌 a place can be pinned to the top of its tab', async () => {
   await act(async () => { tab.click(); });
   const names = [...el.querySelectorAll('td.tname')].map((td) => td.textContent || '');
   expect(names[0]).toContain('Zebra Mall');
+  // in their own section, like the habit tracker's
+  const divs = [...el.querySelectorAll('tr.hdivrow')].map((x) => x.textContent);
+  expect(divs).toEqual(['📌 Pinned (1)', 'Everything else (1)']);
   const pin = el.querySelector('button[aria-label="Pin Ambience"]') as HTMLButtonElement;
   await act(async () => { pin.click(); });
   expect(patches.find(([k, id]) => k === 'mall' && id === 1)?.[2].pin).toBeGreaterThan(0);
