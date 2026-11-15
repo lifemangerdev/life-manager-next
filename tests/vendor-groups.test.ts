@@ -26,7 +26,7 @@ it('vendors by category, preferred (⭐) ones first, starred right there', async
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
   await act(async () => { root.render(h(Vendors)); });
-  await act(async () => { ([...el.querySelectorAll('.vtog button')].find((b) => /By category/.test(b.textContent || '')) as HTMLElement).click(); });
+  await act(async () => { ([...el.querySelectorAll('.vtog button')].find((b) => /By finance category/.test(b.textContent || '')) as HTMLElement).click(); });
   const groups = [...el.querySelectorAll('.role-c')].map((g) => [g.querySelector('h4')!.textContent, [...g.querySelectorAll('.role-n')].map((n) => n.lastElementChild!.textContent)]);
   expect(groups).toEqual([['🍔 Food 2 · ⭐ 1', ['Zepto', 'BigBasket']], ['💻 Tech 1', ['Croma']], ['No category 1', ['Local shop']]]);
   patch.mockClear();

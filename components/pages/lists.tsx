@@ -2824,7 +2824,7 @@ export function Passwords() {
  * Vendors as cards: by main category, or by budget item, a vendor being under an item when it's one of the item's
  * merchants or one of your expenses from it counts towards the item (so one can be under several).
  */
-function VendorGroups({ rows, onOpen, by }: { rows: any[]; onOpen: (r: any) => void; by: 'cat' | 'item' }) {
+function VendorGroups({ rows, onOpen, by, work }: { rows: any[]; onOpen: (r: any) => void; by: 'cat' | 'item' | 'area'; work?: boolean }) {
   const { list } = useStore();
   const key = (x: any) => String(x || '').trim().toLowerCase();
   const buds = list('bud');
@@ -2836,12 +2836,25 @@ function VendorGroups({ rows, onOpen, by }: { rows: any[]; onOpen: (r: any) => v
     return [...new Set([...fromMerch, ...fromSpend].map(name))];
   };
   const vic = C.ven.f.find((f) => f.n === 'vcat')?.vic;
+  // 🏷️ in Work mode / a business's tab only business finance categories count (a personal one, e.g. 🏠 Housing &
+  // Utilities, isn't shown there); elsewhere a vendor's own category
+  const bizCatNames = new Set(list('bcat').map((c: any) => key(c.name)));
+  const catOf = (v: any) => { const t = topCat(v.vcat); return !t ? '' : work && !bizCatNames.has(key(t)) ? '' : t; };
+  const catIc = (g: string) => (work ? list('bcat').find((c: any) => key(c.name) === key(g))?.icon : vic?.(list, g)) || '🏷️';
+  // 🧩 a vendor's business area (its main area: "Kitchen › Prep" → Kitchen)
+  const areaOf = (v: any) => String(v.wcat || '').split(' › ')[0].trim();
+  const areaIc = (g: string) => list('wcat').find((c: any) => !c.parent && key(c.name) === key(g))?.icon || '🧩';
+  if (by === 'area') return (
+    <GroupedCards k="ven" rows={rows} groupOf={areaOf} none="No business area" groupLabel={(g) => <>{areaIc(g)} {g}</>}
+      mark={{ field: 'pref', on: '⭐', off: '☆', word: 'Mark preferred', done: 'Preferred' }} onOpen={onOpen}
+      img={(v) => (v.logo ? <AttImg att={v.logo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏪</span>)} />
+  );
   return (
     // ⭐ preferred vendors come first in each card
     <GroupedCards k="ven" rows={rows}
-      groupOf={by === 'cat' ? (v) => topCat(v.vcat) : itemsOf}
-      none={by === 'cat' ? 'No category' : 'Not in any budget item'}
-      groupLabel={by === 'cat' ? (g) => { const ic = vic?.(list, g); return <>{ic ? `${ic} ` : '🏷️ '}{g}</>; } : (g) => <>🎯 {g}</>}
+      groupOf={by === 'cat' ? catOf : itemsOf}
+      none={by === 'cat' ? (work ? 'No business finance category' : 'No category') : 'Not in any budget item'}
+      groupLabel={by === 'cat' ? (g) => <>{catIc(g)} {g}</> : (g) => <>🎯 {g}</>}
       mark={{ field: 'pref', on: '⭐', off: '☆', word: 'Mark preferred', done: 'Preferred' }} onOpen={onOpen}
       img={(v) => (v.logo ? <AttImg att={v.logo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏪</span>)} />
   );
@@ -2852,6 +2865,7 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
   const { list, patch, add, del } = useStore();
   const scopedList = useScopedList();
   const archBtn = useArchBtn();
+  const scope = useScope();
   // 💻 a vendor that's also a software is listed in Software too (its own row there, kept in step); unticked, that row goes
   const swVendor = async (v: any) => {
     const same = (x: any) => String(x.name || '').trim().toLowerCase() === String(v.name || '').trim().toLowerCase();
@@ -2885,17 +2899,32 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
     const bs = ([] as any[]).concat(b?.sect ?? []).map(String).filter(Boolean);
     if (bs[0]) patch('ven', v.id, { sect: bs[0] });
   };
-  const venList = (biz?: string, archived = false): ReactNode => (
+  // 🤝 a business's / job's vendors by status: ✅ Active, 🛟 Backup, ⛔ Rejected, ❔ not set yet (remembered per tab)
+  const [stTab, setStTab] = useState<Record<string, string>>({});
+  const STATUSES: [string, string][] = [['*', '🗂️ All'], ['Active', '✅ Active'], ['Backup', '🛟 Backup'], ['Rejected', '⛔ Rejected'], ['', '❔ Unassigned']];
+  const stOk = (v: any, st: string) => st === '*' || String(v.vstatus || '') === st;
+  const venList = (biz?: string, archived = false): ReactNode => {
+    const byStatus = !!biz && biz !== '*' && !role && !archived;
+    const st = byStatus ? stTab[biz!] ?? '*' : '*';
+    // 💼 a business's or job's vendors, or everything in 💼 Work mode: business areas and business categories
+    const workView = (!!biz && biz !== '*') || scope === 'work';
+    const base = (v: any) => !!v.arch === archived && venIn(v, biz) && (!role || !!v[role === 'Lead' ? 'isLead' : 'isCust']);
+    return (
         <>
           <Hint>Vendors show up as suggestions in the Merchant field when adding expenses. New merchants typed on an expense are added here automatically.</Hint>
+          {byStatus ? (
+            <div className="sub" role="tablist" aria-label="Vendor status">
+              {STATUSES.map(([k, l]) => <button key={k || 'none'} type="button" role="tab" aria-selected={st === k} className={st === k ? 'on' : ''} onClick={() => setStTab({ ...stTab, [biz!]: k })}>{l} ({list('ven').filter((v: any) => base(v) && stOk(v, k)).length})</button>)}
+            </div>
+          ) : null}
           <Crud
-            key={`${biz || 'personal'}-${archived}`}
+            key={`${biz || 'personal'}-${archived}-${st}`}
             k="ven"
             stampFilters
-            filter={(v) => !!v.arch === archived && venIn(v, biz) && (!role || !!v[role === 'Lead' ? 'isLead' : 'isCust'])}
+            filter={(v) => base(v) && stOk(v, st)}
             noAdd={archived}
             bulk={(rows, clear) => archBtn('ven', rows, clear, archived)}
-            defaults={{ ...(biz && biz !== '*' ? { share: 'Work', biz } : { share: 'Personal' }), ...(role === 'Lead' ? { isLead: 'on' } : role === 'Customer' ? { isCust: 'on' } : {}) }}
+            defaults={{ ...(biz && biz !== '*' ? { share: 'Work', biz } : { share: 'Personal' }), ...(role === 'Lead' ? { isLead: 'on' } : role === 'Customer' ? { isCust: 'on' } : {}), ...(st !== '*' && st ? { vstatus: st } : {}) }}
             empty={role ? `No organization ${role.toLowerCase()}s yet.` : 'No vendors yet.'}
             editable
             confirmDelete="vendor"
@@ -2908,7 +2937,8 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
             titleSuffix={role ? (v) => { const b = list('bldg').find((x: any) => String(x.id) === String(v.bldg)); return b?.name ? <span className="mu" style={{ fontWeight: 400 }}> ({b.name})</span> : null; } : undefined}
             // a card per main category, or per budget item they sell; ⭐ preferred vendors come first
             ownView={[
-              { label: 'By category', ic: '🏷️', render: (rows, act) => <VendorGroups rows={rows} onOpen={act.edit} by="cat" /> },
+              ...(workView ? [{ label: 'By area', ic: '🧩', render: (rows: any[], act: any) => <VendorGroups rows={rows} onOpen={act.edit} by="area" work /> }] : []),
+              { label: 'By finance category', ic: '🏷️', render: (rows, act) => <VendorGroups rows={rows} onOpen={act.edit} by="cat" work={workView} /> },
               { label: 'By item', ic: '🎯', render: (rows, act) => <VendorGroups rows={rows} onOpen={act.edit} by="item" /> },
             ]}
             extra={[{ l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } }]}
@@ -2916,9 +2946,14 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
           {archived ? null : <ArchivedFold n={list('ven').filter((v: any) => v.arch && venIn(v, biz) && (!role || !!v[role === 'Lead' ? 'isLead' : 'isCust'])).length} id="ven">{venList(biz, true)}</ArchivedFold>}
           {ledger && !archived ? <Ledger contact={ledger} vendor onClose={() => setLedger(null)} /> : null}
         </>
-  );
+    );
+  };
   // businesses with a tab here: open ones you've saved vendors for
-  const venBiz = list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && list('ven').some((v: any) => !v.arch && v.share !== 'Personal' && inBiz(v, b.id)));
+  const venBiz = [
+    ...list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && list('ven').some((v: any) => !v.arch && v.share !== 'Personal' && inBiz(v, b.id))),
+    // 💼 a job with vendors filed under it has its own tab too
+    ...list('wk').filter((j: any) => list('ven').some((v: any) => !v.arch && v.share !== 'Personal' && inBiz(v, `wk:${j.id}`))).map((j: any) => ({ id: `wk:${j.id}`, name: j.company || jobLabel(j), job: true })),
+  ];
   const rows = scopedList('ven').filter((v: any) => !v.arch).map((v: any) => ({ v, ...spent(v.name) })).sort((a: any, b: any) => b.total - a.total);
   if (business) return venList(business);
   if (role) {
@@ -2946,7 +2981,7 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
       }
       // always: 🗂️ All, then 👤 Personal, then each business (a vendor for Both shows in Personal and its business)
       before={venBiz.length ? [['🗂️ All', venList('*')]] : undefined}
-      more={venBiz.map((b: any) => [`🏢 ${b.name}`, venList(String(b.id))] as [string, ReactNode])}
+      more={venBiz.map((b: any) => [`🏢 ${b.job ? '💼 ' : ''}${b.name}`, venList(String(b.id))] as [string, ReactNode])}
       main={venList()}
     />
   );
