@@ -37,3 +37,36 @@ it('⏱️ Time Tracker › 📅 Today and ⏪ Yesterday show time spent to the 
   expect(el.textContent).toContain('Yesterday thing');
   expect(el.textContent).toContain('1h 15m');
 });
+
+it('📓 the journal’s ⏳ How I spent my day: that day’s timeline, nothing on a day with no entries', async () => {
+  const { DaySpent } = await import('@/components/pages/planner');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(DaySpent, { date: daysAgo(1) })); });
+  expect(el.textContent).toContain('How I spent my day');
+  expect(el.querySelectorAll('.tday-b').length).toBe(1);
+  expect(el.textContent).not.toContain('Entry by entry');
+  const el2 = document.createElement('div'); document.body.append(el2);
+  await act(async () => { createRoot(el2).render(h(DaySpent, { date: '2020-01-01' })); });
+  expect(el2.textContent).toBe('');
+});
+
+it('📓 the template’s 😊 How I felt today? and ⏳ How I spent my day? sections get that day’s moods and timeline', async () => {
+  const { addMoods, addSpent, hasSection } = await import('@/components/pages/planner');
+  const html = '<h3>😊 How I felt today?</h3><p></p><h3>⏳ How I spent my day?</h3><p></p><h3>🙏 Grateful for</h3><p>Family</p>';
+  const moods = [{ id: 1, date: today(), time: '10:00', mood: '🙂 Good', feel: ['Calm'] }, { id: 2, date: daysAgo(3), mood: '😢 Terrible' }];
+  const out = addSpent(addMoods(html, today(), moods), today(), data.tt);
+  const box = document.createElement('div'); box.innerHTML = out;
+  const [felt, spent, grat] = [...box.querySelectorAll('h3')];
+  expect(felt.nextElementSibling?.textContent).toContain('🙂 Good');
+  expect(out).not.toContain('Terrible');
+  expect(spent.nextElementSibling?.textContent).toContain('1h 40m tracked');
+  expect(box.querySelectorAll('.tday-b').length).toBe(3);
+  expect(grat.nextElementSibling?.textContent).toBe('Family');
+  expect(hasSection(html, /how i felt/i)).toBe(true);
+  expect(hasSection('<h3>Notes</h3>', /how i felt/i)).toBe(false);
+});
+
+it('💼 Work mode: no Journal', async () => {
+  const { NAV } = await import('@/lib/config');
+  expect(NAV.find((n) => n.k === 'jr')?.scope).toBe('life');
+});

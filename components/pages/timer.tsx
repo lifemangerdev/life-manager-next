@@ -717,7 +717,8 @@ export function dayBlocks(rows: any[], day: string, run?: any, nowMin?: number) 
   return { blocks: out, lanes: Math.max(1, ends.length) };
 }
 
-function TimeDay({ day }: { day: string }) {
+/** `inJournal`: the journal's ⏳ How I spent my day: just the timeline and totals, nothing when that day has no entries. */
+export function TimeDay({ day, inJournal }: { day: string; inJournal?: boolean }) {
   const { S } = useStore();
   const list = useScopedList();
   const inWork = useScope() === 'work';
@@ -731,7 +732,7 @@ function TimeDay({ day }: { day: string }) {
   const label = (b: { r: any }) => String(b.r.task || 'Untitled');
   const tagOf = (r: any) => (inWork ? r.wcat || r.cat || '' : r.cat || '');
   const tracked = blocks.reduce((a, b) => a + (b.e - b.s), 0) + untimed.reduce((a: number, r: any) => a + minsOf(r), 0);
-  if (!blocks.length && !untimed.length) return <Empty>Nothing tracked {isToday ? 'today yet — start the timer on the Time Tracker tab' : 'yesterday'}.</Empty>;
+  if (!blocks.length && !untimed.length) return inJournal ? null : <Empty>Nothing tracked {isToday ? 'today yet — start the timer on the Time Tracker tab' : day === daysAgo(1) ? 'yesterday' : `on ${fmtDate(day)}`}.</Empty>;
   const first = blocks.length ? Math.min(...blocks.map((b) => b.s)) : 0, last = blocks.length ? Math.max(...blocks.map((b) => b.e)) : 0;
   // the gaps nobody tracked, between the first start and the last end
   const gaps: [number, number][] = [];
@@ -740,9 +741,10 @@ function TimeDay({ day }: { day: string }) {
   const top = Math.floor(first / 60) * 60, bottom = Math.min(1440, Math.ceil(Math.max(last, isToday ? nowMin : 0) / 60) * 60 || 60);
   const hours = Array.from({ length: (bottom - top) / 60 + 1 }, (_, i) => top + i * 60);
   return (
-    <>
+    <div className={inJournal ? 'day-spent' : undefined}>
+      {inJournal ? <h4>⏳ How I spent my day</h4> : null}
       <Stats>
-        <Stat l={`⏱️ Tracked ${isToday ? 'today' : 'yesterday'}`} v={fmtDur(tracked)} s={`${blocks.length + untimed.length} entries`} />
+        <Stat l={`⏱️ Tracked ${isToday ? 'today' : day === daysAgo(1) ? 'yesterday' : 'that day'}`} v={fmtDur(tracked)} s={`${blocks.length + untimed.length} entries`} />
         {blocks.length ? <Stat l="▶️ First start" v={fmtTime(fromMin(first))} /> : null}
         {blocks.length ? <Stat l="⏹️ Last end" v={fmtTime(fromMin(last))} /> : null}
         {blocks.length ? <Stat l="⚪ Untracked in between" v={fmtDur(gaps.reduce((a, [x, y]) => a + y - x, 0))} s={`${gaps.length} gap${gaps.length === 1 ? '' : 's'} of 5 min or more`} /> : null}
@@ -765,7 +767,7 @@ function TimeDay({ day }: { day: string }) {
           </div>
         </Card>
       ) : null}
-      <Card title="🧾 Entry by entry">
+      {inJournal ? null : <Card title="🧾 Entry by entry">
         <div className="tw"><table>
           <thead><tr><th>Start</th><th>End</th><th>Duration</th><th>Name</th><th>{inWork ? 'Business area' : 'Category'}</th></tr></thead>
           <tbody>
@@ -773,8 +775,8 @@ function TimeDay({ day }: { day: string }) {
             {untimed.map((r: any) => <tr key={r.id}><td colSpan={2} className="mu">no start time</td><td><b>{fmtDur(minsOf(r))}</b></td><td className="tname">{r.task || 'Untitled'}</td><td>{tagOf(r) || <span className="mu">—</span>}</td></tr>)}
           </tbody>
         </table></div>
-      </Card>
-    </>
+      </Card>}
+    </div>
   );
 }
 

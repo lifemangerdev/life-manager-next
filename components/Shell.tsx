@@ -652,7 +652,7 @@ function AppShell() {
         <NativeAlarms />
         <MuscleWords />
         <AskClaude />
-        <JournalFab go={go} here={route.tab === 'jr'} />
+        {scope === 'work' ? null : <JournalFab go={go} here={route.tab === 'jr'} />}
         <MoodCheckIn />
         <QuickCapture go={go} />
         <LockScreen />

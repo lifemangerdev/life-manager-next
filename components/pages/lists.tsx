@@ -2399,7 +2399,8 @@ export function Places() {
     cell: (p) => { const t = timeAtPlace(list, p.id); return t.length ? <button type="button" className="fclear" onClick={() => setOpen(p)}>⏱️ {fmtDur(totalMins(t))}</button> : null; },
   }];
   // 📍 Places, 🏘️ Sector / Locality, 🏢 Office buildings (each in a sector)
-  const [tab, setTab] = useState<'plc' | 'sect' | 'bldg' | 'road' | 'soc' | 'hotel' | 'pg' | 'school' | 'mall' | 'metro' | 'chowk' | 'cowork' | 'room'>('plc');
+  const [tab, setTab] = useState<'ov' | 'plc' | 'sect' | 'bldg' | 'road' | 'soc' | 'hotel' | 'pg' | 'school' | 'mall' | 'metro' | 'chowk' | 'cowork' | 'room'>('plc');
+  const [openRoom, setOpenRoom] = useState<any>(null);
   const socsIn = (s: any) => list('soc').filter((x: any) => String(x.sect) === String(s.id));
   const roadsIn = (s: any) => list('road').filter((r: any) => ([] as any[]).concat(r.sects || []).map(String).includes(String(s.id)));
   // ↳ a sub-locality takes its parent's city: filled in when the parent is picked (if no city is typed), and on saving if still empty
@@ -2500,11 +2501,11 @@ export function Places() {
   const TAB_NAMES: Record<string, string> = { plc: 'places', sect: 'sectors / localities', bldg: 'office buildings', road: 'roads', soc: 'residentials', hotel: 'hotels', pg: 'co-living spaces / PGs', school: 'schools', mall: 'malls', metro: 'metro stations', chowk: 'chowks', cowork: 'co-working spaces', room: 'rooms' };
   // 📊 each tab's analytics, of the rows its filters show
   const anView = { label: 'Analytics', ic: '📊', render: (rows: any[]) => <PlacesAnalytics k={tab} rows={rows} dist={tab === 'room' ? undefined : dist} noun={TAB_NAMES[tab] || 'places'} /> };
-  const importBar = tab === 'plc' && plcView === 'all' ? null : <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} /></div>;
+  const importBar = tab === 'ov' || (tab === 'plc' && plcView === 'all') ? null : <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} /></div>;
   const tabOn = (k: string) => (k === 'subsect' ? tab === 'sect' && sectSub : k === 'sect' ? tab === 'sect' && !sectSub : tab === k);
   const tabs = (<>{pages}{distBar}
     <div className="sub" role="tablist" aria-label="Places">
-      {([['plc', `📍 Places (${list('plc').length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['subsect', `↳ Sub-localities (${list('sect').filter((x: any) => x.parent).length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['cowork', `💻 Co-working (${list('cowork').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
+      {([['ov', '🗺️ Overview'], ['plc', `📍 Places (${list('plc').length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['subsect', `↳ Sub-localities (${list('sect').filter((x: any) => x.parent).length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['cowork', `💻 Co-working (${list('cowork').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
         <button key={k} role="tab" aria-selected={tabOn(k)} className={tabOn(k) ? 'on' : ''} onClick={() => { setSectSub(k === 'subsect'); setTab(k === 'subsect' ? 'sect' : k); }}>{l}</button>
       ))}
     </div>
@@ -2575,10 +2576,12 @@ export function Places() {
     cowork: ['co-working space', 'Add co-working space', 'No co-working spaces yet: add one, e.g. a WeWork or Awfis centre.', '💻'],
   };
   // 🛏️ Rooms: the rooms of your places (no distance or direction of their own), grouped by the place they're in
+  if (tab === 'ov') return (<>{tabs}<PlacesOverview open={(k) => { setSectSub(false); setTab(k as any); }} /></>);
   if (tab === 'room') return (<>{tabs}
-    <Crud k="room" freeze pinnable editInName copyNames editable confirmDelete="room" addLabel="Add room" empty="No rooms yet: add the rooms of your places, e.g. Home office or Kitchen, and the place each is in." tableHide={['photo', 'notes']} photoInTitle
+    {openRoom != null ? <RoomPage id={openRoom} onClose={() => setOpenRoom(null)} /> : null}
+    <Crud k="room" freeze pinnable onOpen={(x) => setOpenRoom(x.id)} editInName copyNames editable confirmDelete="room" addLabel="Add room" empty="No rooms yet: add the rooms of your places, e.g. Home office or Kitchen, and the place each is in." tableHide={['photo', 'notes']} photoInTitle
       bulk={(rows, clear) => <BulkSet k="room" rows={rows} onDone={clear} />}
-      ownView={[{ label: 'By place', ic: '📍', render: (rows, act) => <GroupedCards k="room" rows={rows} none="No place" groupOf={(x) => list('plc').find((p: any) => String(p.id) === String(x.plc))?.title || ''} groupLabel={(g) => <>📍 {g}</>} onOpen={act.edit} img={(x) => (x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🛏️</span>)} /> }, anView]} />
+      ownView={[{ label: 'By place', ic: '📍', render: (rows, act) => <GroupedCards k="room" rows={rows} none="No place" groupOf={(x) => list('plc').find((p: any) => String(p.id) === String(x.plc))?.title || ''} groupLabel={(g) => <>📍 {g}</>} onOpen={(x) => setOpenRoom(x.id)} img={(x) => (x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🛏️</span>)} /> }, anView]} />
   </>);
   if (placeKind[tab]) { const [noun, addLabel, empty, ic] = placeKind[tab]; return (<>{tabs}
     <Crud key={tab} k={tab} freeze pinnable filtersExtra={nearFilters} controller={(api) => { curApi.current = { k: tab, edit: api.edit }; }} filter={nearOk} editInName copyNames bulk={(rows, clear) => <BulkSet k={tab} rows={rows} onDone={clear} />} customSorts={distSorts} extra={[distCol, dirCol]} onAdded={(r) => { autoSect(tab, r); fillRegion(tab, r); }} onEdited={(before, r) => { autoSect(tab, r); fillRegion(tab, r, before); }} editable confirmDelete={noun} addLabel={addLabel} empty={empty} tableHide={['notes', 'photo']}
@@ -3725,5 +3728,106 @@ function YearInPixels({ rows, label }: { rows: { r: any; s: number }[]; label: (
       </div>
       <p className="pixels-key">{[5, 4, 3, 2, 1].map((v) => <span key={v}><i style={{ background: PIXEL_COLORS[v] }} /> {MOODS[5 - v]}</span>)}</p>
     </Card>
+  );
+}
+
+/**
+ * 🛏️ A room's page (Lists › Places › Rooms): what it is and where, then everything linked to it: 💰 items / budget,
+ * 💸 expenses (its own and those of its budget items) and 🗓️ activities (schedules, habits, todos, time tracked).
+ * Each is the usual list, just this room's; one added here starts in this room.
+ */
+export function RoomPage({ id, onClose, onEdit }: { id: any; onClose: () => void; onEdit?: () => void }) {
+  const { list } = useStore();
+  const [shut, setShut] = useState<Set<string>>(new Set());
+  const r = list('room').find((x: any) => String(x.id) === String(id));
+  if (!r) return null;
+  const here = (x: any) => String(x.room || '') === String(r.id);
+  const buds = list('bud'), budIds = new Set(buds.filter(here).map((b: any) => String(b.id)));
+  const expHere = (e: any) => here(e) || (e.bud != null && e.bud !== '' && budIds.has(String(e.bud)));
+  const place = list('plc').find((p: any) => String(p.id) === String(r.plc));
+  const spent = list('exp').filter(expHere).reduce((a: number, e: any) => a + (+e.amt || 0), 0);
+  const ttMins = totalMins(list('tt').filter(here));
+  const SECS: [string, string, string, (x: any) => boolean][] = [
+    ['bud', '💰 Items / budget', 'item', here], ['exp', '💸 Expenses', 'expense', expHere],
+    ['sch', '🗓️ Activities: current schedule', 'activity', here], ['schi', '✨ Activities: ideal schedule', 'activity', here],
+    ['hab', '🎯 Habits', 'habit', here], ['todo', '✅ Todos', 'todo', here], ['tt', '⏱️ Time tracked', 'entry', here],
+  ];
+  const n = (k: string, ok: (x: any) => boolean) => list(k).filter(ok).length;
+  const flip = (k: string) => { const x = new Set(shut); if (x.has(k)) x.delete(k); else x.add(k); setShut(x); };
+  const facts: [string, any][] = ([['📍 In place', place?.title], ['🏢 Floor', r.floor], ['📐 Size', r.size], ['🚪 Type', r.rtype]] as [string, any][]).filter(([, v]) => v);
+  // the empty lists (other than the main three) fold away so the page stays short
+  const shown = SECS.filter(([k, , , ok]) => ['bud', 'exp', 'sch'].includes(k) || n(k, ok));
+  return (
+    <FullView title={<span className="withpic">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : '🛏️'} {r.name || 'Room'}</span>} onClose={onClose} onEdit={onEdit}
+      meta={<span className="mu">{place ? `📍 ${place.title} · ` : ''}{n('bud', here)} items · {money(spent)} spent{ttMins ? ` · ${fmtDur(ttMins)} tracked` : ''}</span>}>
+      <div className="catpage">
+        {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{String(v)}</dd></div>)}</dl> : null}
+        {r.notes ? <p className="mu">{String(r.notes)}</p> : null}
+        <div className="lbar" style={{ justifyContent: 'flex-end' }}>
+          <button type="button" className="fclear" onClick={() => setShut(new Set())}>▾ Expand all</button>
+          <button type="button" className="fclear" onClick={() => setShut(new Set(shown.map(([k]) => k)))}>▸ Collapse all</button>
+        </div>
+        {shown.map(([k, label, noun, ok]) => (
+          <section key={k} className="catpage-sec">
+            <h3><button type="button" className="catpage-fold" aria-expanded={!shut.has(k)} onClick={() => flip(k)}>{shut.has(k) ? '▸' : '▾'} {label} <span className="mu">({n(k, ok)})</span></button></h3>
+            {shut.has(k) ? null : <Crud k={k} filter={ok} editable freeze defaults={{ room: String(r.id) }} empty={`No ${noun} in ${r.name || 'this room'} yet: ＋ add one here and it’s linked to this room.`} />}
+          </section>
+        ))}
+      </div>
+    </FullView>
+  );
+}
+
+/** 🗺️ Lists › Places › Overview: a card for each kind of place (how many, with a photo, pinned, the newest), opening its tab. */
+const PLACE_OV: [string, string, string][] = [
+  ['plc', '📍', 'Places'], ['sect', '🏘️', 'Sectors / localities'], ['bldg', '🏢', 'Office buildings'], ['road', '🛣️', 'Roads'], ['soc', '🏡', 'Residentials'],
+  ['hotel', '🏨', 'Hotels'], ['pg', '🛏️', 'Co-living / PG'], ['school', '🏫', 'Schools'], ['mall', '🛍️', 'Malls'], ['metro', '🚇', 'Metro stations'],
+  ['chowk', '🚦', 'Chowks'], ['cowork', '💻', 'Co-working'], ['room', '🛏️', 'Rooms'],
+];
+function PlacesOverview({ open }: { open: (k: string) => void }) {
+  const { list } = useStore();
+  const [noInfo, setNoInfoState] = useState(false);
+  useEffect(() => { try { setNoInfoState(localStorage.getItem('lifemgr-noinfo-plcov') === '1'); } catch {} }, []);
+  const setNoInfo = (v: boolean) => { setNoInfoState(v); try { localStorage.setItem('lifemgr-noinfo-plcov', v ? '1' : '0'); } catch {} };
+  const nameOf = (x: any) => String(x.title || x.name || 'Untitled');
+  const all = PLACE_OV.flatMap(([k, ic, l]) => list(k).map((x: any) => ({ k, ic, l, x })));
+  const recent = all.filter((a) => a.x.created).sort((a, b) => String(b.x.created).localeCompare(String(a.x.created))).slice(0, 8);
+  const plc = list('plc');
+  return (
+    <>
+      <Stats>
+        <Stat l="🗺️ Places saved" v={all.length} s={`${PLACE_OV.filter(([k]) => list(k).length).length} kinds`} />
+        <Stat l="✅ Visited" v={plc.filter((p: any) => p.status === 'Visited').length} s={`of ${plc.length} places`} />
+        <Stat l="🎯 Want to visit" v={plc.filter((p: any) => p.status === 'Want to visit').length} />
+        <Stat l="📌 Pinned" v={all.filter((a) => isPinned(a.x)).length} />
+      </Stats>
+      <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 8px' }}>
+        <button type="button" className={'fclear info-tog' + (noInfo ? '' : ' set')} aria-pressed={!noInfo} onClick={() => setNoInfo(!noInfo)}>{noInfo ? 'ℹ️ Info off' : 'ℹ️ Info on'}</button>
+      </div>
+      <div className="hg">
+        {PLACE_OV.map(([k, ic, l]) => {
+          const rows = list(k), pics = rows.filter((x: any) => x.photo);
+          const cover = (pics.find((x: any) => isPinned(x)) || pics[0])?.photo;
+          const newest = [...rows].sort((a: any, b: any) => String(b.created || '').localeCompare(String(a.created || '')))[0];
+          return (
+            <button key={k} type="button" className="hc" onClick={() => open(k)}>
+              {cover ? <AttImg att={cover} alt="" className="hc-cover" /> : null}
+              <h3>{ic} {l}</h3>
+              {noInfo ? null : <>
+                <div className="row"><span className="mu">Saved</span><b>{rows.length}</b></div>
+                <div className="row"><span className="mu">With a photo</span><b>{pics.length}</b></div>
+                {rows.some((x: any) => isPinned(x)) ? <div className="row"><span className="mu">📌 Pinned</span><b>{rows.filter((x: any) => isPinned(x)).length}</b></div> : null}
+                {newest ? <div className="row"><span className="mu">Newest</span><b>{nameOf(newest)}</b></div> : null}
+              </>}
+            </button>
+          );
+        })}
+      </div>
+      <Card title="🕒 Recently added">
+        {recent.length ? recent.map((a) => (
+          <div className="row" key={`${a.k}-${a.x.id}`}><span>{a.ic} {nameOf(a.x)} <span className="mu">· {a.l}</span></span><span className="mu" style={{ fontSize: 12 }}>{fmtStamp(a.x.created)}</span></div>
+        )) : <span className="mu">Nothing added yet.</span>}
+      </Card>
+    </>
   );
 }

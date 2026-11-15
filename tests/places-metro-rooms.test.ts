@@ -14,10 +14,10 @@ const data: Record<string, any[]> = {
 const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('metro stations ask where they are; rooms are the rooms of your places (type, which place, floor, size)', () => {
+it('metro stations ask where they are; rooms are the rooms of your places (which place, floor, size; type no longer asked)', () => {
   expect(C.metro.sections![0][1]).toEqual(['name', 'eclass', 'lines', 'mtype', 'xchg', 'parking', 'addr', 'city', 'state', 'country', 'pin', 'sect', 'road']);
   expect([C.metro.unique, C.metro.uniqueIn]).toEqual(['name', 'city']);
-  expect(C.room.sections).toEqual([['📝 Main', ['name', 'rtype', 'plc', 'floor', 'size']], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]]);
+  expect(C.room.sections).toEqual([['📝 Main', ['name', 'plc', 'floor', 'size']], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]]);
   expect(C.room.f.find((f) => f.n === 'rtype')!.o).toEqual(expect.arrayContaining(['Bedroom', 'Kitchen', 'Home office']));
   expect(C.room.f.find((f) => f.n === 'plc')).toMatchObject({ t: 'ref', ref: 'plc' });
   expect([C.room.unique, C.room.uniqueIn]).toEqual(['name', 'plc']);

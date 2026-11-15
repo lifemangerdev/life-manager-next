@@ -34,7 +34,7 @@ it('😊 Feelings & mood: “How are you feeling?” — a tap (with a note) log
   expect(el.querySelectorAll('svg.mood-curve circle').length).toBe(2);
 });
 
-it('📓 a journal entry shows that day’s feelings, and logs one with a tap', async () => {
+it('📓 a journal entry shows that day’s feelings from the logger (no logging there)', async () => {
   added.length = 0;
   const { DayMoods } = await import('@/components/pages/planner');
   const el = document.createElement('div'); document.body.append(el);
@@ -42,8 +42,9 @@ it('📓 a journal entry shows that day’s feelings, and logs one with a tap', 
   expect(el.textContent).toContain('🙂 Good');
   expect(el.textContent).toContain('Calm, Grateful');
   expect(el.textContent).not.toContain('😄 Great');
-  await act(async () => { (el.querySelector('button[aria-label="Log: Okay"]') as HTMLButtonElement).click(); });
-  expect(added[0]).toEqual(['mood', expect.objectContaining({ date: today(), mood: '😐 Okay' })]);
+  // shown from the logger only: no faces to log one here
+  expect(el.querySelector('button[aria-label^="Log:"]')).toBeNull();
+  expect(el.querySelector('input')).toBeNull();
 });
 
 it('＋ Add with details: now’s time, the mood as faces, feelings grouped with emojis, no “What I was doing”', async () => {

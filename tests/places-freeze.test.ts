@@ -15,7 +15,8 @@ it('every Places table keeps its name column (and tick box) fixed when scrolling
   const { Places } = await import('@/components/pages/lists');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Places)); });
-  const tabs = [...el.querySelectorAll('[role="tab"]')] as HTMLButtonElement[];
+  // 🗺️ Overview is cards, not a table
+  const tabs = ([...el.querySelectorAll('[role="tab"]')] as HTMLButtonElement[]).filter((t) => t.textContent !== '🗺️ Overview');
   expect(tabs.length).toBe(14);
   for (const t of tabs) {
     await act(async () => { t.click(); });

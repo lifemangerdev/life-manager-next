@@ -25,7 +25,7 @@ import { AddPopup, ArchivedFold, Card, ChartModeToggle, Empty, FullView, Pie, Se
 import { BulkTodo } from '../BulkTodo';
 import { AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
-import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer, totalMins } from './timer';
+import { dayBlocks, fmtDur, habLink, minsOf, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer, TimeDay, totalMins } from './timer';
 import { NavCtx } from './home';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 import { SunLine, useSunMarks } from '../Weather';
@@ -3210,6 +3210,44 @@ export function addHabits(html: string, date: string, habs: any[]) {
   h.after(sum, ul);
   return box.innerHTML;
 }
+const FELT_H = /how i felt/i, SPENT_H = /how i spent my day/i;
+/** Has the entry a section headed like this (from the journal template)? */
+export const hasSection = (html: string, re: RegExp) => { if (!html) return false; const box = inertBox(); box.innerHTML = html; return [...box.querySelectorAll('h2, h3')].some((x) => re.test(x.textContent || '')); };
+/** The section after `re`'s heading: its empty template lines removed, then `body` put first. */
+function fillSection(html: string, re: RegExp, body: string) {
+  const box = inertBox();
+  box.innerHTML = html;
+  const h = [...box.querySelectorAll('h2, h3')].find((x) => re.test(x.textContent || ''));
+  if (!h) return html;
+  for (let n = h.nextElementSibling; n && !/^H[1-3]$/.test(n.tagName);) { const nx = n.nextElementSibling; if (!(n.textContent || '').trim() && !n.querySelector('img')) n.remove(); n = nx; }
+  h.insertAdjacentHTML('afterend', body);
+  return box.innerHTML;
+}
+/** 😊 How I felt today?: that day's logs from Lists › Feelings & mood, in the template's own section. */
+export function addMoods(html: string, date: string, moods: any[]) {
+  const rows = moods.filter((m: any) => m.date === date).sort((a: any, b: any) => String(a.time || '').localeCompare(String(b.time || '')));
+  const body = rows.length
+    ? `<ul class="jr-moods">${rows.map((m: any) => `<li>${m.time ? `<span class="mu">${esc(fmtTime(m.time))}</span> ` : ''}<b>${esc(m.mood || '')}</b>${([] as any[]).concat(m.feel ?? []).length ? `<span class="mu"> · ${esc(([] as any[]).concat(m.feel).join(', '))}</span>` : ''}${m.notes ? ` — ${esc(m.notes)}` : ''}</li>`).join('')}</ul>`
+    : '<p class="jr-missed">Nothing logged in Feelings &amp; mood that day.</p>';
+  return fillSection(html, FELT_H, body);
+}
+/** ⏳ How I spent my day?: the Time Tracker's entries that day to the minute, in the template's own section. */
+export function addSpent(html: string, date: string, tt: any[]) {
+  const { blocks, lanes } = dayBlocks(tt, date);
+  const untimed = tt.filter((r: any) => r.date === date && !/^\d{1,2}:\d{2}/.test(String(r.start || '')));
+  const total = blocks.reduce((a, b) => a + (b.e - b.s), 0) + untimed.reduce((a: number, r: any) => a + minsOf(r), 0);
+  if (!blocks.length && !untimed.length) return fillSection(html, SPENT_H, '<p class="jr-missed">Nothing tracked in the Time Tracker that day.</p>');
+  const hm = (m: number) => fmtTime(`${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`);
+  const PX = 1.2, top = Math.floor(Math.min(...blocks.map((b) => b.s), 1440) / 60) * 60, bottom = Math.min(1440, Math.ceil(Math.max(...blocks.map((b) => b.e), 0) / 60) * 60);
+  const hours = blocks.length ? Array.from({ length: (bottom - top) / 60 + 1 }, (_, i) => top + i * 60) : [];
+  const hue = (x: string) => [210, 150, 30, 280, 350, 190, 90, 260, 10, 120][[...x].reduce((a, c) => a + c.charCodeAt(0), 0) % 10];
+  const grid = blocks.length ? `<div class="tday" contenteditable="false" style="height:${(bottom - top) * PX}px">${hours.map((m) => `<div class="tday-h" style="top:${(m - top) * PX}px"><span>${esc(hm(m))}</span></div>`).join('')}${blocks.map((b) => {
+    const name = String(b.r.task || 'Untitled'), h = (b.e - b.s) * PX, c = hue(String(b.r.cat || name));
+    return `<div class="tday-b" title="${esc(`${name} · ${hm(b.s)} – ${hm(b.e)} · ${fmtDur(b.e - b.s)}`)}" style="top:${(b.s - top) * PX}px;height:${Math.max(h, 3)}px;left:calc(56px + (100% - 56px) * ${b.lane / lanes});width:calc((100% - 56px) / ${lanes} - 3px);background:hsl(${c} 70% 50% / .18);border-left-color:hsl(${c} 65% 45%)">${h >= 14 ? `<b>${esc(name)}</b> <small>${esc(hm(b.s))}–${esc(hm(b.e))} · ${esc(fmtDur(b.e - b.s))}</small>` : ''}</div>`;
+  }).join('')}</div>` : '';
+  const extra = untimed.length ? `<p class="mu">No start time: ${untimed.map((r: any) => `${esc(r.task || 'Untitled')} (${esc(fmtDur(minsOf(r)))})`).join(', ')}</p>` : '';
+  return fillSection(html, SPENT_H, `<p class="jr-habits-sum">⏱️ ${esc(fmtDur(total))} tracked${blocks.length ? ` · ${esc(hm(blocks[0].s))} – ${esc(hm(Math.max(...blocks.map((b) => b.e))))}` : ''}</p>${grid}${extra}`);
+}
 /** A quote's words, for telling them apart: without quotation marks, the author or spacing. */
 export const quoteKey = (text: any) => String(text ?? '').split(/\s+~\s*/)[0].replace(/[“”"']/g, '').replace(/\s+/g, ' ').trim().toLowerCase();
 /** The quote written in an entry, as its key; '' when the template's blank is untouched. */
@@ -3354,7 +3392,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
         💬 Quote of the day
         <SearchPick value="" onPick={pickQuote} none={freeQuotes.length ? 'Search or pick a quote…' : 'No unused quotes: add some in Quotes'} label="Quote of the day" opts={freeQuotes.map((q: any) => ({ v: String(q.id), l: QUOTE_TEXT(q) }))} />
       </label>
-      <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /><DayMoods date={entry?.date || journalDate} /><FirstMet date={entry?.date || journalDate} /><DayMoney date={entry?.date || journalDate} /><DayLearning date={entry?.date || journalDate} /></div>
+      <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /><DayMoods date={entry?.date || journalDate} /><DaySpent date={entry?.date || journalDate} /><FirstMet date={entry?.date || journalDate} /><DayMoney date={entry?.date || journalDate} /><DayLearning date={entry?.date || journalDate} /></div>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1', fontSize: 12, color: 'var(--mu)' }}>
         📓 Entry
         <div className="tb">
@@ -3452,14 +3490,10 @@ export function DayLearning({ date }: { date: string }) {
 /** 💰 That day's money in and out, from Finance; follows it like the food log. Balances have no history, so only today's entry shows them. */
 /** 😊 That day's feelings (Lists › Feelings & mood) on its journal entry, with one-tap faces to log one for that day. */
 export function DayMoods({ date }: { date: string }) {
-  const { list, add } = useStore();
-  const [note, setNote] = useState('');
+  const { list } = useStore();
+  const nav = useContext(NavCtx);
+  // shown from 📋 Lists › Feelings & mood only: logged there (or from the check-in pop-up), not here
   const rows = list('mood').filter((m: any) => m.date === date).sort((a: any, b: any) => String(a.time || '').localeCompare(String(b.time || '')));
-  const log = (m: string) => {
-    const d = new Date(), now = date === today();
-    add('mood', { id: Date.now(), date, ...(now ? { time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` } : {}), mood: m, ...(note.trim() ? { notes: note.trim() } : {}), created: d.toISOString() });
-    setNote('');
-  };
   return (
     <div className="day-moods">
       <h4>😊 How I felt</h4>
@@ -3469,13 +3503,14 @@ export function DayMoods({ date }: { date: string }) {
             <li key={m.id}>{m.time ? <span className="mu">{fmtTime(m.time)} </span> : null}<b>{m.mood}</b>{([] as any[]).concat(m.feel ?? []).length ? <span className="mu"> · {([] as any[]).concat(m.feel).join(', ')}</span> : null}{m.notes ? <span> — {m.notes}</span> : null}</li>
           ))}
         </ul>
-      ) : null}
-      <div className="day-moods-log">
-        {[...MOODS].reverse().map((m) => { const [ic, ...w] = m.split(' '); return <button key={m} type="button" className="mood-face sm" title={`Log: ${w.join(' ')}`} aria-label={`Log: ${w.join(' ')}`} onClick={() => log(m)}>{ic}</button>; })}
-        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note, then tap how you feel" aria-label="Mood note" />
-      </div>
+      ) : <p className="mu" style={{ margin: 0, fontSize: 13 }}>Nothing logged{nav ? <> · <button type="button" className="fclear" style={{ padding: "1px 8px", fontSize: 12 }} onClick={() => nav('lists', 'mood')}>open the Feelings &amp; mood logger</button></> : null}</p>}
     </div>
   );
+}
+
+/** ⏳ How I spent my day: the Time Tracker's entries that day, to the minute. */
+export function DaySpent({ date }: { date: string }) {
+  return <TimeDay day={date} inJournal />;
 }
 
 export function DayMoney({ date }: { date: string }) {
@@ -3671,9 +3706,9 @@ function JournalEntries() {
                 </span>
               </div>
               <JournalPhotos r={r} />
-              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addHabits(markMissed(cleanHtml(r.html), r.date), r.date, list('hab')) : plainToHtml(r.text), r.date, list('todo'), list('goal'))) }} />
+              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addSpent(addMoods(addHabits(markMissed(cleanHtml(r.html), r.date), r.date, list('hab')), r.date, list('mood')), r.date, list('tt')) : plainToHtml(r.text), r.date, list('todo'), list('goal'))) }} />
               <WhatIAte date={r.date} />
-              <DayMoods date={r.date} />
+              {hasSection(r.html, FELT_H) ? null : <DayMoods date={r.date} />}{hasSection(r.html, SPENT_H) ? null : <DaySpent date={r.date} />}
               <FirstMet date={r.date} />
               <DayMoney date={r.date} />
               <DayLearning date={r.date} />
@@ -3696,9 +3731,9 @@ function JournalEntries() {
         >
           <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
           <JournalPhotos r={view} />
-          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')) : plainToHtml(view.text), view.date, list('todo'), list('goal'))) }} />
+          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addSpent(addMoods(addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')), view.date, list('mood')), view.date, list('tt')) : plainToHtml(view.text), view.date, list('todo'), list('goal'))) }} />
           <WhatIAte date={view.date} />
-          <DayMoods date={view.date} />
+          {hasSection(view.html, FELT_H) ? null : <DayMoods date={view.date} />}{hasSection(view.html, SPENT_H) ? null : <DaySpent date={view.date} />}
           <FirstMet date={view.date} />
           <DayMoney date={view.date} />
           <DayLearning date={view.date} />

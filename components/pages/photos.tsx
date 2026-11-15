@@ -240,6 +240,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social }: { fix
   const nav = useContext(NavCtx);
   const [album, setAlbum] = useState(startAlbum);
   const [tag, setTag] = useState('');
+  const [q, setQ] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
   const [msg, setMsg] = useState('');
@@ -322,6 +323,8 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social }: { fix
   const list = pool
     .filter((x) => fixedAlbum || !album || x.album === album)
     .filter((x) => !tag || (x.tags || []).includes(tag))
+    // 🔍 the search: caption, album, tags, file name, date, post text
+    .filter((x) => { const w = q.trim().toLowerCase(); if (!w) return true; const hay = [x.caption, x.album, ...(x.tags || []), x.name, x.date, x.date ? fmtDate(x.date) : '', x.pstatus].filter(Boolean).join(' ').toLowerCase(); return w.split(/\s+/).every((t) => hay.includes(t)); })
     .filter((x) => !social || !postSt || (x.pstatus || 'Idea') === postSt)
     .sort(photoOrder);
   const cur = open ? pool.find((x) => x.id === open) : null;
@@ -429,6 +432,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social }: { fix
       ) : null}
       {pool.length ? (
         <div className="lbar">
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Search photos: caption, album, tag, date…" aria-label="Search photos" style={{ flex: '1 1 200px', maxWidth: 340 }} />
           {tags.length ? <button type="button" className={'fclear' + (tag ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>🔎 Filter{tag ? ' (active)' : ''}</button> : null}
           <div style={{ flex: 1 }} />
           <div className="vtog" role="group" aria-label="Photo size" style={{ marginLeft: 'auto' }}>
