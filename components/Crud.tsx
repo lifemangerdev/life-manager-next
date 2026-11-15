@@ -782,8 +782,8 @@ function RefAdd({ f, initial, self }: { f: Field; initial: string; self?: string
     setV(x);
     requestAnimationFrame(() => box.current?.dispatchEvent(new CustomEvent('chips:changed', { bubbles: true, detail: f.n })));
   };
-  const create = () => {
-    const n = name.trim();
+  const create = (typed?: string) => {
+    const n = (typed ?? name).trim();
     if (!n) return;
     const have = list(f.ref!).filter((r: any) => !f.linkIf || f.linkIf(r)).find((r: any) => String(r[nameF] || '').trim().toLowerCase() === n.toLowerCase());
     const id = have ? have.id : Date.now();
@@ -791,21 +791,19 @@ function RefAdd({ f, initial, self }: { f: Field; initial: string; self?: string
     setNaming(false); setName('');
     pick(String(id));
   };
-  // (a row picking from its own list isn't offered itself)
-  const opts: PickOpt[] = [...refOpts(f, list).filter((o) => !self || o.v !== self), { v: '__new', l: `＋ Add a new ${f.addNew}…` }];
+  // (a row picking from its own list isn't offered itself); a name typed that isn't there is created from the list
+  const opts: PickOpt[] = refOpts(f, list).filter((o) => !self || o.v !== self);
   return (
     <>
       <span className="refadd-row">
-        <SearchPick opts={opts} value={v} onPick={pick} none={f.none || '—'} label={f.l} />
-        {/* ＋ a new one, without opening the list first */}
-        {naming ? null : <button type="button" className="fclear refadd-btn" title={`Create a new ${f.addNew}`} onClick={() => setNaming(true)}>＋ Create</button>}
+        <SearchPick opts={opts} value={v} onPick={pick} none={f.none || '—'} label={f.l} onCreate={(n) => create(n)} createNoun={f.addNew} />
       </span>
       <input ref={box} type="hidden" name={f.n} value={v} />
       {naming ? (
         <span className="refadd">
           <input autoFocus value={name} placeholder={`New ${f.addNew}'s name`} onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); create(); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setNaming(false); } }} />
-          <button type="button" className="fclear" onClick={create}>Add</button>
+          <button type="button" className="fclear" onClick={() => create()}>Add</button>
           <button type="button" className="x" aria-label="Cancel" onClick={() => setNaming(false)}>✕</button>
         </span>
       ) : null}
@@ -1011,7 +1009,6 @@ function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, Reac
   const { list, add } = useStore();
   // ＋ Create (when it can add new ones): what's typed (or a name asked for) added to its list and picked
   const nameF = (C[f.ref!]?.f || []).find((x) => !x.t || x.t === 'text' || x.t === 'combo')?.n || 'name';
-  const [naming, setNaming] = useState(false);
   const create = (raw: string) => {
     const n = raw.trim();
     if (!n || !f.addNew) return;
@@ -1019,11 +1016,13 @@ function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, Reac
     const id = have ? String(have.id) : String(Date.now());
     if (!have) add(f.ref!, { id: +id, ...f.addNewWith, [nameF]: n, created: new Date().toISOString() });
     if (!sel.includes(id)) setSel([...sel, id]);
-    setQ(''); setNaming(false);
+    setQ('');
   };
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
+  // ＋ offered in the list only when what's typed isn't a choice already
+  const exists = (t: string) => opts.some(([, l]) => text(l).trim().toLowerCase() === t.trim().toLowerCase());
   const text = (n: ReactNode): string => (typeof n === 'string' ? n : (n as any)?.props?.children ? ([] as any[]).concat((n as any).props.children).map(text).join('') : '');
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const found = opts.filter(([v, l]) => !sel.includes(v) && words.every((w) => text(l).toLowerCase().includes(w))).slice(0, 30);
@@ -1047,13 +1046,10 @@ function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, Reac
         {open && found.length ? (
           <ul className="sug-list" role="listbox">
             {found.map(([v, l], i) => <li key={v} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); pick(v); }}>{l}</li>)}
-            {f.addNew && q.trim() ? <li role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); create(q); }}>＋ Add “{q.trim()}” as a new {f.addNew}</li> : null}
+            {f.addNew && q.trim() && !exists(q) ? <li role="option" aria-selected={false} className="sug-create" onMouseDown={(e) => { e.preventDefault(); create(q); }}>＋ Create “{q.trim()}” as a new {f.addNew}</li> : null}
           </ul>
-        ) : open && q && !found.length ? <ul className="sug-list">{f.addNew ? <li role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); create(q); }}>＋ Add “{q.trim()}” as a new {f.addNew}</li> : <li className="mu">No match</li>}</ul> : null}
+        ) : open && q && !found.length ? <ul className="sug-list">{f.addNew && !exists(q) ? <li role="option" aria-selected={false} className="sug-create" onMouseDown={(e) => { e.preventDefault(); create(q); }}>＋ Create “{q.trim()}” as a new {f.addNew}</li> : <li className="mu">No match</li>}</ul> : null}
       </div>
-      {f.addNew ? (naming
-        ? <span className="refadd"><input autoFocus placeholder={`New ${f.addNew}'s name`} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); create((e.target as HTMLInputElement).value); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setNaming(false); } }} /><button type="button" className="x" aria-label="Cancel" onClick={() => setNaming(false)}>✕</button></span>
-        : <button type="button" className="fclear refadd-btn" title={`Create a new ${f.addNew}`} onClick={() => (q.trim() ? create(q) : setNaming(true))}>＋ Create</button>) : null}
     </div>
   );
 }
@@ -1452,7 +1448,7 @@ type PickOpt = { v: string; l: string; img?: any; hint?: string };
  * 🔎 A dropdown you can type into: the list filters as you type (arrow keys + Enter, or click), for long lists such as
  * the contacts and vendors a task can be delegated to. `none` is the empty choice (e.g. "— (me)").
  */
-export function SearchPick({ opts, value, onPick, none, label, className }: { opts: PickOpt[]; value: string; onPick: (v: string) => void; none: string; label: string; className?: string }) {
+export function SearchPick({ opts, value, onPick, none, label, className, onCreate, createNoun }: { opts: PickOpt[]; value: string; onPick: (v: string) => void; none: string; label: string; className?: string; onCreate?: (name: string) => void; createNoun?: string }) {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -1461,7 +1457,10 @@ export function SearchPick({ opts, value, onPick, none, label, className }: { op
   // a row with no name yet (e.g. a contact saved blank) is listed as "Untitled" instead of breaking the search
   const shown = [{ v: '', l: none }, ...opts.map((o) => (typeof o.l === 'string' ? o : { ...o, l: String(o.l ?? '') || 'Untitled' }))]
     .filter((o) => !needle || o.l.toLowerCase().includes(needle) || String(o.hint || '').toLowerCase().includes(needle)).slice(0, 100);
-  const pick = (v: string) => { onPick(v); setQ(''); setOpen(false); setHi(0); };
+  // ＋ what's typed isn't one of the choices: create it, right in the list (first, so Enter takes it when nothing matches)
+  const canCreate = !!onCreate && !!needle && !opts.some((o) => String(o.l ?? '').trim().toLowerCase() === needle);
+  if (canCreate) shown.splice(shown.length && shown.some((o) => o.v) ? shown.length : 0, 0, { v: '__create', l: `＋ Create “${q.trim()}”${createNoun ? ` as a new ${createNoun}` : ''}` });
+  const pick = (v: string) => { if (v === '__create') { onCreate?.(q.trim()); setQ(''); setOpen(false); setHi(0); return; } onPick(v); setQ(''); setOpen(false); setHi(0); };
   return (
     <span className={'spick sug' + (className ? ' ' + className : '')}>
       <input
@@ -1483,7 +1482,7 @@ export function SearchPick({ opts, value, onPick, none, label, className }: { op
       {open ? (
         <ul className="sug-list" role="listbox">
           {shown.length ? shown.map((o, i) => (
-            <li key={o.v || '-'} role="option" aria-selected={o.v === value} className={i === hi ? 'on' : ''} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); pick(o.v); }}>
+            <li key={o.v || '-'} role="option" aria-selected={o.v === value} className={(i === hi ? 'on' : '') + (o.v === '__create' ? ' sug-create' : '')} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); pick(o.v); }}>
               {o.img ? <AttImg att={o.img} alt="" className="logo" /> : null}
               <span>{o.l}</span>
               {o.v === value ? <small className="mu">✓</small> : o.hint ? <small className="mu">{o.hint}</small> : null}

@@ -7,7 +7,7 @@ import { today } from '@/lib/util';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let scope = 'work';
 const data: Record<string, any[]> = {
-  biz: [{ id: 'b1', name: 'Owala’s Kitchen', status: 'Active', role: 'Founder', tagline: 'Home-style meals' }, { id: 'b2', name: 'Old Shop', status: 'Closed' }],
+  biz: [{ id: 'b1', name: 'Owala’s Kitchen', status: 'Active', role: 'Founder', tagline: 'Home-style meals', ig: 'https://instagram.com/owalas', partners: ['Asha'] }, { id: 'b2', name: 'Old Shop', status: 'Closed' }],
   con: [{ id: 1, name: 'Ravi', biz: ['b1'], bizRel: ['Team'] }, { id: 2, name: 'Asha', biz: ['b1'], bizRel: ['Customer'] }],
   ven: [{ id: 1, name: 'Metro', biz: ['b1'] }],
   inc: [{ id: 1, biz: 'b1', amt: 5000, date: today() }],
@@ -33,6 +33,14 @@ it('💼 in Work mode, Profile is each business’s profile: tabs, summary, and 
   (form.elements.namedItem('gstin') as HTMLInputElement).value = '06ABCDE1234F1Z5';
   await act(async () => { form.requestSubmit(); });
   expect(patches.find(([k, id]) => k === 'biz' && id === 'b1')?.[2].gstin).toBe('06ABCDE1234F1Z5');
+  // 📋 a saved link can be copied
+  expect(el.querySelector('button[aria-label="Copy Instagram"]')).toBeTruthy();
+  // 🤝 ownership is edited here too
+  (form.elements.namedItem('stake') as HTMLInputElement).value = '60';
+  (form.elements.namedItem('partners') as HTMLInputElement).value = 'Asha, Ravi';
+  patches.length = 0;
+  await act(async () => { form.requestSubmit(); });
+  expect(patches.find(([k, id]) => k === 'biz' && id === 'b1')?.[2]).toEqual(expect.objectContaining({ stake: 60, partners: ['Asha', 'Ravi'], role: 'Founder' }));
 });
 
 it('👤 outside Work mode it is your own profile', async () => {

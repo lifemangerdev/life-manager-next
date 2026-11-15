@@ -70,7 +70,10 @@ function BusinessProfile({ b }: { b: any }) {
   const moneyOut = list('exp').filter(inMonth).reduce((a: number, r: any) => a + (+r.amt || 0), 0);
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    const v = Object.fromEntries([...new FormData(e.currentTarget)].map(([k, x]) => [k, String(x).trim()]));
+    const v: any = Object.fromEntries([...new FormData(e.currentTarget)].map(([k, x]) => [k, String(x).trim()]));
+    // numbers stay numbers; partners are a list
+    (['stake', 'invest'] as const).forEach((n) => { v[n] = v[n] === '' ? '' : +v[n]; });
+    v.partners = String(v.partners || '').split(',').map((x: string) => x.trim()).filter(Boolean);
     patch('biz', id, { ...v, edited: new Date().toISOString() });
     setNote('Business profile saved ✓');
     setTimeout(() => setNote(''), 3000);
@@ -111,21 +114,29 @@ function BusinessProfile({ b }: { b: any }) {
               {fs.map(([k, l, ph, t]) => (
                 <label key={k} className={t === 'para' ? 'wide' : undefined}>
                   {l}
-                  {t === 'para' ? <textarea name={k} rows={3} defaultValue={b[k] || ''} placeholder={ph} /> : <input name={k} type={t === 'text' ? 'text' : t} defaultValue={b[k] || ''} placeholder={ph} />}
+                  {t === 'para' ? <textarea name={k} rows={3} defaultValue={b[k] || ''} placeholder={ph} />
+                    // 📋 links, email and phone can be copied (what's saved)
+                    : <span className="inwrap"><input name={k} type={t === 'text' ? 'text' : t} defaultValue={b[k] || ''} placeholder={ph} />{['url', 'email', 'tel'].includes(t) && b[k] ? <CopyBtn text={String(b[k])} label={`Copy ${l}`} /> : null}</span>}
                 </label>
               ))}
             </div>
           </Card>
         ))}
-        {b.partners || b.invest || b.notes ? (
-          <Card title="🤝 Ownership">
-            <dl className="kv">
-              {b.partners ? <div><dt>Partners</dt><dd>{String(b.partners)}</dd></div> : null}
-              {b.invest ? <div><dt>Money invested</dt><dd>{money(+b.invest)}</dd></div> : null}
-              {b.notes ? <div><dt>Notes</dt><dd style={{ whiteSpace: 'pre-wrap' }}>{String(b.notes)}</dd></div> : null}
-            </dl>
-          </Card>
-        ) : null}
+        {/* 🤝 who owns it and how much went in: edited here too (the same as in Work › Business) */}
+        <Card title="🤝 Ownership">
+          <div className="bizprof-grid">
+            <label>Your role
+              <select name="role" defaultValue={b.role || ''}>
+                <option value="">—</option>
+                {['Founder', 'Co-founder', 'Owner', 'Partner', 'Director', 'Investor', ...(b.role && !['Founder', 'Co-founder', 'Owner', 'Partner', 'Director', 'Investor'].includes(b.role) ? [b.role] : [])].map((o) => <option key={o} value={o}>{o}</option>)}
+              </select>
+            </label>
+            <label>Ownership (%)<input name="stake" type="number" min="0" max="100" step="any" defaultValue={b.stake ?? ''} placeholder="e.g. 60" /></label>
+            <label>Money invested<input name="invest" type="number" min="0" step="any" defaultValue={b.invest ?? ''} placeholder="e.g. 500000" /></label>
+            <label className="wide">Partners / co-founders<input name="partners" defaultValue={([] as any[]).concat(b.partners ?? []).join(', ')} placeholder="Names, separated by commas" /></label>
+            <label className="wide">Notes<textarea name="notes" rows={3} defaultValue={b.notes || ''} /></label>
+          </div>
+        </Card>
         <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}><button className="btn">Save business profile</button>{note ? <span role="status" className="mu">{note}</span> : null}</div>
       </form>
     </>

@@ -1289,14 +1289,15 @@ export const C: Record<string, Collection> = {
   // 💻 Lists › Places › Co-working spaces: where you can work from (desks, cabins, meeting rooms), what it costs and offers
   cowork: { f: [f('name', 'Co-working space', '💻', 'text', { ph: 'e.g. WeWork Cyber Hub, 91springboard' }), ECON_F(),
     f('brand', 'Brand / operator', '🏷️', 'combo', { opt: true, filter: true, from: [['cowork', 'brand']], ph: 'e.g. WeWork, Awfis, Smartworks' }),
-    f('seats', 'Seating options', '🪑', 'multi', { o: ['Day pass', 'Hot desk', 'Dedicated desk', 'Private cabin', 'Meeting room', 'Event space', 'Virtual office'], opt: true, filter: true }),
+    // (no longer asked: seating options, amenities and your rating; what was saved stays)
+    f('seats', 'Seating options', '🪑', 'multi', { o: ['Day pass', 'Hot desk', 'Dedicated desk', 'Private cabin', 'Meeting room', 'Event space', 'Virtual office'], opt: true, hide: true, noCol: true, noShow: true }),
     f('dayRate', 'Day pass price', '🎟️', 'number', { m: true, opt: true }),
     // 💰 prices per seat, a month, before taxes (GST)
     f('monthRate', 'Open dedicated seat: per seat price (excl. taxes)', '🪑', 'number', { m: true, opt: true }),
     f('cabinRate', 'Private cabin seat: per seat price (excl. taxes)', '🚪', 'number', { m: true, opt: true }),
     f('hours', 'Open', '🕘', 'select', { o: ['24 × 7', 'Weekdays only', 'Mon–Sat', 'Every day (daytime)'], none: '—', opt: true, filter: true }),
-    f('amen', 'Amenities', '✨', 'multi', { o: ['High-speed Wi-Fi', 'Power backup', 'Coffee / tea', 'Cafeteria', 'Meeting rooms', 'Phone booths', 'Printing', 'Parking', 'Lockers', 'Gym', 'Pet friendly', 'Metro nearby'], opt: true, filter: true }),
-    f('rating', 'Your rating', '⭐', 'select', { o: ['5 ★', '4 ★', '3 ★', '2 ★', '1 ★'], ranked: true, none: '—', opt: true, filter: true }),
+    f('amen', 'Amenities', '✨', 'multi', { o: ['High-speed Wi-Fi', 'Power backup', 'Coffee / tea', 'Cafeteria', 'Meeting rooms', 'Phone booths', 'Printing', 'Parking', 'Lockers', 'Gym', 'Pet friendly', 'Metro nearby'], opt: true, hide: true, noCol: true, noShow: true }),
+    f('rating', 'Your rating', '⭐', 'select', { o: ['5 ★', '4 ★', '3 ★', '2 ★', '1 ★'], ranked: true, none: '—', opt: true, hide: true, noCol: true, noShow: true }),
     f('phone', 'Contact number', '📞', 'text', { opt: true }), f('email', 'Email', '✉️', 'email', { opt: true }), f('web', 'Website', '🔗', 'url', { opt: true }),
     // the address is searched with Google Maps (city, state and PIN are filled from it)
     ...WHERE_F().map((x) => (x.n === 'addr' ? { ...x, l: 'Google Maps location' } : x.n === 'sect' ? { ...x, l: 'Locality' } : x)),
@@ -1311,7 +1312,7 @@ export const C: Record<string, Collection> = {
       ['👥 Contact info', ['founder', 'salesMgr', 'commMgr', 'facMgr']],
       ['💰 Pricing', ['monthRate', 'cabinRate', 'dayRate']],
       ['🕘 Working days & timings', ['hours', ...WORK_HOURS]],
-      ['🗂️ Others', ['tags', 'photo', '__pics', 'eclass', 'seats', 'amen', 'rating', 'web', 'notes']],
+      ['🗂️ Others', ['tags', 'photo', '__pics', 'eclass', 'web', 'notes']],
     ] },
   // 🚦 Lists › Places › Chowks: traffic intersections (crossings, roundabouts), with the roads that meet there
   chowk: { f: [f('name', 'Chowk / intersection', '🚦', 'text', { ph: 'e.g. IFFCO Chowk, Rajiv Chowk' }), ECON_F(),

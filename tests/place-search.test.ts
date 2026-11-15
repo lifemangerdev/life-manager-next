@@ -8,7 +8,7 @@ const rows: Record<string, any[]> = { plc: [{ id: 1, title: 'Home' }, { id: 2, t
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || [], add: vi.fn(), del() {}, patch: vi.fn(), setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('📍 Place can be searched, and still offers adding a new place', async () => {
+it('📍 Place can be searched, and offers creating one when the name typed isn’t a place yet', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Crud } = await import('@/components/Crud');
   const el = document.createElement('div'); document.body.append(el);
@@ -23,7 +23,9 @@ it('📍 Place can be searched, and still offers adding a new place', async () =
   const shown = [...hidden.parentElement!.querySelectorAll('.sug-list li')].map((li) => li.textContent);
   expect(shown.some((t) => t?.includes('Gym'))).toBe(true);
   expect(shown.some((t) => t?.includes('Office'))).toBe(false);
-  await act(async () => { setIn.call(box, ''); box.dispatchEvent(new Event('input', { bubbles: true })); });
-  expect([...hidden.parentElement!.querySelectorAll('.sug-list li')].some((li) => li.textContent?.includes('Add a new place'))).toBe(true);
+  // ＋ Create shows in the list for a name that isn't a place yet (after the places that match)
+  expect(shown.at(-1)).toContain('Create “gy”');
+  await act(async () => { setIn.call(box, 'Yoga studio'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect([...hidden.parentElement!.querySelectorAll('.sug-list li')].some((li) => li.textContent?.includes('Create “Yoga studio” as a new place'))).toBe(true);
   await act(async () => { root.unmount(); });
 });
