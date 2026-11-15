@@ -2213,6 +2213,16 @@ function DayAdd({ day, at, mins, onClose, edit }: { day: string; at?: string; mi
   );
 }
 
+/** ⏱ Now: scrolls to the now line (the schedule list's, or the Day view's) and what's on now, instead of scrolling by hand. */
+export function scrollToNow(root: ParentNode = document) {
+  const el = root.querySelector('[data-mark="now"]') as HTMLElement | null;
+  if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  return !!el;
+}
+function NowBtn() {
+  return <button type="button" className="fclear now-btn" onClick={() => scrollToNow()} title="Go to now: the current time and what's on">⏱ Now</button>;
+}
+
 /**
  * A 24-hour day of a schedule: each activity due that day is a card placed at its time, as tall as it lasts.
  * Overlapping activities sit side by side; one that runs past midnight shows at both ends of the day.
@@ -2286,7 +2296,8 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
   useEffect(() => { const i = setInterval(() => setNowM(new Date().getHours() * 60 + new Date().getMinutes()), 30000); return () => clearInterval(i); }, []);
   // open scrolled to the first activity (or 6 am)
   useEffect(() => {
-    const first = segs.length ? segs[0].s : 360;
+    // today opens at now (an hour before it); another day at its first activity (or 6 am)
+    const first = day === today() ? Math.max(0, nowM - 60) : segs.length ? segs[0].s : 360;
     if (box.current) box.current.scrollTop = Math.max(0, (first / 60 - 0.5) * HOUR_PX);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [day, step]);
@@ -2325,6 +2336,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
         {fixed ? null : <button onClick={() => shift(-1)} aria-label="Previous day">‹</button>}
         <b>{new Date(day + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</b>
         {fixed ? null : <><button onClick={() => shift(1)} aria-label="Next day">›</button><button onClick={() => setDay(today())}>Today</button></>}
+        {day === today() ? <NowBtn /> : null}
         <button type="button" className="btn addbtn dayv-add" onClick={() => setAdding({})} title="Add a to-do, goal, habit or event to this day">＋ Add</button>
         <span className="mu" style={{ fontSize: 13, marginLeft: 'auto' }}>{acts.length ? `${due.length - untimed.length} timed · ${fmtSpan(total)}` : 'Nothing timed on this day'}{plans.timed.length ? ` · ${plans.timed.length} to-do / goal / habit / event block${plans.timed.length === 1 ? '' : 's'}` : ''}</span>
       </div>
@@ -2355,7 +2367,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
           {lines.map((m) => (
             <div key={m} className={'dayv-hr' + (m % 60 ? ' dayv-sub' : '')} style={{ top: (m / 60) * HOUR_PX }}>{m % 60 && (step / 60) * HOUR_PX < 16 ? null : <span>{fmtTime(hhmm(m))}</span>}</div>
           ))}
-          {day === today() ? <div className="dayv-now" style={{ top: (nowM / 60) * HOUR_PX }} title="Now"><span>{fmtTime(hhmm(nowM))}</span></div> : null}
+          {day === today() ? <div className="dayv-now" data-mark="now" style={{ top: (nowM / 60) * HOUR_PX }} title="Now"><span>{fmtTime(hhmm(nowM))}</span></div> : null}
           <div className="dayv-lane">
             {segs.map((g, i) => {
               const h = ((g.e - g.s) / 60) * HOUR_PX;
@@ -2611,9 +2623,12 @@ export function ScheduleIdeal() {
     </div>
   );
   const modeTog = (
-    <div className="vtog" role="group" aria-label="Schedule view" style={{ marginBottom: 8 }}>
+    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', marginBottom: 8 }}>
+    <div className="vtog" role="group" aria-label="Schedule view">
       <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
       <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
+    </div>
+    {which === 'today' && mode === 'list' ? <NowBtn /> : null}
     </div>
   );
   // '*' = all activities, '' = personal ones, else a business's id

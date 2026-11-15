@@ -2997,7 +2997,7 @@ export function Crud({
                 </span>
               </div>{subRows?.(r) ? <div className="subrows" style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</div> : null}</Fragment>
             );
-          }), (m) => <div key={m.key} className={'nowline' + (m.cls ? ' ' + m.cls : '')} role="separator"><span>{m.label}</span></div>)}
+          }), (m) => <div key={m.key} data-mark={m.key} className={'nowline' + (m.cls ? ' ' + m.cls : '')} role="separator"><span>{m.label}</span></div>)}
         </div>
       ) : view === 'gallery' && rows.length ? (
         <div className={'cgrid' + (pick.some ? ' selmode' : '')} data-k={k}>
@@ -3085,7 +3085,7 @@ export function Crud({
                     {pinBtn(r)}{rowAct?.(r)}{readOnly || isLinked(r) ? null : <button className="x" title={delAs?.label || 'Delete'} aria-label={delAs?.label || 'Delete'} onClick={() => setPendingDel(r)}>✕</button>}
                   </td>
                 </tr>{subRows?.(r) ? <tr className="subrows"><td colSpan={99} style={{ paddingLeft: 46 + ind(r) * 30 }}>{subRows(r)}</td></tr> : null}</Fragment>
-              )), (m) => <tr key={m.key} className={'nowrow' + (m.cls ? ' ' + m.cls : '')}><td colSpan={99}><span>{m.label}</span></td></tr>)}
+              )), (m) => <tr key={m.key} data-mark={m.key} className={'nowrow' + (m.cls ? ' ' + m.cls : '')}><td colSpan={99}><span>{m.label}</span></td></tr>)}
             </tbody>
           </table>
         ) : (

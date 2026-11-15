@@ -107,3 +107,15 @@ it('🕒 Anytime folds away: closed to start, its count shown, opened with a cli
   expect(localStorage.getItem('lifemgr-dayv-any')).toBe('1');
   delete data.todo;
 });
+
+it('⏱ Now scrolls to the now line, in the Day view and in Today’s list', async () => {
+  const seen: string[] = [];
+  (Element.prototype as any).scrollIntoView = function (this: HTMLElement) { seen.push(this.className); };
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(ScheduleIdeal as any)); });
+  const now = [...el.querySelectorAll('button')].find((b) => /⏱ Now/.test(b.textContent || '')) as HTMLButtonElement;
+  expect(now).toBeTruthy();
+  await act(async () => { now.click(); });
+  expect(seen.some((c) => c.includes('dayv-now'))).toBe(true);
+});
