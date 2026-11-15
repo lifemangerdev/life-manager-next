@@ -2,13 +2,13 @@
 import { stockAs, stockText } from '@/lib/budstock';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { sharedMap } from '@/lib/gmap';
-import { buildRows, keyOf, matchField, rowsFromPaste, sheetCsvUrl } from '@/lib/importRows';
+import { buildRows, keyOf, matchField, nameFieldOf, rowsFromPaste, sheetCsvUrl } from '@/lib/importRows';
 import { loadXlsx } from '@/lib/export';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
 import { bizIds, C, Field, isPinned, jobLabel, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
-import { useStore } from '@/lib/store';
+import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { cm, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { addInList, AddressInput, AttImg, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
@@ -1899,8 +1899,32 @@ export function PlacePage({ k, r, dist, onClose, onEdit, onOpenSect }: { k: stri
  * 📥 Import into a Places tab: an Excel / CSV file, cells pasted from Google Sheets or Excel, or a Google Sheets link
  * (shared as "anyone with the link"). Columns are matched to fields by their headings (change any), with a preview.
  */
-export function PlacesImport({ k, label }: { k: string; label: string }) {
-  const { list, add } = useStore();
+/**
+ * 🖼️ An image link from a sheet as a row's photo / logo: a copy kept in the app when the site lets it be fetched (so a link
+ * that expires, like a Notion file's, still shows), else the link itself.
+ */
+async function imageFromLink(url: string, id: string): Promise<any> {
+  try {
+    const res = await fetch(url);
+    const blob = await res.blob();
+    if (!res.ok || !blob.type.startsWith('image/')) throw new Error();
+    const file = new File([blob], linkName(url) || 'logo', { type: blob.type });
+    const { data } = await shrinkImage(file);
+    const meta = { id, name: file.name, type: blob.type === 'image/png' ? 'image/png' : 'image/jpeg' };
+    await attDB.put({ ...meta, data });
+    return meta;
+  } catch { return { id, name: linkName(url), type: 'link', url }; }
+}
+
+/**
+ * 📥 Rows from Excel, CSV, a Google Sheet or pasted cells into list `k`. `defaults` go on every new row; with `bizPick`
+ * you tick which businesses / jobs they're for (a name already there is added to those too, and gets a missing logo).
+ */
+export function PlacesImport({ k, label, defaults, bizPick }: { k: string; label: string; defaults?: Record<string, any>; bizPick?: string[] }) {
+  const { list, add, patch } = useStore();
+  // 🏢 the businesses / jobs picked for the new rows (bizPick: those ticked to start with)
+  const owners: [string, string][] = bizPick ? [...list('biz').map((b: any) => [String(b.id), `🏢 ${b.name || 'Business'}`] as [string, string]), ...list('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string])] : [];
+  const [forBiz, setForBiz] = useState<string[]>(bizPick || []);
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<any[][] | null>(null);
   const [map, setMap] = useState<string[]>([]);
@@ -1940,16 +1964,34 @@ export function PlacesImport({ k, label }: { k: string; label: string }) {
     made.set(`${ref}|${t}`, String(id));
     return String(id);
   };
-  const nameN = C[k].f[0].n;
+  const nameN = nameFieldOf(k);
   const preview = rows ? buildRows(k, rows.slice(1), map, list(k), () => 'x') : null;
-  const doImport = () => {
+  const doImport = async () => {
     if (!rows) return;
-    const { rows: out, skipped } = buildRows(k, rows.slice(1), map, list(k), pick);
+    setBusy(true);
+    const { rows: out, skipped, again } = buildRows(k, rows.slice(1), map, list(k), pick);
     const now = Date.now(), at = new Date().toISOString();
-    out.forEach((r, i) => add(k, { id: now + i, ...r, created: at }));
-    setMsg(`Added ${out.length} ✓${skipped ? ` · ${skipped} skipped (no name, or already there)` : ''}`); setRows(null); setPaste(''); setLink('');
+    const files = C[k].f.filter((f) => f.t === 'file');
+    const extra = { ...(defaults || {}), ...(bizPick && forBiz.length ? { share: 'Work', biz: forBiz } : {}) };
+    // a photo / logo link becomes a copy kept in the app (or the link)
+    const withFiles = async (r: any, id: number) => { for (const f of files) if (r[f.n]?.__link) r[f.n] = await imageFromLink(r[f.n].__link, `${k}-${id}-${f.n}`); return r; };
+    for (let i = 0; i < out.length; i++) add(k, { id: now + i, ...extra, ...(await withFiles(out[i], now + i)), created: at });
+    // already there: added to the picked businesses / jobs, and a missing logo filled in
+    let updated = 0;
+    const nameN0 = nameFieldOf(k);
+    for (const r of again) {
+      const ex = list(k).find((x: any) => keyOf(x[nameN0]) === keyOf(r[nameN0]));
+      if (!ex) continue;
+      const ch: any = {};
+      if (bizPick && forBiz.length) { const ids = [...new Set([...bizIds(ex), ...forBiz])]; if (ids.length !== bizIds(ex).length) { ch.biz = ids; if (ex.share !== 'Both') ch.share = 'Work'; } }
+      for (const f of files) if (!ex[f.n] && r[f.n]?.__link) ch[f.n] = await imageFromLink(r[f.n].__link, `${k}-${ex.id}-${f.n}`);
+      if (Object.keys(ch).length) { patch(k, ex.id, { ...ch, edited: at }); updated++; }
+    }
+    setBusy(false);
+    setMsg(`Added ${out.length} ✓${updated ? ` · ${updated} already there, updated` : ''}${skipped - updated > 0 ? ` · ${skipped - updated} skipped (no name, or already there)` : ''}`); setRows(null); setPaste(''); setLink('');
   };
-  const fields = C[k].f.filter((f) => f.t !== 'file' && !f.derive);
+  // a photo / logo column can be matched too (image links)
+  const fields = C[k].f.filter((f) => (f.t !== 'file' || f.img) && !f.derive);
   return (
     <>
       <button type="button" className="fclear imp-btn" onClick={() => { setOpen(true); setMsg(''); }}>📥 Import from Excel / Google Sheets</button>
@@ -1976,10 +2018,17 @@ export function PlacesImport({ k, label }: { k: string; label: string }) {
                   </label>
                 ))}
               </div>
-              {!map.includes(nameN) ? <p style={{ color: 'var(--rd)' }}>Pick which column is the {C[k].f[0].l.toLowerCase()}.</p> : <p className="mu">{preview!.rows.length} to add{preview!.skipped ? ` · ${preview!.skipped} skipped (no name, or already there)` : ''}. New sectors, roads or organizations named in it are added to their lists.</p>}
+              {!map.includes(nameN) ? <p style={{ color: 'var(--rd)' }}>Pick which column is the {(C[k].f.find((f) => f.n === nameN)?.l || 'name').toLowerCase()}.</p> : <p className="mu">{preview!.rows.length} to add{preview!.skipped ? ` · ${preview!.skipped} skipped (no name, or already there)` : ''}. New sectors, roads or organizations named in it are added to their lists.</p>}
+              {bizPick && owners.length ? (
+                <fieldset className="imp-biz">
+                  <legend>🏢 For which businesses / jobs</legend>
+                  {owners.map(([id, l]) => <label key={id}><input type="checkbox" checked={forBiz.includes(id)} onChange={(e) => setForBiz((x) => (e.target.checked ? [...x, id] : x.filter((y) => y !== id)))} /> {l}</label>)}
+                  {preview!.again.length ? <small className="mu">{preview!.again.length} already in your list: they’re added to these too, and get the logo if they have none.</small> : null}
+                </fieldset>
+              ) : null}
               <div className="modal-act">
                 <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setRows(null)}>← Back</button>
-                <button type="button" className="btn" disabled={!map.includes(nameN) || !preview!.rows.length} onClick={doImport}>Add {preview!.rows.length}</button>
+                <button type="button" className="btn" disabled={busy || !map.includes(nameN) || !(preview!.rows.length || (bizPick && preview!.again.length))} onClick={() => void doImport()}>{busy ? 'Adding…' : `Add ${preview!.rows.length}${bizPick && preview!.again.length ? ` · update ${preview!.again.length}` : ''}`}</button>
               </div>
             </div>
           )}
@@ -2917,6 +2966,8 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
               {STATUSES.map(([k, l]) => <button key={k || 'none'} type="button" role="tab" aria-selected={st === k} className={st === k ? 'on' : ''} onClick={() => setStTab({ ...stTab, [biz!]: k })}>{l} ({list('ven').filter((v: any) => base(v) && stOk(v, k)).length})</button>)}
             </div>
           ) : null}
+          {/* 📥 many at once, e.g. brands copied from Notion or a sheet: name and logo (image link) columns, for the businesses ticked */}
+          {archived || role ? null : <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><PlacesImport k="ven" label="vendors / organizations" bizPick={biz && biz !== '*' ? [biz] : []} /></div>}
           <Crud
             key={`${biz || 'personal'}-${archived}-${st}`}
             k="ven"
