@@ -3142,3 +3142,47 @@ function WearPlan({ wear }: { wear: string }) {
     </>
   );
 }
+
+/**
+ * ⚔️ Lists › Competitors (Work mode): each competitor's info, which of your businesses it competes with, its offer and
+ * prices, and how you compare; Analytics shows the field (threat, type, price position, channels…) and who to watch.
+ */
+export function Competitors() {
+  const list = useScopedList();
+  const rows = list('comp');
+  const bizName = (id: any) => list('biz').find((b: any) => String(b.id) === String(id))?.name || '';
+  const THREAT_IC: Record<string, string> = { High: '🔴', Medium: '🟠', Low: '🟢' };
+  // 🔍 not looked at in 90 days (or never): worth a fresh look
+  const stale = (r: any) => !r.seen || (Date.now() - new Date(r.seen + 'T12:00').getTime()) / 86400000 > 90;
+  const analytics = (
+    <>
+      <PlacesAnalytics k="comp" rows={rows} noun="competitors" />
+      {rows.length ? (
+        <Card title="🚨 Who to watch: by threat">
+          {(['High', 'Medium', 'Low'] as const).map((t) => {
+            const xs = rows.filter((r: any) => r.threat === t);
+            return xs.length ? <p key={t} style={{ margin: '4px 0' }}><b>{THREAT_IC[t]} {t}</b> <span className="mu">({xs.length})</span>: {xs.map((r: any) => r.name).join(', ')}</p> : null;
+          })}
+          {rows.some(stale) ? <p className="mu" style={{ margin: '8px 0 0', fontSize: 13 }}>🔍 Not reviewed in 90 days: {rows.filter(stale).map((r: any) => r.name).join(', ')}</p> : null}
+        </Card>
+      ) : null}
+    </>
+  );
+  return (
+    <Tabbed
+      label="Competitors"
+      main={
+        <>
+          <Hint>The businesses you compete with, for competitive analysis: what they offer and charge, how big and how strong they are, and how you compare. Link each to the business of yours it competes with. Only in 💼 Work (and All).</Hint>
+          <Crud k="comp" freeze editable pinnable editInName copyNames photoInTitle confirmDelete="competitor" addLabel="Add competitor"
+            defaults={{ side: 'Professional' }}
+            empty="No competitors yet: add one, e.g. the business your customers would pick if not yours."
+            tableHide={['social', 'strength', 'weak', 'edge', 'watch', 'notes', 'pricing', 'cust']}
+            titleSuffix={(r) => (r.threat ? <span className="mu" style={{ fontWeight: 400 }} title={`${r.threat} threat`}> {THREAT_IC[r.threat]}</span> : null)}
+            ownView={{ label: 'By business', ic: '🏢', render: (rs, act) => <GroupedCards k="comp" rows={rs} none="Not linked to a business" groupOf={(x) => ([] as any[]).concat(x.biz ?? []).map(bizName).filter(Boolean)} groupLabel={(g) => <>🏢 {g}</>} onOpen={act.edit} img={(x) => (x.logo ? <AttImg att={x.logo} alt="" className="logo" /> : <span className="logo-i">⚔️</span>)} /> }} />
+        </>
+      }
+      analytics={analytics}
+    />
+  );
+}
