@@ -106,6 +106,17 @@ form label[hidden],form .mf[hidden]{display:none!important}
 .dayv-hr.dayv-sub{border-top-style:dashed;opacity:.55}.dayv-hr.dayv-sub span{font-size:10px}
 .x.pin-btn{opacity:.35;filter:grayscale(1)}.x.pin-btn:hover,.x.pin-btn.on{opacity:1;filter:none}
 .tblocks{list-style:none;margin:0;padding:0;display:grid;gap:4px}.tblocks li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:4px 6px;border-radius:8px}.tblocks li.now{background:color-mix(in srgb,var(--ac) 12%,transparent)}.tblocks li.over{opacity:.55}.tblocks-t{font-variant-numeric:tabular-nums;white-space:nowrap}
+/* ＋ adding from the Day view: the slot under the pointer, and the pick-what pop-up */
+.dayv-grid{cursor:cell}.dayv-card{cursor:default}
+.dayv-slot{position:absolute;left:0;right:6px;border-radius:6px;background:color-mix(in srgb,var(--ac) 10%,transparent);border:1px dashed color-mix(in srgb,var(--ac) 55%,transparent);pointer-events:none;z-index:0}
+.dayv-slot span{position:absolute;right:6px;top:2px;font-size:11px;color:var(--ac);font-weight:600}
+.dayv-add{margin-left:8px;padding:4px 12px}
+.dayadd{max-width:520px}.dayadd-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.dayadd-opt{display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:10px;align-items:center;text-align:left;padding:12px;border:1px solid var(--bd);border-radius:12px;background:var(--sf);cursor:pointer}
+.dayadd-opt:hover,.dayadd-opt:focus-visible{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 8%,var(--sf))}
+.dayadd-ic{grid-row:1/3;font-size:26px;line-height:1}.dayadd-opt small{font-size:12px}
+@media (max-width:480px){.dayadd-grid{grid-template-columns:1fr}}
+.dayadd-forms>:not(.modal-bg){display:none!important}
 .dayv-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 8px}
 .dayv-show{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}.dayv-show label{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
 .dayv-card.dayv-plan{border:1.5px dashed var(--ac);border-left-width:4px;background:color-mix(in srgb,var(--ac) 10%,var(--sf))}

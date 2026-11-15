@@ -2142,6 +2142,68 @@ function TimeBlocks({ date, label }: { date: string; label: string }) {
   );
 }
 
+// ＋ what can be added from the Day view, each with its own form, starting on that day (and the time clicked)
+const DAY_ADDS = [
+  ['todo', '✅', 'To-do', 'Something to do that day, blocked at a time'],
+  ['goal', '🏔️', 'Goal', 'A target for that day, with a time to work on it'],
+  ['hab', '🔁', 'Habit', 'Something to repeat, from that day on'],
+  ['ev', '📌', 'Event', 'A calendar event at a time'],
+] as const;
+type DayAddKind = (typeof DAY_ADDS)[number][0];
+/** The starting values for a to-do / goal / habit / event added on `day` from `at` (HH:MM) for `mins` minutes. */
+export function dayAddDefaults(kind: DayAddKind, day: string, at?: string, mins = 30): Record<string, string> {
+  const end = at ? hhmm(Math.min(toMins(at) + mins, 1439)) : '';
+  if (kind === 'todo') return { due: day, ...(at ? { from: at, to: end } : {}) };
+  if (kind === 'goal') return { kind: 'Goal', start: day, by: day, ...(at ? { from: at, to: end } : {}) };
+  if (kind === 'hab') return { rec: 'Daily', start: day, ...(at ? { from: at, to: end } : {}) };
+  return { date: day, ...(at ? { time: at } : {}) };
+}
+
+/**
+ * ＋ Add from the Day view: pick a to-do, goal, habit or event, and its own form opens on that day (at the time clicked
+ * on the grid, for one grid step). The lists' forms are kept here, hidden, so each saves exactly as it does on its page.
+ */
+function DayAdd({ day, at, mins, onClose }: { day: string; at?: string; mins: number; onClose: () => void }) {
+  const apis = useRef<Partial<Record<DayAddKind, { add: (d?: Record<string, string>) => void }>>>({});
+  const [picked, setPicked] = useState<DayAddKind | null>(null);
+  const actFill = useActivityFill('hab', 'name');
+  useEffect(() => { if (picked) return; const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey); }, [picked, onClose]);
+  const pick = (kind: DayAddKind) => { setPicked(kind); apis.current[kind]?.add(dayAddDefaults(kind, day, at, mins)); };
+  const when = `${new Date(day + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}${at ? ` · ${fmtTime(at)} ~ ${fmtTime(hhmm(Math.min(toMins(at) + mins, 1439)))}` : ''}`;
+  return (
+    <>
+      {picked ? null : (
+        <div className="modal-bg" onClick={onClose}>
+          <div className="modal dayadd" role="dialog" aria-modal="true" aria-label={`Add on ${when}`} onClick={(e) => e.stopPropagation()}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <h3 style={{ margin: 0, marginRight: 'auto' }}>＋ Add to {when}</h3>
+              <button type="button" className="x" aria-label="Close" onClick={onClose}>✕</button>
+            </div>
+            <div className="dayadd-grid">
+              {DAY_ADDS.map(([kind, ic, l, hint]) => (
+                <button key={kind} type="button" className="dayadd-opt" onClick={() => pick(kind)}>
+                  <span className="dayadd-ic" aria-hidden="true">{ic}</span><b>{l}</b><small className="mu">{hint}</small>
+                </button>
+              ))}
+            </div>
+            {at ? null : <p className="mu" style={{ margin: '8px 0 0', fontSize: 12 }}>Tip: click an empty spot on the day to add at that time.</p>}
+          </div>
+        </div>
+      )}
+      {/* each list's own form; its list itself isn't shown here */}
+      <div className="dayadd-forms">
+        {DAY_ADDS.map(([kind]) => (
+          <Crud key={kind} k={kind} empty="" editable filter={() => false}
+            controller={(api) => { apis.current[kind] = api; }}
+            onChange={kind === 'hab' ? actFill.onChange : undefined}
+            onAdded={(r) => { if (kind === 'hab') actFill.onAdded(r); onClose(); }}
+            onFormReset={() => { if (picked === kind) onClose(); }} />
+        ))}
+      </div>
+    </>
+  );
+}
+
 /**
  * A 24-hour day of a schedule: each activity due that day is a card placed at its time, as tall as it lasts.
  * Overlapping activities sit side by side; one that runs past midnight shows at both ends of the day.
@@ -2211,12 +2273,18 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
   const acts = segs.filter((g) => !g.plan);
   const total = acts.reduce((a, g) => a + (g.e - g.s), 0);
   const lines = Array.from({ length: 1440 / step }, (_, i) => i * step);
+  // ＋ add a to-do, goal, habit or event: from the button (no time), or by clicking an empty spot (that grid step's time)
+  const [adding, setAdding] = useState<{ at?: string } | null>(null);
+  const [hoverM, setHoverM] = useState<number | null>(null);
+  const slotAt = (e: React.MouseEvent<HTMLDivElement>) => { const y = e.clientY - e.currentTarget.getBoundingClientRect().top; return Math.max(0, Math.min(1440 - step, Math.floor(((y / HOUR_PX) * 60) / step) * step)); };
+  const onCard = (e: React.MouseEvent) => !!(e.target as HTMLElement).closest('.dayv-card');
   return (
     <div className="card">
       <div className="cn">
         {fixed ? null : <button onClick={() => shift(-1)} aria-label="Previous day">‹</button>}
         <b>{new Date(day + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</b>
         {fixed ? null : <><button onClick={() => shift(1)} aria-label="Next day">›</button><button onClick={() => setDay(today())}>Today</button></>}
+        <button type="button" className="btn addbtn dayv-add" onClick={() => setAdding({})} title="Add a to-do, goal, habit or event to this day">＋ Add</button>
         <span className="mu" style={{ fontSize: 13, marginLeft: 'auto' }}>{acts.length ? `${due.length - untimed.length} timed · ${fmtSpan(total)}` : 'Nothing timed on this day'}{plans.timed.length ? ` · ${plans.timed.length} to-do / goal / habit / event block${plans.timed.length === 1 ? '' : 's'}` : ''}</span>
       </div>
       <div className="dayv-tools">
@@ -2235,7 +2303,10 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
         </div>
       ) : null}
       <div className="dayv" ref={box}>
-        <div className="dayv-grid" style={{ height: 24 * HOUR_PX }}>
+        <div className="dayv-grid" style={{ height: 24 * HOUR_PX }} title="Click an empty spot to add a to-do, goal, habit or event at that time"
+          onClick={(e) => { if (!onCard(e)) setAdding({ at: hhmm(slotAt(e)) }); }}
+          onMouseMove={(e) => { const m = onCard(e) ? null : slotAt(e); if (m !== hoverM) setHoverM(m); }} onMouseLeave={() => setHoverM(null)}>
+          {hoverM !== null ? <div className="dayv-slot" style={{ top: (hoverM / 60) * HOUR_PX, height: (step / 60) * HOUR_PX }} aria-hidden="true"><span>＋ {fmtTime(hhmm(hoverM))}</span></div> : null}
           {lines.map((m) => (
             <div key={m} className={'dayv-hr' + (m % 60 ? ' dayv-sub' : '')} style={{ top: (m / 60) * HOUR_PX }}><span>{fmtTime(hhmm(m))}</span></div>
           ))}
@@ -2266,6 +2337,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
           </div>
         </div>
       </div>
+      {adding ? <DayAdd day={day} at={adding.at} mins={step} onClose={() => setAdding(null)} /> : null}
     </div>
   );
 }
