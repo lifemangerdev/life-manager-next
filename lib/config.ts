@@ -508,7 +508,7 @@ const DOC_FILES = (scan?: Field['scan']): Field[] => [
 /** 🏘️ A sector / locality as it's shown everywhere: "Sector 24 (Gurugram)" */
 export const sectLabel = (r: any) => `${r?.name || ''}${r?.city ? ` (${r.city})` : ''}`;
 /** 🌍 City, state and country of a place: typed, or filled from Google once its address / location is saved; suggested from every Places list */
-const PLACE_KS = ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall', 'metro'];
+const PLACE_KS = ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall', 'metro', 'chowk'];
 const REGION = (n: 'city' | 'state' | 'country') => f(n, n === 'city' ? 'City' : n === 'state' ? 'State' : 'Country', n === 'city' ? '🏙️' : n === 'state' ? '🗺️' : '🌍', 'combo', { opt: true, filter: true, from: PLACE_KS.map((k) => [k, n] as [string, string]), ph: n === 'city' ? 'e.g. Gurugram' : n === 'state' ? 'e.g. Haryana' : 'e.g. India' });
 const PIN_F = () => f('pin', 'PIN code', '📮', 'text', { opt: true, filter: true, ph: 'e.g. 122002' });
 /** 💹 The economic class of a place's people / area */
@@ -1206,6 +1206,14 @@ export const C: Record<string, Collection> = {
     ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
     sections: [['📝 Main', ['name', 'eclass', 'stype', 'board', 'classes', 'fee', 'phone', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
   // 🚇 Lists › Places › Metro stations
+  // 🚦 Lists › Places › Chowks: traffic intersections (crossings, roundabouts), with the roads that meet there
+  chowk: { f: [f('name', 'Chowk / intersection', '🚦', 'text', { ph: 'e.g. IFFCO Chowk, Rajiv Chowk' }), ECON_F(),
+    f('ctype', 'Type', '🔀', 'select', { o: ['Four-way crossing', 'T-junction', 'Y-junction', 'Roundabout / rotary', 'Multi-way junction', 'Flyover above', 'Underpass below', 'Other'], none: '—', opt: true, filter: true }),
+    f('signal', 'Traffic signal?', '🚦', 'checkbox', { filter: true }),
+    f('roads', 'Roads that meet here', '🛣️', 'ref', { ref: 'road', many: true, search: true, rl: (r) => [r.name, r.city].filter(Boolean).join(', '), rimg: 'photo', opt: true, filter: true }),
+    f('traffic', 'Usual traffic', '🚗', 'select', { o: ['Light', 'Moderate', 'Heavy', 'Jam-prone'], none: '—', opt: true, filter: true }),
+    ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
+    sections: [['📝 Main', ['name', 'eclass', 'ctype', 'signal', 'roads', 'traffic', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
   metro: { f: [f('name', 'Metro station', '🚇', 'text', { ph: 'e.g. MG Road, Cyber City' }), ECON_F(),
     f('lines', 'Line(s)', '🛤️', 'chips', { opt: true, filter: true, from: [['metro', 'lines']], ph: 'e.g. Yellow Line, Rapid Metro' }),
     f('mtype', 'Type', '🚉', 'select', { o: ['Metro', 'Rapid Metro', 'Light rail', 'RRTS', 'Monorail', 'Other'], none: '—', opt: true, filter: true }),

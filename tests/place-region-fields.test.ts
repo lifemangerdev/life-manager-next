@@ -18,7 +18,7 @@ it('the sector / locality form: Main (name, address, sub-locality of), Location 
 });
 
 it('every kind of place asks its economic class, right after the name', () => {
-  for (const k of ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall', 'metro']) {
+  for (const k of ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall', 'metro', 'chowk']) {
     const f = C[k].f;
     expect(f.filter((x) => x.n === 'eclass').length, k).toBe(1);
     expect(f[1].n, k).toBe('eclass');
