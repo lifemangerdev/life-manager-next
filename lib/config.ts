@@ -584,7 +584,13 @@ export const C: Record<string, Collection> = {
       f('crs', 'Course', '🎓', 'ref', { ref: 'crs', rl: (r) => r.title, none: '—', hide: true, noCol: true, noShow: true }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
-      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Amount per qty', '💲', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true, mul: ['qty', 'unit'] }),
+      f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }),
+      // 🔧 Repairs & Maintenance: servicing, AMCs and spare parts kept apart from buying the equipment (CapEx), so the
+      // month's running cost of keeping things working is clear (Money Out › Analytics)
+      f('rm', 'Repairs & Maintenance (R&M)?', '🔧', 'checkbox', { yn: ['R&M', 'Not R&M'], filter: true }),
+      f('rmType', 'R&M type', '🛠️', 'select', { o: ['Servicing', 'AMC (Annual Maintenance Contract)', 'Spare parts', 'Repair', 'Other'], none: '—', opt: true, filter: true, showWhen: ['rm', ['on']] }),
+      f('rmFor', 'For which equipment / asset', '⚙️', 'ref', { ref: 'bud', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, filter: true, showWhen: ['rm', ['on']] }),
+      f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Amount per qty', '💲', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true, mul: ['qty', 'unit'] }),
       f('budgetLink', 'Budget link', '🎯', 'select', { o: ['Linked with budget', 'Not linked with budget'], filter: true, hide: true, derive: (r, list) => {
         const budgets = list ? list('bud') : [];
         const explicit = r.bud !== undefined && r.bud !== '' && budgets.some((b) => String(b.id) === String(r.bud));
@@ -618,7 +624,7 @@ export const C: Record<string, Collection> = {
     sort: 'date',
     // the add / edit form in three boxes: what it was, what it cost and who was paid, and the rest
     sections: [
-      ['📝 Main', ['share', 'biz', 'wcat', 'desc', 'date', 'time', 'cat', 'nw', 'tags']],
+      ['📝 Main', ['share', 'biz', 'wcat', 'desc', 'date', 'time', 'cat', 'rm', 'rmType', 'rmFor', 'nw', 'tags']],
       ['💵 Qty & amount', ['qty', 'unit', 'amt', 'with', 'split', 'mine', 'payer', 'pay', 'bank', 'acct', 'debt', 'merch', 'brand', 'direct']],
       ['🗂️ Other', ['plc', 'notes', 'att']],
     ],

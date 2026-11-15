@@ -687,6 +687,24 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         {scope !== 'work' ? <Stat l="🛍️ Spent on wants" v={money(wantsTotal)} s={total ? `${Math.round((wantsTotal / total) * 100)}% of spending` : undefined} /> : null}
         <Stat l="⚠️ Unbudgeted" v={money(unplannedTotal)} s={total ? `${Math.round((unplannedTotal / total) * 100)}% of spending · ${unplanned.length} expense${unplanned.length === 1 ? '' : 's'}` : undefined} c={unplannedTotal ? 'var(--am)' : undefined} onClick={unplanned.length ? () => setShowUnbudgeted(true) : undefined} />
       </Stats>
+      {/* 🔧 Repairs & Maintenance: what keeping things working costs, apart from buying them */}
+      {rows.some((r: any) => r.rm) ? (() => {
+        const rmRows = rows.filter((r: any) => r.rm), rmTotal = sumOf(rmRows, 'amt');
+        const months = Math.max(1, days / 30.4);
+        return (
+          <>
+            <Stats>
+              <Stat l="🔧 Repairs & maintenance" v={money(rmTotal)} s={total ? `${Math.round((rmTotal / total) * 100)}% of spending · ${rmRows.length} expense${rmRows.length === 1 ? '' : 's'}` : undefined} />
+              <Stat l="📆 R&M a month" v={money(rmTotal / months)} s="average running cost" />
+              <Stat l="🛒 Everything else" v={money(total - rmTotal)} s="purchases (CapEx) and other spending" />
+            </Stats>
+            <div className="an-grid">
+              <Breakdown mode={chart} title="🛠️ R&M by type" rows={groupSum(rmRows, (r) => r.rmType || 'Not said')} total={rmTotal} />
+              <Breakdown mode="bar" title="⚙️ R&M by equipment / asset" rows={groupSum(rmRows, (r) => list('bud').find((b: any) => String(b.id) === String(r.rmFor))?.name || 'Not said')} total={rmTotal} />
+            </div>
+          </>
+        );
+      })() : null}
       {biz === '' || (biz === '*' && scope !== 'work') ? <SplitCheck rows={rows} buds={buds} from={from} to={to} days={days} /> : null}
 
 
