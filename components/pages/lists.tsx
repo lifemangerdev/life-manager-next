@@ -1112,6 +1112,7 @@ export function Music() {
       {tab === 'sing' ? <FavSingers /> : tab === 'an' ? (
         <Stats>
           <Stat l="🎵 Songs" v={r.length} />
+          <Stat l="❤️ Loved" v={r.filter((x: any) => x.love).length} />
           <Stat l="📃 Playlists" v={playlistNames(list).length} />
           <Stat l="🎤 Singers" v={new Set(r.map((x: any) => String(x.artist || '').trim()).filter(Boolean)).size} />
           <Stat l="✍️ Lyricists" v={new Set(r.map((x: any) => String(x.lyr || '').trim()).filter(Boolean)).size} />
@@ -1133,6 +1134,8 @@ export function Music() {
             filter={pl === OTHERS ? notInPlaylist : pl ? (x) => [].concat(x.pls || []).includes(pl as never) : undefined}
             defaults={pl && pl !== OTHERS ? { pls: pl } : undefined}
             onChange={fillSong}
+            // ❤️ / 🤍 by each song's name: click to love it (or not)
+            titlePrefix={(x) => <button type="button" className={'love-btn' + (x.love ? ' on' : '')} aria-pressed={!!x.love} title={x.love ? 'Loved: click to unlove' : 'Love this song'} aria-label={`${x.love ? 'Unlove' : 'Love'} ${x.title || 'song'}`} onClick={(e) => { e.stopPropagation(); patch('mus', x.id, { love: !x.love }); }}>{x.love ? '❤️' : '🤍'}</button>}
             onAdded={(r) => { toNotMet(r); nameSong(r); }}
             onEdited={(_, r) => { toNotMet(r); nameSong(r); }}
           />
