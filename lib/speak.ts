@@ -32,10 +32,50 @@ export function unlockSpeech() {
   return off;
 }
 
+/*
+ * 🔊 Casting / Bluetooth: the browser's own voice plays on this computer only (a cast tab carries the page's sound, not the
+ * system voice). With this on, what's said is made into a sound by Google Cloud Text-to-Speech (your Google Maps key, with
+ * that API turned on) and played by the page, so it goes wherever the page's sound goes. Off unless turned on in Settings.
+ */
+let cloudKey = '';
+let playing: HTMLAudioElement | null = null;
+const clips = new Map<string, string>();
+export const setCloudVoice = (key: string | null | undefined) => { cloudKey = String(key || '').trim(); };
+/** The sound of `text` from Google Cloud Text-to-Speech, as a data URL (the last 30 kept); throws with Google's reason. */
+export async function cloudClip(text: string, key = cloudKey): Promise<string> {
+  const had = clips.get(text);
+  if (had) return had;
+  const res = await fetch(`https://texttospeech.googleapis.com/v1/text:synthesize?key=${encodeURIComponent(key)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ input: { text }, voice: { languageCode: 'en-IN' }, audioConfig: { audioEncoding: 'MP3' } }),
+  });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.audioContent) throw new Error(j?.error?.message || `Google Text-to-Speech didn’t answer (${res.status})`);
+  const url = `data:audio/mpeg;base64,${j.audioContent}`;
+  clips.set(text, url);
+  if (clips.size > 30) clips.delete(clips.keys().next().value as string);
+  return url;
+}
+/** Plays a clip and finishes when it has played (or `most` ms at the latest). */
+async function playClip(url: string, most: Promise<void>) {
+  playing?.pause();
+  const a = new Audio(url);
+  playing = a;
+  const done = new Promise<void>((r) => { a.onended = () => r(); a.onerror = () => r(); });
+  await a.play();
+  await Promise.race([done, most]);
+}
+/** ▶ Hear it, through the page: '' when it played, else why not (e.g. the API isn't turned on for the key). */
+export async function testCloudVoice(text: string, key: string): Promise<string> {
+  try { await playClip(await cloudClip(text, key), new Promise((r) => setTimeout(r, 1500 + text.length * 90))); return ''; }
+  catch (e: any) { return String(e?.message || e || 'It didn’t play'); }
+}
+
 /** Stops anything being said. */
 export async function stopSpeaking() {
   try {
     if (Capacitor.isNativePlatform()) { const { TextToSpeech } = await import('@capacitor-community/text-to-speech'); await TextToSpeech.stop(); return; }
+    playing?.pause(); playing = null;
     window.speechSynthesis?.cancel();
   } catch { /* nothing to stop */ }
 }
@@ -53,6 +93,10 @@ export async function speak(text: string): Promise<void> {
       const say = (lang?: string) => TextToSpeech.speak({ text, ...(lang ? { lang } : {}), rate: 1, pitch: 1, volume: 1, category: 'playback' });
       await Promise.race([say('en-IN').catch(() => say()), most]);
       return;
+    }
+    // 🔊 through the page (casting / Bluetooth), else the browser's voice if that fails
+    if (cloudKey) {
+      try { await playClip(await cloudClip(text), most); return; } catch { /* the browser's own voice below */ }
     }
     const s = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
     if (!s) return;

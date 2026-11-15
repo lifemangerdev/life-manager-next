@@ -9,7 +9,7 @@ import { habArchived, habDueOn, occursOn, remOn } from './pages/planner';
 import { onDay, skippedOn } from '@/lib/schedDay';
 import { ALARM_SOUND_NAMES, C, rowScope } from '@/lib/config';
 import { schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer } from './pages/timer';
-import { firstName, speak, spokenFor, stopSpeaking, unlockSpeech, withName } from '@/lib/speak';
+import { firstName, setCloudVoice, speak, spokenFor, stopSpeaking, unlockSpeech, withName } from '@/lib/speak';
 
 const LEAD = 2; // minutes before the start time, unless Settings › Reminders says otherwise
 const FIRED_KEY = 'lifemgr-reminded';
@@ -253,6 +253,8 @@ export function Reminders() {
   const ringing = pops.length > 0, timeUp = pops.some((p) => p.up);
   // 🗣️ and is read out, again and again like the sound, until they're all dismissed (Settings › Reminders can turn it off)
   const said = withName(pops.map((p) => spokenFor(p, lead, fmtTime)).join(' '), firstName(S.me));
+  // 🔊 Settings › Reminders › Speak through the page: spoken reminders reach a cast screen or Bluetooth speaker too
+  useEffect(() => { setCloudVoice(prof.remCast === 'on' ? prof.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY : ''); }, [prof.remCast, prof.gmapsKey]);
   const speaking = ringing && prof.remSpeak !== 'off';
   useEffect(() => unlockSpeech(), []);
   useEffect(() => {

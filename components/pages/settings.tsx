@@ -19,7 +19,7 @@ import { WorkShareSettings } from '../WorkShare';
 import { MIN_PASSWORD } from '@/lib/store';
 import { DARK_FROM, DARK_TO } from '@/lib/dnd';
 import { previewSound, SOUNDS } from '../Reminders';
-import { firstName, speak, withName } from '@/lib/speak';
+import { firstName, speak, testCloudVoice, withName } from '@/lib/speak';
 import { remOn, REM_KEYS } from './planner';
 import { APP_LANGS } from '@/lib/i18n';
 
@@ -920,6 +920,7 @@ export function Settings() {
           🗣️ Read reminders out loud, with your name (e.g. “{firstName(S.me) || 'Your name'}, Gym, starts at 9:00 AM”)
           <button type="button" className="fclear" onClick={() => speak(withName('Gym, starts at 9:00 AM, in 2 minutes.', firstName(S.me)))}>▶ Hear it</button>
         </label>
+        <CastVoice p={p} name={firstName(S.me)} onSet={(v) => setKey('prof', { ...p, remCast: v ? 'on' : '' })} />
         {/* 🔊 the alarm's sound and loudness (reminders and the timer's time's-up) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
           🔊 👤 Personal sound
@@ -1076,5 +1077,32 @@ function AlexaSettings() {
       </form>
       {msg ? <p role="status" style={{ marginBottom: 0, color: 'var(--ac)' }}>{msg}</p> : null}
     </Card>
+  );
+}
+
+/**
+ * 🔊 Spoken reminders when casting (or on a Bluetooth speaker): the browser's own voice plays only on this computer, so
+ * this makes what's said into a sound the page plays (Google Cloud Text-to-Speech, with your Google Maps key), which goes
+ * wherever the page's sound goes, like the alarm does. The reminder's words are sent to Google to be spoken.
+ */
+function CastVoice({ p, name, onSet }: { p: any; name: string; onSet: (on: boolean) => void }) {
+  const [msg, setMsg] = useState('');
+  const key = String(p.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim();
+  const test = async () => {
+    if (!key) return setMsg('Add a Google Maps key first (Settings › Google Maps).');
+    setMsg('Playing…');
+    const err = await testCloudVoice(withName('Gym, starts at 9:00 AM, in 2 minutes.', name), key);
+    setMsg(err ? `Didn’t play: ${err}. In Google Cloud Console, turn on the “Cloud Text-to-Speech API” for this key’s project (and allow it in the key’s API restrictions).` : '✓ Played through the page: it reaches your cast screen too.');
+  };
+  return (
+    <div style={{ margin: '4px 0 8px 26px' }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+        <input type="checkbox" style={{ width: 'auto' }} checked={p.remCast === 'on'} disabled={p.remSpeak === 'off'} onChange={(e) => onSet(e.target.checked)} />
+        📺 Also when casting or on Bluetooth (speak through the page)
+        <button type="button" className="fclear" onClick={test}>▶ Test</button>
+      </label>
+      <p className="mu" style={{ margin: '4px 0 0', fontSize: 12 }}>The computer’s own voice plays only on the laptop when you cast a tab; the alarm sound already goes to the cast screen. This uses Google Cloud Text-to-Speech with your Google Maps key (turn that API on in Google Cloud), so the reminder’s words are sent to Google to be spoken. If it can’t play, the computer’s voice is used.</p>
+      {msg ? <p role="status" style={{ margin: '4px 0 0', fontSize: 13 }}>{msg}</p> : null}
+    </div>
   );
 }
