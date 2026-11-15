@@ -220,16 +220,16 @@ export function ListsOverview() {
         <Stat l="🔑 Saved logins" v={n('pw')} />
       </Stats>
       <div className="hg">
-        <HomeCard go="lists:area" icon="🧭" title="Areas" rows={[['Life areas', n('pcat')], ['With a cover photo', list('pcat').filter((a: any) => a.photo).length]]} />
-        <HomeCard go="lists:plc" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
-        <HomeCard go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
-        <HomeCard go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
-        <HomeCard go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} />
-        <HomeCard go="lists:skin" icon="🧴" title="Skin care" rows={[[ 'Face packs', skinCareCount('face')], ['Hair packs', skinCareCount('hair')]]} />
-        <HomeCard go="lists:cloth" icon="🧴" title="Grooming" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} />
-        <HomeCard go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
-        <HomeCard go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.inside || []).length, 0)]]} />
-        <HomeCard go="lists:ven" icon="🏢" title="Organization" rows={[['Vendors', n('ven')], ['Leads', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Lead')).length], ['Customers', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Customer')).length]]} />
+        <HomeCard cover go="lists:area" icon="🧭" title="Areas" rows={[['Life areas', n('pcat')], ['With a cover photo', list('pcat').filter((a: any) => a.photo).length]]} />
+        <HomeCard cover go="lists:plc" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
+        <HomeCard cover go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
+        <HomeCard cover go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
+        <HomeCard cover go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} />
+        <HomeCard cover go="lists:skin" icon="🧴" title="Skin care" rows={[[ 'Face packs', skinCareCount('face')], ['Hair packs', skinCareCount('hair')]]} />
+        <HomeCard cover go="lists:cloth" icon="🧴" title="Grooming" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} />
+        <HomeCard cover go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
+        <HomeCard cover go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.inside || []).length, 0)]]} />
+        <HomeCard cover go="lists:ven" icon="🏢" title="Organization" rows={[['Vendors', n('ven')], ['Leads', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Lead')).length], ['Customers', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Customer')).length]]} />
       </div>
       <Card title="🕒 Recently added">
         {recent.length ? recent.map((x, i) => (

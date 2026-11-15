@@ -6,6 +6,7 @@ import { festivalOn, FIXED_DAYS, MOVING_FESTIVALS } from '@/lib/config';
 import { Running } from './timer';
 import { Weather } from '../Weather';
 import { useFullSrc, usePhotos, useStore } from '@/lib/store';
+import { AttImg } from '../Crud';
 import { GoalsOverview } from './goals';
 import { TodayHabitsPanel, TodaySchedulePanel } from './planner';
 import { TodaysDiet, TodayWorkoutPanel } from './health';
@@ -18,10 +19,14 @@ export const NavCtx = createContext<(tab: string, sub: string) => void>(() => {}
  * Overview card; with `go` the whole card opens that page, without it the card is static (its rows can hold their own buttons).
  * A row with no value (`[label]`) is a divider heading.
  */
-export function HomeCard({ go, icon, title, rows }: { go?: string; icon: string; title: string; rows: ([string, ReactNode] | [string])[] }) {
+export function HomeCard({ go, icon, title, rows, cover }: { go?: string; icon: string; title: string; rows: ([string, ReactNode] | [string])[]; cover?: boolean }) {
   const nav = useContext(NavCtx);
+  // 🖼️ with `cover`: the page's own cover photo (set on that page) across the top of the card
+  const { S } = useStore();
+  const pic = cover && go ? S?.covers?.[go] : null;
   const body = (
     <>
+      {pic ? <AttImg att={pic} alt="" className="hc-cover" /> : null}
       <h3>{icon} {title}</h3>
       {rows.map((r, i) => (r.length === 1
         ? <div className="hc-div" key={i}>{r[0]}</div>

@@ -1113,3 +1113,4 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 .btn.quick-add{flex:none;white-space:nowrap;padding:6px 12px}
 /* ℹ️ list view with info off: each line just its photo and name (and its tick box and buttons) */
 .lines.noinfo .line-m,.lines.noinfo .line-n,.lines.noinfo .subrows,.lines.noinfo .subcount,.lines.noinfo .stamps{display:none!important}
+.hc .hc-cover{width:calc(100% + 32px);margin:-16px -16px 10px;height:110px;object-fit:cover;border-radius:12px 12px 0 0;display:block;max-width:none}
