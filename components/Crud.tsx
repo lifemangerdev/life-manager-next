@@ -2072,6 +2072,7 @@ export function Crud({
   hideCols,
   galleryHide,
   cardTop,
+  cardBottom,
   dayBreak,
   formHide,
   onEdited,
@@ -2149,6 +2150,7 @@ export function Crud({
   galleryHide?: string[]; // fields omitted from gallery cards only
   /** something shown big on each gallery card, under its name (e.g. a bank account's balance) */
   cardTop?: (r: any) => ReactNode;
+  cardBottom?: (r: any) => ReactNode; // gallery cards: shown at the end of the card's info (e.g. what's linked to it)
   dayBreak?: string; // a line between rows whose value of this field (e.g. the date) differs: each day apart
   sortFields?: string[]; // extra "By <field>" sort options, e.g. ['pay', 'type']
   /** sort options worked out by the page (e.g. by distance): [key, label, compare] */
@@ -2562,6 +2564,7 @@ export function Crud({
       </dl>
       {c.f.some((f) => f.mini) ? <div className="minis">{c.f.filter((f) => f.mini).map((f) => <Cell key={f.n} f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} />)}</div> : null}
       {!notesUnderName && r.notes ? <p style={{ margin: 0, fontSize: 13 }}><RichText text={r.notes} /></p> : null}
+      {cardBottom?.(r)}
     </>
     );
   };

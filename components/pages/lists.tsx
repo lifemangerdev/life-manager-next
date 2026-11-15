@@ -19,6 +19,7 @@ import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTr
 import { HomeCard, NavCtx } from './home';
 import { useScope } from '@/lib/scope';
 import { PlacesAnalytics } from './placesAnalytics';
+import { CardLinks, SortedToggle } from '../CardLinks';
 import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
 import { budgetOf } from './finance';
 import { useBizAreas } from '../useBizAreas';
@@ -2462,7 +2463,9 @@ if (typeof window !== 'undefined') {
 }
 
 export function LifeAreas() {
-  const { S, list, setKey } = useStore();
+  const { S, list, setKey, patch } = useStore();
+  const key = (v: any) => String(v ?? '').trim().toLowerCase();
+  const areaTop = (v: any) => key(String(v || '').split(' › ')[0]);
   // ↗ a life area (or business area) open as its own page: everything filed under it
   const [open, setOpen] = useState<{ c: any; work: boolean } | null>(null);
   const biz = useBizAreas();
@@ -2522,7 +2525,12 @@ export function LifeAreas() {
       more={[['💼 Business', (
         <Fragment key="biz">
           <Hint>What a work task, habit, schedule activity or time entry is about, shared by all your businesses. ↳＋ adds a sub-area, e.g. Kitchen › Prep. One with the same name as a finance category for business stays the same in both.</Hint>
-          <Crud k={WORK_CATS_KEY} empty="No business areas — add one." editable reorderable galleryHide={['icon', 'color']} confirmDelete="business area" parentField="parent" childLabel="sub-area" onOpen={(c) => setOpen({ c, work: true })} rowAct={openBtn((c) => setOpen({ c, work: true }))}
+          <Crud k={WORK_CATS_KEY} empty="No business areas — add one." editable reorderable galleryHide={['icon', 'color', 'ready']}
+            cardTop={(c) => <SortedToggle on={!!c.ready} name={c.name} onSet={(v) => patch(WORK_CATS_KEY, c.id, { ready: v, edited: new Date().toISOString() })} />}
+            cardBottom={(c) => (c.parent ? null : <CardLinks groups={[
+              ['🎯 Budget items', list('bud').filter((b: any) => !b.arch && areaTop(b.wcat) === key(c.name)).map((b: any) => ({ id: b.id, name: b.name, pic: b.photo }))],
+              ['🏪 Vendors', list('ven').filter((v: any) => !v.arch && areaTop(v.wcat) === key(c.name)).map((v: any) => ({ id: v.id, name: v.name, pic: v.logo }))],
+            ]} />)} confirmDelete="business area" parentField="parent" childLabel="sub-area" onOpen={(c) => setOpen({ c, work: true })} rowAct={openBtn((c) => setOpen({ c, work: true }))}
             onAdded={biz.onWorkAdded} onEdited={biz.onWorkEdited} onDeleted={biz.onWorkDeleted}
             extra={[{ l: 'Linked', ic: '🔗', cell: (c) => biz.linked(!c.parent && !!biz.finTwin(c.name), 'Finance categories for business') }]} />
         </Fragment>
@@ -2537,7 +2545,9 @@ export function LifeAreas() {
         k={PROD_CATS_KEY}
         onAdded={(r) => biz.onPersonalAdded('prod', r)}
         // the gallery shows each area's photo and name; its icon and chart colour stay in the table and form
-        galleryHide={['icon', 'color']}
+        galleryHide={['icon', 'color', 'ready']}
+        cardTop={(c) => <SortedToggle on={!!c.ready} name={c.name} onSet={(v) => patch(PROD_CATS_KEY, c.id, { ready: v, edited: new Date().toISOString() })} />}
+        cardBottom={(c) => <CardLinks groups={[['🎯 Budget items', list('bud').filter((b: any) => !b.arch && key(b.area) === key(c.name)).map((b: any) => ({ id: b.id, name: b.name, pic: b.photo }))]]} />}
         onOpen={(c) => setOpen({ c, work: false })}
         rowAct={openBtn((c) => setOpen({ c, work: false }))}
         // the Work area is what opens Business areas on a form, so it isn't listed as a personal one

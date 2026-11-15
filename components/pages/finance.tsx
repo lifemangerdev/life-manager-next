@@ -34,6 +34,7 @@ import { BulkIncome } from '../BulkIncome';
 import { incomeBulkBankDeltas } from '@/lib/bulkIncome';
 import { CategoryPage, financeGroups, openBtn } from '../CategoryPage';
 import { FixedAssets } from '../FixedAssets';
+import { CardLinks, SortedToggle } from '../CardLinks';
 import { depreciation, isAsset } from '@/lib/assets';
 import { fromBudget as fromBudgetPlace } from '@/lib/placeitems';
 
@@ -2246,6 +2247,8 @@ export function Categories() {
   const isWork = (r: any) => r.share === 'Work' || bizIds(r).length > 0;
   const used = (name: string, work = false) => list('exp').filter((r: any) => topCat(r.cat) === name && isWork(r) === work).length;
   // 🎯 the budget items filed under a category (a business one: its work category, or a work item's category)
+  // 🏪 the vendors in a category (a business one: work vendors)
+  const vensIn = (name: string, work: boolean) => list('ven').filter((v: any) => !v.arch && topCat(v.vcat) === name && (work ? v.share === 'Work' || v.share === 'Both' || bizIds(v).length > 0 : v.share !== 'Work'));
   const budsIn = (name: string, work: boolean) => list('bud').filter((b: any) => !b.arch && (work ? topCat(b.catWork) === name || (isWork(b) && topCat(b.cat) === name) : !isWork(b) && topCat(b.cat) === name));
   // a category, or one sub-category ("Diet › Grocery")
   const usedIn = (value: string, work: boolean) => list('exp').filter((r: any) => isWork(r) === work && (r.cat === value || (!value.includes(SUB_SEP) && topCat(r.cat) === value))).length;
@@ -2257,18 +2260,15 @@ export function Categories() {
     <>
       {/* 🖼️ its cover photo, like Lists › Areas (no icon or chart colour on the card) */}
       {c.photo ? <AttImg att={c.photo} alt={c.name} className="cph" /> : null}
-      <h4>{c.name} {c.ready ? <span className="tag ready-tag" title="Ready: this category is sorted">✅ Sorted</span> : null}</h4>
+      <h4>{c.name}</h4>
+      <SortedToggle on={!!c.ready} name={c.name} onSet={(v) => patch(work ? BIZ_CATS_KEY : FIN_CATS_KEY, c.id, { ready: v, edited: new Date().toISOString() })} />
       <div>{(c.subs || []).length ? c.subs.map((s: string) => <span key={s} className="tag">{s}</span>) : <span className="mu">No sub-categories</span>}</div>
       {tag ? <div>{tag}</div> : null}
-      {(() => {
-        const bs = budsIn(c.name, work);
-        return bs.length ? (
-          <div className="cat-buds">
-            <small className="mu">🎯 Budget items ({bs.length})</small>
-            <div>{bs.slice(0, 8).map((b: any) => <span key={b.id} className="tag withpic">{b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : null}{b.name}</span>)}{bs.length > 8 ? <span className="mu"> +{bs.length - 8} more</span> : null}</div>
-          </div>
-        ) : null;
-      })()}
+      {/* 🎯 its budget items and 🏪 vendors, each under a divider */}
+      <CardLinks groups={[
+        ['🎯 Budget items', budsIn(c.name, work).map((b: any) => ({ id: b.id, name: b.name, pic: b.photo }))],
+        ['🏪 Vendors', vensIn(c.name, work).map((v: any) => ({ id: v.id, name: v.name, pic: v.logo }))],
+      ]} />
       <small className="mu">{used(c.name, work)} expense{used(c.name, work) === 1 ? '' : 's'}</small>
     </>
   );
