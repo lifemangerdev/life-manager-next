@@ -91,3 +91,19 @@ it('⏱️ each block has a timer button, and ⤢ Fit to screen shows the whole 
   expect(el.querySelector('.dayv.fit')).not.toBeNull();
   delete data.todo; store.setKey = () => {};
 });
+
+it('🕒 Anytime folds away: closed to start, its count shown, opened with a click', async () => {
+  const d = new Date(); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  localStorage.removeItem('lifemgr-dayv-any');
+  data.todo = [{ id: 8, text: 'Buy milk', due: day }];
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(ScheduleIdeal as any)); });
+  const tog = el.querySelector('.dayv-any-tog') as HTMLButtonElement;
+  expect(tog.textContent).toContain('Anytime (1)');
+  expect(el.textContent).not.toContain('Buy milk');
+  await act(async () => { tog.click(); });
+  expect(el.textContent).toContain('Buy milk');
+  expect(localStorage.getItem('lifemgr-dayv-any')).toBe('1');
+  delete data.todo;
+});

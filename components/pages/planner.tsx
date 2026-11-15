@@ -2234,6 +2234,9 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
   const setStep = (v: number) => { setStepState(v); try { localStorage.setItem('lifemgr-dayv-step', String(v)); } catch {} };
   const toggle = (key: keyof Plans) => setWantState((x) => { const n = { ...x, [key]: !x[key] }; try { localStorage.setItem('lifemgr-dayv-plans', JSON.stringify(n)); } catch {} return n; });
   // ⤢ fit to screen: the whole day in view without scrolling (remembered too)
+  const [anyOpen, setAnyState] = useState(false);
+  useEffect(() => { try { setAnyState(localStorage.getItem('lifemgr-dayv-any') === '1'); } catch {} }, []);
+  const setAnyOpen = (v: boolean) => { setAnyState(v); try { localStorage.setItem('lifemgr-dayv-any', v ? '1' : '0'); } catch {} };
   const [fit, setFitState] = useState(false);
   const [vh, setVh] = useState(800);
   useEffect(() => { try { setFitState(localStorage.getItem('lifemgr-dayv-fit') === '1'); } catch {} const r = () => setVh(window.innerHeight || 800); r(); window.addEventListener('resize', r); return () => window.removeEventListener('resize', r); }, []);
@@ -2335,10 +2338,13 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
         </span>
       </div>
       {untimed.length || plans.anytime.length ? (
-        <div style={{ marginBottom: 8 }}>
-          <span className="mu" style={{ fontSize: 12 }}>Anytime: </span>
+        <div className="dayv-any" style={{ marginBottom: 8 }}>
+          {/* ▸ / ▾ Anytime folds away (closed to start; remembered in this browser) */}
+          <button type="button" className="fclear dayv-any-tog" aria-expanded={anyOpen} onClick={() => setAnyOpen(!anyOpen)} title={anyOpen ? 'Hide what has no time' : 'Show what has no time'}>{anyOpen ? '▾' : '▸'} 🕒 Anytime ({untimed.length + plans.anytime.length})</button>
+          {anyOpen ? <>
           {untimed.map((x: any) => <span key={x.id} className="tag">{x.title}</span>)}
           {plans.anytime.map((p) => <button type="button" key={p.id} className={`tag dayv-chip dayv-${p.kind}`} onClick={() => editPlan(p.id)} title={p.kind === 'todo' ? '✏️ Edit: give it a start time to block it on the day' : '✏️ Edit'}>{p.kind === 'todo' ? '✅ ' : ''}{p.title}</button>)}
+          </> : null}
         </div>
       ) : null}
       <div className={'dayv' + (fit ? ' fit' : '')} ref={box}>
