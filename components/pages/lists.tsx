@@ -3634,6 +3634,7 @@ function MoodAnalytics({ rows }: { rows: any[] }) {
         <Stat l="😄 Great or good" v={`${scored.length ? Math.round((scored.filter((x) => x.s >= 4).length / scored.length) * 100) : 0}%`} />
       </Stats>
       <MoodCurve days={byDay} label={label} />
+      <YearInPixels rows={scored} label={label} />
       <Card title="📊 Mood, day by day (last 30 days)">
         <div className="mood-days">
           {byDay.map(({ d, v }) => <div key={d} className="mood-day" title={`${fmtDate(d)}: ${v ? label(v) : 'not logged'}`}><i style={{ height: `${v ? (v / 5) * 100 : 3}%`, opacity: v ? 1 : 0.25, background: v >= 4 ? 'var(--ac)' : v >= 3 ? 'var(--s4, #e0b84a)' : v ? 'var(--rd)' : 'var(--bd)' }} /></div>)}
@@ -3678,6 +3679,38 @@ function MoodCurve({ days, label }: { days: { d: string; v: number }[]; label: (
         {pts.map((p) => <circle key={p.d} cx={X(p.i)} cy={Y(p.v)} r={3.5} fill="var(--sf)" stroke="var(--ac)" strokeWidth={2}><title>{`${fmtDate(p.d)}: ${label(p.v)} (${p.v.toFixed(1)})`}</title></circle>)}
         {[0, 14, 29].map((i) => <text key={i} x={X(i)} y={H - 6} fontSize="11" fill="var(--mu)" textAnchor={i === 0 ? 'start' : i === 29 ? 'end' : 'middle'}>{fmtDate(days[i].d).replace(/ \d{4}$/, '')}</text>)}
       </svg>
+    </Card>
+  );
+}
+
+/** 🟩 Year in Pixels: every day of a year as a square, coloured by that day's average mood (blank: not logged). */
+const PIXEL_COLORS: Record<number, string> = { 5: '#2e9e5b', 4: '#8cc96b', 3: '#f2c94c', 2: '#f2994a', 1: '#e05656' };
+function YearInPixels({ rows, label }: { rows: { r: any; s: number }[]; label: (v: number) => string }) {
+  const years = [...new Set(rows.map((x) => String(x.r.date || '').slice(0, 4)).filter(Boolean))].sort();
+  const [year, setYear] = useState(today().slice(0, 4));
+  const yr = years.includes(year) ? year : years[years.length - 1] || today().slice(0, 4);
+  const byDay = new Map<string, number[]>();
+  rows.forEach((x) => { if (String(x.r.date).startsWith(yr)) byDay.set(x.r.date, [...(byDay.get(x.r.date) || []), x.s]); });
+  const M = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+  return (
+    <Card title={`🟩 ${yr} in pixels`}>
+      {years.length > 1 ? <div className="sub" role="tablist" aria-label="Year">{years.map((y) => <button key={y} type="button" role="tab" aria-selected={y === yr} className={y === yr ? 'on' : ''} onClick={() => setYear(y)}>{y}</button>)}</div> : null}
+      <div className="pixels" role="img" aria-label={`Mood each day of ${yr}`}>
+        <span />
+        {M.map((m, i) => <b key={i}>{m}</b>)}
+        {Array.from({ length: 31 }, (_, d) => (
+          <Fragment key={d}>
+            <i>{d + 1}</i>
+            {M.map((_, mo) => {
+              const date = `${yr}-${String(mo + 1).padStart(2, '0')}-${String(d + 1).padStart(2, '0')}`;
+              const real = new Date(date + 'T12:00').getMonth() === mo;
+              const xs = byDay.get(date), v = xs ? xs.reduce((a, b) => a + b, 0) / xs.length : 0;
+              return <span key={mo} className={'px' + (real ? '' : ' none')} style={v ? { background: PIXEL_COLORS[Math.round(v)] } : undefined} title={real ? `${fmtDate(date)}: ${v ? label(v) : 'not logged'}` : undefined} />;
+            })}
+          </Fragment>
+        ))}
+      </div>
+      <p className="pixels-key">{[5, 4, 3, 2, 1].map((v) => <span key={v}><i style={{ background: PIXEL_COLORS[v] }} /> {MOODS[5 - v]}</span>)}</p>
     </Card>
   );
 }

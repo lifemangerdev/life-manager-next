@@ -930,6 +930,14 @@ export function Settings() {
           <button type="button" className="fclear" onClick={() => speak(withName('Gym, starts at 9:00 AM, in 2 minutes.', firstName(S.me)))}>▶ Hear it</button>
         </label>
         <CastVoice p={p} name={firstName(S.me)} onSet={(v) => setKey('prof', { ...p, remCast: v ? 'on' : '' })} />
+        {/* 😊 the mood check-in pop-up: how often (9 AM – 10 PM) */}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
+          😊 Ask how I’m feeling
+          <select value={p.moodEvery || '3'} style={{ width: 'auto' }} onChange={(e) => setKey('prof', { ...p, moodEvery: e.target.value })}>
+            <option value="2">every 2 hours</option><option value="3">every 3 hours</option><option value="4">every 4 hours</option><option value="off">never</option>
+          </select>
+          <span className="mu" style={{ fontSize: 12 }}>between 9 AM and 10 PM, on any page (logged in Lists › Feelings &amp; mood)</span>
+        </label>
         {/* 🔊 the alarm's sound and loudness (reminders and the timer's time's-up) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
           🔊 👤 Personal sound

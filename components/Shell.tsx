@@ -26,6 +26,7 @@ import { WORK_HIDDEN_TABS } from '@/lib/workshare';
 import { flippedTheme, themeNow } from '@/lib/dnd';
 import { AskClaude } from './AskClaude';
 import { JournalFab } from './JournalFab';
+import { MoodCheckIn } from './MoodCheckIn';
 import { QuickCapture } from './QuickCapture';
 import { PageCover } from './PageCover';
 import { Logo } from './Logo';
@@ -652,6 +653,7 @@ function AppShell() {
         <MuscleWords />
         <AskClaude />
         <JournalFab go={go} here={route.tab === 'jr'} />
+        <MoodCheckIn />
         <QuickCapture go={go} />
         <LockScreen />
         <WorkShareSync />
