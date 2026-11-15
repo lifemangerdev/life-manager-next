@@ -7,7 +7,7 @@ import { C, NAV } from '@/lib/config';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const data: Record<string, any[]> = {
   role: [{ id: 1, name: 'Head chef', need: 2, side: 'Professional' }],
-  con: [{ id: 5, name: 'Ravi', desig: ['Head chef'] }],
+  con: [{ id: 5, name: 'Ravi', desig: ['Head chef'] }, { id: 6, name: 'Asha', desig: ['Cashier', 'head chef'] }],
   ven: [{ id: 9, name: 'WeWork' }],
   cowork: [{ id: 1, name: 'WeWork Cyber Hub', brand: 'wework' }, { id: 2, name: 'Awfis UV', brand: 'Awfis' }],
 };
@@ -24,7 +24,9 @@ it('🧑‍💼 Lists › Roles: hidden in Personal only; people with the design
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Roles)); });
   expect(el.textContent).toContain('Ravi');
-  expect(el.textContent).toContain('1 to hire');
+  expect(el.textContent).toContain('2 of 2');
+  // 🧑‍💼 a designation only on contacts (Cashier) is added as a role
+  expect(added.filter(([k]) => k === 'role').map(([, r]) => r.name)).toEqual(['Cashier']);
 });
 
 it('🏷️ a co-working space’s Brand / operator is an organization; brands typed before are linked by name (or added)', async () => {

@@ -1636,7 +1636,7 @@ export const NAV: NavItem[] = [
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
     { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'role', t: 'Roles (designations)', hideIn: 'life' },
-    { k: 'skin', t: 'Skin care', g: 'Belongings' }, { k: 'cloth', t: 'Grooming', g: 'Belongings' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
+    { k: 'skin', t: 'Skin care', g: 'Belongings', hideIn: 'work' }, { k: 'cloth', t: 'Grooming', g: 'Belongings', hideIn: 'work' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },
   { k: 'photos', t: 'Photos', i: '🖼️', subs: [{ k: 'x', t: 'Photos' }] },

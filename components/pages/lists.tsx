@@ -3002,13 +3002,24 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
   };
   const [ledger, setLedger] = useState<any>(null);
   const open = (v: any) => setLedger({ id: v.id, name: v.name, photo: v.logo });
+  // ⚡ what was spent at each shop / brand, added up once for all vendors (not searched again for each one)
+  const exps = list('exp');
+  const spendIx = useMemo(() => {
+    const m = new Map<string, { total: number; month: number; n: number }>(), mon = cm();
+    exps.forEach((r: any) => {
+      const amt = +r.amt || 0, inMonth = ym(r.date) === mon;
+      // what you bought there, or of its brand (counted once if both)
+      [...new Set([String(r.merch || '').trim().toLowerCase(), String(r.brand || '').trim().toLowerCase()].filter(Boolean))].forEach((k) => {
+        const x = m.get(k) || { total: 0, month: 0, n: 0 };
+        x.total += amt; if (inMonth) x.month += amt; x.n++; m.set(k, x);
+      });
+    });
+    return m;
+  }, [exps]);
   const spent = (name?: string) => {
     // a vendor with no name yet has spent nothing (and mustn't match every expense with no shop)
     const n = String(name ?? '').trim().toLowerCase();
-    if (!n) return { total: 0, month: 0, n: 0 };
-    // what you bought there, or of its brand
-    const rows = list('exp').filter((r: any) => String(r.merch || '').trim().toLowerCase() === n || String(r.brand || '').trim().toLowerCase() === n);
-    return { total: rows.reduce((a: number, r: any) => a + (+r.amt || 0), 0), month: rows.filter((r: any) => ym(r.date) === cm()).reduce((a: number, r: any) => a + (+r.amt || 0), 0), n: rows.length };
+    return (n && spendIx.get(n)) || { total: 0, month: 0, n: 0 };
   };
   // a tab's vendors: '*' all, a business's id, or (none) the personal ones
   const venIn = (v: any, biz?: string) => (biz === '*' ? true : biz ? inBiz(v, biz) : v.share !== 'Work');
@@ -3427,8 +3438,17 @@ export function Values() {
  * (the contacts with that designation). Shown in 💼 Work and 🗂️ All.
  */
 export function Roles() {
-  const { list } = useStore();
+  const { list, add } = useStore();
   const key = (v: any) => String(v ?? '').trim().toLowerCase();
+  // 🧑‍💼 every designation your contacts have is a role here too (added once, then kept like any other)
+  const cons = list('con'), roles = list('role');
+  useEffect(() => {
+    const have = new Set(roles.map((r: any) => key(r.name)));
+    const fresh = new Map<string, string>();
+    cons.forEach((c: any) => ([] as any[]).concat(c.desig ?? []).forEach((d) => { const n = String(d ?? '').trim(); if (n && !have.has(key(n)) && !fresh.has(key(n))) fresh.set(key(n), n); }));
+    const now = Date.now(), at = new Date().toISOString();
+    [...fresh.values()].forEach((n, i) => add('role', { id: now + i, name: n, side: 'Professional', created: at }));
+  }, [cons, roles]); // eslint-disable-line react-hooks/exhaustive-deps
   const holders = (r: any) => list('con').filter((c: any) => !c.arch && ([] as any[]).concat(c.desig ?? []).some((d) => key(d) === key(r.name)));
   return (
     <>

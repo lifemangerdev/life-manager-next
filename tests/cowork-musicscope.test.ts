@@ -41,3 +41,9 @@ it('🕘 co-working spaces and office buildings ask their working days, and one 
     expect(f('hMon'), k).toMatchObject({ showWhen: ['diffHours', ['on']] });
   }
 });
+
+it('🧴 Skin care and 👔 Grooming are hidden in 💼 Work mode', () => {
+  const lists = NAV.find((n) => n.k === 'lists')!.subs;
+  expect(lists.find((s) => s.k === 'skin')!.hideIn).toBe('work');
+  expect(lists.find((s) => s.k === 'cloth')!.hideIn).toBe('work');
+});

@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, ReactNode, useEffect, useRef, useState } from 'react';
+import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { VendorDirectory } from './lists';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
@@ -1165,7 +1165,10 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
   useEffect(() => { famAll(list('con').filter((c: any) => FAMILY.some((f) => linkIds(c, f).length)).map((c: any) => [null, c] as [any, any])); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // in the personal list: personal and both-sides contacts (older ones without a side: those without a business)
   const personal = (c: any) => (c.side ? c.side !== 'Professional' : !bizIds(c).length);
-  const ledgerOf = (c: any) => [...list('inc'), ...list('exp')].filter((r: any) => String(r.con) === String(c.id));
+  // ⚡ each contact's money in and out, grouped once (not searched again for every contact)
+  const incs = list('inc'), exps = list('exp');
+  const ledgerIx = useMemo(() => { const m = new Map<string, any[]>(); [...incs, ...exps].forEach((r: any) => { if (r.con == null || r.con === '') return; const k = String(r.con); const a = m.get(k); if (a) a.push(r); else m.set(k, [r]); }); return m; }, [incs, exps]);
+  const ledgerOf = (c: any) => ledgerIx.get(String(c.id)) || [];
   const [chartMode, setChartMode] = useChartMode('rel');
   // 🗄️ archived contacts are kept (and still linked from expenses, tasks…) but left out of the lists, analytics and birthdays
   const cs = list('con').filter((c: any) => !c.arch);

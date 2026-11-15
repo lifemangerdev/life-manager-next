@@ -2993,7 +2993,7 @@ export function Crud({
               {sorts.map(([v, l]) => <option key={v} value={v}>↕ {t(l)}</option>)}
             </select>
           ) : null}
-          {view === 'gallery' ? <button type="button" className={'fclear info-tog' + (noInfo ? '' : ' set')} aria-pressed={!noInfo} onClick={() => setNoInfo(!noInfo)} title={noInfo ? 'Show each card’s details' : 'Show only each card’s photo and name'}>{noInfo ? 'ℹ️ Info off' : 'ℹ️ Info on'}</button> : null}
+          {view === 'gallery' || view === 'list' ? <button type="button" className={'fclear info-tog' + (noInfo ? '' : ' set')} aria-pressed={!noInfo} onClick={() => setNoInfo(!noInfo)} title={noInfo ? 'Show each card’s details' : 'Show only each card’s photo and name'}>{noInfo ? 'ℹ️ Info off' : 'ℹ️ Info on'}</button> : null}
           {onlyOwn >= 0 ? null : <div className="vtog" role="group" aria-label="View">
             <button type="button" className={view === 'table' ? 'on' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}>☰ {t('Table')}</button>
             <button type="button" className={view === 'gallery' ? 'on' : ''} aria-pressed={view === 'gallery'} onClick={() => setView('gallery')}>▦ {t('Gallery')}</button>
@@ -3023,7 +3023,7 @@ export function Crud({
         shownOwn.render(rows, { edit: startEdit, remove: (r) => setPendingDel(r), add: (d) => openAdd(d), picked: (r) => pick.has(r.id), toggle: (r) => pick.toggle(r.id) })
       ) : view === 'list' && rows.length ? (
         // one line per row: the name (struck through when done), then the other filled-in fields in small type
-        <div className="card lines">
+        <div className={'card lines' + (noInfo ? ' noinfo' : '')}>
           {withNow(paged.map((r: any, ri: number) => {
             const done = lineDone ? lineDone.get(r) : !!(c.done && r.done);
             return (

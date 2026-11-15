@@ -263,8 +263,21 @@ export const Look = ({ b }: { b: any }) => {
   return <>{mat ? ` (${mat})` : ''}{cols.length ? <> ({cols.map((c, i) => <Fragment key={c}>{i ? ', ' : ''}<Swatch c={c} />{c}</Fragment>)})</> : null}{unit ? ` (${unit})` : ''}</>;
 };
 export const lookOf = (b: any) => (b ? [[].concat(b.material || []).join(', '), [].concat(b.color || []).join(', '), buyUnitText(b)].filter(Boolean).map((x) => ` (${x})`).join('') : '');
-export const budgetOf = (r: any, buds: any[]) =>
-  r.bud !== undefined ? buds.find((b) => String(b.id) === String(r.bud)) : catBudget(r.cat, buds);
+// ⚡ budget items by id, and the budget for each category, worked out once per budget list (it's a new array after any
+// change, so these are always current): looking one up for each of thousands of expenses stays instant
+const budIndex = new WeakMap<any[], { byId: Map<string, any>; byCat: Map<string, any> }>();
+const indexOf = (buds: any[]) => {
+  let ix = budIndex.get(buds);
+  if (!ix) { ix = { byId: new Map(buds.map((b) => [String(b.id), b])), byCat: new Map() }; budIndex.set(buds, ix); }
+  return ix;
+};
+export const budgetOf = (r: any, buds: any[]) => {
+  const ix = indexOf(buds);
+  if (r.bud !== undefined) return ix.byId.get(String(r.bud));
+  const k = String(r.cat ?? '');
+  if (!ix.byCat.has(k)) ix.byCat.set(k, catBudget(r.cat, buds));
+  return ix.byCat.get(k);
+};
 
 /** Need or want: what the expense says, else what its budget says. */
 export const needOrWant = (r: any, buds: any[]): string => r.nw || budgetOf(r, buds)?.nw || '';

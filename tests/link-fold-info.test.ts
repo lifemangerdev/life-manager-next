@@ -63,3 +63,14 @@ it('⊟ a category page’s sections fold, all at once too', async () => {
   await act(async () => { exp.click(); });
   expect(el.textContent).toContain('Ravi');
 });
+
+it('ℹ️ the list view has the info switch too: off, each line is just its photo and name', async () => {
+  localStorage.setItem('lifemgr-view-pcat', 'list'); localStorage.removeItem('lifemgr-noinfo-pcat');
+  const { Crud } = await import('@/components/Crud');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Crud as any, { k: 'pcat', empty: '', editable: true })); });
+  const tog = el.querySelector('.info-tog') as HTMLButtonElement;
+  expect(tog).toBeTruthy();
+  await act(async () => { tog.click(); });
+  expect(el.querySelector('.lines.noinfo')).not.toBeNull();
+});
