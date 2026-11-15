@@ -707,7 +707,7 @@ function AppShell() {
               </button>
               {isOpen ? (
                 <div className="kids">
-                  {n.subs.filter((s) => !s.scope || s.scope === scope).map((s, i) => (
+                  {n.subs.filter((s) => (!s.scope || s.scope === scope) && s.hideIn !== scope).map((s, i) => (
                     <div key={s.k}>
                       {s.g && s.g !== (i ? n.subs[i - 1].g : '') ? <div className="kg">{s.g}</div> : null}
                       <button className={'nk ' + (route.tab === n.k && sub.k === s.k ? 'on' : '')} onClick={() => go(n.k, s.k)}>{t(s.t)}</button>

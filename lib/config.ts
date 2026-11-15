@@ -518,7 +518,7 @@ const DOC_FILES = (scan?: Field['scan']): Field[] => [
 /** 🏘️ A sector / locality as it's shown everywhere: "Sector 24 (Gurugram)" */
 export const sectLabel = (r: any) => `${r?.name || ''}${r?.city ? ` (${r.city})` : ''}`;
 /** 🌍 City, state and country of a place: typed, or filled from Google once its address / location is saved; suggested from every Places list */
-const PLACE_KS = ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall', 'metro', 'chowk'];
+const PLACE_KS = ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall', 'metro', 'chowk', 'cowork'];
 const REGION = (n: 'city' | 'state' | 'country') => f(n, n === 'city' ? 'City' : n === 'state' ? 'State' : 'Country', n === 'city' ? '🏙️' : n === 'state' ? '🗺️' : '🌍', 'combo', { opt: true, filter: true, from: PLACE_KS.map((k) => [k, n] as [string, string]), ph: n === 'city' ? 'e.g. Gurugram' : n === 'state' ? 'e.g. Haryana' : 'e.g. India' });
 const PIN_F = () => f('pin', 'PIN code', '📮', 'text', { opt: true, filter: true, ph: 'e.g. 122002' });
 /** 💹 The economic class of a place's people / area */
@@ -1255,6 +1255,18 @@ export const C: Record<string, Collection> = {
     ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
     sections: [['📝 Main', ['name', 'eclass', 'stype', 'board', 'classes', 'fee', 'phone', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
   // 🚇 Lists › Places › Metro stations
+  // 💻 Lists › Places › Co-working spaces: where you can work from (desks, cabins, meeting rooms), what it costs and offers
+  cowork: { f: [f('name', 'Co-working space', '💻', 'text', { ph: 'e.g. WeWork Cyber Hub, 91springboard' }), ECON_F(),
+    f('brand', 'Brand / operator', '🏷️', 'combo', { opt: true, filter: true, from: [['cowork', 'brand']], ph: 'e.g. WeWork, Awfis, Smartworks' }),
+    f('seats', 'Seating options', '🪑', 'multi', { o: ['Day pass', 'Hot desk', 'Dedicated desk', 'Private cabin', 'Meeting room', 'Event space', 'Virtual office'], opt: true, filter: true }),
+    f('dayRate', 'Day pass price', '🎟️', 'number', { m: true, opt: true }),
+    f('monthRate', 'Price a month (desk)', '💰', 'number', { m: true, opt: true }),
+    f('hours', 'Open', '🕘', 'select', { o: ['24 × 7', 'Weekdays only', 'Mon–Sat', 'Every day (daytime)'], none: '—', opt: true, filter: true }),
+    f('amen', 'Amenities', '✨', 'multi', { o: ['High-speed Wi-Fi', 'Power backup', 'Coffee / tea', 'Cafeteria', 'Meeting rooms', 'Phone booths', 'Printing', 'Parking', 'Lockers', 'Gym', 'Pet friendly', 'Metro nearby'], opt: true, filter: true }),
+    f('rating', 'Your rating', '⭐', 'select', { o: ['5 ★', '4 ★', '3 ★', '2 ★', '1 ★'], ranked: true, none: '—', opt: true, filter: true }),
+    f('phone', 'Phone', '📞', 'text', { opt: true }), f('web', 'Website', '🔗', 'url', { opt: true }),
+    ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
+    sections: [['📝 Main', ['name', 'eclass', 'brand', 'seats', 'dayRate', 'monthRate', 'hours', 'amen', 'rating', 'phone', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
   // 🚦 Lists › Places › Chowks: traffic intersections (crossings, roundabouts), with the roads that meet there
   chowk: { f: [f('name', 'Chowk / intersection', '🚦', 'text', { ph: 'e.g. IFFCO Chowk, Rajiv Chowk' }), ECON_F(),
     f('ctype', 'Type', '🔀', 'select', { o: ['Four-way crossing', 'T-junction', 'Y-junction', 'Roundabout / rotary', 'Multi-way junction', 'Flyover above', 'Underpass below', 'Other'], none: '—', opt: true, filter: true }),
@@ -1469,7 +1481,7 @@ C.nm = {
 /* ---------- Navigation tree ---------- */
 
 // `group` puts a small heading (e.g. "Life Areas") above the item in the sidebar; `sub` groups items within it (e.g. Time)
-export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: string; g?: string; scope?: 'life' | 'work' }[]; hrAfter?: boolean; group?: string; sub?: string; scope?: 'life' | 'work' }; // scope: only shown in 👤 Personal / 💼 Work (and 🗂️ All)
+export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: string; g?: string; scope?: 'life' | 'work'; hideIn?: 'life' | 'work' }[]; hrAfter?: boolean; group?: string; sub?: string; scope?: 'life' | 'work' }; // scope: only shown in 👤 Personal / 💼 Work (and 🗂️ All)
 
 export const NAV: NavItem[] = [
   { k: 'home', t: 'Overview', i: '🏠', subs: [{ k: 'x', t: 'Overview' }], hrAfter: true },
@@ -1479,7 +1491,7 @@ export const NAV: NavItem[] = [
   { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
   // 📊 Overview first; Quotes moved here from Lists
   { k: 'study', t: 'Study', i: '📚', subs: [{ k: 'ov', t: 'Overview' }, { k: 'word', t: 'Words' }, { k: 'subj', t: 'Subjects' }, { k: 'sk', t: 'Skills' }, { k: 'edu', t: 'Educational Institutes' }, { k: 'qt', t: 'Quotes' },
-    { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' }, { k: 'pod', t: 'Podcasts', g: 'Learning resources' }, { k: 'blog', t: 'Blogs', g: 'Learning resources' }] },
+    { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources', hideIn: 'work' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' }, { k: 'pod', t: 'Podcasts', g: 'Learning resources' }, { k: 'blog', t: 'Blogs', g: 'Learning resources' }] },
   // 🗂️ All Contacts = My Contacts + Figures (people you haven't met: authors, musicians…)
   { k: 'rel', t: 'Relationships', i: '👥', subs: [{ k: 'all', t: 'All Contacts' }, { k: 'contacts', t: 'My Contacts' }, { k: 'notmet', t: 'Figures' }, { k: 'team', t: 'Team', scope: 'work' }, { k: 'designations', t: 'Designations', scope: 'work' }, { k: 'settings', t: 'Settings' }], hrAfter: true },
   // goals: the long view (what you're aiming for over years), above Todo's day-to-day
