@@ -33,6 +33,8 @@ import { BulkExpense } from '../BulkExpense';
 import { BulkIncome } from '../BulkIncome';
 import { incomeBulkBankDeltas } from '@/lib/bulkIncome';
 import { CategoryPage, financeGroups, openBtn } from '../CategoryPage';
+import { FixedAssets } from '../FixedAssets';
+import { depreciation, isAsset } from '@/lib/assets';
 import { fromBudget as fromBudgetPlace } from '@/lib/placeitems';
 
 /* ---------- Earning goal: a monthly target broken down per week, day and working hour (hours from the Ideal Schedule) ---------- */
@@ -1439,6 +1441,7 @@ function BudgetAnalytics({ budgets: every, all }: { budgets: any[]; all?: boolea
         <BudgetBreakdown title="🏷️ By brand" mode={chart} rows={budgetGroups(budgets, (b) => [].concat(b.brands || []).map((m: any) => String(m).trim()).filter(Boolean), true)} total={total} />
       </div>
       <p className="mu" style={{ fontSize: 12 }}>Charts show budgeted amounts (not spending). Budgets with several places to buy or brands are split evenly across them.</p>
+      <FixedAssets budgets={budgets} />
     </>
   );
 }
@@ -1957,6 +1960,8 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
       // the minimum and ideal prices show as one range (both are still asked in the form)
       hideCols={['ideal', 'min']}
       extra={[
+        // 🏭 a fixed asset's worth now (cost less depreciation so far)
+        ...(list('bud').some(isAsset) ? [{ l: 'Book value', ic: '🏭', cell: (r: any) => { if (!isAsset(r)) return null; const d = depreciation(r); return <span title={`Cost ${money(d.cost)} · ${d.pct}% depreciated${d.perMonth ? ` · ${money(d.perMonth)} a month` : ''}`}><b>{money(d.book)}</b> <span className="mu">· {d.pct}% down</span></span>; } }] : []),
         { l: 'Cost per use', ic: '♻️', after: 'use', cell: (r) => (costPerUse(r) ? fmAmt(costPerUse(r)) : null) },
         { l: 'Qty for work', ic: '💼', after: 'qty', cell: (r) => (r.share === 'Both' && +r.qtyWork ? r.qtyWork : null) },
         { l: 'Size', ic: '📐', after: 'qty', cell: (r) => sizeText(r) || null },

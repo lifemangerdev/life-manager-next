@@ -762,6 +762,20 @@ export const C: Record<string, Collection> = {
       f('isBag', 'Is it a storage? (bag, box, cupboard…)', '👜', 'checkbox', { noCol: true }),
       f('bagKept', 'Storage kept at', '📍', 'combo', { opt: true, noCol: true, noShow: true, from: [['bag', 'kept']], ph: 'e.g. Bedroom cupboard', showWhen: ['isBag', ['on']] }),
       f('inside', "What's inside", '📦', 'links', { opt: true, noCol: true, ph: 'Search your budget items', links: [['bud', 'name', '🎯 Budget item', 'photo']], showWhen: ['isBag', ['on']] }),
+      // 🏭 a fixed (non-current) asset: bought once and used for years (e.g. kitchen equipment, an EV loader), so it's
+      // depreciated over its useful life; its book value and depreciation show in Budget › Analytics (lib/assets)
+      f('asset', 'Fixed asset (non-current)?', '🏭', 'checkbox', { yn: ['Fixed asset', 'Not an asset'], filter: true, noCol: true }),
+      f('aDate', 'Purchase date', '📅', 'date', { blank: true, opt: true, noCol: true, showWhen: ['asset', ['on']] }),
+      f('aCost', 'Purchase cost (CapEx)', '💰', 'number', { m: true, opt: true, noCol: true, showWhen: ['asset', ['on']], ph: 'What it cost to buy and install' }),
+      f('aLife', 'Useful life (years)', '⏳', 'number', { opt: true, noCol: true, showWhen: ['asset', ['on']], ph: 'e.g. 7' }),
+      f('aSalvage', 'Salvage / residual value', '♻️', 'number', { m: true, opt: true, noCol: true, showWhen: ['asset', ['on']], ph: 'What it will fetch at the end' }),
+      f('aMethod', 'Depreciation method', '📉', 'select', { o: ['Straight line', 'Written-down value (WDV)'], opt: true, noCol: true, showWhen: ['asset', ['on']] }),
+      f('aRate', 'WDV rate (% a year)', '％', 'number', { opt: true, noCol: true, showWhen: ['aMethod', ['~WDV']], ph: 'e.g. 15' }),
+      f('aTag', 'Asset tag / serial no.', '🔖', 'text', { opt: true, noCol: true, showWhen: ['asset', ['on']] }),
+      f('aWarranty', 'Warranty until', '🛡️', 'date', { blank: true, opt: true, noCol: true, showWhen: ['asset', ['on']] }),
+      f('aCond', 'Condition', '🩺', 'select', { o: ['New', 'Good', 'Needs repair', 'Out of service'], none: '—', opt: true, noCol: true, filter: true, showWhen: ['asset', ['on']] }),
+      f('aDisposed', 'Disposed / sold on', '🗑️', 'date', { blank: true, opt: true, noCol: true, showWhen: ['asset', ['on']] }),
+      f('aSale', 'Sold for', '💵', 'number', { m: true, opt: true, noCol: true, showWhen: ['aDisposed', ['*']] }),
       f('notes', 'Description', '🗒️'),
     ],
     // the form in three boxes: what it is, what it costs, and the rest
@@ -771,6 +785,7 @@ export const C: Record<string, Collection> = {
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
         '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'wt', 'wtU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', '§ 🥗 Nutrition', 'nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib']],
       ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork', 'minName', 'minBrand', 'min', 'curName', 'curBrand', 'cur', 'idealName', 'idealBrand', 'ideal', 'lim']],
+      ['🏭 Fixed asset', ['asset', 'aDate', 'aCost', 'aLife', 'aSalvage', 'aMethod', 'aRate', 'aTag', 'aWarranty', 'aCond', 'aDisposed', 'aSale']],
       ['🗂️ Others', ['__pics', 'notes', 'isHab', 'twin', 'plc', 'sw', 'have', 'stock', 'docs', 'inBag', 'isBag', 'bagKept', 'inside', 'arch']],
     ],
   },

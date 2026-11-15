@@ -49,7 +49,8 @@ export const workAreaGroups = (): CatGroup[] => [
 /** 🛍️ a product category: budget items and expenses. */
 export const productGroups = (): CatGroup[] => [{ k: 'bud', label: LABEL.bud, field: 'pcatg' }, { k: 'exp', label: LABEL.exp, field: 'pcatg' }, { k: 'ven', label: LABEL.ven, field: 'pcatg' }];
 /** 🏷️ a finance category (personal or business): expenses, budget items and vendors. */
-export const financeGroups = (): CatGroup[] => [{ k: 'exp', label: LABEL.exp, field: 'cat' }, { k: 'bud', label: LABEL.bud, field: ['cat', 'catWork'] }, { k: 'ven', label: LABEL.ven, field: 'vcat' }];
+// budget first, then expenses (then vendors)
+export const financeGroups = (): CatGroup[] => [{ k: 'bud', label: LABEL.bud, field: ['cat', 'catWork'] }, { k: 'exp', label: LABEL.exp, field: 'cat' }, { k: 'ven', label: LABEL.ven, field: 'vcat' }];
 
 export function CategoryPage({ cat, kind, groups, onBack }: { cat: any; kind: string; groups: CatGroup[]; onBack: () => void }) {
   const { list } = useStore();
