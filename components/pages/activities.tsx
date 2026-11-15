@@ -5,6 +5,7 @@ import { activities, Activity, applyToSchedules, Change } from '@/lib/activityLi
 import { Card, Empty, Popup, Stat, Stats, useScopedList } from '../ui';
 import { AttImg, CheckPhoto, copyAtt, fmtMinsShort, Hint } from '../Crud';
 import { NavCtx } from './home';
+import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 
 const OPEN: Record<string, [string, string]> = { sch: ['sched', 'ideal'], schi: ['sched', 'ideal'], hab: ['habits', 'x'] };
 
@@ -13,8 +14,9 @@ const OPEN: Record<string, [string, string]> = { sch: ['sched', 'ideal'], schi: 
  * sub-habit, once each, with where it's used. ✏️ changes its name, duration, photo and notes everywhere at once.
  */
 export function ActivityList() {
-  const { list, setKey, patch } = useStore();
+  const { list, setKey, patch, S } = useStore();
   const scoped = useScopedList();
+  const cats = S[PROD_CATS_KEY] || [];
   const nav = useContext(NavCtx);
   const sch = scoped('sch'), schi = scoped('schi'), hab = scoped('hab');
   const all = useMemo(() => activities({ sch, schi, hab }), [sch, schi, hab]);
@@ -58,7 +60,7 @@ export function ActivityList() {
               <li key={a.key}>
                 <span className="act-pic">{a.photo ? <AttImg att={a.photo} alt="" className="logo" /> : <span aria-hidden="true">🧩</span>}</span>
                 <span className="act-main">
-                  <b>{a.name}</b>{' '}<LevelBadge a={a} />{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}
+                  <b>{a.name}</b>{' '}<LevelBadge a={a} />{a.cat ? <span className="tag" title="Life area"> {prodLabel(cats, a.cat)}</span> : null}{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}
                   {a.notes ? <span className="act-notes mu">🗒️ {a.notes}</span> : null}
                   <span className="act-uses">
                     {a.uses.map((u) => <button key={`${u.k}-${u.id}-${u.main}`} type="button" className={'tag' + (u.main ? ' act-main-use' : '')} title={u.main ? 'The activity itself — open it' : 'A sub-activity of it — open it'} onClick={() => nav(...OPEN[u.k])}>{u.main ? '' : '↳ '}{u.where}</button>)}
@@ -70,7 +72,7 @@ export function ActivityList() {
           </ul>
         </Card>
       )}
-      {edit ? <EditActivity a={edit} onClose={() => setEdit(null)} onSave={async (ch: Change) => {
+      {edit ? <EditActivity a={edit} cats={prodCatNames(cats)} catLabel={(c) => prodLabel(cats, c)} onClose={() => setEdit(null)} onSave={async (ch: Change) => {
         // each activity / habit gets its own copy of the photo (so replacing one later doesn't take the others' with it);
         // Sub items share one, as linked sub-activities do
         const own = async (k: string, r: any) => (!ch.photo ? null : r.photo?.id && r.photo.id === ch.photo.id ? r.photo : await copyAtt(ch.photo, `${k}-${r.id}-photo`, r.photo));
@@ -84,7 +86,7 @@ export function ActivityList() {
         Object.entries(lists).forEach(([k, rows]) => setKey(k, rows));
         for (const u of edit.uses.filter((x) => x.k === 'hab')) {
           const h = list('hab').find((x: any) => String(x.id) === String(u.id));
-          if (h) patch('hab', h.id, { name: ch.name, minDur: ch.mins ?? '', photo: await own('hab', h), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), edited: new Date().toISOString() });
+          if (h) patch('hab', h.id, { name: ch.name, minDur: ch.mins ?? '', photo: await own('hab', h), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}), edited: new Date().toISOString() });
         }
         setEdit(null);
       }} /> : null}
@@ -99,22 +101,24 @@ export function LevelBadge({ a }: { a: Activity }) {
   return <span className={`act-level ${cls}`} title={main && sub ? 'An activity in one place, a sub-activity in another' : main ? 'An activity in its own right' : 'A sub-activity of another activity or habit'}>{label}</span>;
 }
 
-function EditActivity({ a, onClose, onSave }: { a: Activity; onClose: () => void; onSave: (ch: Change) => void }) {
+function EditActivity({ a, cats, catLabel, onClose, onSave }: { a: Activity; cats: string[]; catLabel: (c: string) => string; onClose: () => void; onSave: (ch: Change) => void }) {
   const [name, setName] = useState(a.name);
   const [mins, setMins] = useState(a.mins == null ? '' : String(a.mins));
   const [photo, setPhoto] = useState<any>(a.photo);
   const [notes, setNotes] = useState(a.notes || '');
+  const [cat, setCat] = useState(a.cat || '');
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     // notes go everywhere only when changed here (each place keeps its own otherwise)
-    onSave({ name: name.trim(), mins: mins.trim() && +mins > 0 ? +mins : null, photo, ...(notes.trim() !== (a.notes || '') ? { notes: notes.trim() } : {}) });
+    onSave({ name: name.trim(), mins: mins.trim() && +mins > 0 ? +mins : null, photo, ...(notes.trim() !== (a.notes || '') ? { notes: notes.trim() } : {}), ...(cat !== (a.cat || '') ? { cat } : {}) });
   };
   return (
     <Popup title={`✏️ ${a.name}`} onClose={onClose}>
       <form onSubmit={submit} className="act-edit">
         <label>🧩 Name<input value={name} onChange={(e) => setName(e.target.value)} required autoFocus /></label>
         <label>⏱️ Duration (min)<input type="text" inputMode="decimal" value={mins} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value)) setMins(e.target.value); }} placeholder="e.g. 3" /></label>
+        <label>🧩 Life area<select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">—</option>{[...new Set([...cats, ...(a.cat ? [a.cat] : [])])].map((c) => <option key={c} value={c}>{catLabel(c)}</option>)}</select></label>
         <div className="mf"><span>🖼️ Photo</span> <CheckPhoto p={photo} onSet={setPhoto} /></div>
         <label className="fnotes">🗒️ Notes <span className="mu">(optional)</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="How you do it, what you need, tips…" /></label>
         <p className="mu" style={{ margin: 0 }}>Changes it in all {a.uses.length} place{a.uses.length === 1 ? '' : 's'}: {a.uses.map((u) => (u.main ? '' : '↳ ') + u.where).join(', ')}.{a.uses.some((u) => u.main && u.k === 'sch') ? ' A 🗓️ Current schedule activity keeps its start and end time.' : ''}</p>

@@ -9,7 +9,7 @@ import { blankSheet, cellName, evaluate, showValue, toCSV } from '@/lib/sheet';
 import { AddPopup, CopyBtn, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
 import { bizIds, jobLabel } from '@/lib/config';
 import { createdIso, fmtStamp, Stamps } from '../Crud';
-import { cleanHtml, makeChecklist, tickChecklistAt, toggleChecklistItem, TOOLBAR } from './planner';
+import { cleanHtml, makeChecklist, runTool, tickChecklistAt, toggleChecklistItem, TOOLBAR } from './planner';
 import { printRich } from '@/lib/print';
 
 const plain = (html: string) => {
@@ -64,10 +64,7 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
     if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = note?.html ? cleanHtml(note.html) : ''; }
   };
   const run = (cmd: string, arg?: string) => {
-    if (cmd === 'checklist') { makeChecklist(); return; }
-    let a: string | undefined = undefined;
-    if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
-    document.execCommand(cmd, false, a);
+    runTool(cmd, arg);
   };
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();

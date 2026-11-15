@@ -6,7 +6,7 @@
 export type Use = { k: 'sch' | 'schi' | 'hab'; id: any; where: string; main: boolean };
 export type Activity = { key: string; name: string; photo: any; mins: number | null; notes: string; uses: Use[]; cat?: string };
 /** notes: undefined leaves each place's own notes as they are */
-export type Change = { name: string; mins: number | null; photo: any; notes?: string };
+export type Change = { name: string; mins: number | null; photo: any; notes?: string; cat?: string }; // cat: its life area (category), everywhere; undefined leaves each as it is
 
 export const norm = (s: any) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 const num = (v: any) => (v === '' || v == null || Number.isNaN(+v) || +v <= 0 ? null : +v);
@@ -58,12 +58,14 @@ export function applyToSchedules(lists: { sch?: any[]; schi?: any[] }, key: stri
       if (!isIt && !inSub) return r;
       hit = true;
       let row = { ...r, edited: now };
-      if (isIt) row = { ...row, title: ch.name, photo: rowPhoto(k, r), ...(k === 'schi' ? { minDur: ch.mins ?? '' } : {}), ...(ch.notes !== undefined ? { notes: ch.notes } : {}) };
+      if (isIt) row = { ...row, title: ch.name, photo: rowPhoto(k, r), ...(k === 'schi' ? { minDur: ch.mins ?? '' } : {}), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}) };
       if (inSub) row.sub = r.sub.map((x: any) => {
         if (norm(x?.t) !== key) return x;
         const { p, m, ...rest } = x;
         const out: any = { ...rest, t: ch.name, ...(ch.mins != null ? { m: ch.mins } : {}), ...(itemPhoto ? { p: itemPhoto } : {}) };
         if (ch.notes !== undefined) { if (ch.notes) out.n = ch.notes; else delete out.n; }
+        // a sub-activity's own life area (blank: its activity's)
+        if (ch.cat !== undefined) { if (ch.cat && ch.cat !== row.cat) out.c = ch.cat; else delete out.c; }
         return out;
       });
       return row;

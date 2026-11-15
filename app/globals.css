@@ -1140,3 +1140,11 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 .tday-gap{position:absolute;left:56px;right:0;background:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--bd) 45%,transparent) 6px 8px);display:flex;align-items:center;justify-content:center}.tday-gap small{color:var(--mu);font-size:11px}
 .tday-b{position:absolute;border-left:4px solid;border-radius:6px;padding:1px 6px;overflow:hidden;font-size:12px;line-height:1.3;box-sizing:border-box}.tday-b small{color:var(--mu)}.tday-b.live{outline:1px dashed currentColor}
 .tday-now{position:absolute;left:52px;right:0;border-top:2px solid #e05656}
+.ts-xs{font-size:.75em}.ts-sm{font-size:.875em}.ts-lg{font-size:1.25em}.ts-xl{font-size:1.5em}.ts-xxl{font-size:2em;line-height:1.2}
+.day-rate{display:flex;align-items:center;flex-wrap:wrap;gap:4px;margin:4px 0 10px}.day-rate>span{font-weight:600;margin-right:6px}.day-rate .dr{width:30px;height:30px;padding:0;border-radius:8px;border:1px solid var(--bd);background:var(--sf);color:var(--tx);font-size:13px;cursor:pointer}.day-rate .dr.on{color:#fff;border-color:transparent}.day-rate small{margin-left:6px}
+.jr-rate{font-weight:500;font-size:12px;color:var(--mu)}
+/* 📜 Journal: vintage paper behind entries and the editor */
+body.jr-paper .rt:not(.tb),body.jr-paper .ed.rt{--paper-ink:#3b2f22;color:var(--paper-ink);background-color:#f3e7c9;background-image:radial-gradient(ellipse at 15% 10%,rgba(255,255,255,.45),transparent 45%),radial-gradient(ellipse at 85% 90%,rgba(140,98,44,.18),transparent 50%),radial-gradient(circle at 70% 25%,rgba(150,105,50,.08) 0 6%,transparent 7%),repeating-linear-gradient(0deg,transparent 0 27px,rgba(120,90,50,.13) 27px 28px),linear-gradient(135deg,#f6ecd2,#ead9b0);box-shadow:inset 0 0 40px rgba(110,74,30,.28),0 1px 3px rgba(0,0,0,.12);border:1px solid #d9c49a;border-radius:6px;padding:18px 22px;font-family:Georgia,'Times New Roman',serif;line-height:28px}
+body.jr-paper .rt h2,body.jr-paper .rt h3{color:#5a3e1b;border-color:rgba(120,90,50,.3)}
+body.jr-paper .rt .mu,body.jr-paper .rt .jr-missed{color:#7a6346}
+body.jr-paper .rt a{color:#7b3f12}

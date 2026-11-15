@@ -2811,6 +2811,7 @@ export function ScheduleIdeal() {
 
 // MARK: a comment stamped with when it was written (Words › Details sheet)
 const ALLOWED = ['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'H2', 'H3', 'UL', 'OL', 'LI', 'P', 'DIV', 'BR', 'BLOCKQUOTE', 'MARK'];
+const TEXT_SIZES: Record<string, string> = { 1: 'ts-xs', 2: 'ts-sm', 4: 'ts-lg', 5: 'ts-xl', 6: 'ts-xxl', 7: 'ts-xxl' };
 const BLOCKED = ['SCRIPT', 'STYLE', 'IFRAME', 'OBJECT', 'EMBED', 'SVG'];
 
 /** Keep only the basic formatting tags, so pasted or imported HTML is safe to display. */
@@ -2830,7 +2831,14 @@ export function cleanHtml(h: string) {
         [...el.attributes].forEach((a) => el.removeAttribute(a.name));
         el.className = 'mention'; el.dataset.m = m; el.dataset.go = go; if (n) el.dataset.n = n.slice(0, 200);
         el.setAttribute('href', '#');
+      } else if (el.tagName === 'FONT' || (el.tagName === 'SPAN' && /\bts-/.test(el.className))) {
+        // 🔠 text size: the toolbar's <font size> (or a kept size) as a size class; normal size unwraps
+        const cls = el.tagName === 'FONT' ? TEXT_SIZES[String(el.getAttribute('size') || '')] : (el.className.match(/\bts-[a-z]+\b/) || [''])[0];
+        if (!cls) { el.replaceWith(...el.childNodes); return; }
+        const span = el.ownerDocument.createElement('span'); span.className = cls; span.append(...el.childNodes); el.replaceWith(span);
       } else if (ALLOWED.includes(el.tagName)) {
+        // ↔ a block's alignment stays (from the toolbar's text-align, or an old align="")
+        const align = /^(P|DIV|H2|H3|LI|BLOCKQUOTE)$/.test(el.tagName) ? ((el.style?.textAlign || el.getAttribute('align') || '').toLowerCase()) : '';
         const dueTasks = el.tagName === 'DIV' && el.getAttribute('data-jr-due') === '1';
         // ☑ a checklist (a list marked data-chk) and its ticked items (data-done) keep their marks
         const chk = el.tagName === 'UL' && el.hasAttribute('data-chk'), done = el.tagName === 'LI' && el.hasAttribute('data-done');
@@ -2838,6 +2846,7 @@ export function cleanHtml(h: string) {
         if (dueTasks) el.setAttribute('data-jr-due', '1');
         if (chk) el.setAttribute('data-chk', '1');
         if (done) el.setAttribute('data-done', '1');
+        if (['center', 'right', 'justify'].includes(align)) el.setAttribute('style', `text-align:${align}`);
       }
       else el.replaceWith(...el.childNodes);
     });
@@ -2937,8 +2946,21 @@ function insertStamp(box: HTMLElement) {
 export const TOOLBAR: [string, string, string, string?][] = [
   ['bold', 'B', 'Bold'], ['italic', 'I', 'Italic'], ['underline', 'U', 'Underline'], ['strikeThrough', 'S', 'Strikethrough'],
   ['formatBlock', 'H', 'Heading', 'h3'], ['insertUnorderedList', '• List', 'Bulleted list'], ['insertOrderedList', '1. List', 'Numbered list'],
-  ['formatBlock', '❝', 'Quote', 'blockquote'], ['checklist', '☑ Checklist', 'Checklist'], ['removeFormat', '✕ Clear', 'Clear formatting'],
+  ['formatBlock', '❝', 'Quote', 'blockquote'], ['checklist', '☑ Checklist', 'Checklist'],
+  // ↔ alignment and 🔠 text size
+  ['justifyLeft', '⇤', 'Align left'], ['justifyCenter', '⇔', 'Align center'], ['justifyRight', '⇥', 'Align right'],
+  ['fontSize', 'A−', 'Smaller text', '2'], ['fontSize', 'A', 'Normal size', '3'], ['fontSize', 'A+', 'Bigger text', '5'], ['fontSize', 'A++', 'Huge text', '6'],
+  ['removeFormat', '✕ Clear', 'Clear formatting'],
 ];
+
+/** Runs a toolbar button: a block format (heading / quote, again to undo), ☑ checklist, alignment or text size. */
+export function runTool(cmd: string, arg?: string) {
+  if (cmd === 'checklist') { makeChecklist(); return; }
+  if (cmd === 'fontSize') { document.execCommand('styleWithCSS', false, 'false'); document.execCommand('fontSize', false, arg); return; }
+  let a: string | undefined = undefined;
+  if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
+  document.execCommand(cmd, false, a);
+}
 
 /** ☑ The toolbar's Checklist: turns the line(s) into a list with a tick box per item (or back into plain lines). */
 export function makeChecklist() {
@@ -3031,10 +3053,7 @@ export function JournalTemplateEditor({ storeKey = 'jrTemplate', def = DEFAULT_J
     if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml((own ? value : S[storeKey]) || def); }
   };
   const run = (cmd: string, arg?: string) => {
-    if (cmd === 'checklist') { makeChecklist(); return; }
-    let a: string | undefined = undefined;
-    if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
-    document.execCommand(cmd, false, a);
+    runTool(cmd, arg);
   };
   const flash = (t: string) => { setNote(t); setTimeout(() => setNote(''), 2500); };
   return (
@@ -3270,16 +3289,14 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
   const ed = useRef<HTMLDivElement>(null);
   const [mentionKey, mentionMenu, mentionInput] = useMention(ed);
   const [err, setErr] = useState('');
+  const [rate, setRate] = useState<number>(+entry?.rate || 0);
   // fill the editor once: the saved entry when editing, the template for a new one
   const edRef = (el: HTMLDivElement | null) => {
     (ed as any).current = el;
     if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = entry ? (entry.html ? cleanHtml(entry.html) : plainToHtml(entry.text)) : template.current; }
   };
   const run = (cmd: string, arg?: string) => {
-    if (cmd === 'checklist') { makeChecklist(); return; }
-    let a: string | undefined = undefined;
-    if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
-    document.execCommand(cmd, false, a);
+    runTool(cmd, arg);
   };
   useEffect(() => {
     if (ed.current) ed.current.innerHTML = journalDueTasks(ed.current.innerHTML, entryDate, S.todo || [], S.goal || []);
@@ -3352,8 +3369,8 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
     const pics = more.v;
     if (!ed.current.textContent?.trim() && !ph.v && !pics.length) return setErr('Write something or add a photo first.');
     if (!entry && html === cleanHtml(template.current) && !ph.v && !pics.length) return setErr('Fill in at least one part of the template first.');
-    if (entry) patch('jr', id, { date, html, text: undefined, photo: ph.v, pics, edited: new Date().toISOString() });
-    else add('jr', { id, date, html, photo: ph.v, pics, created: new Date().toISOString() });
+    if (entry) patch('jr', id, { date, html, text: undefined, photo: ph.v, pics, rate: rate || undefined, edited: new Date().toISOString() });
+    else add('jr', { id, date, html, photo: ph.v, pics, ...(rate ? { rate } : {}), created: new Date().toISOString() });
     // each photo is kept in Photos › Journal too (one already there isn't added again)
     [ph.v, ...pics].filter(Boolean).forEach((a: any) => void photoToAlbum(a, JOURNAL_ALBUM, `Journal · ${fmtDate(date)}`, ['Journal'], { jr: id }));
     // a word of the day that isn't in the Words list yet is added to it
@@ -3366,6 +3383,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
   };
   return (
     <form onSubmit={save}>
+      <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><DayRating value={rate} onChange={setRate} /></div>
       <label style={{ maxWidth: 180, flex: 'none' }}>
         📅 Date
         {entry ? (
@@ -3574,8 +3592,78 @@ const plainToHtml = (t: string) => `<p style="white-space:pre-wrap;margin:4px 0 
 export { openJournalEntry };
 
 /** Journal page: the entries, and a Template tab for the daily template new entries start from. */
+/** ⭐ How the day was, 1 – 10 (again on the same number clears it). */
+export function DayRating({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const word = (v: number) => (v >= 9 ? 'Amazing' : v >= 7 ? 'Good' : v >= 5 ? 'Okay' : v >= 3 ? 'Rough' : 'Awful');
+  return (
+    <div className="day-rate" role="group" aria-label="Rate this day">
+      <span>⭐ Rate the day</span>
+      {Array.from({ length: 10 }, (_, i) => i + 1).map((v) => (
+        <button key={v} type="button" className={'dr' + (v <= value ? ' on' : '')} style={v <= value ? { background: RATE_COLOR(value) } : undefined} aria-pressed={v === value} aria-label={`${v} out of 10`} onClick={() => onChange(v === value ? 0 : v)}>{v}</button>
+      ))}
+      <small className="mu">{value ? `${value}/10 · ${word(value)}` : 'not rated'}</small>
+    </div>
+  );
+}
+const RATE_COLOR = (v: number) => (v >= 8 ? '#2e9e5b' : v >= 6 ? '#8cc96b' : v >= 4 ? '#f2c94c' : v >= 2 ? '#f2994a' : '#e05656');
+
+/** 📊 Journal › Analytics: how your days rate: average, trend by month, by weekday, best and worst days, and with your mood. */
+export function JournalAnalytics() {
+  const { list } = useStore();
+  const [mode, setMode] = useChartMode('jr-rate');
+  const rated = list('jr').filter((r: any) => +r.rate > 0).sort((a: any, b: any) => String(a.date).localeCompare(String(b.date)));
+  if (!rated.length) return <Empty>No days rated yet: open a journal entry and tap ⭐ 1 – 10 for how the day was.</Empty>;
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  const r1 = (v: number) => Math.round(v * 10) / 10;
+  const all = avg(rated.map((r: any) => +r.rate));
+  const since = (d: number) => { const t = new Date(); t.setDate(t.getDate() - d); return ld(t); };
+  const last30 = rated.filter((r: any) => r.date >= since(30)), prev30 = rated.filter((r: any) => r.date >= since(60) && r.date < since(30));
+  const best = [...rated].sort((a: any, b: any) => b.rate - a.rate || String(b.date).localeCompare(String(a.date))).slice(0, 5);
+  const worst = [...rated].sort((a: any, b: any) => a.rate - b.rate || String(b.date).localeCompare(String(a.date))).slice(0, 5);
+  const WD = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const byWd: Record<string, number> = {};
+  WD.forEach((w, i) => { const xs = rated.filter((r: any) => new Date(r.date + 'T12:00').getDay() === i).map((r: any) => +r.rate); if (xs.length) byWd[w] = r1(avg(xs)); });
+  const months = [...new Set(rated.map((r: any) => String(r.date).slice(0, 7)))].slice(-12);
+  const byMonth: Record<string, number> = Object.fromEntries(months.map((m) => [new Date(m + '-15T12:00').toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }), r1(avg(rated.filter((r: any) => String(r.date).startsWith(m)).map((r: any) => +r.rate)))]));
+  const bands: Record<string, number> = {};
+  rated.forEach((r: any) => { const k = r.rate >= 9 ? '🤩 Amazing (9–10)' : r.rate >= 7 ? '🙂 Good (7–8)' : r.rate >= 5 ? '😐 Okay (5–6)' : r.rate >= 3 ? '😕 Rough (3–4)' : '😣 Awful (1–2)'; bands[k] = (bands[k] || 0) + 1; });
+  // 😊 with Feelings & mood: the day's rating against that day's average mood
+  const SCORE: Record<string, number> = Object.fromEntries(MOODS.map((m, i) => [m, 5 - i]));
+  const moodByDay = new Map<string, number[]>();
+  list('mood').forEach((m: any) => { const v = SCORE[m.mood]; if (v) moodByDay.set(m.date, [...(moodByDay.get(m.date) || []), v]); });
+  const withMood: Record<string, number> = {};
+  [5, 4, 3, 2, 1].forEach((v) => { const xs = rated.filter((r: any) => moodByDay.has(r.date) && Math.round(avg(moodByDay.get(r.date)!)) === v).map((r: any) => +r.rate); if (xs.length) withMood[MOODS[5 - v]] = r1(avg(xs)); });
+  const row = (r: any) => <div className="row" key={r.id}><span>{fmtDate(r.date)} <span className="mu">· {new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short' })}</span></span><b>⭐ {r.rate}/10</b></div>;
+  return (
+    <>
+      <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 10 }}><ChartModeToggle mode={mode} setMode={setMode} /></div>
+      <Stats>
+        <Stat l="⭐ Average day" v={`${r1(all)}/10`} s={`${rated.length} days rated`} />
+        {last30.length ? <Stat l="📅 Last 30 days" v={`${r1(avg(last30.map((r: any) => +r.rate)))}/10`} s={prev30.length ? `${avg(last30.map((r: any) => +r.rate)) >= avg(prev30.map((r: any) => +r.rate)) ? '▲' : '▼'} vs ${r1(avg(prev30.map((r: any) => +r.rate)))} the 30 before` : `${last30.length} days`} /> : null}
+        {Object.keys(byWd).length ? <Stat l="🌟 Best weekday" v={Object.entries(byWd).sort((a, b) => b[1] - a[1])[0][0]} s={`${Object.entries(byWd).sort((a, b) => b[1] - a[1])[0][1]}/10 on average`} /> : null}
+        <Stat l="🏆 Days 8 or more" v={rated.filter((r: any) => r.rate >= 8).length} s={`${Math.round((rated.filter((r: any) => r.rate >= 8).length / rated.length) * 100)}% of rated days`} />
+      </Stats>
+      <div className="pie-grid">
+        <Card><Pie title="📈 Average by month" data={byMonth} mode="bar" /></Card>
+        <Card><Pie title="📆 Average by weekday" data={byWd} mode="bar" /></Card>
+        <Card><Pie title="⭐ How the days went" data={bands} mode={mode} /></Card>
+        {Object.keys(withMood).length ? <Card><Pie title="😊 Day rating by mood that day" data={withMood} mode="bar" /></Card> : null}
+      </div>
+      <div className="pie-grid">
+        <Card title="🌟 Best days">{best.map(row)}</Card>
+        <Card title="🌧️ Hardest days">{worst.map(row)}</Card>
+      </div>
+    </>
+  );
+}
+
 export function Journal() {
-  const [tab, setTab] = useState<'j' | 'tpl'>('j');
+  const [tab, setTab] = useState<'j' | 'tpl' | 'an'>('j');
+  // 📜 vintage paper behind the entries and the editor (on by default; remembered in this browser)
+  const [paper, setPaperState] = useState(true);
+  useEffect(() => { try { setPaperState(localStorage.getItem('lifemgr-jr-paper') !== '0'); } catch {} }, []);
+  const setPaper = (v: boolean) => { setPaperState(v); try { localStorage.setItem('lifemgr-jr-paper', v ? '1' : '0'); } catch {} };
+  useEffect(() => { document.body.classList.toggle('jr-paper', paper); return () => document.body.classList.remove('jr-paper'); }, [paper]);
   // ✅ the tick boxes in "What I want to achieve by end of today?" update the task / goal
   useJournalTicks();
   return (
@@ -3583,8 +3671,10 @@ export function Journal() {
       <div className="sub">
         <button className={tab === 'j' ? 'on' : ''} onClick={() => setTab('j')}>📓 Journal</button>
         <button className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Template</button>
+        <button className={tab === 'an' ? 'on' : ''} onClick={() => setTab('an')}>📊 Analytics</button>
+        <button type="button" className={'fclear info-tog' + (paper ? ' set' : '')} style={{ marginLeft: 'auto' }} aria-pressed={paper} onClick={() => setPaper(!paper)} title="Vintage paper behind your entries">📜 Paper {paper ? 'on' : 'off'}</button>
       </div>
-      {tab === 'tpl' ? (
+      {tab === 'an' ? <JournalAnalytics /> : tab === 'tpl' ? (
         <Card title="📄 Daily template">
           <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>New journal entries start from this. Add, remove or rename sections freely. Word of the day is picked by hand on each entry, from your Words.</p>
           <JournalTemplateEditor />
@@ -3600,7 +3690,7 @@ export function Journal() {
 }
 
 function JournalEntries() {
-  const { list, del } = useStore();
+  const { list, del, patch } = useStore();
   // 🖨️ one entry, with that day's food, money and learning as shown on it
   const printEntry = async (r: any) => {
     const { printRich } = await import('@/lib/print');
@@ -3655,7 +3745,7 @@ function JournalEntries() {
               {rows.map((r: any) => (
                 <tr key={r.id} className={pick.has(r.id) ? 'picked' : ''} style={{ cursor: 'pointer' }} onClick={() => setViewId(r.id)} title="Open full page">
                   <td className="selcol" onClick={(e) => e.stopPropagation()}><input type="checkbox" className="selck" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
-                  <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{fmtDate(r.date)} <span className="jr-no">{no(r)}</span><div className="mu" style={{ fontWeight: 400, fontSize: 12 }}>{new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short' })}</div></td>
+                  <td style={{ whiteSpace: 'nowrap', fontWeight: 600 }}>{fmtDate(r.date)} <span className="jr-no">{no(r)}</span>{+r.rate ? <span className="jr-rate" title="How the day was, out of 10"> ⭐ {r.rate}/10</span> : null}<div className="mu" style={{ fontWeight: 400, fontSize: 12 }}>{new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short' })}</div></td>
                   <td>{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : '—'}</td>
                   <td className="mu" style={{ whiteSpace: 'normal', overflowWrap: 'anywhere', minWidth: 280, maxWidth: 420 }}>{snippet(r, 140) || '—'}</td>
                   <td>{(r.html && typedWord(r.html)?.word) || (r.date < today() ? <span className="jr-missed">❌ Missed</span> : '—')}</td>
@@ -3678,7 +3768,7 @@ function JournalEntries() {
               <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />
               {r.photo || r.pics?.[0] ? <AttImg att={r.photo || r.pics[0]} alt="" className="cph" /> : <div className="cph">📓</div>}
               {[].concat(r.pics || []).length > (r.photo ? 0 : 1) ? <small className="mu">🖼️ +{[].concat(r.pics).length - (r.photo ? 0 : 1)} more photo{[].concat(r.pics).length - (r.photo ? 0 : 1) === 1 ? '' : 's'}</small> : null}
-              <h4>{fmtDate(r.date)} <span className="jr-no">{no(r)}</span> <span className="mu" style={{ fontWeight: 400, fontSize: 13 }}>· {new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })}</span></h4>
+              <h4>{fmtDate(r.date)} <span className="jr-no">{no(r)}</span>{+r.rate ? <span className="jr-rate"> ⭐ {r.rate}/10</span> : null} <span className="mu" style={{ fontWeight: 400, fontSize: 13 }}>· {new Date(r.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })}</span></h4>
               {r.html && typedWord(r.html) ? <span className="tag" style={{ alignSelf: 'flex-start' }}>📖 {typedWord(r.html)!.word}</span> : null}
               <p className="mu" style={{ margin: 0, fontSize: 13 }}>{snippet(r, 180) || '—'}</p>
               <Stamps r={r} />
@@ -3730,6 +3820,7 @@ function JournalEntries() {
           onNext={vi > 0 ? () => setViewId(rows[vi - 1].id) : undefined}
         >
           <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
+          <DayRating value={+view.rate || 0} onChange={(v) => patch('jr', view.id, { rate: v || undefined })} />
           <JournalPhotos r={view} />
           <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addSpent(addMoods(addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')), view.date, list('mood')), view.date, list('tt')) : plainToHtml(view.text), view.date, list('todo'), list('goal'))) }} />
           <WhatIAte date={view.date} />

@@ -508,6 +508,8 @@ const contactPhoneLabel = (r: any) => {
 /** 🔁 Same steps as: another activity of the same schedule whose Sub steps this one follows (its own Sub is then hidden). */
 const STEPS_F = (k: string) => f('stepsOf', 'Same steps as', '🔁', 'ref', { ref: k, rl: (r) => `${r.title || 'Untitled'}${r.from ? ` (${r.from})` : ''}`, none: '— (its own steps)', opt: true, noCol: true, search: true });
 const withSteps = (k: string) => (x: Field): Field[] => (x.n === 'sub' ? [STEPS_F(k), { ...x, hideWhen: ['stepsOf', ['*']] }] : [x]);
+// 🛏️ the rooms of your places, offered in a "Related to place" pick as "room:<id>"
+const ROOM_OPTS = (l: (k: string) => any[]): [string, string][] => l('room').map((r: any) => [`room:${r.id}`, `🛏️ ${r.name || 'Room'}${l('plc').find((p: any) => String(p.id) === String(r.plc))?.title ? ` · ${l('plc').find((p: any) => String(p.id) === String(r.plc)).title}` : ''}`]);
 // 🛏️ which room of your places it's for (Lists › Places › Rooms); the room's page lists what's linked to it
 const ROOM_F: Field = f('room', 'Room', '🛏️', 'ref', { ref: 'room', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, noCol: true });
 const SCH_F: Field[] = [f('title', 'Activity', '🗓️'), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), ROOM_F, SOUND_F, f('uses', 'Using', '🧰', 'links', { opt: true, links: [['sw', 'name', '💻 Software', 'photo'], ['bud', 'name', '💰 Budget', 'photo']], ph: 'Search your software and budget items' }), f('why', 'Why', '💭', 'text', { opt: true, ph: 'To… e.g. start the day early' }), f('sub', 'Sub', '☑️', 'checklist', { opt: true, reset: true, miss: true, budLink: true, subCat: true }), f('notes', 'Notes', '🗒️')];
@@ -710,7 +712,7 @@ export const C: Record<string, Collection> = {
       // the same item bought for personal use and for a business (e.g. Phone recharge): name, photo, prices, goods / service,
       // material, colour and repeat stay the same in both; each keeps its own Related to, business, category, qty and stock
       f('twin', 'Same item as', '🔗', 'ref', { ref: 'bud', rl: (r) => `${r.name || 'Untitled'} (${r.share === 'Work' || r.share === 'Both' ? r.share : 'Personal'})`, none: '— (not linked)', opt: true, noCol: true, search: true, showWhen: ['share', ['Personal', 'Work']] }),
-      f('plc', 'Related to place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place', filter: true }), ROOM_F,
+      f('plc', 'Related to place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place', filter: true, refExtra: ROOM_OPTS }), ROOM_F,
       f('sw', 'Software', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: 'Not a software subscription' }),
       // also a habit (e.g. Beard trimming, ₹50 each time): the two share their repeat, days, life area and photo; Qty = times per period
       f('hab', 'Habit', '🎯', 'ref', { ref: 'hab', rl: (r) => r.name, none: '—', hide: true }),
@@ -1145,7 +1147,7 @@ export const C: Record<string, Collection> = {
 
   /* ---------- Lists ---------- */
   bk: { f: [f('title', 'Book title', '📖'), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }), f('author', 'Author', '✍️', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a name' }), f('pages', 'No. of pages', '📄', 'number', { opt: true, ph: 'e.g. 320' }), f('year', 'Year published', '📅', 'number', { opt: true, ph: 'e.g. 2018' }), LANG_F(), f('genre', 'Genre', '🎭', 'select', { o: BOOK_GENRES, none: 'Select genre' }), f('status', 'Status', '🔖', 'select', { o: ['To read', 'Reading', 'Finished'] }), f('doneOn', 'Completed reading on', '🏁', 'date', { blank: true, hideWhen: ['status', ['To read', 'Reading']] }), f('due', 'Due date', '⏳', 'date', { blank: true }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
-  mv: { f: [f('title', 'Movie title', '🎬'), f('photo', 'Poster', '🖼️', 'file', { img: true, opt: true }), f('dir', 'Director', '🎥', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a name' }), f('year', 'Year of release', '📅', 'number', { opt: true, ph: 'e.g. 2023' }), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 150', fmt: (v) => (+v ? `${+v} min (${Math.floor(+v / 60)}h${+v % 60 ? ` ${+v % 60}m` : ''})` : '—') }), LANG_F(), f('genre', 'Genre', '🎭', 'select', { o: MOVIE_GENRES, none: 'Select genre' }), f('url', 'Watching link', '🔗', 'text', { opt: true, web: true, ph: 'Netflix / Prime Video / YouTube link' }), f('status', 'Status', '🔖', 'select', { o: WATCH }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+  mv: { f: [...SIDE_F(), f('title', 'Movie title', '🎬'), f('photo', 'Poster', '🖼️', 'file', { img: true, opt: true }), f('dir', 'Director', '🎥', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a name' }), f('year', 'Year of release', '📅', 'number', { opt: true, ph: 'e.g. 2023' }), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 150', fmt: (v) => (+v ? `${+v} min (${Math.floor(+v / 60)}h${+v % 60 ? ` ${+v % 60}m` : ''})` : '—') }), LANG_F(), f('genre', 'Genre', '🎭', 'select', { o: MOVIE_GENRES, none: 'Select genre' }), f('url', 'Watching link', '🔗', 'text', { opt: true, web: true, ph: 'Netflix / Prime Video / YouTube link' }), f('status', 'Status', '🔖', 'select', { o: WATCH }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
   // Study › Subjects: what words are filed under
   wsub: { f: [f('name', 'Subject', '🎓'), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name' },
   // Sanskrit and Hindi are filled in automatically when left empty, and shown after the word: Funding (वित्तं, अनुदान)
@@ -1205,7 +1207,7 @@ export const C: Record<string, Collection> = {
     ],
   },
   video: {
-    f: [
+    f: [...SIDE_F(), 
       f('title', 'Video', '▶️'), f('photo', 'Thumbnail', '🖼️', 'file', { img: true, opt: true }),
       f('url', 'Link', '🔗', 'text', { opt: true, web: true, ph: 'YouTube / Instagram / Vimeo link' }),
       // 🎓 a video that's a lesson in one of your courses, or in a module of one (shown ↳)
@@ -1224,20 +1226,20 @@ export const C: Record<string, Collection> = {
     // the add / edit form in three boxes: what it is, more about it, and the rest
     sections: [
       ['📝 Main', ['title', 'photo', 'url']],
-      ['ℹ️ More info', ['creator', 'lang', 'plat', 'crs', 'prio', 'dur', 'status', 'due']],
+      ['ℹ️ More info', ['share', 'biz', 'creator', 'lang', 'plat', 'crs', 'prio', 'dur', 'status', 'due']],
       ['🗂️ Other', ['__pics', 'notes', 'tags']],
     ],
   },
-  dcm: { f: [f('title', 'Documentary title', '📽️'), f('photo', 'Poster', '🖼️', 'file', { img: true, opt: true }), f('topic', 'Topic', '🔎', 'text', { opt: true }), f('dir', 'Director', '🎥', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a name' }), LANG_F(), f('status', 'Status', '🔖', 'select', { o: WATCH }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
+  dcm: { f: [...SIDE_F(), f('title', 'Documentary title', '📽️'), f('photo', 'Poster', '🖼️', 'file', { img: true, opt: true }), f('topic', 'Topic', '🔎', 'text', { opt: true }), f('dir', 'Director', '🎥', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a name' }), LANG_F(), f('status', 'Status', '🔖', 'select', { o: WATCH }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
   // 🎙️ Learning resources › Podcasts: shows (or single episodes) to listen to, and what you got from them
-  pod: { f: [f('title', 'Podcast', '🎙️', 'text', { ph: 'Show or episode, or paste a link' }), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }),
+  pod: { f: [...SIDE_F(), f('title', 'Podcast', '🎙️', 'text', { ph: 'Show or episode, or paste a link' }), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }),
     f('host', 'Host', '🎤', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a name' }),
     f('plat', 'Where you listen', '📱', 'combo', { opt: true, o: ['Spotify', 'YouTube', 'Apple Podcasts', 'JioSaavn', 'Google Podcasts', 'Amazon Music', 'Audible'], from: [['pod', 'plat']], filter: true, ph: 'e.g. Spotify' }),
     f('url', 'Link', '🔗', 'url', { opt: true }), f('topic', 'Topic', '🔎', 'text', { opt: true, ph: 'e.g. Business, Health' }), LANG_F(),
     f('status', 'Status', '🔖', 'select', { o: ['To listen', 'Listening', 'Listened'] }), f('notes', 'Notes', '🗒️')], sort: 'title', asc: true },
   // 📰 Learning resources › Blogs: posts and articles to read, and the blogs you follow
   blog: {
-    f: [
+    f: [...SIDE_F(), 
       f('title', 'Blog / article', '📰', 'text', { ph: 'Title, or paste the link below' }), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }),
       f('url', 'Link', '🔗', 'text', { opt: true, web: true, ph: 'The post or blog page' }),
       f('author', 'Author', '✍️', 'combo', { ...NOT_MET_PICK, ph: 'Search figures or type a name' }),
@@ -1252,7 +1254,7 @@ export const C: Record<string, Collection> = {
     sort: 'title', asc: true,
     sections: [
       ['📝 Main', ['title', 'photo', 'url']],
-      ['ℹ️ More info', ['author', 'site', 'topic', 'lang', 'mins', 'status', 'prio']],
+      ['ℹ️ More info', ['share', 'biz', 'author', 'site', 'topic', 'lang', 'mins', 'status', 'prio']],
       ['🗂️ Other', ['__pics', 'notes', 'tags']],
     ],
   },

@@ -29,7 +29,7 @@ import { regionOfPlace } from '@/lib/geo';
 import { Contacts as OrganizationContacts, hasWorkRole, Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerFor, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
 import { inertBox } from '@/lib/links';
-import { cleanHtml, makeChecklist, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
+import { cleanHtml, makeChecklist, runTool, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
 import { fromPlace } from '@/lib/placeitems';
 export { ActivityList } from './activities';
 import { CategoryPage, lifeAreaGroups, openBtn, workAreaGroups } from '../CategoryPage';
@@ -608,10 +608,7 @@ export function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void;
   useEffect(() => saver.flush, [saver]);
   const changed = () => { if (ed.current) { saver.change(ed.current.innerHTML); setWrote(true); } };
   const run = (cmd: string, arg?: string) => {
-    if (cmd === 'checklist') { makeChecklist(); return; }
-    let a: string | undefined = undefined;
-    if (arg) a = document.queryCommandValue('formatBlock').toLowerCase() === arg ? '<p>' : `<${arg}>`;
-    document.execCommand(cmd, false, a);
+    runTool(cmd, arg);
   };
   // 🖨️ the word with its details (meaning, example…) and the sheet as written (unsaved changes too)
   const print = async () => {
@@ -3741,7 +3738,8 @@ export function RoomPage({ id, onClose, onEdit }: { id: any; onClose: () => void
   const [shut, setShut] = useState<Set<string>>(new Set());
   const r = list('room').find((x: any) => String(x.id) === String(id));
   if (!r) return null;
-  const here = (x: any) => String(x.room || '') === String(r.id);
+  // linked by its 🛏️ Room, or a room picked as its 📍 place
+  const here = (x: any) => String(x.room || '') === String(r.id) || String(x.plc || '') === `room:${r.id}`;
   const buds = list('bud'), budIds = new Set(buds.filter(here).map((b: any) => String(b.id)));
   const expHere = (e: any) => here(e) || (e.bud != null && e.bud !== '' && budIds.has(String(e.bud)));
   const place = list('plc').find((p: any) => String(p.id) === String(r.plc));
