@@ -2090,6 +2090,7 @@ export function Crud({
   hideCols,
   galleryHide,
   cardTop,
+  quickAdd,
   cardBottom,
   dayBreak,
   formHide,
@@ -2162,6 +2163,7 @@ export function Crud({
   dupReset?: Record<string, any>; // what a copy starts afresh with rather than taking from the original (its history, its links)
   dupSameName?: boolean; // a copy keeps the name as it is, without " (copy)" (e.g. an expense bought again)
   photoInTitle?: boolean; // table: the photo as a thumbnail left of the name, not its own column
+  quickAdd?: boolean; // 🔎 a name searched that isn't there: ＋ Add it from the search box (several, comma-separated), no form
   freeze?: boolean; // table: the tick box and name columns stay put while scrolling sideways (like frozen columns in a spreadsheet)
   formHide?: string[]; // fields this view doesn't ask in its form (kept, with their default or current value)
   hideCols?: string[]; // fields this view leaves off its table and cards (e.g. weekly days on a daily tab)
@@ -2962,11 +2964,22 @@ export function Crud({
     );
   };
 
+  // 🔎 ＋ quick add: the searched names (comma-separated) that aren't in the list yet, added without the form
+  const quickNew: string[] = !quickAdd || !nameF ? [] : [...new Set(String(flt.__q || '').split(/[,\n]/).map((x) => x.trim()).filter(Boolean))]
+    .filter((n) => !list(k).some((r: any) => String(r[nameF.n] ?? '').trim().toLowerCase() === n.toLowerCase()));
+  const addQuick = () => {
+    if (!nameF || !quickNew.length) return;
+    const now = Date.now(), at = new Date().toISOString();
+    quickNew.forEach((n, i) => { const row = { ...(defaults || {}), id: now + i, [nameF.n]: n, created: at }; add(k, row); onAdded?.(row); });
+    setFlt({ ...flt, __q: '' });
+  };
   return (
     <ListKeyCtx.Provider value={k}>
       <div className="lbar">
         {noAdd ? null : <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => openAdd()}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>}
-        {hasFilters ? <input type="search" className="lsearch" title="Shortcut: S" placeholder={`🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => setFlt({ ...flt, __q: e.target.value })} aria-label="Search" /> : null}
+        {hasFilters ? <input type="search" className="lsearch" title="Shortcut: S" placeholder={quickAdd ? `🔎 ${t('Search…')} (or type new ones to add, comma-separated)` : `🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => setFlt({ ...flt, __q: e.target.value })} aria-label="Search"
+          onKeyDown={quickAdd ? (e) => { if (e.key === 'Enter' && quickNew.length) { e.preventDefault(); addQuick(); } } : undefined} /> : null}
+        {quickAdd && quickNew.length ? <button type="button" className="btn quick-add" onClick={addQuick} title="Added straight away (press Enter in the search box too)">＋ Add {quickNew.length === 1 ? `“${quickNew[0]}”` : `${quickNew.length} ${noun}s`}</button> : null}
         <div style={{ flex: 1 }} />
         {base.length ? (
           <div className="lctl">

@@ -55,7 +55,7 @@ export function useNotMet() {
 }
 
 const FLAG = '__flag';
-function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, customSorts, tableHide, editInName, copyNames, filtersExtra, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows, stampFilters, pinnable }: { pinnable?: boolean; stampFilters?: boolean; rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; customSorts?: React.ComponentProps<typeof Crud>['customSorts']; tableHide?: string[]; editInName?: boolean; copyNames?: boolean; filtersExtra?: ReactNode; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
+function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, customSorts, tableHide, editInName, copyNames, filtersExtra, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows, stampFilters, pinnable, quickAdd }: { quickAdd?: boolean; pinnable?: boolean; stampFilters?: boolean; rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; customSorts?: React.ComponentProps<typeof Crud>['customSorts']; tableHide?: string[]; editInName?: boolean; copyNames?: boolean; filtersExtra?: ReactNode; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -111,6 +111,7 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, 
         titleSuffix={titleSuffix}
         freeze={freeze}
         pinnable={pinnable}
+        quickAdd={quickAdd}
         parentField={parentField}
         childLabel={childLabel}
         photoInTitle={photoInTitle}
@@ -751,6 +752,27 @@ function WordBulk({ rows }: { rows: any[] }) {
 }
 
 /** 📥 Add many words at once from a text file or pasted lines, one word a line; the ones already in Words are skipped. */
+/** ＋ Add many words at once: one a line (or comma-separated); ones already in the list are skipped. */
+function AddManyWords({ onClose, after }: { onClose: () => void; after?: (r: any) => void }) {
+  const { list, add } = useStore();
+  const [text, setText] = useState('');
+  const names = [...new Set(text.split(/[\n,]/).map((x) => x.trim()).filter(Boolean))];
+  const have = new Set(list('word').map((w: any) => String(w.word || '').trim().toLowerCase()));
+  const fresh = names.filter((n) => !have.has(n.toLowerCase()));
+  const go = () => {
+    const now = Date.now(), at = new Date().toISOString();
+    fresh.forEach((n, i) => { const r = { id: now + i, word: n, status: 'Not started', created: at }; add('word', r); after?.(r); });
+    onClose();
+  };
+  return (
+    <Popup title="＋ Add many words" onClose={onClose}>
+      <textarea autoFocus rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={'One word a line, or comma-separated:\nserendipity\nephemeral, ubiquitous'} style={{ width: '100%' }} />
+      <p className="mu" style={{ fontSize: 13 }}>{fresh.length} new{names.length - fresh.length ? ` · ${names.length - fresh.length} already in your words` : ''}</p>
+      <div className="modal-act"><button type="button" className="btn" disabled={!fresh.length} onClick={go}>Add {fresh.length} word{fresh.length === 1 ? '' : 's'}</button></div>
+    </Popup>
+  );
+}
+
 function WordImport({ onClose }: { onClose: () => void }) {
   const { list, setKey } = useStore();
   const [text, setText] = useState('');
@@ -789,6 +811,7 @@ export function Words() {
   const [tab, setTab] = useState<'w' | 'tpl'>('w');
   const [open, setOpen] = useState<any>(null);
   const [importing, setImporting] = useState(false);
+  const [many, setMany] = useState(false);
   const { list, patch, setKey } = useStore();
   // words with no part of speech get one (a best guess, on this device); one you've picked is never changed
   const noPos = list('word').filter((w: any) => !w.pos && String(w.word || '').trim());
@@ -865,12 +888,16 @@ export function Words() {
         <button className={tab === 'w' ? 'on' : ''} onClick={() => setTab('w')}>🔤 Words</button>
         <button className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button>
         <button onClick={() => setImporting(true)}>📥 Import</button>
+        <button onClick={() => setMany(true)}>＋ Add many</button>
       </div>
+      {many ? <AddManyWords onClose={() => setMany(false)} after={fillTr} /> : null}
       {tab === 'tpl' ? (
         <WordTemplates />
       ) : (
         <StatusList
           k="word" label="Words" statuses={['Not started', 'Learning', 'Mastered']} empty="No words yet — add a new word you came across."
+          // 🔎 a word searched that isn't there: ＋ Add it right from the search box (several, comma-separated)
+          quickAdd
           tabs={[['Not started', '⏸️ Not started'], ['Learning', '🧠 Learning'], ['Mastered', '✅ Mastered']]} sortFields={['prio', 'pos']}
           extra={[{ l: 'Details', ic: '📄', cell: (r) => <button type="button" className="fclear" onClick={() => setOpen(r)}>{r.html ? '📄 Open' : '📄 Fill in'}</button> }]}
           onOpen={setOpen}
