@@ -1920,11 +1920,13 @@ async function imageFromLink(url: string, id: string): Promise<any> {
  * 📥 Rows from Excel, CSV, a Google Sheet or pasted cells into list `k`. `defaults` go on every new row; with `bizPick`
  * you tick which businesses / jobs they're for (a name already there is added to those too, and gets a missing logo).
  */
-export function PlacesImport({ k, label, defaults, bizPick }: { k: string; label: string; defaults?: Record<string, any>; bizPick?: string[] }) {
+export function PlacesImport({ k, label, defaults, bizPick, askAll }: { k: string; label: string; defaults?: Record<string, any>; bizPick?: string[]; askAll?: string[] }) {
   const { list, add, patch } = useStore();
   // 🏢 the businesses / jobs picked for the new rows (bizPick: those ticked to start with)
   const owners: [string, string][] = bizPick ? [...list('biz').map((b: any) => [String(b.id), `🏢 ${b.name || 'Business'}`] as [string, string]), ...list('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string])] : [];
   const [forBiz, setForBiz] = useState<string[]>(bizPick || []);
+  // ✏️ one value for every row (e.g. a vendor's business nature), unless the sheet has a column for it
+  const [all, setAll] = useState<Record<string, string>>({});
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<any[][] | null>(null);
   const [map, setMap] = useState<string[]>([]);
@@ -1972,7 +1974,8 @@ export function PlacesImport({ k, label, defaults, bizPick }: { k: string; label
     const { rows: out, skipped, again } = buildRows(k, rows.slice(1), map, list(k), pick);
     const now = Date.now(), at = new Date().toISOString();
     const files = C[k].f.filter((f) => f.t === 'file');
-    const extra = { ...(defaults || {}), ...(bizPick && forBiz.length ? { share: 'Work', biz: forBiz } : {}) };
+    const allSet = Object.fromEntries(Object.entries(all).filter(([, v]) => v.trim()).map(([n, v]) => [n, v.trim()]));
+    const extra = { ...(defaults || {}), ...(bizPick && forBiz.length ? { share: 'Work', biz: forBiz } : {}), ...allSet };
     // a photo / logo link becomes a copy kept in the app (or the link)
     const withFiles = async (r: any, id: number) => { for (const f of files) if (r[f.n]?.__link) r[f.n] = await imageFromLink(r[f.n].__link, `${k}-${id}-${f.n}`); return r; };
     for (let i = 0; i < out.length; i++) add(k, { id: now + i, ...extra, ...(await withFiles(out[i], now + i)), created: at });
@@ -1985,6 +1988,8 @@ export function PlacesImport({ k, label, defaults, bizPick }: { k: string; label
       const ch: any = {};
       if (bizPick && forBiz.length) { const ids = [...new Set([...bizIds(ex), ...forBiz])]; if (ids.length !== bizIds(ex).length) { ch.biz = ids; if (ex.share !== 'Both') ch.share = 'Work'; } }
       for (const f of files) if (!ex[f.n] && r[f.n]?.__link) ch[f.n] = await imageFromLink(r[f.n].__link, `${k}-${ex.id}-${f.n}`);
+      // the value picked for all, where it has none yet
+      Object.entries(allSet).forEach(([n, v]) => { if (!String(ex[n] ?? '').trim()) ch[n] = v; });
       if (Object.keys(ch).length) { patch(k, ex.id, { ...ch, edited: at }); updated++; }
     }
     setBusy(false);
@@ -2013,12 +2018,23 @@ export function PlacesImport({ k, label, defaults, bizPick }: { k: string; label
                   <label key={i}><span>{String(h || `Column ${i + 1}`)} <small className="mu">e.g. {String(rows[1]?.[i] ?? '').slice(0, 30)}</small></span>
                     <select aria-label={`Field for ${String(h || `column ${i + 1}`)}`} value={map[i] || ''} onChange={(e) => setMap((m) => m.map((x, j) => (j === i ? e.target.value : x)))}>
                       <option value="">— Leave out</option>
-                      {fields.map((f) => <option key={f.n} value={f.n}>{f.ic} {f.l}</option>)}
+                      {fields.map((f) => <option key={f.n} value={f.n}>{f.t === 'file' ? `🖼️ ${f.l} (photo: image links)` : `${f.ic} ${f.l}`}</option>)}
                     </select>
                   </label>
                 ))}
               </div>
               {!map.includes(nameN) ? <p style={{ color: 'var(--rd)' }}>Pick which column is the {(C[k].f.find((f) => f.n === nameN)?.l || 'name').toLowerCase()}.</p> : <p className="mu">{preview!.rows.length} to add{preview!.skipped ? ` · ${preview!.skipped} skipped (no name, or already there)` : ''}. New sectors, roads or organizations named in it are added to their lists.</p>}
+              {(askAll || []).map((n) => {
+                const f = C[k].f.find((x) => x.n === n);
+                if (!f || map.includes(n)) return null;
+                const opts = [...new Set([...((f.o || []) as string[]), ...list(k).map((r: any) => String(r[n] || '').trim()).filter(Boolean)])];
+                return (
+                  <label key={n} className="imp-all">{f.ic} {f.l} for all of them
+                    <input list={`imp-all-${n}`} value={all[n] || ''} onChange={(e) => setAll((x) => ({ ...x, [n]: e.target.value }))} placeholder="Pick or type one (blank: leave it)" />
+                    <datalist id={`imp-all-${n}`}>{opts.map((o) => <option key={o} value={o} />)}</datalist>
+                  </label>
+                );
+              })}
               {bizPick && owners.length ? (
                 <fieldset className="imp-biz">
                   <legend>🏢 For which businesses / jobs</legend>
@@ -2967,7 +2983,7 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
             </div>
           ) : null}
           {/* 📥 many at once, e.g. brands copied from Notion or a sheet: name and logo (image link) columns, for the businesses ticked */}
-          {archived || role ? null : <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><PlacesImport k="ven" label="vendors / organizations" bizPick={biz && biz !== '*' ? [biz] : []} /></div>}
+          {archived || role ? null : <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><PlacesImport k="ven" label="vendors / organizations" bizPick={biz && biz !== '*' ? [biz] : []} askAll={['bnature']} /></div>}
           <Crud
             key={`${biz || 'personal'}-${archived}-${st}`}
             k="ven"

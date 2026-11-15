@@ -18,6 +18,8 @@ export function matchField(k: string, head: string): string {
   const fs = C[k].f.filter((f) => (f.t !== 'file' || f.img) && !f.derive);
   const exact = fs.find((f) => keyOf(f.l) === h || keyOf(f.n) === h);
   if (exact) return exact.n;
+  // 🖼️ a picture column (Photo, Image, Logo, Cover, Notion's "Files & media") is the list's photo / logo
+  if (/\b(photo|image|img|logo|cover|picture|pic|files media|files)\b/.test(h)) { const img = fs.find((f) => f.t === 'file' && f.img); if (img) return img.n; }
   const part = fs.find((f) => keyOf(f.l).length > 2 && (h.startsWith(keyOf(f.l)) || keyOf(f.l).startsWith(h)));
   return part ? part.n : '';
 }
