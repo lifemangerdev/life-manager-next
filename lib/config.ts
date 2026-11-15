@@ -1278,13 +1278,26 @@ export const C: Record<string, Collection> = {
     f('brand', 'Brand / operator', '🏷️', 'combo', { opt: true, filter: true, from: [['cowork', 'brand']], ph: 'e.g. WeWork, Awfis, Smartworks' }),
     f('seats', 'Seating options', '🪑', 'multi', { o: ['Day pass', 'Hot desk', 'Dedicated desk', 'Private cabin', 'Meeting room', 'Event space', 'Virtual office'], opt: true, filter: true }),
     f('dayRate', 'Day pass price', '🎟️', 'number', { m: true, opt: true }),
-    f('monthRate', 'Price a month (desk)', '💰', 'number', { m: true, opt: true }),
+    // 💰 prices per seat, a month, before taxes (GST)
+    f('monthRate', 'Open dedicated seat: per seat price (excl. taxes)', '🪑', 'number', { m: true, opt: true }),
+    f('cabinRate', 'Private cabin seat: per seat price (excl. taxes)', '🚪', 'number', { m: true, opt: true }),
     f('hours', 'Open', '🕘', 'select', { o: ['24 × 7', 'Weekdays only', 'Mon–Sat', 'Every day (daytime)'], none: '—', opt: true, filter: true }),
     f('amen', 'Amenities', '✨', 'multi', { o: ['High-speed Wi-Fi', 'Power backup', 'Coffee / tea', 'Cafeteria', 'Meeting rooms', 'Phone booths', 'Printing', 'Parking', 'Lockers', 'Gym', 'Pet friendly', 'Metro nearby'], opt: true, filter: true }),
     f('rating', 'Your rating', '⭐', 'select', { o: ['5 ★', '4 ★', '3 ★', '2 ★', '1 ★'], ranked: true, none: '—', opt: true, filter: true }),
-    f('phone', 'Phone', '📞', 'text', { opt: true }), f('web', 'Website', '🔗', 'url', { opt: true }),
-    ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
-    sections: [['📝 Main', ['name', 'eclass', 'brand', 'seats', 'dayRate', 'monthRate', 'hours', 'amen', 'rating', 'phone', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
+    f('phone', 'Contact number', '📞', 'text', { opt: true }), f('email', 'Email', '✉️', 'email', { opt: true }), f('web', 'Website', '🔗', 'url', { opt: true }),
+    // the address is searched with Google Maps (city, state and PIN are filled from it)
+    ...WHERE_F().map((x) => (x.n === 'addr' ? { ...x, l: 'Google Maps location' } : x.n === 'sect' ? { ...x, l: 'Locality' } : x)),
+    // 👥 the people there, linked with Relationships › contacts (a new one can be added right here)
+    ...([['founder', 'Founder', '🚀'], ['salesMgr', 'Sales manager', '💼'], ['commMgr', 'Community manager', '🤝'], ['facMgr', 'Facility manager', '🛠️']] as const).map(([n, l, ic]) =>
+      f(n, l, ic, 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, addNew: 'contact', noCol: true })),
+    f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
+    sections: [
+      ['📝 Main', ['name', 'brand', 'email', 'phone']],
+      ['📍 Location', ['addr', 'sect', 'city', 'state', 'pin', 'road', 'country']],
+      ['👥 Contact info', ['founder', 'salesMgr', 'commMgr', 'facMgr']],
+      ['💰 Pricing', ['monthRate', 'cabinRate', 'dayRate']],
+      ['🗂️ Others', ['tags', 'photo', '__pics', 'eclass', 'seats', 'hours', 'amen', 'rating', 'web', 'notes']],
+    ] },
   // 🚦 Lists › Places › Chowks: traffic intersections (crossings, roundabouts), with the roads that meet there
   chowk: { f: [f('name', 'Chowk / intersection', '🚦', 'text', { ph: 'e.g. IFFCO Chowk, Rajiv Chowk' }), ECON_F(),
     f('ctype', 'Type', '🔀', 'select', { o: ['Four-way crossing', 'T-junction', 'Y-junction', 'Roundabout / rotary', 'Multi-way junction', 'Flyover above', 'Underpass below', 'Other'], none: '—', opt: true, filter: true }),

@@ -23,7 +23,8 @@ it('every kind of place asks its economic class, right after the name', () => {
     expect(f.filter((x) => x.n === 'eclass').length, k).toBe(1);
     expect(f[1].n, k).toBe('eclass');
     expect(f[1]).toMatchObject({ t: 'multi', o: ['Upper class', 'Upper-middle class', 'Middle class', 'Lower-middle class', 'Lower class'], filter: true });
-    if (C[k].sections) expect(C[k].sections![0][1].slice(0, 2), k).toEqual(['name', 'eclass']);
+    // (a co-working space's Main is name, brand, email and contact number: its economic class is under Others)
+    if (C[k].sections && k !== 'cowork') expect(C[k].sections![0][1].slice(0, 2), k).toEqual(['name', 'eclass']);
   }
 });
 
