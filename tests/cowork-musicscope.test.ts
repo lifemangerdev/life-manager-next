@@ -12,3 +12,9 @@ it('🎵 Favourite Music is hidden in 💼 Work mode only', () => {
   expect(mus.hideIn).toBe('work');
   expect(mus.scope).toBeUndefined();
 });
+
+it('🤝 a vendor has a status: Active (working with us), Backup (can work with), Rejected (not working with), for filters', () => {
+  const f = C.ven.f.find((x) => x.n === 'vstatus')!;
+  expect(f).toMatchObject({ t: 'select', o: ['Active', 'Backup', 'Rejected'], filter: true });
+  expect(['Active', 'Backup', 'Rejected'].map((v) => f.vic!(() => [], v))).toEqual(['✅', '🛟', '⛔']);
+});
