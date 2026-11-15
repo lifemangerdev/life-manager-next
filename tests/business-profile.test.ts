@@ -7,14 +7,15 @@ import { today } from '@/lib/util';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let scope = 'work';
 const data: Record<string, any[]> = {
-  biz: [{ id: 'b1', name: 'Owala’s Kitchen', status: 'Active', role: 'Founder', tagline: 'Home-style meals', industry: 'Food', ig: 'https://instagram.com/owalas', partners: ['Asha'] }, { id: 'b2', name: 'Old Shop', status: 'Closed' }],
+  biz: [{ id: 'b1', name: 'Owala’s Kitchen', status: 'Active', role: 'Founder', tagline: 'Home-style meals', industry: 'Food', fullAddr: 'Shop 4, Galleria, DLF 4, Gurugram 122009', ig: 'https://instagram.com/owalas', partners: ['Asha'] }, { id: 'b2', name: 'Old Shop', status: 'Closed' }],
   con: [{ id: 1, name: 'Ravi', biz: ['b1'], bizRel: ['Team'] }, { id: 2, name: 'Asha', biz: ['b1'], bizRel: ['Customer'] }],
   ven: [{ id: 1, name: 'Metro', biz: ['b1'] }],
   inc: [{ id: 1, biz: 'b1', amt: 5000, date: today() }],
   exp: [{ id: 1, biz: 'b1', amt: 2000, date: today() }],
 };
 const patches: any[] = [];
-const store: any = { S: { prof: {}, me: { name: 'Dev' } }, list: (k: string) => data[k] || [], add() {}, del() {}, patch: (k: string, id: any, ch: any) => patches.push([k, id, ch]), setKey() {}, replaceAll() {}, vault: 'off' };
+const keys: any[] = [];
+const store: any = { S: { prof: {}, me: { name: 'Dev' }, missions: { b1: { vision: 'Every home eats well', mission: 'Fresh meals daily' } } }, list: (k: string) => data[k] || [], add() {}, del() {}, patch: (k: string, id: any, ch: any) => patches.push([k, id, ch]), setKey: (k: string, v: any) => keys.push([k, v]), replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => scope }));
 
@@ -38,6 +39,11 @@ it('💼 in Work mode, Profile is each business’s profile: tabs, summary, and 
   expect(form.querySelector('[name="industry"]')).toBeNull();
   expect(form.textContent).toContain('Google Maps location');
   for (const n of ['city', 'state', 'pin', 'country']) expect(form.elements.namedItem(n), n).toBeTruthy();
+  // 🌟 vision and mission come from Vision and Goals (this business's statement) and are saved back there
+  expect((form.elements.namedItem('vision') as HTMLTextAreaElement).value).toBe('Every home eats well');
+  (form.elements.namedItem('mission') as HTMLTextAreaElement).value = 'Fresh, home-style meals every day';
+  // 🏠 the full address can be copied
+  expect(el.querySelector('button[aria-label="Copy Full address"]')).toBeTruthy();
   // 📋 a saved link can be copied
   expect(el.querySelector('button[aria-label="Copy Instagram"]')).toBeTruthy();
   // 🤝 ownership is edited here too
@@ -46,6 +52,8 @@ it('💼 in Work mode, Profile is each business’s profile: tabs, summary, and 
   patches.length = 0;
   await act(async () => { form.requestSubmit(); });
   expect(patches.find(([k, id]) => k === 'biz' && id === 'b1')?.[2]).toEqual(expect.objectContaining({ stake: 60, partners: ['Asha', 'Ravi'], role: 'Founder' }));
+  expect(keys.at(-1)).toEqual(['missions', { b1: { vision: 'Every home eats well', mission: 'Fresh, home-style meals every day' } }]);
+  expect('mission' in patches.find(([k, id]) => k === 'biz' && id === 'b1')![2]).toBe(false);
 });
 
 it('👤 outside Work mode it is your own profile', async () => {

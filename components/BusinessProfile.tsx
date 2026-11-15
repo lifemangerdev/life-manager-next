@@ -2,6 +2,7 @@
 import { FormEvent, useContext, useState } from 'react';
 import { C, inBiz } from '@/lib/config';
 import { regionOfPlace } from '@/lib/geo';
+import { savedStatement, statementOf } from '@/lib/statements';
 import { useStore } from '@/lib/store';
 import { fmtDate, money, today } from '@/lib/util';
 import { Card, CopyBtn, Empty, Stat, Stats } from './ui';
@@ -18,11 +19,14 @@ const SECTIONS: [string, F[]][] = [
   ['🏷️ About', [
     ['tagline', 'Tagline', 'e.g. Home-style meals, delivered hot', 'text'], ['bnature', 'Business nature', 'Pick or type one, e.g. Service provider', 'nature'],
     ['about', 'About', 'What the business does, for whom', 'para'], ['offer', 'Products / services', 'e.g. Tiffins, catering, meal plans', 'para'],
-    ['mission', 'Mission', 'Why it exists', 'para'], ['vision', 'Vision', 'Where it is going', 'para'], ['staff', 'Team size', 'e.g. 12', 'text'],
+    // 🌟 the same vision and mission as in Vision and Goals (the business's statement there): edited in either place
+    ['vision', 'Vision', 'Where it’s headed, what it will become', 'para'], ['mission', 'Mission', 'What it does each day to get there', 'para'], ['staff', 'Team size', 'e.g. 12', 'text'],
   ]],
   ['📞 Contact', [
     // 📍 searched with Google Maps: city, state, PIN code and country are filled from it on saving (as in Places)
-    ['addr', 'Google Maps location', 'Search the address, or paste a Google Maps link', 'maps'], ['city', 'City', 'e.g. Gurugram', 'text'], ['state', 'State', 'e.g. Haryana', 'text'], ['pin', 'PIN code', 'e.g. 122002', 'text'], ['country', 'Country', 'e.g. India', 'text'], ['phone', 'Phone', 'e.g. 98765 43210', 'tel'],
+    ['addr', 'Google Maps location', 'Search the address, or paste a Google Maps link', 'maps'],
+    // 🏠 the full postal address as you write it (copied in one go, e.g. for invoices and forms)
+    ['fullAddr', 'Full address', 'Shop / office no., building, street, area, city, PIN', 'para'], ['city', 'City', 'e.g. Gurugram', 'text'], ['state', 'State', 'e.g. Haryana', 'text'], ['pin', 'PIN code', 'e.g. 122002', 'text'], ['country', 'Country', 'e.g. India', 'text'], ['phone', 'Phone', 'e.g. 98765 43210', 'tel'],
     ['email', 'Email', 'hello@yourbusiness.com', 'email'], ['web', 'Website', 'https://…', 'url'], ['hours', 'Working hours', 'e.g. Mon–Sat, 10 AM – 8 PM', 'text'],
   ]],
   ['📜 Registration', [
@@ -57,9 +61,12 @@ export function BusinessProfiles() {
 }
 
 function BusinessProfile({ b }: { b: any }) {
-  const { list, patch } = useStore();
+  const { S, list, patch, setKey } = useStore();
   const nav = useContext(NavCtx);
   const [note, setNote] = useState('');
+  // 🌟 vision and mission live in Vision and Goals (this business's statement); an older one kept here shows until saved there
+  const stmt = statementOf(S, String(b.id));
+  const valOf = (k: string) => String((k === 'vision' || k === 'mission' ? stmt[k as 'vision' | 'mission'] || b[k] : b[k]) || '');
   // the form starts afresh when Google fills the address parts, so they show
   const [formKey, setFormKey] = useState(0);
   // 🏭 the same choices as an organization's business nature (and any typed before)
@@ -80,6 +87,10 @@ function BusinessProfile({ b }: { b: any }) {
     // numbers stay numbers; partners are a list
     (['stake', 'invest'] as const).forEach((n) => { v[n] = v[n] === '' ? '' : +v[n]; });
     v.partners = String(v.partners || '').split(',').map((x: string) => x.trim()).filter(Boolean);
+    // 🌟 vision and mission saved as the business's statement in Vision and Goals
+    const [sk, sv] = savedStatement(S, String(id), { ...stmt, vision: v.vision || '', mission: v.mission || '' });
+    setKey(sk, sv);
+    delete v.vision; delete v.mission;
     patch('biz', id, { ...v, edited: new Date().toISOString() });
     // 🌍 a new or changed address fills city, state, PIN code and country from Google (else only the empty ones)
     const moved = !!v.addr && v.addr !== (b.addr || '');
@@ -130,7 +141,7 @@ function BusinessProfile({ b }: { b: any }) {
                   {l}
                   {t === 'maps' ? <AddressInput f={{ n: k, l, ic: '📍', t: 'text', maps: true, opt: true, ph } as any} initial={String(b[k] || '')} />
                     : t === 'nature' ? <><input name={k} list="bizprof-nature" defaultValue={b.bnature || b.industry || ''} placeholder={ph} /><datalist id="bizprof-nature">{natures.map((x) => <option key={x} value={x} />)}</datalist></>
-                    : t === 'para' ? <textarea name={k} rows={3} defaultValue={b[k] || ''} placeholder={ph} />
+                    : t === 'para' ? <span className="inwrap"><textarea name={k} rows={3} defaultValue={valOf(k)} placeholder={ph} />{valOf(k) && ['fullAddr', 'addr'].includes(k) ? <CopyBtn text={valOf(k)} label={`Copy ${l}`} /> : null}</span>
                     // 📋 links, email and phone can be copied (what's saved)
                     : <span className="inwrap"><input name={k} type={t === 'text' ? 'text' : t} defaultValue={b[k] || ''} placeholder={ph} />{['url', 'email', 'tel'].includes(t) && b[k] ? <CopyBtn text={String(b[k])} label={`Copy ${l}`} /> : null}</span>}
                 </label>
