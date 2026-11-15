@@ -7,7 +7,7 @@ import { today } from '@/lib/util';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 let scope = 'work';
 const data: Record<string, any[]> = {
-  biz: [{ id: 'b1', name: 'Owala’s Kitchen', status: 'Active', role: 'Founder', tagline: 'Home-style meals', ig: 'https://instagram.com/owalas', partners: ['Asha'] }, { id: 'b2', name: 'Old Shop', status: 'Closed' }],
+  biz: [{ id: 'b1', name: 'Owala’s Kitchen', status: 'Active', role: 'Founder', tagline: 'Home-style meals', industry: 'Food', ig: 'https://instagram.com/owalas', partners: ['Asha'] }, { id: 'b2', name: 'Old Shop', status: 'Closed' }],
   con: [{ id: 1, name: 'Ravi', biz: ['b1'], bizRel: ['Team'] }, { id: 2, name: 'Asha', biz: ['b1'], bizRel: ['Customer'] }],
   ven: [{ id: 1, name: 'Metro', biz: ['b1'] }],
   inc: [{ id: 1, biz: 'b1', amt: 5000, date: today() }],
@@ -33,6 +33,11 @@ it('💼 in Work mode, Profile is each business’s profile: tabs, summary, and 
   (form.elements.namedItem('gstin') as HTMLInputElement).value = '06ABCDE1234F1Z5';
   await act(async () => { form.requestSubmit(); });
   expect(patches.find(([k, id]) => k === 'biz' && id === 'b1')?.[2].gstin).toBe('06ABCDE1234F1Z5');
+  // 🏭 Business nature (as on organizations; an older Industry shows in it); 📍 the address is a Google Maps search
+  expect((form.elements.namedItem('bnature') as HTMLInputElement).value).toBe('Food');
+  expect(form.querySelector('[name="industry"]')).toBeNull();
+  expect(form.textContent).toContain('Google Maps location');
+  for (const n of ['city', 'state', 'pin', 'country']) expect(form.elements.namedItem(n), n).toBeTruthy();
   // 📋 a saved link can be copied
   expect(el.querySelector('button[aria-label="Copy Instagram"]')).toBeTruthy();
   // 🤝 ownership is edited here too

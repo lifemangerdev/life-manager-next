@@ -1,10 +1,11 @@
 'use client';
 import { FormEvent, useContext, useState } from 'react';
-import { inBiz } from '@/lib/config';
+import { C, inBiz } from '@/lib/config';
+import { regionOfPlace } from '@/lib/geo';
 import { useStore } from '@/lib/store';
 import { fmtDate, money, today } from '@/lib/util';
 import { Card, CopyBtn, Empty, Stat, Stats } from './ui';
-import { AttImg } from './Crud';
+import { AddressInput, AttImg } from './Crud';
 import { NavCtx } from './pages/home';
 
 /*
@@ -12,15 +13,16 @@ import { NavCtx } from './pages/home';
  * mission, what it offers), how to reach it, its registration details and social pages, saved on the business itself
  * (Work › Business), with a summary of its team, customers, vendors, goals and this month's money.
  */
-type F = [string, string, string, 'text' | 'para' | 'url' | 'email' | 'tel'];
+type F = [string, string, string, 'text' | 'para' | 'url' | 'email' | 'tel' | 'maps' | 'nature'];
 const SECTIONS: [string, F[]][] = [
   ['🏷️ About', [
-    ['tagline', 'Tagline', 'e.g. Home-style meals, delivered hot', 'text'], ['industry', 'Industry', 'e.g. Food & beverage', 'text'],
+    ['tagline', 'Tagline', 'e.g. Home-style meals, delivered hot', 'text'], ['bnature', 'Business nature', 'Pick or type one, e.g. Service provider', 'nature'],
     ['about', 'About', 'What the business does, for whom', 'para'], ['offer', 'Products / services', 'e.g. Tiffins, catering, meal plans', 'para'],
     ['mission', 'Mission', 'Why it exists', 'para'], ['vision', 'Vision', 'Where it is going', 'para'], ['staff', 'Team size', 'e.g. 12', 'text'],
   ]],
   ['📞 Contact', [
-    ['addr', 'Address', 'Office / shop address', 'para'], ['city', 'City', 'e.g. Gurugram', 'text'], ['phone', 'Phone', 'e.g. 98765 43210', 'tel'],
+    // 📍 searched with Google Maps: city, state, PIN code and country are filled from it on saving (as in Places)
+    ['addr', 'Google Maps location', 'Search the address, or paste a Google Maps link', 'maps'], ['city', 'City', 'e.g. Gurugram', 'text'], ['state', 'State', 'e.g. Haryana', 'text'], ['pin', 'PIN code', 'e.g. 122002', 'text'], ['country', 'Country', 'e.g. India', 'text'], ['phone', 'Phone', 'e.g. 98765 43210', 'tel'],
     ['email', 'Email', 'hello@yourbusiness.com', 'email'], ['web', 'Website', 'https://…', 'url'], ['hours', 'Working hours', 'e.g. Mon–Sat, 10 AM – 8 PM', 'text'],
   ]],
   ['📜 Registration', [
@@ -58,6 +60,10 @@ function BusinessProfile({ b }: { b: any }) {
   const { list, patch } = useStore();
   const nav = useContext(NavCtx);
   const [note, setNote] = useState('');
+  // the form starts afresh when Google fills the address parts, so they show
+  const [formKey, setFormKey] = useState(0);
+  // 🏭 the same choices as an organization's business nature (and any typed before)
+  const natures = [...new Set([...((C.ven.f.find((f) => f.n === 'bnature')?.o || []) as string[]), ...list('ven').map((x: any) => String(x.bnature || '').trim()), ...list('biz').map((x: any) => String(x.bnature || '').trim())].filter(Boolean))];
   const id = b.id, month = today().slice(0, 7);
   const cons = list('con').filter((c: any) => inBiz(c, id) && !c.arch);
   const rel = (c: any, r: string) => ([] as any[]).concat(c.bizRel || []).includes(r);
@@ -75,6 +81,14 @@ function BusinessProfile({ b }: { b: any }) {
     (['stake', 'invest'] as const).forEach((n) => { v[n] = v[n] === '' ? '' : +v[n]; });
     v.partners = String(v.partners || '').split(',').map((x: string) => x.trim()).filter(Boolean);
     patch('biz', id, { ...v, edited: new Date().toISOString() });
+    // 🌍 a new or changed address fills city, state, PIN code and country from Google (else only the empty ones)
+    const moved = !!v.addr && v.addr !== (b.addr || '');
+    const empty = ['city', 'state', 'pin', 'country'].filter((n) => !String(v[n] || '').trim());
+    if (v.addr && (moved || empty.length)) void regionOfPlace(v.addr).then((g: any) => {
+      if (!g) return;
+      const fill = Object.fromEntries(['city', 'state', 'pin', 'country'].filter((n) => g[n] && (moved || empty.includes(n))).map((n) => [n, g[n]]));
+      if (Object.keys(fill).length) { patch('biz', id, fill); setFormKey((x) => x + 1); }
+    });
     setNote('Business profile saved ✓');
     setTimeout(() => setNote(''), 3000);
   };
@@ -85,7 +99,7 @@ function BusinessProfile({ b }: { b: any }) {
         {b.logo ? <AttImg att={b.logo} alt="" className="pf-avatar" /> : <div className="pf-avatar" aria-hidden="true">🏢</div>}
         <div className="pf-id">
           <h3>{b.name || 'Business'}</h3>
-          <div className="mu">{[b.tagline, b.industry].filter(Boolean).join(' · ') || 'Add a tagline and industry below'}</div>
+          <div className="mu">{[b.tagline, b.bnature || b.industry].filter(Boolean).join(' · ') || 'Add a tagline and business nature below'}</div>
           <div className="pf-contact">
             {b.status ? <span>🔖 {b.status}</span> : null}
             {b.start ? <span>📅 Since {fmtDate(b.start)}</span> : null}
@@ -107,14 +121,16 @@ function BusinessProfile({ b }: { b: any }) {
         <Stat l="💵 Money in" v={money(moneyIn)} s="this month" />
         <Stat l="💸 Money out" v={money(moneyOut)} s="this month" c={moneyOut > moneyIn ? 'var(--rd)' : undefined} />
       </Stats>
-      <form onSubmit={save} className="bizprof">
+      <form key={formKey} onSubmit={save} className="bizprof">
         {SECTIONS.map(([title, fs]) => (
           <Card key={title} title={title}>
             <div className="bizprof-grid">
               {fs.map(([k, l, ph, t]) => (
-                <label key={k} className={t === 'para' ? 'wide' : undefined}>
+                <label key={k} className={t === 'para' || t === 'maps' ? 'wide' : undefined}>
                   {l}
-                  {t === 'para' ? <textarea name={k} rows={3} defaultValue={b[k] || ''} placeholder={ph} />
+                  {t === 'maps' ? <AddressInput f={{ n: k, l, ic: '📍', t: 'text', maps: true, opt: true, ph } as any} initial={String(b[k] || '')} />
+                    : t === 'nature' ? <><input name={k} list="bizprof-nature" defaultValue={b.bnature || b.industry || ''} placeholder={ph} /><datalist id="bizprof-nature">{natures.map((x) => <option key={x} value={x} />)}</datalist></>
+                    : t === 'para' ? <textarea name={k} rows={3} defaultValue={b[k] || ''} placeholder={ph} />
                     // 📋 links, email and phone can be copied (what's saved)
                     : <span className="inwrap"><input name={k} type={t === 'text' ? 'text' : t} defaultValue={b[k] || ''} placeholder={ph} />{['url', 'email', 'tel'].includes(t) && b[k] ? <CopyBtn text={String(b[k])} label={`Copy ${l}`} /> : null}</span>}
                 </label>

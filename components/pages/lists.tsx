@@ -3372,7 +3372,7 @@ export function Values() {
         </div>
       ) : null}
       <Hint>{cur === '*' ? 'Every set of values together: yours, and each business’s and job’s.' : cur === '' ? 'What you stand for: what each value means to you, how it shows in what you do, and what it isn’t. Rank them to put the most important first.' : `What ${label.replace(/^\S+ /, '')} stands for: what each value means, how it shows in the work, and what it isn’t.`}</Hint>
-      <Crud key={cur || 'me'} k="val" editable pinnable editInName copyNames photoInTitle confirmDelete="value" addLabel="Add value"
+      <Crud key={cur || 'me'} k="val" editable pinnable editInName copyNames photoInTitle reorderable confirmDelete="value" addLabel="Add value"
         filter={(r) => (cur === '*' ? owners.some(([o]) => o === ownerOf(r)) : ownerOf(r) === cur)}
         defaults={cur && cur !== '*' ? { biz: cur } : undefined}
         titleSuffix={(r) => (r.icon ? <span aria-hidden="true"> {r.icon}</span> : null)}
