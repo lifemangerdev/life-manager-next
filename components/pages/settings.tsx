@@ -21,6 +21,8 @@ import { DARK_FROM, DARK_TO } from '@/lib/dnd';
 import { previewSound, SOUNDS } from '../Reminders';
 import { firstName, speak, testCloudVoice, withName } from '@/lib/speak';
 import { WidgetLinks } from '../WidgetInstall';
+import { BusinessProfiles } from '../BusinessProfile';
+import { useScope } from '@/lib/scope';
 import { remOn, REM_KEYS } from './planner';
 import { APP_LANGS } from '@/lib/i18n';
 
@@ -207,7 +209,12 @@ function LanguagesInput({ initial }: { initial: { lang: string; prof: string }[]
 const GENDERS = ['Male', 'Female', 'Non-binary', 'Other', 'Prefer not to say'];
 const MARITAL = ['Single', 'Married', 'Divorced', 'Widowed', 'Separated', 'Prefer not to say'];
 
+/** 🙋 Profile: yours; in 💼 Work mode, your businesses' profiles instead. */
 export function Profile() {
+  return useScope() === 'work' ? <BusinessProfiles /> : <PersonalProfile />;
+}
+
+function PersonalProfile() {
   const { S, setKey, loginPhone } = useStore();
   const [note, setNote] = useState('');
   const m = S.me || {};

@@ -1089,3 +1089,6 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 .widget-more h2{font-size:15px;margin:0 0 8px}.widget-more div{display:flex;flex-wrap:wrap;gap:6px}.widget-more a{text-decoration:none}
 
 .catpage-nav{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 12px}.catpage-nav a{text-decoration:none}.catpage-sec{scroll-margin-top:70px}
+
+/* 💼 business profile (Profile in Work mode) */
+.bizprof{display:grid;gap:0}.bizprof-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px 14px}.bizprof-grid label{display:grid;gap:4px;font-size:13px;color:var(--mu)}.bizprof-grid label.wide{grid-column:1/-1}.bizprof-grid input,.bizprof-grid textarea{color:var(--tx)}
