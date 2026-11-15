@@ -53,3 +53,19 @@ describe('＋ adding from the Day view', () => {
     expect((form.elements.namedItem('time') as HTMLInputElement).value).toBe('10:00');
   });
 });
+
+it('✏️ clicking an event (or to-do, goal, habit) block on the day opens its own edit form', async () => {
+  const d = new Date(); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  data.ev = [{ id: 7, title: 'Dentist', date: day, time: '16:30', end: '17:15' }];
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(ScheduleIdeal as any)); });
+  const card = [...el.querySelectorAll('.dayv-card.dayv-ev')].find((c) => /Dentist/.test(c.textContent || '')) as HTMLElement;
+  expect(card).toBeTruthy();
+  await act(async () => { card.click(); });
+  const form = el.querySelector('.dayadd-forms > .modal-bg form') as HTMLFormElement;
+  expect(form).toBeTruthy();
+  expect((form.elements.namedItem('title') as HTMLInputElement).value).toBe('Dentist');
+  expect((form.elements.namedItem('end') as HTMLInputElement).value).toBe('17:15');
+  delete data.ev;
+});

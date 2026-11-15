@@ -107,7 +107,7 @@ form label[hidden],form .mf[hidden]{display:none!important}
 .x.pin-btn{opacity:.35;filter:grayscale(1)}.x.pin-btn:hover,.x.pin-btn.on{opacity:1;filter:none}
 .tblocks{list-style:none;margin:0;padding:0;display:grid;gap:4px}.tblocks li{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:4px 6px;border-radius:8px}.tblocks li.now{background:color-mix(in srgb,var(--ac) 12%,transparent)}.tblocks li.over{opacity:.55}.tblocks-t{font-variant-numeric:tabular-nums;white-space:nowrap}
 /* ＋ adding from the Day view: the slot under the pointer, and the pick-what pop-up */
-.dayv-grid{cursor:cell}.dayv-card{cursor:default}
+.dayv-grid{cursor:cell}.dayv-card{cursor:default}.dayv-card.dayv-plan{cursor:pointer}.dayv-card.dayv-plan:hover,.dayv-card.dayv-plan:focus-visible{box-shadow:0 0 0 2px var(--ac)}button.tag.dayv-chip{cursor:pointer;font:inherit}
 .dayv-slot{position:absolute;left:0;right:6px;border-radius:6px;background:color-mix(in srgb,var(--ac) 10%,transparent);border:1px dashed color-mix(in srgb,var(--ac) 55%,transparent);pointer-events:none;z-index:0}
 .dayv-slot span{position:absolute;right:6px;top:2px;font-size:11px;color:var(--ac);font-weight:600}
 .dayv-add{margin-left:8px;padding:4px 12px}

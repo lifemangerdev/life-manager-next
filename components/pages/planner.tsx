@@ -2163,9 +2163,17 @@ export function dayAddDefaults(kind: DayAddKind, day: string, at?: string, mins 
  * ＋ Add from the Day view: pick a to-do, goal, habit or event, and its own form opens on that day (at the time clicked
  * on the grid, for one grid step). The lists' forms are kept here, hidden, so each saves exactly as it does on its page.
  */
-function DayAdd({ day, at, mins, onClose }: { day: string; at?: string; mins: number; onClose: () => void }) {
-  const apis = useRef<Partial<Record<DayAddKind, { add: (d?: Record<string, string>) => void }>>>({});
-  const [picked, setPicked] = useState<DayAddKind | null>(null);
+function DayAdd({ day, at, mins, onClose, edit }: { day: string; at?: string; mins: number; onClose: () => void; edit?: { k: string; id: string } }) {
+  const apis = useRef<Partial<Record<string, { add: (d?: Record<string, string>) => void; edit: (row: any) => void }>>>({});
+  const [picked, setPicked] = useState<string | null>(edit ? edit.k : null);
+  const { list } = useStore();
+  // ✏️ a block clicked on the day: its own edit form straight away
+  useEffect(() => {
+    if (!edit) return;
+    const row = list(edit.k).find((x: any) => String(x.id) === edit.id);
+    if (row && apis.current[edit.k]) apis.current[edit.k]!.edit(row); else onClose();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const actFill = useActivityFill('hab', 'name');
   useEffect(() => { if (picked) return; const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); }; window.addEventListener('keydown', onKey); return () => window.removeEventListener('keydown', onKey); }, [picked, onClose]);
   const pick = (kind: DayAddKind) => { setPicked(kind); apis.current[kind]?.add(dayAddDefaults(kind, day, at, mins)); };
@@ -2192,11 +2200,12 @@ function DayAdd({ day, at, mins, onClose }: { day: string; at?: string; mins: nu
       )}
       {/* each list's own form; its list itself isn't shown here */}
       <div className="dayadd-forms">
-        {DAY_ADDS.map(([kind]) => (
+        {[...DAY_ADDS.map(([kind]) => kind), 'mt'].map((kind) => (
           <Crud key={kind} k={kind} empty="" editable filter={() => false}
             controller={(api) => { apis.current[kind] = api; }}
             onChange={kind === 'hab' ? actFill.onChange : undefined}
             onAdded={(r) => { if (kind === 'hab') actFill.onAdded(r); onClose(); }}
+            onEdited={() => onClose()}
             onFormReset={() => { if (picked === kind) onClose(); }} />
         ))}
       </div>
@@ -2274,10 +2283,12 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
   const total = acts.reduce((a, g) => a + (g.e - g.s), 0);
   const lines = Array.from({ length: 1440 / step }, (_, i) => i * step);
   // ＋ add a to-do, goal, habit or event: from the button (no time), or by clicking an empty spot (that grid step's time)
-  const [adding, setAdding] = useState<{ at?: string } | null>(null);
+  const [adding, setAdding] = useState<{ at?: string; edit?: { k: string; id: string } } | null>(null);
   const [hoverM, setHoverM] = useState<number | null>(null);
   const slotAt = (e: React.MouseEvent<HTMLDivElement>) => { const y = e.clientY - e.currentTarget.getBoundingClientRect().top; return Math.max(0, Math.min(1440 - step, Math.floor(((y / HOUR_PX) * 60) / step) * step)); };
   const onCard = (e: React.MouseEvent) => !!(e.target as HTMLElement).closest('.dayv-card');
+  // ✏️ a to-do, goal, habit, event or meeting block opens its own form ("todo-12" → the to-do 12)
+  const editPlan = (pid: string) => { const i = pid.indexOf('-'); setAdding({ edit: { k: pid.slice(0, i), id: pid.slice(i + 1) } }); };
   return (
     <div className="card">
       <div className="cn">
@@ -2299,7 +2310,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
         <div style={{ marginBottom: 8 }}>
           <span className="mu" style={{ fontSize: 12 }}>Anytime: </span>
           {untimed.map((x: any) => <span key={x.id} className="tag">{x.title}</span>)}
-          {plans.anytime.map((p) => <span key={p.id} className={`tag dayv-chip dayv-${p.kind}`} title={p.kind === 'todo' ? 'Due today, no time yet: give it a start time to block it on the day' : undefined}>{p.kind === 'todo' ? '✅ ' : ''}{p.title}</span>)}
+          {plans.anytime.map((p) => <button type="button" key={p.id} className={`tag dayv-chip dayv-${p.kind}`} onClick={() => editPlan(p.id)} title={p.kind === 'todo' ? '✏️ Edit: give it a start time to block it on the day' : '✏️ Edit'}>{p.kind === 'todo' ? '✅ ' : ''}{p.title}</button>)}
         </div>
       ) : null}
       <div className="dayv" ref={box}>
@@ -2316,7 +2327,8 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
               const h = ((g.e - g.s) / 60) * HOUR_PX;
               const pos = { top: (g.s / 60) * HOUR_PX, height: Math.max(h - 2, 18), left: `calc(${(g.col / g.cols) * 100}% + 2px)`, width: `calc(${100 / g.cols}% - 4px)` };
               if (g.plan) return (
-                <div key={g.x.id + '-' + i} className={`dayv-card dayv-plan dayv-${g.plan.kind}` + (h < 40 ? ' tight' : '')} style={pos} title={`${g.plan.kind === 'todo' ? 'To-do' : g.plan.kind === 'goal' ? 'Goal' : g.plan.kind === 'hab' ? 'Habit' : 'Event'}: ${g.plan.title} · ${fmtTime(hhmm(g.s))} ~ ${fmtTime(hhmm(g.e))}`}>
+                <div key={g.x.id + '-' + i} className={`dayv-card dayv-plan dayv-${g.plan.kind}` + (h < 40 ? ' tight' : '')} style={pos} role="button" tabIndex={0}
+                  onClick={() => editPlan(g.plan!.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); editPlan(g.plan!.id); } }} title={`✏️ Click to edit · ${g.plan.kind === 'todo' ? 'To-do' : g.plan.kind === 'goal' ? 'Goal' : g.plan.kind === 'hab' ? 'Habit' : 'Event'}: ${g.plan.title} · ${fmtTime(hhmm(g.s))} ~ ${fmtTime(hhmm(g.e))}`}>
                   <b>{g.plan.ic} {g.plan.title}</b>
                   <small>{fmtTime(hhmm(g.s))} ~ {fmtTime(hhmm(g.e))} · {g.plan.kind === 'todo' ? 'To-do' : g.plan.kind === 'goal' ? 'Goal' : g.plan.kind === 'hab' ? 'Habit' : 'Event'}</small>
                 </div>
@@ -2337,7 +2349,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
           </div>
         </div>
       </div>
-      {adding ? <DayAdd day={day} at={adding.at} mins={step} onClose={() => setAdding(null)} /> : null}
+      {adding ? <DayAdd day={day} at={adding.at} edit={adding.edit} mins={step} onClose={() => setAdding(null)} /> : null}
     </div>
   );
 }
