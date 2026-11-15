@@ -2005,6 +2005,8 @@ const NOUNS: Record<string, string> = {
 // lists that open in the List view until another view is picked
 const LIST_FIRST = ['word', 'sch', 'schi', 'todo', 'idea'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
+// lists whose gallery starts with ℹ️ Info off (just photo and name) until you switch it
+const NOINFO_FIRST = ['val'];
 const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val'];
 
 /* ---------- Sorting ---------- */
@@ -2386,7 +2388,7 @@ export function Crud({
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // ℹ️ gallery info on / off: off shows each card as just its photo and name (remembered per list in this browser)
   const [noInfo, setNoInfoState] = useState(false);
-  useEffect(() => { try { setNoInfoState(localStorage.getItem(`lifemgr-noinfo-${k}`) === '1'); } catch {} }, [k]);
+  useEffect(() => { let v: string | null = null; try { v = localStorage.getItem(`lifemgr-noinfo-${k}`); } catch {} setNoInfoState(v === null ? NOINFO_FIRST.includes(k) : v === '1'); }, [k]);
   const setNoInfo = (v: boolean) => { setNoInfoState(v); try { localStorage.setItem(`lifemgr-noinfo-${k}`, v ? '1' : '0'); } catch {} };
   const onlyOwn = owns.findIndex((o) => o.only);
   const view = onlyOwn >= 0 ? ownKey(onlyOwn) : savedView;

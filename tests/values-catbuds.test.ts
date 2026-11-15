@@ -64,3 +64,12 @@ it('💎 Values open as a gallery', async () => {
   await act(async () => { createRoot(el).render(h(Values)); });
   expect(el.querySelector('.cgrid .ccard')).not.toBeNull();
 });
+
+it('💎 Values gallery starts with ℹ️ Info off, and no 💎 before the names', async () => {
+  localStorage.removeItem('lifemgr-view-val'); localStorage.removeItem('lifemgr-noinfo-val');
+  const { Values } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Values)); });
+  expect(el.querySelector('.cgrid.noinfo')).not.toBeNull();
+  expect(el.querySelector('.cgrid')!.textContent).not.toContain('💎');
+});

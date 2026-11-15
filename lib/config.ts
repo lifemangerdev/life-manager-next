@@ -1392,7 +1392,7 @@ export const C: Record<string, Collection> = {
   bag: { f: [f('name', 'Bag', '👜'), f('icon', 'Emoji', '😀', 'text', { opt: true, noCol: true, noShow: true, ph: 'An emoji, e.g. 🎒 🧳 👝' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('btype', 'Type', '🧳', 'select', { o: ['Backpack', 'Suitcase', 'Duffel', 'Handbag', 'Tote', 'Laptop bag', 'Pouch', 'Storage box', 'Other'], filter: true }), f('color', 'Colour', '🎨', 'text', { opt: true }), f('kept', 'Kept at', '📍', 'combo', { opt: true, from: [['bag', 'kept']], ph: 'e.g. Bedroom cupboard, under the bed', filter: true }), f('inside', "What's inside", '📦', 'links', { opt: true, noCol: true, ph: 'Search your budget items', links: [['bud', 'name', '🎯 Budget item', 'photo']] }), f('bud', 'Budget item', '🎯', 'ref', { ref: 'bud', rl: (r) => r.name, rimg: 'photo', none: '— Not in your budget', opt: true, noCol: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   // personal, or which job or business; then its area: a life area, a business area, or both
   // 💎 Lists › Values: what you (or a business / job) stand for, each with what it means and how it shows day to day
-  val: { f: [f('name', 'Value', '💎', 'text', { ph: 'e.g. Honesty, Customer first, Ownership' }),
+  val: { f: [f('name', 'Value', '', 'text', { ph: 'e.g. Honesty, Customer first, Ownership' }),
     f('icon', 'Icon', '😀', 'text', { opt: true, noCol: true, ph: 'An emoji, e.g. 🤝' }),
     { ...BIZ_F, l: 'Whose value', none: '👤 Personal (mine)', noCol: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
     f('meaning', 'What it means', '💭', 'text', { para: true, opt: true, ph: 'In one or two lines' }),

@@ -3257,6 +3257,8 @@ export function Values() {
         filter={(r) => (cur === '*' ? owners.some(([o]) => o === ownerOf(r)) : ownerOf(r) === cur)}
         defaults={cur && cur !== '*' ? { biz: cur } : undefined}
         titleSuffix={(r) => (r.icon ? <span aria-hidden="true"> {r.icon}</span> : null)}
+        // no 💎 before each name (only the emoji you gave it, after)
+        titlePrefix={() => ''}
         empty={cur === '*' ? 'No values yet.' : `No values yet for ${label.replace(/^\S+ /, '')}: add one, e.g. Honesty.`} />
     </>
   );
