@@ -119,3 +119,27 @@ it('⏱ Now scrolls to the now line, in the Day view and in Today’s list', asy
   await act(async () => { now.click(); });
   expect(seen.some((c) => c.includes('dayv-now'))).toBe(true);
 });
+
+it('📄 an activity on Today’s Day view opens as a page: that day’s time, and its sub-activities to tick', async () => {
+  data.schi = [{ id: 11, title: 'Morning routine', rec: 'Daily', from: '06:00', to: '07:00', sub: [{ t: 'Brush teeth' }, { t: 'Shower' }] }];
+  const patches: any[] = [];
+  store.patch = (k: string, id: any, ch: any) => patches.push([k, id, ch]);
+  localStorage.setItem('lifemgr-sched-day', 'today');
+  localStorage.setItem('lifemgr-schi-mode', 'day');
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(ScheduleIdeal as any)); });
+  const card = [...el.querySelectorAll('.dayv-card.dayv-open')].find((c) => /Morning routine/.test(c.textContent || '')) as HTMLElement;
+  expect(card).toBeTruthy();
+  await act(async () => { card.click(); });
+  const page = document.querySelector('.actday') as HTMLElement;
+  expect(page.textContent).toContain('Today’s time');
+  expect(page.querySelector('input[aria-label="Morning routine: start"]')).toBeTruthy();
+  const box = page.querySelector('.chk-cyc') as HTMLButtonElement;
+  await act(async () => { box.click(); });
+  const subPatch = patches.find(([k, id, ch]) => k === 'schi' && id === 11 && ch.sub);
+  expect(subPatch?.[2].sub[0]).toMatchObject({ t: 'Brush teeth', d: true });
+  // the ideal activity's own time wasn't touched
+  expect(patches.some(([, , ch]) => 'from' in ch || 'to' in ch)).toBe(false);
+  delete data.schi; store.patch = () => {};
+});

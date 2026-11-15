@@ -22,7 +22,7 @@ import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
 import { AddPopup, ArchivedFold, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { AttImg, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder } from '../Crud';
+import { AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -2306,6 +2306,8 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
   const lines = Array.from({ length: 1440 / step }, (_, i) => i * step);
   // ＋ add a to-do, goal, habit or event: from the button (no time), or by clicking an empty spot (that grid step's time)
   const [adding, setAdding] = useState<{ at?: string; edit?: { k: string; id: string } } | null>(null);
+  // 📄 Today's / Tomorrow's: an activity opens as a page for that day (times, sub-activity ticks); the ideal one isn't changed
+  const [actPage, setActPage] = useState<any>(null);
   const [hoverM, setHoverM] = useState<number | null>(null);
   const slotAt = (e: React.MouseEvent<HTMLDivElement>) => { const y = e.clientY - e.currentTarget.getBoundingClientRect().top; return Math.max(0, Math.min(1440 - step, Math.floor(((y / HOUR_PX) * 60) / step) * step)); };
   const onCard = (e: React.MouseEvent) => !!(e.target as HTMLElement).closest('.dayv-card');
@@ -2383,9 +2385,10 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
               return (
                 <div
                   key={g.x.id + '-' + i}
-                  className={'dayv-card' + (h < 40 ? ' tight' : '')}
+                  className={'dayv-card' + (fixed ? ' dayv-open' : '') + (h < 40 ? ' tight' : '')}
                   style={{ ...pos, borderLeftColor: c, background: `color-mix(in srgb, ${c} 16%, var(--sf))` }}
-                  title={`${g.x.title} · ${fmtTime(g.x.from)}${g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''} · ${fmtSpan(spanMins(g.x.from, g.x.to))}${g.x.cat ? ' · ' + g.x.cat : ''}`}
+                  {...(fixed ? { role: 'button', tabIndex: 0, onClick: () => setActPage(g.x.id), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActPage(g.x.id); } } } : {})}
+                  title={`${fixed ? '📄 Open · ' : ''}${g.x.title} · ${fmtTime(g.x.from)}${g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''} · ${fmtSpan(spanMins(g.x.from, g.x.to))}${g.x.cat ? ' · ' + g.x.cat : ''}`}
                 >
                   {ttBtn(g)}<b className="withpic">{g.x.photo ? <AttImg att={g.x.photo} alt="" className="logo" /> : null}{g.x.title}</b>
                   <small>{timeOfDay(g.x.from).split(' ')[0]} {fmtTime(g.x.from)}{g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''}{g.x.cat ? ' · ' + prodLabel(cats, g.x.cat) : ''}</small>
@@ -2396,6 +2399,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
         </div>
       </div>
       {adding ? <DayAdd day={day} at={adding.at} edit={adding.edit} mins={step} onClose={() => setAdding(null)} /> : null}
+      {actPage != null && fixed ? <ActivityDayPage id={actPage} date={day} onClose={() => setActPage(null)} /> : null}
     </div>
   );
 }
@@ -2429,6 +2433,60 @@ function DayTimeCell({ r, date }: { r: any; date: string }) {
       {draft ? <small className="mu">Enter to save</small> : null}
       {!draft && changedOn(raw, date) ? <button type="button" className="fclear" title={`Back to the ideal time, ${fmtTime(raw.from || '')}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}`} onClick={() => patch('schi', raw.id, { times: withDayTimes(raw, date, raw.from || '', raw.to || '', today()) })}>↺ Ideal</button> : null}
     </span>
+  );
+}
+
+/**
+ * 📄 One activity on Today's / Tomorrow's schedule, as a page (from the Day view): that day's start, end and duration to
+ * change, its sub-activities to tick (today), its own ✓ / ✕, the timer, and ✕ remove from that day. Only that day changes:
+ * the ideal schedule and Activity list stay as they are.
+ */
+function ActivityDayPage({ id, date, onClose }: { id: any; date: string; onClose: () => void }) {
+  const { S, list, patch, add, setKey } = useStore();
+  const raw = list('schi').find((x: any) => String(x.id) === String(id));
+  useEffect(() => { if (!raw) onClose(); }, [raw, onClose]);
+  if (!raw) return null;
+  const r = onDay(raw, date), isToday = date === today(), cats = list(PROD_CATS_KEY);
+  const run = S[RUN_KEY], on = !!run && String(run.todoId || '') === schLink('schi', raw);
+  const subs = checkItems(raw.sub);
+  const label = isToday ? 'today' : 'tomorrow';
+  const facts: [string, ReactNode][] = ([
+    ['🧩 Category', raw.cat ? prodLabel(cats, raw.cat) : null],
+    ['✨ Ideal time', raw.from ? `${fmtTime(raw.from)}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}` : null],
+    ['💭 Why', raw.why || null],
+    ['📍 Place', raw.plc ? list('plc').find((p: any) => String(p.id) === String(raw.plc))?.title : null],
+  ] as [string, ReactNode][]).filter(([, v]) => v);
+  return (
+    <FullView title={<span className="withpic">{raw.photo ? <AttImg att={raw.photo} alt="" className="logo" /> : null}{raw.title || 'Activity'}</span>}
+      meta={<span className="mu">{fmtDate(date)} · {label}’s schedule</span>} onClose={onClose}>
+      <div className="actday">
+        <section>
+          <h3>⏰ {isToday ? 'Today' : 'Tomorrow'}’s time</h3>
+          <DayTimeCell r={r} date={date} />
+          <p className="mu" style={{ fontSize: 12, margin: '6px 0 0' }}>Changes only {label}: your ideal schedule keeps its own time.</p>
+        </section>
+        <div className="actday-acts">
+          {isToday ? (
+            <>
+              <button type="button" className={'fclear' + (raw.done ? ' set' : '')} aria-pressed={!!raw.done} onClick={() => patch('schi', raw.id, { done: !raw.done, missed: false, edited: new Date().toISOString() })}>{raw.done ? '✓ Done' : '☐ Mark done'}</button>
+              <button type="button" className={'fclear' + (raw.missed ? ' set' : '')} aria-pressed={!!raw.missed} onClick={() => patch('schi', raw.id, { missed: !raw.missed, done: false, edited: new Date().toISOString() })}>✕ {raw.missed ? 'Missed' : 'Mark missed'}</button>
+            </>
+          ) : null}
+          <button type="button" className={'fclear' + (on ? ' set' : '')} onClick={() => (on ? stopTimer(run, add, setKey) : startTimerFor(raw.title, raw.cat || 'Other', schLink('schi', raw), run, add, setKey))}>{on ? '⏹ Stop timer' : '▶ Start timer'}</button>
+          <button type="button" className="fclear" title={`Off ${label}’s schedule only (it stays in the ideal schedule)`} onClick={() => { patch('schi', raw.id, { skip: withSkip(raw, date, true, today()) }); onClose(); }}>🗑️ Remove from {label}</button>
+        </div>
+        {subs.length ? (
+          <section>
+            <h3>☑️ Sub-activities <span className="mu">({subs.filter((x) => x.d).length} of {subs.length}{isToday ? ' done' : ''})</span></h3>
+            {/* ticks are today's (a new day starts them unticked); tomorrow's show what's to do */}
+            <ChecklistView v={raw.sub} onSet={isToday ? (items) => patch('schi', raw.id, { sub: items, edited: new Date().toISOString() }) : undefined} reset miss row={raw} />
+            {isToday ? null : <p className="mu" style={{ fontSize: 12 }}>Tick them tomorrow, on Today’s schedule.</p>}
+          </section>
+        ) : null}
+        {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl> : null}
+        {raw.notes ? <section><h3>🗒️ Notes</h3><p style={{ whiteSpace: 'pre-wrap' }}>{String(raw.notes)}</p></section> : null}
+      </div>
+    </FullView>
   );
 }
 

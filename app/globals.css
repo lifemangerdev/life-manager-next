@@ -124,6 +124,8 @@ form label[hidden],form .mf[hidden]{display:none!important}
 .dayv.fit{max-height:none;overflow:hidden}
 .dayv-any{display:flex;flex-wrap:wrap;gap:4px;align-items:center}.dayv-any-tog{margin-right:4px}
 .fclear.now-btn{border-color:var(--rd);color:var(--rd);font-weight:600}
+.dayv-card.dayv-open{cursor:pointer}.dayv-card.dayv-open:hover,.dayv-card.dayv-open:focus-visible{box-shadow:0 0 0 2px var(--ac)}
+.actday{display:grid;gap:16px}.actday h3{margin:0 0 8px}.actday-acts{display:flex;flex-wrap:wrap;gap:8px}
 .dayv-tools{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;margin:0 0 8px}
 .dayv-show{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px}.dayv-show label{display:inline-flex;gap:4px;align-items:center;cursor:pointer}
 .dayv-card.dayv-plan{border:1.5px dashed var(--ac);border-left-width:4px;background:color-mix(in srgb,var(--ac) 10%,var(--sf))}
