@@ -2091,6 +2091,7 @@ export function Crud({
   galleryHide,
   cardTop,
   quickAdd,
+  anySide,
   cardBottom,
   dayBreak,
   formHide,
@@ -2163,6 +2164,7 @@ export function Crud({
   dupReset?: Record<string, any>; // what a copy starts afresh with rather than taking from the original (its history, its links)
   dupSameName?: boolean; // a copy keeps the name as it is, without " (copy)" (e.g. an expense bought again)
   photoInTitle?: boolean; // table: the photo as a thumbnail left of the name, not its own column
+  anySide?: boolean; // shown whatever the Personal / Work switch says (its filter already picks the rows)
   quickAdd?: boolean; // 🔎 a name searched that isn't there: ＋ Add it from the search box (several, comma-separated), no form
   freeze?: boolean; // table: the tick box and name columns stay put while scrolling sideways (like frozen columns in a spreadsheet)
   formHide?: string[]; // fields this view doesn't ask in its form (kept, with their default or current value)
@@ -2391,7 +2393,8 @@ export function Crud({
   // 🗂️ All · 👤 Personal · 💼 Work (the switch at the top) leaves out the other side's rows
   const scope = useScope();
   const bothSides = [...list(k), ...additionalRows].filter(filter || (() => true));
-  const base = bothSides.filter((r: any) => inScope(c, r, scope)).map((r: any) => (asOf ? asOf.view(r) : r));
+  // anySide: every row its filter keeps, whatever the Personal / Work switch (e.g. Marketing's words)
+  const base = bothSides.filter((r: any) => anySide || inScope(c, r, scope)).map((r: any) => (asOf ? asOf.view(r) : r));
   // how many rows the switch is hiding (e.g. 3 words in 💼 Work, 61,000 more in 👤 Personal), so a short list isn't a mystery
   const otherSide = scope === 'all' || scopeLocked() ? 0 : bothSides.length - base.length;
   const nowRow = (r: any) => (asOf ? list(k).find((x: any) => x.id === r.id) || r : r);

@@ -18,6 +18,7 @@ export function Marketing() {
         ['🎯 Campaigns', <Campaigns key="camp" />],
         ['📡 Channels', <MarketingList key="mchan" k="mchan" add="Add channel" hint="Where you reach customers: owned (your Instagram, website), paid (ads), earned (word of mouth), partners and offline. What each costs and brings in a month." empty="No channels yet: add one, e.g. Instagram or Google Ads." />],
         ['🧭 Touchpoints', <MarketingList key="touch" k="touch" add="Add touchpoint" hint="Every place a customer meets the business, from first hearing of it to telling friends: the signboard, the WhatsApp reply, the packaging. How good each is now, and what to improve." empty="No touchpoints yet: add one, e.g. Shop signboard or Delivery packaging." group="stage" />],
+        ['📚 Words', <MarketingWords key="words" />],
         ['👥 Target audience', <MarketingList key="aud" k="aud" add="Add audience" hint="Who you're for, a persona each: age, where they are, what they care about and struggle with, and where they spend their time." empty="No audience yet: add one, e.g. Busy office-goers." />],
       ]}
     />
@@ -53,6 +54,17 @@ function MarketingList({ k, add, hint, empty, group }: { k: string; add: string;
       <Hint>{hint}</Hint>
       <Crud k={k} editable pinnable editInName copyNames photoInTitle confirmDelete={add.replace(/^Add /, '')} addLabel={add} defaults={{ side: 'Professional' }} empty={empty}
         ownView={group ? { label: 'By journey stage', ic: '🪜', render: (rows, act) => <GroupedCards k={k} rows={rows} groupOf={(r) => r[group] || ''} none="No stage" groupLabel={(g) => <>🪜 {g}</>} onOpen={act.edit} img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🧭</span>)} /> } : undefined} />
+    </>
+  );
+}
+
+/** 📚 Marketing › Words: the words in your word list that are about marketing (by subject, area or tag); added here, a word gets the Marketing subject. */
+export const isMarketingWord = (w: any) => [w?.subj, w?.area, w?.tags].flatMap((v) => ([] as any[]).concat(v ?? [])).some((x) => /marketing|branding|advertis|sales|seo/i.test(String(x)));
+function MarketingWords() {
+  return (
+    <>
+      <Hint>Words from your word list about marketing: a subject, life area or tag with marketing, branding, advertising, sales or SEO in it. One added here gets the Marketing subject.</Hint>
+      <Crud k="word" editable photoInTitle quickAdd anySide confirmDelete="word" addLabel="Add word" filter={isMarketingWord} defaults={{ subj: 'Marketing' }} empty="No marketing words yet: add one, e.g. Funnel or Brand equity." />
     </>
   );
 }
