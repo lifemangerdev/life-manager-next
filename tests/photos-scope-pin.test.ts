@@ -37,3 +37,21 @@ it('👤 in Personal mode the work photos are hidden', async () => {
   const caps = [...el.querySelectorAll('button.th span')].map((x) => x.textContent);
   expect(caps).toEqual(['Diwali']);
 });
+
+it('✏️ a photo’s details are edited in a form and 💾 saved (caption, tags, Personal / Work)', async () => {
+  scope = 'all';
+  put.mockClear();
+  const { Photos } = await import('@/components/pages/photos');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Photos)); });
+  const tile = [...el.querySelectorAll('button.th')].find((b) => /Diwali/.test(b.textContent || '')) as HTMLButtonElement;
+  await act(async () => { tile.click(); });
+  const edit = [...el.querySelectorAll('.lbp button')].find((b) => /Edit details/.test(b.textContent || '')) as HTMLButtonElement;
+  await act(async () => { edit.click(); });
+  const form = el.querySelector('form.pedit') as HTMLFormElement;
+  (form.elements.namedItem('caption') as HTMLInputElement).value = 'Diwali 2026';
+  (form.elements.namedItem('tags') as HTMLInputElement).value = 'family, festival';
+  expect([...form.querySelectorAll('button')].some((b) => /Save/.test(b.textContent || ''))).toBe(true);
+  await act(async () => { form.requestSubmit(); });
+  expect(put).toHaveBeenCalledWith(expect.objectContaining({ id: 1, caption: 'Diwali 2026', tags: ['family', 'festival'], share: 'Personal' }));
+});

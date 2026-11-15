@@ -15,6 +15,37 @@ export const photoInScope = (x: any, scope: string) => scope === 'all' || photoS
 /** 📌 pinned photos first, then newest first. */
 const photoOrder = (a: any, b: any) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.date).localeCompare(String(a.date)) || b.id - a.id;
 
+/** ✏️ A photo's details (date, caption, tags, Personal / Work, business or job), changed and then 💾 saved. */
+function PhotoEdit({ photo, onSave }: { photo: any; onSave: (ch: Record<string, any>) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [side, setSide] = useState<[string, string]>([photo.share || 'Personal', String(bizIds(photo)[0] || '')]);
+  if (!open) return <p style={{ margin: '6px 0' }}><button type="button" className="fclear" onClick={() => { setOpen(true); setMsg(''); }}>✏️ Edit details</button>{msg ? <span className="mu" role="status" style={{ marginLeft: 8 }}>{msg}</span> : null}</p>;
+  const save = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    await onSave({
+      date: String(fd.get('date') || photo.date),
+      caption: String(fd.get('caption') || ''),
+      tags: [...new Set(String(fd.get('tags') || '').split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean))],
+      share: side[0], biz: side[1] ? [side[1]] : [],
+    });
+    setOpen(false); setMsg('Saved ✓');
+  };
+  return (
+    <form className="pedit" onSubmit={save}>
+      <label>📅 Date<input type="date" name="date" defaultValue={photo.date} /></label>
+      <label>💬 Caption<input name="caption" defaultValue={photo.caption || ''} /></label>
+      <label>🏷️ Tags<input name="tags" defaultValue={(photo.tags || []).join(', ')} placeholder="e.g. family, trip" /></label>
+      <PhotoSide share={side[0]} biz={side[1]} onChange={(a, b) => setSide([a, b])} />
+      <div className="modal-act" style={{ justifyContent: 'flex-start' }}>
+        <button className="btn">💾 Save</button>
+        <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setOpen(false)}>Cancel</button>
+      </div>
+    </form>
+  );
+}
+
 /** 👥 Related to (Personal / Work / Both) and which business or job: on adding a photo, and in its details. */
 function PhotoSide({ share, biz, onChange, names }: { share: string; biz: string; onChange?: (share: string, biz: string) => void; names?: boolean }) {
   const { list } = useStore();
@@ -419,7 +450,7 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
             ))}</p>
             {(cur.tags || []).length ? <p>{cur.tags.map((t: string) => <button key={t} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => { setTag(t); setOpen(null); }}>{cur.con ? '👤' : '#'} {t}</button>)}</p> : null}
             {fixedAlbum ? null : <AlbumMove key={cur.id} photo={cur} albums={albums} onMove={(album) => move(cur, album)} />}
-            {fixedAlbum ? null : <PhotoSide key={`side-${cur.id}`} share={cur.share || 'Personal'} biz={String(bizIds(cur)[0] || '')} onChange={(share, b) => void savePhoto(cur, { share, biz: b ? [b] : [] })} />}
+            {fixedAlbum ? null : <PhotoEdit key={`edit-${cur.id}`} photo={cur} onSave={(ch) => savePhoto(cur, ch)} />}
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} aria-pressed={!!cur.pinned} onClick={() => void savePhoto(cur, { pinned: cur.pinned ? undefined : Date.now() })}>{cur.pinned ? '📌 Unpin' : '📌 Pin to top'}</button>{' '}
             {onCover ? <><button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => onCover(cur)}>🖼️ Set as album cover</button>{' '}</> : null}
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} disabled={bgBusy} onClick={() => cutOut(cur)} title="Cut out the subject, on this device (the first time downloads a ~40 MB AI model)">✂️ {bgBusy ? 'Working…' : 'Remove background'}</button>{' '}
