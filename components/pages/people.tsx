@@ -139,6 +139,32 @@ function VendorContacts({ venId, name }: { venId: any; name: string }) {
   );
 }
 
+/**
+ * 📍 An organization's places: the co-working spaces it runs (Brand / operator), the buildings, residentials, hotels and
+ * malls it developed, and the office buildings it sits in (its own, or as one of the companies there).
+ */
+function VendorPlaces({ id }: { id: any }) {
+  const { list } = useStore();
+  const is = (v: any) => ([] as any[]).concat(v ?? []).map(String).includes(String(id));
+  const me = list('ven').find((v: any) => String(v.id) === String(id));
+  const groups: [string, any[]][] = [
+    ['💻 Co-working spaces it runs', list('cowork').filter((r: any) => is(r.brand))],
+    ['🏗️ Built / developed', (['bldg', 'soc', 'hotel', 'mall'] as const).flatMap((k) => list(k).filter((r: any) => is(r.dev)))],
+    ['🏢 Office in', list('bldg').filter((r: any) => is(r.orgs) || (me?.bldg && String(r.id) === String(me.bldg)))],
+  ].filter(([, xs]) => (xs as any[]).length) as [string, any[]][];
+  if (!groups.length) return null;
+  return (
+    <div className="ven-places">
+      <h4 style={{ margin: '10px 0 4px' }}>📍 Places</h4>
+      {groups.map(([l, xs]) => (
+        <p key={l} style={{ margin: '4px 0' }}><span className="mu" style={{ fontSize: 13 }}>{l} ({xs.length}): </span>
+          {xs.map((r: any) => <span key={r.id} className="tag withpic">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : null}{r.name || r.title}{r.city ? <span className="mu"> ({r.city})</span> : null}</span>)}
+        </p>
+      ))}
+    </div>
+  );
+}
+
 export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: () => void; vendor?: boolean }) {
   const { list } = useStore();
   useEffect(() => {
@@ -179,6 +205,7 @@ export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: ()
             <Stat l={got - gave >= 0 ? '⬆️ Net received' : '⬇️ Net paid'} v={money(Math.abs(got - gave))} />
           </Stats>
         )}
+        {vendor ? <VendorPlaces id={contact.id} /> : null}
         {rows.length ? (
           <div className="tw">
             <table>
