@@ -6,7 +6,7 @@ import { buildRows, keyOf, matchField, nameFieldOf, rowsFromPaste, sheetCsvUrl }
 import { loadXlsx } from '@/lib/export';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, C, Field, isPinned, jobLabel, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, C, Field, isPinned, jobLabel, MOODS, FEELINGS, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { cm, fmtDate, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
@@ -3554,6 +3554,88 @@ export function Roles() {
       <Crud k="role" editable pinnable editInName copyNames confirmDelete="role" addLabel="Add role" defaults={{ side: 'Professional' }}
         empty="No roles yet: add one, e.g. Head chef or Sales executive."
         extra={[{ l: 'People', ic: '👥', after: 'name', cell: (r) => { const ps = holders(r); const n = +r.need || 0; return ps.length || n ? <span title={ps.map((c: any) => c.name).join(', ')}><b>{ps.length}</b>{n ? <span className="mu"> of {n}</span> : null}{ps.length ? <span className="mu"> · {ps.slice(0, 3).map((c: any) => c.name).join(', ')}{ps.length > 3 ? '…' : ''}</span> : null}{n > ps.length ? <span style={{ color: 'var(--rd)' }}> · {n - ps.length} to hire</span> : null}</span> : <span className="mu">—</span>; } }]} />
+    </>
+  );
+}
+
+/**
+ * 😊 Lists › Feelings & mood: “How are you feeling?” — tap a face (with a note, if you like) and it's logged now; open an
+ * entry to add feelings, energy, what triggered it, where and with whom. 📊 Analytics: how your mood goes.
+ */
+const moodScore = (m: any) => { const i = MOODS.indexOf(String(m || '')); return i < 0 ? null : 5 - i; };
+export function Moods() {
+  const { list, add } = useStore();
+  const [note, setNote] = useState('');
+  const [done, setDone] = useState('');
+  const log = (m: string) => {
+    const d = new Date(), at = d.toISOString();
+    add('mood', { id: Date.now(), date: today(), time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, mood: m, ...(note.trim() ? { notes: note.trim() } : {}), created: at });
+    setNote(''); setDone(`Logged ${m} ✓`); setTimeout(() => setDone(''), 2500);
+  };
+  const rows = list('mood');
+  return (
+    <ListOrAnalytics
+      list={(
+        <>
+          <Card>
+            <div className="mood-log">
+              <h3 style={{ margin: '0 0 10px' }}>How are you feeling?</h3>
+              <div className="mood-faces" role="group" aria-label="How are you feeling?">
+                {[...MOODS].reverse().map((m) => { const [ic, ...w] = m.split(' '); return (
+                  <button key={m} type="button" className="mood-face" onClick={() => log(m)} aria-label={`Log: ${w.join(' ')}`}><span aria-hidden="true">{ic}</span><small>{w.join(' ')}</small></button>
+                ); })}
+              </div>
+              <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note (optional), then tap how you feel" aria-label="Add a note" />
+              {done ? <p className="mu" role="status" style={{ margin: '6px 0 0', fontSize: 13 }}>{done}</p> : null}
+            </div>
+          </Card>
+          <Crud k="mood" editable confirmDelete="mood entry" addLabel="Add with details" empty="Nothing logged yet: tap how you feel above." dayBreak="date" />
+        </>
+      )}
+      analytics={<MoodAnalytics rows={rows} />}
+    />
+  );
+}
+
+function MoodAnalytics({ rows }: { rows: any[] }) {
+  const [mode, setMode] = useChartMode('mood');
+  if (!rows.length) return <Empty>Log how you feel a few times and your patterns show up here.</Empty>;
+  const scored = rows.map((r) => ({ r, s: moodScore(r.mood) })).filter((x) => x.s != null) as { r: any; s: number }[];
+  const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
+  const label = (v: number) => (v ? MOODS[Math.max(0, Math.min(4, 5 - Math.round(v)))] : '—');
+  const count = (f: (r: any) => string[]) => { const o: Record<string, number> = {}; rows.forEach((r) => f(r).forEach((k) => { if (k) o[k] = (o[k] || 0) + 1; })); return o; };
+  // last 30 days: each day's average mood
+  const days = Array.from({ length: 30 }, (_, i) => { const d = new Date(today() + 'T12:00'); d.setDate(d.getDate() - 29 + i); return ld(d); });
+  const byDay = days.map((d) => ({ d, v: avg(scored.filter((x) => x.r.date === d).map((x) => x.s)) }));
+  const logged = new Set(rows.map((r) => r.date));
+  let streak = 0; for (let i = days.length - 1; i >= 0 && logged.has(days[i]); i--) streak++;
+  const WD = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const byWeekday: Record<string, number> = {};
+  WD.forEach((w, i) => { const v = avg(scored.filter((x) => (new Date(x.r.date + 'T12:00').getDay() + 6) % 7 === i).map((x) => x.s)); if (v) byWeekday[w] = Math.round(v * 10) / 10; });
+  const byTod: Record<string, number> = {};
+  [...new Set(rows.map((r) => r.tod).filter(Boolean))].forEach((t) => { byTod[t] = Math.round(avg(scored.filter((x) => x.r.tod === t).map((x) => x.s)) * 10) / 10; });
+  const recent = avg(scored.filter((x) => x.r.date >= days[23]).map((x) => x.s));
+  return (
+    <>
+      <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 10 }}><ChartModeToggle mode={mode} setMode={setMode} /></div>
+      <Stats>
+        <Stat l="😊 Usual mood" v={label(avg(scored.map((x) => x.s)))} s={`${rows.length} entries`} />
+        <Stat l="📅 Last 7 days" v={label(recent)} />
+        <Stat l="🔥 Logging streak" v={`${streak} day${streak === 1 ? '' : 's'}`} />
+        <Stat l="😄 Great or good" v={`${scored.length ? Math.round((scored.filter((x) => x.s >= 4).length / scored.length) * 100) : 0}%`} />
+      </Stats>
+      <Card title="📈 Mood, the last 30 days">
+        <div className="mood-days">
+          {byDay.map(({ d, v }) => <div key={d} className="mood-day" title={`${fmtDate(d)}: ${v ? label(v) : 'not logged'}`}><i style={{ height: `${v ? (v / 5) * 100 : 3}%`, opacity: v ? 1 : 0.25, background: v >= 4 ? 'var(--ac)' : v >= 3 ? 'var(--s4, #e0b84a)' : v ? 'var(--rd)' : 'var(--bd)' }} /></div>)}
+        </div>
+      </Card>
+      <div className="pie-grid">
+        <Card><Pie title="😊 Moods logged" data={count((r) => [r.mood])} mode={mode} /></Card>
+        <Card><Pie title="💭 Feelings you have most" data={count((r) => ([] as any[]).concat(r.feel ?? []))} mode="bar" /></Card>
+        {Object.keys(byWeekday).length > 1 ? <Card><Pie title="📅 Average mood by weekday (5 = great)" data={byWeekday} mode="bar" /></Card> : null}
+        {Object.keys(byTod).length > 1 ? <Card><Pie title="🕰️ Average mood by time of day (5 = great)" data={byTod} mode="bar" /></Card> : null}
+        <Card><Pie title="🔍 What triggers it" data={count((r) => [String(r.why || '').trim()])} mode="bar" /></Card>
+      </div>
     </>
   );
 }

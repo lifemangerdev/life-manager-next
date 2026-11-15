@@ -570,6 +570,10 @@ const WORK_HOURS_F = (): Field[] => [
 ];
 const WORK_HOURS = ['wdays', 'diffHours', 'tOpen', 'tClose', ...WEEK_DAYS.map((d) => `h${d.slice(0, 3)}`)];
 
+/** 😊 Moods, best first (the order the charts and averages use), and the feelings to pick from. */
+export const MOODS = ['😄 Great', '🙂 Good', '😐 Okay', '😔 Bad', '😢 Terrible'];
+export const FEELINGS = ['Happy', 'Calm', 'Grateful', 'Excited', 'Proud', 'Loved', 'Motivated', 'Hopeful', 'Relaxed', 'Confident', 'Tired', 'Bored', 'Anxious', 'Stressed', 'Sad', 'Lonely', 'Angry', 'Frustrated', 'Overwhelmed', 'Guilty'];
+
 /** ✅ Ready?: this category / area is sorted (organised, nothing left to settle); on finance categories and areas, filterable. */
 const READY_CAT_F = () => f('ready', 'Ready? (sorted)', '✅', 'checkbox', { yn: ['Sorted', 'Not sorted yet'], filter: true });
 /** 🔗 Link with (asked when adding a category or area): the twin list's ones that aren't linked yet; picking one takes its name. */
@@ -1496,6 +1500,17 @@ export const C: Record<string, Collection> = {
     f('size', 'How many (estimate)', '👥', 'number', { opt: true }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'biz' },
+  // 😊 Lists › Feelings & mood: how you feel through the day (one tap to log, details if you like)
+  mood: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕘', 'time', { opt: true }), TOD_F('time'),
+    f('mood', 'Mood', '😊', 'select', { o: MOODS, ranked: true, filter: true }),
+    f('feel', 'Feelings', '💭', 'multi', { o: FEELINGS, opt: true, filter: true }),
+    f('energy', 'Energy', '⚡', 'select', { o: ['🔋 High', '🔆 OK', '🪫 Low'], none: '—', opt: true, filter: true }),
+    f('why', 'What triggered it', '🔍', 'text', { opt: true, ph: 'e.g. a good workout, a tough meeting' }),
+    f('doing', 'What I was doing', '🏃', 'text', { opt: true }),
+    f('plc', 'Where', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, search: true }),
+    f('with', 'With', '👥', 'ref', { ref: 'con', many: true, search: true, rl: (r) => r.name, rimg: 'photo', opt: true }),
+    f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', asc: false,
+    sections: [['😊 How I feel', ['date', 'time', 'mood', 'feel', 'energy']], ['🔍 Why', ['why', 'doing', 'plc', 'with']], ['🗂️ Other', ['photo', 'notes']]] },
   // ⚔️ Lists › Competitors (Work mode): the businesses you compete with, what they offer and charge, how strong they are,
   // and how you compare (strengths, weaknesses, your edge), for competitive analysis
   comp: { f: [f('name', 'Competitor', '⚔️', 'text', { ph: 'e.g. Zomato, a rival studio down the road' }),
@@ -1635,7 +1650,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }], hrAfter: true },
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'role', t: 'Roles (designations)', hideIn: 'life' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings & mood', hideIn: 'work' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'role', t: 'Roles (designations)', hideIn: 'life' },
     { k: 'skin', t: 'Skin care', g: 'Belongings', hideIn: 'work' }, { k: 'cloth', t: 'Grooming', g: 'Belongings', hideIn: 'work' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },
