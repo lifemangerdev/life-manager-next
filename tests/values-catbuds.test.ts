@@ -20,7 +20,7 @@ vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => scop
 it('💎 Lists › Values: a tab for Personal, each business and each job (and All)', async () => {
   expect(NAV.find((n) => n.k === 'lists')!.subs.some((s) => s.k === 'val')).toBe(true);
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-  localStorage.setItem('lifemgr-view-val', 'table');
+  localStorage.setItem('lifemgr-view-val', 'table'); // (Values open as a gallery; the table is picked here)
   const { Values } = await import('@/components/pages/lists');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Values)); });
@@ -55,4 +55,12 @@ it('🏷️ a finance category’s gallery card lists its budget items', async (
   expect(card.textContent).toContain('Budget items (2)');
   expect(card.textContent).toContain('Milk');
   expect(card.textContent).not.toContain('Fuel');
+});
+
+it('💎 Values open as a gallery', async () => {
+  localStorage.removeItem('lifemgr-view-val');
+  const { Values } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Values)); });
+  expect(el.querySelector('.cgrid .ccard')).not.toBeNull();
 });
