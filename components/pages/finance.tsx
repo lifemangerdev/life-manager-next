@@ -2139,7 +2139,7 @@ const subIconsWith = (c: any, sub: string, icon: string) => { const m = { ...(c.
 
 function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon, onMoveSubs, onReady }: {
   onOpen?: (c: any) => void;
-  /** ✅ Ready? ticked or unticked right in the tree */
+  /** ✅ Ready? (this category is sorted) ticked or unticked right in the tree */
   onReady?: (c: any, ready: boolean) => void;
   /** ☑️ ticked sub-categories moved under another category */
   onMoveSubs?: (moves: { from: any; sub: string }[], to: any) => void;
@@ -2193,7 +2193,7 @@ function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon, onMoveSubs, onRea
             <input type="checkbox" className="selck" aria-label={`Select ${c.name}`} checked={act.picked(c)} onChange={() => act.toggle(c)} />
             {c.photo ? <AttImg att={c.photo} alt="" className="logo ct-pic" /> : null}
             <span>{onOpen ? <button type="button" className="lk ct-open" title="Open its page: everything filed under it" onClick={() => onOpen(c)}><b>{c.icon ? `${c.icon} ` : ''}{c.name}</b></button> : <b>{c.icon ? `${c.icon} ` : ''}{c.name}</b>} <small className="mu">{uses(c.name)} expense{uses(c.name) === 1 ? '' : 's'}</small></span>
-            {onReady ? <button type="button" className={'x ready-tog' + (c.ready ? ' on' : '')} aria-pressed={!!c.ready} title={c.ready ? 'Ready: click to mark not ready' : 'Not ready yet: click when it’s set up'} aria-label={`${c.name}: ${c.ready ? 'ready' : 'not ready'}`} onClick={() => onReady(c, !c.ready)}>{c.ready ? '✅' : '☐'}</button> : null}
+            {onReady ? <button type="button" className={'x ready-tog' + (c.ready ? ' on' : '')} aria-pressed={!!c.ready} title={c.ready ? 'Ready: this category is sorted (click to undo)' : 'Not sorted yet: click once this category is sorted'} aria-label={`${c.name}: ${c.ready ? 'ready' : 'not ready'}`} onClick={() => onReady(c, !c.ready)}>{c.ready ? '✅' : '☐'}</button> : null}
             <button type="button" className="x" title="Add a sub-category" aria-label={`Add a sub-category to ${c.name}`} onClick={() => { const v = window.prompt(`New sub-category of ${c.name}`); if (v !== null) change(c, null, v); }}>↳＋</button>
             {onOpen ? <button type="button" className="x" title="Open its page: everything filed under it" aria-label={`Open ${c.name}`} onClick={() => onOpen(c)}>↗</button> : null}
             <button type="button" className="x" title="Edit" aria-label={`Edit ${c.name}`} onClick={() => act.edit(c)}>✏️</button>
@@ -2234,7 +2234,7 @@ export function Categories() {
     <>
       {/* 🖼️ its cover photo, like Lists › Areas (no icon or chart colour on the card) */}
       {c.photo ? <AttImg att={c.photo} alt={c.name} className="cph" /> : null}
-      <h4>{c.name} {c.ready ? <span className="tag ready-tag" title="Set up the way you want it">✅ Ready</span> : null}</h4>
+      <h4>{c.name} {c.ready ? <span className="tag ready-tag" title="Ready: this category is sorted">✅ Sorted</span> : null}</h4>
       <div>{(c.subs || []).length ? c.subs.map((s: string) => <span key={s} className="tag">{s}</span>) : <span className="mu">No sub-categories</span>}</div>
       {tag ? <div>{tag}</div> : null}
       <small className="mu">{used(c.name, work)} expense{used(c.name, work) === 1 ? '' : 's'}</small>

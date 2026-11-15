@@ -10,8 +10,8 @@ const patches: any[] = [];
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch: (k: string, id: any, ch: any) => patches.push([k, id, ch]), setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('✅ finance categories (personal and business) have a Ready? toggle: filterable, shown, and ticked right in the indented view', async () => {
-  for (const k of ['fcat', 'bcat']) expect(C[k].f.find((f) => f.n === 'ready')).toMatchObject({ t: 'checkbox', filter: true });
+it('✅ finance categories and areas have a Ready? (sorted) toggle: filterable, shown, and ticked right in the indented view', async () => {
+  for (const k of ['fcat', 'bcat', 'pcat', 'wcat']) expect(C[k].f.find((f) => f.n === 'ready')).toMatchObject({ t: 'checkbox', filter: true });
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   localStorage.setItem('lifemgr-view-fcat', 'own');
   const { Categories } = await import('@/components/pages/finance');
