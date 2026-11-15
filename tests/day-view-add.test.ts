@@ -69,3 +69,25 @@ it('✏️ clicking an event (or to-do, goal, habit) block on the day opens its 
   expect((form.elements.namedItem('end') as HTMLInputElement).value).toBe('17:15');
   delete data.ev;
 });
+
+it('⏱️ each block has a timer button, and ⤢ Fit to screen shows the whole day', async () => {
+  const d = new Date(); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  data.todo = [{ id: 5, text: 'Write report', due: day, from: '14:00', to: '15:00' }];
+  const keys: any[] = [];
+  store.setKey = (k: string, v: any) => keys.push([k, v]);
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(ScheduleIdeal as any)); });
+  const tt = el.querySelector('button[aria-label="Start timer: Write report"]') as HTMLButtonElement;
+  expect(tt).toBeTruthy();
+  await act(async () => { tt.click(); });
+  expect(keys.find(([, v]) => v?.todoId === '5')?.[1].task).toBe('Write report');
+  // the edit form didn't open: the timer button is its own
+  expect(el.querySelector('.dayadd-forms > .modal-bg')).toBeNull();
+  const fit = [...el.querySelectorAll('button')].find((b) => /Fit to screen/.test(b.textContent || '')) as HTMLButtonElement;
+  await act(async () => { fit.click(); });
+  const grid = el.querySelector('.dayv-grid') as HTMLElement;
+  expect(parseFloat(grid.style.height)).toBeLessThanOrEqual(window.innerHeight * 0.7);
+  expect(el.querySelector('.dayv.fit')).not.toBeNull();
+  delete data.todo; store.setKey = () => {};
+});

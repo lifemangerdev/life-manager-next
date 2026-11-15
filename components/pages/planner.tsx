@@ -24,7 +24,7 @@ import { AddPopup, ArchivedFold, Card, ChartModeToggle, Empty, FullView, Pie, Se
 import { BulkTodo } from '../BulkTodo';
 import { AttImg, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
-import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, totalMins } from './timer';
+import { fmtDur, habLink, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer, totalMins } from './timer';
 import { NavCtx } from './home';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 import { SunLine, useSunMarks } from '../Weather';
@@ -2233,7 +2233,15 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
   useEffect(() => { try { const v = +(localStorage.getItem('lifemgr-dayv-step') || 0); if (DAY_STEPS.some(([m]) => m === v)) setStepState(v); const w = JSON.parse(localStorage.getItem('lifemgr-dayv-plans') || 'null'); if (w && typeof w === 'object') setWantState((x) => ({ ...x, ...w })); } catch {} }, []);
   const setStep = (v: number) => { setStepState(v); try { localStorage.setItem('lifemgr-dayv-step', String(v)); } catch {} };
   const toggle = (key: keyof Plans) => setWantState((x) => { const n = { ...x, [key]: !x[key] }; try { localStorage.setItem('lifemgr-dayv-plans', JSON.stringify(n)); } catch {} return n; });
-  const HOUR_PX = DAY_STEPS.find(([m]) => m === step)?.[2] || 52;
+  // ⤢ fit to screen: the whole day in view without scrolling (remembered too)
+  const [fit, setFitState] = useState(false);
+  const [vh, setVh] = useState(800);
+  useEffect(() => { try { setFitState(localStorage.getItem('lifemgr-dayv-fit') === '1'); } catch {} const r = () => setVh(window.innerHeight || 800); r(); window.addEventListener('resize', r); return () => window.removeEventListener('resize', r); }, []);
+  const setFit = (v: boolean) => { setFitState(v); try { localStorage.setItem('lifemgr-dayv-fit', v ? '1' : '0'); } catch {} };
+  const HOUR_PX = fit ? Math.max(14, (vh * 0.7 - 4) / 24) : DAY_STEPS.find(([m]) => m === step)?.[2] || 52;
+  // ⏱️ the time tracker on any block: ▶ starts it (a running one is saved first), ⏹ stops the one running on it
+  const { S: st, add: addRow, setKey } = useStore();
+  const run = st[RUN_KEY];
   // `only`: just some of the activities (e.g. one business's, on the ideal schedule's business tabs)
   const due = list(k).filter((x: any) => occursOn(x, day) && (!only || only(x)) && (!fixed || !skippedOn(x, day))).map((x: any) => (fixed ? onDay(x, day) : x));
   const untimed = due.filter((x: any) => toMins(x.from) < 0);
@@ -2287,6 +2295,25 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
   const [hoverM, setHoverM] = useState<number | null>(null);
   const slotAt = (e: React.MouseEvent<HTMLDivElement>) => { const y = e.clientY - e.currentTarget.getBoundingClientRect().top; return Math.max(0, Math.min(1440 - step, Math.floor(((y / HOUR_PX) * 60) / step) * step)); };
   const onCard = (e: React.MouseEvent) => !!(e.target as HTMLElement).closest('.dayv-card');
+  const linkOf = (g: { x: any; plan?: { id: string; kind: string } }) => {
+    if (!g.plan) return schLink(k as 'sch' | 'schi', g.x);
+    const i = g.plan.id.indexOf('-'), kk = g.plan.id.slice(0, i), id = g.plan.id.slice(i + 1);
+    return kk === 'todo' ? id : kk === 'hab' ? habLink({ id }) : `${kk}:${id}`;
+  };
+  const timerFor = (g: { x: any; plan?: { id: string; kind: string; title: string } }) => {
+    if (!g.plan) return startTimerFor(g.x.title, g.x.cat || 'Other', linkOf(g), run, addRow, setKey);
+    const i = g.plan.id.indexOf('-'), kk = g.plan.id.slice(0, i), id = g.plan.id.slice(i + 1);
+    const row = list(kk).find((y: any) => String(y.id) === id);
+    if (kk === 'todo' && row) return startTimerForTodo(row, run, addRow, setKey);
+    if (kk === 'hab' && row) return startTimerForHabit(row, run, addRow, setKey);
+    startTimerFor(g.plan.title, row?.cat || row?.area || 'Other', linkOf(g), run, addRow, setKey);
+  };
+  const ttBtn = (g: { x: any; plan?: { id: string; kind: string; title: string } }) => {
+    const on = !!run && String(run.todoId || '') === linkOf(g);
+    const name = g.plan ? g.plan.title : g.x.title;
+    return <button type="button" className={'dayv-tt' + (on ? ' on' : '')} title={on ? `Stop the timer on ${name}` : `Start the timer on ${name}`} aria-label={on ? `Stop timer: ${name}` : `Start timer: ${name}`}
+      onClick={(e) => { e.stopPropagation(); if (on) stopTimer(run, addRow, setKey); else timerFor(g); }} onKeyDown={(e) => e.stopPropagation()}>{on ? '⏹' : '▶'}</button>;
+  };
   // ✏️ a to-do, goal, habit, event or meeting block opens its own form ("todo-12" → the to-do 12)
   const editPlan = (pid: string) => { const i = pid.indexOf('-'); setAdding({ edit: { k: pid.slice(0, i), id: pid.slice(i + 1) } }); };
   return (
@@ -2302,6 +2329,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
         <span className="vtog" role="group" aria-label="Show a line every">
           {DAY_STEPS.map(([m, l]) => <button key={m} type="button" className={step === m ? 'on' : ''} aria-pressed={step === m} onClick={() => setStep(m)}>{l}</button>)}
         </span>
+        <button type="button" className={'fclear' + (fit ? ' set' : '')} aria-pressed={fit} onClick={() => setFit(!fit)} title={fit ? 'Back to the full-size day (scrolls)' : 'Show the whole day on screen, no scrolling'}>{fit ? '⤡ Full size' : '⤢ Fit to screen'}</button>
         <span className="dayv-show" role="group" aria-label="Also show">
           {([['todo', '✅ To-dos'], ['goal', '🏔️ Goals'], ['hab', '🔁 Habits'], ['ev', '📌 Events']] as const).map(([key, l]) => <label key={key}><input type="checkbox" checked={want[key] !== false} onChange={() => toggle(key)} /> {l}</label>)}
         </span>
@@ -2313,13 +2341,13 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
           {plans.anytime.map((p) => <button type="button" key={p.id} className={`tag dayv-chip dayv-${p.kind}`} onClick={() => editPlan(p.id)} title={p.kind === 'todo' ? '✏️ Edit: give it a start time to block it on the day' : '✏️ Edit'}>{p.kind === 'todo' ? '✅ ' : ''}{p.title}</button>)}
         </div>
       ) : null}
-      <div className="dayv" ref={box}>
+      <div className={'dayv' + (fit ? ' fit' : '')} ref={box}>
         <div className="dayv-grid" style={{ height: 24 * HOUR_PX }} title="Click an empty spot to add a to-do, goal, habit or event at that time"
           onClick={(e) => { if (!onCard(e)) setAdding({ at: hhmm(slotAt(e)) }); }}
           onMouseMove={(e) => { const m = onCard(e) ? null : slotAt(e); if (m !== hoverM) setHoverM(m); }} onMouseLeave={() => setHoverM(null)}>
           {hoverM !== null ? <div className="dayv-slot" style={{ top: (hoverM / 60) * HOUR_PX, height: (step / 60) * HOUR_PX }} aria-hidden="true"><span>＋ {fmtTime(hhmm(hoverM))}</span></div> : null}
           {lines.map((m) => (
-            <div key={m} className={'dayv-hr' + (m % 60 ? ' dayv-sub' : '')} style={{ top: (m / 60) * HOUR_PX }}><span>{fmtTime(hhmm(m))}</span></div>
+            <div key={m} className={'dayv-hr' + (m % 60 ? ' dayv-sub' : '')} style={{ top: (m / 60) * HOUR_PX }}>{m % 60 && (step / 60) * HOUR_PX < 16 ? null : <span>{fmtTime(hhmm(m))}</span>}</div>
           ))}
           {day === today() ? <div className="dayv-now" style={{ top: (nowM / 60) * HOUR_PX }} title="Now"><span>{fmtTime(hhmm(nowM))}</span></div> : null}
           <div className="dayv-lane">
@@ -2329,7 +2357,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
               if (g.plan) return (
                 <div key={g.x.id + '-' + i} className={`dayv-card dayv-plan dayv-${g.plan.kind}` + (h < 40 ? ' tight' : '')} style={pos} role="button" tabIndex={0}
                   onClick={() => editPlan(g.plan!.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); editPlan(g.plan!.id); } }} title={`✏️ Click to edit · ${g.plan.kind === 'todo' ? 'To-do' : g.plan.kind === 'goal' ? 'Goal' : g.plan.kind === 'hab' ? 'Habit' : 'Event'}: ${g.plan.title} · ${fmtTime(hhmm(g.s))} ~ ${fmtTime(hhmm(g.e))}`}>
-                  <b>{g.plan.ic} {g.plan.title}</b>
+                  {ttBtn(g)}<b>{g.plan.ic} {g.plan.title}</b>
                   <small>{fmtTime(hhmm(g.s))} ~ {fmtTime(hhmm(g.e))} · {g.plan.kind === 'todo' ? 'To-do' : g.plan.kind === 'goal' ? 'Goal' : g.plan.kind === 'hab' ? 'Habit' : 'Event'}</small>
                 </div>
               );
@@ -2341,7 +2369,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
                   style={{ ...pos, borderLeftColor: c, background: `color-mix(in srgb, ${c} 16%, var(--sf))` }}
                   title={`${g.x.title} · ${fmtTime(g.x.from)}${g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''} · ${fmtSpan(spanMins(g.x.from, g.x.to))}${g.x.cat ? ' · ' + g.x.cat : ''}`}
                 >
-                  <b className="withpic">{g.x.photo ? <AttImg att={g.x.photo} alt="" className="logo" /> : null}{g.x.title}</b>
+                  {ttBtn(g)}<b className="withpic">{g.x.photo ? <AttImg att={g.x.photo} alt="" className="logo" /> : null}{g.x.title}</b>
                   <small>{timeOfDay(g.x.from).split(' ')[0]} {fmtTime(g.x.from)}{g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''}{g.x.cat ? ' · ' + prodLabel(cats, g.x.cat) : ''}</small>
                 </div>
               );
