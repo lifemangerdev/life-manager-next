@@ -3631,7 +3631,8 @@ function MoodAnalytics({ rows }: { rows: any[] }) {
         <Stat l="🔥 Logging streak" v={`${streak} day${streak === 1 ? '' : 's'}`} />
         <Stat l="😄 Great or good" v={`${scored.length ? Math.round((scored.filter((x) => x.s >= 4).length / scored.length) * 100) : 0}%`} />
       </Stats>
-      <Card title="📈 Mood, the last 30 days">
+      <MoodCurve days={byDay} label={label} />
+      <Card title="📊 Mood, day by day (last 30 days)">
         <div className="mood-days">
           {byDay.map(({ d, v }) => <div key={d} className="mood-day" title={`${fmtDate(d)}: ${v ? label(v) : 'not logged'}`}><i style={{ height: `${v ? (v / 5) * 100 : 3}%`, opacity: v ? 1 : 0.25, background: v >= 4 ? 'var(--ac)' : v >= 3 ? 'var(--s4, #e0b84a)' : v ? 'var(--rd)' : 'var(--bd)' }} /></div>)}
         </div>
@@ -3644,5 +3645,37 @@ function MoodAnalytics({ rows }: { rows: any[] }) {
         <Card><Pie title="🔍 What triggers it" data={count((r) => [String(r.why || '').trim()])} mode="bar" /></Card>
       </div>
     </>
+  );
+}
+
+/**
+ * 📈 Mood as a smooth curve over the last 30 days: each logged day's average (5 = 😄 Great … 1 = 😢 Terrible), days
+ * with nothing logged skipped over, a dot on each.
+ */
+function MoodCurve({ days, label }: { days: { d: string; v: number }[]; label: (v: number) => string }) {
+  const W = 600, H = 180, L = 34, R = 10, T = 12, B = 24;
+  const pts = days.map((x, i) => ({ ...x, i })).filter((x) => x.v);
+  if (pts.length < 2) return null;
+  const X = (i: number) => L + (i / (days.length - 1)) * (W - L - R);
+  const Y = (v: number) => T + ((5 - v) / 4) * (H - T - B);
+  const P = pts.map((p) => [X(p.i), Y(p.v)] as const);
+  // a smooth line through the points (Catmull–Rom as curves)
+  let d = `M${P[0][0]},${P[0][1]}`;
+  for (let k = 0; k < P.length - 1; k++) {
+    const p0 = P[k - 1] || P[k], p1 = P[k], p2 = P[k + 1], p3 = P[k + 2] || p2;
+    const c1 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6], c2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
+    d += ` C${c1[0]},${Math.min(H - B, Math.max(T, c1[1]))} ${c2[0]},${Math.min(H - B, Math.max(T, c2[1]))} ${p2[0]},${p2[1]}`;
+  }
+  const faces: [number, string][] = [[5, '😄'], [4, '🙂'], [3, '😐'], [2, '😔'], [1, '😢']];
+  return (
+    <Card title="📈 Mood curve (last 30 days)">
+      <svg viewBox={`0 0 ${W} ${H}`} className="mood-curve" role="img" aria-label="Mood over the last 30 days">
+        {faces.map(([v, f]) => <g key={v}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="var(--bd)" strokeDasharray={v === 3 ? undefined : '3 4'} /><text x={4} y={Y(v) + 5} fontSize="14">{f}</text></g>)}
+        <path d={`${d} L${P[P.length - 1][0]},${H - B} L${P[0][0]},${H - B} Z`} fill="color-mix(in srgb, var(--ac) 12%, transparent)" stroke="none" />
+        <path d={d} fill="none" stroke="var(--ac)" strokeWidth={2.5} strokeLinecap="round" />
+        {pts.map((p) => <circle key={p.d} cx={X(p.i)} cy={Y(p.v)} r={3.5} fill="var(--sf)" stroke="var(--ac)" strokeWidth={2}><title>{`${fmtDate(p.d)}: ${label(p.v)} (${p.v.toFixed(1)})`}</title></circle>)}
+        {[0, 14, 29].map((i) => <text key={i} x={X(i)} y={H - 6} fontSize="11" fill="var(--mu)" textAnchor={i === 0 ? 'start' : i === 29 ? 'end' : 'middle'}>{fmtDate(days[i].d).replace(/ \d{4}$/, '')}</text>)}
+      </svg>
+    </Card>
   );
 }

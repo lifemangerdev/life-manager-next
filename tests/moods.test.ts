@@ -6,7 +6,8 @@ import { NAV } from '@/lib/config';
 import { today } from '@/lib/util';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-const data: Record<string, any[]> = { mood: [{ id: 1, date: today(), time: '09:00', mood: '🙂 Good', feel: ['Calm', 'Grateful'] }, { id: 2, date: today(), time: '21:00', mood: '😔 Bad', feel: ['Tired'] }] };
+const y = (() => { const d = new Date(today() + 'T12:00'); d.setDate(d.getDate() - 1); return d.toISOString().slice(0, 10); })();
+const data: Record<string, any[]> = { mood: [{ id: 3, date: y, time: '20:00', mood: '😄 Great' }, { id: 1, date: today(), time: '09:00', mood: '🙂 Good', feel: ['Calm', 'Grateful'] }, { id: 2, date: today(), time: '21:00', mood: '😔 Bad', feel: ['Tired'] }] };
 const added: any[] = [];
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add: (k: string, r: any) => added.push([k, r]), del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
@@ -27,5 +28,20 @@ it('😊 Feelings & mood: “How are you feeling?” — a tap (with a note) log
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Analytics/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(el.textContent).toContain('Usual mood');
   expect(el.textContent).toContain('Feelings you have most');
-  expect(el.textContent).toContain('1 day');
+  expect(el.textContent).toContain('2 days');
+  // 📈 the curve
+  expect(el.querySelector('svg.mood-curve path')).toBeTruthy();
+  expect(el.querySelectorAll('svg.mood-curve circle').length).toBe(2);
+});
+
+it('📓 a journal entry shows that day’s feelings, and logs one with a tap', async () => {
+  added.length = 0;
+  const { DayMoods } = await import('@/components/pages/planner');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(DayMoods, { date: today() })); });
+  expect(el.textContent).toContain('🙂 Good');
+  expect(el.textContent).toContain('Calm, Grateful');
+  expect(el.textContent).not.toContain('😄 Great');
+  await act(async () => { (el.querySelector('button[aria-label="Log: Okay"]') as HTMLButtonElement).click(); });
+  expect(added[0]).toEqual(['mood', expect.objectContaining({ date: today(), mood: '😐 Okay' })]);
 });

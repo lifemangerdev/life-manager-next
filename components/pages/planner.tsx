@@ -2,7 +2,7 @@
 import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
 import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
-import { bizIds, C, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues } from '@/lib/config';
+import { bizIds, C, MOODS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
@@ -3354,7 +3354,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
         💬 Quote of the day
         <SearchPick value="" onPick={pickQuote} none={freeQuotes.length ? 'Search or pick a quote…' : 'No unused quotes: add some in Quotes'} label="Quote of the day" opts={freeQuotes.map((q: any) => ({ v: String(q.id), l: QUOTE_TEXT(q) }))} />
       </label>
-      <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /><FirstMet date={entry?.date || journalDate} /><DayMoney date={entry?.date || journalDate} /><DayLearning date={entry?.date || journalDate} /></div>
+      <div style={{ flexBasis: '100%', gridColumn: '1 / -1' }}><WhatIAte date={entry?.date || journalDate} /><DayMoods date={entry?.date || journalDate} /><FirstMet date={entry?.date || journalDate} /><DayMoney date={entry?.date || journalDate} /><DayLearning date={entry?.date || journalDate} /></div>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1', fontSize: 12, color: 'var(--mu)' }}>
         📓 Entry
         <div className="tb">
@@ -3450,6 +3450,34 @@ export function DayLearning({ date }: { date: string }) {
 }
 
 /** 💰 That day's money in and out, from Finance; follows it like the food log. Balances have no history, so only today's entry shows them. */
+/** 😊 That day's feelings (Lists › Feelings & mood) on its journal entry, with one-tap faces to log one for that day. */
+export function DayMoods({ date }: { date: string }) {
+  const { list, add } = useStore();
+  const [note, setNote] = useState('');
+  const rows = list('mood').filter((m: any) => m.date === date).sort((a: any, b: any) => String(a.time || '').localeCompare(String(b.time || '')));
+  const log = (m: string) => {
+    const d = new Date(), now = date === today();
+    add('mood', { id: Date.now(), date, ...(now ? { time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}` } : {}), mood: m, ...(note.trim() ? { notes: note.trim() } : {}), created: d.toISOString() });
+    setNote('');
+  };
+  return (
+    <div className="day-moods">
+      <h4>😊 How I felt</h4>
+      {rows.length ? (
+        <ul>
+          {rows.map((m: any) => (
+            <li key={m.id}>{m.time ? <span className="mu">{fmtTime(m.time)} </span> : null}<b>{m.mood}</b>{([] as any[]).concat(m.feel ?? []).length ? <span className="mu"> · {([] as any[]).concat(m.feel).join(', ')}</span> : null}{m.notes ? <span> — {m.notes}</span> : null}</li>
+          ))}
+        </ul>
+      ) : null}
+      <div className="day-moods-log">
+        {[...MOODS].reverse().map((m) => { const [ic, ...w] = m.split(' '); return <button key={m} type="button" className="mood-face sm" title={`Log: ${w.join(' ')}`} aria-label={`Log: ${w.join(' ')}`} onClick={() => log(m)}>{ic}</button>; })}
+        <input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a note, then tap how you feel" aria-label="Mood note" />
+      </div>
+    </div>
+  );
+}
+
 export function DayMoney({ date }: { date: string }) {
   const { list } = useStore();
   const buds = list('bud');
@@ -3645,6 +3673,7 @@ function JournalEntries() {
               <JournalPhotos r={r} />
               <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addHabits(markMissed(cleanHtml(r.html), r.date), r.date, list('hab')) : plainToHtml(r.text), r.date, list('todo'), list('goal'))) }} />
               <WhatIAte date={r.date} />
+              <DayMoods date={r.date} />
               <FirstMet date={r.date} />
               <DayMoney date={r.date} />
               <DayLearning date={r.date} />
@@ -3669,6 +3698,7 @@ function JournalEntries() {
           <JournalPhotos r={view} />
           <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')) : plainToHtml(view.text), view.date, list('todo'), list('goal'))) }} />
           <WhatIAte date={view.date} />
+          <DayMoods date={view.date} />
           <FirstMet date={view.date} />
           <DayMoney date={view.date} />
           <DayLearning date={view.date} />
