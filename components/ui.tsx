@@ -1,4 +1,5 @@
 'use client';
+import { shortUrl } from '@/lib/links';
 import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
 import { setTabInUrl, slugify, tabInUrl } from '@/lib/slug';
 import { useScope } from '@/lib/scope';
@@ -504,7 +505,7 @@ export function CopyBtn({ text, label = 'Copy link' }: { text: string; label?: s
 export function LinkOut({ url, children }: { url: string; children?: ReactNode }) {
   let label: ReactNode = children;
   if (!label) {
-    try { const u = new URL(url); label = u.hostname.replace(/^www\./, '') + (u.pathname.length > 1 ? u.pathname : ''); } catch { label = url; }
+    label = shortUrl(url);
   }
   return (
     <span className="linkout">

@@ -1666,9 +1666,12 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }], hrAfter: true },
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings & mood', hideIn: 'work' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'role', t: 'Roles (designations)', hideIn: 'life' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings & mood', hideIn: 'work' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'role', t: 'Roles (designations)', hideIn: 'life' },
     { k: 'skin', t: 'Skin care', g: 'Belongings', hideIn: 'work' }, { k: 'cloth', t: 'Grooming', g: 'Belongings', hideIn: 'work' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
+  // 📍 Places (was Lists › Places) and, at work, 🏢 Organization (also in Lists) have their own place under Archive
+  { k: 'places', t: 'Places', i: '📍', subs: [{ k: 'x', t: 'Places' }] },
+  { k: 'org', t: 'Organization', i: '🏢', scope: 'work', subs: [{ k: 'x', t: 'Organization' }] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },
   { k: 'photos', t: 'Photos', i: '🖼️', subs: [{ k: 'x', t: 'Photos' }] },
   { k: 'docs', t: 'Docs', i: '🗂️', subs: [{ k: 'x', t: 'Docs' }], hrAfter: true },

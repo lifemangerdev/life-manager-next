@@ -33,6 +33,8 @@ function PhotoPicker({ onPick, onClose }: { onPick: (p: any) => void; onClose: (
   );
 }
 
+/** A page that moved keeps the cover set at its old place: Quotes was Lists › Quotes, Places was Lists › Places… */
+export const MOVED_COVERS: Record<string, string> = { 'study:qt': 'lists:qt', 'places:x': 'lists:plc', 'org:x': 'lists:ven' };
 export const COVERS_KEY = 'covers'; // { [page key]: { id, name, type } | { id, url } | false (hidden) }
 
 /** "fin:exp" → "Finance › Expenses" (just "Diet" for a one-page section). */
@@ -92,14 +94,14 @@ const PAGE_LOOKS: Record<string, Look> = {
   'study:dcm': ['#283618', '#a7c957', ['📽️', '🌍', '🔎']],
   'study:crs': ['#1d3557', '#457b9d', ['🎓', '📚', '💡']],
   'study:video': ['#9b2226', '#ee9b00', ['▶️', '📺', '🎞️']],
-  'lists:plc': ['#0077b6', '#ffb703', ['📍', '🏝️', '🏔️']],
+  'lists:plc': ['#0077b6', '#ffb703', ['📍', '🏝️', '🏔️']], 'places:x': ['#0077b6', '#ffb703', ['📍', '🏝️', '🏔️']],
   'lists:sw': ['#03045e', '#00b4d8', ['💻', '📱', '⌨️']],
   'lists:pw': ['#212529', '#6c757d', ['🔑', '🔐', '🛡️']],
   'lists:idea': ['#f77f00', '#fcbf49', ['💡', '✨', '🚀']],
   'lists:bag': ['#5f0f40', '#e09f3e', ['👜', '🎒', '🧳']],
   'lists:area': ['#2d6a4f', '#95d5b2', ['🧭', '🌱', '🧩']],
   'study:qt': ['#22223b', '#c9ada7', ['💬', '✍️', '⭐']],
-  'lists:ven': ['#6f1d1b', '#bb9457', ['🏪', '🏷️', '🛍️']],
+  'lists:ven': ['#6f1d1b', '#bb9457', ['🏪', '🏷️', '🛍️']], 'org:x': ['#6f1d1b', '#bb9457', ['🏪', '🏷️', '🛍️']],
   'feedback:bug': ['#540b0e', '#e09f3e', ['🐞', '🛠️', '🔍']],
 };
 const lookFor = (page: string): Look => PAGE_LOOKS[page] || SECTION_LOOKS[page.split(':')[0]] || SECTION_LOOKS.home;
@@ -132,7 +134,7 @@ export function PageCover({ page }: { page: string }) {
   const [err, setErr] = useState('');
   const covers = S[COVERS_KEY] || {};
   // a page that moved keeps the cover set for it at its old place (Quotes was Lists › Quotes)
-  const cur = covers[page] ?? covers[({ 'study:qt': 'lists:qt' } as Record<string, string>)[page]];
+  const cur = covers[page] ?? covers[MOVED_COVERS[page]];
   // repositioning your own photo: drag it (or use the arrow keys), then save; kept as the cover's `pos` [x %, y %]
   const box = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<[number, number] | null>(null);

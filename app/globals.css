@@ -1148,3 +1148,5 @@ body.jr-paper .rt:not(.tb),body.jr-paper .ed.rt{--paper-ink:#3b2f22;color:var(--
 body.jr-paper .rt h2,body.jr-paper .rt h3{color:#5a3e1b;border-color:rgba(120,90,50,.3)}
 body.jr-paper .rt .mu,body.jr-paper .rt .jr-missed{color:#7a6346}
 body.jr-paper .rt a{color:#7b3f12}
+/* 🔗 links never push a layout wider: a long one wraps anywhere */
+a.lk,.linkout a,.rt a{overflow-wrap:anywhere;word-break:break-word}

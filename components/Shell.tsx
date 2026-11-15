@@ -27,6 +27,7 @@ import { flippedTheme, themeNow } from '@/lib/dnd';
 import { AskClaude } from './AskClaude';
 import { JournalFab } from './JournalFab';
 import { MoodCheckIn } from './MoodCheckIn';
+import { SitReminder } from './SitReminder';
 import { QuickCapture } from './QuickCapture';
 import { PageCover } from './PageCover';
 import { Logo } from './Logo';
@@ -81,7 +82,7 @@ const PAGES: Record<string, ComponentType> = {
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
   'rel:all': AllContacts, 'rel:contacts': Contacts, 'rel:team': Team, 'rel:designations': Designations, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
   'goals:x': Goals, 'todo:x': Goals, 'habits:x': Habits, 'cal:x': Calendar, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
-  'lists:ov': ListsOverview, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'lists:tags': CustomTags, 'lists:comp': Competitors, 'lists:val': Values, 'lists:role': Roles, 'lists:mood': Moods, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:skin': SkinCare, 'study:bk': Books, 'study:mv': Movies, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Organization,
+  'lists:ov': ListsOverview, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'lists:tags': CustomTags, 'lists:comp': Competitors, 'lists:val': Values, 'lists:role': Roles, 'lists:mood': Moods, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:skin': SkinCare, 'study:bk': Books, 'study:mv': Movies, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'places:x': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Organization, 'org:x': Organization,
   'notes:x': Notes,
   'photos:x': Photos, 'mkt:x': Marketing,
   'docs:x': gated(Docs),
@@ -654,6 +655,7 @@ function AppShell() {
         <AskClaude />
         {scope === 'work' ? null : <JournalFab go={go} here={route.tab === 'jr'} />}
         <MoodCheckIn />
+        <SitReminder />
         <QuickCapture go={go} />
         <LockScreen />
         <WorkShareSync />

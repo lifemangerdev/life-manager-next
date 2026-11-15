@@ -55,5 +55,5 @@ it('🧩 Activity list: a life area set once goes to the activity everywhere', (
 
 it('🛏️ budget’s Related to place offers rooms too', () => {
   const f = C.bud.f.find((x) => x.n === 'plc')!;
-  expect(f.refExtra!((k: string) => data[k] || [])).toEqual([['room:5', '🛏️ Kitchen · Home']]);
+  expect((f.refExtra as any)((k: string) => data[k] || [])).toEqual([['room:5', '🛏️ Kitchen · Home']]);
 });

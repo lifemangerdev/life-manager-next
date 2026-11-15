@@ -20,6 +20,25 @@ export function splitLinks(text: string): TextPart[] {
   return out;
 }
 
+/**
+ * A long web address shortened for showing: its site (no www.), then the path's start … end, query and tracking cut,
+ * e.g. "youtube.com/watch…v=abc" → "youtube.com/watch?v=abc", "example.com/blog/2026/11/a-very-long-post-title…"
+ * becomes "example.com/blog/…/a-very-long-post…". The link itself (and its tooltip, copy) keep the full address.
+ */
+export function shortUrl(url: string, max = 42) {
+  const raw = String(url || '').trim();
+  let host = '', rest = '';
+  try { const u = new URL(/^https?:/i.test(raw) ? raw : `https://${raw}`); host = u.hostname.replace(/^www\./, ''); rest = decodeURIComponent(u.pathname).replace(/\/$/, ''); const v = u.searchParams.get('v'); if (v) rest += `?v=${v}`; } catch { return raw.length > max ? `${raw.slice(0, max - 1)}…` : raw; }
+  const full = host + rest;
+  if (full.length <= max) return full;
+  const segs = rest.split('/').filter(Boolean);
+  const room = max - host.length - 1;
+  if (room < 8 || !segs.length) return `${full.slice(0, max - 1)}…`;
+  const last = segs[segs.length - 1];
+  const tail = last.length > room - 4 ? `${last.slice(0, Math.max(4, room - 5))}…` : last;
+  return segs.length > 1 ? `${host}/${segs[0].length + tail.length + 3 <= room ? `${segs[0]}/` : ''}…/${tail}` : `${host}/${tail}`;
+}
+
 /** The same for rich text about to be shown: addresses in its words become links. */
 export function linkHtml(html: string) {
   const t = document.createElement('template');
@@ -32,7 +51,7 @@ export function linkHtml(html: string) {
     (c as ChildNode).replaceWith(...parts.map((p) => {
       if (!p.href) return document.createTextNode(p.text);
       const a = document.createElement('a');
-      a.href = p.href; a.textContent = p.text; a.target = '_blank'; a.rel = 'noopener noreferrer';
+      a.href = p.href; a.textContent = shortUrl(p.text); a.title = p.text; a.target = '_blank'; a.rel = 'noopener noreferrer';
       return a;
     }));
   });

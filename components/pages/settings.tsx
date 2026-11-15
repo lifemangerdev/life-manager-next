@@ -938,6 +938,14 @@ export function Settings() {
           </select>
           <span className="mu" style={{ fontSize: 12 }}>between 9 AM and 10 PM, on any page (logged in Lists › Feelings &amp; mood)</span>
         </label>
+        {/* 🧍 the sedentary reminder: after how long working without a break */}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
+          🧍 Remind me to stand up after
+          <select value={p.sitEvery || '60'} style={{ width: 'auto' }} onChange={(e) => setKey('prof', { ...p, sitEvery: e.target.value })}>
+            <option value="30">30 minutes</option><option value="45">45 minutes</option><option value="60">1 hour</option><option value="90">1½ hours</option><option value="120">2 hours</option><option value="off">never</option>
+          </select>
+          <span className="mu" style={{ fontSize: 12 }}>of working without a break (using the app or a running timer; 5 min away counts as a break)</span>
+        </label>
         {/* 🔊 the alarm's sound and loudness (reminders and the timer's time's-up) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
           🔊 👤 Personal sound

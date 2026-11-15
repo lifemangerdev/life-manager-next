@@ -7,6 +7,7 @@ import { Running } from './timer';
 import { Weather } from '../Weather';
 import { useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { AttImg } from '../Crud';
+import { MOVED_COVERS } from '../PageCover';
 import { GoalsOverview } from './goals';
 import { TodayHabitsPanel, TodaySchedulePanel } from './planner';
 import { TodaysDiet, TodayWorkoutPanel } from './health';
@@ -23,7 +24,7 @@ export function HomeCard({ go, icon, title, rows, cover, bare }: { go?: string; 
   const nav = useContext(NavCtx);
   // 🖼️ with `cover`: the page's own cover photo (set on that page) across the top of the card
   const { S } = useStore();
-  const pic = cover && go ? S?.covers?.[go] : null;
+  const pic = cover && go ? S?.covers?.[go] ?? S?.covers?.[MOVED_COVERS[go]] : null;
   const body = (
     <>
       {pic ? <AttImg att={pic} alt="" className="hc-cover" /> : null}

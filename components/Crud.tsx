@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { scheduleDayMinute } from '@/lib/shiftSchedule';
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
-import { splitLinks } from '@/lib/links';
+import { shortUrl, splitLinks } from '@/lib/links';
 import { MEAL_SLOTS } from '@/lib/meals';
 import { blocksOf, boldParts, indentLines, inList, isFormatted, ListNode, nextMarker, toggleList } from '@/lib/richtext';
 import { colourCss } from '@/lib/colours';
@@ -1829,7 +1829,7 @@ export function ThreeTick({ t, r, name }: { t: { get: (row: any) => boolean; set
 
 /** Text with any web addresses in it clickable. */
 export function LinkText({ text }: { text: any }) {
-  return <>{splitLinks(String(text ?? '')).map((p, i) => (p.href ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="lk" onClick={(e) => e.stopPropagation()}>{p.text}</a> : <Fragment key={i}>{p.text}</Fragment>))}</>;
+  return <>{splitLinks(String(text ?? '')).map((p, i) => (p.href ? <a key={i} href={p.href} target="_blank" rel="noopener noreferrer" className="lk" title={p.text} onClick={(e) => e.stopPropagation()}>{shortUrl(p.text)}</a> : <Fragment key={i}>{p.text}</Fragment>))}</>;
 }
 /** The same items with nothing ticked. */
 export const untick = (v: any): CheckItem[] => checkItems(v).map(({ d, x, ...y }) => y);
