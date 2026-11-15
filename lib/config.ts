@@ -1452,7 +1452,8 @@ export const C: Record<string, Collection> = {
     f('story', 'An example / story', '📖', 'text', { para: true, opt: true, noCol: true }),
     f('rank', 'Rank', '🏆', 'number', { opt: true, ph: '1 = most important' }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
-    f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'rank', asc: true, unique: 'name', uniqueIn: 'biz' },
+    f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'rank', asc: true, unique: 'name', uniqueIn: 'biz',
+    sections: [['📝 Main', ['name', 'photo', 'biz', 'meaning']], ['🗂️ Others', ['icon', 'does', 'donts', 'why', 'story', 'rank', 'tags', 'notes']]] },
   // 🎯 Marketing › Campaigns (Work mode): what you run to get customers, what it cost and what it brought in
   camp: { f: [f('name', 'Campaign', '🎯', 'text', { ph: 'e.g. Diwali offer, Launch week' }),
     { ...BIZ_F, l: 'For which business or job', noCol: false, filter: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },

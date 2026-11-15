@@ -3726,7 +3726,7 @@ function JournalEntries() {
 
   return (
     <>
-      <AddPopup label="Add journal entry" expandable>{(done) => <JournalForm onDone={done} />}</AddPopup>
+      {/* no ＋ Add: each day's entry is made for you from the template (4:01 AM); open it to write */}
       <SelBar n={pick.ids.length} total={rows.length} noun="journal entry" plural="journal entries" onAll={pick.all} onClear={pick.clear} onDelete={() => { rows.filter((r: any) => pick.has(r.id)).forEach(remove); pick.clear(); }} />
       {rows.length ? (
         <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 10 }}>
@@ -3806,7 +3806,7 @@ function JournalEntries() {
             </div>
           ))
         ) : (
-          <Empty>Your journal is empty.</Empty>
+          <Empty>Your journal is empty. Today’s entry is made for you from your template (at 4:01 AM, or when you next open the app).</Empty>
         )}
       </div>
       )}
