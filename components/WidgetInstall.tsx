@@ -38,10 +38,10 @@ export function WidgetInstall({ w }: { w: Widget }) {
         ) : null}
         <p><a href={w.path}>Open {w.name} now →</a></p>
       </div>
-      <nav className="widget-more" aria-label="Other pages">
+      <div className="widget-more" role="navigation" aria-label="Other pages">
         <h2>Other pages to add</h2>
         <div>{WIDGETS.filter((x) => x.slug !== w.slug).map((x) => <a key={x.slug} href={`/w/${x.slug}`} className="tag">{x.ic} {x.name}</a>)}</div>
-      </nav>
+      </div>
     </main>
   );
 }
