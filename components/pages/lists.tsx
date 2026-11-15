@@ -2451,7 +2451,7 @@ export function LifeAreas() {
       more={[['💼 Business', (
         <Fragment key="biz">
           <Hint>What a work task, habit, schedule activity or time entry is about, shared by all your businesses. ↳＋ adds a sub-area, e.g. Kitchen › Prep. One with the same name as a finance category for business stays the same in both.</Hint>
-          <Crud k={WORK_CATS_KEY} empty="No business areas — add one." editable reorderable confirmDelete="business area" parentField="parent" childLabel="sub-area" onOpen={(c) => setOpen({ c, work: true })} rowAct={openBtn((c) => setOpen({ c, work: true }))}
+          <Crud k={WORK_CATS_KEY} empty="No business areas — add one." editable reorderable galleryHide={['icon', 'color']} confirmDelete="business area" parentField="parent" childLabel="sub-area" onOpen={(c) => setOpen({ c, work: true })} rowAct={openBtn((c) => setOpen({ c, work: true }))}
             onAdded={biz.onWorkAdded} onEdited={biz.onWorkEdited} onDeleted={biz.onWorkDeleted}
             extra={[{ l: 'Linked', ic: '🔗', cell: (c) => biz.linked(!c.parent && !!biz.finTwin(c.name), 'Finance categories for business') }]} />
         </Fragment>
@@ -2464,6 +2464,8 @@ export function LifeAreas() {
       </Hint>
       <Crud
         k={PROD_CATS_KEY}
+        // the gallery shows each area's photo and name; its icon and chart colour stay in the table and form
+        galleryHide={['icon', 'color']}
         onOpen={(c) => setOpen({ c, work: false })}
         rowAct={openBtn((c) => setOpen({ c, work: false }))}
         // the Work area is what opens Business areas on a form, so it isn't listed as a personal one
