@@ -14,7 +14,7 @@ it('Lists › Overview has cards for Values, Activity list, Feelings & mood and 
   let html = renderToString(h(ListsOverview));
   for (const t of ['Values', 'Activity list', 'Feelings &amp; mood', 'Roles (designations)', '🙂 Good']) expect(html).toContain(t);
   scope = 'work'; html = renderToString(h(ListsOverview));
-  expect(html).toContain('Roles (designations)'); expect(html).not.toContain('Feelings &amp; mood'); expect(html).not.toContain('Skin care');
+  expect(html).toContain('Roles (designations)'); expect(html).toContain('Competitors'); expect(html).not.toContain('Feelings &amp; mood'); expect(html).not.toContain('Skin care');
   scope = 'life'; html = renderToString(h(ListsOverview));
-  expect(html).not.toContain('Roles (designations)'); expect(html).toContain('Feelings &amp; mood');
+  expect(html).not.toContain('Roles (designations)'); expect(html).not.toContain('Competitors'); expect(html).toContain('Feelings &amp; mood');
 });
