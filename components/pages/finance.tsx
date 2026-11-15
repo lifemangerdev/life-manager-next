@@ -2119,8 +2119,10 @@ export function nextSubs(subs: string[], from: string | null, to: string | null)
 /** A category's sub-category icons with one set (or, blank, removed). */
 const subIconsWith = (c: any, sub: string, icon: string) => { const m = { ...(c.subIc || {}) }; if (icon) m[sub] = icon; else delete m[sub]; return m; };
 
-function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon, onMoveSubs }: {
+function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon, onMoveSubs, onReady }: {
   onOpen?: (c: any) => void;
+  /** ✅ Ready? ticked or unticked right in the tree */
+  onReady?: (c: any, ready: boolean) => void;
   /** ☑️ ticked sub-categories moved under another category */
   onMoveSubs?: (moves: { from: any; sub: string }[], to: any) => void;
   /** 😀 a sub-category's own icon (blank: its main category's) */
@@ -2173,6 +2175,7 @@ function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon, onMoveSubs }: {
             <input type="checkbox" className="selck" aria-label={`Select ${c.name}`} checked={act.picked(c)} onChange={() => act.toggle(c)} />
             {c.photo ? <AttImg att={c.photo} alt="" className="logo ct-pic" /> : null}
             <span>{onOpen ? <button type="button" className="lk ct-open" title="Open its page: everything filed under it" onClick={() => onOpen(c)}><b>{c.icon ? `${c.icon} ` : ''}{c.name}</b></button> : <b>{c.icon ? `${c.icon} ` : ''}{c.name}</b>} <small className="mu">{uses(c.name)} expense{uses(c.name) === 1 ? '' : 's'}</small></span>
+            {onReady ? <button type="button" className={'x ready-tog' + (c.ready ? ' on' : '')} aria-pressed={!!c.ready} title={c.ready ? 'Ready: click to mark not ready' : 'Not ready yet: click when it’s set up'} aria-label={`${c.name}: ${c.ready ? 'ready' : 'not ready'}`} onClick={() => onReady(c, !c.ready)}>{c.ready ? '✅' : '☐'}</button> : null}
             <button type="button" className="x" title="Add a sub-category" aria-label={`Add a sub-category to ${c.name}`} onClick={() => { const v = window.prompt(`New sub-category of ${c.name}`); if (v !== null) change(c, null, v); }}>↳＋</button>
             {onOpen ? <button type="button" className="x" title="Open its page: everything filed under it" aria-label={`Open ${c.name}`} onClick={() => onOpen(c)}>↗</button> : null}
             <button type="button" className="x" title="Edit" aria-label={`Edit ${c.name}`} onClick={() => act.edit(c)}>✏️</button>
@@ -2213,7 +2216,7 @@ export function Categories() {
     <>
       {/* 🖼️ its cover photo, like Lists › Areas (no icon or chart colour on the card) */}
       {c.photo ? <AttImg att={c.photo} alt={c.name} className="cph" /> : null}
-      <h4>{c.name}</h4>
+      <h4>{c.name} {c.ready ? <span className="tag ready-tag" title="Set up the way you want it">✅ Ready</span> : null}</h4>
       <div>{(c.subs || []).length ? c.subs.map((s: string) => <span key={s} className="tag">{s}</span>) : <span className="mu">No sub-categories</span>}</div>
       {tag ? <div>{tag}</div> : null}
       <small className="mu">{used(c.name, work)} expense{used(c.name, work) === 1 ? '' : 's'}</small>
@@ -2267,7 +2270,7 @@ export function Categories() {
         })}
         onOpen={(c) => setOpenCat({ c, work: false })} rowAct={openBtn((c) => setOpenCat({ c, work: false }))} galleryHide={['icon', 'color']}
         ownView={{ label: 'Indented', ic: '↳', first: true, render: (rows, act) => (
-          <CatTree rows={rows} act={act} uses={(v) => usedIn(v, false)} onMoveSubs={moveSubs(FIN_CATS_KEY, false)} onOpen={(c) => setOpenCat({ c, work: false })} onSubIcon={(c, sub, icon) => patch(FIN_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs, moved) => {
+          <CatTree rows={rows} act={act} onReady={(c, v) => patch(FIN_CATS_KEY, c.id, { ready: v, edited: new Date().toISOString() })} uses={(v) => usedIn(v, false)} onMoveSubs={moveSubs(FIN_CATS_KEY, false)} onOpen={(c) => setOpenCat({ c, work: false })} onSubIcon={(c, sub, icon) => patch(FIN_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs, moved) => {
             patch(FIN_CATS_KEY, c.id, { subs, edited: new Date().toISOString() });
             if (moved) { const t = catTxn(list, setKey); renameFinUses(t.list, t.setKey, `${c.name}${SUB_SEP}${moved[0]}`, `${c.name}${SUB_SEP}${moved[1]}`); }
           }} />
@@ -2292,7 +2295,7 @@ export function Categories() {
         bulk={bulkEmoji((c, icon) => { const after = { ...c, icon, edited: new Date().toISOString() }; patch(BIZ_CATS_KEY, c.id, after); biz.onFinEdited(c, after); })}
         onOpen={(c) => setOpenCat({ c, work: true })} rowAct={openBtn((c) => setOpenCat({ c, work: true }))} galleryHide={['icon', 'color']}
         ownView={{ label: 'Indented', ic: '↳', first: true, render: (rows, act) => (
-          <CatTree rows={rows} act={act} uses={(v) => usedIn(v, true)} onMoveSubs={moveSubs(BIZ_CATS_KEY, true)} onOpen={(c) => setOpenCat({ c, work: true })} onSubIcon={(c, sub, icon) => patch(BIZ_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs) => {
+          <CatTree rows={rows} act={act} onReady={(c, v) => patch(BIZ_CATS_KEY, c.id, { ready: v, edited: new Date().toISOString() })} uses={(v) => usedIn(v, true)} onMoveSubs={moveSubs(BIZ_CATS_KEY, true)} onOpen={(c) => setOpenCat({ c, work: true })} onSubIcon={(c, sub, icon) => patch(BIZ_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs) => {
             const after = { ...c, subs, edited: new Date().toISOString() };
             patch(BIZ_CATS_KEY, c.id, after);
             biz.onFinEdited(c, after);

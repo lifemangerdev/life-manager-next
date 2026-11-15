@@ -1098,3 +1098,4 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 /* ℹ️ gallery with info off: just each card's photo and name (and its tick box and buttons) */
 .cgrid.noinfo .ccard>:not(.cph):not(h4):not(.cact):not(.csel){display:none!important}.cgrid.noinfo .ccard{gap:8px}
 .catpage-fold{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}
+.ready-tag{font-size:11px;font-weight:600;vertical-align:middle}.x.ready-tog{opacity:.6}.x.ready-tog.on{opacity:1}
