@@ -1136,3 +1136,7 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 .pixels{display:grid;grid-template-columns:22px repeat(12,minmax(0,1fr));gap:3px;max-width:520px;font-size:10px;color:var(--mu)}.pixels b{text-align:center;font-weight:600}.pixels i{font-style:normal;text-align:right;padding-right:3px;line-height:14px}
 .pixels .px{height:14px;border-radius:3px;background:color-mix(in srgb,var(--bd) 60%,transparent)}.pixels .px.none{background:none}
 .pixels-key{display:flex;flex-wrap:wrap;gap:10px;font-size:12px;margin:10px 0 0}.pixels-key i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px}
+.tday{position:relative;margin:4px 0}.tday-h{position:absolute;left:0;right:0;border-top:1px solid var(--bd);font-size:11px;color:var(--mu)}.tday-h span{position:absolute;top:-8px;left:0;width:52px;background:var(--card,var(--bg));padding-right:4px}
+.tday-gap{position:absolute;left:56px;right:0;background:repeating-linear-gradient(135deg,transparent 0 6px,color-mix(in srgb,var(--bd) 45%,transparent) 6px 8px);display:flex;align-items:center;justify-content:center}.tday-gap small{color:var(--mu);font-size:11px}
+.tday-b{position:absolute;border-left:4px solid;border-radius:6px;padding:1px 6px;overflow:hidden;font-size:12px;line-height:1.3;box-sizing:border-box}.tday-b small{color:var(--mu)}.tday-b.live{outline:1px dashed currentColor}
+.tday-now{position:absolute;left:52px;right:0;border-top:2px solid #e05656}

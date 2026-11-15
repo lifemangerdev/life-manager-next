@@ -4,7 +4,7 @@ import { useActivityFill } from '../activityFill';
 import { createPortal } from 'react-dom';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { useStore } from '@/lib/store';
-import { fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
+import { daysAgo, fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { Crud, Hint, setFieldValue } from '../Crud';
 import { BELL, breathAt, BREATH, breathSession, medLeft, MedStep, OM, roundSecs, SILENT } from '@/lib/breath';
@@ -657,6 +657,7 @@ export function TimeTracker() {
     <Tabbed
       label="Time Tracker"
       analytics={<TimeAnalytics />}
+      more={[['📅 Today', <TimeDay key="t" day={today()} />], ['⏪ Yesterday', <TimeDay key="y" day={daysAgo(1)} />]]}
       main={
         <>
           <Running />
@@ -684,6 +685,96 @@ export function TimeTracker() {
         </>
       }
     />
+  );
+}
+
+/* ---------- 📅 A day, to the minute: each entry drawn from its exact start to its exact end ---------- */
+
+const toMin = (t: string) => { if (!/^\d{1,2}:\d{2}/.test(String(t || ''))) return NaN; const [h, m] = String(t).split(':').map(Number); return h * 60 + m; };
+const fromMin = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(Math.round(m) % 60).padStart(2, '0')}`;
+const DAY_HUES = [210, 150, 30, 280, 350, 190, 90, 260, 10, 120];
+const hueOf = (s: string) => DAY_HUES[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % DAY_HUES.length];
+const PX = 1.2; // pixels a minute: 72 px an hour
+
+/** The entries of `day` with an exact start and end (in minutes from midnight), in order, side by side when they overlap. */
+export function dayBlocks(rows: any[], day: string, run?: any, nowMin?: number) {
+  const out: { r: any; s: number; e: number; lane: number; live?: boolean }[] = [];
+  rows.filter((r) => r.date === day).forEach((r) => {
+    const s = toMin(r.start);
+    if (!Number.isFinite(s)) return;
+    let e = toMin(r.end);
+    if (!Number.isFinite(e)) e = s + (+r.mins || 0);
+    if (e < s) e = 1440; // ran past midnight: show it to the end of this day
+    out.push({ r, s, e: Math.max(e, s + 1), lane: 0 });
+  });
+  if (run?.start && nowMin != null) {
+    const st = new Date(run.start);
+    if (ld(st) === day) { const s = st.getHours() * 60 + st.getMinutes(); out.push({ r: { id: 'run', task: run.task, cat: run.cat, wcat: run.wcat }, s, e: Math.max(nowMin, s + 1), lane: 0, live: true }); }
+  }
+  out.sort((a, b) => a.s - b.s || a.e - b.e);
+  const ends: number[] = [];
+  out.forEach((b) => { let l = ends.findIndex((e) => e <= b.s); if (l < 0) l = ends.length; ends[l] = b.e; b.lane = l; });
+  return { blocks: out, lanes: Math.max(1, ends.length) };
+}
+
+function TimeDay({ day }: { day: string }) {
+  const { S } = useStore();
+  const list = useScopedList();
+  const inWork = useScope() === 'work';
+  const isToday = day === today();
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => { if (!isToday) return; const t = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(t); }, [isToday]);
+  const nowMin = now.getHours() * 60 + now.getMinutes();
+  const rows = list('tt');
+  const { blocks, lanes } = dayBlocks(rows, day, isToday ? S[RUN_KEY] : null, nowMin);
+  const untimed = rows.filter((r: any) => r.date === day && !Number.isFinite(toMin(r.start)));
+  const label = (b: { r: any }) => String(b.r.task || 'Untitled');
+  const tagOf = (r: any) => (inWork ? r.wcat || r.cat || '' : r.cat || '');
+  const tracked = blocks.reduce((a, b) => a + (b.e - b.s), 0) + untimed.reduce((a: number, r: any) => a + minsOf(r), 0);
+  if (!blocks.length && !untimed.length) return <Empty>Nothing tracked {isToday ? 'today yet — start the timer on the Time Tracker tab' : 'yesterday'}.</Empty>;
+  const first = blocks.length ? Math.min(...blocks.map((b) => b.s)) : 0, last = blocks.length ? Math.max(...blocks.map((b) => b.e)) : 0;
+  // the gaps nobody tracked, between the first start and the last end
+  const gaps: [number, number][] = [];
+  let cur = first;
+  blocks.forEach((b) => { if (b.s - cur >= 5) gaps.push([cur, b.s]); cur = Math.max(cur, b.e); });
+  const top = Math.floor(first / 60) * 60, bottom = Math.min(1440, Math.ceil(Math.max(last, isToday ? nowMin : 0) / 60) * 60 || 60);
+  const hours = Array.from({ length: (bottom - top) / 60 + 1 }, (_, i) => top + i * 60);
+  return (
+    <>
+      <Stats>
+        <Stat l={`⏱️ Tracked ${isToday ? 'today' : 'yesterday'}`} v={fmtDur(tracked)} s={`${blocks.length + untimed.length} entries`} />
+        {blocks.length ? <Stat l="▶️ First start" v={fmtTime(fromMin(first))} /> : null}
+        {blocks.length ? <Stat l="⏹️ Last end" v={fmtTime(fromMin(last))} /> : null}
+        {blocks.length ? <Stat l="⚪ Untracked in between" v={fmtDur(gaps.reduce((a, [x, y]) => a + y - x, 0))} s={`${gaps.length} gap${gaps.length === 1 ? '' : 's'} of 5 min or more`} /> : null}
+      </Stats>
+      {blocks.length ? (
+        <Card title={`📅 ${fmtDate(day)} · to the minute`}>
+          <div className="tday" style={{ height: (bottom - top) * PX }}>
+            {hours.map((m) => <div key={m} className="tday-h" style={{ top: (m - top) * PX }}><span>{fmtTime(fromMin(m))}</span></div>)}
+            {gaps.map(([x, y]) => <div key={`g${x}`} className="tday-gap" style={{ top: (x - top) * PX, height: (y - x) * PX }}>{(y - x) * PX >= 14 ? <small>untracked · {fmtDur(y - x)}</small> : null}</div>)}
+            {blocks.map((b) => {
+              const h = (b.e - b.s) * PX, hue = hueOf(tagOf(b.r) || label(b));
+              return (
+                <div key={`${b.r.id}-${b.s}`} className={'tday-b' + (b.live ? ' live' : '')} title={`${label(b)} · ${fmtTime(fromMin(b.s))} – ${b.live ? 'now' : fmtTime(fromMin(b.e))} · ${fmtDur(b.e - b.s)}`}
+                  style={{ top: (b.s - top) * PX, height: Math.max(h, 3), left: `calc(56px + (100% - 56px) * ${b.lane / lanes})`, width: `calc((100% - 56px) / ${lanes} - 3px)`, background: `hsl(${hue} 70% 50% / .18)`, borderLeftColor: `hsl(${hue} 65% 45%)` }}>
+                  {h >= 14 ? <><b>{b.live ? '⏺ ' : ''}{label(b)}</b> <small>{fmtTime(fromMin(b.s))}–{b.live ? 'now' : fmtTime(fromMin(b.e))} · {fmtDur(b.e - b.s)}{h >= 30 && tagOf(b.r) ? ` · ${tagOf(b.r)}` : ''}</small></> : null}
+                </div>
+              );
+            })}
+            {isToday && nowMin >= top && nowMin <= bottom ? <div className="tday-now" style={{ top: (nowMin - top) * PX }} /> : null}
+          </div>
+        </Card>
+      ) : null}
+      <Card title="🧾 Entry by entry">
+        <div className="tw"><table>
+          <thead><tr><th>Start</th><th>End</th><th>Duration</th><th>Name</th><th>{inWork ? 'Business area' : 'Category'}</th></tr></thead>
+          <tbody>
+            {blocks.map((b) => <tr key={`${b.r.id}-${b.s}`}><td>{fmtTime(fromMin(b.s))}</td><td>{b.live ? <span className="mu">running</span> : fmtTime(fromMin(b.e))}</td><td><b>{fmtDur(b.e - b.s)}</b></td><td className="tname">{label(b)}</td><td>{tagOf(b.r) || <span className="mu">—</span>}</td></tr>)}
+            {untimed.map((r: any) => <tr key={r.id}><td colSpan={2} className="mu">no start time</td><td><b>{fmtDur(minsOf(r))}</b></td><td className="tname">{r.task || 'Untitled'}</td><td>{tagOf(r) || <span className="mu">—</span>}</td></tr>)}
+          </tbody>
+        </table></div>
+      </Card>
+    </>
   );
 }
 
