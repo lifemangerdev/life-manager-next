@@ -1388,6 +1388,18 @@ export const C: Record<string, Collection> = {
     ], sort: 'name', asc: true },
   bag: { f: [f('name', 'Bag', '👜'), f('icon', 'Emoji', '😀', 'text', { opt: true, noCol: true, noShow: true, ph: 'An emoji, e.g. 🎒 🧳 👝' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('btype', 'Type', '🧳', 'select', { o: ['Backpack', 'Suitcase', 'Duffel', 'Handbag', 'Tote', 'Laptop bag', 'Pouch', 'Storage box', 'Other'], filter: true }), f('color', 'Colour', '🎨', 'text', { opt: true }), f('kept', 'Kept at', '📍', 'combo', { opt: true, from: [['bag', 'kept']], ph: 'e.g. Bedroom cupboard, under the bed', filter: true }), f('inside', "What's inside", '📦', 'links', { opt: true, noCol: true, ph: 'Search your budget items', links: [['bud', 'name', '🎯 Budget item', 'photo']] }), f('bud', 'Budget item', '🎯', 'ref', { ref: 'bud', rl: (r) => r.name, rimg: 'photo', none: '— Not in your budget', opt: true, noCol: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true },
   // personal, or which job or business; then its area: a life area, a business area, or both
+  // 💎 Lists › Values: what you (or a business / job) stand for, each with what it means and how it shows day to day
+  val: { f: [f('name', 'Value', '💎', 'text', { ph: 'e.g. Honesty, Customer first, Ownership' }),
+    f('icon', 'Icon', '😀', 'text', { opt: true, noCol: true, ph: 'An emoji, e.g. 🤝' }),
+    { ...BIZ_F, l: 'Whose value', none: '👤 Personal (mine)', noCol: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
+    f('meaning', 'What it means', '💭', 'text', { para: true, opt: true, ph: 'In one or two lines' }),
+    f('does', 'How it shows (we do)', '✅', 'text', { para: true, opt: true, ph: 'Behaviours, e.g. we say no early and clearly' }),
+    f('donts', 'What it isn’t (we don’t)', '🚫', 'text', { para: true, opt: true, ph: 'e.g. we don’t hide bad news' }),
+    f('why', 'Why it matters', '🎯', 'text', { para: true, opt: true }),
+    f('story', 'An example / story', '📖', 'text', { para: true, opt: true, noCol: true }),
+    f('rank', 'Rank', '🏆', 'number', { opt: true, ph: '1 = most important' }),
+    f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
+    f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'rank', asc: true, unique: 'name', uniqueIn: 'biz' },
   // ⚔️ Lists › Competitors (Work mode): the businesses you compete with, what they offer and charge, how strong they are,
   // and how you compare (strengths, weaknesses, your edge), for competitive analysis
   comp: { f: [f('name', 'Competitor', '⚔️', 'text', { ph: 'e.g. Zomato, a rival studio down the road' }),
@@ -1521,7 +1533,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }], hrAfter: true },
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' },
     { k: 'skin', t: 'Skin care', g: 'Belongings' }, { k: 'cloth', t: 'Grooming', g: 'Belongings' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },

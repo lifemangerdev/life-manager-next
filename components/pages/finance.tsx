@@ -2229,6 +2229,8 @@ export function Categories() {
   const biz = useBizAreas();
   const isWork = (r: any) => r.share === 'Work' || bizIds(r).length > 0;
   const used = (name: string, work = false) => list('exp').filter((r: any) => topCat(r.cat) === name && isWork(r) === work).length;
+  // 🎯 the budget items filed under a category (a business one: its work category, or a work item's category)
+  const budsIn = (name: string, work: boolean) => list('bud').filter((b: any) => !b.arch && (work ? topCat(b.catWork) === name || (isWork(b) && topCat(b.cat) === name) : !isWork(b) && topCat(b.cat) === name));
   // a category, or one sub-category ("Diet › Grocery")
   const usedIn = (value: string, work: boolean) => list('exp').filter((r: any) => isWork(r) === work && (r.cat === value || (!value.includes(SUB_SEP) && topCat(r.cat) === value))).length;
   // a starting set of business categories the first time (edit them freely)
@@ -2242,6 +2244,15 @@ export function Categories() {
       <h4>{c.name} {c.ready ? <span className="tag ready-tag" title="Ready: this category is sorted">✅ Sorted</span> : null}</h4>
       <div>{(c.subs || []).length ? c.subs.map((s: string) => <span key={s} className="tag">{s}</span>) : <span className="mu">No sub-categories</span>}</div>
       {tag ? <div>{tag}</div> : null}
+      {(() => {
+        const bs = budsIn(c.name, work);
+        return bs.length ? (
+          <div className="cat-buds">
+            <small className="mu">🎯 Budget items ({bs.length})</small>
+            <div>{bs.slice(0, 8).map((b: any) => <span key={b.id} className="tag withpic">{b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : null}{b.name}</span>)}{bs.length > 8 ? <span className="mu"> +{bs.length - 8} more</span> : null}</div>
+          </div>
+        ) : null;
+      })()}
       <small className="mu">{used(c.name, work)} expense{used(c.name, work) === 1 ? '' : 's'}</small>
     </>
   );

@@ -6,7 +6,7 @@ import { buildRows, keyOf, matchField, rowsFromPaste, sheetCsvUrl } from '@/lib/
 import { loadXlsx } from '@/lib/export';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, C, Field, isPinned, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, C, Field, isPinned, jobLabel, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { useStore } from '@/lib/store';
 import { cm, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
@@ -17,6 +17,7 @@ import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
+import { useScope } from '@/lib/scope';
 import { PlacesAnalytics } from './placesAnalytics';
 import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
 import { budgetOf } from './finance';
@@ -3218,6 +3219,42 @@ function FavSingers() {
       <Crud k="sing" editable pinnable editInName copyNames photoInTitle confirmDelete="singer" addLabel="Add singer" empty="No favourite singers yet: add one, or add the singers of your songs above."
         onAdded={(r) => { if (!r.photo && figPhoto(r)) patch('sing', r.id, { photo: figPhoto(r) }); }}
         extra={[{ l: 'Your songs', ic: '🎵', after: 'name', cell: (r) => { const xs = songsOf(r); return xs.length ? <span title={xs.map((m: any) => m.title).join(', ')}><b>{xs.length}</b> <span className="mu">· {xs.slice(0, 3).map((m: any) => m.title).join(', ')}{xs.length > 3 ? '…' : ''}</span></span> : <span className="mu">—</span>; } }]} />
+    </>
+  );
+}
+
+/**
+ * 💎 Lists › Values: what you stand for, and what each of your businesses and jobs does: a tab for 👤 Personal, each 🏢
+ * business and 💼 job (🗂️ All shows them together). The Personal / Work switch decides which tabs show.
+ */
+export function Values() {
+  const { list } = useStore();
+  const scope = useScope();
+  const owners: [string, string][] = [
+    ...(scope === 'work' ? [] : [['', '👤 Personal'] as [string, string]]),
+    ...(scope === 'life' ? [] : [
+      ...list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status)).map((b: any) => [String(b.id), `🏢 ${b.name || 'Business'}`] as [string, string]),
+      ...list('wk').filter((j: any) => !j.end).map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]),
+    ]),
+  ];
+  const tabs: [string, string][] = owners.length > 1 ? [['*', '🗂️ All'], ...owners] : owners;
+  const [pick, setPick] = useState<string>('');
+  const cur = tabs.find(([k]) => k === pick)?.[0] ?? tabs[0]?.[0] ?? '';
+  const ownerOf = (r: any) => String(([] as any[]).concat(r.biz ?? [])[0] ?? '');
+  const label = tabs.find(([k]) => k === cur)?.[1] || '';
+  return (
+    <>
+      {tabs.length > 1 ? (
+        <div className="sub" role="tablist" aria-label="Whose values">
+          {tabs.map(([k, l]) => <button key={k || 'me'} type="button" role="tab" aria-selected={k === cur} className={k === cur ? 'on' : ''} onClick={() => setPick(k)}>{l} ({k === '*' ? list('val').filter((r: any) => owners.some(([o]) => o === ownerOf(r))).length : list('val').filter((r: any) => ownerOf(r) === k).length})</button>)}
+        </div>
+      ) : null}
+      <Hint>{cur === '*' ? 'Every set of values together: yours, and each business’s and job’s.' : cur === '' ? 'What you stand for: what each value means to you, how it shows in what you do, and what it isn’t. Rank them to put the most important first.' : `What ${label.replace(/^\S+ /, '')} stands for: what each value means, how it shows in the work, and what it isn’t.`}</Hint>
+      <Crud key={cur || 'me'} k="val" editable pinnable editInName copyNames photoInTitle confirmDelete="value" addLabel="Add value"
+        filter={(r) => (cur === '*' ? owners.some(([o]) => o === ownerOf(r)) : ownerOf(r) === cur)}
+        defaults={cur && cur !== '*' ? { biz: cur } : undefined}
+        titleSuffix={(r) => (r.icon ? <span aria-hidden="true"> {r.icon}</span> : null)}
+        empty={cur === '*' ? 'No values yet.' : `No values yet for ${label.replace(/^\S+ /, '')}: add one, e.g. Honesty.`} />
     </>
   );
 }
