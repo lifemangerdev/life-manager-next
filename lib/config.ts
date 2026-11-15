@@ -556,6 +556,8 @@ export const C: Record<string, Collection> = {
       // which shows in that business's tab and uses its categories
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Group', 'Work'], filter: true }),
       { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']], filter: true },
+      // 🧩 the business area it was for (else its budget item's)
+      { ...WCAT_F, showWhen: ['share', ['Work']] as [string, string[]] },
       // a budget item or a dish (Diet › Dishes) picked here links the expense to it (its photo shows with the name)
       // and past expenses' names not in the budget (a name in both shows once, as the budget)
       f('desc', 'Name', '📝', 'combo', { from: [['bud', 'name', '🎯 Budget'], ['dish', 'name', '🍲 Dish'], ['crs', 'title', '🎓 Course'], ['exp', 'desc', '🧾 Past expense']], sl: (r) => ('desc' in r ? `🧾 Past expense${r.cat ? ` · ${r.cat}` : ''}` : 'title' in r ? `🎓 Course${r.plat ? ` · ${r.plat}` : ''}` : r.cat || r.cuisine), ph: 'Search budgets, dishes, courses and past expenses, or type a name' }),
@@ -598,7 +600,7 @@ export const C: Record<string, Collection> = {
     sort: 'date',
     // the add / edit form in three boxes: what it was, what it cost and who was paid, and the rest
     sections: [
-      ['📝 Main', ['share', 'biz', 'desc', 'date', 'time', 'cat', 'nw', 'tags']],
+      ['📝 Main', ['share', 'biz', 'wcat', 'desc', 'date', 'time', 'cat', 'nw', 'tags']],
       ['💵 Qty & amount', ['qty', 'unit', 'amt', 'with', 'split', 'mine', 'payer', 'pay', 'bank', 'acct', 'debt', 'merch', 'brand', 'direct']],
       ['🗂️ Other', ['plc', 'notes', 'att']],
     ],
@@ -913,6 +915,8 @@ export const C: Record<string, Collection> = {
       f('side', 'Personal or professional?', '🧭', 'select', { o: ['Personal', 'Professional', 'Both', 'Other'], filter: true }),
       // one of your businesses (its id: the contact shows in that business's tab) or one of your jobs ("wk:<id>")
       { ...BIZ_F, l: 'Which work', many: true, ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
+      // 🧩 their business area / department (a business area's page lists them under Team)
+      { ...WCAT_F, l: 'Business area / department', showWhen: ['side', ['Professional', 'Both']] as [string, string[]] },
       f('bizRel', 'Professional relationship', '💼', 'chips', { o: ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'], ph: 'Select one or more professional relationships', noCreate: true, full: true, opt: true, filter: true, labelWhen: ['side', ['Personal'], 'Relationship'], showWhen: ['side', ['Personal', 'Professional', 'Both']], needWhen: (fd) => ['Professional', 'Both'].includes(String(fd.get('side') || '')) }),
       f('teamStatus', 'Team status', '👥', 'select', { o: ['Active', 'Applicant', 'Left'], default: 'Active', filter: true, showWhen: ['bizRel', ['Team']] }),
       // "Add in budget?": someone you pay for work gets a budget item; staff with a designation use the designation as the budget item instead of their name
@@ -1369,6 +1373,8 @@ export const C: Record<string, Collection> = {
       // asked first: personal, a business's (Which business: its own tab), or both
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
       { ...BIZ_F, l: 'Which business or job', many: true, showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
+      // 🧩 the business area it serves (Lists › Areas › a business area's page lists it under Vendors)
+      { ...WCAT_F, showWhen: ['share', ['Work', 'Both']] as [string, string[]] },
       f('isLead', 'Lead?', '🎯', 'checkbox', { filter: true, showWhen: ['share', ['Work', 'Both']] }),
       f('isCust', 'Customer?', '🛒', 'checkbox', { filter: true, showWhen: ['share', ['Work', 'Both']] }),
       f('name', 'Vendor / Brand', '🏪', 'combo', { from: OWN_WORK, ph: 'Type a name, or pick a business or job of yours' }), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), // a work vendor picks from the business categories and the Work categories (Settings › Business); one for Both, from those and the personal ones too
@@ -1395,7 +1401,7 @@ export const C: Record<string, Collection> = {
     asc: true,
     // the add / edit form in two boxes: who they are, and the rest
     sections: [
-      ['📝 Main', ['name', 'logo', 'share', 'biz', 'isLead', 'isCust', 'vcat', 'bnature', 'pref']],
+      ['📝 Main', ['name', 'logo', 'share', 'biz', 'wcat', 'isLead', 'isCust', 'vcat', 'bnature', 'pref']],
       ['🗂️ Other', ['addr', 'sect', 'bldg', 'web', 'phone', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
     ],
   },

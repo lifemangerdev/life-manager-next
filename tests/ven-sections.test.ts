@@ -4,7 +4,7 @@ import { C } from '@/lib/config';
 it('a vendor form comes in Main and Other boxes, every asked field in one', () => {
   const s = C.ven.sections!;
   expect(s.map(([t]) => t)).toEqual(['📝 Main', '🗂️ Other']);
-  expect(s[0][1].filter((n) => n !== 'biz')).toEqual(['name', 'logo', 'share', 'isLead', 'isCust', 'vcat', 'bnature', 'pref']);
+  expect(s[0][1].filter((n) => n !== 'biz')).toEqual(['name', 'logo', 'share', 'wcat', 'isLead', 'isCust', 'vcat', 'bnature', 'pref']);
   expect(s[1][1].filter((n) => ['addr', 'bldg', 'tags', '__pics', 'notes'].includes(n))).toEqual(['addr', 'bldg', 'tags', '__pics', 'notes']);
   // 🏢 the building, from Lists › Places › Office buildings (a new one can be added right there)
   expect(C.ven.f.find((f) => f.n === 'bldg')).toMatchObject({ t: 'ref', ref: 'bldg', addNew: 'office building' });

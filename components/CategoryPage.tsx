@@ -8,12 +8,13 @@ import { lifeAreaFields, PRODCAT_KEY } from '@/lib/config';
  * 🗂️ A category as a page: everything filed under one life area, product category, finance or business category,
  * a list for each kind of item (only those with something in it), each editable as usual — and adding there starts in it.
  */
-export type CatGroup = { k: string; label: string; field: string | string[]; defaults?: Record<string, string> };
+// always: listed even when empty (so one can be added there); match: its own test instead of `field` (e.g. through a link)
+export type CatGroup = { k: string; label: string; field: string | string[]; defaults?: Record<string, string>; always?: boolean; match?: (r: any, name: string, list: (k: string) => any[]) => boolean };
 
 const norm = (v: any) => String(v ?? '').trim().toLowerCase();
 /** Whether a value is this category or one of its subs ("Diet" takes "Diet › Grocery"). */
 export const inCat = (v: any, name: string) => ([] as any[]).concat(v ?? []).some((x) => { const a = norm(x), b = norm(name); return !!b && (a === b || a.startsWith(b + ' › ')); });
-const matches = (r: any, g: CatGroup, name: string) => ([] as string[]).concat(g.field).some((f) => inCat(r?.[f], name));
+const matches = (r: any, g: CatGroup, name: string, list: (k: string) => any[]) => (g.match ? g.match(r, name, list) : ([] as string[]).concat(g.field).some((f) => inCat(r?.[f], name)));
 
 // what each kind of item is called on a category's page
 const LABEL: Record<string, string> = {
@@ -27,8 +28,21 @@ export const lifeAreaGroups = (): CatGroup[] => {
   lifeAreaFields().forEach(([k, n]) => by.set(k, [...(by.get(k) || []), n]));
   return [...by].filter(([k]) => LABEL[k]).map(([k, fields]) => ({ k, label: LABEL[k], field: fields }));
 };
-/** 🧩 a business area: work tasks, habits, schedule activities, time tracked, goals and ideas. */
-export const workAreaGroups = (): CatGroup[] => ['todo', 'hab', 'sch', 'schi', 'tt', 'goal', 'idea'].map((k) => ({ k, label: LABEL[k], field: 'wcat', defaults: k === 'goal' || k === 'idea' ? { area: 'Work' } : { cat: 'Work' } }));
+/**
+ * 🧩 a business area as a page: its 👥 Team, 🏪 Vendors, 🏔️ Goals, ✅ To-dos, 🎯 Budget and 💸 Expenses, always (each can be
+ * added to right there, starting in this area), then its habits, schedule, time tracked and ideas when it has any.
+ * An expense counts when it's filed under the area, or its budget item is.
+ */
+export const workAreaGroups = (): CatGroup[] => [
+  { k: 'con', label: '👥 Team', field: 'wcat', always: true, defaults: { side: 'Professional' } },
+  { k: 'ven', label: '🏪 Vendors', field: 'wcat', always: true, defaults: { share: 'Work' } },
+  { k: 'goal', label: '🏔️ Goals', field: 'wcat', always: true, defaults: { kind: 'Goal', share: 'Work', area: 'Work' } },
+  { k: 'todo', label: '✅ To-dos', field: 'wcat', always: true, defaults: { cat: 'Work', share: 'Work' } },
+  { k: 'bud', label: '🎯 Budget', field: 'wcat', always: true, defaults: { share: 'Work' } },
+  { k: 'exp', label: LABEL.exp, field: 'wcat', always: true, defaults: { share: 'Work' },
+    match: (r, name, list) => inCat(r?.wcat, name) || (!!r?.bud && inCat(list('bud').find((b: any) => String(b.id) === String(r.bud))?.wcat, name)) },
+  ...['hab', 'sch', 'schi', 'tt', 'idea'].map((k) => ({ k, label: LABEL[k], field: 'wcat', defaults: k === 'idea' ? { area: 'Work' } : { cat: 'Work' } })),
+];
 /** 🛍️ a product category: budget items and expenses. */
 export const productGroups = (): CatGroup[] => [{ k: 'bud', label: LABEL.bud, field: 'pcatg' }, { k: 'exp', label: LABEL.exp, field: 'pcatg' }, { k: 'ven', label: LABEL.ven, field: 'pcatg' }];
 /** 🏷️ a finance category (personal or business): expenses, budget items and vendors. */
@@ -37,8 +51,8 @@ export const financeGroups = (): CatGroup[] => [{ k: 'exp', label: LABEL.exp, fi
 export function CategoryPage({ cat, kind, groups, onBack }: { cat: any; kind: string; groups: CatGroup[]; onBack: () => void }) {
   const { list } = useStore();
   const name = String(cat?.name || '');
-  const filled = groups.map((g) => ({ g, n: list(g.k).filter((r: any) => matches(r, g, name)).length }));
-  const shown = filled.filter((x) => x.n);
+  const filled = groups.map((g) => ({ g, n: list(g.k).filter((r: any) => matches(r, g, name, list)).length }));
+  const shown = filled.filter((x) => x.n || x.g.always);
   return (
     <div className="catpage">
       <div className="catpage-h">
@@ -47,13 +61,15 @@ export function CategoryPage({ cat, kind, groups, onBack }: { cat: any; kind: st
         <span className="mu">{kind}</span>
       </div>
       {shown.length ? <Stats>{shown.map(({ g, n }) => <Stat key={g.k} l={g.label} v={String(n)} />)}</Stats> : <p className="mu">Nothing is filed under {name} yet.</p>}
+      {/* jump to a section */}
+      {shown.length > 3 ? <nav className="catpage-nav" aria-label="Sections">{shown.map(({ g, n }) => <a key={g.k} href={`#cat-${g.k}`} className="tag">{g.label} ({n})</a>)}</nav> : null}
       {shown.map(({ g, n }) => {
         const first = ([] as string[]).concat(g.field)[0];
         return (
-          <section key={g.k} className="catpage-sec">
+          <section key={g.k} id={`cat-${g.k}`} className="catpage-sec">
             <h3>{g.label} <span className="mu">({n})</span></h3>
             {/* the usual list, just this category's; one added here starts in it */}
-            <Crud k={g.k} filter={(r: any) => matches(r, g, name)} editable defaults={{ ...g.defaults, [first]: name }} empty={`Nothing in ${name}.`} />
+            <Crud k={g.k} filter={(r: any) => matches(r, g, name, list)} editable defaults={{ ...g.defaults, [first]: name }} empty={`Nothing in ${name} yet: ＋ add one here and it’s filed under ${name}.`} />
           </section>
         );
       })}
