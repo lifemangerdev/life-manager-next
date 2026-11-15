@@ -38,3 +38,31 @@ describe('⏱️ time blocking in the Day view', () => {
     expect(DAY_STEPS.map(([, , px]) => px)).toEqual([...DAY_STEPS.map(([, , px]) => px)].sort((a, b) => b - a));
   });
 });
+
+describe('🏔️ goals with times', () => {
+  it('a goal with a start time is a block until its end time; with only a deadline time, the 30 min before it', () => {
+    const l = (k: string) => (k === 'goal' ? [
+      { id: 1, title: 'Draft deck', by: '2026-11-16', from: '11:00', to: '12:30' },
+      { id: 2, title: 'Send invoice', by: '2026-11-16', byT: '17:00' },
+      { id: 3, title: 'Plan trip', by: '2026-11-16' },
+    ] : []);
+    const { timed, anytime } = plansOn('2026-11-16', l);
+    expect(timed.find((x) => x.title === 'Draft deck')).toMatchObject({ s: 660, e: 750, kind: 'goal' });
+    expect(timed.find((x) => x.title === 'Send invoice')).toMatchObject({ s: 990, e: 1020 });
+    expect(anytime.map((x) => x.title)).toEqual(['🏔️ Plan trip (target)']);
+  });
+});
+
+describe('🔁 habits in the Day view', () => {
+  it('a habit due that day is a block at its time; one with no time an anytime chip; a paused one isn’t shown', () => {
+    const l = (k: string) => (k === 'hab' ? [
+      { id: 1, name: 'Meditate', rec: 'Daily', from: '06:00', to: '06:20' },
+      { id: 2, name: 'Read', rec: 'Daily' },
+      { id: 3, name: 'Old habit', rec: 'Daily', from: '07:00', arch: true },
+    ] : []);
+    const { timed, anytime } = plansOn('2026-11-16', l);
+    expect(timed.map((x) => [x.title, x.s, x.e, x.kind])).toEqual([['Meditate', 360, 380, 'hab']]);
+    expect(anytime.map((x) => x.title)).toEqual(['🔁 Read']);
+    expect(plansOn('2026-11-16', l, { todo: true, goal: true, ev: true, hab: false }).timed).toEqual([]);
+  });
+});

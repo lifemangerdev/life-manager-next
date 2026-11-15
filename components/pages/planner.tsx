@@ -2065,7 +2065,7 @@ export function ScheduleWeek() {
 export const DAY_STEPS: [number, string, number][] = [[15, '15 min', 176], [30, '30 min', 112], [45, '45 min', 80], [60, '1 hr', 52]];
 const toMins = (t?: string) => (t && /^\d{1,2}:\d{2}/.test(t) ? +t.split(':')[0] * 60 + +t.split(':')[1].slice(0, 2) : -1);
 const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
-type Plans = { todo: boolean; goal: boolean; ev: boolean };
+type Plans = { todo: boolean; goal: boolean; ev: boolean; hab?: boolean };
 
 /**
  * ⏱️ For time blocking: a day's to-dos, goals and calendar events, as blocks (timed ones) and chips (untimed ones).
@@ -2073,8 +2073,8 @@ type Plans = { todo: boolean; goal: boolean; ev: boolean };
  * event or meeting at its time, for 30 min. A goal is a chip on its target date or start date.
  */
 export function plansOn(day: string, list: (k: string) => any[], want: Plans = { todo: true, goal: true, ev: true }) {
-  const timed: { id: string; kind: 'todo' | 'ev'; title: string; s: number; e: number; ic: string }[] = [];
-  const anytime: { id: string; kind: 'todo' | 'goal' | 'ev'; title: string }[] = [];
+  const timed: { id: string; kind: 'todo' | 'ev' | 'goal' | 'hab'; title: string; s: number; e: number; ic: string }[] = [];
+  const anytime: { id: string; kind: 'todo' | 'goal' | 'ev' | 'hab'; title: string }[] = [];
   if (want.todo) list('todo').filter((t: any) => t.due === day && todoOpen(t) && !t.arch).forEach((t: any) => {
     const title = safeText(t.text) || 'To-do', s = toMins(t.from) >= 0 ? toMins(t.from) : toMins(t.dueT);
     if (s < 0) return void anytime.push({ id: `todo-${t.id}`, kind: 'todo', title });
@@ -2088,10 +2088,56 @@ export function plansOn(day: string, list: (k: string) => any[], want: Plans = {
     else timed.push({ id: `${k}-${x.id}`, kind: 'ev', title, s, e: Math.min(s + 30, 1440), ic });
   }));
   if (want.goal) list('goal').filter((g: any) => !g.arch && g.status !== 'Completed').forEach((g: any) => {
-    if (g.by === day) anytime.push({ id: `goal-${g.id}`, kind: 'goal', title: `🏔️ ${safeText(g.title) || 'Goal'} (target)` });
-    else if (g.start === day) anytime.push({ id: `goal-${g.id}`, kind: 'goal', title: `▶️ ${safeText(g.title) || 'Goal'} starts` });
+    if (g.by !== day && g.start !== day) return;
+    const title = safeText(g.title) || 'Goal';
+    // ⏰ with a Start time (or a Deadline time) it's a block: Start–End, else 30 min up to the deadline
+    const s0 = toMins(g.from), end = toMins(g.to) >= 0 ? toMins(g.to) : toMins(g.byT);
+    const s = s0 >= 0 ? s0 : end >= 0 && g.by === day ? Math.max(0, end - 30) : -1;
+    if (s >= 0) return void timed.push({ id: `goal-${g.id}`, kind: 'goal', title, s, e: Math.min(end > s ? end : s + 30, 1440), ic: '🏔️' });
+    anytime.push({ id: `goal-${g.id}`, kind: 'goal', title: g.by === day ? `🏔️ ${title} (target)` : `▶️ ${title} starts` });
   });
+  // 🔁 habits due that day (not paused), at their time; one with no time is an anytime chip
+  if (want.hab !== false) { const habs = list('hab'); activeHabits(habs).filter((h: any) => h.name && habDueOn(h, day, habs)).forEach((h: any) => {
+    const title = safeText(h.name), s = toMins(h.from);
+    if (s < 0) return void anytime.push({ id: `hab-${h.id}`, kind: 'hab', title: `🔁 ${title}` });
+    const e = toMins(h.to);
+    timed.push({ id: `hab-${h.id}`, kind: 'hab', title, s, e: Math.min(e > s ? e : s + (+h.minDur > 0 ? +h.minDur : 30), 1440), ic: '🔁' });
+  }); }
   return { timed, anytime };
+}
+
+/**
+ * ⏱️ Today's / Tomorrow's schedule: the day's to-dos, goals and calendar events that have a time, in time order, for
+ * time blocking next to the activities. ✓ finishes a to-do or goal. Each rings a reminder at its start (Settings ›
+ * Reminders › To-dos & goals), like the activities do.
+ */
+function TimeBlocks({ date, label }: { date: string; label: string }) {
+  const list = useScopedList();
+  const { patch } = useStore();
+  // (habits have their own tracker on this page; the Day view shows them as blocks)
+  const { timed } = plansOn(date, list, { todo: true, goal: true, ev: true, hab: false });
+  if (!timed.length) return null;
+  const rowOf = (id: string) => { const k = id.slice(0, id.indexOf('-')), rid = id.slice(id.indexOf('-') + 1); return [k, list(k).find((x: any) => String(x.id) === rid)] as const; };
+  const nowM = new Date().getHours() * 60 + new Date().getMinutes();
+  return (
+    <Card title={`⏱️ Time blocks ${label}: to-dos, goals and events (${timed.length})`}>
+      <ul className="tblocks">
+        {[...timed].sort((a, b) => a.s - b.s).map((p) => {
+          const [k, r] = rowOf(p.id);
+          const now = label === 'today' && nowM >= p.s && nowM < p.e, over = label === 'today' && nowM >= p.e;
+          return (
+            <li key={p.id} className={(now ? 'now ' : '') + (over ? 'over' : '')}>
+              {r && (k === 'todo' || k === 'goal') ? <input type="checkbox" checked={false} onChange={() => patch(k, r.id, { status: 'Completed', ...(k === 'todo' ? { done: true } : {}) })} aria-label={`Done: ${p.title}`} title="Mark it done" /> : <span aria-hidden="true" style={{ width: 16 }} />}
+              <b className="tblocks-t">{fmtTime(hhmm(p.s))} ~ {fmtTime(hhmm(p.e))}</b>
+              <span>{p.ic} {p.title}</span>
+              <span className="mu" style={{ fontSize: 12 }}>{p.kind === 'todo' ? 'To-do' : p.kind === 'goal' ? 'Goal' : p.kind === 'hab' ? 'Habit' : 'Event'}{now ? ' · now' : ''}</span>
+            </li>
+          );
+        })}
+      </ul>
+      <p className="mu" style={{ margin: '6px 0 0', fontSize: 12 }}>🔔 Each rings a reminder at its start time (Settings › Reminders › To-dos & goals). Give a to-do or goal a Start time to block it here.</p>
+    </Card>
+  );
 }
 
 /**
@@ -2110,7 +2156,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
   const cats = raw(PROD_CATS_KEY);
   // ⏱️ the grid step, and which of to-dos / goals / events show: remembered in this browser
   const [step, setStepState] = useState(60);
-  const [want, setWantState] = useState<Plans>({ todo: true, goal: true, ev: true });
+  const [want, setWantState] = useState<Plans>({ todo: true, goal: true, ev: true, hab: true });
   useEffect(() => { try { const v = +(localStorage.getItem('lifemgr-dayv-step') || 0); if (DAY_STEPS.some(([m]) => m === v)) setStepState(v); const w = JSON.parse(localStorage.getItem('lifemgr-dayv-plans') || 'null'); if (w && typeof w === 'object') setWantState((x) => ({ ...x, ...w })); } catch {} }, []);
   const setStep = (v: number) => { setStepState(v); try { localStorage.setItem('lifemgr-dayv-step', String(v)); } catch {} };
   const toggle = (key: keyof Plans) => setWantState((x) => { const n = { ...x, [key]: !x[key] }; try { localStorage.setItem('lifemgr-dayv-plans', JSON.stringify(n)); } catch {} return n; });
@@ -2118,7 +2164,11 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
   // `only`: just some of the activities (e.g. one business's, on the ideal schedule's business tabs)
   const due = list(k).filter((x: any) => occursOn(x, day) && (!only || only(x)) && (!fixed || !skippedOn(x, day))).map((x: any) => (fixed ? onDay(x, day) : x));
   const untimed = due.filter((x: any) => toMins(x.from) < 0);
-  const plans = plansOn(day, list, want);
+  const plans0 = plansOn(day, list, want);
+  // a habit that is also one of the day's activities (Also a habit?) shows once, as the activity
+  const actNames = new Set(due.map((x: any) => String(x.title || '').trim().toLowerCase()));
+  const notAct = (p: { kind: string; title: string }) => p.kind !== 'hab' || !actNames.has(p.title.replace(/^🔁 /, '').trim().toLowerCase());
+  const plans = { timed: plans0.timed.filter(notAct), anytime: plans0.anytime.filter(notAct) };
   // one segment per block on screen: [start, end) in minutes; a plan is a to-do or event block
   type Seg = { x: any; s: number; e: number; col: number; cols: number; plan?: (typeof plans.timed)[number] };
   const segs: Seg[] = [];
@@ -2165,14 +2215,14 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
         {fixed ? null : <button onClick={() => shift(-1)} aria-label="Previous day">‹</button>}
         <b>{new Date(day + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'short' })}</b>
         {fixed ? null : <><button onClick={() => shift(1)} aria-label="Next day">›</button><button onClick={() => setDay(today())}>Today</button></>}
-        <span className="mu" style={{ fontSize: 13, marginLeft: 'auto' }}>{acts.length ? `${due.length - untimed.length} timed · ${fmtSpan(total)}` : 'Nothing timed on this day'}{plans.timed.length ? ` · ${plans.timed.length} to-do / event block${plans.timed.length === 1 ? '' : 's'}` : ''}</span>
+        <span className="mu" style={{ fontSize: 13, marginLeft: 'auto' }}>{acts.length ? `${due.length - untimed.length} timed · ${fmtSpan(total)}` : 'Nothing timed on this day'}{plans.timed.length ? ` · ${plans.timed.length} to-do / goal / habit / event block${plans.timed.length === 1 ? '' : 's'}` : ''}</span>
       </div>
       <div className="dayv-tools">
         <span className="vtog" role="group" aria-label="Show a line every">
           {DAY_STEPS.map(([m, l]) => <button key={m} type="button" className={step === m ? 'on' : ''} aria-pressed={step === m} onClick={() => setStep(m)}>{l}</button>)}
         </span>
         <span className="dayv-show" role="group" aria-label="Also show">
-          {([['todo', '✅ To-dos'], ['goal', '🏔️ Goals'], ['ev', '📌 Events']] as const).map(([key, l]) => <label key={key}><input type="checkbox" checked={want[key]} onChange={() => toggle(key)} /> {l}</label>)}
+          {([['todo', '✅ To-dos'], ['goal', '🏔️ Goals'], ['hab', '🔁 Habits'], ['ev', '📌 Events']] as const).map(([key, l]) => <label key={key}><input type="checkbox" checked={want[key] !== false} onChange={() => toggle(key)} /> {l}</label>)}
         </span>
       </div>
       {untimed.length || plans.anytime.length ? (
@@ -2193,9 +2243,9 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
               const h = ((g.e - g.s) / 60) * HOUR_PX;
               const pos = { top: (g.s / 60) * HOUR_PX, height: Math.max(h - 2, 18), left: `calc(${(g.col / g.cols) * 100}% + 2px)`, width: `calc(${100 / g.cols}% - 4px)` };
               if (g.plan) return (
-                <div key={g.x.id + '-' + i} className={`dayv-card dayv-plan dayv-${g.plan.kind}` + (h < 40 ? ' tight' : '')} style={pos} title={`${g.plan.kind === 'todo' ? 'To-do' : 'Event'}: ${g.plan.title} · ${fmtTime(hhmm(g.s))} ~ ${fmtTime(hhmm(g.e))}`}>
+                <div key={g.x.id + '-' + i} className={`dayv-card dayv-plan dayv-${g.plan.kind}` + (h < 40 ? ' tight' : '')} style={pos} title={`${g.plan.kind === 'todo' ? 'To-do' : g.plan.kind === 'goal' ? 'Goal' : g.plan.kind === 'hab' ? 'Habit' : 'Event'}: ${g.plan.title} · ${fmtTime(hhmm(g.s))} ~ ${fmtTime(hhmm(g.e))}`}>
                   <b>{g.plan.ic} {g.plan.title}</b>
-                  <small>{fmtTime(hhmm(g.s))} ~ {fmtTime(hhmm(g.e))} · {g.plan.kind === 'todo' ? 'To-do' : 'Event'}</small>
+                  <small>{fmtTime(hhmm(g.s))} ~ {fmtTime(hhmm(g.e))} · {g.plan.kind === 'todo' ? 'To-do' : g.plan.kind === 'goal' ? 'Goal' : g.plan.kind === 'hab' ? 'Habit' : 'Event'}</small>
                 </div>
               );
               const c = colorOf(g.x.cat);
@@ -2473,6 +2523,7 @@ export function ScheduleIdeal() {
               onClick={() => list('schi').forEach((r: any) => { if (mine(r) && occursOn(r, date) && (changedOn(r, date) || skippedOn(r, date))) patch('schi', r.id, { times: withDayTimes(r, date, r.from || '', r.to || '', today()), skip: withSkip(r, date, false, today()) }); })}>📋 Make same as ideal schedule{moved + removed.length ? ` (${moved + removed.length} change${moved + removed.length === 1 ? '' : 's'})` : ''}</button>
           </div>
           <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time {label}: <b style={{ color: 'var(--tx)' }}>{totalOf(onIt) || '0 min (0 hr)'}</b> across {onIt.length} activit{onIt.length === 1 ? 'y' : 'ies'}</p>
+          {mode === 'day' ? null : <TimeBlocks date={date} label={label} />}
           {/* 🕒 that day on a 24-hour grid, with its to-dos, goals and calendar events for time blocking */}
           {mode === 'day' ? <><SunLine day={date} onSettings={() => navTo('set', 'x')} /><DayTimeline k="schi" only={biz === '*' ? undefined : mine} fixed={date} /></> : <Crud
             key={`${biz}-${which}`}

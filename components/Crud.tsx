@@ -2412,6 +2412,21 @@ export function Crud({
     });
   };
   // a linked row ('ref' with `pull`): picking it copies its times etc. in (`fill`), and shows its `lock` fields as fixed
+  // ⏰ a field that follows another (End time ← Due time): it takes the new value while it's empty or still what it
+  // took last (or had when the form opened); once changed by hand it stays
+  const applyFollow = (form: HTMLFormElement, name?: string) => {
+    const el = form.elements as any;
+    c.f.filter((f) => f.follow).forEach((f) => {
+      const box = el[f.n], src = el[f.follow!];
+      if (!(box instanceof HTMLInputElement) || !(src instanceof HTMLInputElement)) return;
+      const key = `follow${f.n}`;
+      if (!name) { form.dataset[key] = src.value; if (!box.value && src.value) box.value = src.value; return; }
+      if (name !== f.follow) return;
+      const was = form.dataset[key] ?? '';
+      if (!box.value || box.value === was) box.value = src.value;
+      form.dataset[key] = src.value;
+    });
+  };
   const applyPull = (form: HTMLFormElement, name?: string) => {
     const el = form.elements as any;
     c.f.filter((f) => f.pull).forEach((f) => {
@@ -2832,7 +2847,7 @@ export function Crud({
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
     const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
     return (
-      <form key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => { const n = (e as CustomEvent<string>).detail; autoCalc(el, n); applyHideWhen(el); applyPull(el, n); changeRef.current?.(el, n); }); autoCalc(el); applyHideWhen(el); applyPull(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
+      <form key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => { const n = (e as CustomEvent<string>).detail; autoCalc(el, n); applyHideWhen(el); applyPull(el, n); changeRef.current?.(el, n); }); autoCalc(el); applyHideWhen(el); applyPull(el); applyFollow(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyFollow(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
         {(() => {
           const one = (f: Field) => (() => {
           // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange

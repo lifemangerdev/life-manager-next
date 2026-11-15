@@ -203,6 +203,12 @@ export function Reminders() {
         const at = x.from || x.dueT;
         if (x.due === day && at && x.text && x.status !== 'Completed') soon(at, x.text, x.from ? x.to : undefined, 'todo', 'x', undefined, rowScope(C.todo, x) === 'work', ['todo', x]);
       });
+      // 🏔️ goals (and to-dos kept as goals) on their target or start date, at their start time (else their deadline time):
+      // the same ✅ To-dos & goals switch in Settings › Reminders
+      if (remOn(profRef.current, 'todo')) listRef.current('goal').forEach((x: any) => {
+        const at = x.from || (x.by === day ? x.byT : '');
+        if ((x.by === day || x.start === day) && at && x.title && x.status !== 'Completed' && !x.arch) soon(at, x.title, x.from ? x.to || x.byT : undefined, 'goals', 'x', undefined, rowScope(C.goal, x) === 'work', ['goal', x]);
+      });
       // 📅 calendar events today, at their time
       listRef.current('ev').forEach((x: any) => { if (x.date === day && x.time && x.title) soon(x.time, x.title, undefined, 'cal', 'x', undefined, undefined, ['ev', x]); });
       // a time entry added before it ended (start + duration, or start – end, today) whose time is now up
