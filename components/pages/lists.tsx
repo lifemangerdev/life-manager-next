@@ -8,6 +8,7 @@ import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
 import { bizIds, C, Field, isPinned, jobLabel, MOODS, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
+import { activities } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { cm, fmtDate, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
@@ -205,6 +206,13 @@ export function ListsOverview() {
   const ideas = list('idea').filter((x: any) => !['Done', 'Dropped'].includes(x.status)).length;
   const inStock = list('sw').filter((x: any) => x.stock).length;
   const weak = list('word').filter(isWeakness);
+  const scope = useScope(), scoped = useScopedList();
+  // only the cards whose tab the sidebar shows in this mode (e.g. 😊 Feelings & mood is personal, 🧑‍💼 Roles is work)
+  const shownHere = (k: string) => { const s = NAV.find((x) => x.k === 'lists')?.subs.find((x) => x.k === k); return !s || ((!s.scope || s.scope === scope) && s.hideIn !== scope); };
+  const acts = activities({ sch: scoped('sch'), schi: scoped('schi'), hab: scoped('hab') });
+  const moods = list('mood'), todayMood = moods.filter((m: any) => m.date === today()).sort((a: any, b: any) => String(b.time || '').localeCompare(String(a.time || '')))[0];
+  const moodDays = new Set(moods.map((m: any) => m.date)).size;
+  const roles = scoped('role');
   // newest items across these lists
   const LISTS: [string, string, string, string][] = [
     ['pcat', '🧭', 'Areas', 'name'], ['plc', '📍', 'Places', 'title'], ['pw', '🔑', 'Passwords', 'site'], ['idea', '💡', 'Ideas', 'title'],
@@ -229,12 +237,16 @@ export function ListsOverview() {
       </div>
       <div className="hg">
         <HomeCard cover bare={noInfo} go="lists:area" icon="🧭" title="Areas" rows={[['Life areas', n('pcat')], ['With a cover photo', list('pcat').filter((a: any) => a.photo).length]]} />
-        <HomeCard cover bare={noInfo} go="lists:plc" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
+        <HomeCard cover bare={noInfo} go="lists:val" icon="💎" title="Values" rows={[['Values', scoped('val').length], ['With a cover photo', scoped('val').filter((v: any) => v.photo).length]]} />
+                <HomeCard cover bare={noInfo} go="lists:plc" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
         <HomeCard cover bare={noInfo} go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
         <HomeCard cover bare={noInfo} go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
         <HomeCard cover bare={noInfo} go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} />
-        <HomeCard cover bare={noInfo} go="lists:skin" icon="🧴" title="Skin care" rows={[[ 'Face packs', skinCareCount('face')], ['Hair packs', skinCareCount('hair')]]} />
-        <HomeCard cover bare={noInfo} go="lists:cloth" icon="🧴" title="Grooming" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} />
+        <HomeCard cover bare={noInfo} go="lists:act" icon="🧩" title="Activity list" rows={[['Activities', acts.filter((a) => a.uses.some((u) => u.main)).length], ['Sub-activities', acts.filter((a) => a.uses.some((u) => !u.main)).length], ['With a photo', acts.filter((a) => a.photo).length]]} />
+        {shownHere('mood') ? <HomeCard cover bare={noInfo} go="lists:mood" icon="😊" title="Feelings & mood" rows={[['Today', todayMood ? todayMood.mood : '—'], ['Days logged', moodDays], ['Logs', moods.length]]} /> : null}
+        {shownHere('role') ? <HomeCard cover bare={noInfo} go="lists:role" icon="🧑‍💼" title="Roles (designations)" rows={[['Roles', roles.length], ['People with a role', list('con').filter((c: any) => !c.arch && ([] as any[]).concat(c.desig || c.role || []).filter(Boolean).length).length]]} /> : null}
+        {shownHere('skin') ? <HomeCard cover bare={noInfo} go="lists:skin" icon="🧴" title="Skin care" rows={[[ 'Face packs', skinCareCount('face')], ['Hair packs', skinCareCount('hair')]]} /> : null}
+        {shownHere('cloth') ? <HomeCard cover bare={noInfo} go="lists:cloth" icon="🧴" title="Grooming" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} /> : null}
         <HomeCard cover bare={noInfo} go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
         <HomeCard cover bare={noInfo} go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.inside || []).length, 0)]]} />
         <HomeCard cover bare={noInfo} go="lists:ven" icon="🏢" title="Organization" rows={[['Vendors', n('ven')], ['Leads', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Lead')).length], ['Customers', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Customer')).length]]} />
