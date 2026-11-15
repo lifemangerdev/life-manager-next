@@ -16,7 +16,7 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => stor
 
 it('office building form: Main (name, photos, address, Google Maps location, sector, road, companies) and Other (notes)', () => {
   // photos (the cover and more) in Main, right after the name
-  expect(C.bldg.sections).toEqual([['📝 Main', ['name', 'eclass', 'dev', 'photo', '__pics', 'addr', 'city', 'state', 'country', 'pin', 'sect', 'road', 'orgs']], ['🗂️ Other', ['notes']]]);
+  expect(C.bldg.sections).toEqual([['📝 Main', ['name', 'eclass', 'dev', 'pstat', 'photo', 'addr', 'city', 'state', 'country', 'pin', 'sect', 'road', 'orgs']], ['🗂️ Other', ['__pics', 'notes']]]);
   // one or several sectors, searched and picked; at least one
   expect(C.bldg.f.find((f) => f.n === 'sect')).toMatchObject({ t: 'ref', ref: 'sect', many: true, search: true });
   expect(C.bldg.f.find((f) => f.n === 'sect')!.opt).toBeFalsy();

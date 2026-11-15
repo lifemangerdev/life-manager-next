@@ -46,7 +46,7 @@ export function GroupByView({ k, fields, rows, onOpen, nameOf, photoF, readOnly 
   const SEP = ' › ';
   const subbed = !many && rows.some((r) => values(r).some((v) => v.includes(SEP)));
   const top = (v: string) => (subbed ? v.split(SEP)[0] : v);
-  const opts = f.t === 'checkbox' ? yn : Array.isArray(f.o) ? (f.o as string[]) : [];
+  const opts = f.t === 'checkbox' ? yn : Array.isArray(f.o) ? f.o.flatMap((x: any) => (typeof x === 'string' ? [x] : [...(x.self ? [x.g] : []), ...(x.o || []).map((y: string) => `${x.g} › ${y}`)])) : [];
   const move = (r: any, g: string) => {
     if (g === none) return patch(k, r.id, { [f.n]: f.t === 'checkbox' ? false : many ? [] : '', edited: new Date().toISOString() });
     let v: any = g;

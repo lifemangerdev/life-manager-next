@@ -537,7 +537,7 @@ function WordProp({ f, w }: { f: Field; w: any }) {
       {shown ? (f.n === 'word' ? shown : <LinkText text={shown} />) : <span className="mu">＋ Add</span>} <span className="wprop-ic" aria-hidden="true">✏️</span>
     </button>
   );
-  const opts: string[] = t === 'select' || t === 'combo' ? [...(Array.isArray(f.o) ? (f.o as string[]) : []), ...(f.opts ? f.opts(list) : [])] : [];
+  const opts: string[] = t === 'select' || t === 'combo' ? flatOptions([...(Array.isArray(f.o) ? f.o : []), ...(f.opts ? f.opts(list) : [])]).map((o) => o.v) : [];
   const keys = (e: any) => {
     if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setEditing(false); }
     else if (e.key === 'Enter' && (!f.para || e.ctrlKey || e.metaKey)) { e.preventDefault(); save(e.currentTarget.value); }

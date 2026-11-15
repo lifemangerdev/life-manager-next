@@ -14,7 +14,7 @@ const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() 
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('a residential has a type and who it\'s for, and is in a sector / locality and on a road', () => {
-  expect(C.soc.f.map((f) => f.n)).toEqual(['name', 'eclass', 'dev', 'photo', 'rtype', 'rchar', 'sect', 'road', 'towers', 'flats', 'loc', 'city', 'state', 'country', 'pin', 'notes']);
+  expect(C.soc.f.map((f) => f.n)).toEqual(['name', 'eclass', 'dev', 'pstat', 'photo', 'rtype', 'rchar', 'sect', 'road', 'towers', 'flats', 'loc', 'city', 'state', 'country', 'pin', 'notes']);
   // its type (apartments by height) and who it's for (several)
   expect((C.soc.f.find((f) => f.n === 'rtype') as any).opts()).toEqual(['Single-family detached homes', 'Townhomes', { g: 'Apartment / Condo', o: ['Low-rise apartment', 'Mid-rise apartment', 'High-rise apartment'] }, 'Duplex / Triplex / Quadplex', 'Township']);
   expect(C.soc.f.find((f) => f.n === 'rchar')).toMatchObject({ t: 'multi', o: ['Standard', 'Senior living', 'Student living', 'Children living', 'Bachelors'] });

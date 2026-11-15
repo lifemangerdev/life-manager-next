@@ -3,6 +3,9 @@ import { createPortal } from 'react-dom';
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { ASK_FIRST, C, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
 import { splitLinks } from '@/lib/links';
+
+/** A select's option values, grouped ones ({ g, o }) as "Group › Option" (as they're saved). */
+const optValues = (o: any[]): string[] => o.flatMap((x: any) => (typeof x === 'string' ? [x] : [...(x.self ? [x.g] : []), ...(x.o || []).map((y: string) => `${x.g} › ${y}`)]));
 import { MEAL_SLOTS } from '@/lib/meals';
 import { blocksOf, boldParts, indentLines, inList, isFormatted, ListNode, nextMarker, toggleList } from '@/lib/richtext';
 import { colourCss } from '@/lib/colours';
@@ -217,7 +220,7 @@ export function FilterBar({ fields, rows, flt, setFlt, shown, done, total, nameF
       const vals = f.t === 'checkbox' ? ['Yes', 'No']
         : f.ranges ? f.ranges.map(([l]) => l)
         // a dropdown that's always shown also lists a select's own choices, in their order
-        : [...new Set([...(f.filter && (f.t === 'select' || f.t === 'multi' || f.t === 'combo') && f.o ? (f.o as string[]) : []), ...rows.flatMap((r) => valuesOf(f, r, list))])];
+        : [...new Set([...(f.filter && (f.t === 'select' || f.t === 'multi' || f.t === 'combo') && f.o ? optValues(f.o) : []), ...rows.flatMap((r) => valuesOf(f, r, list))])];
       const label = (v: string) => {
         if (f.t === 'checkbox') return f.yn ? f.yn[v === 'Yes' ? 0 : 1] : v;
         if (f.vic) { const i = f.vic(list, v); return i ? `${i} ${v}` : v; }
