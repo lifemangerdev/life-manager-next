@@ -2142,8 +2142,10 @@ export function nextSubs(subs: string[], from: string | null, to: string | null)
 /** A category's sub-category icons with one set (or, blank, removed). */
 const subIconsWith = (c: any, sub: string, icon: string) => { const m = { ...(c.subIc || {}) }; if (icon) m[sub] = icon; else delete m[sub]; return m; };
 
-function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon, onMoveSubs, onReady }: {
+function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon, onMoveSubs, onReady, onReorder }: {
   onOpen?: (c: any) => void;
+  /** ⠿ main categories dragged into a new order: their ids, top to bottom */
+  onReorder?: (ids: any[]) => void;
   /** ✅ Ready? (this category is sorted) ticked or unticked right in the tree */
   onReady?: (c: any, ready: boolean) => void;
   /** ☑️ ticked sub-categories moved under another category */
@@ -2176,6 +2178,17 @@ function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon, onMoveSubs, onRea
     onMoveSubs(ticked.filter((t) => t.from !== to), to);
     setSubSel(new Set()); setMoveTo('');
   };
+  // ⠿ drag a main category by its handle onto another to move it there
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const dropOn = (target: any) => {
+    if (!onReorder || dragId === null || dragId === String(target.id)) { setDragId(null); setOverId(null); return; }
+    const ids = rows.map((c: any) => String(c.id)).filter((id: string) => id !== dragId);
+    const at = ids.indexOf(String(target.id)), from = rows.findIndex((c: any) => String(c.id) === dragId), to = rows.findIndex((c: any) => String(c.id) === String(target.id));
+    ids.splice(from < to ? at + 1 : at, 0, dragId);
+    onReorder(ids.map((id) => rows.find((c: any) => String(c.id) === id)!.id));
+    setDragId(null); setOverId(null);
+  };
   return (
     <div className="card cat-tree">
       {ticked.length ? (
@@ -2194,7 +2207,10 @@ function CatTree({ rows, act, onSubs, uses, onOpen, onSubIcon, onMoveSubs, onRea
       ) : null}
       {rows.map((c: any) => (
         <div key={c.id}>
-          <div className="ct-row ct-main">
+          <div className={'ct-row ct-main' + (dragId === String(c.id) ? ' dragging' : '') + (overId === String(c.id) && dragId !== String(c.id) ? ' dragover' : '')}
+            onDragOver={onReorder ? (e) => { if (dragId === null) return; e.preventDefault(); if (overId !== String(c.id)) setOverId(String(c.id)); } : undefined}
+            onDrop={onReorder ? (e) => { e.preventDefault(); dropOn(c); } : undefined}>
+            {onReorder ? <span className="draghd" draggable title="Drag to move" aria-hidden="true" onDragStart={(e) => { setDragId(String(c.id)); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(c.id)); }} onDragEnd={() => { setDragId(null); setOverId(null); }}>⠿</span> : null}
             <input type="checkbox" className="selck" aria-label={`Select ${c.name}`} checked={act.picked(c)} onChange={() => act.toggle(c)} />
             {c.photo ? <AttImg att={c.photo} alt="" className="logo ct-pic" /> : null}
             <span>{onOpen ? <button type="button" className="lk ct-open" title="Open its page: everything filed under it" onClick={() => onOpen(c)}><b>{c.icon ? `${c.icon} ` : ''}{c.name}</b></button> : <b>{c.icon ? `${c.icon} ` : ''}{c.name}</b>} <small className="mu">{uses(c.name)} expense{uses(c.name) === 1 ? '' : 's'}</small></span>
@@ -2295,6 +2311,8 @@ export function Categories() {
         k={FIN_CATS_KEY}
         empty="No categories — add one above."
         editable
+        // ⠿ drag to reorder, as on the 💼 Business tab (dropdowns everywhere follow the order)
+        reorderable
         onAdded={(r) => biz.onPersonalAdded('fin', r)}
         bulk={bulkEmoji((c, icon) => {
           const after = { ...c, icon, edited: new Date().toISOString() };
@@ -2304,7 +2322,7 @@ export function Categories() {
         })}
         onOpen={(c) => setOpenCat({ c, work: false })} rowAct={openBtn((c) => setOpenCat({ c, work: false }))} galleryHide={['icon', 'color']}
         ownView={{ label: 'Indented', ic: '↳', first: true, render: (rows, act) => (
-          <CatTree rows={rows} act={act} onReady={(c, v) => patch(FIN_CATS_KEY, c.id, { ready: v, edited: new Date().toISOString() })} uses={(v) => usedIn(v, false)} onMoveSubs={moveSubs(FIN_CATS_KEY, false)} onOpen={(c) => setOpenCat({ c, work: false })} onSubIcon={(c, sub, icon) => patch(FIN_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs, moved) => {
+          <CatTree rows={rows} act={act} onReorder={(ids) => ids.forEach((id, i) => patch(FIN_CATS_KEY, id, { ord: i }))} onReady={(c, v) => patch(FIN_CATS_KEY, c.id, { ready: v, edited: new Date().toISOString() })} uses={(v) => usedIn(v, false)} onMoveSubs={moveSubs(FIN_CATS_KEY, false)} onOpen={(c) => setOpenCat({ c, work: false })} onSubIcon={(c, sub, icon) => patch(FIN_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs, moved) => {
             patch(FIN_CATS_KEY, c.id, { subs, edited: new Date().toISOString() });
             if (moved) { const t = catTxn(list, setKey); renameFinUses(t.list, t.setKey, `${c.name}${SUB_SEP}${moved[0]}`, `${c.name}${SUB_SEP}${moved[1]}`); }
           }} />
@@ -2329,7 +2347,7 @@ export function Categories() {
         bulk={bulkEmoji((c, icon) => { const after = { ...c, icon, edited: new Date().toISOString() }; patch(BIZ_CATS_KEY, c.id, after); biz.onFinEdited(c, after); })}
         onOpen={(c) => setOpenCat({ c, work: true })} rowAct={openBtn((c) => setOpenCat({ c, work: true }))} galleryHide={['icon', 'color']}
         ownView={{ label: 'Indented', ic: '↳', first: true, render: (rows, act) => (
-          <CatTree rows={rows} act={act} onReady={(c, v) => patch(BIZ_CATS_KEY, c.id, { ready: v, edited: new Date().toISOString() })} uses={(v) => usedIn(v, true)} onMoveSubs={moveSubs(BIZ_CATS_KEY, true)} onOpen={(c) => setOpenCat({ c, work: true })} onSubIcon={(c, sub, icon) => patch(BIZ_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs) => {
+          <CatTree rows={rows} act={act} onReorder={(ids) => ids.forEach((id, i) => patch(BIZ_CATS_KEY, id, { ord: i }))} onReady={(c, v) => patch(BIZ_CATS_KEY, c.id, { ready: v, edited: new Date().toISOString() })} uses={(v) => usedIn(v, true)} onMoveSubs={moveSubs(BIZ_CATS_KEY, true)} onOpen={(c) => setOpenCat({ c, work: true })} onSubIcon={(c, sub, icon) => patch(BIZ_CATS_KEY, c.id, { subIc: subIconsWith(c, sub, icon), edited: new Date().toISOString() })} onSubs={(c, subs) => {
             const after = { ...c, subs, edited: new Date().toISOString() };
             patch(BIZ_CATS_KEY, c.id, after);
             biz.onFinEdited(c, after);
