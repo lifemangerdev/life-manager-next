@@ -42,8 +42,12 @@ it('💼 in Work mode, Profile is each business’s profile: tabs, summary, and 
   // 🌟 vision and mission come from Vision and Goals (this business's statement) and are saved back there
   expect((form.elements.namedItem('vision') as HTMLTextAreaElement).value).toBe('Every home eats well');
   (form.elements.namedItem('mission') as HTMLTextAreaElement).value = 'Fresh, home-style meals every day';
-  // 🏠 the full address can be copied
+  // 🏠 the full address can be copied (what's typed, saved or not); 🔗 Website is under 🌐 Online
   expect(el.querySelector('button[aria-label="Copy Full address"]')).toBeTruthy();
+  const online = [...el.querySelectorAll('.card')].find((c) => /🌐 Online/.test(c.textContent || '')) as HTMLElement;
+  expect(online.querySelector('[name="web"]')).toBeTruthy();
+  const contact = [...el.querySelectorAll('.card')].find((c) => /📞 Contact/.test(c.textContent || '')) as HTMLElement;
+  expect(contact.querySelector('[name="web"]')).toBeNull();
   // 📋 a saved link can be copied
   expect(el.querySelector('button[aria-label="Copy Instagram"]')).toBeTruthy();
   // 🤝 ownership is edited here too

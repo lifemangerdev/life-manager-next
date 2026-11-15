@@ -27,14 +27,14 @@ const SECTIONS: [string, F[]][] = [
     ['addr', 'Google Maps location', 'Search the address, or paste a Google Maps link', 'maps'],
     // 🏠 the full postal address as you write it (copied in one go, e.g. for invoices and forms)
     ['fullAddr', 'Full address', 'Shop / office no., building, street, area, city, PIN', 'para'], ['city', 'City', 'e.g. Gurugram', 'text'], ['state', 'State', 'e.g. Haryana', 'text'], ['pin', 'PIN code', 'e.g. 122002', 'text'], ['country', 'Country', 'e.g. India', 'text'], ['phone', 'Phone', 'e.g. 98765 43210', 'tel'],
-    ['email', 'Email', 'hello@yourbusiness.com', 'email'], ['web', 'Website', 'https://…', 'url'], ['hours', 'Working hours', 'e.g. Mon–Sat, 10 AM – 8 PM', 'text'],
+    ['email', 'Email', 'hello@yourbusiness.com', 'email'], ['hours', 'Working hours', 'e.g. Mon–Sat, 10 AM – 8 PM', 'text'],
   ]],
   ['📜 Registration', [
     ['legal', 'Legal name', 'As registered', 'text'], ['regType', 'Business type', 'e.g. Sole proprietorship, LLP, Pvt Ltd', 'text'],
     ['gstin', 'GSTIN', '15 characters', 'text'], ['pan', 'PAN', '10 characters', 'text'], ['cin', 'CIN / registration no.', '', 'text'],
   ]],
   ['🌐 Online', [
-    ['ig', 'Instagram', 'https://instagram.com/…', 'url'], ['li', 'LinkedIn', 'https://linkedin.com/company/…', 'url'], ['fb', 'Facebook', 'https://facebook.com/…', 'url'],
+    ['web', 'Website', 'https://…', 'url'], ['ig', 'Instagram', 'https://instagram.com/…', 'url'], ['li', 'LinkedIn', 'https://linkedin.com/company/…', 'url'], ['fb', 'Facebook', 'https://facebook.com/…', 'url'],
     ['x', 'X (Twitter)', 'https://x.com/…', 'url'], ['yt', 'YouTube', 'https://youtube.com/@…', 'url'], ['gmb', 'Google Business profile', 'https://g.page/…', 'url'],
   ]],
 ];
@@ -69,6 +69,7 @@ function BusinessProfile({ b }: { b: any }) {
   const valOf = (k: string) => String((k === 'vision' || k === 'mission' ? stmt[k as 'vision' | 'mission'] || b[k] : b[k]) || '');
   // the form starts afresh when Google fills the address parts, so they show
   const [formKey, setFormKey] = useState(0);
+  const [fullAddr, setFullAddr] = useState(String(b.fullAddr || ''));
   // 🏭 the same choices as an organization's business nature (and any typed before)
   const natures = [...new Set([...((C.ven.f.find((f) => f.n === 'bnature')?.o || []) as string[]), ...list('ven').map((x: any) => String(x.bnature || '').trim()), ...list('biz').map((x: any) => String(x.bnature || '').trim())].filter(Boolean))];
   const id = b.id, month = today().slice(0, 7);
@@ -103,7 +104,7 @@ function BusinessProfile({ b }: { b: any }) {
     setNote('Business profile saved ✓');
     setTimeout(() => setNote(''), 3000);
   };
-  const links = SECTIONS[3][1].filter(([k]) => b[k]);
+  const links = SECTIONS[3][1].filter(([k]) => k !== 'web' && b[k]);
   return (
     <>
       <div className="card pf-head">
@@ -141,7 +142,10 @@ function BusinessProfile({ b }: { b: any }) {
                   {l}
                   {t === 'maps' ? <AddressInput f={{ n: k, l, ic: '📍', t: 'text', maps: true, opt: true, ph } as any} initial={String(b[k] || '')} />
                     : t === 'nature' ? <><input name={k} list="bizprof-nature" defaultValue={b.bnature || b.industry || ''} placeholder={ph} /><datalist id="bizprof-nature">{natures.map((x) => <option key={x} value={x} />)}</datalist></>
-                    : t === 'para' ? <span className="inwrap"><textarea name={k} rows={3} defaultValue={valOf(k)} placeholder={ph} />{valOf(k) && ['fullAddr', 'addr'].includes(k) ? <CopyBtn text={valOf(k)} label={`Copy ${l}`} /> : null}</span>
+                    : t === 'para' && k === 'fullAddr'
+                      // 🏠 always copyable: what's typed now, saved or not
+                      ? <span className="inwrap"><textarea name={k} rows={3} value={fullAddr} onChange={(e) => setFullAddr(e.target.value)} placeholder={ph} /><CopyBtn text={fullAddr} label="Copy Full address" /></span>
+                    : t === 'para' ? <textarea name={k} rows={3} defaultValue={valOf(k)} placeholder={ph} />
                     // 📋 links, email and phone can be copied (what's saved)
                     : <span className="inwrap"><input name={k} type={t === 'text' ? 'text' : t} defaultValue={b[k] || ''} placeholder={ph} />{['url', 'email', 'tel'].includes(t) && b[k] ? <CopyBtn text={String(b[k])} label={`Copy ${l}`} /> : null}</span>}
                 </label>
