@@ -16,3 +16,15 @@ it('🖼️ Lists › Overview cards show each list page’s cover photo', async
   const ideas = [...el.querySelectorAll('.hc')].find((c) => /Ideas/.test(c.textContent || '')) as HTMLElement;
   expect(ideas.querySelector('img.hc-cover')).toBeNull();
 });
+
+it('ℹ️ Lists › Overview has an info switch: off, just covers and titles', async () => {
+  localStorage.removeItem('lifemgr-noinfo-listsov');
+  const { ListsOverview } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(ListsOverview)); });
+  const card = () => [...el.querySelectorAll('.hc')].find((c) => /Places/.test(c.textContent || '')) as HTMLElement;
+  expect(card().querySelectorAll('.row').length).toBeGreaterThan(0);
+  await act(async () => { (el.querySelector('.info-tog') as HTMLButtonElement).click(); });
+  expect(card().querySelectorAll('.row').length).toBe(0);
+  expect(card().querySelector('img.hc-cover')).not.toBeNull();
+});

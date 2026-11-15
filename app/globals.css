@@ -1114,3 +1114,7 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 /* ℹ️ list view with info off: each line just its photo and name (and its tick box and buttons) */
 .lines.noinfo .line-m,.lines.noinfo .line-n,.lines.noinfo .subrows,.lines.noinfo .subcount,.lines.noinfo .stamps{display:none!important}
 .hc .hc-cover{width:calc(100% + 32px);margin:-16px -16px 10px;height:110px;object-fit:cover;border-radius:12px 12px 0 0;display:block;max-width:none}
+.crs-page{display:grid;gap:14px}.crs-page h3{margin:0 0 8px}.crs-bar{height:8px;border-radius:99px;background:var(--bd);overflow:hidden}.crs-bar i{display:block;height:100%;background:var(--ac)}
+.crs-vids{margin:0;padding-left:22px;display:grid;gap:8px}.crs-vids li.done .crs-vid-h a,.crs-vids li.done .crs-vid-h b{text-decoration:line-through;opacity:.7}
+.crs-vid-h{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.crs-vid-notes{width:100%;margin-top:4px;font-size:13px}
+.crs-add-row{display:flex;flex-wrap:wrap;gap:8px}.crs-add-row input{flex:1 1 180px}

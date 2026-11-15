@@ -19,7 +19,7 @@ export const NavCtx = createContext<(tab: string, sub: string) => void>(() => {}
  * Overview card; with `go` the whole card opens that page, without it the card is static (its rows can hold their own buttons).
  * A row with no value (`[label]`) is a divider heading.
  */
-export function HomeCard({ go, icon, title, rows, cover }: { go?: string; icon: string; title: string; rows: ([string, ReactNode] | [string])[]; cover?: boolean }) {
+export function HomeCard({ go, icon, title, rows, cover, bare }: { go?: string; icon: string; title: string; rows: ([string, ReactNode] | [string])[]; cover?: boolean; bare?: boolean }) {
   const nav = useContext(NavCtx);
   // 🖼️ with `cover`: the page's own cover photo (set on that page) across the top of the card
   const { S } = useStore();
@@ -28,7 +28,8 @@ export function HomeCard({ go, icon, title, rows, cover }: { go?: string; icon: 
     <>
       {pic ? <AttImg att={pic} alt="" className="hc-cover" /> : null}
       <h3>{icon} {title}</h3>
-      {rows.map((r, i) => (r.length === 1
+      {/* ℹ️ info off: just the cover and title */}
+      {bare ? null : rows.map((r, i) => (r.length === 1
         ? <div className="hc-div" key={i}>{r[0]}</div>
         : <div className="row" key={i}><span className="mu">{r[0]}</span><b>{r[1]}</b></div>))}
     </>

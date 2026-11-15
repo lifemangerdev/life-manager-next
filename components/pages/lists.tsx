@@ -9,7 +9,7 @@ import { addressParts, googleMapsLinkFor } from '@/lib/geo';
 import { bizIds, C, Field, isPinned, jobLabel, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
-import { cm, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
+import { cm, fmtDate, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { addInList, AddressInput, AttImg, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
@@ -55,7 +55,7 @@ export function useNotMet() {
 }
 
 const FLAG = '__flag';
-function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, customSorts, tableHide, editInName, copyNames, filtersExtra, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows, stampFilters, pinnable, quickAdd }: { quickAdd?: boolean; pinnable?: boolean; stampFilters?: boolean; rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; customSorts?: React.ComponentProps<typeof Crud>['customSorts']; tableHide?: string[]; editInName?: boolean; copyNames?: boolean; filtersExtra?: ReactNode; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
+function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, customSorts, tableHide, editInName, copyNames, filtersExtra, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows, stampFilters, pinnable, quickAdd, openInTable }: { openInTable?: string; quickAdd?: boolean; pinnable?: boolean; stampFilters?: boolean; rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; customSorts?: React.ComponentProps<typeof Crud>['customSorts']; tableHide?: string[]; editInName?: boolean; copyNames?: boolean; filtersExtra?: ReactNode; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -107,6 +107,7 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, 
         onAdded={onSaved}
         onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined}
         onOpen={onOpen}
+        openInTable={openInTable}
         sortFields={sortFields} customSorts={customSorts} tableHide={tableHide} editInName={editInName} copyNames={copyNames} filtersExtra={filtersExtra}
         titleSuffix={titleSuffix}
         freeze={freeze}
@@ -194,6 +195,9 @@ export function StudyOverview() {
 
 export function ListsOverview() {
   const { list, S } = useStore();
+  const [noInfo, setNoInfoState] = useState(false);
+  useEffect(() => { try { setNoInfoState(localStorage.getItem('lifemgr-noinfo-listsov') === '1'); } catch {} }, []);
+  const setNoInfo = (v: boolean) => { setNoInfoState(v); try { localStorage.setItem('lifemgr-noinfo-listsov', v ? '1' : '0'); } catch {} };
   const n = (k: string, st?: string) => list(k).filter((x: any) => !st || x.status === st).length;
   const of = (k: string, st: string) => `${n(k, st)} / ${n(k)}`;
   const skinCareLinks = S.skinCareLinks || {};
@@ -219,17 +223,21 @@ export function ListsOverview() {
         <Stat l="📍 Places to visit" v={n('plc', 'Want to visit')} />
         <Stat l="🔑 Saved logins" v={n('pw')} />
       </Stats>
+      {/* ℹ️ info on / off: each card's numbers, or just its cover and title (remembered in this browser) */}
+      <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 8px' }}>
+        <button type="button" className={'fclear info-tog' + (noInfo ? '' : ' set')} aria-pressed={!noInfo} onClick={() => setNoInfo(!noInfo)}>{noInfo ? 'ℹ️ Info off' : 'ℹ️ Info on'}</button>
+      </div>
       <div className="hg">
-        <HomeCard cover go="lists:area" icon="🧭" title="Areas" rows={[['Life areas', n('pcat')], ['With a cover photo', list('pcat').filter((a: any) => a.photo).length]]} />
-        <HomeCard cover go="lists:plc" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
-        <HomeCard cover go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
-        <HomeCard cover go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
-        <HomeCard cover go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} />
-        <HomeCard cover go="lists:skin" icon="🧴" title="Skin care" rows={[[ 'Face packs', skinCareCount('face')], ['Hair packs', skinCareCount('hair')]]} />
-        <HomeCard cover go="lists:cloth" icon="🧴" title="Grooming" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} />
-        <HomeCard cover go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
-        <HomeCard cover go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.inside || []).length, 0)]]} />
-        <HomeCard cover go="lists:ven" icon="🏢" title="Organization" rows={[['Vendors', n('ven')], ['Leads', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Lead')).length], ['Customers', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Customer')).length]]} />
+        <HomeCard cover bare={noInfo} go="lists:area" icon="🧭" title="Areas" rows={[['Life areas', n('pcat')], ['With a cover photo', list('pcat').filter((a: any) => a.photo).length]]} />
+        <HomeCard cover bare={noInfo} go="lists:plc" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
+        <HomeCard cover bare={noInfo} go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
+        <HomeCard cover bare={noInfo} go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
+        <HomeCard cover bare={noInfo} go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} />
+        <HomeCard cover bare={noInfo} go="lists:skin" icon="🧴" title="Skin care" rows={[[ 'Face packs', skinCareCount('face')], ['Hair packs', skinCareCount('hair')]]} />
+        <HomeCard cover bare={noInfo} go="lists:cloth" icon="🧴" title="Grooming" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} />
+        <HomeCard cover bare={noInfo} go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
+        <HomeCard cover bare={noInfo} go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.inside || []).length, 0)]]} />
+        <HomeCard cover bare={noInfo} go="lists:ven" icon="🏢" title="Organization" rows={[['Vendors', n('ven')], ['Leads', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Lead')).length], ['Customers', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Customer')).length]]} />
       </div>
       <Card title="🕒 Recently added">
         {recent.length ? recent.map((x, i) => (
@@ -1371,6 +1379,8 @@ const fillCourseNow = (form: HTMLFormElement) => {
 export const Courses = () => <CoursesPage />;
 function CoursesPage() {
   const { S, list, add, setKey, patch } = useStore();
+  // 🎓 a course opened as its own page
+  const [openCrs, setOpenCrs] = useState<any>(null);
   // 🛠️ a course a skill was already 📚 Learned from shows that skill on its own Skills too (only ever adds)
   const sks = list('sk'), crsRows = list('crs');
   useEffect(() => {
@@ -1421,9 +1431,78 @@ function CoursesPage() {
   return (
   <>
   <Hint>Paste a course link (Udemy, Coursera, YouTube…) and the title, cover, platform, language and length are filled in — plus the instructor for YouTube.</Hint>
-  <StatusList k="crs" afterSave={(r, b) => syncBackLinks(list, patch, 'crs', 'skills', 'from', b ?? null, r)} label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[timeCol, vidCol, skillsCol('crs'), spentCol]} person={['Instructor', 'inst']} onChange={fillCourse} parentField="parent" childLabel="module" rowAct={play} subRows={vidRows} />
+  <StatusList k="crs" afterSave={(r, b) => syncBackLinks(list, patch, 'crs', 'skills', 'from', b ?? null, r)} label="Courses" statuses={['Want to take', 'In progress', 'Completed']} empty="No courses yet." tabs={[['In progress', '📖 In progress'], ['Want to take', '🎯 Want to take'], ['Completed', '✅ Completed']]} extra={[timeCol, vidCol, skillsCol('crs'), spentCol]} person={['Instructor', 'inst']} onChange={fillCourse} parentField="parent" childLabel="module" rowAct={play} subRows={vidRows} onOpen={(r) => setOpenCrs(r.id)} openInTable="Open its page: videos and notes" />
+  {openCrs != null ? <CourseView id={openCrs} onClose={() => setOpenCrs(null)} /> : null}
   </>
 );
+}
+
+/**
+ * 🎓 A course as its own page: its details and progress, and its ▶️ videos (the modules) in order, each ticked when
+ * watched and with its own 📝 notes; ＋ add a video right there (title and link). The course's own notes too.
+ */
+function CourseView({ id, onClose }: { id: any; onClose: () => void }) {
+  const { list, add, patch } = useStore();
+  const c = list('crs').find((x: any) => String(x.id) === String(id));
+  const [title, setTitle] = useState(''), [url, setUrl] = useState(''), [mod, setMod] = useState('');
+  if (!c) return null;
+  const modules = list('crs').filter((m: any) => String(m.parent || '') === String(c.id));
+  const groups: [any, any[]][] = [c, ...modules].map((m: any) => [m, list('video').filter((v: any) => String(v.crs || '') === String(m.id)).sort((a: any, b: any) => (a.ord ?? a.id) - (b.ord ?? b.id))]);
+  const vids = groups.flatMap(([, vs]) => vs);
+  const watched = vids.filter((v: any) => v.status === 'Watched').length;
+  const mins = vids.reduce((a: number, v: any) => a + (+v.dur || 0), 0);
+  const spentMins = totalMins(list('tt').filter((t: any) => String(t.todoId) === crsLink(c)));
+  const addVideo = () => {
+    const t = title.trim(), u = url.trim();
+    if (!t && !u) return;
+    add('video', { id: Date.now(), title: t || linkName(u), url: u, crs: mod || String(c.id), status: 'To watch', created: new Date().toISOString() });
+    setTitle(''); setUrl('');
+  };
+  const facts: [string, any][] = ([['🎓 Platform', c.plat], ['👤 Instructor', c.inst], ['🗣️ Language', c.lang], ['🚦 Status', c.status], ['▶️ Started', c.start ? fmtDate(c.start) : ''], ['⏳ Finish by', c.due ? fmtDate(c.due) : ''], ['✅ Finished', c.done ? fmtDate(c.done) : '']] as [string, any][]).filter(([, v]) => v);
+  return (
+    <FullView title={<span className="withpic">{c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : '🎓'} {c.title || 'Course'}</span>} onClose={onClose}
+      meta={<span className="mu">{vids.length ? `${watched} of ${vids.length} videos watched` : 'No videos yet'}{mins ? ` · ${fmtDur(mins)} long` : ''}{spentMins ? ` · ${fmtDur(spentMins)} invested` : ''}</span>}>
+      <div className="crs-page">
+        {vids.length ? <div className="crs-bar" role="progressbar" aria-valuenow={Math.round((watched / vids.length) * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${(watched / vids.length) * 100}%` }} /></div> : null}
+        {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{String(v)}</dd></div>)}{c.url ? <div><dt>🔗 Link</dt><dd><LinkText text={String(c.url)} /></dd></div> : null}</dl> : null}
+        {groups.map(([m, vs]) => (m === c && !vs.length && modules.length ? null : (
+          <section key={m.id}>
+            <h3>{m === c ? (modules.length ? '▶️ Course videos' : '▶️ Videos (modules)') : `📦 ${m.title || 'Module'}`} <span className="mu">({vs.filter((v: any) => v.status === 'Watched').length}/{vs.length})</span></h3>
+            {vs.length ? (
+              <ol className="crs-vids">
+                {vs.map((v: any) => (
+                  <li key={v.id} className={v.status === 'Watched' ? 'done' : undefined}>
+                    <div className="crs-vid-h">
+                      <input type="checkbox" checked={v.status === 'Watched'} aria-label={`Watched: ${v.title}`} onChange={(e) => patch('video', v.id, { status: e.target.checked ? 'Watched' : 'To watch', edited: new Date().toISOString() })} />
+                      {v.url ? <a href={v.url} target="_blank" rel="noreferrer">{v.title || 'Untitled'}</a> : <b>{v.title || 'Untitled'}</b>}
+                      {+v.dur ? <span className="mu">{fmtDur(+v.dur)}</span> : null}
+                    </div>
+                    {/* 📝 its notes, saved when you leave the box */}
+                    <textarea className="crs-vid-notes" rows={2} defaultValue={v.notes || ''} placeholder="📝 Notes from this video…" aria-label={`Notes for ${v.title}`}
+                      onBlur={(e) => { if (e.target.value !== (v.notes || '')) patch('video', v.id, { notes: e.target.value, edited: new Date().toISOString() }); }} />
+                  </li>
+                ))}
+              </ol>
+            ) : <p className="mu">No videos here yet.</p>}
+          </section>
+        )))}
+        <section className="crs-add">
+          <h3>＋ Add a video</h3>
+          <div className="crs-add-row">
+            <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title, e.g. 3. Variables" aria-label="Video title" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addVideo(); } }} />
+            <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="Link (optional)" aria-label="Video link" onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addVideo(); } }} />
+            {modules.length ? <select value={mod} onChange={(e) => setMod(e.target.value)} aria-label="In module"><option value="">In the course</option>{modules.map((m: any) => <option key={m.id} value={String(m.id)}>📦 {m.title}</option>)}</select> : null}
+            <button type="button" className="btn" disabled={!title.trim() && !url.trim()} onClick={addVideo}>Add</button>
+          </div>
+        </section>
+        <section>
+          <h3>📝 Course notes</h3>
+          <textarea key={`notes-${c.id}`} rows={4} defaultValue={c.notes || ''} placeholder="What you’re learning, takeaways…" style={{ width: '100%' }} aria-label="Course notes"
+            onBlur={(e) => { if (e.target.value !== (c.notes || '')) patch('crs', c.id, { notes: e.target.value, edited: new Date().toISOString() }); }} />
+        </section>
+      </div>
+    </FullView>
+  );
 }
 /**
  * Pasting a YouTube link fills in the blanks: thumbnail, title, channel, length, platform and (guessed from the title) language.
