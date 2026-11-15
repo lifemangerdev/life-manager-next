@@ -2250,7 +2250,19 @@ function AllPlaces({ rows, kinds, dist, onOpen, onPage }: { rows: any[]; kinds: 
 }
 
 export function Places() {
-  const { list, patch } = useStore();
+  const { list, patch, add } = useStore();
+  // 🏷️ co-working brands typed before they were linked: matched to an organization by name (or added as one), once
+  useEffect(() => {
+    const vens = list('ven'), made = new Map<string, string>();
+    list('cowork').forEach((r: any) => {
+      const b = String(r.brand ?? '').trim();
+      if (!b || vens.some((v: any) => String(v.id) === b)) return;
+      const k = b.toLowerCase();
+      let id = made.get(k) || vens.find((v: any) => String(v.name || '').trim().toLowerCase() === k)?.id;
+      if (!id) { id = Date.now() + made.size; add('ven', { id, name: b, share: 'Work', created: new Date().toISOString() }); made.set(k, String(id)); }
+      patch('cowork', r.id, { brand: String(id) });
+    });
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // city / state / country (for the filters) are worked out from the location after saving
   const locate = async (r: any, before?: any) => {
     // 📦 the budget items picked in What's here take this place (and ones taken out lose it)
@@ -3406,6 +3418,24 @@ export function Values() {
         // no 💎 before each name (only the emoji you gave it, after)
         titlePrefix={() => ''}
         empty={cur === '*' ? 'No values yet.' : `No values yet for ${label.replace(/^\S+ /, '')}: add one, e.g. Honesty.`} />
+    </>
+  );
+}
+
+/**
+ * 🧑‍💼 Lists › Roles (designations): each role in your businesses and jobs, what it does and needs, and 👥 who holds it
+ * (the contacts with that designation). Shown in 💼 Work and 🗂️ All.
+ */
+export function Roles() {
+  const { list } = useStore();
+  const key = (v: any) => String(v ?? '').trim().toLowerCase();
+  const holders = (r: any) => list('con').filter((c: any) => !c.arch && ([] as any[]).concat(c.desig ?? []).some((d) => key(d) === key(r.name)));
+  return (
+    <>
+      <Hint>Each role in your businesses and jobs: what it does, the skills and salary, who it reports to and how many people it needs. 👥 People are the contacts with that designation (set on the contact); roles here are suggested there.</Hint>
+      <Crud k="role" editable pinnable editInName copyNames confirmDelete="role" addLabel="Add role" defaults={{ side: 'Professional' }}
+        empty="No roles yet: add one, e.g. Head chef or Sales executive."
+        extra={[{ l: 'People', ic: '👥', after: 'name', cell: (r) => { const ps = holders(r); const n = +r.need || 0; return ps.length || n ? <span title={ps.map((c: any) => c.name).join(', ')}><b>{ps.length}</b>{n ? <span className="mu"> of {n}</span> : null}{ps.length ? <span className="mu"> · {ps.slice(0, 3).map((c: any) => c.name).join(', ')}{ps.length > 3 ? '…' : ''}</span> : null}{n > ps.length ? <span style={{ color: 'var(--rd)' }}> · {n - ps.length} to hire</span> : null}</span> : <span className="mu">—</span>; } }]} />
     </>
   );
 }

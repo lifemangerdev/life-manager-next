@@ -330,7 +330,7 @@ const PROD_OPTS = (l: (k: string) => any[]) => prodCatNames(l(PROD_CATS_KEY));
 const PROD_VIC = (l: (k: string) => any[], v: string) => prodIcon(l(PROD_CATS_KEY), v);
 
 // designations / roles saved anywhere are suggested everywhere
-const DESIG_FROM: [string, string][] = [['con', 'desig'], ['wk', 'role']];
+const DESIG_FROM: [string, string][] = [['role', 'name'], ['con', 'desig'], ['wk', 'role']];
 
 // weekly schedule activities (used by both the current and the ideal schedule)
 /* ---------- Time of day: from a start / due time ---------- */
@@ -1288,7 +1288,8 @@ export const C: Record<string, Collection> = {
   // 🚇 Lists › Places › Metro stations
   // 💻 Lists › Places › Co-working spaces: where you can work from (desks, cabins, meeting rooms), what it costs and offers
   cowork: { f: [f('name', 'Co-working space', '💻', 'text', { ph: 'e.g. WeWork Cyber Hub, 91springboard' }), ECON_F(),
-    f('brand', 'Brand / operator', '🏷️', 'combo', { opt: true, filter: true, from: [['cowork', 'brand']], ph: 'e.g. WeWork, Awfis, Smartworks' }),
+    // 🏷️ the brand / operator is an organization (Lists › Organization): picked, or ＋ created right there
+    f('brand', 'Brand / operator', '🏷️', 'ref', { ref: 'ven', rl: (r) => r.name, rimg: 'logo', none: '—', opt: true, filter: true, search: true, addNew: 'organization', addNewWith: { share: 'Work' } }),
     // (no longer asked: seating options, amenities and your rating; what was saved stays)
     f('seats', 'Seating options', '🪑', 'multi', { o: ['Day pass', 'Hot desk', 'Dedicated desk', 'Private cabin', 'Meeting room', 'Event space', 'Virtual office'], opt: true, hide: true, noCol: true, noShow: true }),
     f('dayRate', 'Day pass price', '🎟️', 'number', { m: true, opt: true }),
@@ -1447,6 +1448,20 @@ export const C: Record<string, Collection> = {
     f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }),
     f('notes', 'Notes', '🗒️')], sort: 'start', asc: false,
     sections: [['📝 Main', ['name', 'biz', 'cstatus', 'goalTxt', 'chan', 'start', 'end', 'photo']], ['💰 Money & results', ['budget', 'spent', 'leads', 'sales', 'results']], ['🗂️ Other', ['__pics', 'notes']]] },
+  // 🧑‍💼 Lists › Roles (designations): each role in your businesses / jobs, what it does and needs; its people are the
+  // contacts with that designation (and a role added here is suggested in their Designation)
+  role: { f: [f('name', 'Role / designation', '🧑‍💼', 'text', { ph: 'e.g. Head chef, Sales executive' }),
+    { ...BIZ_F, l: 'In which business or job', noCol: false, filter: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
+    { ...WCAT_F, l: 'Department (business area)', showWhen: undefined },
+    f('level', 'Level', '🪜', 'select', { o: ['Intern', 'Entry', 'Mid', 'Senior', 'Lead / manager', 'Head / director', 'Founder / owner'], ranked: true, none: '—', opt: true, filter: true }),
+    f('reportsTo', 'Reports to', '⬆️', 'ref', { ref: 'role', rl: (r) => r.name, none: '—', opt: true, search: true }),
+    f('need', 'People needed', '👥', 'number', { opt: true, ph: 'e.g. 2' }),
+    f('does', 'What they do', '📋', 'text', { para: true, opt: true, ph: 'Key responsibilities' }),
+    f('skills', 'Skills needed', '🧠', 'chips', { opt: true, filter: true, from: [['role', 'skills'], ['sk', 'name']], ph: 'e.g. Inventory, Tandoor' }),
+    f('salMin', 'Salary from (a month)', '💰', 'number', { m: true, opt: true }), f('salMax', 'Salary up to (a month)', '💰', 'number', { m: true, opt: true }),
+    f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }),
+    f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'biz',
+    sections: [['📝 Main', ['name', 'biz', 'wcat', 'level', 'reportsTo', 'need']], ['📋 The role', ['does', 'skills', 'salMin', 'salMax']], ['🗂️ Other', ['notes']]] },
   // ⚔️ Lists › Competitors (Work mode): the businesses you compete with, what they offer and charge, how strong they are,
   // and how you compare (strengths, weaknesses, your edge), for competitive analysis
   comp: { f: [f('name', 'Competitor', '⚔️', 'text', { ph: 'e.g. Zomato, a rival studio down the road' }),
@@ -1586,7 +1601,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }], hrAfter: true },
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'plc', t: 'Places' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'role', t: 'Roles (designations)', hideIn: 'life' },
     { k: 'skin', t: 'Skin care', g: 'Belongings' }, { k: 'cloth', t: 'Grooming', g: 'Belongings' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   { k: 'notes', t: 'Notes', i: '📝', subs: [{ k: 'x', t: 'Notes' }] },
