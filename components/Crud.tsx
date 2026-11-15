@@ -761,7 +761,7 @@ export function FilePick({ f, current }: { f: Field; current?: any }) {
 
 /** A 'ref' dropdown with "＋ Add a new …": type a name and it's added to the referenced list (e.g. Places) and picked. */
 /** A searchable pick of another list's rows (type to filter), with "＋ Add a new …" for one that isn't there yet. */
-function RefAdd({ f, initial }: { f: Field; initial: string }) {
+function RefAdd({ f, initial, self }: { f: Field; initial: string; self?: string }) {
   const { list, add } = useStore();
   const [v, setV] = useState(initial);
   const [naming, setNaming] = useState(false);
@@ -791,7 +791,8 @@ function RefAdd({ f, initial }: { f: Field; initial: string }) {
     setNaming(false); setName('');
     pick(String(id));
   };
-  const opts: PickOpt[] = [...refOpts(f, list), { v: '__new', l: `＋ Add a new ${f.addNew}…` }];
+  // (a row picking from its own list isn't offered itself)
+  const opts: PickOpt[] = [...refOpts(f, list).filter((o) => !self || o.v !== self), { v: '__new', l: `＋ Add a new ${f.addNew}…` }];
   return (
     <>
       <span className="refadd-row">
@@ -1007,6 +1008,19 @@ function RefMany({ f, initial }: { f: Field; initial: string[] }) {
 
 /** 🔎 A searchable `many` ref (`search: true`): the picked ones as chips (✕ takes one off), and a box to search and add more. */
 function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, ReactNode][]; sel: string[]; setSel: (v: string[]) => void }) {
+  const { list, add } = useStore();
+  // ＋ Create (when it can add new ones): what's typed (or a name asked for) added to its list and picked
+  const nameF = (C[f.ref!]?.f || []).find((x) => !x.t || x.t === 'text' || x.t === 'combo')?.n || 'name';
+  const [naming, setNaming] = useState(false);
+  const create = (raw: string) => {
+    const n = raw.trim();
+    if (!n || !f.addNew) return;
+    const have = list(f.ref!).find((r: any) => String(r[nameF] || '').trim().toLowerCase() === n.toLowerCase());
+    const id = have ? String(have.id) : String(Date.now());
+    if (!have) add(f.ref!, { id: +id, ...f.addNewWith, [nameF]: n, created: new Date().toISOString() });
+    if (!sel.includes(id)) setSel([...sel, id]);
+    setQ(''); setNaming(false);
+  };
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -1026,16 +1040,20 @@ function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, Reac
           onKeyDown={(e) => {
             if (e.key === 'ArrowDown') { e.preventDefault(); setHi(Math.min(hi + 1, found.length - 1)); }
             else if (e.key === 'ArrowUp') { e.preventDefault(); setHi(Math.max(hi - 1, 0)); }
-            else if (e.key === 'Enter') { e.preventDefault(); if (found[hi]) pick(found[hi][0]); }
+            else if (e.key === 'Enter') { e.preventDefault(); if (found[hi]) pick(found[hi][0]); else if (f.addNew && q.trim()) create(q); }
             else if (e.key === 'Escape') setOpen(false);
             else if (e.key === 'Backspace' && !q && sel.length) setSel(sel.slice(0, -1));
           }} />
         {open && found.length ? (
           <ul className="sug-list" role="listbox">
             {found.map(([v, l], i) => <li key={v} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''} onMouseDown={(e) => { e.preventDefault(); pick(v); }}>{l}</li>)}
+            {f.addNew && q.trim() ? <li role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); create(q); }}>＋ Add “{q.trim()}” as a new {f.addNew}</li> : null}
           </ul>
-        ) : open && q && !found.length ? <ul className="sug-list"><li className="mu">No match</li></ul> : null}
+        ) : open && q && !found.length ? <ul className="sug-list">{f.addNew ? <li role="option" aria-selected={false} onMouseDown={(e) => { e.preventDefault(); create(q); }}>＋ Add “{q.trim()}” as a new {f.addNew}</li> : <li className="mu">No match</li>}</ul> : null}
       </div>
+      {f.addNew ? (naming
+        ? <span className="refadd"><input autoFocus placeholder={`New ${f.addNew}'s name`} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); create((e.target as HTMLInputElement).value); } else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setNaming(false); } }} /><button type="button" className="x" aria-label="Cancel" onClick={() => setNaming(false)}>✕</button></span>
+        : <button type="button" className="fclear refadd-btn" title={`Create a new ${f.addNew}`} onClick={() => (q.trim() ? create(q) : setNaming(true))}>＋ Create</button>) : null}
     </div>
   );
 }
@@ -1044,8 +1062,9 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   const t = f.t || 'text';
   const { list } = useStore();
   if (t === 'ref' && f.many) return <RefMany f={f} initial={([] as any[]).concat(defaults?.[f.n] ?? []).map(String).filter(Boolean)} />;
+  // ＋ a pick that can add a new one always shows its ＋ Create button (searchable as well)
+  if (t === 'ref' && f.addNew) return <RefAdd f={f} initial={String(defaults?.[f.n] ?? '')} self={f.ref === k && defaults?.id != null ? String(defaults.id) : undefined} />;
   if (t === 'ref' && f.search) return <RefSearch f={f} initial={String(defaults?.[f.n] ?? '')} self={f.ref === k && defaults?.id != null ? String(defaults.id) : undefined} />;
-  if (t === 'ref' && f.addNew) return <RefAdd f={f} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'ref' && (f.search || refOpts(f, list).length > LONG_LIST)) return <RefSearch f={f} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'ref') {
     return (
