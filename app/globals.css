@@ -1122,3 +1122,5 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 .mood-face{flex:1 1 60px;display:grid;justify-items:center;gap:2px;padding:10px 6px;border:1px solid var(--bd);border-radius:14px;background:var(--sf);cursor:pointer;font:inherit}
 .mood-face span{font-size:30px;line-height:1}.mood-face small{font-size:12px;color:var(--mu)}.mood-face:hover,.mood-face:focus-visible{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 8%,var(--sf))}
 .mood-days{display:flex;align-items:flex-end;gap:3px;height:90px}.mood-day{flex:1;height:100%;display:flex;align-items:flex-end}.mood-day i{display:block;width:100%;border-radius:4px 4px 0 0}
+.fsect-all{display:flex;gap:8px;justify-content:flex-end;margin:0 0 6px}.fsect-tog{background:none;border:0;padding:0;font:inherit;font-weight:600;cursor:pointer;color:inherit}
+.fsect.fold .fsect-a::before{content:'▾';margin-right:6px}.fsect.fold.shut .fsect-a::before{content:'▸'}.fsect.shut>:not(legend){display:none!important}

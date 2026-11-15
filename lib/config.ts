@@ -106,7 +106,7 @@ export type Field = {
   inline?: boolean; // 'select' that can be changed straight from the list, without opening the form
 };
 
-export type Collection = { f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string; noScope?: boolean; sections?: [string, string[]][]; workSections?: [string, string[]][] }; // sections: the form in titled boxes, each [title, field names] ('§ …' a sub-heading, '__pics' the More photos box); fields left out go at the end of the last box // noScope: the Life / Work switch leaves this list alone // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
+export type Collection = { foldSections?: boolean; f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string; noScope?: boolean; sections?: [string, string[]][]; workSections?: [string, string[]][] }; // sections: the form in titled boxes, each [title, field names] ('§ …' a sub-heading, '__pics' the More photos box); fields left out go at the end of the last box // noScope: the Life / Work switch leaves this list alone // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
 
 const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<Field> = {}): Field => ({ n, l, ic, t, ...x });
 
@@ -965,6 +965,8 @@ export const C: Record<string, Collection> = {
 
   /* ---------- Relationships ---------- */
   con: {
+    // its form's boxes fold (▸ / ▾); adding one, only the first is open, and ⊟ Collapse all / ⊞ Expand all above them
+    foldSections: true,
     f: [
       // personal, or a business's (Work) — e.g. a supplier of Owala's Kitchen
       // asked first: personal, professional or both — a professional one belongs to a business (e.g. a supplier of Owala's Kitchen)
@@ -1615,7 +1617,7 @@ C.bud.f.find((x) => x.n === 'varOf')!.pull!.lock = BUD_VAR_LOCK;
 C.nm = {
   f: C.con.f.filter((x) => !['followEvery', 'followOn', 'edu', 'side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'spouse', 'metOnline', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isLead', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'
-      ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true }),
+      ? [x, f('roles', 'Known as', '🎭', 'multi', { o: NOT_MET_ROLES, opt: true, search: true }),
           f('known', 'Known for', '🏆', 'chips', { opt: true, noShow: true, from: [['bk', 'title'], ['mv', 'title'], ['dcm', 'title'], ['mus', 'title'], ['crs', 'title'], ['video', 'title'], ['pod', 'title'], ['blog', 'title']], ph: 'Search your books, movies, songs, podcasts… or type a title' })]
       : [x]
   ),

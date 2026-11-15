@@ -1005,6 +1005,11 @@ function RefMany({ f, initial }: { f: Field; initial: string[] }) {
 }
 
 /** 🔎 A searchable `many` ref (`search: true`): the picked ones as chips (✕ takes one off), and a box to search and add more. */
+function MultiSearch({ f, initial }: { f: Field; initial: string[] }) {
+  const [sel, setSel] = useState<string[]>(initial);
+  return <RefManySearch f={f} opts={((f.o || []) as string[]).map((o) => [o, o] as [string, ReactNode])} sel={sel} setSel={setSel} />;
+}
+
 function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, ReactNode][]; sel: string[]; setSel: (v: string[]) => void }) {
   const { list, add } = useStore();
   // ＋ Create (when it can add new ones): what's typed (or a name asked for) added to its list and picked
@@ -1078,6 +1083,8 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   // tags pick from the ones already used in this list, or create a new one
   if (t === 'tags') return <Chips f={f} k={k} hash initial={[].concat(defaults?.[f.n] || [])} />;
   if (t === 'file') return <FilePick f={f} current={current} />;
+  // 🔎 a long choice list (search): picked from a searchable dropdown, as chips
+  if (t === 'multi' && f.search) return <MultiSearch f={f} initial={([] as string[]).concat(defaults?.[f.n] || [])} />;
   if (t === 'multi') return <MultiCheck f={f} initial={([] as string[]).concat(defaults?.[f.n] || [])} />;
   if (t === 'checkbox') {
     return <input name={f.n} type="checkbox" defaultChecked={!!defaults?.[f.n]} />;
@@ -2902,7 +2909,7 @@ export function Crud({
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
     const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
     return (
-      <form key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => { const n = (e as CustomEvent<string>).detail; autoCalc(el, n); applyHideWhen(el); applyPull(el, n); changeRef.current?.(el, n); }); autoCalc(el); applyHideWhen(el); applyPull(el); applyFollow(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyFollow(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applySetsName(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
+      <form key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => { const n = (e as CustomEvent<string>).detail; autoCalc(el, n); applyHideWhen(el); applyPull(el, n); changeRef.current?.(el, n); }); autoCalc(el); applyHideWhen(el); applyPull(el); applyFollow(el); } }} onSubmit={(e) => submit(e, ed)} onInvalidCapture={(e) => (e.target as HTMLElement).closest?.('fieldset.shut')?.classList.remove('shut')} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyFollow(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applySetsName(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
         {(() => {
           const one = (f: Field) => (() => {
           // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange
@@ -2939,16 +2946,25 @@ export function Crud({
             const byName = new Map(c.f.map((f) => [f.n, f]));
             const listed = new Set(formSections.flatMap(([, ns]) => ns));
             const rest = c.f.filter((f) => !listed.has(f.n)).map((f) => f.n);
-            return formSections.map(([title, ns], si) => (
-              <fieldset key={title} className="fsect">
-                <legend>{title}</legend>
+            // ▸ / ▾ boxes that fold (a list with foldSections): adding, only the first starts open
+            const fold = !!c.foldSections;
+            const flip = (e: any) => (e.currentTarget.closest('fieldset') as HTMLElement | null)?.classList.toggle('shut');
+            const all = (e: any, shut: boolean) => e.currentTarget.form?.querySelectorAll('fieldset.fsect').forEach((x: HTMLElement, i: number) => x.classList.toggle('shut', shut && i > 0));
+            return <>{fold ? (
+              <div className="fsect-all">
+                <button type="button" className="fclear" onClick={(e) => all(e, true)}>⊟ Collapse all</button>
+                <button type="button" className="fclear" onClick={(e) => all(e, false)}>⊞ Expand all</button>
+              </div>
+            ) : null}{formSections.map(([title, ns], si) => (
+              <fieldset key={title} className={'fsect' + (fold ? ' fold' : '') + (fold && !ed && si > 0 ? ' shut' : '')}>
+                <legend>{fold ? <button type="button" className="fsect-tog" onClick={flip}><span className="fsect-a" aria-hidden="true" />{title}</button> : title}</legend>
                 {[...ns, ...(si === formSections!.length - 1 ? rest : [])].map((n) => n === '__pics' ? pics
                   : n.startsWith('§ ') ? <div key={n} className="fsect-sub">{n.slice(2)}</div>
                   : byName.has(n) ? <Fragment key={n}>{one(byName.get(n)!)}</Fragment> : null)}
                 {/* ↳ sub-tasks (sub-goals…) in the Main box */}
                 {si === 0 ? subs : null}
               </fieldset>
-            ));
+            ))}</>;
           }
           return <>
             {[...c.f.filter((f) => f.askFirst), ...c.f.filter((f) => !f.askFirst)].map((f) => withSec(f, one(f)))}
