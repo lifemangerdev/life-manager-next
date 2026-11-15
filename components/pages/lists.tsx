@@ -2198,6 +2198,8 @@ export function Places() {
   const [plcView, setPlcViewState] = useState<'all' | 'plc'>('all');
   // 🏘️ a sector / locality opened as its own page
   const [sectPage, setSectPage] = useState<any>(null);
+  // ↳ the Sub-localities tab: the Sector / Locality list showing only those inside another (any depth)
+  const [sectSub, setSectSub] = useState(false);
   const sectApi = useRef<{ edit: (r: any) => void } | null>(null);
   // 📍 any other place opened as its own page (from By direction)
   const [placePage, setPlacePage] = useState<{ k: string; r: any } | null>(null);
@@ -2258,10 +2260,11 @@ export function Places() {
   // 📊 each tab's analytics, of the rows its filters show
   const anView = { label: 'Analytics', ic: '📊', render: (rows: any[]) => <PlacesAnalytics k={tab} rows={rows} dist={tab === 'room' ? undefined : dist} noun={TAB_NAMES[tab] || 'places'} /> };
   const importBar = tab === 'plc' && plcView === 'all' ? null : <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} /></div>;
+  const tabOn = (k: string) => (k === 'subsect' ? tab === 'sect' && sectSub : k === 'sect' ? tab === 'sect' && !sectSub : tab === k);
   const tabs = (<>{pages}{distBar}
     <div className="sub" role="tablist" aria-label="Places">
-      {([['plc', `📍 Places (${list('plc').length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
-        <button key={k} role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>
+      {([['plc', `📍 Places (${list('plc').length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['subsect', `↳ Sub-localities (${list('sect').filter((x: any) => x.parent).length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
+        <button key={k} role="tab" aria-selected={tabOn(k)} className={tabOn(k) ? 'on' : ''} onClick={() => { setSectSub(k === 'subsect'); setTab(k === 'subsect' ? 'sect' : k); }}>{l}</button>
       ))}
     </div>
     {importBar}
@@ -2285,6 +2288,20 @@ export function Places() {
     if (!near.length) return sectAt[String(s.id)] === undefined ? <span className="mu">…</span> : <span className="mu">—</span>;
     return <div className="borders-near"><span className="mu">Nearest:</span><ul className="borders-list mu">{near.map((x) => <li key={x.id}>{sectName(x.id)} ({fmtDist({ m: x.m, approx: true })})</li>)}</ul><button type="button" className="fclear" title="Keep these as its borders" onClick={(e) => { e.stopPropagation(); patch('sect', s.id, { borders: near.map((x) => x.id) }); }}>✓ Keep</button></div>;
   } };
+  // ↳ how deep a locality sits: 1 a sub-locality, 2 a sub-sub-locality… (a loop stops counting)
+  const sectDepth = (x: any) => { let d = 0, cur = x; const seen = new Set<string>(); while (cur?.parent && !seen.has(String(cur.id)) && d < 10) { seen.add(String(cur.id)); cur = list('sect').find((y: any) => String(y.id) === String(cur.parent)); d++; } return d; };
+  const sectPath = (x: any) => { const out: string[] = []; let cur = list('sect').find((y: any) => String(y.id) === String(x.parent)); const seen = new Set<string>(); while (cur && !seen.has(String(cur.id)) && out.length < 10) { seen.add(String(cur.id)); out.unshift(cur.name || 'Untitled'); cur = cur.parent ? list('sect').find((y: any) => String(y.id) === String(cur.parent)) : null; } return out.join(' › '); };
+  const LEVELS = ['', '↳ Sub-locality', '↳↳ Sub-sub-locality'];
+  if (tab === 'sect' && sectSub) return (<>{tabs}
+    <Hint>Localities inside another one: a sub-locality (e.g. DLF Phase 3 in Sector 24) and a sub-sub-locality inside that (e.g. U Block). They’re in 🏘️ Sector / Locality too, indented under the one they’re part of.</Hint>
+    <Crud key="subsect" k="sect" freeze filtersExtra={nearFilters} filter={(r) => !!r.parent && nearOk(r)} editInName noSubBox copyNames openInTable="Open its page" onOpen={(x) => setSectPage(x)} controller={(api) => { sectApi.current = api; }}
+      ownView={[byDir((r) => sectLabel(r)), byMap((r) => sectLabel(r)), anView]} hideCols={['borders']} bulk={(rows, clear) => <BulkSet k={'sect'} rows={rows} onDone={clear} />}
+      titleSuffix={(x) => (x.city ? <span className="mu" style={{ fontWeight: 400 }}> ({x.city})</span> : null)} customSorts={distSorts} tableHide={['notes', 'photo', 'pin']}
+      fieldPatch={{ parent: { opt: false, noCol: false, l: 'Part of', none: '— Pick the locality it’s part of' } }}
+      onChange={parentCity} onAdded={(r) => { cityFromParent(r); fillRegion('sect', r); void autoSectLoc(r); }} onEdited={(before, r) => { cityFromParent(r); fillRegion('sect', r, before); void autoSectLoc(r); }}
+      parentField="parent" childLabel="sub-sub-locality" inheritFromParent={['city']} editable confirmDelete="sub-locality" addLabel="Add sub-locality" empty="No sub-localities yet: add one and pick the sector / locality it’s part of."
+      extra={[{ l: 'Level', ic: '🪜', after: 'name', cell: (x) => { const d = sectDepth(x); return <span className="tag">{LEVELS[d] || `${'↳'.repeat(d)} Level ${d}`}</span>; } }, { l: 'Inside', ic: '🏘️', after: 'name', cell: (x) => <span className="mu">{sectPath(x)}</span> }, distCol, dirCol]} />
+  </>);
   if (tab === 'sect') return (<>{tabs}
     <div className="lbar" style={{ justifyContent: 'flex-end', marginBottom: 8 }}><AddManySectors /></div>
     <Crud k="sect" freeze filtersExtra={nearFilters} filter={nearOk} editInName noSubBox copyNames openInTable="Open its page" onOpen={(x) => setSectPage(x)} controller={(api) => { sectApi.current = api; }} ownView={[byDir((r) => sectLabel(r)), byMap((r) => sectLabel(r)), anView]} hideCols={['borders']} bulk={(rows, clear) => <BulkSet k={'sect'} rows={rows} onDone={clear} />} titleSuffix={(x) => (x.city ? <span className="mu" style={{ fontWeight: 400 }}> ({x.city})</span> : null)} customSorts={distSorts} tableHide={['notes', 'photo', 'pin']} onChange={parentCity} onAdded={(r) => { cityFromParent(r); fillRegion('sect', r); void autoSectLoc(r); }} onEdited={(before, r) => { cityFromParent(r); fillRegion('sect', r, before); void autoSectLoc(r); }} parentField="parent" childLabel="sub-locality" inheritFromParent={['city']} editable confirmDelete="sector / locality" addLabel="Add sector / locality" empty="No sectors or localities yet: add one, e.g. Sector 62 or Koramangala."
@@ -2325,7 +2342,7 @@ export function Places() {
       ownView={[byDir((r) => r.name || ''), byMap((r) => r.name || ''), { label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k="bldg" rows={rows} none="No sector" groupOf={(b) => sectsOf(b).map((id) => { const x = list('sect').find((y: any) => String(y.id) === id); return x ? sectLabel(x) : ''; }).filter(Boolean)} groupLabel={(g) => <>🏘️ {g}</>} onOpen={act.edit} img={(b) => (b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🏢</span>)} /> }, anView]} />
   </>);
   // 🗂️ Everything: one table of every place of every kind; a click opens it in its own tab
-  const openIn = (r: any) => { findInList(r.__k, r.__name); if (r.__k === 'plc') setPlcView('plc'); else setTab(r.__k as any); };
+  const openIn = (r: any) => { findInList(r.__k, r.__name); if (r.__k === 'plc') setPlcView('plc'); else { setSectSub(false); setTab(r.__k as any); } };
   const viewPick = (
     <div className="vtog" role="group" aria-label="Show" style={{ marginBottom: 10 }}>
       <button type="button" className={plcView === 'all' ? 'on' : ''} aria-pressed={plcView === 'all'} onClick={() => setPlcView('all')}>🗂️ Everything ({allRows.length})</button>

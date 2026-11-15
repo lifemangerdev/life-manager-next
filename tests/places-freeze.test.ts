@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const one = (name: string) => [{ id: 1, name, title: name }];
-const data: Record<string, any[]> = { plc: one('Home'), sect: one('Sector 24'), bldg: one('Tower B'), road: one('MG Road'), soc: one('Belvedere'), hotel: one('Oberoi'), pg: one('Stanza'), school: one('DPS'), mall: one('Ambience'), metro: one('MG Road'), chowk: one('IFFCO Chowk'), room: one('1RK') };
+const data: Record<string, any[]> = { plc: one('Home'), sect: [...one('Sector 24'), { id: 2, name: 'DLF Phase 3', parent: 1 }, { id: 3, name: 'U Block', parent: 2 }], bldg: one('Tower B'), road: one('MG Road'), soc: one('Belvedere'), hotel: one('Oberoi'), pg: one('Stanza'), school: one('DPS'), mall: one('Ambience'), metro: one('MG Road'), chowk: one('IFFCO Chowk'), room: one('1RK') };
 const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
@@ -16,7 +16,7 @@ it('every Places table keeps its name column (and tick box) fixed when scrolling
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Places)); });
   const tabs = [...el.querySelectorAll('[role="tab"]')] as HTMLButtonElement[];
-  expect(tabs.length).toBe(12);
+  expect(tabs.length).toBe(13);
   for (const t of tabs) {
     await act(async () => { t.click(); });
     const table = el.querySelector('table');
@@ -37,4 +37,30 @@ it('every Places table has ✏️ edit on the name (shown on hover), not at the 
     expect(row.querySelector('td.tname .name-edit'), t.textContent!).not.toBeNull();
     expect(row.querySelector('.ract button[title="Edit"]'), t.textContent!).toBeNull();
   }
+});
+
+it('↳ Sub-localities lists only localities inside another, with their level and what they are inside', async () => {
+  const { Places } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Places)); });
+  const sub = [...el.querySelectorAll('[role="tab"]')].find((t) => /Sub-localities \(2\)/.test(t.textContent || '')) as HTMLButtonElement;
+  expect(sub).toBeTruthy();
+  await act(async () => { sub.click(); });
+  const text = el.querySelector('table')!.textContent || '';
+  expect(text).toContain('DLF Phase 3');
+  expect(text).toContain('U Block');
+  expect(text).not.toContain('Sector 24U');
+  expect(text).toContain('Sub-sub-locality');
+  expect(text).toContain('Sector 24 › DLF Phase 3');
+});
+
+it('🏘️ Sector / Locality indents a sub-locality under its parent, and a sub-sub-locality one step further', async () => {
+  const { Places } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Places)); });
+  const tab = [...el.querySelectorAll('[role="tab"]')].find((t) => /Sector \/ Locality/.test(t.textContent || '')) as HTMLButtonElement;
+  await act(async () => { tab.click(); });
+  const cell = (n: string) => [...el.querySelectorAll('td.tname')].find((td) => td.textContent?.includes(n)) as HTMLElement;
+  expect(cell('DLF Phase 3').style.paddingLeft).toBe('34px');
+  expect(cell('U Block').style.paddingLeft).toBe('58px');
 });
