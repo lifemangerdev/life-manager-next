@@ -1216,7 +1216,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
   const setAmt = (key: string, amt: string) => setVals(vals.map((v) => (keyOf(v) === key ? (amt ? `${key}@${amt}` : key) : v)));
   const all = (f.links || []).flatMap(([k, n, label, pf]) => list(k).filter((r: any) => !f.linkIf || f.linkIf(r)).map((r: any) => ({ key: `${k}:${r.id}`, name: linkedName(n, r), label, img: pf ? r[pf] : null })))
     .filter((x) => x.name && !vals.some((v) => keyOf(v) === x.key));
-  const shown = all.filter((x) => !needle || x.name.toLowerCase().includes(needle) || x.label.toLowerCase().includes(needle)).slice(0, 50);
+  const shown = all.filter((x) => !needle || String(x.name ?? "").toLowerCase().includes(needle) || String(x.label ?? "").toLowerCase().includes(needle)).slice(0, 50);
   const pick = (key: string) => { setVals([...vals, key]); setQ(''); setHi(0); };
   // ＋ a name that isn't in the list yet (`linkNew`): added to it, e.g. as a new skill, and linked
   const nl = f.linkNew ? (f.links || []).find(([k]) => k === f.linkNew) : undefined;
@@ -1439,7 +1439,9 @@ export function SearchPick({ opts, value, onPick, none, label, className }: { op
   const [hi, setHi] = useState(0);
   const cur = opts.find((o) => o.v === value);
   const needle = q.trim().toLowerCase();
-  const shown = [{ v: '', l: none }, ...opts].filter((o) => !needle || o.l.toLowerCase().includes(needle) || (o.hint || '').toLowerCase().includes(needle)).slice(0, 100);
+  // a row with no name yet (e.g. a contact saved blank) is listed as "Untitled" instead of breaking the search
+  const shown = [{ v: '', l: none }, ...opts.map((o) => (typeof o.l === 'string' ? o : { ...o, l: String(o.l ?? '') || 'Untitled' }))]
+    .filter((o) => !needle || o.l.toLowerCase().includes(needle) || String(o.hint || '').toLowerCase().includes(needle)).slice(0, 100);
   const pick = (v: string) => { onPick(v); setQ(''); setOpen(false); setHi(0); };
   return (
     <span className={'spick sug' + (className ? ' ' + className : '')}>
