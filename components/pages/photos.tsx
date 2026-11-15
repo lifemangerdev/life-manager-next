@@ -15,8 +15,21 @@ export const photoInScope = (x: any, scope: string) => scope === 'all' || photoS
 /** 📌 pinned photos first, then newest first. */
 const photoOrder = (a: any, b: any) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.date).localeCompare(String(a.date)) || b.id - a.id;
 
+/** 📣 A post's platforms, status, date to post and link (once posted). */
+function SocialFields({ photo }: { photo?: any }) {
+  const on = new Set<string>(([] as any[]).concat(photo?.platforms || []));
+  return (
+    <div className="psocial">
+      <div className="psocial-plat"><span>📱 Platforms</span>{PLATFORMS.map((p) => <label key={p}><input type="checkbox" name="platforms" value={p} defaultChecked={on.has(p)} /> {p}</label>)}</div>
+      <label>🚦 Status<select name="pstatus" defaultValue={photo?.pstatus || 'Idea'}>{POST_STATUS.map((x) => <option key={x} value={x}>{POST_IC[x]} {x}</option>)}</select></label>
+      <label>📅 Post on<input type="date" name="postOn" defaultValue={photo?.postOn || ''} /></label>
+      {photo ? <label>🔗 Post link<input type="url" name="postLink" defaultValue={photo?.postLink || ''} placeholder="Once it’s posted" /></label> : null}
+    </div>
+  );
+}
+
 /** ✏️ A photo's details (date, caption, tags, Personal / Work, business or job), changed and then 💾 saved. */
-function PhotoEdit({ photo, onSave }: { photo: any; onSave: (ch: Record<string, any>) => Promise<void> }) {
+function PhotoEdit({ photo, onSave, social }: { photo: any; onSave: (ch: Record<string, any>) => Promise<void>; social?: boolean }) {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState('');
   const [side, setSide] = useState<[string, string]>([photo.share || 'Personal', String(bizIds(photo)[0] || '')]);
@@ -29,6 +42,7 @@ function PhotoEdit({ photo, onSave }: { photo: any; onSave: (ch: Record<string, 
       caption: String(fd.get('caption') || ''),
       tags: [...new Set(String(fd.get('tags') || '').split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean))],
       share: side[0], biz: side[1] ? [side[1]] : [],
+      ...(social ? { pstatus: String(fd.get('pstatus') || 'Idea'), platforms: fd.getAll('platforms').map(String), postOn: String(fd.get('postOn') || ''), postLink: String(fd.get('postLink') || '').trim() } : {}),
     });
     setOpen(false); setMsg('Saved ✓');
   };
@@ -38,6 +52,7 @@ function PhotoEdit({ photo, onSave }: { photo: any; onSave: (ch: Record<string, 
       <label>💬 Caption<input name="caption" defaultValue={photo.caption || ''} /></label>
       <label>🏷️ Tags<input name="tags" defaultValue={(photo.tags || []).join(', ')} placeholder="e.g. family, trip" /></label>
       <PhotoSide share={side[0]} biz={side[1]} onChange={(a, b) => setSide([a, b])} />
+      {social ? <SocialFields photo={photo} /> : null}
       <div className="modal-act" style={{ justifyContent: 'flex-start' }}>
         <button className="btn">💾 Save</button>
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setOpen(false)}>Cancel</button>
@@ -209,7 +224,17 @@ function AlbumMove({ photo, albums, onMove }: { photo: any; albums: string[]; on
   );
 }
 
-function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string; startAlbum?: string; onCover?: (photo: any) => void }) {
+/** 📣 Work's social media content: photos for marketing posts, each with its platforms, status, post date and link. */
+export const SOCIAL_ALBUM = 'Social media';
+export const POST_STATUS = ['Idea', 'Ready', 'Scheduled', 'Posted'];
+const POST_IC: Record<string, string> = { Idea: '💡', Ready: '✅', Scheduled: '📅', Posted: '🚀' };
+export const PLATFORMS = ['Instagram', 'Facebook', 'LinkedIn', 'X', 'YouTube', 'WhatsApp', 'Google Business', 'Pinterest'];
+
+function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social }: { fixedAlbum?: string; startAlbum?: string; onCover?: (photo: any) => void; social?: boolean }) {
+  // 📣 social media content lives in its own album; unlike passport photos it's work, with a business or job
+  const fixedAlbum = social ? SOCIAL_ALBUM : fixed0;
+  const passport = !!fixedAlbum && !social;
+  const [postSt, setPostSt] = useState('');
   const { photos, reload } = usePhotos();
   const { S, list: listOf } = useStore();
   const nav = useContext(NavCtx);
@@ -297,6 +322,7 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
   const list = pool
     .filter((x) => fixedAlbum || !album || x.album === album)
     .filter((x) => !tag || (x.tags || []).includes(tag))
+    .filter((x) => !social || !postSt || (x.pstatus || 'Idea') === postSt)
     .sort(photoOrder);
   const cur = open ? pool.find((x) => x.id === open) : null;
 
@@ -314,7 +340,8 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
       caption: String(fd.get('caption') || ''),
       tags: [...new Set(String(fd.get('tags') || '').split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean))],
       // 👥 Personal / Work / Both, and a business or job
-      ...(fixedAlbum ? {} : { share: String(fd.get('share') || 'Personal'), ...(String(fd.get('biz') || '') ? { biz: [String(fd.get('biz'))] } : {}) }),
+      ...(passport ? {} : { share: String(fd.get('share') || 'Personal'), ...(String(fd.get('biz') || '') ? { biz: [String(fd.get('biz'))] } : {}) }),
+      ...(social ? { pstatus: String(fd.get('pstatus') || 'Idea'), platforms: fd.getAll('platforms').map(String), ...(String(fd.get('postOn') || '') ? { postOn: String(fd.get('postOn')) } : {}) } : {}),
     });
     setMsg('Uploading…');
     try {
@@ -356,7 +383,7 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
   return (
     <>
       {msg ? <Card style={{ color: msg.endsWith('✓') ? 'var(--ac)' : msg === 'Uploading…' ? 'var(--mu)' : 'var(--rd)' }}>{msg}</Card> : null}
-      <AddPopup label={fixedAlbum ? 'Add passport photo' : 'Add photos'}>
+      <AddPopup label={social ? 'Add content' : fixedAlbum ? 'Add passport photo' : 'Add photos'}>
         {(done) => (
         <>
         <form onSubmit={(e) => upload(e, done)}>
@@ -373,8 +400,9 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
               <datalist id="albl">{albums.map((a) => <option key={a} value={a} />)}</datalist>
             </label>
           )}
-          <label>💬 {fixedAlbum ? 'Size / purpose' : 'Caption'}<input name="caption" placeholder={fixedAlbum ? 'e.g. 35×45 mm, white background' : ''} /></label>
-          {fixedAlbum ? null : <PhotoSide names share={scope === 'work' ? 'Work' : 'Personal'} biz="" />}
+          <label>💬 {social ? 'Post copy / caption' : fixedAlbum ? 'Size / purpose' : 'Caption'}<input name="caption" placeholder={passport ? 'e.g. 35×45 mm, white background' : ''} /></label>
+          {passport ? null : <PhotoSide names share={social || scope === 'work' ? 'Work' : 'Personal'} biz="" />}
+          {social ? <SocialFields /> : null}
           <label>🏷️ Tags<input name="tags" list="tagl" placeholder="e.g. family, trip — or a contact's name" autoComplete="off" /><datalist id="tagl">{tags.map((t) => <option key={t} value={t} />)}</datalist></label>
           <button className="btn">Upload</button>
         </form>
@@ -387,6 +415,12 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
       {fixedAlbum ? null : <TakeoutImport photos={photos} onDone={reload} />}
       <p className="mu" style={{ fontSize: 12, margin: '0 0 12px' }}>Copy a photo, then press Ctrl+V or ⌘+V here to add it{album ? ` to “${album}”` : ' to General'}.</p>
 
+      {/* 📣 content by where it is: an idea, ready, scheduled or posted */}
+      {social && pool.length ? (
+        <div className="sub" role="tablist" aria-label="Post status">
+          {[['', 'All'], ...POST_STATUS.map((x) => [x, `${POST_IC[x]} ${x}`])].map(([k, l]) => <button key={k || 'all'} type="button" role="tab" aria-selected={postSt === k} className={postSt === k ? 'on' : ''} onClick={() => setPostSt(k)}>{l} ({pool.filter((x) => !k || (x.pstatus || 'Idea') === k).length})</button>)}
+        </div>
+      ) : null}
       {!fixedAlbum && photos.length ? (
         <div className="sub">
           <button className={!album ? 'on' : ''} onClick={() => setAlbum('')}>All ({photos.length})</button>
@@ -428,6 +462,7 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
               {/* where it came from, e.g. 👤 a contact's photo, 📓 a journal entry's */}
               {(() => { const u = photoUses(x, listOf)[0]; return u && u.ic !== '🖼️' ? <i className="puse" title={u.l} aria-label={u.l}>{u.ic}</i> : null; })()}
               {x.pinned ? <i className="ppin" title="Pinned to the top" aria-label="Pinned">📌</i> : null}
+              {social ? <i className="pstat" title={`${x.pstatus || 'Idea'}${x.postOn ? ` · ${fmtDate(x.postOn)}` : ''}`}>{POST_IC[x.pstatus || 'Idea']} {x.pstatus || 'Idea'}</i> : null}
               <span>{x.caption || fmtDate(x.date)}</span>
             </button>
           ))}
@@ -450,7 +485,7 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
             ))}</p>
             {(cur.tags || []).length ? <p>{cur.tags.map((t: string) => <button key={t} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => { setTag(t); setOpen(null); }}>{cur.con ? '👤' : '#'} {t}</button>)}</p> : null}
             {fixedAlbum ? null : <AlbumMove key={cur.id} photo={cur} albums={albums} onMove={(album) => move(cur, album)} />}
-            {fixedAlbum ? null : <PhotoEdit key={`edit-${cur.id}`} photo={cur} onSave={(ch) => savePhoto(cur, ch)} />}
+            {passport ? null : <PhotoEdit key={`edit-${cur.id}`} photo={cur} social={social} onSave={(ch) => savePhoto(cur, ch)} />}
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} aria-pressed={!!cur.pinned} onClick={() => void savePhoto(cur, { pinned: cur.pinned ? undefined : Date.now() })}>{cur.pinned ? '📌 Unpin' : '📌 Pin to top'}</button>{' '}
             {onCover ? <><button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => onCover(cur)}>🖼️ Set as album cover</button>{' '}</> : null}
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} disabled={bgBusy} onClick={() => cutOut(cur)} title="Cut out the subject, on this device (the first time downloads a ~40 MB AI model)">✂️ {bgBusy ? 'Working…' : 'Remove background'}</button>{' '}
@@ -479,7 +514,8 @@ function Gallery({ fixedAlbum, startAlbum = '', onCover }: { fixedAlbum?: string
 /** Photos page: all photos (by album), or the Albums tab to rename albums and pick their cover photos. */
 export function Photos() {
   const { S, setKey } = useStore();
-  const [tab, setTab] = useState<'photos' | 'albums'>('photos');
+  const [tab, setTab] = useState<'photos' | 'albums' | 'social'>('photos');
+  const pScope = useScope();
   const [openAlbum, setOpenAlbum] = useState('');
   const covers: Record<string, number> = S[COVERS_KEY] || {};
   const setCover = (photo: any) => setKey(COVERS_KEY, { ...covers, [photo.album]: photo.id });
@@ -488,8 +524,9 @@ export function Photos() {
       <div className="sub">
         <button className={tab === 'photos' ? 'on' : ''} onClick={() => setTab('photos')}>🖼️ Photos</button>
         <button className={tab === 'albums' ? 'on' : ''} onClick={() => setTab('albums')}>📁 Albums</button>
+        {pScope === 'work' ? <button className={tab === 'social' ? 'on' : ''} onClick={() => setTab('social')}>📣 Social media</button> : null}
       </div>
-      {tab === 'albums'
+      {tab === 'social' && pScope === 'work' ? <Gallery key="social" social /> : tab === 'albums'
         ? <Albums covers={covers} setCovers={(c) => setKey(COVERS_KEY, c)} saved={S[ALBUMS_KEY] || []} setSaved={(l) => setKey(ALBUMS_KEY, l)} onOpen={(a) => { setOpenAlbum(a); setTab('photos'); }} />
         : <Gallery key={openAlbum} startAlbum={openAlbum} onCover={setCover} />}
     </>
@@ -613,3 +650,6 @@ function Albums({ covers, setCovers, saved, setSaved, onOpen }: {
   );
 }
 export const PassportPhotos = () => <Gallery fixedAlbum={PASSPORT_ALBUM} />;
+
+/** 📣 Marketing › Social media (and Photos › Social media in Work mode): content saved for posting. */
+export const SocialMedia = () => <Gallery social />;

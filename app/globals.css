@@ -1108,3 +1108,5 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 .sorted-tog{align-self:flex-start;border:1px solid var(--bd);background:var(--sf);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600;cursor:pointer;color:var(--mu)}.sorted-tog.on{border-color:var(--ac);color:var(--ac);background:color-mix(in srgb,var(--ac) 10%,var(--sf))}
 .pedit{display:grid;gap:8px;margin:8px 0;padding:10px;border:1px solid var(--bd);border-radius:10px}.pedit>label{display:grid;gap:4px;font-size:13px}
 .sug-list li.sug-create{color:var(--ac);font-weight:600}
+.pstat{position:absolute;left:6px;top:6px;font-style:normal;font-size:11px;font-weight:600;background:rgba(0,0,0,.6);color:#fff;border-radius:99px;padding:1px 7px}
+.psocial{display:grid;gap:8px;margin:6px 0}.psocial label{display:grid;gap:4px;font-size:13px}.psocial-plat{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:13px;align-items:center}.psocial-plat label{display:inline-flex;gap:4px;align-items:center}

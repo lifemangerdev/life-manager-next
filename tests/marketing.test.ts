@@ -1,0 +1,37 @@
+// @vitest-environment jsdom
+import { createElement as h, act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+import { C, NAV } from '@/lib/config';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const photos = [
+  { id: 1, date: '2026-11-01', album: 'Social media', caption: 'Diwali offer', share: 'Work', pstatus: 'Scheduled', th: 'data:,' },
+  { id: 2, date: '2026-11-02', album: 'Social media', caption: 'New menu', share: 'Work', th: 'data:,' },
+  { id: 3, date: '2026-11-03', album: 'Family', caption: 'Trip', th: 'data:,' },
+];
+const data: Record<string, any[]> = { camp: [{ id: 1, name: 'Diwali week', cstatus: 'Running', budget: 10000, spent: 4000, leads: 40, sales: 8, side: 'Professional' }] };
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store, usePhotos: () => ({ photos, reload: async () => {} }), useFullSrc: () => '', photoDB: { put: async () => {}, remove: async () => {} } }));
+vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => 'work' }));
+
+it('📣 Marketing is a Work-mode page right after Work', () => {
+  const i = NAV.findIndex((n) => n.k === 'work');
+  expect(NAV[i + 1]).toMatchObject({ k: 'mkt', t: 'Marketing', scope: 'work' });
+  expect(C.camp.f.map((f) => f.n)).toEqual(expect.arrayContaining(['name', 'biz', 'cstatus', 'chan', 'budget', 'spent', 'leads', 'sales']));
+});
+
+it('📣 social media content: only that album, by post status; 🎯 campaigns with cost per lead and sale', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { Marketing } = await import('@/components/pages/marketing');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Marketing)); });
+  const caps = [...el.querySelectorAll('button.th span')].map((x) => x.textContent);
+  expect(caps.sort()).toEqual(['Diwali offer', 'New menu']);
+  const sts = [...el.querySelectorAll('[aria-label="Post status"] [role="tab"]')].map((t) => t.textContent);
+  expect(sts).toEqual(['All (2)', '💡 Idea (1)', '✅ Ready (0)', '📅 Scheduled (1)', '🚀 Posted (0)']);
+  const camp = [...el.querySelectorAll('button')].find((b) => /Campaigns/.test(b.textContent || '')) as HTMLButtonElement;
+  await act(async () => { camp.click(); });
+  expect(el.textContent).toContain('Diwali week');
+  expect(el.textContent).toContain('₹100 a lead');
+});

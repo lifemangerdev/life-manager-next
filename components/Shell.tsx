@@ -48,7 +48,7 @@ import { RenewalAlert } from './pages/today';
 // Pages that load when first opened, to keep the start fast (Overview, Planner, Finance, Timer and Health depend on each other and load up front).
 const LOADERS: Record<string, () => Promise<any>> = {
   work: () => import('./pages/work'), lists: () => import('./pages/lists'), goals: () => import('./pages/goals'), people: () => import('./pages/people'),
-  photos: () => import('./pages/photos'), notes: () => import('./pages/notes'), docs: () => import('./pages/docs'), settings: () => import('./pages/settings'),
+  photos: () => import('./pages/photos'), marketing: () => import('./pages/marketing'), notes: () => import('./pages/notes'), docs: () => import('./pages/docs'), settings: () => import('./pages/settings'),
 };
 // a page from before a new version went live may ask for files that no longer exist: reload once to get the new ones
 const RELOADED = 'lifemgr-chunk-reload';
@@ -62,6 +62,7 @@ const many = (mod: string, names: string[]) => Object.fromEntries(names.map((n) 
 const { Business, Freelance, Jobs } = many('work', ['Business', 'Freelance', 'Jobs']);
 const { Education, Bags, Books, LifeAreas, Quotes, Clothing, SkinCare, Courses, Videos, Documentaries, Podcasts, Blogs, Ideas, ListsOverview, StudyOverview, Movies, Music, Words, Subjects, Passwords, Places, Skills, Software, Organization, Weaknesses, ActivityList, CustomTags , Competitors , Values } = many('lists', ['Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'SkinCare', 'Courses', 'Videos', 'Documentaries', 'Podcasts', 'Blogs', 'Ideas', 'ListsOverview', 'StudyOverview', 'Movies', 'Music', 'Words', 'Subjects', 'Passwords', 'Places', 'Skills', 'Software', 'Organization', 'Weaknesses', 'ActivityList', 'CustomTags', 'Competitors', 'Values']);
 const { Goals } = many('goals', ['Goals']);
+const { Marketing } = many('marketing', ['Marketing']);
 const { AllContacts, Contacts, Team, Designations, NotMet } = many('people', ['AllContacts', 'Contacts', 'Team', 'Designations', 'NotMet']);
 const { Photos } = many('photos', ['Photos']);
 const { Notes } = many('notes', ['Notes']);
@@ -80,7 +81,7 @@ const PAGES: Record<string, ComponentType> = {
   'goals:x': Goals, 'todo:x': Goals, 'habits:x': Habits, 'cal:x': Calendar, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
   'lists:ov': ListsOverview, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'lists:tags': CustomTags, 'lists:comp': Competitors, 'lists:val': Values, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:skin': SkinCare, 'study:bk': Books, 'study:mv': Movies, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Organization,
   'notes:x': Notes,
-  'photos:x': Photos,
+  'photos:x': Photos, 'mkt:x': Marketing,
   'docs:x': gated(Docs),
   'feedback:fb': FeatureRequests, 'feedback:bug': BugReports,
   'profile:x': Profile, 'set:x': Settings,

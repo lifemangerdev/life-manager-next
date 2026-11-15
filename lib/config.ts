@@ -1433,6 +1433,20 @@ export const C: Record<string, Collection> = {
     f('rank', 'Rank', '🏆', 'number', { opt: true, ph: '1 = most important' }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'rank', asc: true, unique: 'name', uniqueIn: 'biz' },
+  // 🎯 Marketing › Campaigns (Work mode): what you run to get customers, what it cost and what it brought in
+  camp: { f: [f('name', 'Campaign', '🎯', 'text', { ph: 'e.g. Diwali offer, Launch week' }),
+    { ...BIZ_F, l: 'For which business or job', noCol: false, filter: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
+    f('cstatus', 'Status', '🚦', 'select', { o: ['Planned', 'Running', 'Paused', 'Done'], none: '—', opt: true, filter: true, inline: true }),
+    f('goalTxt', 'Goal', '🏁', 'text', { opt: true, ph: 'e.g. 100 new customers, 20 leads a week' }),
+    f('chan', 'Channels', '📣', 'multi', { o: ['Instagram', 'Facebook', 'LinkedIn', 'X', 'YouTube', 'Google Ads', 'WhatsApp', 'Email', 'SMS', 'Flyers / offline', 'Influencers', 'Referrals'], opt: true, filter: true }),
+    f('start', 'Starts', '▶️', 'date', { blank: true, opt: true }), f('end', 'Ends', '⏹️', 'date', { blank: true, opt: true }),
+    f('budget', 'Budget', '💰', 'number', { m: true, opt: true }), f('spent', 'Spent so far', '💸', 'number', { m: true, opt: true }),
+    f('leads', 'Leads', '🎯', 'number', { opt: true }), f('sales', 'Sales / customers', '🛒', 'number', { opt: true }),
+    f('results', 'Results & learnings', '📈', 'text', { para: true, opt: true }),
+    f('photo', 'Creative', '🖼️', 'file', { img: true, opt: true }),
+    f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }),
+    f('notes', 'Notes', '🗒️')], sort: 'start', asc: false,
+    sections: [['📝 Main', ['name', 'biz', 'cstatus', 'goalTxt', 'chan', 'start', 'end', 'photo']], ['💰 Money & results', ['budget', 'spent', 'leads', 'sales', 'results']], ['🗂️ Other', ['__pics', 'notes']]] },
   // ⚔️ Lists › Competitors (Work mode): the businesses you compete with, what they offer and charge, how strong they are,
   // and how you compare (strengths, weaknesses, your edge), for competitive analysis
   comp: { f: [f('name', 'Competitor', '⚔️', 'text', { ph: 'e.g. Zomato, a rival studio down the road' }),
@@ -1556,6 +1570,7 @@ export const NAV: NavItem[] = [
   { k: 'diet', t: 'Diet', i: '🥗', scope: 'life', subs: [{ k: 'x', t: 'Diet' }] },
   { k: 'health', t: 'Physical', i: '🏃', scope: 'life', subs: [{ k: 'x', t: 'Physical' }] },
   { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },
+  { k: 'mkt', t: 'Marketing', i: '📣', scope: 'work', subs: [{ k: 'x', t: 'Marketing' }] },
   // 📊 Overview first; Quotes moved here from Lists
   { k: 'study', t: 'Study', i: '📚', subs: [{ k: 'ov', t: 'Overview' }, { k: 'word', t: 'Words' }, { k: 'subj', t: 'Subjects' }, { k: 'sk', t: 'Skills' }, { k: 'edu', t: 'Educational Institutes' }, { k: 'qt', t: 'Quotes' },
     { k: 'bk', t: 'Books', g: 'Learning resources' }, { k: 'video', t: 'Videos', g: 'Learning resources' }, { k: 'crs', t: 'Courses', g: 'Learning resources' }, { k: 'mus', t: 'Favourite Music', g: 'Learning resources', hideIn: 'work' }, { k: 'mv', t: 'Movies', g: 'Learning resources' }, { k: 'dcm', t: 'Documentaries', g: 'Learning resources' }, { k: 'pod', t: 'Podcasts', g: 'Learning resources' }, { k: 'blog', t: 'Blogs', g: 'Learning resources' }] },
