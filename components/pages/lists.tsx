@@ -756,6 +756,21 @@ function WordBulk({ rows }: { rows: any[] }) {
 function AddManyWords({ onClose, after }: { onClose: () => void; after?: (r: any) => void }) {
   const { list, add } = useStore();
   const [text, setText] = useState('');
+  // 📷 words read from photos (a line each), added to the box to check before adding
+  const [ocr, setOcr] = useState('');
+  const fromPhotos = async (files: FileList | null) => {
+    if (!files?.length) return;
+    try {
+      const { readImageText, textLines } = await import('@/lib/ocr');
+      let got: string[] = [];
+      for (let i = 0; i < files.length; i++) {
+        setOcr(`Reading photo ${i + 1} of ${files.length}…`);
+        got = [...got, ...textLines(await readImageText(files[i], (p) => setOcr(`Reading photo ${i + 1} of ${files.length}… ${p}%`)))];
+      }
+      setText((t) => [t.trim(), ...got].filter(Boolean).join('\n'));
+      setOcr(got.length ? `✓ ${got.length} line${got.length === 1 ? '' : 's'} read: check them below, then add.` : 'No text found in that photo.');
+    } catch (e: any) { setOcr(String(e?.message || 'Couldn’t read that photo.')); }
+  };
   const names = [...new Set(text.split(/[\n,]/).map((x) => x.trim()).filter(Boolean))];
   const have = new Set(list('word').map((w: any) => String(w.word || '').trim().toLowerCase()));
   const fresh = names.filter((n) => !have.has(n.toLowerCase()));
@@ -766,6 +781,10 @@ function AddManyWords({ onClose, after }: { onClose: () => void; after?: (r: any
   };
   return (
     <Popup title="＋ Add many words" onClose={onClose}>
+      <label className="fclear" style={{ display: 'inline-flex', gap: 6, cursor: 'pointer', marginBottom: 8 }}>📷 Read words from a photo
+        <input type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={(e) => { void fromPhotos(e.target.files); e.target.value = ''; }} />
+      </label>
+      {ocr ? <p className="mu" role="status" style={{ fontSize: 13, margin: '0 0 6px' }}>{ocr}</p> : null}
       <textarea autoFocus rows={8} value={text} onChange={(e) => setText(e.target.value)} placeholder={'One word a line, or comma-separated:\nserendipity\nephemeral, ubiquitous'} style={{ width: '100%' }} />
       <p className="mu" style={{ fontSize: 13 }}>{fresh.length} new{names.length - fresh.length ? ` · ${names.length - fresh.length} already in your words` : ''}</p>
       <div className="modal-act"><button type="button" className="btn" disabled={!fresh.length} onClick={go}>Add {fresh.length} word{fresh.length === 1 ? '' : 's'}</button></div>
