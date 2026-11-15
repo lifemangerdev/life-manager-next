@@ -1094,3 +1094,7 @@ td.topen{cursor:pointer}td.topen:hover .tname-in{color:var(--ac)}
 .bizprof{display:grid;gap:0}.bizprof-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px 14px}.bizprof-grid label{display:grid;gap:4px;font-size:13px;color:var(--mu)}.bizprof-grid label.wide{grid-column:1/-1}.bizprof-grid input,.bizprof-grid textarea{color:var(--tx)}
 
 .ct-pic{width:28px;height:28px;border-radius:6px;object-fit:cover;flex:none}.lk.ct-open{background:none;border:0;padding:0;color:inherit;cursor:pointer;font:inherit;text-align:left}.lk.ct-open:hover b{text-decoration:underline}
+
+/* ℹ️ gallery with info off: just each card's photo and name (and its tick box and buttons) */
+.cgrid.noinfo .ccard>:not(.cph):not(h4):not(.cact):not(.csel){display:none!important}.cgrid.noinfo .ccard{gap:8px}
+.catpage-fold{background:none;border:0;padding:0;font:inherit;color:inherit;cursor:pointer;text-align:left}

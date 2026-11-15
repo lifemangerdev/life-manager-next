@@ -2258,6 +2258,7 @@ export function Categories() {
         k={FIN_CATS_KEY}
         empty="No categories — add one above."
         editable
+        onAdded={(r) => biz.onPersonalAdded('fin', r)}
         bulk={bulkEmoji((c, icon) => {
           const after = { ...c, icon, edited: new Date().toISOString() };
           patch(FIN_CATS_KEY, c.id, after);

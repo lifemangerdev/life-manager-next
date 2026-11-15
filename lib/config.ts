@@ -20,6 +20,8 @@ export type Field = {
   opt?: boolean; // not required
   askFirst?: boolean; // on the form, at the very top (it keeps its place in tables and lists)
   follow?: string; // takes that field's value as it changes (e.g. End time follows Due time) until it's changed by hand
+  setsName?: boolean; // picking a value puts it in the name box (🔗 Link with: the same name links two category lists)
+  addOnly?: boolean; // asked only when adding
   subCat?: boolean; // 'checklist': each item can have its own category (life area), like its activity's
   budLink?: boolean; // 'checklist': an item can be linked to budget items, songs, words, movies, documentaries, podcasts, videos, books, courses, contacts, people not met, dishes or a meal of the meal plan (today's food), taking the name and photo
   needWhen?: (form: FormData) => boolean; // an 'opt' field that must still be filled in when this holds (e.g. a muscle, except for an every-day exercise)
@@ -554,6 +556,13 @@ const WHERE = ['addr', 'city', 'state', 'country', 'pin', 'sect', 'road'];
 /** 🏡 A residential's type: apartments split by height */
 export const RES_TYPES: any[] = ['Single-family detached homes', 'Townhomes', { g: 'Apartment / Condo', o: ['Low-rise apartment', 'Mid-rise apartment', 'High-rise apartment'] }, 'Duplex / Triplex / Quadplex', 'Township'];
 
+
+/** 🔗 Link with (asked when adding a category or area): the twin list's ones that aren't linked yet; picking one takes its name. */
+const LINK_F = (other: string, own: string, label: string, mainOnly?: boolean) => f('link', 'Link with', '🔗', 'select', {
+  opts: (l) => { const key = (v: any) => String(v ?? '').trim().toLowerCase(); const mine = new Set(l(own).filter((c: any) => !mainOnly || !c.parent).map((c: any) => key(c.name))); return l(other).filter((c: any) => c.name && (!mainOnly || !c.parent) && !mine.has(key(c.name))).map((c: any) => String(c.name)).filter((n: string, i: number, a: string[]) => a.indexOf(n) === i); },
+  none: `— (none: a new one, not linked to ${label})`, opt: true, noCol: true, noShow: true, setsName: true, addOnly: true,
+});
+
 export const C: Record<string, Collection> = {
   /* ---------- Finance ---------- */
   exp: {
@@ -640,13 +649,14 @@ export const C: Record<string, Collection> = {
     ],
     sort: 'by', asc: true,
   },
-  pcat: { f: [f('name', 'Area', '🧭'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' }), f('color', 'Chart color', '🎨', 'color', { opt: true })], sort: 'id', asc: true, unique: 'name' },
+  // 🔗 Link with: an existing one from the twin list (same name = linked: name, emoji, cover photo and sub-categories shared)
+  pcat: { f: [f('name', 'Area', '🧭'), LINK_F('fcat', 'pcat', 'a finance category'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🧭' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 💼' }), f('color', 'Chart color', '🎨', 'color', { opt: true })], sort: 'id', asc: true, unique: 'name' },
   // business expense / budget categories (Settings › Business); each category list can have a 🖼️ cover photo per category
-  bcat: { f: [f('name', 'Category', '🏷️'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
+  bcat: { f: [f('name', 'Category', '🏷️'), LINK_F('wcat', 'bcat', 'a business area', true), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   // work categories for Todo, Habits, Schedule and Time Tracker (Settings › Business)
-  wcat: { f: [f('name', 'Business area', '🧩'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍳' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'wcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
+  wcat: { f: [f('name', 'Business area', '🧩'), { ...LINK_F('bcat', 'wcat', 'a business finance category', true), hideWhen: ['parent', ['*']] as [string, string[]] }, f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍳' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'wcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
   rcat: { f: [f('name', 'Relationship category', '🤝'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true }), f('side', 'Personal or professional?', '🧭', 'select', { o: [...REL_SIDES], showWhen: ['parent', ['']], noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent', noScope: true }, // has its own Personal / Professional tabs
-  fcat: { f: [f('name', 'Category', '🏷️'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
+  fcat: { f: [f('name', 'Category', '🏷️'), LINK_F('pcat', 'fcat', 'an area'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' })], sort: 'id', asc: true, unique: 'name' },
   bud: {
     f: [
       // 🎨 a variation of another item (e.g. the same T-shirt in another colour or material): everything comes from that item, except its own photo, colour and material

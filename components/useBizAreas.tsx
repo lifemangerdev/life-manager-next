@@ -135,8 +135,12 @@ export function useBizAreas() {
     }));
   };
   // a new category with the other list's name joins it; a new sub-category goes to both
-  const onFinAdded = (r: any) => alignTwins([...list(BIZ_CATS_KEY).filter((c: any) => c.id !== r.id), r], list(WORK_CATS_KEY));
-  const onWorkAdded = (r: any) => alignTwins(list(BIZ_CATS_KEY), [...list(WORK_CATS_KEY).filter((c: any) => c.id !== r.id), r]);
+  // a new one with a linked twin (same name, e.g. picked in 🔗 Link with) takes its sub-categories, emoji and cover photo
+  const takePhoto = (key: string, r: any, twin: any) => { if (twin?.photo && !r.photo) void copyPhoto(key, r, twin.photo); else if (r.photo && twin && !twin.photo) void copyPhoto(key === BIZ_CATS_KEY ? WORK_CATS_KEY : key === WORK_CATS_KEY ? BIZ_CATS_KEY : key === FIN_CATS_KEY ? PROD_CATS_KEY : FIN_CATS_KEY, twin, r.photo); };
+  const onFinAdded = (r: any) => { alignTwins([...list(BIZ_CATS_KEY).filter((c: any) => c.id !== r.id), r], list(WORK_CATS_KEY)); takePhoto(BIZ_CATS_KEY, r, workTwin(r.name)); };
+  const onWorkAdded = (r: any) => { alignTwins(list(BIZ_CATS_KEY), [...list(WORK_CATS_KEY).filter((c: any) => c.id !== r.id), r]); if (!r.parent) takePhoto(WORK_CATS_KEY, r, finTwin(r.name)); };
+  /** A new personal finance category or life area linked to its twin: the cover photo is shared. */
+  const onPersonalAdded = (side: 'fin' | 'prod', r: any) => takePhoto(side === 'fin' ? FIN_CATS_KEY : PROD_CATS_KEY, r, personalTwin(side, r.name));
   // deleted here, deleted there (rows filed under it keep their value); its Work sub-categories go with it, as finance ones do
   // several deleted together (bulk) build on each other's result
   const dels = catTxn(list, setKey);
@@ -157,5 +161,5 @@ export function useBizAreas() {
       : fins.filter((c: any) => c !== f));
   };
   const linked = (show: boolean, other: string) => (show ? <span className="tag" title={`Its name, emoji and sub-categories stay the same in ${other}, and deleting it removes both`}>🔗 Linked</span> : null);
-  return { onFinAdded, onFinEdited, onFinDeleted, onWorkAdded, onWorkEdited, onWorkDeleted, onPersonalEdited, workTwin, finTwin, linked };
+  return { onFinAdded, onFinEdited, onFinDeleted, onWorkAdded, onWorkEdited, onWorkDeleted, onPersonalEdited, onPersonalAdded, workTwin, finTwin, linked };
 }

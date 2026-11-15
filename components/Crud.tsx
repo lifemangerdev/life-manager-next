@@ -2384,6 +2384,10 @@ export function Crud({
   useEffect(() => {
     try { const v = localStorage.getItem(viewKey); if (v === 'table' || v === 'gallery' || v === 'list' || owns.some((_, i) => ownKey(i) === v)) setViewState(v); } catch {}
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  // ℹ️ gallery info on / off: off shows each card as just its photo and name (remembered per list in this browser)
+  const [noInfo, setNoInfoState] = useState(false);
+  useEffect(() => { try { setNoInfoState(localStorage.getItem(`lifemgr-noinfo-${k}`) === '1'); } catch {} }, [k]);
+  const setNoInfo = (v: boolean) => { setNoInfoState(v); try { localStorage.setItem(`lifemgr-noinfo-${k}`, v ? '1' : '0'); } catch {} };
   const onlyOwn = owns.findIndex((o) => o.only);
   const view = onlyOwn >= 0 ? ownKey(onlyOwn) : savedView;
   const shownOwn = owns.find((_, i) => ownKey(i) === view);
@@ -2416,6 +2420,12 @@ export function Crud({
   // a linked row ('ref' with `pull`): picking it copies its times etc. in (`fill`), and shows its `lock` fields as fixed
   // ⏰ a field that follows another (End time ← Due time): it takes the new value while it's empty or still what it
   // took last (or had when the form opened); once changed by hand it stays
+  // 🔗 a pick that names the row (Link with): the name box takes it
+  const applySetsName = (form: HTMLFormElement, name?: string) => {
+    const f = c.f.find((x) => x.setsName && x.n === name), nameBox = nameF ? (form.elements.namedItem(nameF.n) as HTMLInputElement | null) : null;
+    const v = f ? String((form.elements.namedItem(f.n) as HTMLInputElement | null)?.value || '') : '';
+    if (v && nameBox) setFieldValue(nameBox, v);
+  };
   const applyFollow = (form: HTMLFormElement, name?: string) => {
     const el = form.elements as any;
     c.f.filter((f) => f.follow).forEach((f) => {
@@ -2825,6 +2835,8 @@ export function Crud({
         else row[n] = src[n] ?? '';
       }
     }
+    // 🔗 Link with only fills the name: it isn't kept on the row
+    c.f.filter((f) => f.setsName).forEach((f) => { delete row[f.n]; });
     if (edit) {
       const after = { ...edit, ...row, edited: new Date().toISOString() };
       patch(k, edit.id, after);
@@ -2862,12 +2874,14 @@ export function Crud({
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
     const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
     return (
-      <form key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => { const n = (e as CustomEvent<string>).detail; autoCalc(el, n); applyHideWhen(el); applyPull(el, n); changeRef.current?.(el, n); }); autoCalc(el); applyHideWhen(el); applyPull(el); applyFollow(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyFollow(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
+      <form key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => { const n = (e as CustomEvent<string>).detail; autoCalc(el, n); applyHideWhen(el); applyPull(el, n); changeRef.current?.(el, n); }); autoCalc(el); applyHideWhen(el); applyPull(el); applyFollow(el); } }} onSubmit={(e) => submit(e, ed)} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyFollow(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applySetsName(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
         {(() => {
           const one = (f: Field) => (() => {
           // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange
           // worked out from other fields, never typed in
           if (f.derive) return null;
+          // asked only when adding (e.g. 🔗 Link with)
+          if (f.addOnly && ed) return null;
           if (f.hide || formHide?.includes(f.n) || (f.addHide && !ed)) {
             // a field skipped when adding still gets its usual starting value: today for dates, the first choice of a dropdown
             const v = defs?.[f.n] ?? (f.hide ? '' : f.t === 'date' && !f.blank ? today() : f.t === 'select' && !f.none && f.o ? f.o[0] : '');
@@ -2940,6 +2954,7 @@ export function Crud({
               {sorts.map(([v, l]) => <option key={v} value={v}>↕ {t(l)}</option>)}
             </select>
           ) : null}
+          {view === 'gallery' ? <button type="button" className={'fclear info-tog' + (noInfo ? '' : ' set')} aria-pressed={!noInfo} onClick={() => setNoInfo(!noInfo)} title={noInfo ? 'Show each card’s details' : 'Show only each card’s photo and name'}>{noInfo ? 'ℹ️ Info off' : 'ℹ️ Info on'}</button> : null}
           {onlyOwn >= 0 ? null : <div className="vtog" role="group" aria-label="View">
             <button type="button" className={view === 'table' ? 'on' : ''} aria-pressed={view === 'table'} onClick={() => setView('table')}>☰ {t('Table')}</button>
             <button type="button" className={view === 'gallery' ? 'on' : ''} aria-pressed={view === 'gallery'} onClick={() => setView('gallery')}>▦ {t('Gallery')}</button>
@@ -3000,7 +3015,7 @@ export function Crud({
           }), (m) => <div key={m.key} data-mark={m.key} className={'nowline' + (m.cls ? ' ' + m.cls : '')} role="separator"><span>{m.label}</span></div>)}
         </div>
       ) : view === 'gallery' && rows.length ? (
-        <div className={'cgrid' + (pick.some ? ' selmode' : '')} data-k={k}>
+        <div className={'cgrid' + (pick.some ? ' selmode' : '') + (noInfo ? ' noinfo' : '')} data-k={k}>
           {paged.map((r: any, gi: number) => (
             <Fragment key={r.id}>{pinDiv(gi)}<div
               className={'card ccard' + (r.done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')}

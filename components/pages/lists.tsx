@@ -2465,6 +2465,7 @@ export function LifeAreas() {
       </Hint>
       <Crud
         k={PROD_CATS_KEY}
+        onAdded={(r) => biz.onPersonalAdded('prod', r)}
         // the gallery shows each area's photo and name; its icon and chart colour stay in the table and form
         galleryHide={['icon', 'color']}
         onOpen={(c) => setOpen({ c, work: false })}

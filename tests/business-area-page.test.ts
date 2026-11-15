@@ -23,7 +23,7 @@ it('🧩 a business area opens as a page: Team, Vendors, Goals, To-dos, Budget a
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(CategoryPage, { cat: { name: 'Kitchen' }, kind: '🧩 Business area', groups: workAreaGroups(), onBack() {} })); });
   const heads = [...el.querySelectorAll('.catpage-sec h3')].map((x) => x.textContent);
-  expect(heads).toEqual(['👥 Team (1)', '🏪 Vendors (1)', '🏔️ Goals (0)', '✅ To-dos (1)', '🎯 Budget (1)', '💸 Expenses (1)']);
+  expect(heads).toEqual(['▾ 👥 Team (1)', '▾ 🏪 Vendors (1)', '▾ 🏔️ Goals (0)', '▾ ✅ To-dos (1)', '▾ 🎯 Budget (1)', '▾ 💸 Expenses (1)']);
   const text = el.textContent || '';
   for (const t of ['Chef Ravi', 'Metro Wholesale', 'Clean fryer', 'Cooking oil', 'Oil tin']) expect(text).toContain(t);
   expect(text).not.toContain('Ads');

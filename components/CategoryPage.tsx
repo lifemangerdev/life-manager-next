@@ -1,4 +1,5 @@
 'use client';
+import { useEffect, useState } from 'react';
 import { Crud } from './Crud';
 import { Stat, Stats } from './ui';
 import { useStore } from '@/lib/store';
@@ -55,24 +56,33 @@ export function CategoryPage({ cat, kind, groups, onBack }: { cat: any; kind: st
   const name = String(cat?.name || '');
   const filled = groups.map((g) => ({ g, n: list(g.k).filter((r: any) => matches(r, g, name, list)).length }));
   const shown = filled.filter((x) => x.n || x.g.always);
+  // ▾ / ▸ each section folds; ⊟ Collapse all / ⊞ Expand all (remembered in this browser for every category page)
+  const [shut, setShutState] = useState<Set<string>>(new Set());
+  useEffect(() => { try { setShutState(new Set(JSON.parse(localStorage.getItem('lifemgr-catpage-shut') || '[]'))); } catch {} }, []);
+  const setShut = (n: Set<string>) => { setShutState(n); try { localStorage.setItem('lifemgr-catpage-shut', JSON.stringify([...n])); } catch {} };
+  const flip = (k: string) => { const n = new Set(shut); if (n.has(k)) n.delete(k); else n.add(k); setShut(n); };
+  const allShut = shown.length > 0 && shown.every(({ g }) => shut.has(g.k));
   return (
     <div className="catpage">
       <div className="catpage-h">
         <button type="button" className="fclear" onClick={onBack}>← Back</button>
         <h2>{cat?.icon ? cat.icon + ' ' : ''}{name}</h2>
         <span className="mu">{kind}</span>
+        {shown.length > 1 ? (allShut
+          ? <button type="button" className="fclear" style={{ marginLeft: 'auto' }} onClick={() => setShut(new Set())}>⊞ Expand all</button>
+          : <button type="button" className="fclear" style={{ marginLeft: 'auto' }} onClick={() => setShut(new Set(shown.map(({ g }) => g.k)))}>⊟ Collapse all</button>) : null}
       </div>
       {shown.length ? <Stats>{shown.map(({ g, n }) => <Stat key={g.k} l={g.label} v={String(n)} />)}</Stats> : <p className="mu">Nothing is filed under {name} yet.</p>}
       {/* jump to a section */}
-      {shown.length > 3 ? <div className="catpage-nav" role="navigation" aria-label="Sections">{shown.map(({ g, n }) => <a key={g.k} href={`#cat-${g.k}`} className="tag">{g.label} ({n})</a>)}</div> : null}
+      {shown.length > 3 ? <div className="catpage-nav" role="navigation" aria-label="Sections">{shown.map(({ g, n }) => <a key={g.k} href={`#cat-${g.k}`} className="tag" onClick={() => { if (shut.has(g.k)) flip(g.k); }}>{g.label} ({n})</a>)}</div> : null}
       {shown.map(({ g, n }) => {
         const first = ([] as string[]).concat(g.field)[0];
         return (
           <section key={g.k} id={`cat-${g.k}`} className="catpage-sec">
-            <h3>{g.label} <span className="mu">({n})</span></h3>
+            <h3><button type="button" className="catpage-fold" aria-expanded={!shut.has(g.k)} onClick={() => flip(g.k)} title={shut.has(g.k) ? 'Show this section' : 'Hide this section'}>{shut.has(g.k) ? '▸' : '▾'} {g.label} <span className="mu">({n})</span></button></h3>
             {/* the usual list, just this category's; one added here starts in it */}
-            <Crud k={g.k} filter={(r: any) => matches(r, g, name, list)} editable freeze
-              tableHide={g.cols ? (C[g.k]?.f || []).map((f) => f.n).filter((n) => !g.cols!.includes(n)) : undefined} defaults={{ ...g.defaults, [first]: name }} empty={`Nothing in ${name} yet: ＋ add one here and it’s filed under ${name}.`} />
+            {shut.has(g.k) ? null : <Crud k={g.k} filter={(r: any) => matches(r, g, name, list)} editable freeze
+              tableHide={g.cols ? (C[g.k]?.f || []).map((f) => f.n).filter((n) => !g.cols!.includes(n)) : undefined} defaults={{ ...g.defaults, [first]: name }} empty={`Nothing in ${name} yet: ＋ add one here and it’s filed under ${name}.`} />}
           </section>
         );
       })}
