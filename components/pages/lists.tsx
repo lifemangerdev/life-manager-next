@@ -2804,8 +2804,10 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
   };
   const [ledger, setLedger] = useState<any>(null);
   const open = (v: any) => setLedger({ id: v.id, name: v.name, photo: v.logo });
-  const spent = (name: string) => {
-    const n = name.trim().toLowerCase();
+  const spent = (name?: string) => {
+    // a vendor with no name yet has spent nothing (and mustn't match every expense with no shop)
+    const n = String(name ?? '').trim().toLowerCase();
+    if (!n) return { total: 0, month: 0, n: 0 };
     // what you bought there, or of its brand
     const rows = list('exp').filter((r: any) => String(r.merch || '').trim().toLowerCase() === n || String(r.brand || '').trim().toLowerCase() === n);
     return { total: rows.reduce((a: number, r: any) => a + (+r.amt || 0), 0), month: rows.filter((r: any) => ym(r.date) === cm()).reduce((a: number, r: any) => a + (+r.amt || 0), 0), n: rows.length };
