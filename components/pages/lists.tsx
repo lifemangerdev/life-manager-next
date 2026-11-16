@@ -26,7 +26,7 @@ import { budgetOf } from './finance';
 import { useBizAreas } from '../useBizAreas';
 import { syncBackLinks } from '@/lib/backlinks';
 import { regionOfPlace } from '@/lib/geo';
-import { Contacts as OrganizationContacts, hasWorkRole, Ledger } from './people';
+import { hasWorkRole, Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerFor, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
 import { inertBox } from '@/lib/links';
 import { cleanHtml, makeChecklist, runTool, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
@@ -3248,9 +3248,8 @@ export function Organization() {
     <Tabbed
       label="🗂️ All"
       main={<>
-        <Hint>Organizations brings together vendors and the people linked to your businesses and jobs. Use the tabs for vendors, leads, and customers.</Hint>
+        <Hint>Organizations: your vendors, and the companies that are your leads and customers. Use the tabs for vendors, leads and customers (people are in Relationships › Contacts).</Hint>
         <VendorDirectory />
-        <OrganizationContacts organizationRole="All" />
       </>}
       more={[
         ['🏪 Vendors', <VendorDirectory key="vendors" />],
@@ -3262,13 +3261,9 @@ export function Organization() {
 }
 export const Vendors = Organization;
 
+// (organizations only: no 👥 Contacts section here; people are in Relationships › Contacts)
 function OrganizationRoleView({ role }: { role: OrgRole }) {
-  return <>
-    <h3>🏢 Organizations</h3>
-    <VendorDirectory role={role} />
-    <h3>👥 Contacts</h3>
-    <OrganizationContacts organizationRole={role} />
-  </>;
+  return <VendorDirectory role={role} />;
 }
 
 /* ---------- Clothing: what colour to wear each day, by week of the month ---------- */
