@@ -25,6 +25,7 @@ export const UPDATES: Update[] = [
       '👤 / 💼 Projects are personal or for a business / job, with All → Personal → each tabs and the switch',
       '📋 An organization’s page: its places in tables (co-working it runs, built, office in, malls with its shop, any other link): locality, city, status, contact, website',
       '🔎 Places › bulk edit: the value to set is picked from a searchable dropdown',
+      '🖼️ Photos: a tab for each business and job, new photos filed under it',
       '📝 Notes: a tab for each business and job (in 💼 Work mode), new notes filed under it',
       '👤 Places: a name beside a contact number, for reference (not added to Contacts)',
       '💻 Co-working spaces read “Name (locality, city)”, website before email',

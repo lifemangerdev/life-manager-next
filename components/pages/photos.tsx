@@ -230,7 +230,8 @@ export const POST_STATUS = ['Idea', 'Ready', 'Scheduled', 'Posted'];
 const POST_IC: Record<string, string> = { Idea: '💡', Ready: '✅', Scheduled: '📅', Posted: '🚀' };
 export const PLATFORMS = ['Instagram', 'Facebook', 'LinkedIn', 'X', 'YouTube', 'WhatsApp', 'Google Business', 'Pinterest'];
 
-function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social }: { fixedAlbum?: string; startAlbum?: string; onCover?: (photo: any) => void; social?: boolean }) {
+/** `biz`: one business's / job's photos only ("<id>" or "wk:<id>"), new ones filed under it. */
+function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: { fixedAlbum?: string; startAlbum?: string; onCover?: (photo: any) => void; social?: boolean; biz?: string }) {
   // 📣 social media content lives in its own album; unlike passport photos it's work, with a business or job
   const fixedAlbum = social ? SOCIAL_ALBUM : fixed0;
   const passport = !!fixedAlbum && !social;
@@ -316,7 +317,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social }: { fix
   if (photos === null) return <Empty>Loading photos…</Empty>;
 
   // 👤 / 💼 the switch: only this side's photos (passport photos are always yours)
-  const sided = fixedAlbum ? photos : photos.filter((x) => photoInScope(x, scope));
+  const sided = fixedAlbum ? photos : photos.filter((x) => (biz ? bizIds(x).includes(biz) : photoInScope(x, scope)));
   const pool = fixedAlbum ? sided.filter((x) => x.album === fixedAlbum) : sided;
   const albums = [...new Set([...sided.map((x) => x.album), ...(scope === 'work' ? [] : S[ALBUMS_KEY] || [])])].sort();
   const tags = [...new Set(pool.flatMap((x) => x.tags || []))].sort();
@@ -404,7 +405,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social }: { fix
             </label>
           )}
           <label>💬 {social ? 'Post copy / caption' : fixedAlbum ? 'Size / purpose' : 'Caption'}<input name="caption" placeholder={passport ? 'e.g. 35×45 mm, white background' : ''} /></label>
-          {passport ? null : <PhotoSide names share={social || scope === 'work' ? 'Work' : 'Personal'} biz="" />}
+          {passport ? null : <PhotoSide names share={biz || social || scope === 'work' ? 'Work' : 'Personal'} biz={biz || ''} />}
           {social ? <SocialFields /> : null}
           <label>🏷️ Tags<input name="tags" list="tagl" placeholder="e.g. family, trip — or a contact's name" autoComplete="off" /><datalist id="tagl">{tags.map((t) => <option key={t} value={t} />)}</datalist></label>
           <button className="btn">Upload</button>
@@ -518,8 +519,16 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social }: { fix
 /** Photos page: all photos (by album), or the Albums tab to rename albums and pick their cover photos. */
 export function Photos() {
   const { S, setKey } = useStore();
-  const [tab, setTab] = useState<'photos' | 'albums' | 'social'>('photos');
+  const [tab, setTab] = useState<string>('photos');
   const pScope = useScope();
+  // 🏢 each business and current job its own tab (not in 👤 Personal mode): its photos, new ones filed under it
+  const { list } = useStore();
+  const t0 = new Date().toISOString().slice(0, 10);
+  const works: [string, string][] = pScope === 'life' ? [] : [
+    ...list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && !b.noTab).map((b: any) => [String(b.id), `🏢 ${b.name || 'Business'}`] as [string, string]),
+    ...list('wk').filter((j: any) => !j.end || j.end >= t0).map((j: any) => [`wk:${j.id}`, `🏢 ${jobLabel(j).replace(/^💼 /, '')}`] as [string, string]),
+  ];
+  const bizTab = tab.startsWith('b:') && works.some(([k]) => `b:${k}` === tab) ? tab.slice(2) : '';
   const [openAlbum, setOpenAlbum] = useState('');
   const covers: Record<string, number> = S[COVERS_KEY] || {};
   const setCover = (photo: any) => setKey(COVERS_KEY, { ...covers, [photo.album]: photo.id });
@@ -529,8 +538,9 @@ export function Photos() {
         <button className={tab === 'photos' ? 'on' : ''} onClick={() => setTab('photos')}>🖼️ Photos</button>
         <button className={tab === 'albums' ? 'on' : ''} onClick={() => setTab('albums')}>📁 Albums</button>
         {pScope === 'work' ? <button className={tab === 'social' ? 'on' : ''} onClick={() => setTab('social')}>📣 Social media</button> : null}
+        {works.map(([k, l]) => <button key={k} className={tab === `b:${k}` ? 'on' : ''} onClick={() => setTab(`b:${k}`)}>{l}</button>)}
       </div>
-      {tab === 'social' && pScope === 'work' ? <Gallery key="social" social /> : tab === 'albums'
+      {bizTab ? <Gallery key={`b:${bizTab}`} biz={bizTab} /> : tab === 'social' && pScope === 'work' ? <Gallery key="social" social /> : tab === 'albums'
         ? <Albums covers={covers} setCovers={(c) => setKey(COVERS_KEY, c)} saved={S[ALBUMS_KEY] || []} setSaved={(l) => setKey(ALBUMS_KEY, l)} onOpen={(a) => { setOpenAlbum(a); setTab('photos'); }} />
         : <Gallery key={openAlbum} startAlbum={openAlbum} onCover={setCover} />}
     </>
