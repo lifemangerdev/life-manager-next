@@ -5,8 +5,12 @@ import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 vi.mock('@/lib/supabase', async (o) => ({ ...(await o<any>()), supabaseConfigured: true }));
+let scope = 'all';
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => (k === 'biz' ? [{ id: 7, name: 'Owala Kitchen' }] : k === 'wk' ? [{ id: 3, company: 'Acme', role: 'Designer' }] : []), add() {}, del() {}, patch() {}, setKey() {}, vault: 'off' };
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => scope }));
 const saved: any[] = [];
-const P = { id: 'p1', owner: 'u1', owner_email: 'me@x.com', name: 'Life Manager app', about: '', status: 'Active', start_on: null, due_on: '2026-12-31', created_at: '', updated_at: '' };
+const P = { id: 'p1', owner: 'u1', owner_email: 'me@x.com', name: 'Life Manager app', about: '', status: 'Active', side: 'Work', biz: '7', start_on: null, due_on: '2026-12-31', created_at: '', updated_at: '' };
 vi.mock('@/lib/projects', async (o) => ({
   ...(await o<any>()),
   loadProjects: async () => ({ me: 'me@x.com', projects: [
@@ -80,4 +84,21 @@ it('🔗 the join page checks the email / phone and code before anything else', 
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(el.textContent).toContain('don’t match this project');
   expect(el.querySelector('input[type="password"]')).toBeNull(); // only email / phone and the code
+});
+
+it('👤 / 💼 each project is personal or for a business / job: tabs All → Personal → each, and the switch', async () => {
+  const { Projects } = await import('@/components/Projects');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(Projects)); });
+  expect([...el.querySelectorAll('[aria-label="Personal or work"] [role=tab]')].map((b) => b.textContent)).toEqual(['🗂️ All', '👤 Personal', '🏢 Owala Kitchen', '💼 Acme · Designer']);
+  await act(async () => { ([...el.querySelectorAll('[role=tab]')].find((b) => b.textContent === '👤 Personal') as HTMLButtonElement).click(); });
+  expect(el.textContent).not.toContain('Life Manager app'); // a Work project
+  await act(async () => { ([...el.querySelectorAll('[role=tab]')].find((b) => b.textContent === '🏢 Owala Kitchen') as HTMLButtonElement).click(); });
+  expect(el.textContent).toContain('Life Manager app');
+  scope = 'life';
+  await act(async () => { root.render(h(Projects, { key: 'life' } as any)); });
+  expect(el.querySelector('[aria-label="Personal or work"]')).toBeNull();
+  expect(el.querySelectorAll('button.prj-card').length).toBe(1); // only the one shared with you
+  scope = 'all';
 });

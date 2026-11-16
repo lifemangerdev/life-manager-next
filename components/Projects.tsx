@@ -6,7 +6,9 @@ import {
   memberEmail, loadCovers, OPEN_PROJECT, PRIORITIES, progress, Project, PROJECT_STATUSES, removeMember, Role, saveTask, shareWith, joinLink, setMemberRole, STATUSES, Task, TaskStatus, updateProject, who,
 } from '@/lib/projects';
 import { supabaseConfigured } from '@/lib/supabase';
-import { shrinkImage } from '@/lib/store';
+import { shrinkImage, useStore } from '@/lib/store';
+import { useScope } from '@/lib/scope';
+import { jobLabel, tabBiz } from '@/lib/config';
 import { fmtDate, today } from '@/lib/util';
 import { Card, CopyBtn, Empty, FullView, Popup, Stat, Stats } from './ui';
 
@@ -33,8 +35,22 @@ function usePoll<T>(load: () => Promise<T>, deps: any[]) {
   return { data, err, reload: run };
 }
 
+/** Your businesses and current jobs a project can be for: [key ("<id>" / "wk:<id>"), label]. */
+function useWorks(): [string, string][] {
+  const { list } = useStore();
+  const t = today();
+  return [
+    ...tabBiz(list).map((b: any) => [String(b.id), `🏢 ${b.name || 'Business'}`] as [string, string]),
+    ...list('wk').filter((j: any) => !j.end || j.end >= t).map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]),
+  ];
+}
+
 export function Projects() {
   const { data, err, reload } = usePoll(loadProjects, []);
+  // 👤 / 💼 the switch, then tabs: All → Personal → each business / job (in Work mode: All → each business / job)
+  const scope = useScope();
+  const works = useWorks();
+  const [tab, setTab] = useState('all');
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   // 🖼️ covers: once, and again after one changes
@@ -52,12 +68,18 @@ export function Projects() {
   if (!data) return <p className="mu">Loading projects…</p>;
   const { me, projects } = data;
   const cur = projects.find((p) => p.id === open);
-  const mine = projects.filter((p) => p.role === 'owner'), shared = projects.filter((p) => p.role !== 'owner');
+  const onSide = (p: Row) => scope === 'all' || (scope === 'life' ? p.side !== 'Work' : p.side === 'Work');
+  const inTab = (p: Row) => tab === 'all' || (tab === 'life' ? p.side !== 'Work' : p.side === 'Work' && p.biz === tab);
+  const tabs: [string, string][] = scope === 'life' ? [] : [['all', scope === 'work' ? '🗂️ All work' : '🗂️ All'], ...(scope === 'all' ? [['life', '👤 Personal'] as [string, string]] : []), ...works];
+  const workName = (k: string) => works.find(([w]) => w === k)?.[1] || '';
+  // the people you share with see the projects you add them to whatever your switch says; yours follow it
+  const mine = projects.filter((p) => p.role === 'owner' && onSide(p) && inTab(p)), shared = projects.filter((p) => p.role !== 'owner');
+  const newDefaults = { side: (scope === 'work' || (tab !== 'all' && tab !== 'life') ? 'Work' : 'Personal') as 'Personal' | 'Work', biz: tab !== 'all' && tab !== 'life' ? tab : works.length === 1 && scope === 'work' ? works[0][0] : '' };
   const card = (p: Row) => (
     <button key={p.id} type="button" className="hc prj-card" onClick={() => setOpen(p.id)}>
       {covers[p.id] ? <img src={covers[p.id]} alt="" className="hc-cover" /> : null}
       <h3>📁 {p.name}</h3>
-      <div className="row"><span className="mu">Status</span><b>{p.status}</b></div>
+      <div className="row"><span className="mu">{p.side === 'Work' ? workName(p.biz) || '💼 Work' : '👤 Personal'}</span><b>{p.status}</b></div>
       <div className="row"><span className="mu">Tasks</span><b>{p.tasks.filter((t) => t.status === 'done').length} / {p.tasks.length} done</b></div>
       <div className="prj-bar" aria-label={`${progress(p.tasks)}% done`}><i style={{ width: `${progress(p.tasks)}%` }} /></div>
       <div className="row"><span className="mu">{p.due_on ? `Due ${fmtDate(p.due_on)}` : 'No due date'}</span><b>{ROLE_L[p.role]}</b></div>
@@ -105,17 +127,21 @@ export function Projects() {
           <button type="button" className="btn" onClick={() => setAdding(true)}>＋ New project</button>
         </span>
       </div>
+      {tabs.length > 1 ? <div className="sub" role="tablist" aria-label="Personal or work">{tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div> : null}
+      {projects.length && !mine.length && !shared.length ? <Empty>No projects here yet: ＋ New project.</Empty> : null}
       {!projects.length ? <Empty>No projects yet: ＋ New project, then add the people working on it.</Empty> : null}
       {mine.length ? <><h3>👑 Your projects</h3>{show(mine)}</> : null}
       {shared.length ? <><h3>🤝 Shared with you</h3>{show(shared)}</> : null}
-      {adding ? <ProjectForm onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); reload(); setCoversAt(Date.now()); setOpen(id); }} /> : null}
+      {adding ? <ProjectForm defaults={newDefaults} onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); reload(); setCoversAt(Date.now()); setOpen(id); }} /> : null}
       {cur ? <ProjectPage p={cur} cover={covers[cur.id]} me={me} onClose={() => { setOpen(null); reload(); }} onChanged={() => { reload(); setCoversAt(Date.now()); }} /> : null}
     </div>
   );
 }
 
-function ProjectForm({ p, cover: had, onClose, onSaved }: { p?: Row; cover?: string; onClose: () => void; onSaved: (id: string) => void }) {
+function ProjectForm({ p, cover: had, defaults, onClose, onSaved }: { p?: Row; cover?: string; defaults?: { side: 'Personal' | 'Work'; biz: string }; onClose: () => void; onSaved: (id: string) => void }) {
   const [err, setErr] = useState('');
+  const works = useWorks();
+  const [side, setSide] = useState<'Personal' | 'Work'>(p?.side || defaults?.side || 'Personal');
   // 🖼️ the cover: picked here, made small (about 320 px) so it's quick for everyone on the project
   const [cover, setCover] = useState<string | null | undefined>(undefined);
   const shown = cover === undefined ? had : cover;
@@ -123,7 +149,7 @@ function ProjectForm({ p, cover: had, onClose, onSaved }: { p?: Row; cover?: str
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const row = { name: String(fd.get('name') || '').trim(), about: String(fd.get('about') || ''), status: String(fd.get('status') || 'Active'), start_on: String(fd.get('start_on') || '') || null, due_on: String(fd.get('due_on') || '') || null, ...(cover !== undefined ? { cover } : {}) };
+    const row = { name: String(fd.get('name') || '').trim(), about: String(fd.get('about') || ''), status: String(fd.get('status') || 'Active'), side, biz: side === 'Work' ? String(fd.get('biz') || '') : '', start_on: String(fd.get('start_on') || '') || null, due_on: String(fd.get('due_on') || '') || null, ...(cover !== undefined ? { cover } : {}) };
     if (!row.name) return setErr('Give the project a name.');
     try { if (p) { await updateProject(p.id, row); onSaved(p.id); } else onSaved((await createProject(row)).id); } catch (x: any) { setErr(x?.message || 'Couldn’t save.'); }
   };
@@ -136,6 +162,8 @@ function ProjectForm({ p, cover: had, onClose, onSaved }: { p?: Row; cover?: str
           <label className="fclear">{shown ? 'Change' : '＋ Cover photo'}<input type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} /></label>
           {shown ? <button type="button" className="fclear" onClick={() => setCover(null)}>✕ Remove</button> : null}
         </div>
+        <label>👥 Related to<select value={side} onChange={(e) => setSide(e.target.value as 'Personal' | 'Work')}><option value="Personal">👤 Personal</option><option value="Work">💼 Work</option></select></label>
+        {side === 'Work' ? <label>🏢 Which business / job<select name="biz" defaultValue={p?.biz || defaults?.biz || ''}><option value="">💼 Work (general)</option>{works.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label> : null}
         <label>🔖 Status<select name="status" defaultValue={p?.status || 'Active'}>{PROJECT_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
         <label>▶️ Starts<input type="date" name="start_on" defaultValue={p?.start_on || ''} /></label>
         <label>🏁 Due<input type="date" name="due_on" defaultValue={p?.due_on || ''} /></label>

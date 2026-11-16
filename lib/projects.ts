@@ -6,7 +6,7 @@
 import { emailPhone, loginEmail, supabase } from './supabase';
 
 export type Role = 'owner' | 'editor' | 'viewer';
-export type Project = { id: string; owner: string; owner_email: string; name: string; cover?: string | null; about: string; status: string; start_on: string | null; due_on: string | null; created_at: string; updated_at: string };
+export type Project = { id: string; owner: string; owner_email: string; name: string; cover?: string | null; side: 'Personal' | 'Work'; biz: string; about: string; status: string; start_on: string | null; due_on: string | null; created_at: string; updated_at: string };
 export type Member = { project_id: string; email: string; role: 'editor' | 'viewer'; name: string };
 export type Milestone = { id: string; project_id: string; title: string; start_on: string | null; due_on: string | null; done: boolean; ord: number };
 export type Task = { id: string; project_id: string; milestone_id: string | null; title: string; notes: string; status: TaskStatus; priority: string; assignee: string; due_on: string | null; ord: number; created_by: string; updated_by: string; updated_at: string };
@@ -36,7 +36,7 @@ export async function loadProjects() {
   const { data: s } = await supabase.auth.getSession();
   const uid = s.session?.user.id || '';
   // (covers come once, from loadCovers: not every 30 seconds)
-  const projects = ok(await supabase.from('projects').select('id, owner, owner_email, name, about, status, start_on, due_on, created_at, updated_at').order('updated_at', { ascending: false })) as Project[];
+  const projects = ok(await supabase.from('projects').select('id, owner, owner_email, name, about, status, side, biz, start_on, due_on, created_at, updated_at').order('updated_at', { ascending: false })) as Project[];
   const members = ok(await supabase.from('project_members').select('*')) as Member[];
   const tasks = ok(await supabase.from('project_tasks').select('id, project_id, status')) as Pick<Task, 'id' | 'project_id' | 'status'>[];
   const roleOf = (p: Project): Role => (p.owner === uid ? 'owner' : members.find((m) => m.project_id === p.id && m.email === me)?.role || 'viewer');

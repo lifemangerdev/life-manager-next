@@ -22,6 +22,7 @@ export const UPDATES: Update[] = [
       '🔎 Photos search bar; searchable 🏷️ Category in the Time Tracker',
       '⚙️ Settings: fold each box by its title, ▾ Expand all / ▸ Collapse all; 🆕 this Updates timeline',
       '🔥 The journal’s Habit tracker status? shows that day’s habits',
+      '👤 / 💼 Projects are personal or for a business / job, with All → Personal → each tabs and the switch',
       '🖼️ Projects: a cover photo for each; 🔗 joining needs only the email / phone and secret code',
       '🚪 Settings: Log out, always at the top',
       '✋ Vision and Goals › All: drag goals and tasks in 📅 Today into your own order',
