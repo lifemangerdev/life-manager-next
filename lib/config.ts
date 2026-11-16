@@ -762,8 +762,15 @@ export const C: Record<string, Collection> = {
       f('dimW', 'Width', '↔️', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 20', hideWhen: ['kind', ['Service']] }),
       f('dimH', 'Height', '↕️', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 10', hideWhen: ['kind', ['Service']] }),
       f('dimU', 'Size unit', '📐', 'select', { o: ['cm', 'mm', 'm', 'inch', 'feet'], opt: true, noCol: true, noShow: true, hideWhen: ['kind', ['Service']] }),
-      f('wt', 'Weight', '⚖️', 'number', { opt: true, noCol: true, noShow: true, ph: 'e.g. 1.5', hideWhen: ['kind', ['Service']] }),
+      // ⚖️ weights in one unit: gross (with its packing) = tare (the packing) + net weight (what's inside); net fills in from
+      // gross − tare. 🧴 volumes in one unit: the capacity (what it can hold) and the net volume (what's inside, e.g. 1 litre).
+      f('gross', 'Gross weight', '🏋️', 'number', { opt: true, noCol: true, noShow: true, ph: 'with its packing, e.g. 1.6', hideWhen: ['kind', ['Service']] }),
+      f('tare', 'Tare weight', '📦', 'number', { opt: true, noCol: true, noShow: true, ph: 'the packing alone, e.g. 0.1', hideWhen: ['kind', ['Service']] }),
+      f('wt', 'Net weight', '⚖️', 'number', { opt: true, noCol: true, noShow: true, ph: 'what’s inside · gross − tare', hideWhen: ['kind', ['Service']] }),
       f('wtU', 'Weight unit', '⚖️', 'select', { o: ['kg', 'g', 'lb', 'ml', 'litre'], opt: true, noCol: true, noShow: true, hideWhen: ['kind', ['Service']] }),
+      f('vol', 'Volume (capacity)', '🧴', 'number', { opt: true, noCol: true, noShow: true, ph: 'what it can hold, e.g. 1.2', hideWhen: ['kind', ['Service']] }),
+      f('netVol', 'Net volume', '💧', 'number', { opt: true, noCol: true, noShow: true, ph: 'what’s inside, e.g. 1', hideWhen: ['kind', ['Service']] }),
+      f('volU', 'Volume unit', '🧴', 'select', { o: ['ml', 'litre', 'cubic cm', 'cubic m', 'fl oz', 'gallon'], opt: true, noCol: true, noShow: true, hideWhen: ['kind', ['Service']] }),
       // when it applies; "All seasons" shows under every season's filter
       f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Autumn', 'Winter', 'Spring', 'All seasons'], opt: true, filter: true, any: 'All seasons' }),
       f('qty', 'Qty', '🔢', 'number', { opt: true }),
@@ -823,7 +830,7 @@ export const C: Record<string, Collection> = {
       ['📝 Main', ['varOf', 'share', 'biz', 'photo', 'name', 'relOf', 'important', 'urgent', 'due', 'tags',
         '§ 🏷️ Categories', 'cat', 'catWork', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
-        '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'wt', 'wtU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', '§ 🥗 Nutrition', 'nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib']],
+        '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'gross', 'tare', 'wt', 'wtU', 'vol', 'netVol', 'volU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', '§ 🥗 Nutrition', 'nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib']],
       ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork', 'minName', 'minBrand', 'min', 'curName', 'curBrand', 'cur', 'idealName', 'idealBrand', 'ideal', 'lim']],
       ['🏭 Fixed asset', ['asset', 'aDate', 'aCost', 'aLife', 'aSalvage', 'aMethod', 'aRate', 'aTag', 'aWarranty', 'aCond', 'aDisposed', 'aSale']],
       ['🗂️ Others', ['__pics', 'notes', 'isHab', 'twin', 'plc', 'room', 'sw', 'have', 'stock', 'docs', 'inBag', 'isBag', 'bagKept', 'inside', 'arch']],

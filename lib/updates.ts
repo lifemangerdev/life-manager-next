@@ -23,6 +23,7 @@ export const UPDATES: Update[] = [
       '⚙️ Settings: fold each box by its title, ▾ Expand all / ▸ Collapse all; 🆕 this Updates timeline',
       '🔥 The journal’s Habit tracker status? shows that day’s habits',
       '👤 / 💼 Projects are personal or for a business / job, with All → Personal → each tabs and the switch',
+      '⚖️ Budget: gross, tare and net weight (net = gross − tare, filled in), 💧 net volume and 🧴 capacity',
       '☎️ Organization / vendors: a secondary contact number; 📞 call and 💬 WhatsApp buttons beside each number',
       '📄 Projects: a task opens as a page; ✏️ Edit (top right) to change it',
       '👁 Projects: who’s on a project stays private unless you let someone see the people (chosen when sharing)',

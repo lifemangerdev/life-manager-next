@@ -2018,6 +2018,11 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
       ]}
       onChange={(form, name) => {
         const el = form.elements as any;
+        // ⚖️ net weight = gross − tare (unless you typed a net weight yourself)
+        if ((name === 'gross' || name === 'tare') && el.wt && el.gross && el.tare) {
+          const g = +el.gross.value, t = +el.tare.value, box = el.wt as HTMLInputElement;
+          if (g > 0 && t >= 0 && g > t && (!box.value || box.dataset.auto === box.value)) { const v = String(Math.round((g - t) * 1000) / 1000); box.dataset.auto = v; setFieldValue(box, v); }
+        }
         // the name suggests the category and sub-category, unless you've picked one yourself (Related to changes which list it's from)
         if (name === 'name' || name === 'share') {
           if (name === 'name' && el.sw) {
