@@ -19,8 +19,8 @@ export function Updates() {
   const shown = UPDATES.map((u) => ({ ...u, items: w ? u.items.filter((x) => x.toLowerCase().includes(w)) : u.items }))
     .filter((u) => (!area || u.areas.includes(area)) && (!w || u.items.length || u.title.toLowerCase().includes(w)));
   return (
-    <div className="card upd">
-      <div className="upd-head">
+    <div className="card wn-page">
+      <div className="wn-head">
         <div><b>🆕 What’s new</b> <span className="mu">· {UPDATES.reduce((a, u) => a + u.items.length, 0)} improvements since {fmtDate(UPDATES[UPDATES.length - 1].date)}</span></div>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Search updates" aria-label="Search updates" />
       </div>
@@ -28,15 +28,15 @@ export function Updates() {
         {['', ...areas].map((a) => <button key={a || 'all'} type="button" role="tab" aria-selected={area === a} className={area === a ? 'on' : ''} onClick={() => setArea(a)}>{a || 'All'}</button>)}
       </div>
       {!shown.length ? <p className="mu">Nothing matches.</p> : (
-        <ol className="upd-tl">
+        <ol className="wn-tl">
           {shown.map((u) => {
             const fresh = seen !== null && (!seen || u.date > seen) && seen !== '';
             return (
               <li key={u.date + u.title} className={fresh ? 'new' : ''}>
-                <span className="upd-dot" aria-hidden="true" />
-                <div className="upd-when">{fmtDate(u.date)} · {new Date(u.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short' })}{fresh ? <span className="upd-new">New</span> : null}</div>
+                <span className="wn-dot" aria-hidden="true" />
+                <div className="wn-when">{fmtDate(u.date)} · {new Date(u.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short' })}{fresh ? <span className="wn-new">New</span> : null}</div>
                 <h3>{u.title}</h3>
-                <div className="upd-areas">{u.areas.map((a) => <span key={a} className="tag">{a}</span>)}</div>
+                <div className="wn-areas">{u.areas.map((a) => <span key={a} className="tag">{a}</span>)}</div>
                 <ul>{u.items.map((x) => <li key={x}>{x}</li>)}</ul>
               </li>
             );

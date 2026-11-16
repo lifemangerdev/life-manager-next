@@ -15,11 +15,11 @@ it('🆕 Settings › Updates: a timeline, newest first, marks what’s new sinc
   const { Updates } = await import('@/components/Updates');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Updates)); });
-  expect(el.querySelectorAll('.upd-tl > li').length).toBe(UPDATES.length);
-  expect(el.querySelectorAll('.upd-tl > li.new').length).toBe(UPDATES.filter((u) => u.date > '2026-11-14').length);
+  expect(el.querySelectorAll('.wn-tl > li').length).toBe(UPDATES.length);
+  expect(el.querySelectorAll('.wn-tl > li.new').length).toBe(UPDATES.filter((u) => u.date > '2026-11-14').length);
   expect(localStorage.getItem('lifemgr-updates-seen')).toBe(UPDATES[0].date);
   await act(async () => { ([...el.querySelectorAll('[role=tab]')].find((b) => b.textContent === 'Mood') as HTMLButtonElement).click(); });
-  expect(el.querySelectorAll('.upd-tl > li').length).toBe(UPDATES.filter((u) => u.areas.includes('Mood')).length);
+  expect(el.querySelectorAll('.wn-tl > li').length).toBe(UPDATES.filter((u) => u.areas.includes('Mood')).length);
 });
 
 it('🏷️ the Time Tracker’s category is searchable', () => {
