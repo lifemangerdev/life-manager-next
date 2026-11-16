@@ -1972,6 +1972,13 @@ export function ChecklistView({ v, onSet, reset, miss, fold, row }: { v: any; on
 export const refExtras = (f: Field, list: (k: string) => any[]): [string, string][] =>
   typeof f.refExtra === 'function' ? f.refExtra(list) : f.refExtra || [];
 
+/** A number as typed ("+44 20…", "098765 43210", "98765 43210") as WhatsApp / a call wants it: country code and digits; 10 digits alone are Indian (+91). */
+export const waNumber = (typed: string) => {
+  const t = typed.trim(), d = t.replace(/\D/g, '');
+  if (t.startsWith('+') || t.startsWith('00')) return d.replace(/^00/, '');
+  if (d.length === 11 && d.startsWith('0')) return `91${d.slice(1)}`;
+  return d.length === 10 ? `91${d}` : d;
+};
 /** A phone number to compare: its last 10 digits, so "+91 92506 96969" and "9250696969" are the same. */
 export const phoneKey = (v: any) => String(v ?? '').replace(/\D/g, '').slice(-10);
 
@@ -2040,10 +2047,12 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   if (f.t === 'date' && v) return <span style={{ whiteSpace: 'nowrap' }}>{fmtDate(v)}</span>;
   if (f.t === 'time' && v) return <span style={{ whiteSpace: 'nowrap' }}>{fmtTime(v)}</span>;
   if (f.t === 'multi') return <>{[].concat(v || []).join(', ')}</>;
-  if (f.t === 'phone') {
+  // a number typed in a plain text box (e.g. a vendor's 📞 Contact): the same call / WhatsApp / copy buttons
+  const typedPhone = (!f.t || f.t === 'text') && /^phone\d?$/.test(f.n) && String(v || '').replace(/\D/g, '').length >= 8;
+  if (f.t === 'phone' || typedPhone) {
     // 📞 call and 💬 WhatsApp right from the number (WhatsApp wants the full number with country code, digits only)
-    const shown = ((r.cc || '') + ' ' + (v || '')).trim();
-    const full = `${String(r.cc || '+91').replace(/\D/g, '')}${String(v || '').replace(/\D/g, '').slice(-10)}`;
+    const shown = typedPhone ? String(v).trim() : ((r.cc || '') + ' ' + (v || '')).trim();
+    const full = typedPhone ? waNumber(String(v)) : `${String(r.cc || '+91').replace(/\D/g, '')}${String(v || '').replace(/\D/g, '').slice(-10)}`;
     return v ? (
       <span className="ph-acts">
         <a className="ph-btn" href={`tel:+${full}`} title={`Call ${shown}`} aria-label={`Call ${shown}`} onClick={(e) => e.stopPropagation()}>📞</a>
