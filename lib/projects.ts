@@ -115,3 +115,19 @@ export async function checkCode(pid: string, typed: string, code: string) {
 }
 /** After joining, the app opens on Vision and Goals › 🤝 Projects with this project open. */
 export const OPEN_PROJECT = 'lifemgr-open-project';
+
+/* ---------- 🔗 Opening a project from its link, without logging in ---------- */
+/** Who opened the link: the email (a phone as its login email) and the secret code, checked again on every call. */
+export type Guest = { pid: string; mail: string; code: string };
+const guestKey = (pid: string) => `lifemgr-project-guest:${pid}`;
+/** The link's email / phone and code, kept in this browser so the project opens again next time. */
+export const savedGuest = (pid: string): Guest | null => { try { const v = JSON.parse(localStorage.getItem(guestKey(pid)) || 'null'); return v?.mail && v?.code ? { pid, mail: v.mail, code: v.code } : null; } catch { return null; } };
+export const keepGuest = (g: Guest) => { try { localStorage.setItem(guestKey(g.pid), JSON.stringify({ mail: g.mail, code: g.code })); } catch {} };
+export const forgetGuest = (pid: string) => { try { localStorage.removeItem(guestKey(pid)); } catch {} };
+const rpc = async <T>(fn: string, args: Record<string, unknown>) => { const { data, error } = await supabase.rpc(fn, args); if (error) throw new Error(error.message); return data as T; };
+const gArgs = (g: Guest) => ({ pid: g.pid, mail: g.mail, code: g.code });
+export const guestLoad = (g: Guest) => rpc<{ role: 'editor' | 'viewer'; project: Project; members: Member[]; tasks: Task[]; comments: Comment[] }>('guest_project', gArgs(g));
+export const guestSaveTask = (g: Guest, t: Partial<Task>) => rpc<string>('guest_save_task', { ...gArgs(g), t });
+export const guestDeleteTask = (g: Guest, tid: string) => rpc<void>('guest_delete_task', { ...gArgs(g), tid });
+export const guestComment = (g: Guest, tid: string, body: string) => rpc<void>('guest_add_comment', { ...gArgs(g), tid, body });
+export const guestUncomment = (g: Guest, cid: string) => rpc<void>('guest_delete_comment', { ...gArgs(g), cid });

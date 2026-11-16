@@ -3,7 +3,7 @@ import { FormEvent, Fragment, useCallback, useEffect, useState } from 'react';
 import { placeManyIn, usePointerSort } from './PointerSort';
 import {
   addComment, addMember, Comment, createProject, deleteComment, deleteProject, deleteTask, loadProject, loadProjects, Member,
-  memberEmail, loadCovers, OPEN_PROJECT, PRIORITIES, progress, Project, PROJECT_STATUSES, removeMember, Role, saveTask, shareWith, joinLink, setMemberRole, STATUSES, Task, TaskStatus, updateProject, who,
+  memberEmail, Guest, guestComment, guestDeleteTask, guestLoad, guestSaveTask, guestUncomment, loadCovers, OPEN_PROJECT, PRIORITIES, progress, Project, PROJECT_STATUSES, removeMember, Role, saveTask, shareWith, joinLink, setMemberRole, STATUSES, Task, TaskStatus, updateProject, who,
 } from '@/lib/projects';
 import { supabaseConfigured } from '@/lib/supabase';
 import { shrinkImage, useStore } from '@/lib/store';
@@ -175,8 +175,18 @@ function ProjectForm({ p, cover: had, defaults, onClose, onSaved }: { p?: Row; c
   );
 }
 
-function ProjectPage({ p, cover, me, onClose, onChanged }: { p: Row; cover?: string; me: string; onClose: () => void; onChanged: () => void }) {
-  const { data, err, reload } = usePoll(() => loadProject(p.id), [p.id]);
+function ProjectPage({ p, cover, me, guest, onClose, onChanged }: { p: Row; cover?: string; me: string; guest?: Guest; onClose: () => void; onChanged: () => void }) {
+  // 🔗 opened from its link (no login): every call goes through the email / phone and code
+  const api = guest ? {
+    load: async () => { const d = await guestLoad(guest); return { tasks: d.tasks, comments: d.comments }; },
+    save: (t: Partial<Task>) => guestSaveTask(guest, t), del: (id: string) => guestDeleteTask(guest, id),
+    comment: (tid: string, body: string) => guestComment(guest, tid, body), uncomment: (id: string) => guestUncomment(guest, id),
+  } : {
+    load: () => loadProject(p.id),
+    save: (t: Partial<Task>) => saveTask({ ...t, project_id: p.id }), del: (id: string) => deleteTask(id),
+    comment: (tid: string, body: string) => addComment(p.id, tid, body), uncomment: (id: string) => deleteComment(id),
+  };
+  const { data, err, reload } = usePoll(api.load, [p.id, guest?.code]);
   const [tab, setTab] = useState<'board' | 'people' | 'about'>('board');
   const [task, setTask] = useState<Partial<Task> | null>(null);
   const [editing, setEditing] = useState(false);
@@ -185,7 +195,7 @@ function ProjectPage({ p, cover, me, onClose, onChanged }: { p: Row; cover?: str
   const tasks = data?.tasks || [];
   const act = async (fn: () => Promise<unknown>) => { try { await fn(); await reload(); onChanged(); } catch (e: any) { alert(e?.message || 'Couldn’t save that.'); } };
   return (
-    <FullView title={<>📁 {p.name}</>} onClose={onClose} onEdit={p.role !== 'viewer' ? () => setEditing(true) : undefined}
+    <FullView title={<>📁 {p.name}</>} onClose={onClose} onEdit={p.role !== 'viewer' && !guest ? () => setEditing(true) : undefined}
       meta={<span className="mu">{ROLE_L[p.role]} · {p.status}{p.due_on ? ` · due ${fmtDate(p.due_on)}` : ''} · {progress(tasks)}% done</span>}>
       {err ? <p style={{ color: 'var(--rd)' }}>⚠️ {err}</p> : null}
       {cover ? <img src={cover} alt="" className="prj-cover" /> : null}
@@ -196,8 +206,8 @@ function ProjectPage({ p, cover, me, onClose, onChanged }: { p: Row; cover?: str
       {!data ? <p className="mu">Loading…</p> : tab === 'board' ? (
         <Board tasks={tasks} people={people} canEdit={canEdit}
           onOpen={(t) => setTask(t)}
-          onQuickAdd={(status, title) => act(() => saveTask({ project_id: p.id, title, status, priority: 'Medium', ord: tasks.filter((t) => t.status === status).length }))}
-          onPlace={(rows, status) => act(async () => { for (const [i, t] of rows.entries()) { const was = tasks.find((x) => x.id === t.id); if (!was || was.ord !== i || was.status !== status) await saveTask({ id: t.id, project_id: p.id, status, ord: i }); } })} />
+          onQuickAdd={(status, title) => act(() => api.save({ title, status, priority: 'Medium', ord: tasks.filter((t) => t.status === status).length }))}
+          onPlace={(rows, status) => act(async () => { for (const [i, t] of rows.entries()) { const was = tasks.find((x) => x.id === t.id); if (!was || was.ord !== i || was.status !== status) await api.save({ id: t.id, status, ord: i }); } })} />
       ) : tab === 'people' ? (
         <People p={p} me={me} people={people} onAct={act} />
       ) : (
@@ -207,9 +217,9 @@ function ProjectPage({ p, cover, me, onClose, onChanged }: { p: Row; cover?: str
         </Card>
       )}
       {task ? <TaskForm t={task} p={p} people={people} comments={(data?.comments || []).filter((c) => c.task_id === task.id)} me={me} canEdit={canEdit}
-        onClose={() => setTask(null)} onSave={(t) => act(() => saveTask({ ...t, project_id: p.id })).then(() => setTask(null))}
-        onDelete={(t) => act(() => deleteTask(t.id!)).then(() => setTask(null))}
-        onComment={(body) => act(() => addComment(p.id, task.id!, body))} onUncomment={(c) => act(() => deleteComment(c.id))} /> : null}
+        onClose={() => setTask(null)} onSave={(t) => act(() => api.save(t)).then(() => setTask(null))}
+        onDelete={(t) => act(() => api.del(t.id!)).then(() => setTask(null))}
+        onComment={(body) => act(() => api.comment(task.id!, body))} onUncomment={(c) => act(() => api.uncomment(c.id))} /> : null}
       {editing ? <ProjectForm p={p} cover={cover} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged(); }} /> : null}
     </FullView>
   );
@@ -367,7 +377,7 @@ function People({ p, me, people, onAct }: { p: Row; me: string; people: { email:
       ) : null}
       {invite ? (
         <Popup title={`🔗 Share “${p.name}” with ${who(invite.email, invite.name)}`} onClose={() => setInvite(null)}>
-          <p className="mu" style={{ marginTop: 0 }}>Send them the link and the secret code. They type the email / phone you added them with and the code, and see this project only.</p>
+          <p className="mu" style={{ marginTop: 0 }}>Send them the link and the secret code. They type the email / phone you added them with and the code, and see this project only: no account or login needed.</p>
           <div className="row"><span>🔗 <b>{link}</b></span><CopyBtn text={link} /></div>
           <div className="row"><span>👤 Log in with: <b>{who(invite.email)}</b></span><CopyBtn text={who(invite.email)} /></div>
           <div className="row"><span>🔑 Secret code: <b style={{ letterSpacing: 1 }}>{invite.code}</b></span><CopyBtn text={invite.code} /></div>
@@ -379,7 +389,18 @@ function People({ p, me, people, onAct }: { p: Row; me: string; people: { email:
           <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>📋 copies the whole invite. The code is shown only now: 🔗 Share again makes a new one (the old one stops working).</p>
         </Popup>
       ) : null}
-      <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>✏️ Editors add and change tasks · 👀 viewers look and comment · only the owner adds or removes people and deletes the project. Someone new signs up in the app with that email (or phone) and finds this project under Vision and Goals › 🤝 Projects.</p>
+      <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>✏️ Editors add and change tasks · 👀 viewers look and comment · only the owner adds or removes people and deletes the project. 🔗 Share gives each person a link and a secret code: with their email / phone and the code they open the project, no account or login needed (someone with a Life Manager login under that email also finds it in Vision and Goals › 🤝 Projects).</p>
     </Card>
   );
+}
+
+/** 🔗 A project opened from its link with the email / phone and secret code: the board, people and details, no login. */
+export function GuestProject({ g, onLeave }: { g: Guest; onLeave: () => void }) {
+  const [d, setD] = useState<Awaited<ReturnType<typeof guestLoad>> | null>(null);
+  const [err, setErr] = useState('');
+  useEffect(() => { guestLoad(g).then(setD).catch((e) => setErr(e?.message || 'Couldn’t open the project.')); }, [g]);
+  if (err) return <Empty>⚠️ {err} <button type="button" className="fclear" onClick={onLeave}>Try again</button></Empty>;
+  if (!d) return <p className="mu" style={{ padding: 16 }}>Opening the project…</p>;
+  const row: Row = { ...d.project, owner: '', role: d.role, members: d.members, tasks: d.tasks.map((t) => ({ id: t.id, status: t.status })) };
+  return <ProjectPage p={row} cover={d.project.cover || undefined} me={g.mail} guest={g} onClose={onLeave} onChanged={() => {}} />;
 }

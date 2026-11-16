@@ -24,6 +24,8 @@ vi.mock('@/lib/projects', async (o) => ({
   saveTask: async (t: any) => { saved.push(t); },
   shareWith: async () => 'K7QPM-2XW9D',
   loadCovers: async () => ({ p1: 'data:image/jpeg;base64,AAAA' }),
+  guestLoad: async () => ({ role: 'editor', project: { ...P, cover: null }, members: [{ project_id: 'p1', email: 'dev@x.com', role: 'editor', name: 'Dev' }], tasks: [
+    { id: 't9', project_id: 'p1', milestone_id: null, title: 'Guest task', notes: '', status: 'todo', priority: 'Medium', assignee: '', due_on: null, ord: 0, created_by: '', updated_by: '', updated_at: '1' }], comments: [] }),
   checkCode: async (_p: string, id: string, code: string) => (id === 'dev@x.com' && code === 'K7QPM-2XW9D' ? 'Life Manager app' : null),
 }));
 
@@ -84,6 +86,13 @@ it('🔗 the join page checks the email / phone and code before anything else', 
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(el.textContent).toContain('don’t match this project');
   expect(el.querySelector('input[type="password"]')).toBeNull(); // only email / phone and the code
+  // the right ones: the project opens right here, no login
+  await type(code, 'K7QPM-2XW9D');
+  await act(async () => { (el.querySelector('form') as HTMLFormElement).requestSubmit(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(document.body.textContent).toContain('Guest task');
+  expect(localStorage.getItem('lifemgr-project-guest:p1')).toContain('K7QPM-2XW9D');
 });
 
 it('👤 / 💼 each project is personal or for a business / job: tabs All → Personal → each, and the switch', async () => {
