@@ -53,6 +53,7 @@ it('🤝 Vision and Goals › Projects: yours and shared with you; a board you m
   await act(async () => { ([...page.querySelectorAll('[role=tab]')].find((b) => /People/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(page.textContent).toContain('Dev');
   expect(page.querySelector('input[aria-label="Email or phone"]')).toBeTruthy();
+  expect(page.textContent).toContain('👁 Can see the people on it');
   // 🔗 share: a link and a secret code to send
   await act(async () => { ([...page.querySelectorAll('button')].find((b) => b.textContent === '🔗 Share' && b.className.includes('fclear')) as HTMLButtonElement).click(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
@@ -92,6 +93,8 @@ it('🔗 the join page checks the email / phone and code before anything else', 
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(document.body.textContent).toContain('Guest task');
+  // 👥 not let to see people: no People tab
+  expect([...[...document.querySelectorAll('[aria-label="Project"]')].at(-1)!.querySelectorAll('[role=tab]')].map((b) => b.textContent)).toEqual(['📋 Board', 'ℹ️ About']);
   expect(localStorage.getItem('lifemgr-project-guest:p1')).toContain('K7QPM-2XW9D');
 });
 

@@ -1202,3 +1202,4 @@ body.jr-paper :is(.jr-money,.jr-food,.day-moods,.day-spent) :is(h4,.mu){color:#7
 .pb-quick input{width:100%;border-radius:10px}
 @media (max-width:640px){.pb{grid-template-columns:repeat(3,minmax(78vw,1fr));scroll-snap-type:x mandatory}.pb-col{scroll-snap-align:start}}
 .prj-cover{width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin:0 0 10px;display:block}.prj-cover-pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-basis:100%}.prj-cover-pick img{width:120px;height:68px;object-fit:cover;border-radius:8px}
+.prj-sees{display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer}.prj-sees input{width:auto}

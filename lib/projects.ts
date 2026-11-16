@@ -7,7 +7,7 @@ import { emailPhone, loginEmail, supabase } from './supabase';
 
 export type Role = 'owner' | 'editor' | 'viewer';
 export type Project = { id: string; owner: string; owner_email: string; name: string; cover?: string | null; side: 'Personal' | 'Work'; biz: string; about: string; status: string; start_on: string | null; due_on: string | null; created_at: string; updated_at: string };
-export type Member = { project_id: string; email: string; role: 'editor' | 'viewer'; name: string };
+export type Member = { project_id: string; email: string; role: 'editor' | 'viewer'; name: string; see_people?: boolean };
 export type Milestone = { id: string; project_id: string; title: string; start_on: string | null; due_on: string | null; done: boolean; ord: number };
 export type Task = { id: string; project_id: string; milestone_id: string | null; title: string; notes: string; status: TaskStatus; priority: string; assignee: string; due_on: string | null; ord: number; created_by: string; updated_by: string; updated_at: string };
 export type Comment = { id: string; task_id: string; author: string; body: string; created_at: string };
@@ -40,7 +40,9 @@ export async function loadProjects() {
   const members = ok(await supabase.from('project_members').select('*')) as Member[];
   const tasks = ok(await supabase.from('project_tasks').select('id, project_id, status')) as Pick<Task, 'id' | 'project_id' | 'status'>[];
   const roleOf = (p: Project): Role => (p.owner === uid ? 'owner' : members.find((m) => m.project_id === p.id && m.email === me)?.role || 'viewer');
-  return { me, projects: projects.map((p) => ({ ...p, role: roleOf(p), members: members.filter((m) => m.project_id === p.id), tasks: tasks.filter((t) => t.project_id === p.id) })) };
+  // 👥 who's on it: the owner sees everyone; a member only when the owner lets them (see_people)
+  const seesOf = (p: Project) => p.owner === uid || !!members.find((m) => m.project_id === p.id && m.email === me)?.see_people;
+  return { me, projects: projects.map((p) => ({ ...p, role: roleOf(p), sees: seesOf(p), members: members.filter((m) => m.project_id === p.id), tasks: tasks.filter((t) => t.project_id === p.id) })) };
 }
 export async function loadProject(id: string) {
   const [tasks, milestones, comments] = await Promise.all([
@@ -60,12 +62,13 @@ export const createProject = async (p: Partial<Project>) => ok(await supabase.fr
 export const updateProject = async (id: string, p: Partial<Project>) => { ok(await supabase.from('projects').update(p).eq('id', id)); };
 export const deleteProject = async (id: string) => { ok(await supabase.from('projects').delete().eq('id', id)); };
 
-export const addMember = async (project_id: string, typed: string, role: 'editor' | 'viewer', name = '') => {
+export const addMember = async (project_id: string, typed: string, role: 'editor' | 'viewer', name = '', see_people = false) => {
   const email = memberEmail(typed);
   if (!email || !email.includes('@')) throw new Error('Type the email or phone number they log in with.');
-  ok(await supabase.from('project_members').upsert({ project_id, email, role, name }));
+  ok(await supabase.from('project_members').upsert({ project_id, email, role, name, see_people }));
 };
 export const setMemberRole = async (project_id: string, email: string, role: 'editor' | 'viewer') => { ok(await supabase.from('project_members').update({ role }).eq('project_id', project_id).eq('email', email)); };
+export const setMemberSees = async (project_id: string, email: string, see_people: boolean) => { ok(await supabase.from('project_members').update({ see_people }).eq('project_id', project_id).eq('email', email)); };
 export const removeMember = async (project_id: string, email: string) => { ok(await supabase.from('project_members').delete().eq('project_id', project_id).eq('email', email)); };
 
 export const saveTask = async (t: Partial<Task> & { project_id: string }) => {
@@ -126,7 +129,7 @@ export const keepGuest = (g: Guest) => { try { localStorage.setItem(guestKey(g.p
 export const forgetGuest = (pid: string) => { try { localStorage.removeItem(guestKey(pid)); } catch {} };
 const rpc = async <T>(fn: string, args: Record<string, unknown>) => { const { data, error } = await supabase.rpc(fn, args); if (error) throw new Error(error.message); return data as T; };
 const gArgs = (g: Guest) => ({ pid: g.pid, mail: g.mail, code: g.code });
-export const guestLoad = (g: Guest) => rpc<{ role: 'editor' | 'viewer'; project: Project; members: Member[]; tasks: Task[]; comments: Comment[] }>('guest_project', gArgs(g));
+export const guestLoad = (g: Guest) => rpc<{ role: 'editor' | 'viewer'; see_people: boolean | null; project: Project; members: Member[]; tasks: Task[]; comments: Comment[] }>('guest_project', gArgs(g));
 export const guestSaveTask = (g: Guest, t: Partial<Task>) => rpc<string>('guest_save_task', { ...gArgs(g), t });
 export const guestDeleteTask = (g: Guest, tid: string) => rpc<void>('guest_delete_task', { ...gArgs(g), tid });
 export const guestComment = (g: Guest, tid: string, body: string) => rpc<void>('guest_add_comment', { ...gArgs(g), tid, body });

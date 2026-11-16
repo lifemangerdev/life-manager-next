@@ -3,7 +3,7 @@ import { FormEvent, Fragment, useCallback, useEffect, useState } from 'react';
 import { placeManyIn, usePointerSort } from './PointerSort';
 import {
   addComment, addMember, Comment, createProject, deleteComment, deleteProject, deleteTask, loadProject, loadProjects, Member,
-  memberEmail, Guest, guestComment, guestDeleteTask, guestLoad, guestSaveTask, guestUncomment, loadCovers, OPEN_PROJECT, PRIORITIES, progress, Project, PROJECT_STATUSES, removeMember, Role, saveTask, shareWith, joinLink, setMemberRole, STATUSES, Task, TaskStatus, updateProject, who,
+  memberEmail, Guest, guestComment, guestDeleteTask, guestLoad, guestSaveTask, guestUncomment, loadCovers, OPEN_PROJECT, PRIORITIES, progress, Project, PROJECT_STATUSES, removeMember, Role, saveTask, setMemberSees, shareWith, joinLink, setMemberRole, STATUSES, Task, TaskStatus, updateProject, who,
 } from '@/lib/projects';
 import { supabaseConfigured } from '@/lib/supabase';
 import { shrinkImage, useStore } from '@/lib/store';
@@ -17,7 +17,7 @@ import { Card, CopyBtn, Empty, FullView, Popup, Stat, Stats } from './ui';
  * the email or phone they log in with, as an ✏️ editor or a 👀 viewer; they open the app with their own login and see
  * these projects only, nothing else of yours. Each has a 📋 board of tasks.
  */
-type Row = Project & { role: Role; members: Member[]; tasks: { id: string; status: string }[] };
+type Row = Project & { role: Role; sees?: boolean; members: Member[]; tasks: { id: string; status: string }[] };
 const ROLE_L: Record<Role, string> = { owner: '👑 Owner', editor: '✏️ Editor', viewer: '👀 Viewer' };
 const PRI_IC: Record<string, string> = { High: '🔴', Medium: '🟠', Low: '🟢' };
 
@@ -191,6 +191,8 @@ function ProjectPage({ p, cover, me, guest, onClose, onChanged }: { p: Row; cove
   const [task, setTask] = useState<Partial<Task> | null>(null);
   const [editing, setEditing] = useState(false);
   const canEdit = p.role !== 'viewer';
+  // 👥 the People tab (and others' names) only for the owner and anyone they let see people
+  const seesPeople = p.role === 'owner' || !!p.sees;
   const people = [{ email: p.owner_email, name: '', role: 'owner' as const }, ...p.members].filter((m) => m.email);
   const tasks = data?.tasks || [];
   const act = async (fn: () => Promise<unknown>) => { try { await fn(); await reload(); onChanged(); } catch (e: any) { alert(e?.message || 'Couldn’t save that.'); } };
@@ -201,7 +203,7 @@ function ProjectPage({ p, cover, me, guest, onClose, onChanged }: { p: Row; cove
       {cover ? <img src={cover} alt="" className="prj-cover" /> : null}
       {p.role === 'owner' ? <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><button type="button" className="btn" onClick={() => setTab('people')}>🔗 Share</button></div> : null}
       <div className="sub" role="tablist" aria-label="Project">
-        {([['board', '📋 Board'], ['people', `👥 People (${people.length})`], ['about', 'ℹ️ About']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+        {([['board', '📋 Board'], ...(seesPeople ? [['people', `👥 People (${people.length})`] as const] : []), ['about', 'ℹ️ About']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
       {!data ? <p className="mu">Loading…</p> : tab === 'board' ? (
         <Board tasks={tasks} people={people} canEdit={canEdit}
@@ -239,7 +241,7 @@ function Board({ tasks, people, canEdit, onOpen, onQuickAdd, onPlace }: { tasks:
   const [mine, setMine] = useState('');
   const [adding, setAdding] = useState<TaskStatus | null>(null);
   const [title, setTitle] = useState('');
-  const nameOf = (e: string) => who(e, people.find((x) => x.email === e)?.name);
+  const nameOf = (e: string) => (e === 'someone' || !people.some((x) => x.email === e) ? 'Someone' : who(e, people.find((x) => x.email === e)?.name));
   const shown = mine ? tasks.filter((t) => t.assignee === mine) : tasks;
   const colOf = (s: TaskStatus) => shown.filter((t) => (t.status === 'review' ? 'doing' : t.status) === s).sort((a, b) => a.ord - b.ord || a.updated_at.localeCompare(b.updated_at));
   const sort = usePointerSort((_id, group, index, ids) => {
@@ -307,7 +309,7 @@ function TaskForm({ t, p, people, comments, me, canEdit, onClose, onSave, onDele
     if (!title) return;
     onSave({ id: t.id, title, notes: String(fd.get('notes') || ''), status: String(fd.get('status')) as TaskStatus, priority: String(fd.get('priority')), assignee: String(fd.get('assignee') || ''), due_on: String(fd.get('due_on') || '') || null });
   };
-  const nameOf = (e: string) => who(e, people.find((x) => x.email === e)?.name);
+  const nameOf = (e: string) => (e === 'someone' || !people.some((x) => x.email === e) ? 'Someone' : who(e, people.find((x) => x.email === e)?.name));
   return (
     <Popup title={t.id ? `📋 ${t.title}` : `＋ New task · ${p.name}`} onClose={onClose}>
       <form onSubmit={save}>
@@ -315,11 +317,11 @@ function TaskForm({ t, p, people, comments, me, canEdit, onClose, onSave, onDele
           <label>📋 Task<input name="title" defaultValue={t.title || ''} required autoFocus={!t.id} placeholder="e.g. Design the login screen" /></label>
           <label>🔖 Status<select name="status" defaultValue={t.status === 'review' ? 'doing' : t.status || 'todo'}>{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label>🚩 Priority<select name="priority" defaultValue={t.priority || 'Medium'}>{PRIORITIES.map((x) => <option key={x} value={x}>{PRI_IC[x]} {x}</option>)}</select></label>
-          <label>👤 Assigned to<select name="assignee" defaultValue={t.assignee || ''}><option value="">— No one yet</option>{people.map((m) => <option key={m.email} value={m.email}>{nameOf(m.email)}</option>)}</select></label>
+          <label>👤 Assigned to<select name="assignee" defaultValue={t.assignee || ''}><option value="">— No one yet</option>{t.assignee && !people.some((m) => m.email === t.assignee) ? <option value={t.assignee}>👤 Someone</option> : null}{people.map((m) => <option key={m.email} value={m.email}>{nameOf(m.email)}</option>)}</select></label>
           <label>📅 Due<input type="date" name="due_on" defaultValue={t.due_on || ''} /></label>
           <label className="fnotes">📝 Details<textarea name="notes" rows={4} defaultValue={t.notes || ''} placeholder="What to do, links, acceptance criteria…" /></label>
         </fieldset>
-        {t.id && t.updated_by ? <p className="mu" style={{ margin: 0, fontSize: 12, flexBasis: '100%' }}>Last changed by {who(t.updated_by)}{t.created_by ? ` · added by ${who(t.created_by)}` : ''}</p> : null}
+        {t.id && t.updated_by && t.updated_by !== 'someone' ? <p className="mu" style={{ margin: 0, fontSize: 12, flexBasis: '100%' }}>Last changed by {who(t.updated_by)}{t.created_by ? ` · added by ${who(t.created_by)}` : ''}</p> : null}
         {canEdit ? (
           <div className="modal-act">
             {t.id ? <button type="button" className="fclear" style={{ marginRight: 'auto', color: 'var(--rd)' }} onClick={() => { if (confirm(`Delete “${t.title}”?`)) onDelete(t); }}>🗑️ Delete</button> : null}
@@ -331,7 +333,7 @@ function TaskForm({ t, p, people, comments, me, canEdit, onClose, onSave, onDele
         <div className="prj-comments">
           <h4>💬 Comments</h4>
           {comments.map((c) => (
-            <div key={c.id} className="prj-comment"><b>{who(c.author)}</b> <small className="mu">{new Date(c.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</small>
+            <div key={c.id} className="prj-comment"><b>{c.author === 'someone' ? 'Someone' : who(c.author)}</b> <small className="mu">{new Date(c.created_at).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}</small>
               {c.author === me || p.role === 'owner' ? <button type="button" className="x" aria-label="Delete comment" onClick={() => onUncomment(c)}>✕</button> : null}
               <p>{c.body}</p></div>
           ))}
@@ -347,6 +349,7 @@ function TaskForm({ t, p, people, comments, me, canEdit, onClose, onSave, onDele
 
 function People({ p, me, people, onAct }: { p: Row; me: string; people: { email: string; name: string; role: string }[]; onAct: (fn: () => Promise<unknown>) => void }) {
   const [typed, setTyped] = useState(''), [name, setName] = useState(''), [role, setRole] = useState<'editor' | 'viewer'>('editor');
+  const [sees, setSees] = useState(false);
   // 🔗 the link and secret code just made for someone, to send them
   const [invite, setInvite] = useState<{ email: string; name: string; code: string } | null>(null);
   const owner = p.role === 'owner';
@@ -361,6 +364,7 @@ function People({ p, me, people, onAct }: { p: Row; me: string; people: { email:
           {m.role === 'owner' ? <b>{ROLE_L.owner}</b> : owner ? (
             <span>
               <select value={m.role} style={{ width: 'auto' }} onChange={(e) => onAct(() => setMemberRole(p.id, m.email, e.target.value as 'editor' | 'viewer'))} aria-label={`Role of ${who(m.email)}`}><option value="editor">✏️ Editor</option><option value="viewer">👀 Viewer</option></select>
+              <label className="prj-sees" title="Can they see who else is on this project?"><input type="checkbox" checked={!!(m as Member).see_people} onChange={(e) => onAct(() => setMemberSees(p.id, m.email, e.target.checked))} /> 👁 Sees people</label>
               <button type="button" className="fclear" title="Make a new link and secret code to send them (an older code stops working)" onClick={() => share(m.email, m.name)}>🔗 Share</button>
               <button type="button" className="x" aria-label={`Remove ${who(m.email)}`} onClick={() => { if (confirm(`Remove ${who(m.email, m.name)} from “${p.name}”? They lose access at once.`)) onAct(() => removeMember(p.id, m.email)); }}>✕</button>
             </span>
@@ -368,10 +372,11 @@ function People({ p, me, people, onAct }: { p: Row; me: string; people: { email:
         </div>
       ))}
       {owner ? (
-        <form className="prj-add-member" onSubmit={(e) => { e.preventDefault(); if (!typed.trim()) return; const t = typed, nm = name.trim(); onAct(async () => { await addMember(p.id, t, role, nm); const code = await shareWith(p.id, memberEmail(t)); setInvite({ email: memberEmail(t), name: nm, code }); }); setTyped(''); setName(''); }}>
+        <form className="prj-add-member" onSubmit={(e) => { e.preventDefault(); if (!typed.trim()) return; const t = typed, nm = name.trim(); onAct(async () => { await addMember(p.id, t, role, nm, sees); const code = await shareWith(p.id, memberEmail(t)); setInvite({ email: memberEmail(t), name: nm, code }); }); setTyped(''); setName(''); setSees(false); }}>
           <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Their login email or phone number" aria-label="Email or phone" />
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name (optional)" aria-label="Name" />
           <select value={role} onChange={(e) => setRole(e.target.value as 'editor' | 'viewer')} aria-label="Role" style={{ width: 'auto' }}><option value="editor">✏️ Editor</option><option value="viewer">👀 Viewer</option></select>
+          <label className="prj-sees" title="Without it they see only you and themselves (others' tasks show as “Someone”)"><input type="checkbox" checked={sees} onChange={(e) => setSees(e.target.checked)} /> 👁 Can see the people on it</label>
           <button className="btn">＋ Add person</button>
         </form>
       ) : null}
@@ -389,7 +394,7 @@ function People({ p, me, people, onAct }: { p: Row; me: string; people: { email:
           <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>📋 copies the whole invite. The code is shown only now: 🔗 Share again makes a new one (the old one stops working).</p>
         </Popup>
       ) : null}
-      <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>✏️ Editors add and change tasks · 👀 viewers look and comment · only the owner adds or removes people and deletes the project. 🔗 Share gives each person a link and a secret code: with their email / phone and the code they open the project, no account or login needed (someone with a Life Manager login under that email also finds it in Vision and Goals › 🤝 Projects).</p>
+      <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>✏️ Editors add and change tasks · 👀 viewers look and comment · 👁 only those you let see people see who else is on it (others see just you and themselves) · only the owner adds or removes people and deletes the project. 🔗 Share gives each person a link and a secret code: with their email / phone and the code they open the project, no account or login needed (someone with a Life Manager login under that email also finds it in Vision and Goals › 🤝 Projects).</p>
     </Card>
   );
 }
@@ -401,6 +406,6 @@ export function GuestProject({ g, onLeave }: { g: Guest; onLeave: () => void }) 
   useEffect(() => { guestLoad(g).then(setD).catch((e) => setErr(e?.message || 'Couldn’t open the project.')); }, [g]);
   if (err) return <Empty>⚠️ {err} <button type="button" className="fclear" onClick={onLeave}>Try again</button></Empty>;
   if (!d) return <p className="mu" style={{ padding: 16 }}>Opening the project…</p>;
-  const row: Row = { ...d.project, owner: '', role: d.role, members: d.members, tasks: d.tasks.map((t) => ({ id: t.id, status: t.status })) };
+  const row: Row = { ...d.project, owner: '', role: d.role, sees: !!d.see_people, members: d.members, tasks: d.tasks.map((t) => ({ id: t.id, status: t.status })) };
   return <ProjectPage p={row} cover={d.project.cover || undefined} me={g.mail} guest={g} onClose={onLeave} onChanged={() => {}} />;
 }
