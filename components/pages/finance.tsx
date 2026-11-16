@@ -7,7 +7,7 @@ import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { CASH, transferCash, transferDeltas } from '@/lib/transfers';
 import { TxCurve } from '../TxCurve';
-import { bizCatList, bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues } from '@/lib/config';
+import { bizCatList, bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues, placeTitle } from '@/lib/config';
 import { askHave, budHave, haveStock, stockAs, stockText } from '@/lib/budstock';
 import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodIcon, renameCat, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
@@ -1744,7 +1744,7 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
       ...versions(b).map(([l, n, v]): [string, ReactNode] => [l, <><LinkText text={n} />{+v ? ` · ${money(v)}` : ''}</>]),
       ...(priceRange(b) ? [['💰 Total price range', priceRange({ min: (+b.qty || 1) * +b.min, ideal: (+b.qty || 1) * +b.ideal })] as [string, ReactNode]] : []),
       ...(b.conId ? [['👤 Contact', list('con').find((c: any) => String(c.id) === String(b.conId))?.name || '—'] as [string, ReactNode]] : []),
-      ...(b.plc ? [['📍 Place', list('plc').find((p: any) => String(p.id) === String(b.plc))?.title || '—'] as [string, ReactNode]] : []),
+      ...(b.plc ? [['📍 Place', placeTitle(list, b.plc) || '—'] as [string, ReactNode]] : []),
       ...(sizeText(b) ? [['📐 Size', sizeText(b)] as [string, ReactNode]] : []),
       ...(b.baseUnit ? [['📏 Base unit', unitText(b.baseQty, b.baseUnit)] as [string, ReactNode]] : []),
       ...(b.buyUnit ? [['🛒 Purchase unit', buyUnitText(b)] as [string, ReactNode]] : []),

@@ -44,3 +44,15 @@ it('🗺️ Places › Overview: a card for each kind of place', async () => {
   await act(async () => { ([...el.querySelectorAll('button.hc')].find((b) => /Rooms/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(([...el.querySelectorAll('[role=tab]')].find((b) => b.getAttribute('aria-selected') === 'true'))?.textContent).toContain('Rooms');
 });
+
+it('📍 one Place pick, with rooms in it: no separate Room question', async () => {
+  const { placeTitle } = await import('@/lib/config');
+  const l = (k: string) => data[k] || [];
+  for (const k of ['bud', 'exp', 'sch', 'schi', 'hab', 'todo', 'tt']) {
+    expect(C[k].f.find((f) => f.n === 'room')?.hide, k).toBe(true);
+    const plc = C[k].f.find((f) => f.n === 'plc')!;
+    expect((plc.refExtra as any)(l), k).toEqual([['room:2', '🛏️ Kitchen · Home']]);
+  }
+  expect(placeTitle(l, 'room:2')).toBe('🛏️ Kitchen · Home');
+  expect(placeTitle(l, 1)).toBe('Home');
+});

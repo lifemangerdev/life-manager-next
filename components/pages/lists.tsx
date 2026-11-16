@@ -3768,7 +3768,7 @@ export function RoomPage({ id, onClose, onEdit }: { id: any; onClose: () => void
         {shown.map(([k, label, noun, ok]) => (
           <section key={k} className="catpage-sec">
             <h3><button type="button" className="catpage-fold" aria-expanded={!shut.has(k)} onClick={() => flip(k)}>{shut.has(k) ? '▸' : '▾'} {label} <span className="mu">({n(k, ok)})</span></button></h3>
-            {shut.has(k) ? null : <Crud k={k} filter={ok} editable freeze defaults={{ room: String(r.id) }} empty={`No ${noun} in ${r.name || 'this room'} yet: ＋ add one here and it’s linked to this room.`} />}
+            {shut.has(k) ? null : <Crud k={k} filter={ok} editable freeze defaults={{ plc: `room:${r.id}` }} empty={`No ${noun} in ${r.name || 'this room'} yet: ＋ add one here and it’s linked to this room.`} />}
           </section>
         ))}
       </div>

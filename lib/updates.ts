@@ -21,6 +21,7 @@ export const UPDATES: Update[] = [
       '🔎 Photos search bar; searchable 🏷️ Category in the Time Tracker',
       '⚙️ Settings: fold each box by its title, ▾ Expand all / ▸ Collapse all; 🆕 this Updates timeline',
       '🔥 The journal’s Habit tracker status? shows that day’s habits',
+      '📍 One Place pick with your rooms in it (🛏️ Kitchen · Home), instead of a separate Room question',
       '👤 / 💼 Videos, movies, documentaries, podcasts and blogs follow the Personal / Work switch',
       '🧩 Set an activity’s life area once in the Activity list, synced everywhere',
       '💎 Values form in Main and Others sections',

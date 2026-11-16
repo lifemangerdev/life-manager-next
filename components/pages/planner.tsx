@@ -4,7 +4,7 @@ import { scheduleTimerMatches } from '@/lib/timerCore';
 import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
 import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
-import { bizIds, C, MOODS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues } from '@/lib/config';
+import { bizIds, C, MOODS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
@@ -1099,7 +1099,7 @@ export function Habits() {
   // like the schedules' line: plain words, what you set in bold; how long from its times, else its minimum duration
   const habSpan = (h: any) => spanMins(h.from, h.to) || (+h.minDur > 0 ? +h.minDur : 0);
   const habitLine = (h: any) => {
-    const place = h.plc ? String(list('plc').find((p: any) => String(p.id) === String(h.plc))?.title || '') : '';
+    const place = h.plc ? placeTitle(list, h.plc) : '';
     if (!habitSentence(h, place)) return null;
     const why = String(h.why || '').trim().replace(/^to\s+/i, '');
     return (
@@ -1684,7 +1684,7 @@ const fmtSpan = (m: number) => (m ? `${m} min (${Math.round((m / 60) * 100) / 10
 /** A task in the List view: "Do Groceries at Big Bazaar from 6:00 pm to 7:00 pm for the week's meals" (missing parts are left out), then the time left. */
 function TodoLine({ r }: { r: any }) {
   const { list } = useStore();
-  const place = r.plc ? list('plc').find((p: any) => String(p.id) === String(r.plc))?.title : '';
+  const place = r.plc ? placeTitle(list, r.plc) : '';
   const left = todoLeft(r);
   return (
     <>
@@ -1721,7 +1721,7 @@ export function SchLine({ r }: { r: any }) {
   const using = linkedItems(C.sch.f.find((f) => f.n === 'uses')!, r.uses, list).map((x) => x.name);
   // reads on from the line, typed with its "to" or without
   const why = String(r.why || '').trim().replace(/^to\s+/i, '');
-  const place = r.plc ? list('plc').find((p: any) => String(p.id) === String(r.plc))?.title : '';
+  const place = r.plc ? placeTitle(list, r.plc) : '';
   // how long: from its start and end, else its minimum duration
   const span = fmtSpan(spanMins(r.from, r.to) || (+r.minDur > 0 ? +r.minDur : 0));
   return (
@@ -2472,7 +2472,7 @@ function ActivityDayPage({ id, date, onClose }: { id: any; date: string; onClose
     ['🧩 Category', raw.cat ? prodLabel(cats, raw.cat) : null],
     ['✨ Ideal time', raw.from ? `${fmtTime(raw.from)}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}` : null],
     ['💭 Why', raw.why || null],
-    ['📍 Place', raw.plc ? list('plc').find((p: any) => String(p.id) === String(raw.plc))?.title : null],
+    ['📍 Place', raw.plc ? placeTitle(list, raw.plc) : null],
   ] as [string, ReactNode][]).filter(([, v]) => v);
   return (
     <FullView title={<span className="withpic">{raw.photo ? <AttImg att={raw.photo} alt="" className="logo" /> : null}{raw.title || 'Activity'}</span>}
