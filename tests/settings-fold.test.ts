@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement as h, act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import { C } from '@/lib/config';
 import { SettingsFold } from '@/components/SettingsFold';
 
@@ -35,4 +35,15 @@ it('🔥 the journal’s Habit tracker status? section gets that day’s habits 
   const [first, tracker] = [...box.querySelectorAll('h3')];
   expect(first.nextElementSibling?.textContent).toBe('Reading');
   expect(tracker.nextElementSibling?.textContent).toMatch(/of \d+ done|No habits due/);
+});
+
+it('🚪 Settings: Log out always at the top', async () => {
+  const store: any = { S: { prof: {}, me: {} }, list: () => [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off', loginPhone: '', logout: async () => {} };
+  vi.doMock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+  vi.resetModules();
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { Settings } = await import('@/components/pages/settings');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Settings)); });
+  expect(el.querySelector('.set-logout')?.textContent).toBe('🚪 Log out');
 });

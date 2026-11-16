@@ -6,7 +6,7 @@
 import { emailPhone, loginEmail, supabase } from './supabase';
 
 export type Role = 'owner' | 'editor' | 'viewer';
-export type Project = { id: string; owner: string; owner_email: string; name: string; about: string; status: string; start_on: string | null; due_on: string | null; created_at: string; updated_at: string };
+export type Project = { id: string; owner: string; owner_email: string; name: string; cover?: string | null; about: string; status: string; start_on: string | null; due_on: string | null; created_at: string; updated_at: string };
 export type Member = { project_id: string; email: string; role: 'editor' | 'viewer'; name: string };
 export type Milestone = { id: string; project_id: string; title: string; start_on: string | null; due_on: string | null; done: boolean; ord: number };
 export type Task = { id: string; project_id: string; milestone_id: string | null; title: string; notes: string; status: TaskStatus; priority: string; assignee: string; due_on: string | null; ord: number; created_by: string; updated_by: string; updated_at: string };
@@ -35,7 +35,8 @@ export async function loadProjects() {
   const me = await myEmail();
   const { data: s } = await supabase.auth.getSession();
   const uid = s.session?.user.id || '';
-  const projects = ok(await supabase.from('projects').select('*').order('updated_at', { ascending: false })) as Project[];
+  // (covers come once, from loadCovers: not every 30 seconds)
+  const projects = ok(await supabase.from('projects').select('id, owner, owner_email, name, about, status, start_on, due_on, created_at, updated_at').order('updated_at', { ascending: false })) as Project[];
   const members = ok(await supabase.from('project_members').select('*')) as Member[];
   const tasks = ok(await supabase.from('project_tasks').select('id, project_id, status')) as Pick<Task, 'id' | 'project_id' | 'status'>[];
   const roleOf = (p: Project): Role => (p.owner === uid ? 'owner' : members.find((m) => m.project_id === p.id && m.email === me)?.role || 'viewer');
@@ -50,6 +51,11 @@ export async function loadProject(id: string) {
   return { tasks: ok(tasks) as Task[], milestones: ok(milestones) as Milestone[], comments: ok(comments) as Comment[] };
 }
 
+/** 🖼️ Each project's cover photo, by id (fetched once, apart from the list that refreshes). */
+export async function loadCovers() {
+  const rows = ok(await supabase.from('projects').select('id, cover').not('cover', 'is', null)) as { id: string; cover: string }[];
+  return Object.fromEntries(rows.map((r) => [r.id, r.cover])) as Record<string, string>;
+}
 export const createProject = async (p: Partial<Project>) => ok(await supabase.from('projects').insert(p).select().single()) as Project;
 export const updateProject = async (id: string, p: Partial<Project>) => { ok(await supabase.from('projects').update(p).eq('id', id)); };
 export const deleteProject = async (id: string) => { ok(await supabase.from('projects').delete().eq('id', id)); };

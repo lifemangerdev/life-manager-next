@@ -19,6 +19,7 @@ vi.mock('@/lib/projects', async (o) => ({
   ], milestones: [{ id: 'm1', project_id: 'p1', title: 'Beta', start_on: '2026-11-01', due_on: '2026-12-01', done: false, ord: 0 }], comments: [] }),
   saveTask: async (t: any) => { saved.push(t); },
   shareWith: async () => 'K7QPM-2XW9D',
+  loadCovers: async () => ({ p1: 'data:image/jpeg;base64,AAAA' }),
   checkCode: async (_p: string, id: string, code: string) => (id === 'dev@x.com' && code === 'K7QPM-2XW9D' ? 'Life Manager app' : null),
 }));
 
@@ -64,6 +65,7 @@ it('▦ ☰ ¶ projects show as a gallery, a table or a list', async () => {
   expect(el.querySelectorAll('.prj-list li').length).toBe(2);
   await view('Gallery');
   expect(el.querySelectorAll('button.prj-card').length).toBe(2);
+  expect(el.querySelector('button.prj-card img.hc-cover')?.getAttribute('src')).toBe('data:image/jpeg;base64,AAAA'); // 🖼️ cover
 });
 
 it('🔗 the join page checks the email / phone and code before anything else', async () => {
@@ -77,4 +79,5 @@ it('🔗 the join page checks the email / phone and code before anything else', 
   await act(async () => { (el.querySelector('form') as HTMLFormElement).requestSubmit(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(el.textContent).toContain('don’t match this project');
+  expect(el.querySelector('input[type="password"]')).toBeNull(); // only email / phone and the code
 });

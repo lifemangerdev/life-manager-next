@@ -3,9 +3,10 @@ import { FormEvent, Fragment, useCallback, useEffect, useState } from 'react';
 import { placeManyIn, usePointerSort } from './PointerSort';
 import {
   addComment, addMember, Comment, createProject, deleteComment, deleteProject, deleteTask, loadProject, loadProjects, Member,
-  memberEmail, OPEN_PROJECT, PRIORITIES, progress, Project, PROJECT_STATUSES, removeMember, Role, saveTask, shareWith, joinLink, setMemberRole, STATUSES, Task, TaskStatus, updateProject, who,
+  memberEmail, loadCovers, OPEN_PROJECT, PRIORITIES, progress, Project, PROJECT_STATUSES, removeMember, Role, saveTask, shareWith, joinLink, setMemberRole, STATUSES, Task, TaskStatus, updateProject, who,
 } from '@/lib/projects';
 import { supabaseConfigured } from '@/lib/supabase';
+import { shrinkImage } from '@/lib/store';
 import { fmtDate, today } from '@/lib/util';
 import { Card, CopyBtn, Empty, FullView, Popup, Stat, Stats } from './ui';
 
@@ -36,6 +37,10 @@ export function Projects() {
   const { data, err, reload } = usePoll(loadProjects, []);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // 🖼️ covers: once, and again after one changes
+  const [covers, setCovers] = useState<Record<string, string>>({});
+  const [coversAt, setCoversAt] = useState(0);
+  useEffect(() => { if (supabaseConfigured) loadCovers().then(setCovers).catch(() => {}); }, [coversAt]);
   // ☰ table · ▦ gallery · ¶ list (remembered in this browser)
   const [view, setViewState] = useState<'table' | 'gallery' | 'list'>('gallery');
   useEffect(() => { try { const v = localStorage.getItem('lifemgr-view-projects'); if (v === 'table' || v === 'gallery' || v === 'list') setViewState(v); } catch {} }, []);
@@ -50,6 +55,7 @@ export function Projects() {
   const mine = projects.filter((p) => p.role === 'owner'), shared = projects.filter((p) => p.role !== 'owner');
   const card = (p: Row) => (
     <button key={p.id} type="button" className="hc prj-card" onClick={() => setOpen(p.id)}>
+      {covers[p.id] ? <img src={covers[p.id]} alt="" className="hc-cover" /> : null}
       <h3>📁 {p.name}</h3>
       <div className="row"><span className="mu">Status</span><b>{p.status}</b></div>
       <div className="row"><span className="mu">Tasks</span><b>{p.tasks.filter((t) => t.status === 'done').length} / {p.tasks.length} done</b></div>
@@ -64,7 +70,7 @@ export function Projects() {
       <thead><tr><th>Project</th><th>Status</th><th>Progress</th><th>Due</th><th>People</th><th>Your role</th></tr></thead>
       <tbody>{rows.map((p) => (
         <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => setOpen(p.id)}>
-          <td className="tname"><b>📁 {p.name}</b>{p.role !== 'owner' ? <small className="mu"> · by {who(p.owner_email)}</small> : null}</td>
+          <td className="tname">{covers[p.id] ? <img src={covers[p.id]} alt="" className="logo" /> : null}<b>📁 {p.name}</b>{p.role !== 'owner' ? <small className="mu"> · by {who(p.owner_email)}</small> : null}</td>
           <td>{p.status}</td>
           <td>{done(p)} / {p.tasks.length} <span className="mu">({progress(p.tasks)}%)</span></td>
           <td>{p.due_on ? fmtDate(p.due_on) : <span className="mu">—</span>}</td>
@@ -76,7 +82,7 @@ export function Projects() {
   );
   const listV = (rows: Row[]) => (
     <div className="card"><ul className="prj-list">{rows.map((p) => (
-      <li key={p.id}><button type="button" className="ov-open" onClick={() => setOpen(p.id)}>📁 <b>{p.name}</b></button>
+      <li key={p.id} className="withpic">{covers[p.id] ? <img src={covers[p.id]} alt="" className="logo" /> : null}<button type="button" className="ov-open" onClick={() => setOpen(p.id)}>📁 <b>{p.name}</b></button>
         <span className="mu"> · {p.status} · {done(p)}/{p.tasks.length} done{p.due_on ? ` · due ${fmtDate(p.due_on)}` : ''} · {ROLE_L[p.role]}</span></li>
     ))}</ul></div>
   );
@@ -102,18 +108,22 @@ export function Projects() {
       {!projects.length ? <Empty>No projects yet: ＋ New project, then add the people working on it.</Empty> : null}
       {mine.length ? <><h3>👑 Your projects</h3>{show(mine)}</> : null}
       {shared.length ? <><h3>🤝 Shared with you</h3>{show(shared)}</> : null}
-      {adding ? <ProjectForm onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); reload(); setOpen(id); }} /> : null}
-      {cur ? <ProjectPage p={cur} me={me} onClose={() => { setOpen(null); reload(); }} onChanged={reload} /> : null}
+      {adding ? <ProjectForm onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); reload(); setCoversAt(Date.now()); setOpen(id); }} /> : null}
+      {cur ? <ProjectPage p={cur} cover={covers[cur.id]} me={me} onClose={() => { setOpen(null); reload(); }} onChanged={() => { reload(); setCoversAt(Date.now()); }} /> : null}
     </div>
   );
 }
 
-function ProjectForm({ p, onClose, onSaved }: { p?: Row; onClose: () => void; onSaved: (id: string) => void }) {
+function ProjectForm({ p, cover: had, onClose, onSaved }: { p?: Row; cover?: string; onClose: () => void; onSaved: (id: string) => void }) {
   const [err, setErr] = useState('');
+  // 🖼️ the cover: picked here, made small (about 320 px) so it's quick for everyone on the project
+  const [cover, setCover] = useState<string | null | undefined>(undefined);
+  const shown = cover === undefined ? had : cover;
+  const pick = async (f?: File) => { if (!f) return; try { const { th } = await shrinkImage(f); if (th.length > 300000) return setErr('That photo is too big even when made smaller: try another.'); setCover(th); } catch { setErr('Couldn’t read that photo.'); } };
   const save = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
-    const row = { name: String(fd.get('name') || '').trim(), about: String(fd.get('about') || ''), status: String(fd.get('status') || 'Active'), start_on: String(fd.get('start_on') || '') || null, due_on: String(fd.get('due_on') || '') || null };
+    const row = { name: String(fd.get('name') || '').trim(), about: String(fd.get('about') || ''), status: String(fd.get('status') || 'Active'), start_on: String(fd.get('start_on') || '') || null, due_on: String(fd.get('due_on') || '') || null, ...(cover !== undefined ? { cover } : {}) };
     if (!row.name) return setErr('Give the project a name.');
     try { if (p) { await updateProject(p.id, row); onSaved(p.id); } else onSaved((await createProject(row)).id); } catch (x: any) { setErr(x?.message || 'Couldn’t save.'); }
   };
@@ -121,6 +131,11 @@ function ProjectForm({ p, onClose, onSaved }: { p?: Row; onClose: () => void; on
     <Popup title={p ? `✏️ ${p.name}` : '📁 New project'} onClose={onClose}>
       <form onSubmit={save}>
         <label>📁 Project name<input name="name" defaultValue={p?.name || ''} required autoFocus placeholder="e.g. Life Manager app, Logo redesign" /></label>
+        <div className="prj-cover-pick">
+          {shown ? <img src={shown} alt="Cover" /> : <span className="mu">🖼️ No cover photo</span>}
+          <label className="fclear">{shown ? 'Change' : '＋ Cover photo'}<input type="file" accept="image/*" hidden onChange={(e) => pick(e.target.files?.[0])} /></label>
+          {shown ? <button type="button" className="fclear" onClick={() => setCover(null)}>✕ Remove</button> : null}
+        </div>
         <label>🔖 Status<select name="status" defaultValue={p?.status || 'Active'}>{PROJECT_STATUSES.map((s) => <option key={s}>{s}</option>)}</select></label>
         <label>▶️ Starts<input type="date" name="start_on" defaultValue={p?.start_on || ''} /></label>
         <label>🏁 Due<input type="date" name="due_on" defaultValue={p?.due_on || ''} /></label>
@@ -132,7 +147,7 @@ function ProjectForm({ p, onClose, onSaved }: { p?: Row; onClose: () => void; on
   );
 }
 
-function ProjectPage({ p, me, onClose, onChanged }: { p: Row; me: string; onClose: () => void; onChanged: () => void }) {
+function ProjectPage({ p, cover, me, onClose, onChanged }: { p: Row; cover?: string; me: string; onClose: () => void; onChanged: () => void }) {
   const { data, err, reload } = usePoll(() => loadProject(p.id), [p.id]);
   const [tab, setTab] = useState<'board' | 'people' | 'about'>('board');
   const [task, setTask] = useState<Partial<Task> | null>(null);
@@ -145,6 +160,7 @@ function ProjectPage({ p, me, onClose, onChanged }: { p: Row; me: string; onClos
     <FullView title={<>📁 {p.name}</>} onClose={onClose} onEdit={p.role !== 'viewer' ? () => setEditing(true) : undefined}
       meta={<span className="mu">{ROLE_L[p.role]} · {p.status}{p.due_on ? ` · due ${fmtDate(p.due_on)}` : ''} · {progress(tasks)}% done</span>}>
       {err ? <p style={{ color: 'var(--rd)' }}>⚠️ {err}</p> : null}
+      {cover ? <img src={cover} alt="" className="prj-cover" /> : null}
       {p.role === 'owner' ? <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><button type="button" className="btn" onClick={() => setTab('people')}>🔗 Share</button></div> : null}
       <div className="sub" role="tablist" aria-label="Project">
         {([['board', '📋 Board'], ['people', `👥 People (${people.length})`], ['about', 'ℹ️ About']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
@@ -166,7 +182,7 @@ function ProjectPage({ p, me, onClose, onChanged }: { p: Row; me: string; onClos
         onClose={() => setTask(null)} onSave={(t) => act(() => saveTask({ ...t, project_id: p.id })).then(() => setTask(null))}
         onDelete={(t) => act(() => deleteTask(t.id!)).then(() => setTask(null))}
         onComment={(body) => act(() => addComment(p.id, task.id!, body))} onUncomment={(c) => act(() => deleteComment(c.id))} /> : null}
-      {editing ? <ProjectForm p={p} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged(); }} /> : null}
+      {editing ? <ProjectForm p={p} cover={cover} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged(); }} /> : null}
     </FullView>
   );
 }

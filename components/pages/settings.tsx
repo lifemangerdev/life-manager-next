@@ -702,6 +702,10 @@ export function Settings() {
 
   return (
     <SettingsFold>
+    {/* 🚪 always here, whichever tab or mode (the 🔐 Account box is on 👤 Personal) */}
+    <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}>
+      <button type="button" className="fclear set-logout" onClick={() => { if (confirm('Log out of Life Manager on this device?')) logout().catch(() => setNote('Could not log out. Check your internet connection and try again.')); }}>🚪 Log out</button>
+    </div>
     <Tabbed
       label="👤 Personal"
       more={[['🏢 Business', <BusinessSettings key="biz" />], ['🗂️ All', (
