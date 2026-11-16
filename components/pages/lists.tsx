@@ -12,7 +12,7 @@ import { activities } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { cm, fmtDate, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AddressInput, AttImg, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { addInList, AddressInput, AttImg, SearchPick, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
@@ -1765,7 +1765,8 @@ export function BulkSet({ k, rows, onDone }: { k: string; rows: any[]; onDone?: 
         {fields.map((x) => <option key={x.n} value={x.n}>{x.ic} {x.l}</option>)}
       </select>
       {f ? (choices
-        ? <select aria-label={`New ${f.l}`} value={v} onChange={(e) => setV(e.target.value)} style={{ width: 'auto', maxWidth: 220 }}><option value="">{f.t === 'checkbox' ? 'No' : '— (clear)'}</option>{choices.filter(([c]) => c !== '').map(([c, l]) => <option key={c} value={c}>{l}</option>)}</select>
+        // 🔎 the choices in a searchable dropdown: type to find one (a long list of sectors, brands…)
+        ? <span className="bulkset-pick"><SearchPick opts={choices.filter(([c]) => c !== '').map(([c, l]) => ({ v: c, l }))} value={v} onPick={setV} none={f.t === 'checkbox' ? 'No' : '— (clear)'} label={`New ${f.l}`} /></span>
         : <input aria-label={`New ${f.l}`} list={suggest.length ? `bulk-${k}-${f.n}` : undefined} value={v} onChange={(e) => setV(e.target.value)} placeholder={f.t === 'tags' ? 'Tag to add' : `New ${f.l.toLowerCase()} (empty clears)`} type={f.t === 'number' ? 'number' : 'text'} style={{ width: 180 }} />) : null}
       {f && suggest.length ? <datalist id={`bulk-${k}-${f.n}`}>{suggest.map((x) => <option key={x} value={x} />)}</datalist> : null}
       {f ? <button type="button" className="fclear" disabled={f.t === 'tags' && !v.trim()} onClick={apply}>Set on {rows.length.toLocaleString('en-IN')}</button> : null}

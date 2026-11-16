@@ -61,9 +61,12 @@ it('bulk ✏️ Set a field offers ↳ Sub-locality of for sectors (not the tick
   const field = el.querySelector('select[aria-label="Field to set"]') as HTMLSelectElement;
   expect([...field.options].some((o) => /Sub-locality of/.test(o.textContent || ''))).toBe(true);
   await act(async () => { field.value = 'parent'; field.dispatchEvent(new Event('change', { bubbles: true })); });
-  const val = el.querySelector('select[aria-label="New Sub-locality of"]') as HTMLSelectElement;
-  expect([...val.options].map((o) => o.textContent).filter((t) => t !== '— (clear)')).toEqual(['Sector 24 (Gurugram)']);
-  await act(async () => { val.value = '10'; val.dispatchEvent(new Event('change', { bubbles: true })); });
+  // 🔎 a searchable dropdown of the choices
+  const box = el.querySelector('.bulkset-pick [role="combobox"]') as HTMLInputElement;
+  await act(async () => { box.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); });
+  const opts = [...el.querySelectorAll('.bulkset-pick [role="option"]')] as HTMLElement[];
+  expect(opts.map((o) => (o.textContent || '').replace(/✓$/, '')).filter((t) => t !== '— (clear)')).toEqual(['Sector 24 (Gurugram)']);
+  await act(async () => { opts.find((o) => /Sector 24/.test(o.textContent || ''))!.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === 'Set on 2') as HTMLButtonElement).click(); });
   expect(patches.slice(-2).map(([k, id, c]) => [k, id, c.parent])).toEqual([['sect', 11, '10'], ['sect', 12, '10']]);
 });

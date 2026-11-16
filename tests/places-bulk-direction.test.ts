@@ -43,8 +43,11 @@ it('Places tables: 🧭 Direction from you, no Notes column, one Borders column;
   await act(async () => { ticks.forEach((t) => t.click()); });
   const fieldSel = el.querySelector('select[aria-label="Field to set"]') as HTMLSelectElement;
   await act(async () => { fieldSel.value = 'board'; fieldSel.dispatchEvent(new Event('change', { bubbles: true })); });
-  const valSel = el.querySelector('select[aria-label="New Board"]') as HTMLSelectElement;
-  await act(async () => { valSel.value = 'CBSE'; valSel.dispatchEvent(new Event('change', { bubbles: true })); });
+  // 🔎 the value is picked from a searchable dropdown
+  const box = el.querySelector('.bulkset-pick [role="combobox"]') as HTMLInputElement;
+  await act(async () => { box.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); });
+  const opt = [...el.querySelectorAll('.bulkset-pick [role="option"]')].find((o) => /^CBSE/.test(o.textContent || '')) as HTMLElement;
+  await act(async () => { opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === 'Set on 2') as HTMLButtonElement).click(); });
   expect(patches.filter(([k]) => k === 'school').map(([, id, c]) => [id, c.board])).toEqual([[1, 'CBSE'], [2, 'CBSE']]);
   // sectors: Borders once
