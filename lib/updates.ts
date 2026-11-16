@@ -23,6 +23,7 @@ export const UPDATES: Update[] = [
       '⚙️ Settings: fold each box by its title, ▾ Expand all / ▸ Collapse all; 🆕 this Updates timeline',
       '🔥 The journal’s Habit tracker status? shows that day’s habits',
       '👤 / 💼 Projects are personal or for a business / job, with All → Personal → each tabs and the switch',
+      '👤 Places: a name beside a contact number, for reference (not added to Contacts)',
       '💻 Co-working spaces read “Name (locality, city)”, website before email',
       '🟢 Co-working spaces: operational status (Operational › Seats available / Center filled, Temporarily or Permanently closed)',
       '⚖️ Budget: gross, tare and net weight (net = gross − tare, filled in), 💧 net volume and 🧴 capacity',
