@@ -20,7 +20,7 @@ vi.mock('@/lib/projects', async (o) => ({
   saveTask: async (t: any) => { saved.push(t); },
 }));
 
-it('🤝 Vision and Goals › Projects: yours and shared with you; a board you move tasks on; milestones on a timeline', async () => {
+it('🤝 Vision and Goals › Projects: yours and shared with you; a board you move tasks on (To do · Doing · Done)', async () => {
   const { Projects } = await import('@/components/Projects');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Projects)); });
@@ -30,12 +30,10 @@ it('🤝 Vision and Goals › Projects: yours and shared with you; a board you m
   expect(el.textContent).toContain('by boss@y.com');
   await act(async () => { ([...el.querySelectorAll('button.prj-card')].find((b) => /Life Manager app/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   const page = document.body;
-  expect([...page.querySelectorAll('.prj-col h4')].map((x) => x.textContent)).toEqual(['📝 To do 1', '🔨 Doing 0', '👀 Review 0', '✅ Done 1']);
-  expect(page.textContent).toContain('⏰ Overdue1');
+  expect([...page.querySelectorAll('.prj-col h4')].map((x) => x.textContent)).toEqual(['📝 To do 1', '🔨 Doing 0', '✅ Done 1']);
+  expect(page.textContent).not.toMatch(/Review|Milestone|In progress/);
   await act(async () => { (page.querySelector('button[aria-label="Move Budget page on"]') as HTMLButtonElement).click(); });
   expect(saved[0]).toMatchObject({ id: 't2', project_id: 'p1', status: 'doing' });
-  await act(async () => { ([...page.querySelectorAll('[role=tab]')].find((b) => /Milestones/.test(b.textContent || '')) as HTMLButtonElement).click(); });
-  expect(page.querySelectorAll('.prj-tl-row').length).toBe(1);
   await act(async () => { ([...page.querySelectorAll('[role=tab]')].find((b) => /People/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(page.textContent).toContain('Dev');
   expect(page.querySelector('input[aria-label="Email or phone"]')).toBeTruthy();

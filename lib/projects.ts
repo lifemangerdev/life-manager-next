@@ -13,7 +13,8 @@ export type Task = { id: string; project_id: string; milestone_id: string | null
 export type Comment = { id: string; task_id: string; author: string; body: string; created_at: string };
 export type TaskStatus = 'todo' | 'doing' | 'review' | 'done';
 
-export const STATUSES: [TaskStatus, string][] = [['todo', '📝 To do'], ['doing', '🔨 Doing'], ['review', '👀 Review'], ['done', '✅ Done']];
+// (a task saved as 'review' before that column went shows under 🔨 Doing)
+export const STATUSES: [TaskStatus, string][] = [['todo', '📝 To do'], ['doing', '🔨 Doing'], ['done', '✅ Done']];
 export const PROJECT_STATUSES = ['Planning', 'Active', 'On hold', 'Done'];
 export const PRIORITIES = ['High', 'Medium', 'Low'];
 

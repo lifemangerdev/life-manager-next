@@ -1,8 +1,8 @@
 'use client';
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import {
-  addComment, addMember, Comment, createProject, deleteComment, deleteMilestone, deleteProject, deleteTask, loadProject, loadProjects, Member, Milestone,
-  PRIORITIES, progress, Project, PROJECT_STATUSES, removeMember, Role, saveMilestone, saveTask, setMemberRole, STATUSES, Task, TaskStatus, updateProject, who,
+  addComment, addMember, Comment, createProject, deleteComment, deleteProject, deleteTask, loadProject, loadProjects, Member,
+  PRIORITIES, progress, Project, PROJECT_STATUSES, removeMember, Role, saveTask, setMemberRole, STATUSES, Task, TaskStatus, updateProject, who,
 } from '@/lib/projects';
 import { supabaseConfigured } from '@/lib/supabase';
 import { fmtDate, today } from '@/lib/util';
@@ -11,7 +11,7 @@ import { Card, CopyBtn, Empty, FullView, Popup, Stat, Stats } from './ui';
 /*
  * 🤝 Vision and Goals › Projects: projects you work on with other people (app development, design…). You add them by
  * the email or phone they log in with, as an ✏️ editor or a 👀 viewer; they open the app with their own login and see
- * these projects only, nothing else of yours. Each has a 📋 board of tasks and 🏁 milestones on a timeline.
+ * these projects only, nothing else of yours. Each has a 📋 board of tasks.
  */
 type Row = Project & { role: Role; members: Member[]; tasks: { id: string; status: string }[] };
 const ROLE_L: Record<Role, string> = { owner: '👑 Owner', editor: '✏️ Editor', viewer: '👀 Viewer' };
@@ -99,42 +99,33 @@ function ProjectForm({ p, onClose, onSaved }: { p?: Row; onClose: () => void; on
 
 function ProjectPage({ p, me, onClose, onChanged }: { p: Row; me: string; onClose: () => void; onChanged: () => void }) {
   const { data, err, reload } = usePoll(() => loadProject(p.id), [p.id]);
-  const [tab, setTab] = useState<'board' | 'ms' | 'people' | 'about'>('board');
+  const [tab, setTab] = useState<'board' | 'people' | 'about'>('board');
   const [task, setTask] = useState<Partial<Task> | null>(null);
   const [editing, setEditing] = useState(false);
   const canEdit = p.role !== 'viewer';
   const people = [{ email: p.owner_email, name: '', role: 'owner' as const }, ...p.members].filter((m) => m.email);
-  const tasks = data?.tasks || [], milestones = data?.milestones || [];
-  const late = tasks.filter((t) => t.status !== 'done' && t.due_on && t.due_on < today()).length;
+  const tasks = data?.tasks || [];
   const act = async (fn: () => Promise<unknown>) => { try { await fn(); await reload(); onChanged(); } catch (e: any) { alert(e?.message || 'Couldn’t save that.'); } };
   return (
     <FullView title={<>📁 {p.name}</>} onClose={onClose} onEdit={p.role !== 'viewer' ? () => setEditing(true) : undefined}
       meta={<span className="mu">{ROLE_L[p.role]} · {p.status}{p.due_on ? ` · due ${fmtDate(p.due_on)}` : ''} · {progress(tasks)}% done</span>}>
       {err ? <p style={{ color: 'var(--rd)' }}>⚠️ {err}</p> : null}
-      <Stats>
-        <Stat l="✅ Done" v={`${tasks.filter((t) => t.status === 'done').length} / ${tasks.length}`} s={`${progress(tasks)}%`} />
-        <Stat l="🔨 In progress" v={tasks.filter((t) => t.status === 'doing' || t.status === 'review').length} />
-        <Stat l="⏰ Overdue" v={late} c={late ? 'var(--rd)' : undefined} />
-        <Stat l="🏁 Milestones" v={`${milestones.filter((m) => m.done).length} / ${milestones.length}`} s="reached" />
-      </Stats>
       <div className="sub" role="tablist" aria-label="Project">
-        {([['board', '📋 Board'], ['ms', '🏁 Milestones'], ['people', `👥 People (${people.length})`], ['about', 'ℹ️ About']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
+        {([['board', '📋 Board'], ['people', `👥 People (${people.length})`], ['about', 'ℹ️ About']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
       {!data ? <p className="mu">Loading…</p> : tab === 'board' ? (
-        <Board tasks={tasks} milestones={milestones} people={people} canEdit={canEdit}
+        <Board tasks={tasks} people={people} canEdit={canEdit}
           onOpen={(t) => setTask(t)} onAdd={(status) => setTask({ status, priority: 'Medium' })}
           onMove={(t, status) => act(() => saveTask({ id: t.id, project_id: p.id, status }))} />
-      ) : tab === 'ms' ? (
-        <Milestones list={milestones} tasks={tasks} canEdit={canEdit} onSave={(m) => act(() => saveMilestone({ ...m, project_id: p.id }))} onDelete={(m) => act(() => deleteMilestone(m.id))} />
       ) : tab === 'people' ? (
         <People p={p} me={me} people={people} onAct={act} />
       ) : (
         <Card>{p.about ? <p style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}>{p.about}</p> : <p className="mu" style={{ marginTop: 0 }}>Nothing written about this project yet.</p>}
           <p className="mu" style={{ marginBottom: 0 }}>▶️ {p.start_on ? fmtDate(p.start_on) : 'No start date'} · 🏁 {p.due_on ? fmtDate(p.due_on) : 'No due date'} · 👑 {who(p.owner_email)}</p>
-          {p.role === 'owner' ? <button type="button" className="fclear" style={{ marginTop: 10, color: 'var(--rd)' }} onClick={() => { if (confirm(`Delete “${p.name}” with all its tasks and milestones, for everyone?`)) act(() => deleteProject(p.id)).then(onClose); }}>🗑️ Delete project</button> : null}
+          {p.role === 'owner' ? <button type="button" className="fclear" style={{ marginTop: 10, color: 'var(--rd)' }} onClick={() => { if (confirm(`Delete “${p.name}” with all its tasks, for everyone?`)) act(() => deleteProject(p.id)).then(onClose); }}>🗑️ Delete project</button> : null}
         </Card>
       )}
-      {task ? <TaskForm t={task} p={p} people={people} milestones={milestones} comments={(data?.comments || []).filter((c) => c.task_id === task.id)} me={me} canEdit={canEdit}
+      {task ? <TaskForm t={task} p={p} people={people} comments={(data?.comments || []).filter((c) => c.task_id === task.id)} me={me} canEdit={canEdit}
         onClose={() => setTask(null)} onSave={(t) => act(() => saveTask({ ...t, project_id: p.id })).then(() => setTask(null))}
         onDelete={(t) => act(() => deleteTask(t.id!)).then(() => setTask(null))}
         onComment={(body) => act(() => addComment(p.id, task.id!, body))} onUncomment={(c) => act(() => deleteComment(c.id))} /> : null}
@@ -143,7 +134,7 @@ function ProjectPage({ p, me, onClose, onChanged }: { p: Row; me: string; onClos
   );
 }
 
-function Board({ tasks, milestones, people, canEdit, onOpen, onAdd, onMove }: { tasks: Task[]; milestones: Milestone[]; people: { email: string; name: string }[]; canEdit: boolean; onOpen: (t: Task) => void; onAdd: (s: TaskStatus) => void; onMove: (t: Task, s: TaskStatus) => void }) {
+function Board({ tasks, people, canEdit, onOpen, onAdd, onMove }: { tasks: Task[]; people: { email: string; name: string }[]; canEdit: boolean; onOpen: (t: Task) => void; onAdd: (s: TaskStatus) => void; onMove: (t: Task, s: TaskStatus) => void }) {
   const [mine, setMine] = useState('');
   const nameOf = (e: string) => who(e, people.find((x) => x.email === e)?.name);
   const shown = mine ? tasks.filter((t) => t.assignee === mine) : tasks;
@@ -157,7 +148,7 @@ function Board({ tasks, milestones, people, canEdit, onOpen, onAdd, onMove }: { 
       </div>
       <div className="prj-board">
         {STATUSES.map(([s, l], si) => {
-          const col = shown.filter((t) => t.status === s).sort((a, b) => a.ord - b.ord || a.updated_at.localeCompare(b.updated_at));
+          const col = shown.filter((t) => (t.status === 'review' ? 'doing' : t.status) === s).sort((a, b) => a.ord - b.ord || a.updated_at.localeCompare(b.updated_at));
           return (
             <section key={s} className={`prj-col ${s}`}>
               <h4>{l} <span className="mu">{col.length}</span></h4>
@@ -168,7 +159,6 @@ function Board({ tasks, milestones, people, canEdit, onOpen, onAdd, onMove }: { 
                     <span title={`${t.priority} priority`}>{PRI_IC[t.priority] || ''}</span>
                     {t.assignee ? <span className="tag">👤 {nameOf(t.assignee)}</span> : null}
                     {t.due_on ? <span className={'tag' + (t.status !== 'done' && t.due_on < today() ? ' prj-late' : '')}>📅 {fmtDate(t.due_on)}</span> : null}
-                    {t.milestone_id ? <span className="tag">🏁 {milestones.find((m) => m.id === t.milestone_id)?.title || ''}</span> : null}
                   </div>
                   {canEdit ? (
                     <div className="prj-move" onClick={(e) => e.stopPropagation()}>
@@ -187,8 +177,8 @@ function Board({ tasks, milestones, people, canEdit, onOpen, onAdd, onMove }: { 
   );
 }
 
-function TaskForm({ t, p, people, milestones, comments, me, canEdit, onClose, onSave, onDelete, onComment, onUncomment }: {
-  t: Partial<Task>; p: Row; people: { email: string; name: string }[]; milestones: Milestone[]; comments: Comment[]; me: string; canEdit: boolean;
+function TaskForm({ t, p, people, comments, me, canEdit, onClose, onSave, onDelete, onComment, onUncomment }: {
+  t: Partial<Task>; p: Row; people: { email: string; name: string }[]; comments: Comment[]; me: string; canEdit: boolean;
   onClose: () => void; onSave: (t: Partial<Task>) => void; onDelete: (t: Partial<Task>) => void; onComment: (body: string) => void; onUncomment: (c: Comment) => void;
 }) {
   const [note, setNote] = useState('');
@@ -197,7 +187,7 @@ function TaskForm({ t, p, people, milestones, comments, me, canEdit, onClose, on
     const fd = new FormData(e.currentTarget);
     const title = String(fd.get('title') || '').trim();
     if (!title) return;
-    onSave({ id: t.id, title, notes: String(fd.get('notes') || ''), status: String(fd.get('status')) as TaskStatus, priority: String(fd.get('priority')), assignee: String(fd.get('assignee') || ''), due_on: String(fd.get('due_on') || '') || null, milestone_id: String(fd.get('milestone_id') || '') || null });
+    onSave({ id: t.id, title, notes: String(fd.get('notes') || ''), status: String(fd.get('status')) as TaskStatus, priority: String(fd.get('priority')), assignee: String(fd.get('assignee') || ''), due_on: String(fd.get('due_on') || '') || null });
   };
   const nameOf = (e: string) => who(e, people.find((x) => x.email === e)?.name);
   return (
@@ -205,11 +195,10 @@ function TaskForm({ t, p, people, milestones, comments, me, canEdit, onClose, on
       <form onSubmit={save}>
         <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, display: 'contents' }}>
           <label>📋 Task<input name="title" defaultValue={t.title || ''} required autoFocus={!t.id} placeholder="e.g. Design the login screen" /></label>
-          <label>🔖 Status<select name="status" defaultValue={t.status || 'todo'}>{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+          <label>🔖 Status<select name="status" defaultValue={t.status === 'review' ? 'doing' : t.status || 'todo'}>{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label>🚩 Priority<select name="priority" defaultValue={t.priority || 'Medium'}>{PRIORITIES.map((x) => <option key={x} value={x}>{PRI_IC[x]} {x}</option>)}</select></label>
           <label>👤 Assigned to<select name="assignee" defaultValue={t.assignee || ''}><option value="">— No one yet</option>{people.map((m) => <option key={m.email} value={m.email}>{nameOf(m.email)}</option>)}</select></label>
           <label>📅 Due<input type="date" name="due_on" defaultValue={t.due_on || ''} /></label>
-          <label>🏁 Milestone<select name="milestone_id" defaultValue={t.milestone_id || ''}><option value="">—</option>{milestones.map((m) => <option key={m.id} value={m.id}>{m.title}</option>)}</select></label>
           <label className="fnotes">📝 Details<textarea name="notes" rows={4} defaultValue={t.notes || ''} placeholder="What to do, links, acceptance criteria…" /></label>
         </fieldset>
         {t.id && t.updated_by ? <p className="mu" style={{ margin: 0, fontSize: 12, flexBasis: '100%' }}>Last changed by {who(t.updated_by)}{t.created_by ? ` · added by ${who(t.created_by)}` : ''}</p> : null}
@@ -238,56 +227,6 @@ function TaskForm({ t, p, people, milestones, comments, me, canEdit, onClose, on
   );
 }
 
-function Milestones({ list, tasks, canEdit, onSave, onDelete }: { list: Milestone[]; tasks: Task[]; canEdit: boolean; onSave: (m: Partial<Milestone>) => void; onDelete: (m: Milestone) => void }) {
-  const [edit, setEdit] = useState<Partial<Milestone> | null>(null);
-  const dated = list.filter((m) => m.start_on || m.due_on);
-  const days = (d: string) => new Date(d + 'T12:00').getTime() / 864e5;
-  const from = dated.length ? Math.min(...dated.map((m) => days((m.start_on || m.due_on)!))) : 0;
-  const to = dated.length ? Math.max(...dated.map((m) => days((m.due_on || m.start_on)!)), from + 1) : 1;
-  const pos = (d: string) => `${((days(d) - from) / (to - from)) * 100}%`;
-  const ofM = (m: Milestone) => tasks.filter((t) => t.milestone_id === m.id);
-  return (
-    <>
-      {dated.length ? (
-        <Card title="🗓️ Timeline">
-          <div className="prj-tl">
-            {dated.map((m) => { const a = m.start_on || m.due_on!, b = m.due_on || m.start_on!; return (
-              <div key={m.id} className="prj-tl-row">
-                <span className="prj-tl-name">{m.done ? '✅' : '🏁'} {m.title}</span>
-                <span className="prj-tl-track"><i className={m.done ? 'done' : b < today() ? 'late' : ''} style={{ left: pos(a), width: `max(6px, calc(${pos(b)} - ${pos(a)}))` }} title={`${fmtDate(a)} – ${fmtDate(b)} · ${progress(ofM(m))}% of its tasks done`} /></span>
-              </div>
-            ); })}
-            {today() >= new Date(from * 864e5).toISOString().slice(0, 10) && today() <= new Date(to * 864e5).toISOString().slice(0, 10) ? <span className="prj-tl-now" style={{ left: `calc(140px + (100% - 140px) * ${(days(today()) - from) / (to - from)})` }} title="Today" /> : null}
-          </div>
-        </Card>
-      ) : null}
-      <Card title="🏁 Milestones">
-        {!list.length ? <p className="mu" style={{ marginTop: 0 }}>No milestones yet: add phases like Design → Build → Launch, then file tasks under them.</p> : null}
-        {list.map((m) => (
-          <div key={m.id} className="row prj-ms">
-            <span>
-              <input type="checkbox" checked={m.done} disabled={!canEdit} onChange={(e) => onSave({ id: m.id, done: e.target.checked })} aria-label={`Reached: ${m.title}`} />{' '}
-              <b>{m.title}</b> <span className="mu">{m.start_on ? fmtDate(m.start_on) : ''}{m.start_on && m.due_on ? ' – ' : ''}{m.due_on ? fmtDate(m.due_on) : ''} · {ofM(m).filter((t) => t.status === 'done').length}/{ofM(m).length} tasks</span>
-            </span>
-            {canEdit ? <span><button type="button" className="x" aria-label={`Edit ${m.title}`} onClick={() => setEdit(m)}>✏️</button><button type="button" className="x" aria-label={`Delete ${m.title}`} onClick={() => { if (confirm(`Delete milestone “${m.title}”? Its tasks stay.`)) onDelete(m); }}>✕</button></span> : null}
-          </div>
-        ))}
-        {canEdit ? <button type="button" className="fclear" onClick={() => setEdit({ ord: list.length })}>＋ Add milestone</button> : null}
-      </Card>
-      {edit ? (
-        <Popup title={edit.id ? `✏️ ${edit.title}` : '🏁 New milestone'} onClose={() => setEdit(null)}>
-          <form onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const title = String(fd.get('title') || '').trim(); if (!title) return; onSave({ id: edit.id, ord: edit.ord, title, start_on: String(fd.get('start_on') || '') || null, due_on: String(fd.get('due_on') || '') || null }); setEdit(null); }}>
-            <label>🏁 Milestone<input name="title" defaultValue={edit.title || ''} required autoFocus placeholder="e.g. Design ready, Beta launch" /></label>
-            <label>▶️ Starts<input type="date" name="start_on" defaultValue={edit.start_on || ''} /></label>
-            <label>🏁 Due<input type="date" name="due_on" defaultValue={edit.due_on || ''} /></label>
-            <div className="modal-act"><button type="button" className="btn ghost" onClick={() => setEdit(null)}>Cancel</button><button className="btn">Save</button></div>
-          </form>
-        </Popup>
-      ) : null}
-    </>
-  );
-}
-
 function People({ p, me, people, onAct }: { p: Row; me: string; people: { email: string; name: string; role: string }[]; onAct: (fn: () => Promise<unknown>) => void }) {
   const [typed, setTyped] = useState(''), [name, setName] = useState(''), [role, setRole] = useState<'editor' | 'viewer'>('editor');
   const owner = p.role === 'owner';
@@ -312,7 +251,7 @@ function People({ p, me, people, onAct }: { p: Row; me: string; people: { email:
           <button className="btn">＋ Add person</button>
         </form>
       ) : null}
-      <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>✏️ Editors add and change tasks and milestones · 👀 viewers look and comment · only the owner adds or removes people and deletes the project. Someone new signs up in the app with that email (or phone) and finds this project under Vision and Goals › 🤝 Projects.</p>
+      <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>✏️ Editors add and change tasks · 👀 viewers look and comment · only the owner adds or removes people and deletes the project. Someone new signs up in the app with that email (or phone) and finds this project under Vision and Goals › 🤝 Projects.</p>
     </Card>
   );
 }
