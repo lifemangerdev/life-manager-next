@@ -3829,8 +3829,8 @@ function JournalEntries() {
       )}
       {view ? (
         <FullView
-          title={`📓 ${fmtDate(view.date)} · ${no(view)}`}
-          meta={<>{new Date(view.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })} · <Stamps r={view} /></>}
+          title={`📓 ${fmtDate(view.date)}, ${new Date(view.date + 'T12:00').toLocaleDateString('en-IN', { weekday: 'long' })} · ${no(view)}`}
+          meta={<Stamps r={view} />}
           onClose={() => setViewId(null)}
           onEdit={() => { setEditing(view); setViewId(null); }}
           onPrev={vi < rows.length - 1 ? () => setViewId(rows[vi + 1].id) : undefined}
