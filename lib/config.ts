@@ -610,7 +610,8 @@ export const C: Record<string, Collection> = {
       // asked first: what it's related to, then its name
       // what it's for: personal, shared with others (split), or work — a business's (Work › Business, e.g. Owala's Kitchen),
       // which shows in that business's tab and uses its categories
-      f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Group', 'Work'], filter: true }),
+      // 🏠 Household: for the home and family (groceries, rent, bills), on the personal side like Personal
+      f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Household', 'Group', 'Work'], filter: true }),
       { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']], filter: true },
       // 🧩 the business area it was for (else its budget item's)
       { ...WCAT_F, showWhen: ['share', ['Work']] as [string, string[]] },

@@ -21,6 +21,7 @@ export const UPDATES: Update[] = [
       '🔎 Photos search bar; searchable 🏷️ Category in the Time Tracker',
       '⚙️ Settings: fold each box by its title, ▾ Expand all / ▸ Collapse all; 🆕 this Updates timeline',
       '🔥 The journal’s Habit tracker status? shows that day’s habits',
+      '🏠 Expenses: Related to Household (home and family), with a Personal vs household chart',
       '👤 Paid to: a new name is added as a person (Contacts) or a shop / business (Organization), your pick',
       '🏢 No two organizations / vendors with the same name',
       '🔁 Expenses › Analytics: most frequent expenses (times, total, average, last paid)',

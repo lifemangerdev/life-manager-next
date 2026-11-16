@@ -758,6 +758,8 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
           <Breakdown mode={chart} title="🌐 Online vs offline services" rows={groupSum(serviceExpenses, (r) => serviceMode(budgetForExpense(r))!)} total={serviceTotal} editableEntries />
           <p className="mu" style={{ fontSize: 12 }}>Service expenses only, using the linked budget’s online/offline tags. Total: {money(serviceTotal)}.</p>
         </div>
+        {/* 🏠 your own spending vs the household's (and shared with others) */}
+        {scope !== 'work' && rows.some((r: any) => r.share === 'Household') ? <Breakdown mode={chart} title="🏠 Personal vs household" rows={groupSum(rows.filter((r: any) => r.share !== 'Work' && !bizIds(r).length), (r) => (r.share === 'Household' ? '🏠 Household' : r.share === 'Group' ? '🧑‍🤝‍🧑 Group (split)' : '👤 Personal'))} total={sumOf(rows.filter((r: any) => r.share !== 'Work' && !bizIds(r).length), 'amt')} editableEntries /> : null}
         <Breakdown mode={chart} title="🔖 By tag" rows={groupSumMany(rows, tagLabels)} total={total} editableEntries />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} editableEntries />
         <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r.bank))} total={total} editableEntries />
