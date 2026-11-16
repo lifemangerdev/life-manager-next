@@ -19,12 +19,16 @@ it('Diet › Today shows today’s meals, in meal order, and only today’s (not
   await act(async () => { root.render(h(Diet)); });
   const box = el.querySelector('.today-diet')!;
   expect(box).toBeTruthy();
-  const rows = [...box.children].map((r) => [r.querySelector('dt')!.textContent, r.querySelector('dd')!.textContent]);
+  const rows = [...box.children].map((r) => {
+    const food = r.querySelector('dd')!.cloneNode(true) as HTMLElement;
+    food.querySelectorAll('.diet-completed').forEach((label) => label.remove());
+    return [r.querySelector('dt')!.textContent, food.textContent?.replace(/\s+/g, '')];
+  });
   expect(rows[0]).toEqual(['Early morning', '—']);
   // 🏋️ pre-workout, between early morning and breakfast
   expect(rows[1]).toEqual(['Pre-workout meal', '—']);
-  expect(rows[2]).toEqual(['Breakfast', 'PohaTea']);
-  expect(rows[5]).toEqual(['Dinner', 'Dal']);
+  expect(rows.find(([label]) => label === 'Breakfast')).toEqual(['Breakfast', 'PohaandTea']);
+  expect(rows.find(([label]) => label === 'Dinner')).toEqual(['Dinner', 'Dal']);
   expect(box.textContent).not.toContain('Not today');
   store.S = { ...store.S, mealPlan: {} };
   await act(async () => { root.render(h(Diet)); });

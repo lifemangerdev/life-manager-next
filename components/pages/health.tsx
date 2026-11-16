@@ -301,9 +301,27 @@ const costCol = (of: (r: any) => { cost: number; missing: string[] }) => ({
 /** 🗓️ What to eat through the week: one box per day and meal, saved as you leave it. */
 /** 🍽️ Today's diet: what the meal plan says for today, meal by meal, with each dish's photo (Diet › Today). */
 export function TodaysDiet() {
-  const { S, list } = useStore();
+  const { S, list, add, del, readOnly } = useStore();
   const eatToday = (S.mealPlan || {})[todayName()] || {};
   const dishPic = (n: string) => list('dish').find((x: any) => same(x.name, n))?.photo;
+  const day = today();
+  const logged = (meal: string, name: string) => list('meal').filter((m: any) => m.date === day && m.meal === meal && foodsOf(m).some((food) => same(food, name)));
+  const complete = (slot: string, meal: string, name: string, checked: boolean) => {
+    if (readOnly) return;
+    const matches = logged(meal, name);
+    if (!checked) {
+      matches.filter((m: any) => m.planSlot === slot && same(m.planDish, name)).forEach((m: any) => del('meal', m.id));
+      return;
+    }
+    if (matches.length) return;
+    const now = new Date(), dish = list('dish').find((d: any) => same(d.name, name));
+    const macros = dish ? dishMacros(dish, list('bud')) : null;
+    add('meal', {
+      id: now.getTime(), date: day, meal, time: now.toTimeString().slice(0, 5), food: [name],
+      planSlot: slot, planDish: name, created: now.toISOString(),
+      ...Object.fromEntries(DISH_FIGS.map((key) => [key, +dish?.[key] || (macros as any)?.[key] || 0])),
+    });
+  };
   return (
     <Card title={`🍽️ Today’s diet · ${DAY_NAMES[todayName()]}`}>
       {MEAL_SLOTS.some(([k]) => eatToday[k]) ? (
@@ -311,7 +329,16 @@ export function TodaysDiet() {
           {MEAL_SLOTS.map(([k, l]) => (
             <div key={k}>
               <dt>{l}</dt>
-              <dd>{planLines(eatToday[k]).length ? planLines(eatToday[k]).map((n: string, i: number) => <span key={`${n}-${i}`}>{i ? <b className="mp-join-label"> {planJoins(eatToday[k])[i - 1]?.toLowerCase()} </b> : null}<span className="withpic">{dishPic(n) ? <AttImg att={dishPic(n)} alt="" className="logo" /> : null}{n}</span></span>) : <span className="mu">—</span>}</dd>
+              <dd>{planLines(eatToday[k]).length ? planLines(eatToday[k]).map((n: string, i: number) => {
+                const matches = logged(l, n), done = matches.length > 0;
+                const manual = matches.some((m: any) => m.planSlot !== k || !same(m.planDish, n));
+                return <span key={`${n}-${i}`}>
+                  {i ? <b className="mp-join-label"> {planJoins(eatToday[k])[i - 1]?.toLowerCase()} </b> : null}
+                  <span className="withpic">{dishPic(n) ? <AttImg att={dishPic(n)} alt="" className="logo" /> : null}{n}
+                    <label className="diet-completed"><input type="checkbox" className="done-ck" aria-label={`Completed ${n} for ${l}`} checked={done} disabled={readOnly || manual} title={manual ? 'Already recorded in Food logger' : undefined} onChange={(e) => complete(k, l, n, e.target.checked)} /> Completed?</label>
+                  </span>
+                </span>;
+              }) : <span className="mu">—</span>}</dd>
             </div>
           ))}
         </dl>
