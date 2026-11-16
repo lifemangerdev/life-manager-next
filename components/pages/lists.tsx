@@ -3196,7 +3196,9 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
               { label: 'By finance category', ic: '🏷️', render: (rows, act) => <VendorGroups rows={rows} onOpen={act.edit} by="cat" work={workView} /> },
               { label: 'By item', ic: '🎯', render: (rows, act) => <VendorGroups rows={rows} onOpen={act.edit} by="item" /> },
             ]}
-            extra={[{ l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } }]}
+            extra={[{ l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } },
+              // 💬 its comments: the count, and straight to them on its page
+              { l: 'Comments', ic: '💬', cell: (v) => { const n = ([] as any[]).concat(v.comments || []).length; return <button type="button" className="fclear" title="Comments about this organization" onClick={(e) => { e.stopPropagation(); open(v); setTimeout(() => document.querySelector('.con-comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }}>💬 {n || 'Add'}</button>; } }]}
           />
           {archived ? null : <ArchivedFold n={list('ven').filter((v: any) => v.arch && venIn(v, biz) && (!role || (role === 'Lead' ? isLeadOrg(v) : isCustOrg(v)))).length} id="ven">{venList(biz, true)}</ArchivedFold>}
           {ledger && !archived ? <Ledger contact={ledger} vendor onClose={() => setLedger(null)} /> : null}

@@ -27,7 +27,7 @@ export const UPDATES: Update[] = [
       '🔎 Places › bulk edit: the value to set is picked from a searchable dropdown',
       '🎯 Organizations: Lead status (not a lead, not contacted, not reachable, interested: hot / warm / cold, customer, not interested) instead of the Lead? / Customer? ticks',
       '🏢 Lists › Organization shows organizations only (no Contacts section)',
-      '💬 Contacts and organizations: a Comments section on each one’s page (dated, edit or delete)',
+      '💬 Contacts and organizations: a Comments section on each one’s page (dated, edit or delete); 💬 a Comments button on each organization',
       '🖼️ Photos look like Google / Apple Photos: by day, each photo whole in even rows; ⬇️ Download (one, or the ticked ones); uploads that can’t be read say why and don’t stop the rest',
       '🖼️ Photos: a tab for each business and job, new photos filed under it',
       '📝 Notes: a tab for each business and job (in 💼 Work mode), new notes filed under it',
