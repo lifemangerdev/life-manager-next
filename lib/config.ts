@@ -1337,7 +1337,8 @@ export const C: Record<string, Collection> = {
     f('hours', 'Open', '🕘', 'select', { o: ['24 × 7', 'Weekdays only', 'Mon–Sat', 'Every day (daytime)'], none: '—', opt: true, filter: true }),
     f('amen', 'Amenities', '✨', 'multi', { o: ['High-speed Wi-Fi', 'Power backup', 'Coffee / tea', 'Cafeteria', 'Meeting rooms', 'Phone booths', 'Printing', 'Parking', 'Lockers', 'Gym', 'Pet friendly', 'Metro nearby'], opt: true, hide: true, noCol: true, noShow: true }),
     f('rating', 'Your rating', '⭐', 'select', { o: ['5 ★', '4 ★', '3 ★', '2 ★', '1 ★'], ranked: true, none: '—', opt: true, hide: true, noCol: true, noShow: true }),
-    f('phone', 'Contact number', '📞', 'text', { opt: true }), f('email', 'Email', '✉️', 'email', { opt: true }), f('web', 'Website', '🔗', 'url', { opt: true }),
+    // (in the views: website, then email)
+    f('phone', 'Contact number', '📞', 'text', { opt: true }), f('web', 'Website', '🔗', 'url', { opt: true }), f('email', 'Email', '✉️', 'email', { opt: true }),
     // the address is searched with Google Maps (city, state and PIN are filled from it)
     ...WHERE_F().map((x) => (x.n === 'addr' ? { ...x, l: 'Google Maps location' } : x.n === 'sect' ? { ...x, l: 'Locality' } : x)),
     // 👥 the people there, linked with Relationships › contacts (a new one can be added right here)

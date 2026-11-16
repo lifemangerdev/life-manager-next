@@ -2572,6 +2572,8 @@ export function Places() {
     chowk: ['chowk', 'Add chowk', 'No chowks yet: add a traffic intersection, e.g. IFFCO Chowk.', '🚦'],
     cowork: ['co-working space', 'Add co-working space', 'No co-working spaces yet: add one, e.g. a WeWork or Awfis centre.', '💻'],
   };
+  // 💻 a co-working space reads "Name (locality, city)"
+  const coworkWhere = (r: any) => { const loc = list('sect').find((x: any) => String(x.id) === String(r.sect))?.name; const at = [loc, r.city].filter(Boolean).join(', '); return at ? <span className="mu name-city" style={{ fontWeight: 400 }}> ({at})</span> : null; };
   // 🛏️ Rooms: the rooms of your places (no distance or direction of their own), grouped by the place they're in
   if (tab === 'ov') return (<>{tabs}<PlacesOverview open={(k) => { setSectSub(false); setTab(k as any); }} /></>);
   if (tab === 'room') return (<>{tabs}
@@ -2581,7 +2583,7 @@ export function Places() {
       ownView={[{ label: 'By place', ic: '📍', render: (rows, act) => <GroupedCards k="room" rows={rows} none="No place" groupOf={(x) => list('plc').find((p: any) => String(p.id) === String(x.plc))?.title || ''} groupLabel={(g) => <>📍 {g}</>} onOpen={(x) => setOpenRoom(x.id)} img={(x) => (x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🛏️</span>)} /> }, anView]} />
   </>);
   if (placeKind[tab]) { const [noun, addLabel, empty, ic] = placeKind[tab]; return (<>{tabs}
-    <Crud key={tab} k={tab} freeze pinnable filtersExtra={nearFilters} controller={(api) => { curApi.current = { k: tab, edit: api.edit }; }} filter={nearOk} editInName copyNames bulk={(rows, clear) => <BulkSet k={tab} rows={rows} onDone={clear} />} customSorts={distSorts} extra={[distCol, dirCol]} onAdded={(r) => { autoSect(tab, r); fillRegion(tab, r); }} onEdited={(before, r) => { autoSect(tab, r); fillRegion(tab, r, before); }} editable confirmDelete={noun} addLabel={addLabel} empty={empty} tableHide={['notes', 'photo']}
+    <Crud key={tab} k={tab} freeze pinnable titleSuffix={tab === 'cowork' ? coworkWhere : undefined} filtersExtra={nearFilters} controller={(api) => { curApi.current = { k: tab, edit: api.edit }; }} filter={nearOk} editInName copyNames bulk={(rows, clear) => <BulkSet k={tab} rows={rows} onDone={clear} />} customSorts={distSorts} extra={[distCol, dirCol]} onAdded={(r) => { autoSect(tab, r); fillRegion(tab, r); }} onEdited={(before, r) => { autoSect(tab, r); fillRegion(tab, r, before); }} editable confirmDelete={noun} addLabel={addLabel} empty={empty} tableHide={['notes', 'photo']}
       ownView={[byDir((r) => r.name || ''), byMap((r) => r.name || ''), { label: 'By sector', ic: '🏘️', render: (rows, act) => <GroupedCards k={tab} rows={rows} none="No sector" groupOf={(x) => { const s = list('sect').find((y: any) => String(y.id) === String(x.sect)); return s ? sectLabel(s) : ''; }} img={(x) => (x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">{ic}</span>)} onOpen={act.edit} /> }, anView]} />
   </>); }
   if (tab === 'soc') return (<>{tabs}

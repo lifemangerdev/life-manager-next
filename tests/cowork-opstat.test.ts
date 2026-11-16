@@ -20,3 +20,17 @@ it('🟢 a co-working space asks its operational status, in Main, after the bran
   const sel = document.querySelector('select[name="opStat"]') as HTMLSelectElement;
   expect([...sel.options].map((o) => o.value)).toEqual(expect.arrayContaining(['Operational', 'Operational › Center filled', 'Permanently closed']));
 });
+
+it('💻 co-working spaces read “Name (locality, city)”, website before email', async () => {
+  const ns = C.cowork.f.map((f) => f.n);
+  expect(ns.indexOf('web')).toBeLessThan(ns.indexOf('email'));
+  store.list = (k: string) => (k === 'cowork' ? [{ id: 1, name: 'WeWork Cyber Hub', sect: 5, city: 'Gurugram', web: 'https://wework.co.in', email: 'hi@wework.co.in' }] : k === 'sect' ? [{ id: 5, name: 'DLF Phase 2' }] : []);
+  localStorage.setItem('lifemgr-view-cowork', 'table');
+  const { Places } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Places)); });
+  await act(async () => { ([...el.querySelectorAll('[role=tab]')].find((b) => /Co-working/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  expect(el.textContent).toContain('WeWork Cyber Hub (DLF Phase 2, Gurugram)');
+  const heads = [...el.querySelectorAll('th')].map((t) => t.textContent || '');
+  expect(heads.findIndex((t) => /Website/.test(t))).toBeLessThan(heads.findIndex((t) => /Email/.test(t)));
+});
