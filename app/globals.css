@@ -1205,3 +1205,4 @@ body.jr-paper :is(.jr-money,.jr-food,.day-moods,.day-spent) :is(h4,.mu){color:#7
 .prj-sees{display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer}.prj-sees input{width:auto}
 .prj-taskpage{max-width:760px}.prj-taskpage h4{margin:14px 0 4px}
 .bulkset-pick{display:inline-block;min-width:200px;max-width:260px;position:relative}
+.ven-places-grp h5{font-size:14px}

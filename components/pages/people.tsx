@@ -139,28 +139,63 @@ function VendorContacts({ venId, name }: { venId: any; name: string }) {
   );
 }
 
+/** 📍 Each kind of place, for an organization's places tables. */
+const PLACE_KINDS: Record<string, [string, string]> = {
+  plc: ['📍', 'Place'], sect: ['🏘️', 'Sector / locality'], road: ['🛣️', 'Road'], bldg: ['🏢', 'Office building'], soc: ['🏡', 'Residential'],
+  hotel: ['🏨', 'Hotel'], pg: ['🛏️', 'Co-living / PG'], school: ['🏫', 'School'], mall: ['🛍️', 'Mall'], metro: ['🚇', 'Metro station'],
+  chowk: ['🚦', 'Chowk'], cowork: ['💻', 'Co-working space'], room: ['🛏️', 'Room'],
+};
+
 /**
- * 📍 An organization's places: the co-working spaces it runs (Brand / operator), the buildings, residentials, hotels and
- * malls it developed, and the office buildings it sits in (its own, or as one of the companies there).
+ * 📍 An organization's places, a table for each way it's linked: the co-working spaces it runs (Brand / operator), what it
+ * built or developed, the office buildings it sits in (its own, or as one of the companies there), the malls it has a shop
+ * in, and any other place that names it. Each table: name, (kind,) locality, city, status, contact and website.
  */
 function VendorPlaces({ id }: { id: any }) {
   const { list } = useStore();
   const is = (v: any) => ([] as any[]).concat(v ?? []).map(String).includes(String(id));
   const me = list('ven').find((v: any) => String(v.id) === String(id));
-  const groups: [string, any[]][] = [
-    ['💻 Co-working spaces it runs', list('cowork').filter((r: any) => is(r.brand))],
-    ['🏗️ Built / developed', (['bldg', 'soc', 'hotel', 'mall'] as const).flatMap((k) => list(k).filter((r: any) => is(r.dev)))],
-    ['🏢 Office in', list('bldg').filter((r: any) => is(r.orgs) || (me?.bldg && String(r.id) === String(me.bldg)))],
-  ].filter(([, xs]) => (xs as any[]).length) as [string, any[]][];
+  const known = new Set(['cowork.brand', '*.dev', 'bldg.orgs', 'mall.shops']);
+  const rowsOf = (k: string, test: (r: any) => boolean) => list(k).filter(test).map((r: any) => ({ k, r }));
+  type G = [string, { k: string; r: any }[]];
+  const groups: G[] = ([
+    ['💻 Co-working spaces it runs', rowsOf('cowork', (r) => is(r.brand))],
+    ['🏗️ Built / developed', Object.keys(PLACE_KINDS).flatMap((k) => (C[k]?.f.some((f) => f.n === 'dev') ? rowsOf(k, (r) => is(r.dev)) : []))],
+    ['🏢 Office in', rowsOf('bldg', (r) => is(r.orgs) || (!!me?.bldg && String(r.id) === String(me.bldg)))],
+    ['🛍️ Malls it has a shop in', rowsOf('mall', (r) => is(r.shops))],
+    // any other link to Organization in a place's form
+    ...Object.keys(PLACE_KINDS).flatMap((k) => (C[k]?.f || []).filter((f) => f.ref === 'ven' && !known.has(`${k}.${f.n}`) && !(f.n === 'dev' && known.has('*.dev')))
+      .map((f) => [`${PLACE_KINDS[k][0]} ${PLACE_KINDS[k][1]}s · ${f.l}`, rowsOf(k, (r) => is(r[f.n]))] as G)),
+  ] as G[]).filter(([, xs]) => xs.length);
   if (!groups.length) return null;
+  const sectName = (sid: any) => (sid ? list('sect').find((x: any) => String(x.id) === String(sid))?.name || '' : '');
+  const statusOf = (r: any) => r.opStat || r.pstat || r.status || r.vstatus || '';
+  const dash = <span className="mu">—</span>;
   return (
     <div className="ven-places">
       <h4 style={{ margin: '10px 0 4px' }}>📍 Places</h4>
-      {groups.map(([l, xs]) => (
-        <p key={l} style={{ margin: '4px 0' }}><span className="mu" style={{ fontSize: 13 }}>{l} ({xs.length}): </span>
-          {xs.map((r: any) => <span key={r.id} className="tag withpic">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : null}{r.name || r.title}{r.city ? <span className="mu"> ({r.city})</span> : null}</span>)}
-        </p>
-      ))}
+      {groups.map(([l, xs]) => {
+        const mixed = new Set(xs.map((x) => x.k)).size > 1;
+        return (
+          <div key={l} className="ven-places-grp">
+            <h5 style={{ margin: '10px 0 4px' }}>{l} <span className="mu">({xs.length})</span></h5>
+            <div className="tw"><table>
+              <thead><tr><th>Name</th>{mixed ? <th>Type</th> : null}<th>Locality</th><th>City</th><th>Status</th><th>Contact</th><th>Website</th></tr></thead>
+              <tbody>{xs.map(({ k, r }) => (
+                <tr key={`${k}-${r.id}`}>
+                  <td className="tname"><span className="withpic">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span aria-hidden="true">{PLACE_KINDS[k]?.[0]}</span>}<b>{r.name || r.title || 'Untitled'}</b></span></td>
+                  {mixed ? <td>{PLACE_KINDS[k]?.[0]} {PLACE_KINDS[k]?.[1]}</td> : null}
+                  <td>{sectName(r.sect) || dash}</td>
+                  <td>{r.city || dash}</td>
+                  <td>{statusOf(r) || dash}</td>
+                  <td>{r.phone ? <span>{r.phone}{r.phoneWho ? <span className="mu"> · {r.phoneWho}</span> : null}</span> : dash}</td>
+                  <td>{r.web ? <LinkText text={String(r.web)} /> : dash}</td>
+                </tr>
+              ))}</tbody>
+            </table></div>
+          </div>
+        );
+      })}
     </div>
   );
 }
