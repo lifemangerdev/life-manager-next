@@ -19,6 +19,8 @@ export const UPDATES: Update[] = [
       '🧍 Stand-up reminder after an hour of work without a break (Settings: 30 min – 2 h)',
       '🔗 Long links show short (site + path), full address on hover',
       '🔎 Photos search bar; searchable 🏷️ Category in the Time Tracker',
+      '⚙️ Settings: fold each box by its title, ▾ Expand all / ▸ Collapse all; 🆕 this Updates timeline',
+      '🔥 The journal’s Habit tracker status? shows that day’s habits',
       '👤 / 💼 Videos, movies, documentaries, podcasts and blogs follow the Personal / Work switch',
       '🧩 Set an activity’s life area once in the Activity list, synced everywhere',
       '💎 Values form in Main and Others sections',

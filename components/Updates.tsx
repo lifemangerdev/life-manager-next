@@ -19,7 +19,7 @@ export function Updates() {
   const shown = UPDATES.map((u) => ({ ...u, items: w ? u.items.filter((x) => x.toLowerCase().includes(w)) : u.items }))
     .filter((u) => (!area || u.areas.includes(area)) && (!w || u.items.length || u.title.toLowerCase().includes(w)));
   return (
-    <div className="upd">
+    <div className="card upd">
       <div className="upd-head">
         <div><b>🆕 What’s new</b> <span className="mu">· {UPDATES.reduce((a, u) => a + u.items.length, 0)} improvements since {fmtDate(UPDATES[UPDATES.length - 1].date)}</span></div>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Search updates" aria-label="Search updates" />

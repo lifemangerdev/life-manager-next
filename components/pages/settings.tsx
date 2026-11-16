@@ -8,6 +8,7 @@ import { phoneEmail, supabase } from '@/lib/supabase';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
 import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
 import { Updates } from '../Updates';
+import { SettingsFold } from '../SettingsFold';
 import { AddressInput, AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
 import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
@@ -700,6 +701,7 @@ export function Settings() {
   };
 
   return (
+    <SettingsFold>
     <Tabbed
       label="👤 Personal"
       more={[['🏢 Business', <BusinessSettings key="biz" />], ['🗂️ All', (
@@ -1046,6 +1048,7 @@ export function Settings() {
     </>
       }
     />
+    </SettingsFold>
   );
 }
 

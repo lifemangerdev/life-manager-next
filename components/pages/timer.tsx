@@ -747,12 +747,13 @@ export function TimeDay({ day, inJournal }: { day: string; inJournal?: boolean }
   return (
     <div className={inJournal ? 'day-spent' : undefined}>
       {inJournal ? <h4>⏳ How I spent my day</h4> : null}
-      <Stats>
+      {/* the journal shows just the timeline */}
+      {inJournal ? null : <Stats>
         <Stat l={`⏱️ Tracked ${isToday ? 'today' : day === daysAgo(1) ? 'yesterday' : 'that day'}`} v={fmtDur(tracked)} s={`${blocks.length + untimed.length} entries`} />
         {blocks.length ? <Stat l="▶️ First start" v={fmtTime(fromMin(first))} /> : null}
         {blocks.length ? <Stat l="⏹️ Last end" v={fmtTime(fromMin(last))} /> : null}
         {blocks.length ? <Stat l="⚪ Untracked in between" v={fmtDur(gaps.reduce((a, [x, y]) => a + y - x, 0))} s={`${gaps.length} gap${gaps.length === 1 ? '' : 's'} of 5 min or more`} /> : null}
-      </Stats>
+      </Stats>}
       {blocks.length ? (
         <Card title={`📅 ${fmtDate(day)} · to the minute`}>
           <div className="tday" style={{ height: (bottom - top) * PX }}>

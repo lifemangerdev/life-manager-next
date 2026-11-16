@@ -616,8 +616,8 @@ export const C: Record<string, Collection> = {
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }),
       // 🔧 Repairs & Maintenance: servicing, AMCs and spare parts kept apart from buying the equipment (CapEx), so the
       // month's running cost of keeping things working is clear (Money Out › Analytics)
-      f('rm', 'Repairs & Maintenance (R&M)?', '🔧', 'checkbox', { yn: ['R&M', 'Not R&M'], filter: true }),
-      f('rmType', 'R&M type', '🛠️', 'select', { o: ['Servicing', 'AMC (Annual Maintenance Contract)', 'Spare parts', 'Repair', 'Other'], none: '—', opt: true, filter: true, showWhen: ['rm', ['on']] }),
+      f('rm', 'Repairs & Maintenance (R&M)?', '🔧', 'checkbox', { yn: ['R&M', 'Not R&M'], filter: true, noCol: true }),
+      f('rmType', 'R&M type', '🛠️', 'select', { noCol: true, o: ['Servicing', 'AMC (Annual Maintenance Contract)', 'Spare parts', 'Repair', 'Other'], none: '—', opt: true, filter: true, showWhen: ['rm', ['on']] }),
       f('rmFor', 'For which equipment / asset', '⚙️', 'ref', { ref: 'bud', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, filter: true, showWhen: ['rm', ['on']] }),
       f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Amount per qty', '💲', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true, mul: ['qty', 'unit'] }),
       f('budgetLink', 'Budget link', '🎯', 'select', { o: ['Linked with budget', 'Not linked with budget'], filter: true, hide: true, derive: (r, list) => {

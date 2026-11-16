@@ -3219,7 +3219,9 @@ export function markMissed(html: string, date: string) {
 export function addHabits(html: string, date: string, habs: any[]) {
   const box = inertBox();
   box.innerHTML = html;
-  const h = [...box.querySelectorAll('h2, h3')].find((x) => /habit/i.test(x.textContent || ''));
+  // 🔥 the template's "Habit tracker status?" section (else the first heading about habits)
+  const hs = [...box.querySelectorAll('h2, h3')];
+  const h = hs.find((x) => /habit\s*tracker/i.test(x.textContent || '')) || hs.find((x) => /habit/i.test(x.textContent || ''));
   if (!h) return html;
   const part: Element[] = [];
   for (let n = h.nextElementSibling; n && !/^H[1-3]$/.test(n.tagName); n = n.nextElementSibling) part.push(n);
