@@ -88,6 +88,7 @@ export type Field = {
   split?: string; // 'select' with grouped choices: asked as two dropdowns — the main choice, then (this label) one of its subs
   alt?: { when: [string, string[]]; opts: (list: (k: string) => any[], dep: string) => any[]; vic?: (list: (k: string) => any[], v: string) => string }; // 'select': other choices while another field has one of these (dep: its value) values ('*' = any)
   create?: string; // 'combo': a name that isn't suggested yet is offered as "＋ Create <create> “…”" (e.g. a new merchant)
+  workOnly?: boolean; // 💼 bookkeeping (e.g. the accounting head): not asked or shown in 👤 Personal mode (kept when saved)
   createAs?: [string, string][]; // 'combo': instead, one "＋ Add “…” as …" per list (e.g. [['con', '👤 a person (contact)'], ['ven', '🏪 a shop / business']]); picking one adds it there at once
   noCreate?: boolean; // chips: only configured suggestions may be selected; typing a new value is not allowed
   addNew?: string; // 'ref': a "＋ Add a new …" choice that creates the row (named as typed) in the referenced list and picks it
@@ -639,7 +640,7 @@ export const C: Record<string, Collection> = {
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
       // needed, so its balance keeps up: not for cash, or when someone else paid
       f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', filter: true, hideWhen: ['pay', ['Cash']], needWhen: (fd) => fd.get('pay') !== 'Cash' && fd.get('payer') !== 'Someone else paid' }),
-      f('acct', 'Accounting head', '📒', 'select', { o: EXP_HEADS, none: ACCT_PH, opt: true, filter: true }),
+      f('acct', 'Accounting head', '📒', 'select', { o: EXP_HEADS, none: ACCT_PH, opt: true, filter: true, workOnly: true }),
       f('with', 'Split with', '🧑‍🤝‍🧑', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts or type a name', showWhen: ['share', ['Group']] }),
       f('split', 'How to split', '➗', 'select', { o: ['Equally', 'My share is a set amount', 'I pay all'], showWhen: ['share', ['Group']], noCol: true }),
       f('mine', 'My share', '💵', 'number', { m: true, opt: true, showWhen: ['split', ['My share is a set amount']], noCol: true }),
@@ -680,7 +681,7 @@ export const C: Record<string, Collection> = {
     f('from', 'From', '📤', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), refExtra: [['cash', '💵 Cash in hand']], none: '— Pick where it came from', filter: true }),
     f('to', 'To', '📥', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), refExtra: [['cash', '💵 Cash in hand']], none: '— Pick where it went', filter: true }),
     f('notes', 'Notes', '🗒️', 'text', { opt: true, ph: 'e.g. ATM withdrawal, moved to savings' })], sort: 'date' },
-  inc: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date', { yesterday: true }), f('type', 'Type', '🧩', 'select', { o: ['Bank loan', 'Earning', 'Freely', 'Investor (equity)', 'Refund'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('acct', 'Accounting head', '📒', 'select', { o: INC_HEADS, none: ACCT_PH, opt: true, filter: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', opt: true, filter: true, hideWhen: ['pay', ['Cash']] }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => [r.name, contactPhoneLabel(r)].filter(Boolean).join(' '), rimg: 'photo', search: true, none: 'No one', addNew: 'contact' }), f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this money in' }),
+  inc: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date', { yesterday: true }), f('type', 'Type', '🧩', 'select', { o: ['Bank loan', 'Earning', 'Freely', 'Investor (equity)', 'Refund'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('acct', 'Accounting head', '📒', 'select', { o: INC_HEADS, none: ACCT_PH, opt: true, filter: true, workOnly: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', opt: true, filter: true, hideWhen: ['pay', ['Cash']] }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => [r.name, contactPhoneLabel(r)].filter(Boolean).join(' '), rimg: 'photo', search: true, none: 'No one', addNew: 'contact' }), f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this money in' }),
     // money you'll have to pay back (a loan): ticked, it's added to Finance › Debts as money you owe
     f('owe', 'Do I owe it?', '🤝', 'checkbox'), f('repay', 'Repays a loan I gave', '🤝', 'ref', { ref: 'debt', rl: (r) => r.name, linkIf: (r) => r.direction === 'Lent', none: '— (no)', opt: true, noCol: true })], sort: 'date' },
   sav: {
@@ -841,7 +842,7 @@ export const C: Record<string, Collection> = {
       f('rate', 'Interest % p.a.', '📈', 'number', { opt: true }),
       f('pay', 'Instalment', '🗓️', 'number', { m: true, opt: true, ph: 'What you pay each time, if in parts' }),
       f('payType', 'Instalment repeats', '🔁', 'select', { o: ['Monthly', 'One-time', 'Yearly', 'Quarterly'], opt: true }),
-      f('term', 'Due', '📆', 'select', { o: DEBT_TERMS, opt: true }),
+      f('term', 'Due', '📆', 'select', { o: DEBT_TERMS, opt: true, workOnly: true }),
     ],
   },
   inv: { f: [...SIDE_F(), f('name', 'Investment', '💹'), f('type', 'Type', '🧩', 'select', { o: ['Stocks', 'Mutual Fund', 'FD', 'Gold', 'Crypto', 'Real Estate', 'PPF/EPF', 'Other'] }), f('cost', 'Amount invested', '💰', 'number', { m: true }), f('val', 'Current value', '📊', 'number', { m: true })] },
@@ -1658,7 +1659,7 @@ export type NavItem = { k: string; t: string; i: string; subs: { k: string; t: s
 
 export const NAV: NavItem[] = [
   { k: 'home', t: 'Overview', i: '🏠', subs: [{ k: 'x', t: 'Overview' }], hrAfter: true },
-  { k: 'fin', t: 'Finance', i: '💰', group: 'Areas', subs: [{ k: 'overview', t: 'Overview' }, { k: 'stmt', t: 'Statements' }, { k: 'exp', t: 'Expenses' }, { k: 'inc', t: 'Money In' }, { k: 'out', t: 'Money Out' }, { k: 'banks', t: 'Banks' }, { k: 'budget', t: 'Budget' }, { k: 'sav', t: 'Savings' }, { k: 'cats', t: 'Categories' }, { k: 'debt', t: 'Debt' }, { k: 'invest', t: 'Investments' }, { k: 'goal', t: 'Earning Goal' }] },
+  { k: 'fin', t: 'Finance', i: '💰', group: 'Areas', subs: [{ k: 'overview', t: 'Overview' }, { k: 'stmt', t: 'Statements', hideIn: 'life' }, { k: 'exp', t: 'Expenses' }, { k: 'inc', t: 'Money In' }, { k: 'out', t: 'Money Out' }, { k: 'banks', t: 'Banks' }, { k: 'budget', t: 'Budget' }, { k: 'sav', t: 'Savings' }, { k: 'cats', t: 'Categories' }, { k: 'debt', t: 'Debt' }, { k: 'invest', t: 'Investments' }, { k: 'goal', t: 'Earning Goal' }] },
   { k: 'diet', t: 'Diet', i: '🥗', scope: 'life', subs: [{ k: 'x', t: 'Diet' }] },
   { k: 'health', t: 'Physical', i: '🏃', scope: 'life', subs: [{ k: 'x', t: 'Physical' }] },
   { k: 'work', t: 'Work', i: '💼', scope: 'work', subs: [{ k: 'wk', t: 'Job' }, { k: 'frl', t: 'Profession / Freelance' }, { k: 'biz', t: 'Business' }] },

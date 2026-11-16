@@ -2311,7 +2311,9 @@ export function Crud({
   const [edit, setEdit] = useState<any>(null);
   const collectionBase = C[k];
   // fieldPatch: this page's own take on a field (e.g. Weaknesses: the Word box called Weakness, room for a paragraph)
-  const c = collectionBase ? { ...collectionBase, f: collectionBase.f.filter((f) => !f.profileWhen || f.profileWhen(S.prof)).map((f) => (fieldPatch?.[f.n] ? { ...f, ...fieldPatch[f.n] } : f)) } : collectionBase;
+  // 💼 bookkeeping fields (workOnly, e.g. the accounting head) aren't asked or shown in 👤 Personal mode
+  const personal = useScope() === 'life';
+  const c = collectionBase ? { ...collectionBase, f: collectionBase.f.filter((f) => !f.profileWhen || f.profileWhen(S.prof)).map((f) => (fieldPatch?.[f.n] ? { ...f, ...fieldPatch[f.n] } : f)).map((f) => (personal && f.workOnly ? { ...f, hide: true, noCol: true, noShow: true, filter: false } : f)) } : collectionBase;
   const [pendingDel, setPendingDelState] = useState<any>(null);
   const setPendingDel = (r: any) => { if (r && delAs) delAs.run([r]); else setPendingDelState(r); };
   // ⧉ asks first, like delete
