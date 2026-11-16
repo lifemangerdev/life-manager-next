@@ -666,6 +666,19 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
   const first = from || rows.reduce((a: string, r: any) => (r.date && r.date < a ? r.date : a), today());
   const days = Math.max(1, Math.round((new Date(to || today()).getTime() - new Date(first).getTime()) / 864e5) + 1);
   const biggest = rows.reduce((a: any, r: any) => (!a || +r.amt > +a.amt ? r : a), null);
+  // 🔁 most frequent: the expenses you pay most often, by name (any case and spacing), most times first
+  const freq = (() => {
+    const by = new Map<string, { name: string; n: number; total: number; last: string }>();
+    rows.forEach((r: any) => {
+      const name = String(r.desc || budgetForExpense(r)?.name || '').trim();
+      if (!name) return;
+      const key = name.toLowerCase().replace(/\s+/g, ' ');
+      const x = by.get(key) || { name, n: 0, total: 0, last: '' };
+      x.n += 1; x.total += +r.amt || 0; if (String(r.date || '') > x.last) x.last = String(r.date || '');
+      by.set(key, x);
+    });
+    return [...by.values()].filter((x) => x.n > 1).sort((a, b) => b.n - a.n || b.total - a.total).slice(0, 10);
+  })();
   // budgeted = counted against one of your budgets; unbudgeted = no budget covers it
   const unplanned = rows.filter((r: any) => !budgetForExpense(r));
   const unplannedTotal = sumOf(unplanned, 'amt');
@@ -700,6 +713,7 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         <Stat l="🧾 Expenses" v={rows.length} />
         <Stat l="📅 Daily average" v={money(total / days)} s={`over ${days} day${days === 1 ? '' : 's'}`} />
         <Stat l="🏆 Biggest expense" v={biggest ? money(biggest.amt) : '—'} s={biggest ? biggest.desc : undefined} />
+        <Stat l="🔁 Most frequent" v={freq[0] ? freq[0].name : '—'} s={freq[0] ? `${freq[0].n} times · ${money(freq[0].total)}` : 'nothing paid twice yet'} />
         {scope !== 'work' ? <Stat l="🛍️ Spent on wants" v={money(wantsTotal)} s={total ? `${Math.round((wantsTotal / total) * 100)}% of spending` : undefined} /> : null}
         <Stat l="⚠️ Unbudgeted" v={money(unplannedTotal)} s={total ? `${Math.round((unplannedTotal / total) * 100)}% of spending · ${unplanned.length} expense${unplanned.length === 1 ? '' : 's'}` : undefined} c={unplannedTotal ? 'var(--am)' : undefined} onClick={unplanned.length ? () => setShowUnbudgeted(true) : undefined} />
       </Stats>
@@ -722,6 +736,14 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
         );
       })() : null}
       {biz === '' || (biz === '*' && scope !== 'work') ? <SplitCheck rows={rows} buds={buds} from={from} to={to} days={days} /> : null}
+      {freq.length ? (
+        <Card title="🔁 Most frequent expenses">
+          <div className="tw"><table>
+            <thead><tr><th>Expense</th><th>Times</th><th>Total</th><th>Average</th><th>Last paid</th></tr></thead>
+            <tbody>{freq.map((x) => <tr key={x.name}><td className="tname"><b>{x.name}</b></td><td>{x.n}×</td><td>{money(x.total)}</td><td>{money(x.total / x.n)}</td><td>{x.last ? fmtDate(x.last) : '—'}</td></tr>)}</tbody>
+          </table></div>
+        </Card>
+      ) : null}
 
 
       <div className="an-grid">
