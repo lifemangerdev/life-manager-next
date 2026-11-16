@@ -36,3 +36,19 @@ it('🏢 a business opens as a page: leads (hot / warm / cold), customers, vendo
   await click(/👥 Team/);
   expect(page()).toContain('Chef Raju');
 });
+
+it('👥 Relationships › 🎯 Leads and 🛒 Customers: their own pages (Work), All then each business / job', async () => {
+  const { NAV } = await import('@/lib/config');
+  const subs = NAV.find((n) => n.k === 'rel')!.subs;
+  expect(subs.find((s) => s.k === 'leads')).toMatchObject({ t: 'Leads', scope: 'work' });
+  expect(subs.find((s) => s.k === 'customers')).toMatchObject({ t: 'Customers', scope: 'work' });
+  const { RelLeads, RelCustomers } = await import('@/components/WorkPage');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(RelLeads)); });
+  expect([...el.querySelectorAll('.sub button')].map((b) => b.textContent)).toEqual(expect.arrayContaining(['🗂️ All', '🏢 Owala Kitchen']));
+  expect(el.textContent).toContain('Cafe Hub');
+  expect(el.textContent).not.toContain('Big Corp');
+  await act(async () => { root.render(h(RelCustomers)); });
+  expect(el.textContent).toContain('Big Corp');
+});

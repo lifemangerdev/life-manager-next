@@ -6,6 +6,8 @@ import { Crud, Hint } from '../Crud';
 import { inBiz, jobLabel } from '@/lib/config';
 import { useState } from 'react';
 import { WorkPage } from '../WorkPage';
+// 👥 Relationships › Leads / Customers (loaded with the Work pages)
+export { RelCustomers, RelLeads } from '../WorkPage';
 
 export function Jobs() {
   const { list, add } = useStore();
