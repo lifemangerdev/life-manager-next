@@ -1165,4 +1165,4 @@ body.jr-paper :is(.jr-money,.jr-food,.day-moods,.day-spent) :is(h4,.mu){color:#7
 @media (max-width:640px){.wn-tl{padding-left:16px}.wn-dot{left:-24px}.wn-tl>li{padding:8px 10px}.wn-head input{flex:1 1 100%}}
 /* ⚙️ Settings: each box folds by its title */
 .sfold .card>h3{cursor:pointer;user-select:none}.sfold .card>h3::before{content:'▾ ';color:var(--mu)}.sfold .card.folded>h3::before{content:'▸ '}
-.sfold .card.folded>:not(h3){display:none}.sfold .card.folded>h3{margin-bottom:0}
+.sfold .card.folded>:not(h3){display:none!important}.sfold .card.folded>h3{margin-bottom:0}
