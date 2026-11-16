@@ -1215,3 +1215,4 @@ body.jr-paper :is(.jr-money,.jr-food,.day-moods,.day-spent) :is(h4,.mu){color:#7
 .jgi .jg-cap{position:absolute;left:0;right:0;bottom:0;padding:14px 6px 4px;font-size:11px;color:#fff;background:linear-gradient(transparent,rgba(0,0,0,.55));opacity:0;transition:opacity .12s;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.jgi:hover .jg-cap{opacity:1}
 .jgi .puse,.jgi .ppin,.jgi .pstat{position:absolute;z-index:2}.jg-end{display:none}
 @media (max-width:640px){.jg{gap:2px}}
+.con-comment-add{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-bottom:8px}.con-comment-add textarea{flex:1 1 240px}.con-comment{border-top:1px solid var(--bd);padding:8px 0}.con-comment-h{display:flex;justify-content:space-between;align-items:center;gap:8px}

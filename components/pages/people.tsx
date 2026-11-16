@@ -200,6 +200,43 @@ function VendorPlaces({ id }: { id: any }) {
   );
 }
 
+/** 💬 A contact's (or organization's) comments: dated notes about them, newest first; ✏️ edit or ✕ delete each. */
+function Comments({ k, id, name }: { k: 'con' | 'ven'; id: any; name: string }) {
+  const { list, patch } = useStore();
+  const row = list(k).find((r: any) => String(r.id) === String(id));
+  const [text, setText] = useState('');
+  const [editing, setEditing] = useState<string | null>(null), [draft, setDraft] = useState('');
+  if (!row) return null;
+  const all: { id: string; at: string; text: string; edited?: string }[] = Array.isArray(row.comments) ? row.comments : [];
+  const save = (next: typeof all) => patch(k, row.id, { comments: next, edited: new Date().toISOString() });
+  const add = () => { const t = text.trim(); if (!t) return; save([{ id: `c${Date.now()}`, at: new Date().toISOString(), text: t }, ...all]); setText(''); };
+  const when = (iso: string) => new Date(iso).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' });
+  return (
+    <div className="con-comments">
+      <h3 style={{ margin: '18px 0 8px' }}>💬 Comments <span className="mu">({all.length})</span></h3>
+      <form className="con-comment-add" onSubmit={(e) => { e.preventDefault(); add(); }}>
+        <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder={`A note about ${name || 'them'}…`} aria-label="New comment"
+          onKeyDown={(e) => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); add(); } }} />
+        <button className="btn" disabled={!text.trim()}>Add</button>
+      </form>
+      {!all.length ? <p className="mu" style={{ fontSize: 13 }}>No comments yet.</p> : null}
+      {all.map((c) => (
+        <div key={c.id} className="con-comment">
+          <div className="con-comment-h"><small className="mu">{when(c.at)}{c.edited ? ' · edited' : ''}</small>
+            <span>{editing === c.id ? null : <button type="button" className="x" aria-label="Edit comment" onClick={() => { setEditing(c.id); setDraft(c.text); }}>✏️</button>}
+              <button type="button" className="x" aria-label="Delete comment" onClick={() => { if (confirm('Delete this comment?')) save(all.filter((x) => x.id !== c.id)); }}>✕</button></span></div>
+          {editing === c.id ? (
+            <form className="con-comment-add" onSubmit={(e) => { e.preventDefault(); const t = draft.trim(); if (t) save(all.map((x) => (x.id === c.id ? { ...x, text: t, edited: new Date().toISOString() } : x))); setEditing(null); }}>
+              <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} autoFocus aria-label="Edit comment" />
+              <button className="btn">Save</button><button type="button" className="fclear" onClick={() => setEditing(null)}>Cancel</button>
+            </form>
+          ) : <p style={{ whiteSpace: 'pre-wrap', margin: '2px 0 0', overflowWrap: 'anywhere' }}><LinkText text={c.text} /></p>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: () => void; vendor?: boolean }) {
   const { list } = useStore();
   useEffect(() => {
@@ -294,6 +331,7 @@ export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: ()
             <TimeSpent rows={timeWith(list, contact.name)} empty={`No time logged with ${contact.name} yet. In the Time Tracker, add them under “With” on an entry.`} />
           </>
         )}
+        <Comments k={vendor ? 'ven' : 'con'} id={contact.id} name={contact.name} />
       </div>
     </div>
   );
