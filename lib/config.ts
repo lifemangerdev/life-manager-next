@@ -236,6 +236,15 @@ export const TODO_STATUS = ['Not started', 'In progress', 'Completed'];
 export const todoOpen = (r: any) => (r.status ? r.status !== 'Completed' : !r.done);
 
 /** Businesses that get their own tab in Expenses, Budget and Contacts: open ones (not Closed / Sold) not switched off in Settings › Business. */
+/** 🎯 An organization's lead status: not a lead, not contacted, not reachable, interested (hot / warm / cold), customer, not interested. */
+export const LEAD_STATUS = ['Not a lead', 'Not contacted', 'Not reachable', { g: 'Interested lead', self: true, o: ['Hot lead', 'Warm lead', 'Cold lead'] }, 'Customer', 'Not interested'];
+const LEAD_IC: Record<string, string> = { 'Not a lead': '⚪', 'Not contacted': '📭', 'Not reachable': '📵', 'Interested lead': '🙋', 'Hot lead': '🔥', 'Warm lead': '🌤️', 'Cold lead': '🧊', Customer: '🛒', 'Not interested': '🚫' };
+export const leadIc = (v: string) => LEAD_IC[String(v || '').split(' › ').pop() || ''] || '';
+/** Its lead status, or (saved before Lead status was asked) Customer / Interested lead from the old ticks; '' when none. */
+export const leadStatus = (v: any): string => v?.lstat || (v?.isCust ? 'Customer' : v?.isLead ? 'Interested lead' : '');
+/** In Leads: any lead status but Customer and Not a lead. In Customers: Customer. */
+export const isLeadOrg = (v: any) => { const s = leadStatus(v); return !!s && s !== 'Customer' && s !== 'Not a lead'; };
+export const isCustOrg = (v: any) => leadStatus(v) === 'Customer';
 export const tabBiz = (list: (k: string) => any[]) => list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && !b.noTab);
 
 // personal (blank) or one of your businesses (Work › Business), for keeping a business's expenses and contacts apart
@@ -1599,8 +1608,11 @@ export const C: Record<string, Collection> = {
       { ...BIZ_F, l: 'Which business or job', many: true, showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
       // 🧩 the business area it serves (Lists › Areas › a business area's page lists it under Vendors)
       { ...WCAT_F, showWhen: ['share', ['Work', 'Both']] as [string, string[]] },
-      f('isLead', 'Lead?', '🎯', 'checkbox', { filter: true, showWhen: ['share', ['Work', 'Both']] }),
-      f('isCust', 'Customer?', '🛒', 'checkbox', { filter: true, showWhen: ['share', ['Work', 'Both']] }),
+      // 🎯 where it stands as a lead (Lists › Organization › Leads / Customers); replaces the Lead? and Customer? ticks
+      f('lstat', 'Lead status', '🎯', 'select', { o: LEAD_STATUS, none: '—', opt: true, filter: true, showWhen: ['share', ['Work', 'Both']], vic: (_l, v) => leadIc(v) }),
+      // (no longer asked: what was ticked still counts, see leadStatus)
+      f('isLead', 'Lead?', '🎯', 'checkbox', { hide: true, noCol: true, noShow: true }),
+      f('isCust', 'Customer?', '🛒', 'checkbox', { hide: true, noCol: true, noShow: true }),
       f('name', 'Vendor / Brand', '🏪', 'combo', { from: OWN_WORK, ph: 'Type a name, or pick a business or job of yours' }), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), // a work vendor picks from the business categories and the Work categories (Settings › Business); one for Both, from those and the personal ones too
       f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l, dep) => catOptions(uniqByName([...(dep === 'Both' ? l(FIN_CATS_KEY) : []), ...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) || catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) } }),
       // ⭐ a vendor you'd rather buy from: starred on the cards (and first there), and a filter
@@ -1632,7 +1644,7 @@ export const C: Record<string, Collection> = {
     asc: true,
     // the add / edit form in two boxes: who they are, and the rest
     sections: [
-      ['📝 Main', ['name', 'logo', 'share', 'biz', 'wcat', 'vstatus', 'isLead', 'isCust', 'vcat', 'bnature', 'pref']],
+      ['📝 Main', ['name', 'logo', 'share', 'biz', 'wcat', 'vstatus', 'lstat', 'vcat', 'bnature', 'pref']],
       ['🌐 Social media', ['ig', 'xl', 'li']],
       ['🗂️ Other', ['addr', 'sect', 'bldg', 'web', 'phone', 'phone2', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
     ],

@@ -6,7 +6,7 @@ import { buildRows, keyOf, matchField, nameFieldOf, rowsFromPaste, sheetCsvUrl }
 import { loadXlsx } from '@/lib/export';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, C, Field, isPinned, jobLabel, MOODS, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, C, Field, isCustOrg, isLeadOrg, isPinned, jobLabel, MOODS, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { activities } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -3161,7 +3161,7 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
     const st = byStatus ? stTab[biz!] ?? '*' : '*';
     // 💼 a business's or job's vendors, or everything in 💼 Work mode: business areas and business categories
     const workView = (!!biz && biz !== '*') || scope === 'work';
-    const base = (v: any) => !!v.arch === archived && venIn(v, biz) && (!role || !!v[role === 'Lead' ? 'isLead' : 'isCust']);
+    const base = (v: any) => !!v.arch === archived && venIn(v, biz) && (!role || (role === 'Lead' ? isLeadOrg(v) : isCustOrg(v)));
     return (
         <>
           <Hint>Vendors show up as suggestions in the Merchant field when adding expenses. New merchants typed on an expense are added here automatically.</Hint>
@@ -3179,7 +3179,7 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
             filter={(v) => base(v) && stOk(v, st)}
             noAdd={archived}
             bulk={(rows, clear) => archBtn('ven', rows, clear, archived)}
-            defaults={{ ...(biz && biz !== '*' ? { share: 'Work', biz } : { share: 'Personal' }), ...(role === 'Lead' ? { isLead: 'on' } : role === 'Customer' ? { isCust: 'on' } : {}), ...(st !== '*' && st ? { vstatus: st } : {}) }}
+            defaults={{ ...(biz && biz !== '*' ? { share: 'Work', biz } : { share: 'Personal' }), ...(role === 'Lead' ? { lstat: 'Not contacted' } : role === 'Customer' ? { lstat: 'Customer' } : {}), ...(st !== '*' && st ? { vstatus: st } : {}) }}
             empty={role ? `No organization ${role.toLowerCase()}s yet.` : 'No vendors yet.'}
             editable
             confirmDelete="vendor"
@@ -3198,7 +3198,7 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
             ]}
             extra={[{ l: 'Ledger', ic: '📒', cell: (v) => { const n = spent(v.name).n; return <button type="button" className="fclear" onClick={() => open(v)}>📒 {n ? `${n} expense${n === 1 ? '' : 's'}` : 'Ledger'}</button>; } }]}
           />
-          {archived ? null : <ArchivedFold n={list('ven').filter((v: any) => v.arch && venIn(v, biz) && (!role || !!v[role === 'Lead' ? 'isLead' : 'isCust'])).length} id="ven">{venList(biz, true)}</ArchivedFold>}
+          {archived ? null : <ArchivedFold n={list('ven').filter((v: any) => v.arch && venIn(v, biz) && (!role || (role === 'Lead' ? isLeadOrg(v) : isCustOrg(v)))).length} id="ven">{venList(biz, true)}</ArchivedFold>}
           {ledger && !archived ? <Ledger contact={ledger} vendor onClose={() => setLedger(null)} /> : null}
         </>
     );
