@@ -1,5 +1,6 @@
 'use client';
-import { FormEvent, useCallback, useEffect, useState } from 'react';
+import { FormEvent, Fragment, useCallback, useEffect, useState } from 'react';
+import { placeManyIn, usePointerSort } from './PointerSort';
 import {
   addComment, addMember, Comment, createProject, deleteComment, deleteProject, deleteTask, loadProject, loadProjects, Member,
   memberEmail, OPEN_PROJECT, PRIORITIES, progress, Project, PROJECT_STATUSES, removeMember, Role, saveTask, shareWith, joinLink, setMemberRole, STATUSES, Task, TaskStatus, updateProject, who,
@@ -150,8 +151,9 @@ function ProjectPage({ p, me, onClose, onChanged }: { p: Row; me: string; onClos
       </div>
       {!data ? <p className="mu">Loading…</p> : tab === 'board' ? (
         <Board tasks={tasks} people={people} canEdit={canEdit}
-          onOpen={(t) => setTask(t)} onAdd={(status) => setTask({ status, priority: 'Medium' })}
-          onMove={(t, status) => act(() => saveTask({ id: t.id, project_id: p.id, status }))} />
+          onOpen={(t) => setTask(t)}
+          onQuickAdd={(status, title) => act(() => saveTask({ project_id: p.id, title, status, priority: 'Medium', ord: tasks.filter((t) => t.status === status).length }))}
+          onPlace={(rows, status) => act(async () => { for (const [i, t] of rows.entries()) { const was = tasks.find((x) => x.id === t.id); if (!was || was.ord !== i || was.status !== status) await saveTask({ id: t.id, project_id: p.id, status, ord: i }); } })} />
       ) : tab === 'people' ? (
         <People p={p} me={me} people={people} onAct={act} />
       ) : (
@@ -169,41 +171,68 @@ function ProjectPage({ p, me, onClose, onChanged }: { p: Row; me: string; onClos
   );
 }
 
-function Board({ tasks, people, canEdit, onOpen, onAdd, onMove }: { tasks: Task[]; people: { email: string; name: string }[]; canEdit: boolean; onOpen: (t: Task) => void; onAdd: (s: TaskStatus) => void; onMove: (t: Task, s: TaskStatus) => void }) {
+/** Initials for a person's round badge: "Asha Rao" → AR, "dev@x.com" → DE, a phone → its last two digits. */
+const initials = (label: string) => { const w = label.replace(/@.*/, '').split(/[\s._-]+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : (w[0] || '?').slice(0, 2)).toUpperCase(); };
+const hue = (s: string) => [...s].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
+const DUE_CLASS = (d: string | null, done: boolean) => (!d || done ? '' : d < today() ? ' late' : d === today() ? ' today' : '');
+
+/**
+ * 📋 The board, Linear / Todoist style: a column per status with its circle and count, compact cards (priority flag,
+ * due date, the assignee's initials), ✋ drag a card to another place or column, and ＋ type a task's name at the
+ * bottom of a column, Enter to add it.
+ */
+function Board({ tasks, people, canEdit, onOpen, onQuickAdd, onPlace }: { tasks: Task[]; people: { email: string; name: string }[]; canEdit: boolean; onOpen: (t: Task) => void; onQuickAdd: (s: TaskStatus, title: string) => void; onPlace: (rows: Task[], status: TaskStatus) => void }) {
   const [mine, setMine] = useState('');
+  const [adding, setAdding] = useState<TaskStatus | null>(null);
+  const [title, setTitle] = useState('');
   const nameOf = (e: string) => who(e, people.find((x) => x.email === e)?.name);
   const shown = mine ? tasks.filter((t) => t.assignee === mine) : tasks;
+  const colOf = (s: TaskStatus) => shown.filter((t) => (t.status === 'review' ? 'doing' : t.status) === s).sort((a, b) => a.ord - b.ord || a.updated_at.localeCompare(b.updated_at));
+  const sort = usePointerSort((_id, group, index, ids) => {
+    const s = group as TaskStatus, rows = colOf(s), moved = ids.map((id) => tasks.find((t) => t.id === id)).filter(Boolean) as Task[];
+    if (!moved.length) return;
+    onPlace(placeManyIn(rows, moved.map((t) => ({ ...t, status: s })), index), s);
+  });
+  const add = (s: TaskStatus) => { const t = title.trim(); if (t) onQuickAdd(s, t); setTitle(''); };
   return (
     <>
-      <div className="lbar" style={{ gap: 8 }}>
-        <select value={mine} onChange={(e) => setMine(e.target.value)} aria-label="Assigned to" style={{ width: 'auto' }}>
-          <option value="">👥 Everyone’s tasks</option>
-          {people.map((m) => <option key={m.email} value={m.email}>👤 {nameOf(m.email)}</option>)}
+      <div className="pb-bar">
+        <select value={mine} onChange={(e) => setMine(e.target.value)} aria-label="Assigned to">
+          <option value="">👥 Everyone</option>
+          {people.map((m) => <option key={m.email} value={m.email}>{nameOf(m.email)}</option>)}
         </select>
+        <span className="mu">{shown.length} task{shown.length === 1 ? '' : 's'} · {shown.filter((t) => t.status === 'done').length} done{canEdit ? ' · drag cards to move them' : ''}</span>
       </div>
-      <div className="prj-board">
-        {STATUSES.map(([s, l], si) => {
-          const col = shown.filter((t) => (t.status === 'review' ? 'doing' : t.status) === s).sort((a, b) => a.ord - b.ord || a.updated_at.localeCompare(b.updated_at));
+      <div className="pb">
+        {STATUSES.map(([s, l]) => {
+          const col = colOf(s), ids = col.map((t) => t.id);
           return (
-            <section key={s} className={`prj-col ${s}`}>
-              <h4>{l} <span className="mu">{col.length}</span></h4>
-              {col.map((t) => (
-                <div key={t.id} className="prj-task" role="button" tabIndex={0} onClick={() => onOpen(t)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(t); }}>
-                  <b>{t.title}</b>
-                  <div className="prj-task-m">
-                    <span title={`${t.priority} priority`}>{PRI_IC[t.priority] || ''}</span>
-                    {t.assignee ? <span className="tag">👤 {nameOf(t.assignee)}</span> : null}
-                    {t.due_on ? <span className={'tag' + (t.status !== 'done' && t.due_on < today() ? ' prj-late' : '')}>📅 {fmtDate(t.due_on)}</span> : null}
-                  </div>
-                  {canEdit ? (
-                    <div className="prj-move" onClick={(e) => e.stopPropagation()}>
-                      {si > 0 ? <button type="button" className="x" title={`Move to ${STATUSES[si - 1][1]}`} aria-label={`Move ${t.title} back`} onClick={() => onMove(t, STATUSES[si - 1][0])}>◀</button> : null}
-                      {si < STATUSES.length - 1 ? <button type="button" className="x" title={`Move to ${STATUSES[si + 1][1]}`} aria-label={`Move ${t.title} on`} onClick={() => onMove(t, STATUSES[si + 1][0])}>▶</button> : null}
-                    </div>
-                  ) : null}
-                </div>
-              ))}
-              {canEdit ? <button type="button" className="fclear prj-add" onClick={() => onAdd(s)}>＋ Add task</button> : null}
+            <section key={s} className={`pb-col pb-${s}`} {...(canEdit ? sort.zone(s, col.length) : {})}>
+              <header className="pb-head"><span className="pb-dot" aria-hidden="true" /><b>{l.replace(/^\S+\s/, '')}</b><span className="pb-count">{col.length}</span>
+                {canEdit ? <button type="button" className="pb-plus" aria-label={`Add a task to ${l}`} title="Add a task" onClick={() => { setAdding(s); setTitle(''); }}>＋</button> : null}
+              </header>
+              <div className="pb-cards">
+                {col.map((t, i) => (
+                  <Fragment key={t.id}>
+                    {sort.showsAt(s, i, ids) ? <div className="pb-ph" aria-hidden="true" /> : null}
+                    <article className={'pb-card' + (t.status === 'done' ? ' done' : '')} {...(canEdit ? sort.item(t.id, s, i) : {})} role="button" tabIndex={0} onClick={() => onOpen(t)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(t); }}>
+                      <div className="pb-title"><span className={`pb-check pb-${s}`} aria-hidden="true" />{t.title}</div>
+                      {t.notes ? <div className="pb-notes">{t.notes}</div> : null}
+                      <div className="pb-meta">
+                        {t.priority !== 'Medium' ? <span className={`pb-pri ${t.priority.toLowerCase()}`} title={`${t.priority} priority`}>⚑ {t.priority}</span> : null}
+                        {t.due_on ? <span className={'pb-due' + DUE_CLASS(t.due_on, t.status === 'done')}>📅 {fmtDate(t.due_on)}</span> : null}
+                        {t.assignee ? <span className="pb-av" title={nameOf(t.assignee)} style={{ background: `hsl(${hue(t.assignee)} 55% 45%)` }}>{initials(nameOf(t.assignee))}</span> : null}
+                      </div>
+                    </article>
+                  </Fragment>
+                ))}
+                {sort.showsAt(s, col.length, ids) ? <div className="pb-ph" aria-hidden="true" /> : null}
+                {canEdit ? (adding === s ? (
+                  <form className="pb-quick" onSubmit={(e) => { e.preventDefault(); add(s); }}>
+                    <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus placeholder="Task name, then Enter" aria-label={`New task in ${l}`} onKeyDown={(e) => { if (e.key === 'Escape') setAdding(null); }} onBlur={() => { if (!title.trim()) setAdding(null); }} />
+                  </form>
+                ) : <button type="button" className="pb-add" onClick={() => { setAdding(s); setTitle(''); }}>＋ Add task</button>) : null}
+              </div>
             </section>
           );
         })}

@@ -32,10 +32,17 @@ it('🤝 Vision and Goals › Projects: yours and shared with you; a board you m
   expect(el.textContent).toContain('by boss@y.com');
   await act(async () => { ([...el.querySelectorAll('button.prj-card')].find((b) => /Life Manager app/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   const page = document.body;
-  expect([...page.querySelectorAll('.prj-col h4')].map((x) => x.textContent)).toEqual(['📝 To do 1', '🔨 Doing 0', '✅ Done 1']);
+  expect([...page.querySelectorAll('.pb-head')].map((x) => x.textContent)).toEqual(['To do1＋', 'Doing0＋', 'Done1＋']);
+  expect(page.querySelectorAll('.pb-card[data-sort-id]').length).toBe(2); // ✋ draggable
+  expect(page.querySelector('.pb-av')?.textContent).toBe('DE');
   expect(page.textContent).not.toMatch(/Review|Milestone|In progress/);
-  await act(async () => { (page.querySelector('button[aria-label="Move Budget page on"]') as HTMLButtonElement).click(); });
-  expect(saved[0]).toMatchObject({ id: 't2', project_id: 'p1', status: 'doing' });
+  // ＋ quick add: type a name in a column, Enter
+  await act(async () => { ([...page.querySelectorAll('.pb-doing .pb-add')][0] as HTMLButtonElement).click(); });
+  const input = page.querySelector('.pb-quick input') as HTMLInputElement;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Write tests'); input.dispatchEvent(new Event('input', { bubbles: true })); });
+  await act(async () => { (page.querySelector('.pb-quick') as HTMLFormElement).requestSubmit(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(saved[0]).toMatchObject({ project_id: 'p1', title: 'Write tests', status: 'doing' });
   await act(async () => { ([...page.querySelectorAll('[role=tab]')].find((b) => /People/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(page.textContent).toContain('Dev');
   expect(page.querySelector('input[aria-label="Email or phone"]')).toBeTruthy();
