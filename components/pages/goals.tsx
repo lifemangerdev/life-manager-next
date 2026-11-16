@@ -104,9 +104,11 @@ function GoalTasks({ rows }: { rows: any[] }) {
  * 🗂️ All: the vision, open goals and open tasks on one page, each in short (no views of their own, so nothing shows
  * twice); each section opens its own tab. Follows the Personal / Work switch at the top.
  */
+/** ✋ the order you dragged 📅 Today's goals and tasks into: { [date]: ["g:<id>" | "t:<id>"] } (today's only) */
+export const DAY_ORDER_KEY = 'dayOrder';
 /** `today`: just ⚠️ Overdue, 📅 Today (goals and tasks due today) and ⚡ Buy ASAP, for Overview; `open` then goes to Vision and Goals. */
 export function GoalsOverview({ open, today: compact = false }: { open: (level: 'goals' | 'todo' | 'vision') => void; today?: boolean }) {
-  const { list, patch } = useStore();
+  const { list, patch, S, setKey } = useStore();
   const scope = useScope();
   const [query, setQuery] = useState('');
   const [goalSort, setGoalSort] = useState('due');
@@ -116,6 +118,21 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const tomorrow = new Date(t0 + 'T12:00');
   tomorrow.setDate(tomorrow.getDate() + 1);
   const t1 = ld(tomorrow);
+  // ✋ 📅 Today's goals and tasks in your own order (drag them): kept for today only, as "g:<id>" / "t:<id>"
+  const dayOrder: string[] = (S[DAY_ORDER_KEY] || {})[t0] || [];
+  const inDayOrder = (rows: any[], pre: string) => {
+    const at = (r: any) => { const i = dayOrder.indexOf(`${pre}:${r.id}`); return i < 0 ? 1e9 : i; };
+    return rows.map((r, i) => [r, i] as const).sort((a, b) => at(a[0]) - at(b[0]) || a[1] - b[1]).map(([r]) => r);
+  };
+  const daySorted = useRef<Record<string, any[]>>({});
+  const daySort = usePointerSort((_id, group, index, ids) => {
+    const rows = daySorted.current[group] || [], pre = group === 'today-g' ? 'g' : 't';
+    const moved = ids.map((id) => rows.find((r: any) => `${pre}:${r.id}` === id)).filter(Boolean);
+    if (!moved.length) return;
+    const mine = placeManyIn(rows, moved, index).map((r: any) => `${pre}:${r.id}`);
+    const other = dayOrder.filter((k) => !k.startsWith(`${pre}:`));
+    setKey(DAY_ORDER_KEY, { [t0]: [...mine, ...other] });
+  });
   const goalItems = list('goal').filter((g: any) => onSide(g, side) && !g.arch && g.status !== 'Completed');
   const goals = goalItems.filter((g: any) => g.kind !== 'Todo' && matches(g)).sort((a: any, b: any) => {
     const due = String(a.by || '9999-12-31').localeCompare(String(b.by || '9999-12-31'));
@@ -259,8 +276,17 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     <div className={'goals-ov' + (compact ? ' goals-ov-today' : '')}>
       {/* 📅 Today, ⚠️ Overdue (due before today, still open) and 🌅 Tomorrow: goals by their target date, tasks by their due date */}
       {([['today', '📅 TODAY', 'Today', (d: string) => d === t0], ['overdue', '⚠️ OVERDUE', 'Overdue', (d: string) => !!d && d < t0], ['tomorrow', '🌅 TOMORROW', 'Tomorrow', (d: string) => d === t1]] as [string, string, string, (d: string) => boolean][]).filter(([day]) => !compact || day === 'overdue' || day === 'today').map(([day, label, aria, on]) => {
-        const dayGoals = goals.filter((g: any) => on(String(g.by || '')));
-        const dayTasks = tasks.filter((r: any) => on(String(r.due || '')));
+        const today0 = day === 'today';
+        const dayGoals = (today0 ? (rs: any[]) => inDayOrder(rs, 'g') : (rs: any[]) => rs)(goals.filter((g: any) => on(String(g.by || ''))));
+        const dayTasks = (today0 ? (rs: any[]) => inDayOrder(rs, 't') : (rs: any[]) => rs)(tasks.filter((r: any) => on(String(r.due || ''))));
+        if (today0) daySorted.current = { 'today-g': dayGoals, 'today-t': dayTasks };
+        // ✋ in 📅 Today each row can be dragged into place (within goals, within tasks)
+        const drag = (group: string, rows: any[], pre: string, row: (r: any) => ReactNode) => (today0 && !query.trim() ? rows.map((r: any, i: number) => (
+          <Fragment key={`${pre}:${r.id}`}>
+            {daySort.showsAt(group, i, rows.map((x: any) => `${pre}:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}
+            <li className="ov-drag" {...daySort.item(`${pre}:${r.id}`, group, i)} title="Drag to reorder"><ul className="ov-list ov-inner">{row(r)}</ul></li>
+          </Fragment>
+        )) : rows.map(row));
         if (day === 'overdue' && !dayGoals.length && !dayTasks.length && !query.trim()) return (
           <section key={day} className="card ov-sec" aria-label={aria}>
             <div className="ov-h"><h3>{label} <span className="mu">(0)</span></h3></div>
@@ -273,9 +299,9 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
             {dayGoals.length || dayTasks.length ? (
               <ul className="ov-list">
                 {dayGoals.length ? <li className="hdiv ov-div" role="separator"><span>🏔️ Goals ({dayGoals.length})</span></li> : null}
-                {dayGoals.map(goalRow)}
+                {today0 ? <li className="ov-drag-zone" {...daySort.zone('today-g', dayGoals.length)}><ul className="ov-list ov-inner">{drag('today-g', dayGoals, 'g', goalRow)}{daySort.showsAt('today-g', dayGoals.length, dayGoals.map((x: any) => `g:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}</ul></li> : dayGoals.map(goalRow)}
                 {dayTasks.length ? <li className="hdiv ov-div" role="separator"><span>✅ Todo ({dayTasks.length})</span></li> : null}
-                {dayTasks.map((r: any) => taskRow(r, 0, new Set(), true))}
+                {today0 ? <li className="ov-drag-zone" {...daySort.zone('today-t', dayTasks.length)}><ul className="ov-list ov-inner">{drag('today-t', dayTasks, 't', (r: any) => taskRow(r, 0, new Set(), true))}{daySort.showsAt('today-t', dayTasks.length, dayTasks.map((x: any) => `t:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}</ul></li> : dayTasks.map((r: any) => taskRow(r, 0, new Set(), true))}
               </ul>
             ) : <p className="mu">{day === 'overdue' ? (query.trim() ? 'No overdue goals or tasks match this search.' : 'Nothing overdue 🎉') : query.trim() ? `No goals or tasks due ${day} match this search.` : `No open goals or tasks due ${day}.`}</p>}
           </section>
