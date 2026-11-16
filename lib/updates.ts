@@ -6,8 +6,9 @@ export type Update = { date: string; title: string; areas: string[]; items: stri
 
 export const UPDATES: Update[] = [
   {
-    date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes'],
+    date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '🤝 Vision and Goals › Projects: work with other people (each with their own login) on shared projects only: a tasks board, milestones on a timeline, comments; you add people as editors or viewers',
       '🛏️ Each room opens as a page with its items / budget, expenses and activities; link anything to a room',
       '🗺️ Places › Overview: a card for each kind of place',
       '📍 Places has its own place in the sidebar under Archive; 🏢 Organization too, in Work mode',

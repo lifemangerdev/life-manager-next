@@ -10,6 +10,7 @@ import { NavCtx } from './home';
 import { budHave, budNeed, stockAs } from '@/lib/budstock';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
+import { Projects } from '../Projects';
 import { AttImg, checkItems, ChecklistView, Crud, FoldAllBar, FoldBtn, Hint, LinkText, safeText, statusCls, useFolded } from '../Crud';
 import { Todo, TodoAnalytics, todoCatLabel, useTodoEditor } from './planner';
 import { Budget } from './finance';
@@ -391,15 +392,15 @@ export function Goals() {
     placeManyIn(target.rows, moved, index).forEach((row: any, i: number) => { if (row.ord !== i) patch('goal', row.id, { ord: i, edited: new Date().toISOString() }); });
   });
   // 🏔️ Goals, ✅ Todo or 🌟 Vision (remembered in this browser); there's no tab of them all at once, which showed every list and view twice
-  const [goalLevel, setGoalLevelState] = useState<'all' | 'goals' | 'todo' | 'vision' | 'an'>('goals');
+  const [goalLevel, setGoalLevelState] = useState<'all' | 'goals' | 'todo' | 'vision' | 'prj' | 'an'>('goals');
   // (and again when a link opens a tab here, e.g. Overview's ✅ Todo card)
   useEffect(() => {
-    const read = () => { try { const v = localStorage.getItem('lifemgr-goal-level'); if (v === 'all' || v === 'goals' || v === 'todo' || v === 'vision' || v === 'an') setGoalLevelState(v); } catch {} };
+    const read = () => { try { const v = localStorage.getItem('lifemgr-goal-level'); if (v === 'all' || v === 'goals' || v === 'todo' || v === 'vision' || v === 'prj' || v === 'an') setGoalLevelState(v); } catch {} };
     read();
     window.addEventListener('lm-goal-level', read);
     return () => window.removeEventListener('lm-goal-level', read);
   }, []);
-  const setGoalLevel = (v: 'all' | 'goals' | 'todo' | 'vision' | 'an') => { setGoalLevelState(v); try { localStorage.setItem('lifemgr-goal-level', v); } catch {} };
+  const setGoalLevel = (v: 'all' | 'goals' | 'todo' | 'vision' | 'prj' | 'an') => { setGoalLevelState(v); try { localStorage.setItem('lifemgr-goal-level', v); } catch {} };
   useEffect(() => {
     try {
       const saved = localStorage.getItem('lifemgr-goals-view');
@@ -709,9 +710,12 @@ export function Goals() {
         <button type="button" role="tab" aria-selected={goalLevel === 'goals'} className={goalLevel === 'goals' ? 'on' : ''} onClick={() => setGoalLevel('goals')}>🏔️ Goals</button>
         <button type="button" role="tab" aria-selected={goalLevel === 'todo'} className={goalLevel === 'todo' ? 'on' : ''} onClick={() => setGoalLevel('todo')}>✅ Todo</button>
         <button type="button" role="tab" aria-selected={goalLevel === 'vision'} className={goalLevel === 'vision' ? 'on' : ''} onClick={() => setGoalLevel('vision')}>🌟 Vision</button>
+        <button type="button" role="tab" aria-selected={goalLevel === 'prj'} className={goalLevel === 'prj' ? 'on' : ''} onClick={() => setGoalLevel('prj')}>🤝 Projects</button>
         <button type="button" role="tab" aria-selected={goalLevel === 'an'} className={goalLevel === 'an' ? 'on' : ''} onClick={() => setGoalLevel('an')}>📊 Analytics</button>
       </div>
-      {goalLevel === 'all'
+      {goalLevel === 'prj'
+        ? <Projects />
+        : goalLevel === 'all'
         ? <GoalsOverview open={setGoalLevel} />
         : goalLevel === 'an'
         ? <>{goalAnalytics}<h3 style={{ marginTop: 24 }}>✅ Todo</h3><TodoAnalytics only={(r) => appScope === 'all' || [appScope, 'both'].includes(rowScope(C.todo, r))} /></>
