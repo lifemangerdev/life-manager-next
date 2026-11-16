@@ -84,3 +84,28 @@ export const deleteComment = async (id: string) => { ok(await supabase.from('pro
 
 /** How far a set of tasks is: done of all, as a %. */
 export const progress = (tasks: { status: string }[]) => (tasks.length ? Math.round((tasks.filter((t) => t.status === 'done').length / tasks.length) * 100) : 0);
+
+/* ---------- 🔗 Share links: a link plus a secret code per person ---------- */
+const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+/** A new secret code, e.g. "K7QPM-2XW9D" (no 0/O or 1/I to mix up). */
+export const newCode = () => {
+  const b = crypto.getRandomValues(new Uint8Array(10));
+  const s = [...b].map((x) => CODE_CHARS[x % CODE_CHARS.length]).join('');
+  return `${s.slice(0, 5)}-${s.slice(5)}`;
+};
+/** The link that opens a project's join page. */
+export const joinLink = (pid: string) => `${location.origin}/project-join#${pid}`;
+/** 👑 Gives a member a new secret code (the old one stops working) and returns it, to send with the link. */
+export async function shareWith(pid: string, email: string) {
+  const code = newCode();
+  ok(await supabase.rpc('set_project_code', { pid, mail: email, code }));
+  return code;
+}
+/** 🔗 Opening a link: the project's name when this email (or phone) and code are the ones its owner gave, else null. */
+export async function checkCode(pid: string, typed: string, code: string) {
+  const { data, error } = await supabase.rpc('check_project_code', { pid, mail: memberEmail(typed), code: code.trim().toUpperCase() });
+  if (error) throw new Error(error.message);
+  return (data as string | null) || null;
+}
+/** After joining, the app opens on Vision and Goals › 🤝 Projects with this project open. */
+export const OPEN_PROJECT = 'lifemgr-open-project';

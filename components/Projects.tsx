@@ -2,7 +2,7 @@
 import { FormEvent, useCallback, useEffect, useState } from 'react';
 import {
   addComment, addMember, Comment, createProject, deleteComment, deleteProject, deleteTask, loadProject, loadProjects, Member,
-  PRIORITIES, progress, Project, PROJECT_STATUSES, removeMember, Role, saveTask, setMemberRole, STATUSES, Task, TaskStatus, updateProject, who,
+  memberEmail, OPEN_PROJECT, PRIORITIES, progress, Project, PROJECT_STATUSES, removeMember, Role, saveTask, shareWith, joinLink, setMemberRole, STATUSES, Task, TaskStatus, updateProject, who,
 } from '@/lib/projects';
 import { supabaseConfigured } from '@/lib/supabase';
 import { fmtDate, today } from '@/lib/util';
@@ -35,6 +35,12 @@ export function Projects() {
   const { data, err, reload } = usePoll(loadProjects, []);
   const [open, setOpen] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
+  // ☰ table · ▦ gallery · ¶ list (remembered in this browser)
+  const [view, setViewState] = useState<'table' | 'gallery' | 'list'>('gallery');
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-view-projects'); if (v === 'table' || v === 'gallery' || v === 'list') setViewState(v); } catch {} }, []);
+  const setView = (v: 'table' | 'gallery' | 'list') => { setViewState(v); try { localStorage.setItem('lifemgr-view-projects', v); } catch {} };
+  // 🔗 just joined through a link: that project opens
+  useEffect(() => { try { const id = localStorage.getItem(OPEN_PROJECT); if (id) { localStorage.removeItem(OPEN_PROJECT); setOpen(id); } } catch {} }, []);
   if (!supabaseConfigured) return <Empty>Projects need the online account (Supabase), which isn’t set up here.</Empty>;
   if (err && !data) return <Empty>⚠️ {err}</Empty>;
   if (!data) return <p className="mu">Loading projects…</p>;
@@ -51,6 +57,29 @@ export function Projects() {
       <div className="row"><span className="mu">👥 {p.members.length + 1} people</span>{p.role !== 'owner' ? <small className="mu">by {who(p.owner_email)}</small> : null}</div>
     </button>
   );
+  const done = (p: Row) => p.tasks.filter((t) => t.status === 'done').length;
+  const table = (rows: Row[]) => (
+    <div className="tw"><table>
+      <thead><tr><th>Project</th><th>Status</th><th>Progress</th><th>Due</th><th>People</th><th>Your role</th></tr></thead>
+      <tbody>{rows.map((p) => (
+        <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => setOpen(p.id)}>
+          <td className="tname"><b>📁 {p.name}</b>{p.role !== 'owner' ? <small className="mu"> · by {who(p.owner_email)}</small> : null}</td>
+          <td>{p.status}</td>
+          <td>{done(p)} / {p.tasks.length} <span className="mu">({progress(p.tasks)}%)</span></td>
+          <td>{p.due_on ? fmtDate(p.due_on) : <span className="mu">—</span>}</td>
+          <td>{p.members.length + 1}</td>
+          <td>{ROLE_L[p.role]}</td>
+        </tr>
+      ))}</tbody>
+    </table></div>
+  );
+  const listV = (rows: Row[]) => (
+    <div className="card"><ul className="prj-list">{rows.map((p) => (
+      <li key={p.id}><button type="button" className="ov-open" onClick={() => setOpen(p.id)}>📁 <b>{p.name}</b></button>
+        <span className="mu"> · {p.status} · {done(p)}/{p.tasks.length} done{p.due_on ? ` · due ${fmtDate(p.due_on)}` : ''} · {ROLE_L[p.role]}</span></li>
+    ))}</ul></div>
+  );
+  const show = (rows: Row[]) => (view === 'table' ? table(rows) : view === 'list' ? listV(rows) : <div className="hg">{rows.map(card)}</div>);
   return (
     <div className="prj">
       <p className="mu" style={{ marginTop: 0 }}>
@@ -62,11 +91,16 @@ export function Projects() {
           <Stat l="📁 Projects" v={projects.length} s={`${mine.length} yours · ${shared.length} shared with you`} />
           <Stat l="✅ Tasks done" v={`${projects.reduce((a, p) => a + p.tasks.filter((t) => t.status === 'done').length, 0)} / ${projects.reduce((a, p) => a + p.tasks.length, 0)}`} />
         </Stats>
-        <button type="button" className="btn" onClick={() => setAdding(true)}>＋ New project</button>
+        <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+          <div className="vtog" role="group" aria-label="View">
+            {([['table', '☰', 'Table'], ['gallery', '▦', 'Gallery'], ['list', '¶', 'List']] as const).map(([v, i, l]) => <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{i} {l}</button>)}
+          </div>
+          <button type="button" className="btn" onClick={() => setAdding(true)}>＋ New project</button>
+        </span>
       </div>
       {!projects.length ? <Empty>No projects yet: ＋ New project, then add the people working on it.</Empty> : null}
-      {mine.length ? <><h3>👑 Your projects</h3><div className="hg">{mine.map(card)}</div></> : null}
-      {shared.length ? <><h3>🤝 Shared with you</h3><div className="hg">{shared.map(card)}</div></> : null}
+      {mine.length ? <><h3>👑 Your projects</h3>{show(mine)}</> : null}
+      {shared.length ? <><h3>🤝 Shared with you</h3>{show(shared)}</> : null}
       {adding ? <ProjectForm onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); reload(); setOpen(id); }} /> : null}
       {cur ? <ProjectPage p={cur} me={me} onClose={() => { setOpen(null); reload(); }} onChanged={reload} /> : null}
     </div>
@@ -110,6 +144,7 @@ function ProjectPage({ p, me, onClose, onChanged }: { p: Row; me: string; onClos
     <FullView title={<>📁 {p.name}</>} onClose={onClose} onEdit={p.role !== 'viewer' ? () => setEditing(true) : undefined}
       meta={<span className="mu">{ROLE_L[p.role]} · {p.status}{p.due_on ? ` · due ${fmtDate(p.due_on)}` : ''} · {progress(tasks)}% done</span>}>
       {err ? <p style={{ color: 'var(--rd)' }}>⚠️ {err}</p> : null}
+      {p.role === 'owner' ? <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><button type="button" className="btn" onClick={() => setTab('people')}>🔗 Share</button></div> : null}
       <div className="sub" role="tablist" aria-label="Project">
         {([['board', '📋 Board'], ['people', `👥 People (${people.length})`], ['about', 'ℹ️ About']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
@@ -229,7 +264,12 @@ function TaskForm({ t, p, people, comments, me, canEdit, onClose, onSave, onDele
 
 function People({ p, me, people, onAct }: { p: Row; me: string; people: { email: string; name: string; role: string }[]; onAct: (fn: () => Promise<unknown>) => void }) {
   const [typed, setTyped] = useState(''), [name, setName] = useState(''), [role, setRole] = useState<'editor' | 'viewer'>('editor');
+  // 🔗 the link and secret code just made for someone, to send them
+  const [invite, setInvite] = useState<{ email: string; name: string; code: string } | null>(null);
   const owner = p.role === 'owner';
+  const share = (email: string, nm = '') => onAct(async () => { const code = await shareWith(p.id, email); setInvite({ email, name: nm, code }); });
+  const link = joinLink(p.id);
+  const message = invite ? `You're invited to the project “${p.name}” on Life Manager.\n\nOpen: ${link}\nLog in with: ${who(invite.email)}\nSecret code: ${invite.code}` : '';
   return (
     <Card title="👥 People on this project">
       {people.map((m) => (
@@ -238,18 +278,33 @@ function People({ p, me, people, onAct }: { p: Row; me: string; people: { email:
           {m.role === 'owner' ? <b>{ROLE_L.owner}</b> : owner ? (
             <span>
               <select value={m.role} style={{ width: 'auto' }} onChange={(e) => onAct(() => setMemberRole(p.id, m.email, e.target.value as 'editor' | 'viewer'))} aria-label={`Role of ${who(m.email)}`}><option value="editor">✏️ Editor</option><option value="viewer">👀 Viewer</option></select>
+              <button type="button" className="fclear" title="Make a new link and secret code to send them (an older code stops working)" onClick={() => share(m.email, m.name)}>🔗 Share</button>
               <button type="button" className="x" aria-label={`Remove ${who(m.email)}`} onClick={() => { if (confirm(`Remove ${who(m.email, m.name)} from “${p.name}”? They lose access at once.`)) onAct(() => removeMember(p.id, m.email)); }}>✕</button>
             </span>
           ) : <b>{ROLE_L[m.role as Role]}</b>}
         </div>
       ))}
       {owner ? (
-        <form className="prj-add-member" onSubmit={(e) => { e.preventDefault(); if (!typed.trim()) return; onAct(() => addMember(p.id, typed, role, name.trim())); setTyped(''); setName(''); }}>
+        <form className="prj-add-member" onSubmit={(e) => { e.preventDefault(); if (!typed.trim()) return; const t = typed, nm = name.trim(); onAct(async () => { await addMember(p.id, t, role, nm); const code = await shareWith(p.id, memberEmail(t)); setInvite({ email: memberEmail(t), name: nm, code }); }); setTyped(''); setName(''); }}>
           <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Their login email or phone number" aria-label="Email or phone" />
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name (optional)" aria-label="Name" />
           <select value={role} onChange={(e) => setRole(e.target.value as 'editor' | 'viewer')} aria-label="Role" style={{ width: 'auto' }}><option value="editor">✏️ Editor</option><option value="viewer">👀 Viewer</option></select>
           <button className="btn">＋ Add person</button>
         </form>
+      ) : null}
+      {invite ? (
+        <Popup title={`🔗 Share “${p.name}” with ${who(invite.email, invite.name)}`} onClose={() => setInvite(null)}>
+          <p className="mu" style={{ marginTop: 0 }}>Send them the link and the secret code. They type the email / phone you added them with and the code, and see this project only.</p>
+          <div className="row"><span>🔗 <b>{link}</b></span><CopyBtn text={link} /></div>
+          <div className="row"><span>👤 Log in with: <b>{who(invite.email)}</b></span><CopyBtn text={who(invite.email)} /></div>
+          <div className="row"><span>🔑 Secret code: <b style={{ letterSpacing: 1 }}>{invite.code}</b></span><CopyBtn text={invite.code} /></div>
+          <div className="modal-act">
+            <CopyBtn text={message} />
+            {typeof navigator !== 'undefined' && 'share' in navigator ? <button type="button" className="btn ghost" onClick={() => navigator.share({ title: p.name, text: message }).catch(() => {})}>📤 Send…</button> : null}
+            <button type="button" className="btn" onClick={() => setInvite(null)}>Done</button>
+          </div>
+          <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>📋 copies the whole invite. The code is shown only now: 🔗 Share again makes a new one (the old one stops working).</p>
+        </Popup>
       ) : null}
       <p className="mu" style={{ fontSize: 12, marginBottom: 0 }}>✏️ Editors add and change tasks · 👀 viewers look and comment · only the owner adds or removes people and deletes the project. Someone new signs up in the app with that email (or phone) and finds this project under Vision and Goals › 🤝 Projects.</p>
     </Card>

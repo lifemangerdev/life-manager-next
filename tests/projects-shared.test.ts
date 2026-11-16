@@ -18,6 +18,8 @@ vi.mock('@/lib/projects', async (o) => ({
     { id: 't2', project_id: 'p1', milestone_id: 'm1', title: 'Budget page', notes: '', status: 'todo', priority: 'Medium', assignee: '', due_on: '2020-01-01', ord: 0, created_by: '', updated_by: '', updated_at: '2' },
   ], milestones: [{ id: 'm1', project_id: 'p1', title: 'Beta', start_on: '2026-11-01', due_on: '2026-12-01', done: false, ord: 0 }], comments: [] }),
   saveTask: async (t: any) => { saved.push(t); },
+  shareWith: async () => 'K7QPM-2XW9D',
+  checkCode: async (_p: string, id: string, code: string) => (id === 'dev@x.com' && code === 'K7QPM-2XW9D' ? 'Life Manager app' : null),
 }));
 
 it('🤝 Vision and Goals › Projects: yours and shared with you; a board you move tasks on (To do · Doing · Done)', async () => {
@@ -37,4 +39,35 @@ it('🤝 Vision and Goals › Projects: yours and shared with you; a board you m
   await act(async () => { ([...page.querySelectorAll('[role=tab]')].find((b) => /People/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(page.textContent).toContain('Dev');
   expect(page.querySelector('input[aria-label="Email or phone"]')).toBeTruthy();
+  // 🔗 share: a link and a secret code to send
+  await act(async () => { ([...page.querySelectorAll('button')].find((b) => b.textContent === '🔗 Share' && b.className.includes('fclear')) as HTMLButtonElement).click(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(page.textContent).toContain('K7QPM-2XW9D');
+  expect(page.textContent).toContain('/project-join#p1');
+});
+
+it('▦ ☰ ¶ projects show as a gallery, a table or a list', async () => {
+  const { Projects } = await import('@/components/Projects');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Projects)); });
+  const view = async (l: string) => { await act(async () => { ([...el.querySelectorAll('.vtog button')].find((b) => b.textContent?.includes(l)) as HTMLButtonElement).click(); }); };
+  await view('Table');
+  expect(el.querySelectorAll('table tbody tr').length).toBe(2);
+  await view('List');
+  expect(el.querySelectorAll('.prj-list li').length).toBe(2);
+  await view('Gallery');
+  expect(el.querySelectorAll('button.prj-card').length).toBe(2);
+});
+
+it('🔗 the join page checks the email / phone and code before anything else', async () => {
+  const { ProjectJoin } = await import('@/app/project-join/view');
+  location.hash = '#p1';
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(ProjectJoin)); });
+  const [id, code] = [...el.querySelectorAll('input')] as HTMLInputElement[];
+  const type = async (i: HTMLInputElement, v: string) => { await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(i, v); i.dispatchEvent(new Event('input', { bubbles: true })); }); };
+  await type(id, 'dev@x.com'); await type(code, 'wrong');
+  await act(async () => { (el.querySelector('form') as HTMLFormElement).requestSubmit(); });
+  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
+  expect(el.textContent).toContain('don’t match this project');
 });
