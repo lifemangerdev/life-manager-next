@@ -1326,6 +1326,8 @@ export const C: Record<string, Collection> = {
   cowork: { f: [f('name', 'Co-working space', '💻', 'text', { ph: 'e.g. WeWork Cyber Hub, 91springboard' }), ECON_F(),
     // 🏷️ the brand / operator is an organization (Lists › Organization): picked, or ＋ created right there
     f('brand', 'Brand / operator', '🏷️', 'ref', { ref: 'ven', rl: (r) => r.name, rimg: 'logo', none: '—', opt: true, filter: true, search: true, addNew: 'organization', addNewWith: { share: 'Work' } }),
+    // 🟢 open or not, and when open: seats free or the centre full (picked as "Operational › Center filled"; Operational alone works too)
+    f('opStat', 'Operational status', '🟢', 'select', { o: [{ g: 'Operational', self: true, o: ['Seats available', 'Center filled'] }, 'Temporarily closed', 'Permanently closed'], none: '—', opt: true, filter: true }),
     // (no longer asked: seating options, amenities and your rating; what was saved stays)
     f('seats', 'Seating options', '🪑', 'multi', { o: ['Day pass', 'Hot desk', 'Dedicated desk', 'Private cabin', 'Meeting room', 'Event space', 'Virtual office'], opt: true, hide: true, noCol: true, noShow: true }),
     f('dayRate', 'Day pass price', '🎟️', 'number', { m: true, opt: true }),
@@ -1344,7 +1346,7 @@ export const C: Record<string, Collection> = {
     ...WORK_HOURS_F(),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
     sections: [
-      ['📝 Main', ['name', 'brand', 'email', 'phone']],
+      ['📝 Main', ['name', 'brand', 'opStat', 'email', 'phone']],
       ['📍 Location', ['addr', 'sect', 'city', 'state', 'pin', 'road', 'country']],
       ['👥 Contact info', ['founder', 'salesMgr', 'commMgr', 'facMgr']],
       ['💰 Pricing', ['monthRate', 'cabinRate', 'dayRate']],
