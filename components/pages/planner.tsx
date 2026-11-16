@@ -3269,6 +3269,18 @@ export function addMoods(html: string, date: string, moods: any[]) {
     : '<p class="jr-missed">Nothing logged in Feelings &amp; mood that day.</p>';
   return fillSection(html, FELT_H, body);
 }
+const MET_H = /whom i met/i;
+/** 🫂 Whom I met today?: the contacts first met that day (in person, then online), in the template's own section. */
+export function addMet(html: string, date: string, cons: any[], places: any[]) {
+  const person = cons.filter((c: any) => c.met === date), online = cons.filter((c: any) => c.metOnline === date && c.met !== date);
+  const placeOf = (id: any) => (id ? String(places.find((p: any) => String(p.id) === String(id))?.title || '') : '');
+  const relOf = (c: any) => [...new Set([...[].concat(c.rel || []), ...[].concat(c.prel || [])].map((v: any) => String(v || '').trim()).filter(Boolean))].join(', ');
+  const li = (c: any, how: string) => `<li><b>${esc(c.name || 'Someone')}</b>${relOf(c) ? ` <span class="mu">(${esc(relOf(c))})</span>` : ''}${how}${placeOf(c.metAt) ? ` <span class="mu">· 📍 ${esc(placeOf(c.metAt))}</span>` : ''}</li>`;
+  const body = person.length || online.length
+    ? `<ul class="jr-met">${person.map((c: any) => li(c, ' <span class="mu">· 👋 first met in person</span>')).join('')}${online.map((c: any) => li(c, ' <span class="mu">· 🌐 first met online</span>')).join('')}</ul>`
+    : '<p class="jr-missed">No one new in your Contacts that day (set their “First met” date).</p>';
+  return fillSection(html, MET_H, body);
+}
 /** ⏳ How I spent my day?: the Time Tracker's entries that day to the minute, in the template's own section. */
 export function addSpent(html: string, date: string, tt: any[]) {
   const { blocks, lanes } = dayBlocks(tt, date);
@@ -3815,10 +3827,10 @@ function JournalEntries() {
                 </span>
               </div>
               <JournalPhotos r={r} />
-              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addSpent(addMoods(addHabits(markMissed(cleanHtml(r.html), r.date), r.date, list('hab')), r.date, list('mood')), r.date, list('tt')) : plainToHtml(r.text), r.date, list('todo'), list('goal'))) }} />
+              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addMet(addSpent(addMoods(addHabits(markMissed(cleanHtml(r.html), r.date), r.date, list('hab')), r.date, list('mood')), r.date, list('tt')), r.date, list('con'), list('plc')) : plainToHtml(r.text), r.date, list('todo'), list('goal'))) }} />
               <WhatIAte date={r.date} />
               {hasSection(r.html, FELT_H) ? null : <DayMoods date={r.date} />}{hasSection(r.html, SPENT_H) ? null : <DaySpent date={r.date} />}
-              <FirstMet date={r.date} />
+              {hasSection(r.html, MET_H) ? null : <FirstMet date={r.date} />}
               <DayMoney date={r.date} />
               <DayLearning date={r.date} />
               <Stamps r={r} />
@@ -3841,10 +3853,10 @@ function JournalEntries() {
           <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
           <DayRating value={+view.rate || 0} onChange={(v) => patch('jr', view.id, { rate: v || undefined })} />
           <JournalPhotos r={view} />
-          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addSpent(addMoods(addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')), view.date, list('mood')), view.date, list('tt')) : plainToHtml(view.text), view.date, list('todo'), list('goal'))) }} />
+          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addMet(addSpent(addMoods(addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')), view.date, list('mood')), view.date, list('tt')), view.date, list('con'), list('plc')) : plainToHtml(view.text), view.date, list('todo'), list('goal'))) }} />
           <WhatIAte date={view.date} />
           {hasSection(view.html, FELT_H) ? null : <DayMoods date={view.date} />}{hasSection(view.html, SPENT_H) ? null : <DaySpent date={view.date} />}
-          <FirstMet date={view.date} />
+          {hasSection(view.html, MET_H) ? null : <FirstMet date={view.date} />}
           <DayMoney date={view.date} />
           <DayLearning date={view.date} />
         </FullView>

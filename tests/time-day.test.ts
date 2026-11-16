@@ -70,3 +70,16 @@ it('💼 Work mode: no Journal', async () => {
   const { NAV } = await import('@/lib/config');
   expect(NAV.find((n) => n.k === 'jr')?.scope).toBe('life');
 });
+
+it('🫂 the template’s Whom I met today? lists the contacts first met that day', async () => {
+  const { addMet } = await import('@/components/pages/planner');
+  const html = '<h3>🫂 Whom I met today?</h3><p></p><h3>Notes</h3><p>x</p>';
+  const cons = [{ id: 1, name: 'Asha', met: today(), rel: ['Friend'], metAt: 7 }, { id: 2, name: 'Raj', metOnline: today() }, { id: 3, name: 'Old', met: daysAgo(9) }];
+  const box = document.createElement('div'); box.innerHTML = addMet(html, today(), cons, [{ id: 7, title: 'Cafe' }]);
+  const t = box.querySelector('h3')!.nextElementSibling!.textContent!;
+  expect(t).toContain('Asha (Friend) · 👋 first met in person · 📍 Cafe');
+  expect(t).toContain('Raj · 🌐 first met online');
+  expect(t).not.toContain('Old');
+  const box2 = document.createElement('div'); box2.innerHTML = addMet(html, '2020-01-01', cons, []);
+  expect(box2.textContent).toContain('No one new');
+});
