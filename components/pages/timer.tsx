@@ -7,7 +7,7 @@ import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { useStore } from '@/lib/store';
 import { daysAgo, fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { Crud, Hint, setFieldValue } from '../Crud';
+import { Crud, Hint, SearchPick, setFieldValue } from '../Crud';
 import { BELL, breathAt, BREATH, breathSession, medLeft, MedStep, OM, roundSecs, SILENT } from '@/lib/breath';
 import { useUsage } from '@/lib/usage';
 import { jobLabel, wcatIcon, wcatValues } from '@/lib/config';
@@ -538,7 +538,9 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
       </> : (
         <label style={{ flex: '1 1 140px' }}>
           🏷️ Category
-          <select name="cat" value={cat} onChange={(e) => setCat(e.target.value)}>{cats.map((c) => <option key={c} value={c}>{prodLabel(every(PROD_CATS_KEY), c)}</option>)}</select>
+          {/* 🔎 type to find a category */}
+          <SearchPick opts={cats.map((c) => ({ v: c, l: prodLabel(every(PROD_CATS_KEY), c) }))} value={cat} onPick={(v) => v && setCat(v)} none="Pick a category" label="Category" />
+          <input type="hidden" name="cat" value={cat} />
         </label>
       )}
       {/* the job / business / client, only for Work time */}

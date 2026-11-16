@@ -67,8 +67,12 @@ it('👤 Personal mode shows no business or job, nor business area, in the entri
   rows.tt.pop();
   expect(el.textContent).not.toMatch(/Which business or job|Business area/);
   const form = el.querySelector('form.tt-run') as HTMLFormElement;
-  const cat = form.elements.namedItem('cat') as HTMLSelectElement;
-  await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(cat, 'Work'); cat.dispatchEvent(new Event('change', { bubbles: true })); });
+  // 🏷️ the category is a searchable pick: open it and choose Work
+  const box = [...form.querySelectorAll('[role="combobox"]')].find((b) => /category/i.test(b.getAttribute('aria-label') || '')) as HTMLInputElement;
+  await act(async () => { box.dispatchEvent(new FocusEvent('focusin', { bubbles: true })); });
+  const opt = [...box.parentElement!.querySelectorAll('[role="option"]')].find((o) => /Work/.test(o.textContent || '')) as HTMLElement;
+  await act(async () => { opt.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+  expect((form.elements.namedItem('cat') as HTMLInputElement).value).toBe('Work');
   expect(form.textContent).not.toMatch(/Which business or job|Business area/);
   scope = 'work';
 });

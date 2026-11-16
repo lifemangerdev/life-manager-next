@@ -73,7 +73,7 @@ export type Field = {
   fallbackIc?: (list: (k: string) => any[], row: any) => string; // photo field: icon shown when the row has no photo (e.g. its category's)
   maps?: boolean; // address: suggestions while typing, a Google Maps link and a map preview
   crop?: number; // 'file' photo: the shape the ⬚ Crop box starts as (width ÷ height, e.g. 1 for a square profile photo)
-  search?: boolean; // 'ref': a search box instead of a plain dropdown (long lists, e.g. contacts to delegate to)
+  search?: boolean; // 'ref' / 'select' / 'multi': a search box instead of a plain dropdown (long lists, e.g. contacts to delegate to)
   full?: boolean; // takes a whole row of the form (e.g. chips that grow, like a contact's relations)
   noShow?: boolean; // asked in the form but not shown as its own column / card line (the page shows it its own way)
   addHide?: boolean; // not asked when adding (starts at its default), but can be changed when editing
@@ -949,7 +949,7 @@ export const C: Record<string, Collection> = {
       // a Todo task, a habit as "hab:<id>", a course as "crs:<id>" or a schedule activity as "sch:<id>" / "schi:<id>" (archived and "No …" habits aren't offered; one already linked still shows its name)
       f('todoId', 'Linked task / habit / course / schedule', '🔗', 'ref', { ref: 'todo', rl: (r) => r.text, none: 'Not linked', opt: true,
         refExtra: (l) => [...l('hab').filter((h: any) => !h.arch && !/^\s*no\b/i.test(String(h.name || ''))).map((h: any) => [`hab:${h.id}`, `🎯 ${h.name}`] as [string, string]), ...l('crs').map((c: any) => [`crs:${c.id}`, `🎓 ${c.title}`] as [string, string]), ...l('sch').map((r: any) => [`sch:${r.id}`, `🗓️ ${r.title}`] as [string, string]), ...l('schi').map((r: any) => [`schi:${r.id}`, `✨ ${r.title}`] as [string, string])] }),
-      f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), { ...WORK_F, l: 'Which business or job' }, WCAT_F,
+      f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, search: true }), { ...WORK_F, l: 'Which business or job' }, WCAT_F,
       f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place' }), ROOM_F, f('with', 'With', '👥', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts you were with' }),
       f('start', 'Start', '▶️', 'time', { now: true }), f('end', 'End', '⏹️', 'time'),
       f('mins', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes · auto from start / end', fmt: fmtMins }), f('notes', 'Notes', '🗒️'),

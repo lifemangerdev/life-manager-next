@@ -7,6 +7,7 @@ import { seasonGaps, seasonList, seasonOf } from '@/lib/seasons';
 import { phoneEmail, supabase } from '@/lib/supabase';
 import { daysUntilAnnual, today, DATE_FORMATS, fmtDate, WEEK_STARTS } from '@/lib/util';
 import { Card, CopyBtn, Stat, Stats, Tabbed } from '../ui';
+import { Updates } from '../Updates';
 import { AddressInput, AttImg, Combo, Crud, PasswordInput, readFileField } from '../Crud';
 import { InstallButton, useInstall } from '../InstallApp';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
@@ -839,7 +840,7 @@ export function Settings() {
           </Card>
           <ShortcutsCard />
         </Fragment>
-      )]]}
+      )], ['🆕 Updates', <Updates key="upd" />]]}
       main={
     <>
       {note ? <Card style={{ color: 'var(--ac)' }}>{note}</Card> : null}

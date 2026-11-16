@@ -1110,6 +1110,8 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
       ); })}
     </div>
   );
+  // 🔎 a choice you can type to find (e.g. the Time Tracker's category)
+  if (t === 'select' && f.search) return <SelectSearch f={f} initial={String(defaults?.[f.n] ?? '')} />;
   if (t === 'select') return <SelectBox f={f} cur={defaults?.[f.n]} />;
   const def = defaults?.[f.n] ?? (t === 'date' && !f.blank && f.n !== 'dob' ? today() : f.now ? new Date().toTimeString().slice(0, 5) : '');
   if (t === 'color') return <input name={f.n} type="color" defaultValue={String(def || '#5b8ff9')} required={isRequired(f)} title={f.ph} />;
@@ -1554,6 +1556,13 @@ function RefSearch({ f, initial, self }: { f: Field; initial: string; self?: str
   const { list } = useStore();
   // a row picking from its own list (↳ Sub-locality of) isn't offered itself
   return <PickField name={f.n} label={f.l} none={f.none || '—'} opts={refOpts(f, list).filter((o) => !self || o.v !== self)} initial={initial} clearable={!!f.opt} />;
+}
+/** A select field as a searchable dropdown: its choices (with their icons), sub-choices named with their main one. */
+function SelectSearch({ f, initial }: { f: Field; initial: string }) {
+  const { list } = useStore();
+  const opts: PickOpt[] = flatOptions(f.opts ? f.opts(list) : f.o || []).map(({ v, l }) => { const i = f.vic?.(list, v); return { v, l: i ? `${i} ${l}` : l }; });
+  if (initial && !opts.some((o) => o.v === initial)) opts.unshift({ v: initial, l: initial });
+  return <PickField name={f.n} label={f.l} none={f.none || '—'} opts={opts} initial={initial} clearable={!!f.opt} />;
 }
 const LONG_LIST = 10;
 /** A dropdown's choices as one flat list, sub-categories named with their main one. */
