@@ -4,9 +4,9 @@
  * name, duration, photo and notes everywhere it's used (a sub-activity's notes are its `n`).
  */
 export type Use = { k: 'sch' | 'schi' | 'hab'; id: any; where: string; main: boolean };
-export type Activity = { key: string; name: string; photo: any; mins: number | null; notes: string; uses: Use[]; cat?: string };
+export type Activity = { key: string; name: string; photo: any; mins: number | null; notes: string; delegatable: boolean; uses: Use[]; cat?: string };
 /** notes: undefined leaves each place's own notes as they are */
-export type Change = { name: string; mins: number | null; photo: any; notes?: string; cat?: string }; // cat: its life area (category), everywhere; undefined leaves each as it is
+export type Change = { name: string; mins: number | null; photo: any; notes?: string; delegatable?: boolean; cat?: string }; // cat: its life area (category), everywhere; undefined leaves each as it is
 
 export const norm = (s: any) => String(s ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
 const num = (v: any) => (v === '' || v == null || Number.isNaN(+v) || +v <= 0 ? null : +v);
@@ -18,10 +18,11 @@ const LABEL = { sch: ['🗓️', 'Current schedule'], schi: ['✨', 'Ideal sched
 /** Every activity, sub-activity, habit and sub-habit, once each (by name), A–Z. */
 export function activities(lists: { sch?: any[]; schi?: any[]; hab?: any[] }): Activity[] {
   const by = new Map<string, Activity>();
-  const put = (name: string, photo: any, mins: any, use: Use, notes?: any, cat?: any) => {
+  const put = (name: string, photo: any, mins: any, use: Use, notes?: any, cat?: any, delegatable?: boolean) => {
     const key = norm(name);
     if (!key) return;
-    const a = by.get(key) || { key, name: String(name).trim(), photo: null, mins: null, notes: '', uses: [] };
+    const a = by.get(key) || { key, name: String(name).trim(), photo: null, mins: null, notes: '', delegatable: false, uses: [] };
+    if (delegatable) a.delegatable = true;
     if (!a.photo && photo) a.photo = photo;
     if (!a.notes && String(notes ?? '').trim()) a.notes = String(notes).trim();
     if (a.mins == null) a.mins = num(mins);
@@ -31,14 +32,14 @@ export function activities(lists: { sch?: any[]; schi?: any[]; hab?: any[] }): A
   };
   (['sch', 'schi'] as const).forEach((k) => (lists[k] || []).forEach((r) => {
     if (r.arch) return;
-    put(r.title, r.photo, span(r), { k, id: r.id, where: `${LABEL[k][0]} ${LABEL[k][1]}${r.from ? ` · ${r.from}` : ''}`, main: true }, r.notes, r.cat);
-    if (Array.isArray(r.sub)) r.sub.forEach((x: any) => { if (x && typeof x.t === 'string') put(x.t, x.p, x.m, { k, id: r.id, where: `${LABEL[k][0]} ${r.title || 'Untitled'}`, main: false }, x.n, x.c || r.cat); });
+    put(r.title, r.photo, span(r), { k, id: r.id, where: `${LABEL[k][0]} ${LABEL[k][1]}${r.from ? ` · ${r.from}` : ''}`, main: true }, r.notes, r.cat, r.delegatable);
+    if (Array.isArray(r.sub)) r.sub.forEach((x: any) => { if (x && typeof x.t === 'string') put(x.t, x.p, x.m, { k, id: r.id, where: `${LABEL[k][0]} ${r.title || 'Untitled'}`, main: false }, x.n, x.c || r.cat, x.delegatable); });
   }));
   const habs = lists.hab || [];
   habs.forEach((h) => {
     if (h.arch) return;
     const main = h.parent ? habs.find((m) => String(m.id) === String(h.parent)) : null;
-    put(h.name, h.photo, num(h.minDur) ?? span(h), { k: 'hab', id: h.id, where: main ? `🎯 ${main.name || 'Habit'}` : '🎯 Habit', main: !h.parent }, h.notes, h.cat);
+    put(h.name, h.photo, num(h.minDur) ?? span(h), { k: 'hab', id: h.id, where: main ? `🎯 ${main.name || 'Habit'}` : '🎯 Habit', main: !h.parent }, h.notes, h.cat, h.delegatable);
   });
   return [...by.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
@@ -58,11 +59,11 @@ export function applyToSchedules(lists: { sch?: any[]; schi?: any[] }, key: stri
       if (!isIt && !inSub) return r;
       hit = true;
       let row = { ...r, edited: now };
-      if (isIt) row = { ...row, title: ch.name, photo: rowPhoto(k, r), ...(k === 'schi' ? { minDur: ch.mins ?? '' } : {}), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}) };
+      if (isIt) row = { ...row, ...(ch.delegatable !== undefined ? { delegatable: ch.delegatable } : {}), title: ch.name, photo: rowPhoto(k, r), ...(k === 'schi' ? { minDur: ch.mins ?? '' } : {}), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}) };
       if (inSub) row.sub = r.sub.map((x: any) => {
         if (norm(x?.t) !== key) return x;
         const { p, m, ...rest } = x;
-        const out: any = { ...rest, t: ch.name, ...(ch.mins != null ? { m: ch.mins } : {}), ...(itemPhoto ? { p: itemPhoto } : {}) };
+        const out: any = { ...rest, ...(ch.delegatable !== undefined ? { delegatable: ch.delegatable } : {}), t: ch.name, ...(ch.mins != null ? { m: ch.mins } : {}), ...(itemPhoto ? { p: itemPhoto } : {}) };
         if (ch.notes !== undefined) { if (ch.notes) out.n = ch.notes; else delete out.n; }
         // a sub-activity's own life area (blank: its activity's)
         if (ch.cat !== undefined) { if (ch.cat && ch.cat !== row.cat) out.c = ch.cat; else delete out.c; }
@@ -80,3 +81,29 @@ export const activityNamed = (lists: { sch?: any[]; schi?: any[]; hab?: any[] },
   const key = norm(name);
   return key ? activities(lists).find((a) => a.key === key) : undefined;
 };
+
+export const delegationLabel = (value: boolean) => value ? 'Delegatable' : 'Non-delegatable';
+
+/** Names are shared in Activity list; linked sub-timers must resolve the step rather than its parent. */
+export function timerDelegatable(entry: any, list: (k: string) => any[]): boolean {
+  const link = String(entry.todoId || '');
+  const match = /^(schi?|schisub|schsub|hab):([^:]+)(?::(.*))?$/.exec(link);
+  if (match) {
+    const kind = match[1], k = kind.startsWith('schi') ? 'schi' : kind.startsWith('sch') ? 'sch' : 'hab';
+    const row = list(k).find((r: any) => String(r.id) === match[2]);
+    if (!row) return false;
+    if (k === 'hab') return !!row.delegatable;
+    let name = '';
+    if (kind.endsWith('sub')) { try { name = decodeURIComponent(match[3] || ''); } catch { return false; } }
+    else if (String(entry.task || '').includes(' › ')) name = String(entry.task).split(' › ').slice(1).join(' › ');
+    if (name) return !!(Array.isArray(row.sub) && row.sub.find((x: any) => norm(x.t) === norm(name))?.delegatable);
+    return !!row.delegatable;
+  }
+  return activities({ sch: list('sch'), schi: list('schi'), hab: list('hab') }).find((a) => a.key === norm(entry.task))?.delegatable || false;
+}
+
+export function delegationCounts(rows: { delegatable?: boolean }[]) {
+  const counts = { Delegatable: 0, 'Non-delegatable': 0 };
+  rows.forEach((r) => counts[delegationLabel(!!r.delegatable)]++);
+  return counts;
+}

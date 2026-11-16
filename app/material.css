@@ -297,3 +297,6 @@ thead th:first-child{border-top-left-radius:8px}thead th:last-child{border-top-r
 :root[data-look="glass"] tr.picked td,:root[data-look="glass"] table.freeze tr.picked td.selcol,:root[data-look="glass"] table.freeze tr.picked td.tname{background:color-mix(in srgb,var(--ac) 16%,var(--glass-solid))}
 :root[data-look="glass"] tr.picked{background:none}
 :root[data-look="glass"] .tw td{border-bottom-color:color-mix(in srgb,var(--tx) 10%,transparent)}:root[data-look="glass"] table.freeze th.tname,:root[data-look="glass"] table.freeze td.tname{box-shadow:inset -1px 0 0 color-mix(in srgb,var(--tx) 10%,transparent)}
+
+/* Daily summaries match the journal surface when vintage paper is off. */
+.jr-money,.jr-food,.day-moods,.day-spent{background:var(--sf)}

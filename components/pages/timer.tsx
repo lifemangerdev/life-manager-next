@@ -1,4 +1,5 @@
 'use client';
+import { delegationLabel, timerDelegatable } from '@/lib/activityList';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
 import { createPortal } from 'react-dom';
@@ -632,6 +633,7 @@ function TimeAnalytics() {
         {inWork
           ? <TimeChart mode={chart} title="🧩 By business area" rows={group((r) => (r.wcat ? `${wcatIcon(list, r.wcat) ? wcatIcon(list, r.wcat) + ' ' : ''}${r.wcat}` : ''))} />
           : <TimeChart mode={chart} title="🧩 By category" rows={group((r) => (r.cat ? prodLabel(list(PROD_CATS_KEY), r.cat) : ''))} />}
+        <TimeChart mode={chart} title="🤝 Delegatable vs non-delegatable — time" rows={group((r) => delegationLabel(timerDelegatable(r, list)))} />
         <TimeChart mode={chart} title="📝 By task" rows={group((r) => String(r.task || '').trim())} />
       </div>
     </>

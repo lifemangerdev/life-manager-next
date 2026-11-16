@@ -1,4 +1,6 @@
 'use client';
+import { scheduleTimerMatches, RUN_KEY } from '@/lib/timerCore';
+import { stopTimer } from './pages/timer';
 import { createPortal } from 'react-dom';
 import { scheduleDayMinute } from '@/lib/shiftSchedule';
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
@@ -1310,7 +1312,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
 
 /* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's Sub ---------- */
 
-type CheckItem = { t: string; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
+type CheckItem = { t: string; delegatable?: boolean; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
 /** A stored checklist; notes saved as plain text before become one unticked item per line. */
 export const checkItems = (v: any): CheckItem[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
@@ -2278,7 +2280,7 @@ export function Crud({
   ownView?: OwnView | OwnView[];
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
 }) {
-  const { S, add, del, patch, list, readOnly } = useStore();
+  const { S, add, del, patch, list, readOnly, setKey } = useStore();
   const linkedIds = new Set(additionalRows.map((r: any) => r.id));
   const isLinked = (r: any) => linkedIds.has(r.id);
   if (readOnly) { editable = false; noAdd = true; duplicable = false; bulk = undefined; reorderable = false; doneTick = undefined; rowAct = undefined; }
@@ -2573,6 +2575,11 @@ export function Crud({
     if (asOf) return asOf.save(r, { [f.n]: v });
     const after = { ...r, [f.n]: v, edited: new Date().toISOString() };
     patch(k, r.id, after);
+    if ((k === 'sch' || k === 'schi') && f.n === 'sub') {
+      const before = checkItems(r.sub);
+      const completed = checkItems(v).some((x, i) => x.d && !before[i]?.d && scheduleTimerMatches(S[RUN_KEY], k, r, x.t));
+      if (completed) stopTimer(S[RUN_KEY], add, setKey);
+    }
     onEdited?.(r, after);
   };
   const nameNote = (r: any) => notesUnderName && String(r.notes || '').trim() ? <RichText text={r.notes} className="expense-name-note" /> : null;

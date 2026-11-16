@@ -60,7 +60,7 @@ export function ActivityList() {
               <li key={a.key}>
                 <span className="act-pic">{a.photo ? <AttImg att={a.photo} alt="" className="logo" /> : <span aria-hidden="true">🧩</span>}</span>
                 <span className="act-main">
-                  <b>{a.name}</b>{' '}<LevelBadge a={a} />{a.cat ? <span className="tag" title="Life area"> {prodLabel(cats, a.cat)}</span> : null}{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}
+                  <b>{a.name}</b><span className="tag">{a.delegatable ? 'Delegatable' : 'Non-delegatable'}</span>{' '}<LevelBadge a={a} />{a.cat ? <span className="tag" title="Life area"> {prodLabel(cats, a.cat)}</span> : null}{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}
                   {a.notes ? <span className="act-notes mu">🗒️ {a.notes}</span> : null}
                   <span className="act-uses">
                     {a.uses.map((u) => <button key={`${u.k}-${u.id}-${u.main}`} type="button" className={'tag' + (u.main ? ' act-main-use' : '')} title={u.main ? 'The activity itself — open it' : 'A sub-activity of it — open it'} onClick={() => nav(...OPEN[u.k])}>{u.main ? '' : '↳ '}{u.where}</button>)}
@@ -86,7 +86,7 @@ export function ActivityList() {
         Object.entries(lists).forEach(([k, rows]) => setKey(k, rows));
         for (const u of edit.uses.filter((x) => x.k === 'hab')) {
           const h = list('hab').find((x: any) => String(x.id) === String(u.id));
-          if (h) patch('hab', h.id, { name: ch.name, minDur: ch.mins ?? '', photo: await own('hab', h), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}), edited: new Date().toISOString() });
+          if (h) patch('hab', h.id, { ...(ch.delegatable !== undefined ? { delegatable: ch.delegatable } : {}), name: ch.name, minDur: ch.mins ?? '', photo: await own('hab', h), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}), edited: new Date().toISOString() });
         }
         setEdit(null);
       }} /> : null}
@@ -106,17 +106,19 @@ function EditActivity({ a, cats, catLabel, onClose, onSave }: { a: Activity; cat
   const [mins, setMins] = useState(a.mins == null ? '' : String(a.mins));
   const [photo, setPhoto] = useState<any>(a.photo);
   const [notes, setNotes] = useState(a.notes || '');
+  const [delegatable, setDelegatable] = useState(a.delegatable);
   const [cat, setCat] = useState(a.cat || '');
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     // notes go everywhere only when changed here (each place keeps its own otherwise)
-    onSave({ name: name.trim(), mins: mins.trim() && +mins > 0 ? +mins : null, photo, ...(notes.trim() !== (a.notes || '') ? { notes: notes.trim() } : {}), ...(cat !== (a.cat || '') ? { cat } : {}) });
+    onSave({ delegatable, name: name.trim(), mins: mins.trim() && +mins > 0 ? +mins : null, photo, ...(notes.trim() !== (a.notes || '') ? { notes: notes.trim() } : {}), ...(cat !== (a.cat || '') ? { cat } : {}) });
   };
   return (
     <Popup title={`✏️ ${a.name}`} onClose={onClose}>
       <form onSubmit={submit} className="act-edit">
         <label>🧩 Name<input value={name} onChange={(e) => setName(e.target.value)} required autoFocus /></label>
+        <label>🤝 Is delegatable?<input type="checkbox" checked={delegatable} onChange={(e) => setDelegatable(e.target.checked)} /></label>
         <label>⏱️ Duration (min)<input type="text" inputMode="decimal" value={mins} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value)) setMins(e.target.value); }} placeholder="e.g. 3" /></label>
         <label>🧩 Life area<select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">—</option>{[...new Set([...cats, ...(a.cat ? [a.cat] : [])])].map((c) => <option key={c} value={c}>{catLabel(c)}</option>)}</select></label>
         <div className="mf"><span>🖼️ Photo</span> <CheckPhoto p={photo} onSet={setPhoto} /></div>

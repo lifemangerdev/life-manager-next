@@ -1,4 +1,6 @@
 'use client';
+import { delegationLabel, delegationCounts } from '@/lib/activityList';
+import { scheduleTimerMatches } from '@/lib/timerCore';
 import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
 import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
@@ -1292,11 +1294,14 @@ export function Habits() {
             <button role="tab" aria-selected={htab === 'an'} className={htab === 'an' ? 'on' : ''} onClick={() => setHtab('an')}>📊 Analytics</button>
           </div>
           {htab === 'an' ? (
+            <>
             <Stats>
               <Stat l="Done today" v={`${hs.filter((h: any) => hDone(h, t)).length} / ${hs.length}`} />
               <Stat l="Best current streak" v={`${Math.max(0, ...hs.map(hStreak))} days`} />
               <Stat l="Last 30 days" v={`${rate}%`} />
             </Stats>
+            <div className="pie-grid"><Pie title="🤝 Delegatable vs non-delegatable — habits" data={delegationCounts(hs)} /><Pie title="🤝 Completed today by delegatability" data={delegationCounts(hs.filter((h: any) => hDone(h, t)))} /></div>
+            </>
           ) : null}
           {htab === 'track' ? <>
           {/* not asked in 💼 Work */}
@@ -1753,6 +1758,13 @@ function ScheduleByCategory({ k, title }: { k: string; title: string }) {
   const [mode, setMode] = useChartMode('sched-cat-' + k);
   const by: Record<string, number> = {};
   list(k).forEach((x: any) => { const h = weeklyHours(x) / 7, c = prodLabel(list(PROD_CATS_KEY), x.cat || 'Other'); if (h) by[c] = (by[c] || 0) + h; });
+  const delegation: Record<string, number> = {};
+  const subDelegation: Record<string, number> = {};
+  list(k).filter((r: any) => !r.arch).forEach((r: any) => {
+    const label = delegationLabel(!!r.delegatable);
+    delegation[label] = (delegation[label] || 0) + 1;
+    checkItems(r.sub).forEach((x) => { const label = delegationLabel(!!x.delegatable); subDelegation[label] = (subDelegation[label] || 0) + 1; });
+  });
   const planned = Object.values(by).reduce((a, v) => a + v, 0);
   Object.keys(by).forEach((c) => (by[c] = Math.round(by[c] * 10) / 10));
   if (planned > 0 && planned < 24) by['⬜ Unscheduled'] = Math.round((24 - planned) * 10) / 10;
@@ -1764,6 +1776,8 @@ function ScheduleByCategory({ k, title }: { k: string; title: string }) {
       </div>
       <div className="pie-grid">
         <Pie mode={mode} title={title} data={by} fmt={fmtH} />
+        <Pie mode={mode} title="🤝 Delegatable vs non-delegatable — activities" data={delegation} />
+        <Pie mode={mode} title="🤝 Delegatable vs non-delegatable — sub-activities" data={subDelegation} />
       </div>
       {planned > 24 ? <p className="mu" style={{ fontSize: 12, color: 'var(--am)' }}>⚠️ Activities add up to {fmtH(planned)} a day — more than 24 hours, so some overlap.</p> : null}
     </>
@@ -1938,11 +1952,14 @@ function useSameSteps(k: 'sch' | 'schi') {
 /** ✓ A schedule activity's own tick: its own, apart from its sub-activities (ticking one doesn't tick or clear the others). */
 export const schDone = (r: any) => !!r.done;
 function useSchTick(k: 'sch' | 'schi') {
-  const { patch } = useStore();
+  const { S, patch, add, setKey } = useStore();
   return {
     get: schDone,
     // the activity alone: its sub-activities keep their own ticks
-    set: (r: any, v: boolean) => patch(k, r.id, { done: v, missed: false, edited: new Date().toISOString() }),
+    set: (r: any, v: boolean) => {
+      patch(k, r.id, { done: v, missed: false, edited: new Date().toISOString() });
+      if (v && scheduleTimerMatches(S[RUN_KEY], k, r)) stopTimer(S[RUN_KEY], add, setKey);
+    },
     missed: (r: any) => !!r.missed,
     setMissed: (r: any, missed: boolean) => patch(k, r.id, { missed, done: false, edited: new Date().toISOString() }),
   };
@@ -3449,7 +3466,7 @@ export function WhatIAte({ date }: { date: string }) {
   const slots = MEAL_ORDER.filter((l) => planned.some((x) => x.slot === l) || eaten.some((m: any) => m.meal === l));
   const unslotted = eaten.filter((m: any) => !MEAL_ORDER.includes(m.meal));
   return (
-    <div className="jr-ate">
+    <div className="jr-ate jr-food">
       <h4>🍱 What to eat today &amp; what I ate today? <small className="mu" style={{ fontWeight: 400 }}>from your {planned.length ? 'Meal planner and ' : ''}Food logger</small></h4>
       {planned.length ? (
         <ul>

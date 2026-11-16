@@ -49,13 +49,16 @@ it('Lists › Activity list shows them, and ✏️ saves everywhere (habits too)
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === '↳ Sub-activities') as HTMLElement).click(); });
   expect([...el.querySelectorAll('.actlist b')].map((b) => b.textContent)).toEqual(['Bath', 'Toothbrushing']);
   await act(async () => { (el.querySelector('[aria-label="Edit Toothbrushing"]') as HTMLElement).click(); });
+  const delegatable = el.querySelector('.act-edit input[type=checkbox]') as HTMLInputElement;
+  expect(delegatable).toBeTruthy();
+  await act(async () => { delegatable.click(); });
   const name = el.querySelector('.act-edit input') as HTMLInputElement;
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'Brush teeth'); name.dispatchEvent(new Event('input', { bubbles: true })); });
   await act(async () => { (el.querySelector('.act-edit') as HTMLFormElement).requestSubmit(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   expect(setKey.mock.calls.map((c) => c[0]).sort()).toEqual(['sch', 'schi']);
-  expect(setKey.mock.calls.find((c) => c[0] === 'schi')![1][0].sub[0]).toMatchObject({ t: 'Brush teeth', m: 3, p: pic });
-  expect(patch).toHaveBeenCalledWith('hab', 6, expect.objectContaining({ name: 'Brush teeth', minDur: 3 }));
+  expect(setKey.mock.calls.find((c) => c[0] === 'schi')![1][0].sub[0]).toMatchObject({ t: 'Brush teeth', m: 3, p: pic, delegatable: true });
+  expect(patch).toHaveBeenCalledWith('hab', 6, expect.objectContaining({ name: 'Brush teeth', minDur: 3, delegatable: true }));
   await act(async () => { root.unmount(); });
 });
 
