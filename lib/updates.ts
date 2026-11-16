@@ -25,6 +25,7 @@ export const UPDATES: Update[] = [
       '👤 / 💼 Projects are personal or for a business / job, with All → Personal → each tabs and the switch',
       '📋 An organization’s page: its places in tables (co-working it runs, built, office in, malls with its shop, any other link): locality, city, status, contact, website',
       '🔎 Places › bulk edit: the value to set is picked from a searchable dropdown',
+      '🏢 Each business and job opens as a page: 🎯 leads (🔥 hot · 🌤️ warm · 🧊 cold), 🛒 customers, 🏪 vendors, 👥 team',
       '🎯 Organizations: Lead status (not a lead, not contacted, not reachable, interested: hot / warm / cold, customer, not interested) instead of the Lead? / Customer? ticks',
       '🏢 Lists › Organization shows organizations only (no Contacts section)',
       '💬 Contacts and organizations: a Comments section on each one’s page (dated, edit or delete); 💬 a Comments button on each organization',

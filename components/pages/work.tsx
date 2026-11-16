@@ -3,10 +3,14 @@ import { useStore } from '@/lib/store';
 import { money, sumOf, today } from '@/lib/util';
 import { Stat, Stats, Tabbed } from '../ui';
 import { Crud, Hint } from '../Crud';
-import { inBiz } from '@/lib/config';
+import { inBiz, jobLabel } from '@/lib/config';
+import { useState } from 'react';
+import { WorkPage } from '../WorkPage';
 
 export function Jobs() {
   const { list, add } = useStore();
+  // 🏢 a job opens as its page: leads, customers, vendors, team
+  const [open, setOpen] = useState<any>(null);
   // a company typed on a job that isn't in Vendors yet is added there
   const addVendor = (j: any) => {
     const v = String(j.company || '').trim();
@@ -33,7 +37,8 @@ export function Jobs() {
       main={
         <>
           <Hint>Leave the end date empty for your current job.</Hint>
-          <Crud k="wk" empty="No jobs added yet." editable confirmDelete="job" onAdded={addVendor} onEdited={(_, j) => addVendor(j)} />
+          <Crud k="wk" empty="No jobs added yet." editable confirmDelete="job" onAdded={addVendor} onEdited={(_, j) => addVendor(j)} onOpen={(j) => setOpen(j)} />
+          {open ? <WorkPage bizKey={`wk:${open.id}`} title={jobLabel(open)} onClose={() => setOpen(null)} /> : null}
         </>
       }
     />
@@ -78,6 +83,8 @@ export function Freelance() {
 
 export function Business() {
   const { list } = useStore();
+  // 🏢 a business opens as its page: leads, customers, vendors, team
+  const [open, setOpen] = useState<any>(null);
   const r = list('biz');
   const customersOf = (b: any) => list('con').filter((c: any) => {
     const selected = ([] as string[]).concat(c.bizRel || []).filter((value) => ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'].includes(value));
@@ -99,9 +106,10 @@ export function Business() {
       main={
         <>
           <Hint>Businesses you own, run or have invested in. Leave “Closed / sold on” empty while it’s running.</Hint>
-          <Crud k="biz" empty="No businesses added yet." editable reorderable confirmDelete="business" defaults={{ status: 'Active' }}
+          <Crud k="biz" empty="No businesses added yet." editable reorderable onOpen={(b) => setOpen(b)} confirmDelete="business" defaults={{ status: 'Active' }}
             // contacts marked "Also a customer?" of this business
             extra={[{ l: 'Customers', ic: '🛒', cell: (b) => { const cs = customersOf(b); return cs.length ? <span title={cs.map((c: any) => c.name).join(', ')}>🛒 {cs.length} · {cs.slice(0, 3).map((c: any) => c.nick || c.name).join(', ')}{cs.length > 3 ? '…' : ''}</span> : null; } }]} />
+          {open ? <WorkPage bizKey={String(open.id)} title={`🏢 ${open.name || 'Business'}`} onClose={() => setOpen(null)} /> : null}
         </>
       }
     />
