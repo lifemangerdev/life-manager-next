@@ -88,6 +88,7 @@ export type Field = {
   split?: string; // 'select' with grouped choices: asked as two dropdowns — the main choice, then (this label) one of its subs
   alt?: { when: [string, string[]]; opts: (list: (k: string) => any[], dep: string) => any[]; vic?: (list: (k: string) => any[], v: string) => string }; // 'select': other choices while another field has one of these (dep: its value) values ('*' = any)
   create?: string; // 'combo': a name that isn't suggested yet is offered as "＋ Create <create> “…”" (e.g. a new merchant)
+  createAs?: [string, string][]; // 'combo': instead, one "＋ Add “…” as …" per list (e.g. [['con', '👤 a person (contact)'], ['ven', '🏪 a shop / business']]); picking one adds it there at once
   noCreate?: boolean; // chips: only configured suggestions may be selected; typing a new value is not allowed
   addNew?: string; // 'ref': a "＋ Add a new …" choice that creates the row (named as typed) in the referenced list and picks it
   addNewWith?: Record<string, any>; // 'ref' with addNew: more starting values for the row it creates (e.g. a debt you owe)
@@ -650,7 +651,7 @@ export const C: Record<string, Collection> = {
       // contact); paying the brand itself (its own site or store) ticks "Paid the brand directly", which makes the brand who you paid
       f('brand', 'Brand', '🏷️', 'combo', { opt: true, ph: 'e.g. Colgate', from: [['ven', 'name', '🏪 Vendor'], ['exp', 'brand'], ['bud', 'brands']], logoFrom: ['ven', 'name', 'logo'], filter: true, create: 'brand', quiet: true }),
       f('direct', 'Paid the brand directly', '🏷️', 'checkbox', { mini: true }),
-      f('merch', 'Paid to', '🏪', 'combo', { opt: true, hideWhen: ['direct', ['on']], ph: 'A shop, app or person, e.g. Blinkit, the local shop, Ravi', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['con', 'name', '👤 Contact', contactPhoneLabel], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee' }),
+      f('merch', 'Paid to', '🏪', 'combo', { opt: true, hideWhen: ['direct', ['on']], ph: 'A shop, app or person, e.g. Blinkit, the local shop, Ravi', from: [['ven', 'name', '🏪 Vendor'], ...OWN_WORK, ['con', 'name', '👤 Contact', contactPhoneLabel], ['exp', 'merch']], logoFrom: ['ven', 'name', 'logo'], create: 'payee', createAs: [['con', '👤 a person (Contacts)'], ['ven', '🏪 a shop / business (Organization)']] }),
       f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. trip, office' }),
       f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this expense' }),
       // set from "To" when it names a contact (kept for their ledger; not asked separately)
@@ -1615,6 +1616,7 @@ export const C: Record<string, Collection> = {
       f('notes', 'Notes', '🗒️'),
     ],
     sort: 'name',
+    unique: 'name', // 🏢 no two organizations / vendors with the same name (any case or spacing)
     asc: true,
     // the add / edit form in two boxes: who they are, and the rest
     sections: [

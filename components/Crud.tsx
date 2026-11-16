@@ -329,7 +329,7 @@ function useSuggestions(f: Field, k: string): Sug[] {
 }
 
 /** Dropdown under a text input: opens on focus, filters as you type, arrow keys + Enter or click to pick. */
-function useDropdown(items: Sug[], q: string, onPick: (v: string) => void, create?: (v: string) => boolean, noun = '', swatch = false) {
+function useDropdown(items: Sug[], q: string, onPick: (v: string, as?: string) => void, create?: (v: string) => boolean, noun = '', swatch = false, createAs?: [string, string][]) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const needle = q.trim().toLowerCase();
@@ -338,8 +338,9 @@ function useDropdown(items: Sug[], q: string, onPick: (v: string) => void, creat
   const matches = items.filter((s) => !needle || s.v.toLowerCase().includes(needle) || (digits.length >= 3 && !!s.after && s.after.replace(/\D/g, '').includes(digits))).slice(0, 300);
   // `create`: typing something that isn't one of the choices offers "＋ Create" for it (last, or first when nothing matches)
   const offer = !!create && !!needle && !items.some((s) => s.v.toLowerCase() === needle) && create(q.trim());
-  const shown: (Sug & { isNew?: boolean })[] = offer ? [...matches, { v: q.trim(), isNew: true }] : matches;
-  const pick = (v: string) => { onPick(v); setOpen(false); setHi(0); };
+  // `createAs`: one "＋ Add “…” as …" per kind (a contact, a vendor…)
+  const shown: (Sug & { isNew?: boolean; as?: [string, string] })[] = offer ? [...matches, ...(createAs?.length ? createAs.map((a) => ({ v: q.trim(), isNew: true, as: a })) : [{ v: q.trim(), isNew: true }])] : matches;
+  const pick = (v: string, as?: string) => { onPick(v, as); setOpen(false); setHi(0); };
   const inputProps = {
     onFocus: () => setOpen(true),
     onClick: () => setOpen(true),
@@ -356,7 +357,7 @@ function useDropdown(items: Sug[], q: string, onPick: (v: string) => void, creat
       setHi((h) => Math.max(0, Math.min(shown.length - 1, h + (e.key === 'ArrowDown' ? 1 : -1))));
       return true;
     }
-    if (e.key === 'Enter' && open && shown[hi] && needle) { e.preventDefault(); pick(shown[hi].v); return true; }
+    if (e.key === 'Enter' && open && shown[hi] && needle) { e.preventDefault(); pick(shown[hi].v, shown[hi].as?.[0]); return true; }
     if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); return true; }
     return false;
   };
@@ -365,15 +366,15 @@ function useDropdown(items: Sug[], q: string, onPick: (v: string) => void, creat
       <ul className="sug-list" role="listbox">
         {shown.map((s, i) => (
           <li
-            key={s.v}
+            key={s.v + (s.as ? `|${s.as[0]}` : '')}
             role="option"
             aria-selected={i === hi}
             className={i === hi ? 'on' : ''}
             onMouseEnter={() => setHi(i)}
             // mousedown, not click: keeps focus in the input so onBlur doesn't close the list first
-            onMouseDown={(e) => { e.preventDefault(); pick(s.v); }}
+            onMouseDown={(e) => { e.preventDefault(); pick(s.v, s.as?.[0]); }}
           >
-            {s.isNew ? <span className="sug-new">＋ Create {noun ? `${noun} ` : ''}“{s.v}”</span> : <>
+            {s.isNew ? <span className="sug-new">{s.as ? <>＋ Add “{s.v}” as {s.as[1]}</> : <>＋ Create {noun ? `${noun} ` : ''}“{s.v}”</>}</span> : <>
             {s.img ? <AttImg att={s.img} alt="" className="logo" /> : null}
             {swatch ? <Swatch c={s.v} /> : null}
             <span>{s.v}{s.after ? <span className="mu"> {s.after}</span> : null}</span>
@@ -508,7 +509,20 @@ export function Combo({ f: field, k, initial }: { f: Field; k: string; initial: 
   const items = useSuggestions(f, k);
   const [q, setQ] = useState(initial);
   // `create` (e.g. 'merchant'): a name that isn't one of the suggestions is offered as "＋ Create merchant “…”"
-  const dd = useDropdown(items, q, (v) => setFieldValue(ref.current!, v), f.create ? () => true : undefined, f.create || '');
+  const { list: lst, add: addRow } = useStore();
+  const scope = useScope();
+  // ＋ Add “…” as a contact / a vendor: added there now, so it's found by name when the row is saved
+  const pickAs = (v: string, as?: string) => {
+    setFieldValue(ref.current!, v);
+    const n = v.trim(), low = n.toLowerCase();
+    if (!as || !n) return;
+    const now = new Date().toISOString();
+    if (as === 'con' && !lst('con').some((x: any) => String(x.name || '').trim().toLowerCase() === low))
+      addRow('con', { id: Date.now(), created: now, name: n, cc: '+91', side: scope === 'work' ? 'Professional' : 'Personal', close: 'Not so close', langs: [] });
+    if (as === 'ven' && !lst('ven').some((x: any) => String(x.name || '').trim().toLowerCase() === low))
+      addRow('ven', { id: Date.now(), name: n, logo: null, web: '', phone: '', addr: '', notes: '', created: now });
+  };
+  const dd = useDropdown(items, q, pickAs, f.create || f.createAs ? () => true : undefined, f.create || '', false, f.createAs);
   return (
     <div className="sug">
       <input
