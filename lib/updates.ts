@@ -22,6 +22,7 @@ export const UPDATES: Update[] = [
       '🔎 Photos search bar; searchable 🏷️ Category in the Time Tracker',
       '⚙️ Settings: fold each box by its title, ▾ Expand all / ▸ Collapse all; 🆕 this Updates timeline',
       '🔥 The journal’s Habit tracker status? shows that day’s habits',
+      '🏔️ Vision and Goals: 📅 Today first, then ⚠️ Overdue; scheduled Buy ASAP items read “Buy …”; ＋ Add (goal or todo)',
       '🫂 Journal: Whom I met today? lists the contacts you first met that day',
       '📒 Personal mode hides accounting: accounting heads, debt terms and Statements',
       '🏠 Expenses: Related to Household (home and family), with a Personal vs household chart',

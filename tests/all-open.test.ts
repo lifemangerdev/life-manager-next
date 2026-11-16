@@ -66,7 +66,7 @@ it('Vision and Goals › All: 📅 Today and 🌅 Tomorrow list the goals and ta
   localStorage.removeItem('lifemgr-goal-level');
 });
 
-it('Vision and Goals › All: ⚠️ Overdue lists open goals and tasks whose date has passed, before Today', async () => {
+it('Vision and Goals › All: ⚠️ Overdue lists open goals and tasks whose date has passed, after Today', async () => {
   rows.todo.push({ id: 5, text: 'File taxes', due: '2020-03-31', status: 'Not started' }, { id: 6, text: 'Done long ago', due: '2020-01-01', status: 'Completed' });
   rows.goal.push({ id: 7, title: 'Learn Spanish', share: 'Personal', status: 'In progress', by: '2021-01-01' });
   localStorage.setItem('lifemgr-goal-level', 'all');
@@ -79,7 +79,7 @@ it('Vision and Goals › All: ⚠️ Overdue lists open goals and tasks whose da
   expect(over.textContent).not.toContain('Done long ago');
   // it comes before Today
   const secs = [...el.querySelectorAll('.goals-ov > section')].map((s) => s.getAttribute('aria-label'));
-  expect(secs.indexOf('Overdue')).toBeLessThan(secs.indexOf('Today'));
+  expect(secs.indexOf('Today')).toBeLessThan(secs.indexOf('Overdue'));
   rows.todo.splice(rows.todo.findIndex((r) => r.id === 5), 2); rows.goal.pop();
   localStorage.removeItem('lifemgr-goal-level');
 });

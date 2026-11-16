@@ -129,7 +129,8 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
       ...g, id: `goal-todo:${g.id}`, parent: g.parent ? `goal-todo:${g.parent}` : '',
       text: g.title, due: g.by, overviewGoal: g,
     })),
-    ...asap.filter((b: any) => b.due).map((b: any) => ({ ...b, id: `budget:${b.id}`, parent: '', text: b.name, overviewBudget: b })),
+    // ⚡ a Buy ASAP item with a date reads as a task: "Buy …"
+    ...asap.filter((b: any) => b.due).map((b: any) => ({ ...b, id: `budget:${b.id}`, parent: '', text: /^buy\b/i.test(String(b.name || '')) ? b.name : `Buy ${b.name || 'item'}`, overviewBudget: b })),
   ]
     .sort((a: any, b: any) => String(a.due || '9999').localeCompare(String(b.due || '9999')) || (a.ord ?? 1e9) - (b.ord ?? 1e9));
   const tasks = searchOverviewTasks(openTasks, query, matches);
@@ -162,7 +163,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const [openKids, setOpenKids] = useState<Set<string>>(new Set());
   const flipKids = (r: any) => setOpenKids((o) => { const n = new Set(o); if (n.has(String(r.id))) n.delete(String(r.id)); else n.add(String(r.id)); return n; });
   const taskRow = (r: any, depth: number, seen: Set<string>, dated = false): ReactNode => {
-    if (r.overviewBudget) return purchaseRow(r.overviewBudget);
+    if (r.overviewBudget) return purchaseRow(r.overviewBudget, true);
     if (seen.has(String(r.id))) return null;
     const sourceGoal = r.overviewGoal;
     const sourceKind = sourceGoal ? 'goal' : 'todo';
@@ -217,12 +218,13 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
       </div>
     </li>
   );
-  const purchaseRow = (b: any) => (
+  // `scheduled`: in 📅 Today / ⚠️ Overdue / 🌅 Tomorrow it reads as a task, "Buy …"
+  const purchaseRow = (b: any, scheduled = false) => (
     <li key={`budget:${b.id}`} className="ov-row ov-goal-row" onClick={rowOpen(() => budgetApi.current?.edit(b))}>
       <div className="ov-row-body ov-item-line">
         <button type="button" className="ov-t ov-open withpic" title="Edit this budget item">
           {b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : <span aria-hidden="true">⚡ </span>}
-          {safeText(b.name) || 'Untitled item'}
+          {scheduled && !/^buy\b/i.test(safeText(b.name)) ? 'Buy ' : ''}{safeText(b.name) || 'Untitled item'}
         </button>
         <small className="mu ov-row-category">{[price(b) ? money(price(b) * (+b.qty || 1)) : '', +b.qty > 1 ? `× ${b.qty}` : '', budHave(b) ? `📦 have ${budHave(b)} of ${budNeed(b)}` : ''].filter(Boolean).join(' · ')}</small>
         {dueChip('bud', b, safeText(b.name) || 'item')}
@@ -248,15 +250,15 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         {query ? <button type="button" className="fclear" onClick={() => setQuery('')}>Clear search</button> : null}
       </div>
       <div className="lbar ov-add">
-        <button type="button" className="btn addbtn" onClick={() => goalApi.current?.add(sideDefaults(side))}>＋ Add goal</button>
+        <button type="button" className="btn addbtn" onClick={() => goalApi.current?.add(sideDefaults(side))}>＋ Add</button>
         <button type="button" className="btn addbtn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => addTask()}>＋ Add task</button>
       </div>
       </>}
-      <div className="crud-ghost"><Crud k="goal" filter={() => false} empty="" editable noAdd confirmDelete="goal" parentField="parent" childLabel="sub-goal" controller={(api) => (goalApi.current = api)} /></div>
+      <div className="crud-ghost"><Crud k="goal" addLabel="Add" filter={() => false} empty="" editable noAdd confirmDelete="goal" parentField="parent" childLabel="sub-goal" controller={(api) => (goalApi.current = api)} /></div>
     <Budget editor={(api) => { budgetApi.current = api; }} />
     <div className={'goals-ov' + (compact ? ' goals-ov-today' : '')}>
-      {/* ⚠️ Overdue (due before today, still open), 📅 Today and 🌅 Tomorrow: goals by their target date, tasks by their due date */}
-      {([['overdue', '⚠️ OVERDUE', 'Overdue', (d: string) => !!d && d < t0], ['today', '📅 TODAY', 'Today', (d: string) => d === t0], ['tomorrow', '🌅 TOMORROW', 'Tomorrow', (d: string) => d === t1]] as [string, string, string, (d: string) => boolean][]).filter(([day]) => !compact || day === 'overdue' || day === 'today').map(([day, label, aria, on]) => {
+      {/* 📅 Today, ⚠️ Overdue (due before today, still open) and 🌅 Tomorrow: goals by their target date, tasks by their due date */}
+      {([['today', '📅 TODAY', 'Today', (d: string) => d === t0], ['overdue', '⚠️ OVERDUE', 'Overdue', (d: string) => !!d && d < t0], ['tomorrow', '🌅 TOMORROW', 'Tomorrow', (d: string) => d === t1]] as [string, string, string, (d: string) => boolean][]).filter(([day]) => !compact || day === 'overdue' || day === 'today').map(([day, label, aria, on]) => {
         const dayGoals = goals.filter((g: any) => on(String(g.by || '')));
         const dayTasks = tasks.filter((r: any) => on(String(r.due || '')));
         if (day === 'overdue' && !dayGoals.length && !dayTasks.length && !query.trim()) return (
@@ -322,7 +324,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         <div className="ov-h"><h3>⚡ Buy ASAP <span className="mu">({asap.length})</span></h3><button type="button" className="fclear" onClick={() => nav('fin', 'budget#buy-asap')}>Open →</button></div>
         {asap.length ? (
           <ul className="ov-list">
-            {(allAsap ? asap : asap.slice(0, MAX)).map(purchaseRow)}
+            {(allAsap ? asap : asap.slice(0, MAX)).map((b: any) => purchaseRow(b))}
           </ul>
         ) : <p className="mu">{query.trim() ? 'No urgent purchases match this search.' : <>Nothing to buy urgently 🎉 <small>(budget items marked Important and Urgent, and out of stock, show here)</small></>}</p>}
         {asap.length > MAX ? <button type="button" className="fclear ov-more" onClick={() => setAllAsap(!allAsap)}>{allAsap ? '− Show fewer' : `＋ Show ${asap.length - MAX} more items`}</button> : null}
@@ -528,7 +530,7 @@ export function Goals() {
         {view !== 'all' ? (
           // only its pop-ups show (edit, ⧉ duplicate), for the grouped views' cards
           <div className="only-modals">
-            <Crud k="goal" filter={() => false} empty="" editable duplicable dupReset={{ arch: false }} noAdd parentField="parent" childLabel="sub-goal" controller={(api) => (goalApi.current = api)} />
+            <Crud k="goal" addLabel="Add" filter={() => false} empty="" editable duplicable dupReset={{ arch: false }} noAdd parentField="parent" childLabel="sub-goal" controller={(api) => (goalApi.current = api)} />
           </div>
         ) : null}
         <div className="sub" role="tablist" aria-label="Goals view">

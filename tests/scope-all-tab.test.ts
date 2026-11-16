@@ -61,7 +61,7 @@ it('Vision and Goals › All: vision, goals and tasks once each, with no views o
   expect(text).not.toMatch(/Double revenue|Send invoice/);
   expect(el.querySelector('[aria-label="Goals view"], [aria-label="Todo view"]')).toBeNull();
   for (const h of ['🌟 Vision', '🏔️ Goals', '✅ Todo']) expect([...el.querySelectorAll('.ov-h h3')].map((x) => x.textContent).join('|')).toContain(h);
-  // a section's Open → goes to its tab (after ⚠️ Overdue, 📅 Today, 🌅 Tomorrow, 🌟 Vision and 🏔️ Goals, the 6th is ✅ Todo)
+  // a section's Open → goes to its tab (after 📅 Today, ⚠️ Overdue, 🌅 Tomorrow, 🌟 Vision and 🏔️ Goals, the 6th is ✅ Todo)
   await click(/Open →/, '.ov-sec:nth-child(6) .ov-h button');
   expect(el.querySelector('[aria-label="Vision and Goals"] [aria-selected="true"]')?.textContent).toContain('Todo');
   localStorage.removeItem('lifemgr-goal-level');
@@ -72,7 +72,7 @@ it('Vision and Goals: 📊 Analytics is a top-level tab (goals and tasks), not o
   const { Goals } = await import('@/components/pages/goals');
   const { el, click } = await mount(Goals);
   const top = () => [...el.querySelectorAll('.goals-main-level button')].map((b) => b.textContent);
-  expect(top()).toEqual(['🗂️ All', '🏔️ Goals', '✅ Todo', '🌟 Vision', '📊 Analytics']);
+  expect(top()).toEqual(['🗂️ All', '🏔️ Goals', '✅ Todo', '🌟 Vision', '🤝 Projects', '📊 Analytics']);
   const lower = () => [...el.querySelectorAll('.sub:not(.goals-main-level) button')].map((b) => b.textContent || '');
   expect(lower().some((t) => t.includes('Analytics'))).toBe(false);
   await click(/✅ Todo/, '.goals-main-level button');
