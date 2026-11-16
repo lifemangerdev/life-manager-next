@@ -23,7 +23,7 @@ it('🖼️ in 💼 Work mode only work photos show (an older one with nothing s
   const caps = [...el.querySelectorAll('button.th span')].map((x) => x.textContent);
   expect(caps).toEqual(['Opening day', 'New fryer']);
   // pin from the photo's details
-  await act(async () => { (el.querySelector('button.th:nth-of-type(2)') as HTMLButtonElement)?.click(); });
+  await act(async () => { ([...el.querySelectorAll('button.th')][1] as HTMLButtonElement)?.click(); });
   const pinBtn = [...document.querySelectorAll('.lbp button')].find((b) => /Pin to top/.test(b.textContent || '')) as HTMLButtonElement;
   await act(async () => { pinBtn.click(); });
   expect(put).toHaveBeenCalledWith(expect.objectContaining({ id: 2, pinned: expect.any(Number) }));

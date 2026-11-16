@@ -824,33 +824,41 @@ export async function photoToAlbum(p: any, album: string, caption: string, tags:
   }
 }
 
-/** Resize an image file into a full-size (1280px) and thumbnail (320px) data URL: JPEG, or for a PNG a WebP (see below). */
-export const shrinkImage = (file: File) =>
-  new Promise<{ data: string; th: string }>((res, rej) => {
-    const r = new FileReader();
-    r.onerror = rej;
-    r.onload = () => {
-      const im = new Image();
-      im.onerror = rej;
-      im.onload = () => {
-        const make = (max: number) => {
-          const k = Math.min(1, max / Math.max(im.width, im.height));
-          const c = document.createElement('canvas');
-          c.width = Math.round(im.width * k);
-          c.height = Math.round(im.height * k);
-          c.getContext('2d')!.drawImage(im, 0, 0, c.width, c.height);
-          if (file.type !== 'image/png') return c.toDataURL('image/jpeg', 0.82);
-          // a PNG (e.g. a cut-out with its background removed, a screenshot) keeps its transparency as a WebP, a fraction
-          // of a PNG's size; where WebP can't be made (older Safari): a JPEG when it has no see-through parts, else a PNG
-          const webp = c.toDataURL('image/webp', 0.85);
-          if (webp.startsWith('data:image/webp')) return webp;
-          const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
-          for (let i = 3; i < px.length; i += 4) if (px[i] < 255) return c.toDataURL('image/png');
-          return c.toDataURL('image/jpeg', 0.82);
-        };
-        res({ data: make(1280), th: make(320) });
-      };
-      im.src = r.result as string;
-    };
-    r.readAsDataURL(file);
-  });
+/**
+ * Resize an image file into a full-size (1280px) and thumbnail (320px) data URL: JPEG, or for a PNG a WebP (see below).
+ * Decoded with createImageBitmap first (it follows the photo's rotation and reads more formats), else as an <img>; a file
+ * neither can read (e.g. a HEIC on a browser without HEIC support) is kept as it is when it's under 5 MB.
+ */
+const readAsUrl = (file: Blob) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onerror = () => rej(new Error('Couldn’t read the file.')); r.onload = () => res(r.result as string); r.readAsDataURL(file); });
+const loadImg = (src: string) => new Promise<HTMLImageElement>((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error('not an image this browser can open')); im.src = src; });
+export const shrinkImage = async (file: File): Promise<{ data: string; th: string }> => {
+  let pic: ImageBitmap | HTMLImageElement | null = null;
+  try { if (typeof createImageBitmap === 'function') pic = await createImageBitmap(file, { imageOrientation: 'from-image' } as any); } catch { pic = null; }
+  if (!pic) {
+    const url = await readAsUrl(file);
+    try { pic = await loadImg(url); } catch {
+      // a format this browser can't draw (HEIC, some RAW): kept as it is when small enough
+      if (file.size <= 5 * 1024 * 1024 && /^data:image\//.test(url)) return { data: url, th: url };
+      throw new Error(`${file.name || 'This photo'} is in a format this browser can’t open${/heic|heif/i.test(file.type + file.name) ? ' (HEIC: share it as JPEG, or change the camera to “Most compatible”)' : ''}.`);
+    }
+  }
+  const w = (pic as any).width, h = (pic as any).height;
+  const make = (max: number) => {
+    const k = Math.min(1, max / Math.max(w, h));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(w * k));
+    c.height = Math.max(1, Math.round(h * k));
+    c.getContext('2d')!.drawImage(pic as any, 0, 0, c.width, c.height);
+    if (file.type !== 'image/png') return c.toDataURL('image/jpeg', 0.82);
+    // a PNG (e.g. a cut-out with its background removed, a screenshot) keeps its transparency as a WebP, a fraction
+    // of a PNG's size; where WebP can't be made (older Safari): a JPEG when it has no see-through parts, else a PNG
+    const webp = c.toDataURL('image/webp', 0.85);
+    if (webp.startsWith('data:image/webp')) return webp;
+    const px = c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data;
+    for (let i = 3; i < px.length; i += 4) if (px[i] < 255) return c.toDataURL('image/png');
+    return c.toDataURL('image/jpeg', 0.82);
+  };
+  const out = { data: make(1280), th: make(320) };
+  if ('close' in (pic as any)) (pic as any).close();
+  return out;
+};

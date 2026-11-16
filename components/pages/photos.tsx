@@ -270,6 +270,8 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
   const bgBusy = !!bg && !bg.startsWith('✓') && !bg.startsWith('Couldn');
   // thumbnail size, remembered in this browser
   const [size, setSizeState] = useState<'sm' | 'md' | 'lg'>('md');
+  // each photo's shape (width ÷ height), learned as its thumbnail loads, for the rows
+  const [ratios, setRatios] = useState<Record<string, number>>({});
   useEffect(() => { try { const v = localStorage.getItem('lifemgr-photo-size'); if (v === 'sm' || v === 'lg') setSizeState(v); } catch {} }, []);
   const setSize = (v: 'sm' | 'md' | 'lg') => { setSizeState(v); try { localStorage.setItem('lifemgr-photo-size', v); } catch {} };
 
@@ -352,15 +354,20 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       let i = 0;
       // linked photos are shown straight from their URL, nothing is downloaded
       if (link) await photoDB.put({ id: Date.now() + i++, ...meta(), url: link });
+      // each photo on its own: one that can't be read doesn't stop the rest
+      const failed: string[] = [];
       for (const file of Array.from(files || [])) {
-        const s = await shrinkImage(file);
-        await photoDB.put({ id: Date.now() + i++, ...meta(), data: s.data, th: s.th });
+        try {
+          const s = await shrinkImage(file);
+          await photoDB.put({ id: Date.now() + i++, ...meta(), data: s.data, th: s.th });
+        } catch (err: any) { failed.push(err?.message || `${file.name}: couldn’t be added`); }
       }
-      setMsg(`${i} photo${i > 1 ? 's' : ''} added ✓`);
       await reload();
+      if (failed.length) { setMsg(`${i ? `${i} added ✓ · ` : ''}${failed.length} not added: ${failed.join(' · ')}`); return; }
+      setMsg(`${i} photo${i > 1 ? 's' : ''} added ✓`);
       done();
-    } catch {
-      setMsg('Upload failed — the file may not be a supported image, or browser storage is full.');
+    } catch (err: any) {
+      setMsg(`Upload failed: ${err?.message || 'check your internet connection and try again.'}`);
     }
   };
 
@@ -455,21 +462,32 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
         </div>
       ) : null}
 
+      {pick.some ? <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><button type="button" className="fclear" onClick={async () => { for (const x of list.filter((p) => pick.has(p.id))) { await downloadPhoto(x); await new Promise((r) => setTimeout(r, 350)); } }}>⬇️ Download {list.filter((x) => pick.has(x.id)).length}</button></div> : null}
       <SelBar n={list.filter((x) => pick.has(x.id)).length} total={list.length} noun="photo" onAll={() => list.forEach((x) => { if (!pick.has(x.id)) pick.toggle(x.id); })} onClear={pick.clear} onDelete={removeMany} />
       {list.length ? (
-        <div className={`pg ${size}` + (pick.some ? ' selmode' : '')}>
-          {list.map((x) => (
-            // once something is ticked, clicking a photo ticks it instead of opening it
-            <button key={x.id} className={'th' + (pick.has(x.id) ? ' on' : '')} title={x.caption} onClick={() => (pick.some ? pick.toggle(x.id) : setOpen(x.id))}>
-              <input type="checkbox" className="selck psel" aria-label="Select photo" checked={pick.has(x.id)} onClick={(e) => e.stopPropagation()} onChange={() => pick.toggle(x.id)} />
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={x.th || x.data || x.url} alt={x.caption} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
-              {/* where it came from, e.g. 👤 a contact's photo, 📓 a journal entry's */}
-              {(() => { const u = photoUses(x, listOf)[0]; return u && u.ic !== '🖼️' ? <i className="puse" title={u.l} aria-label={u.l}>{u.ic}</i> : null; })()}
-              {x.pinned ? <i className="ppin" title="Pinned to the top" aria-label="Pinned">📌</i> : null}
-              {social ? <i className="pstat" title={`${x.pstatus || 'Idea'}${x.postOn ? ` · ${fmtDate(x.postOn)}` : ''}`}>{POST_IC[x.pstatus || 'Idea']} {x.pstatus || 'Idea'}</i> : null}
-              <span>{x.caption || fmtDate(x.date)}</span>
-            </button>
+        // 🖼️ like Google Photos / Apple Photos: by day, each photo whole (its own shape) in rows that fill the width
+        <div className={`jg-wrap ${size}` + (pick.some ? ' selmode' : '')}>
+          {dayGroups(list).map(([label, xs]) => (
+            <section key={label} className="jg-day">
+              <h4>{label} <span className="mu">· {xs.length}</span></h4>
+              <div className="jg">
+                {xs.map((x) => { const ratio = ratios[x.id] || 4 / 3; return (
+                  // once something is ticked, clicking a photo ticks it instead of opening it
+                  <button key={x.id} className={'th jgi' + (pick.has(x.id) ? ' on' : '')} title={x.caption || fmtDate(x.date)} style={{ flexGrow: ratio * 100, flexBasis: `${ratio * ROW_H[size]}px` }} onClick={() => (pick.some ? pick.toggle(x.id) : setOpen(x.id))}>
+                    <i className="jg-box" style={{ paddingBottom: `${100 / ratio}%` }} aria-hidden="true" />
+                    <input type="checkbox" className="selck psel" aria-label="Select photo" checked={pick.has(x.id)} onClick={(e) => e.stopPropagation()} onChange={() => pick.toggle(x.id)} />
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={x.th || x.data || x.url} alt={x.caption} loading="lazy" decoding="async" referrerPolicy="no-referrer"
+                      onLoad={(e) => { const im = e.currentTarget; if (im.naturalWidth && im.naturalHeight) { const r = im.naturalWidth / im.naturalHeight; if (Math.abs((ratios[x.id] || 0) - r) > 0.01) setRatios((m) => ({ ...m, [x.id]: r })); } }} />
+                    {(() => { const u = photoUses(x, listOf)[0]; return u && u.ic !== '🖼️' ? <i className="puse" title={u.l} aria-label={u.l}>{u.ic}</i> : null; })()}
+                    {x.pinned ? <i className="ppin" title="Pinned to the top" aria-label="Pinned">📌</i> : null}
+                    {social ? <i className="pstat" title={`${x.pstatus || 'Idea'}${x.postOn ? ` · ${fmtDate(x.postOn)}` : ''}`}>{POST_IC[x.pstatus || 'Idea']} {x.pstatus || 'Idea'}</i> : null}
+                    {x.caption ? <span className="jg-cap">{x.caption}</span> : null}
+                  </button>
+                ); })}
+                <span className="jg-end" aria-hidden="true" />
+              </div>
+            </section>
           ))}
         </div>
       ) : (
@@ -494,6 +512,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} aria-pressed={!!cur.pinned} onClick={() => void savePhoto(cur, { pinned: cur.pinned ? undefined : Date.now() })}>{cur.pinned ? '📌 Unpin' : '📌 Pin to top'}</button>{' '}
             {onCover ? <><button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => onCover(cur)}>🖼️ Set as album cover</button>{' '}</> : null}
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} disabled={bgBusy} onClick={() => cutOut(cur)} title="Cut out the subject, on this device (the first time downloads a ~40 MB AI model)">✂️ {bgBusy ? 'Working…' : 'Remove background'}</button>{' '}
+            <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => void downloadPhoto(cur)}>⬇️ Download</button>{' '}
             <button className="btn" onClick={() => { setOpen(null); setBg(''); }}>Close</button>{' '}
             <button className="btn" style={{ background: 'var(--rd)' }} onClick={() => setAskDel(true)}>Delete</button>
             {bg ? <p className="mu" role="status" style={{ fontSize: 12, marginBottom: 0 }}>{bg}</p> : null}
@@ -514,6 +533,37 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       ) : null}
     </>
   );
+}
+
+/** Row height for Small / Medium / Large. */
+const ROW_H: Record<string, number> = { sm: 120, md: 190, lg: 280 };
+/** 📅 Photos by day, newest first ("Today", "Yesterday", "Mon, 3 Nov 2026"), 📌 pinned ones first on their own. */
+function dayGroups(list: any[]): [string, any[]][] {
+  const t = today(), y = new Date(Date.now() - 864e5); const yd = `${y.getFullYear()}-${String(y.getMonth() + 1).padStart(2, '0')}-${String(y.getDate()).padStart(2, '0')}`;
+  const out: [string, any[]][] = [];
+  const pinned = list.filter((x) => x.pinned);
+  if (pinned.length) out.push(['📌 Pinned', pinned]);
+  for (const x of list.filter((p) => !p.pinned)) {
+    const d = String(x.date || '');
+    const label = d === t ? 'Today' : d === yd ? 'Yesterday' : d ? new Date(d + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }) : 'No date';
+    const last = out[out.length - 1];
+    if (last && last[0] === label) last[1].push(x); else out.push([label, [x]]);
+  }
+  return out;
+}
+
+/** ⬇️ Saves a photo to this device: its full image (fetched if only the thumbnail is here), named after its caption and date. */
+export async function downloadPhoto(p: any) {
+  const full = await fullPhoto(p);
+  const src = full?.data || full?.url || full?.th;
+  if (!src) return;
+  const ext = /^data:image\/(png|webp|gif)/.exec(src)?.[1] || 'jpg';
+  const name = `${String(full.caption || 'photo').replace(/[^\w\- ]+/g, '').trim().slice(0, 60) || 'photo'}-${full.date || ''}.${ext}`;
+  let href = src, made = false;
+  // a linked photo: downloaded through the browser when its site allows it, else opened in a new tab
+  if (!src.startsWith('data:')) { try { const b = await (await fetch(src)).blob(); href = URL.createObjectURL(b); made = true; } catch { window.open(src, '_blank', 'noopener'); return; } }
+  const a = document.createElement('a'); a.href = href; a.download = name; document.body.append(a); a.click(); a.remove();
+  if (made) setTimeout(() => URL.revokeObjectURL(href), 4000);
 }
 
 /** Photos page: all photos (by album), or the Albums tab to rename albums and pick their cover photos. */
