@@ -43,6 +43,13 @@ it('🤝 Vision and Goals › Projects: yours and shared with you; a board you m
   expect(page.querySelectorAll('.pb-card[data-sort-id]').length).toBe(2); // ✋ draggable
   expect(page.querySelector('.pb-av')?.textContent).toBe('DE');
   expect(page.textContent).not.toMatch(/Review|Milestone|In progress/);
+  // 📄 a task opens as a page to read; ✏️ Edit turns it into the form
+  await act(async () => { ([...page.querySelectorAll('.pb-card')].find((c) => /Login screen/.test(c.textContent || '')) as HTMLElement).click(); });
+  const tp = [...page.querySelectorAll('.prj-taskpage')].at(-1)!;
+  expect(tp.textContent).toContain('High');
+  expect(tp.querySelector('input[name="title"]')).toBeNull();
+  await act(async () => { ([...page.querySelectorAll('button')].filter((b) => /Edit/.test(b.getAttribute('aria-label') || b.title || b.textContent || '')).at(-1) as HTMLButtonElement).click(); });
+  expect(([...page.querySelectorAll('.prj-taskpage')].at(-1)!.querySelector('input[name="title"]') as HTMLInputElement).value).toBe('Login screen');
   // ＋ quick add: type a name in a column, Enter
   await act(async () => { ([...page.querySelectorAll('.pb-doing .pb-add')][0] as HTMLButtonElement).click(); });
   const input = page.querySelector('.pb-quick input') as HTMLInputElement;

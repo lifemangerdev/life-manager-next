@@ -218,8 +218,8 @@ function ProjectPage({ p, cover, me, guest, onClose, onChanged }: { p: Row; cove
           {p.role === 'owner' ? <button type="button" className="fclear" style={{ marginTop: 10, color: 'var(--rd)' }} onClick={() => { if (confirm(`Delete “${p.name}” with all its tasks, for everyone?`)) act(() => deleteProject(p.id)).then(onClose); }}>🗑️ Delete project</button> : null}
         </Card>
       )}
-      {task ? <TaskForm t={task} p={p} people={people} comments={(data?.comments || []).filter((c) => c.task_id === task.id)} me={me} canEdit={canEdit}
-        onClose={() => setTask(null)} onSave={(t) => act(() => api.save(t)).then(() => setTask(null))}
+      {task ? <TaskForm key={task.id || 'new'} t={(task.id && tasks.find((x) => x.id === task.id)) || task} p={p} people={people} comments={(data?.comments || []).filter((c) => c.task_id === task.id)} me={me} canEdit={canEdit}
+        onClose={() => setTask(null)} onSave={(t) => act(() => api.save(t)).then(() => { if (!t.id) setTask(null); })}
         onDelete={(t) => act(() => api.del(t.id!)).then(() => setTask(null))}
         onComment={(body) => act(() => api.comment(task.id!, body))} onUncomment={(c) => act(() => api.uncomment(c.id))} /> : null}
       {editing ? <ProjectForm p={p} cover={cover} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged(); }} /> : null}
@@ -302,16 +302,36 @@ function TaskForm({ t, p, people, comments, me, canEdit, onClose, onSave, onDele
   onClose: () => void; onSave: (t: Partial<Task>) => void; onDelete: (t: Partial<Task>) => void; onComment: (body: string) => void; onUncomment: (c: Comment) => void;
 }) {
   const [note, setNote] = useState('');
+  // 📄 a task opens as a page to read; ✏️ Edit (top right) turns it into the form. A new one starts as the form.
+  const [editing, setEditing] = useState(!t.id);
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const title = String(fd.get('title') || '').trim();
     if (!title) return;
+    if (t.id) setEditing(false);
     onSave({ id: t.id, title, notes: String(fd.get('notes') || ''), status: String(fd.get('status')) as TaskStatus, priority: String(fd.get('priority')), assignee: String(fd.get('assignee') || ''), due_on: String(fd.get('due_on') || '') || null });
   };
   const nameOf = (e: string) => (e === 'someone' || !people.some((x) => x.email === e) ? 'Someone' : who(e, people.find((x) => x.email === e)?.name));
   return (
-    <Popup title={t.id ? `📋 ${t.title}` : `＋ New task · ${p.name}`} onClose={onClose}>
+    <FullView title={t.id ? `📋 ${t.title}` : `＋ New task · ${p.name}`} onClose={onClose}
+      onEdit={canEdit && t.id && !editing ? () => setEditing(true) : undefined}
+      meta={<span className="mu">📁 {p.name}{t.id ? ` · ${STATUSES.find(([v]) => v === (t.status === 'review' ? 'doing' : t.status))?.[1] || ''}` : ''}</span>}>
+      <div className="prj-taskpage">
+      {!editing ? (
+        <>
+          <dl className="kv">
+            <div><dt>🔖 Status</dt><dd>{STATUSES.find(([v]) => v === (t.status === 'review' ? 'doing' : t.status))?.[1] || '—'}</dd></div>
+            <div><dt>🚩 Priority</dt><dd>{PRI_IC[t.priority || 'Medium']} {t.priority || 'Medium'}</dd></div>
+            <div><dt>👤 Assigned to</dt><dd>{t.assignee ? nameOf(t.assignee) : 'No one yet'}</dd></div>
+            <div><dt>📅 Due</dt><dd className={DUE_CLASS(t.due_on || null, t.status === 'done').trim() ? `pb-due${DUE_CLASS(t.due_on || null, t.status === 'done')}` : ''}>{t.due_on ? fmtDate(t.due_on) : '—'}</dd></div>
+          </dl>
+          <h4>📝 Details</h4>
+          {t.notes ? <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.notes}</p> : <p className="mu">No details yet{canEdit ? ': ✏️ Edit to add them.' : '.'}</p>}
+          {t.updated_by && t.updated_by !== 'someone' ? <p className="mu" style={{ fontSize: 12 }}>Last changed by {who(t.updated_by)}{t.created_by ? ` · added by ${who(t.created_by)}` : ''}</p> : null}
+          {!canEdit ? <p className="mu" style={{ fontSize: 12 }}>👀 You can view this project and comment; an editor or the owner changes tasks.</p> : null}
+        </>
+      ) : (
       <form onSubmit={save}>
         <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, display: 'contents' }}>
           <label>📋 Task<input name="title" defaultValue={t.title || ''} required autoFocus={!t.id} placeholder="e.g. Design the login screen" /></label>
@@ -325,10 +345,11 @@ function TaskForm({ t, p, people, comments, me, canEdit, onClose, onSave, onDele
         {canEdit ? (
           <div className="modal-act">
             {t.id ? <button type="button" className="fclear" style={{ marginRight: 'auto', color: 'var(--rd)' }} onClick={() => { if (confirm(`Delete “${t.title}”?`)) onDelete(t); }}>🗑️ Delete</button> : null}
-            <button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn">{t.id ? 'Save' : 'Add task'}</button>
+            <button type="button" className="btn ghost" onClick={() => (t.id ? setEditing(false) : onClose())}>Cancel</button><button className="btn">{t.id ? 'Save' : 'Add task'}</button>
           </div>
-        ) : <p className="mu" style={{ margin: 0 }}>👀 You can view this project and comment; an editor or the owner changes tasks.</p>}
+        ) : null}
       </form>
+      )}
       {t.id ? (
         <div className="prj-comments">
           <h4>💬 Comments</h4>
@@ -343,7 +364,8 @@ function TaskForm({ t, p, people, comments, me, canEdit, onClose, onSave, onDele
           </form>
         </div>
       ) : null}
-    </Popup>
+      </div>
+    </FullView>
   );
 }
 
