@@ -1,6 +1,6 @@
 'use client';
 import { useScope } from '@/lib/scope';
-import { FormEvent, useEffect, useRef, useState } from 'react';
+import { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
 import { linkHtml } from '@/lib/links';
 import { attDB, useStore } from '@/lib/store';
 import { VoiceClip, VoicePlayer, VoiceRecorder } from '../VoiceNotes';
@@ -44,14 +44,17 @@ export function noteText(n: any) {
 const dropVoice = (n: any) => ((n?.voice || []) as VoiceClip[]).forEach((c) => attDB.remove(c.id).catch(() => {}));
 const tagsOf = (v: string) => [...new Set(v.split(',').map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
 
-type Which = '*' | 'life' | 'work';
-// 👤 Personal: Personal and Both (and notes from before this was asked); 💼 Work: Work and Both
-const inTab = (n: any, which: Which) => which === '*' || (which === 'work' ? ['Work', 'Both'].includes(n.share) : n.share !== 'Work');
+// '*' All, 'life', 'work', or one business / job's tab: "b:<business id>" or "b:wk:<job id>"
+type Which = '*' | 'life' | 'work' | `b:${string}`;
+const isWork = (w: Which) => w === 'work' || w.startsWith('b:');
+const tabBiz = (w: Which) => (w.startsWith('b:') ? w.slice(2) : '');
+// 👤 Personal: Personal and Both (and notes from before this was asked); 💼 Work: Work and Both; 🏢 a business / job: its notes
+const inTab = (n: any, which: Which) => which === '*' || (isWork(which) ? ['Work', 'Both'].includes(n.share) && (!tabBiz(which) || bizIds(n).includes(tabBiz(which))) : n.share !== 'Work');
 
 /** Add / edit form: related to (personal / work / both, and which businesses), title, folder, tags, pin and a rich-text body. */
 function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders: string[]; onDone: () => void; which?: Which }) {
   const { add, patch, list } = useStore();
-  const [share, setShare] = useState<string>(note?.share || (which === 'work' ? 'Work' : 'Personal'));
+  const [share, setShare] = useState<string>(note?.share || (isWork(which) ? 'Work' : 'Personal'));
   const ed = useRef<HTMLDivElement | null>(null);
   const [err, setErr] = useState('');
   // 💾 Save keeps the note open (a new note becomes that note, so saving again updates it); Save & exit closes it
@@ -105,10 +108,10 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
           🏢 Which job or business (optional)
           <div className="ms">
             {list('biz').map((b: any) => (
-              <label key={b.id}><input type="checkbox" name="biz" value={String(b.id)} defaultChecked={bizIds(note).includes(String(b.id))} /> {b.name}</label>
+              <label key={b.id}><input type="checkbox" name="biz" value={String(b.id)} defaultChecked={note ? bizIds(note).includes(String(b.id)) : tabBiz(which) === String(b.id)} /> {b.name}</label>
             ))}
             {list('wk').map((j: any) => (
-              <label key={j.id}><input type="checkbox" name="biz" value={`wk:${j.id}`} defaultChecked={bizIds(note).includes(`wk:${j.id}`)} /> {jobLabel(j)}</label>
+              <label key={j.id}><input type="checkbox" name="biz" value={`wk:${j.id}`} defaultChecked={note ? bizIds(note).includes(`wk:${j.id}`) : tabBiz(which) === `wk:${j.id}`} /> {jobLabel(j)}</label>
             ))}
           </div>
         </div>
@@ -147,7 +150,14 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
 
 /** Notes in tabs: 🗂️ All, 👤 Personal, 💼 Work. */
 export function Notes() {
-  return <Tabbed label="👤 Personal" before={[['🗂️ All', <NoteList key="all" which="*" />]]} main={<NoteList key="life" which="life" />} more={[['💼 Work', <NoteList key="work" which="work" />]]} />;
+  // 🏢 each business and current job its own tab, after 💼 Work (in 💼 Work mode: All work → each of them)
+  const { list } = useStore();
+  const t = new Date().toISOString().slice(0, 10);
+  const works: [string, string][] = [
+    ...list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && !b.noTab).map((b: any) => [String(b.id), `🏢 ${b.name || 'Business'}`] as [string, string]),
+    ...list('wk').filter((j: any) => !j.end || j.end >= t).map((j: any) => [`wk:${j.id}`, `🏢 ${jobLabel(j).replace(/^💼 /, '')}`] as [string, string]),
+  ];
+  return <Tabbed label="👤 Personal" before={[['🗂️ All', <NoteList key="all" which="*" />]]} main={<NoteList key="life" which="life" />} more={[['💼 Work', <NoteList key="work" which="work" />], ...works.map(([k, l]) => [l, <NoteList key={`b:${k}`} which={`b:${k}`} />] as [string, ReactNode])]} />;
 }
 
 /** Free-form notes: pinned first, then most recently changed; search, folder and tag filters. */
@@ -178,7 +188,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
   const bizName = (n: any) => bizIds(n).map((id) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}).replace('💼 ', '') : list('biz').find((b: any) => String(b.id) === id)?.name)).filter(Boolean).join(', ');
   // 👤 Personal, 💼 Work or both, and which job or business
   // the side is left off where it goes without saying: 💼 Work in the Work tab (or Work mode), 👤 Personal in Personal
-  const here = which !== '*' ? which : appScope;
+  const here = which === '*' ? appScope : isWork(which) ? 'work' : which;
   const whose = (n: any) => {
     const sideKey = n.share === 'Both' ? 'both' : n.share === 'Work' ? 'work' : 'life';
     const side = sideKey === 'both' ? '👥 Both' : sideKey === 'work' ? '💼 Work' : '👤 Personal';
@@ -221,7 +231,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
         {/* 📊 a note that's a spreadsheet: opens straight away to fill in */}
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => {
           const id = Date.now();
-          add('note', { id, kind: 'sheet', title: 'Untitled sheet', sheet: blankSheet(), html: '', share: which === 'work' ? 'Work' : 'Personal', folder: folder || '', tags: [], created: new Date().toISOString() });
+          add('note', { id, kind: 'sheet', title: 'Untitled sheet', sheet: blankSheet(), html: '', share: isWork(which) ? 'Work' : 'Personal', ...(tabBiz(which) ? { biz: [tabBiz(which)] } : {}), folder: folder || '', tags: [], created: new Date().toISOString() });
           setViewId(id);
         }}>📊 New sheet</button>
       </div>
