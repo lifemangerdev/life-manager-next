@@ -15,8 +15,8 @@ const added: any[] = [], patches: any[] = [];
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add: (k: string, r: any) => added.push([k, r]), del() {}, patch: (k: string, id: any, ch: any) => patches.push([k, id, ch]), setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('🧑‍💼 Lists › Roles: hidden in Personal only; people with the designation, and how many to hire', async () => {
-  expect(NAV.find((n) => n.k === 'lists')!.subs.find((s) => s.k === 'role')).toMatchObject({ hideIn: 'life' });
+it('🧑‍💼 Lists › Roles: in every mode (a role can be personal too); people with the designation, and how many to hire', async () => {
+  expect(NAV.find((n) => n.k === 'lists')!.subs.find((s) => s.k === 'role')!.hideIn).toBeUndefined();
   expect(C.con.f.find((f) => f.n === 'desig')!.from?.[0]).toEqual(['role', 'name']);
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   localStorage.setItem('lifemgr-view-role', 'table');

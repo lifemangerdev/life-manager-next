@@ -3594,6 +3594,36 @@ export function Values() {
  * 🧑‍💼 Lists › Roles (designations): each role in your businesses and jobs, what it does and needs, and 👥 who holds it
  * (the contacts with that designation). Shown in 💼 Work and 🗂️ All.
  */
+/** 🧑‍💼 A role's page: what it is (business / job, department, level, reports to, pay, what it does, skills) and its 👥 people,
+ * the contacts with that designation (one added here gets it). */
+function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[]; onClose: () => void }) {
+  const { list } = useStore();
+  const role = list('role').find((x: any) => String(x.id) === String(r.id)) || r;
+  const key = (v: any) => String(v ?? '').trim().toLowerCase();
+  const people = holders(role);
+  const bizName = (id: string) => (id === '*' ? 'All businesses & jobs' : id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : `🏢 ${list('biz').find((b: any) => String(b.id) === id)?.name || 'Business'}`);
+  const boss = role.reportsTo ? list('role').find((x: any) => String(x.id) === String(role.reportsTo))?.name : '';
+  const facts: [string, any][] = ([
+    ['👥 Related to', role.share || (role.side === 'Professional' ? 'Work' : '')],
+    ['🏢 Business / job', bizIds(role).map(bizName).join(', ')],
+    ['🧩 Department', role.wcat], ['🪜 Level', role.level], ['⬆️ Reports to', boss],
+    ['👥 People needed', +role.need ? `${people.length} of ${role.need}` : ''],
+    ['💰 Salary', +role.salMin || +role.salMax ? [role.salMin ? money(+role.salMin) : '', role.salMax ? money(+role.salMax) : ''].filter(Boolean).join(' – ') + ' a month' : ''],
+    ['🧠 Skills', ([] as any[]).concat(role.skills || []).join(', ')],
+  ] as [string, any][]).filter(([, v]) => v);
+  return (
+    <FullView title={<>🧑‍💼 {role.name || 'Role'}</>} onClose={onClose} meta={<span className="mu">{people.length} {people.length === 1 ? 'person' : 'people'}</span>}>
+      {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{String(v)}</dd></div>)}</dl> : null}
+      {role.does ? <><h4 style={{ margin: '12px 0 4px' }}>📋 What they do</h4><p style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}>{role.does}</p></> : null}
+      <h4 style={{ margin: '14px 0 6px' }}>👥 People <span className="mu">({people.length})</span></h4>
+      <Crud key={`role-${role.id}`} k="con" anySide editable confirmDelete="contact" addLabel="Add person"
+        filter={(c) => !c.arch && ([] as any[]).concat(c.desig ?? []).some((d) => key(d) === key(role.name))}
+        defaults={{ desig: [role.name], side: role.share === 'Personal' ? 'Personal' : 'Professional', ...(bizIds(role).length ? { biz: bizIds(role) } : {}) }}
+        empty={`No one is a ${role.name || 'holder of this role'} yet: ＋ add a person, or set this designation on a contact.`} />
+    </FullView>
+  );
+}
+
 export function Roles() {
   const { list, add } = useStore();
   const key = (v: any) => String(v ?? '').trim().toLowerCase();
@@ -3607,10 +3637,13 @@ export function Roles() {
     [...fresh.values()].forEach((n, i) => add('role', { id: now + i, name: n, side: 'Professional', created: at }));
   }, [cons, roles]); // eslint-disable-line react-hooks/exhaustive-deps
   const holders = (r: any) => list('con').filter((c: any) => !c.arch && ([] as any[]).concat(c.desig ?? []).some((d) => key(d) === key(r.name)));
+  // 🧑‍💼 a role opens as its page: what it is, and its people
+  const [openRole, setOpenRole] = useState<any>(null);
   return (
     <>
       <Hint>Each role in your businesses and jobs: what it does, the skills and salary, who it reports to and how many people it needs. 👥 People are the contacts with that designation (set on the contact); roles here are suggested there.</Hint>
-      <Crud k="role" editable pinnable editInName copyNames confirmDelete="role" addLabel="Add role" defaults={{ side: 'Professional' }}
+      {openRole ? <RolePage r={openRole} holders={holders} onClose={() => setOpenRole(null)} /> : null}
+      <Crud k="role" editable pinnable editInName copyNames confirmDelete="role" addLabel="Add role" onOpen={(r) => setOpenRole(r)}
         empty="No roles yet: add one, e.g. Head chef or Sales executive."
         extra={[{ l: 'People', ic: '👥', after: 'name', cell: (r) => { const ps = holders(r); const n = +r.need || 0; return ps.length || n ? <span title={ps.map((c: any) => c.name).join(', ')}><b>{ps.length}</b>{n ? <span className="mu"> of {n}</span> : null}{ps.length ? <span className="mu"> · {ps.slice(0, 3).map((c: any) => c.name).join(', ')}{ps.length > 3 ? '…' : ''}</span> : null}{n > ps.length ? <span style={{ color: 'var(--rd)' }}> · {n - ps.length} to hire</span> : null}</span> : <span className="mu">—</span>; } }]} />
     </>
