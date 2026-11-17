@@ -1,0 +1,33 @@
+// @vitest-environment jsdom
+import { createElement as h, act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const data: Record<string, any[]> = { adh: [{ id: 1, no: '1234' }], psp: [{ id: 2, no: 'P1' }], msh: [{ id: 3, qual: '10th' }] };
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+
+it('🪪 Docs is one page divided into Government docs and Other docs', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { DocsSide } = await import('@/components/pages/docs');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(DocsSide, { side: 'life' })); });
+  const boxes = [...el.querySelectorAll('.dgrp-box')];
+  expect(boxes.map((b) => b.querySelector('h2')?.textContent)).toEqual(['🏛️ Government docs (2)', '📁 Other docs (1)']);
+  expect(boxes[0].textContent).toContain('Passport'); expect(boxes[1].textContent).toContain('Marksheets');
+  expect([...el.querySelectorAll('.dgrp-jump a')].length).toBe(2);
+});
+
+it('🏛️ government docs are separate for Personal and Work', async () => {
+  data.cdoc = [{ id: 7, title: 'GST certificate', share: 'Work', gov: true }, { id: 8, title: 'Office rent agreement', share: 'Work' }, { id: 9, title: 'Home insurance', share: 'Personal' }];
+  const { DocsSide } = await import('@/components/pages/docs');
+  const render = async (side: string) => { const el = document.createElement('div'); document.body.append(el); await act(async () => { createRoot(el).render(h(DocsSide, { side } as any)); }); return [...el.querySelectorAll('.dgrp-box')]; };
+  const work = await render('work');
+  expect(work.map((b) => b.querySelector('h2')?.textContent)).toEqual(['🏛️ Government docs (1)', '📁 Other docs (1)']);
+  expect(work[0].textContent).toContain('GST certificate'); expect(work[0].textContent).not.toContain('Aadhaar');
+  expect(work[1].textContent).toContain('Office rent agreement'); expect(work[1].textContent).not.toContain('GST certificate');
+  const life = await render('life');
+  expect(life[0].textContent).toContain('Aadhaar'); expect(life[0].textContent).not.toContain('Business Government Docs');
+  expect(life[1].textContent).toContain('Home insurance'); expect(life[1].textContent).not.toContain('Office rent');
+});

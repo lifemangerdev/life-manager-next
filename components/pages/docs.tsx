@@ -7,31 +7,32 @@ import { useStore } from '@/lib/store';
 import { Crud } from '../Crud';
 import { PassportPhotos } from './photos';
 
-type DocSection = { k: string; t: string; i: string; empty: string; page?: ComponentType };
+// `id`: when one collection has two sections (💼 work government docs are custom documents ticked 🏛️ Government)
+type DocSection = { k: string; id?: string; t: string; i: string; empty: string; page?: ComponentType; only?: (r: any) => boolean; defaults?: Record<string, any> };
+/** 💼 A work custom document ticked 🏛️ Government (GST, company PAN, licences…): it sits with the government docs. */
+const workGov = (r: any) => !!r.gov && onSide(r, 'work');
 
-// All document types live on one page, grouped and separated by headings
-const DOC_GROUPS: { g: string; items: DocSection[] }[] = [
+// All document types live on one page, divided into 🏛️ Government docs and 📁 Other docs
+const DOC_GROUPS: { g: string; i: string; items: DocSection[] }[] = [
   {
-    g: 'Gov Docs',
+    g: 'Government docs', i: '🏛️',
     items: [
       { k: 'adh', t: 'Aadhaar Card', i: '🪪', empty: 'No Aadhaar card added.' },
       { k: 'pan', t: 'PAN Card', i: '💳', empty: 'No PAN card added.' },
       { k: 'vid', t: 'Voter ID', i: '🗳️', empty: 'No Voter ID added.' },
-      { k: 'bcert', t: 'Birth Certificate', i: '📜', empty: 'No birth certificate added.' },
-      { k: 'dlc', t: 'Driving Licence', i: '🚗', empty: 'No driving licence added.' },
-    ],
-  },
-  {
-    g: 'Other Docs',
-    items: [
       { k: 'psp', t: 'Passport', i: '🛂', empty: 'No passport added.' },
-      { k: 'ppp', t: 'Passport-size Photos', i: '🖼️', empty: '', page: PassportPhotos },
-      { k: 'msh', t: 'Formal Education Marksheets', i: '🎓', empty: 'No formal education marksheets added.' },
+      { k: 'dlc', t: 'Driving Licence', i: '🚗', empty: 'No driving licence added.' },
+      { k: 'bcert', t: 'Birth Certificate', i: '📜', empty: 'No birth certificate added.' },
+      { k: 'cdoc', id: 'wgov', t: 'Business Government Docs', i: '💼', empty: 'No business government documents yet — add the GST certificate, company PAN / TAN, Udyam, incorporation certificate, licences…', only: workGov, defaults: { gov: true } },
     ],
   },
   {
-    g: 'Custom Docs',
-    items: [{ k: 'cdoc', t: 'My Documents', i: '📄', empty: 'No custom documents yet — add insurance policies, agreements, warranties, certificates…' }],
+    g: 'Other docs', i: '📁',
+    items: [
+      { k: 'cdoc', t: 'My Documents', i: '📄', empty: 'No custom documents yet — add insurance policies, agreements, warranties, certificates…', only: (r) => !workGov(r) },
+      { k: 'msh', t: 'Formal Education Marksheets', i: '🎓', empty: 'No formal education marksheets added.' },
+      { k: 'ppp', t: 'Passport-size Photos', i: '🖼️', empty: '', page: PassportPhotos },
+    ],
   },
 ];
 
@@ -48,8 +49,9 @@ export function Docs() {
   return <Tabbed label="👤 Personal" before={[['🗂️ All', <DocsSide key="all" side="*" />]]} main={<DocsSide key="life" side="life" />} more={[['💼 Work', <DocsSide key="work" side="work" />]]} />;
 }
 
-// only custom documents can be for work; the rest are always your own
-const WORK_DOCS = ['cdoc'];
+// 🏛️ Government docs are separate for 👤 personal (Aadhaar, PAN…, always your own) and 💼 work (business government docs);
+// only custom documents can be for work
+const WORK_DOCS = ['cdoc', 'wgov'];
 
 export function DocsSide({ side }: { side: Side }) {
   // 💼 Work, by tab or by the top switch, shows only what can be for work
@@ -61,11 +63,14 @@ export function DocsSide({ side }: { side: Side }) {
     const text = [d.t, r?.title, r?.no, r?.qual, r?.board, r?.year, r?.by, r?.notes, ...(r?.tags || []), r?.docImage?.name, r?.docPdf?.name, r?.att?.name].filter(Boolean).join(' ').toLocaleLowerCase();
     return words.every((word) => text.includes(word));
   };
-  const groups = DOC_GROUPS.map((g) => ({ ...g, items: g.items.filter((d) => !workOnly || WORK_DOCS.includes(d.k)) })).filter((g) => g.items.length);
+  const groups = DOC_GROUPS.map((g) => ({ ...g, items: g.items.filter((d) => (workOnly ? WORK_DOCS.includes(d.id || d.k) : !(side === 'life' || scope === 'life') || d.id !== 'wgov')) })).filter((g) => g.items.length);
   const sided = (k: string) => WORK_DOCS.includes(k);
   const { list, patch, add, del } = useStore();
   const inSide = (k: string, r: any) => (!sided(k) || onSide(r, side)) && (scope === 'all' || !sided(k) || onSide(r, scope === 'work' ? 'work' : 'life'));
-  const shownGroups = groups.map((g) => ({ ...g, items: g.items.filter((d) => matches(d) || (!d.page && list(d.k).some((r: any) => inSide(d.k, r) && matches(d, r)))) })).filter((g) => g.items.length);
+  const rowsOf = (d: DocSection) => list(d.k).filter((r: any) => inSide(d.k, r) && (!d.only || d.only(r)));
+  const shownGroups = groups.map((g) => ({ ...g, items: g.items.filter((d) => matches(d) || (!d.page && rowsOf(d).some((r: any) => matches(d, r)))) })).filter((g) => g.items.length);
+  // documents saved in a group (on this tab)
+  const savedIn = (grp: { items: DocSection[] }) => grp.items.reduce((n, d) => n + (d.page ? 0 : rowsOf(d).length), 0);
   const linkedBud = (k: string, r: any) => list('bud').filter((b: any) => ([] as string[]).concat(b.docs || []).includes(`${k}:${r.id}`));
   // 🎯 "Add in budget?": ticked, a budget item is made (or kept up to date) and linked both ways; unticked, one it made goes, unless expenses use it
   const toBudget = (k: string, r: any) => {
@@ -96,16 +101,21 @@ export function DocsSide({ side }: { side: Side }) {
         {query ? <button type="button" className="fclear" onClick={() => setQuery('')}>Clear search</button> : null}
       </div>
       {!shownGroups.length ? <p role="status">No documents match “{query.trim()}”. Try another search or clear it.</p> : null}
+      {shownGroups.length > 1 ? (
+        <nav className="dgrp-jump" aria-label="Document groups">
+          {shownGroups.map((grp) => <a key={grp.g} href={`#dgrp-${side}-${grp.i}`} onClick={(e) => { e.preventDefault(); document.getElementById(`dgrp-${side}-${grp.i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{grp.i} {grp.g} <span className="mu">({savedIn(grp)})</span></a>)}
+        </nav>
+      ) : null}
       {shownGroups.map((grp) => (
-        <div key={grp.g}>
-          <h2 className="dgrp">{grp.g}</h2>
+        <section key={grp.g} id={`dgrp-${side}-${grp.i}`} className="dgrp-box" aria-label={grp.g}>
+          <h2 className="dgrp">{grp.i} {grp.g} <span className="mu">({savedIn(grp)})</span></h2>
           {grp.items.map((d) => (
-            <section key={d.k} id={`doc-${side}-${d.k}`} className="dsec">
+            <section key={d.id || d.k} id={`doc-${side}-${d.id || d.k}`} className="dsec">
               <h3>{d.i} {d.t}</h3>
-              {d.page ? <d.page /> : <Crud key={`${side}-${d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && matches(d, r)} defaults={sided(d.k) ? sideDefaults(side) : undefined} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />}
+              {d.page ? <d.page /> : <Crud key={`${side}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && (!d.only || d.only(r)) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' ? 'work' : side), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />}
             </section>
           ))}
-        </div>
+        </section>
       ))}
     </>
   );
