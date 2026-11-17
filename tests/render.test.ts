@@ -227,7 +227,7 @@ describe('typing @', () => {
   it('stamps the time in word details, and opens the link menu (dated comment first) in the journal', async () => {
     const { readFileSync } = await import('node:fs');
     expect(readFileSync('components/pages/lists.tsx', 'utf8')).toContain('stampOnAt(e, ed.current)');
-    expect(readFileSync('components/pages/planner.tsx', 'utf8')).toContain('onKeyDown={mentionKey}');
+    expect(readFileSync('components/pages/planner.tsx', 'utf8')).toContain('mentionKey(e);');
     const { stampOnAt } = await import('@/components/pages/planner');
     let stopped = false;
     stampOnAt({ key: 'a', ctrlKey: false, metaKey: false, preventDefault() { stopped = true; } }, {} as any);

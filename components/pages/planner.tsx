@@ -3474,7 +3474,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
           <button type="button" className="tbb" data-tip="Start over from the daily template" style={{ marginLeft: 'auto' }} onMouseDown={(e) => { e.preventDefault(); if (ed.current) ed.current.innerHTML = journalDueTasks(template.current, entryDate, list('todo')); }}>↺ Daily template</button>
           <button type="button" className="tbb" data-tip="Clear the page and write freely" onMouseDown={(e) => { e.preventDefault(); if (ed.current) { ed.current.innerHTML = ''; ed.current.focus(); } }}>Blank page</button>
         </div>
-        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="How was your day? (type @ to link anything, or add a dated comment)" onKeyDown={(e) => { if (tabIndent(e)) return; mentionKey(e); }} onInput={mentionInput} onPaste={pastePics} />{mentionMenu}
+        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning spellCheck={false} data-ph="How was your day? (type @ to link anything, or add a dated comment)" onKeyDown={(e) => { if (tabIndent(e)) return; mentionKey(e); }} onInput={mentionInput} onPaste={pastePics} />{mentionMenu}
       </div>
       {err ? <p style={{ color: 'var(--rd)', margin: 0, flexBasis: '100%', gridColumn: '1 / -1' }}>{err}</p> : null}
       <div className="modal-act" style={{ gridColumn: '1 / -1' }}>
