@@ -12,13 +12,14 @@ import { activities } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { cm, fmtDate, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AddressInput, AttImg, SearchPick, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { addInList, AddressInput, AttImg, PasswordInput, SearchPick, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
 import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTrack, ytDuration, ytId, ytInfo, ytThumb } from '@/lib/youtube';
 import { HomeCard, NavCtx } from './home';
 import { useScope } from '@/lib/scope';
+import { VaultGate } from '../Vault';
 import { PlacesAnalytics } from './placesAnalytics';
 import { CardLinks, SortedToggle } from '../CardLinks';
 import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
@@ -2888,7 +2889,35 @@ export const vendorFromSoftware = (s: any, ven?: any) => ({
   ...(!ven?.web && (s.wurl || s.durl) ? { web: s.wurl || s.durl } : {}),
 });
 
+/** 🔑 Change (or add) a login of an app, from Lists › Software: username, email and password; behind the password lock. */
+function SoftwareLogin({ sw, login, onClose }: { sw: any; login: any | null; onClose: () => void }) {
+  const { add, patch } = useStore();
+  const save = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const v = { user: String(fd.get('user') || '').trim(), email: String(fd.get('email') || '').trim(), pw: String(fd.get('pw') || '') };
+    if (login) patch('pw', login.id, { ...v, edited: new Date().toISOString() });
+    else add('pw', { id: Date.now(), share: sw.share || 'Personal', ...(sw.biz ? { biz: sw.biz } : {}), site: sw.name, sw: String(sw.id), url: sw.acurl || sw.wurl || '', ...v, created: new Date().toISOString() });
+    onClose();
+  };
+  return (
+    <Popup title={`🔑 ${login ? 'Change login' : 'Add a login'} · ${sw.name || 'App'}`} onClose={onClose}>
+      <VaultGate>
+        <form onSubmit={save}>
+          <label>👤 Username<input name="user" defaultValue={login?.user || ''} autoComplete="off" /></label>
+          <label>✉️ Email<input name="email" type="email" defaultValue={login?.email || ''} autoComplete="off" /></label>
+          <label>🔒 Password<PasswordInput name="pw" defaultValue={login?.pw || ''} autoComplete="new-password" /></label>
+          <p className="mu" style={{ fontSize: 12, margin: 0, flexBasis: '100%' }}>Saved in Lists › Passwords, linked to {sw.name || 'this app'}.</p>
+          <div className="modal-act"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn">{login ? 'Save' : 'Add login'}</button></div>
+        </form>
+      </VaultGate>
+    </Popup>
+  );
+}
+
 export function Software() {
+  // 🔑 a login of an app, changed or added from here (Lists › Passwords keeps it)
+  const [loginEdit, setLoginEdit] = useState<{ sw: any; login: any | null } | null>(null);
   const { list, patch, add, del } = useStore();
   const scopedList = useScopedList();
   const archBtn = useArchBtn();
@@ -2936,6 +2965,7 @@ export function Software() {
   const swIn = (s: any, plat?: string, kind?: 'apps' | 'local', biz = '*') => (biz === '*' || (biz ? inBiz(s, biz) : s.share !== 'Work')) && (!plat || onPlatform(s, plat)) && (!kind || (kind === 'local') === isLocal(s));
   const swList = (plat?: string, kind?: 'apps' | 'local', biz = '*', archived = false): ReactNode => (
     <>
+    {loginEdit ? <SoftwareLogin sw={loginEdit.sw} login={loginEdit.login} onClose={() => setLoginEdit(null)} /> : null}
     <Crud
       key={`${biz}-${plat || 'all'}-${kind || ''}-${archived}`}
       k="sw"
@@ -2962,9 +2992,13 @@ export function Software() {
         l: 'Subscription', ic: '💳',
         cell: (s) => subs(s).length ? subs(s).map((b: any) => <div key={b.id}>{b.name || b.cat} · {money(b.lim)} / {b.rec || 'Monthly'}</div>) : null,
       }, {
-        // usernames only; passwords stay in Lists › Passwords
+        // its logins (Lists › Passwords, linked to this app): 🔑 change one (password, username, email) or ＋ add one, right here
         l: 'Logins', ic: '🔑',
-        cell: (s) => logins(s).length ? logins(s).map((p: any) => <div key={p.id}>👤 {p.user || (p.email ? null : '—')}{p.user && p.email ? ' · ' : ''}{p.email ? <>{p.email} <CopyBtn text={p.email} label={`Copy ${p.email}`} /></> : null}</div>) : null,
+        cell: (s) => <>
+          {logins(s).map((p: any) => <div key={p.id}>👤 {p.user || (p.email ? null : '—')}{p.user && p.email ? ' · ' : ''}{p.email ? <>{p.email} <CopyBtn text={p.email} label={`Copy ${p.email}`} /></> : null}
+            <button type="button" className="fclear" style={{ marginLeft: 6 }} title="Change this login (password, username, email)" onClick={(e) => { e.stopPropagation(); setLoginEdit({ sw: s, login: p }); }}>🔑 Edit</button></div>)}
+          <button type="button" className="fclear" title={`Save a login for ${s.name}`} onClick={(e) => { e.stopPropagation(); setLoginEdit({ sw: s, login: null }); }}>＋ Add login</button>
+        </>,
       }, {
         // added from Vendors (Is it a software also?)
         l: 'From vendor', ic: '🏪',

@@ -1,0 +1,29 @@
+// @vitest-environment jsdom
+import { createElement as h, act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const data: Record<string, any[]> = { sw: [{ id: 4, name: 'Zomato', share: 'Personal' }], pw: [{ id: 9, sw: '4', site: 'Zomato', user: 'asha', email: 'asha@x.com', pw: 'old-pass' }] };
+const ops: any[] = [];
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add: (k: string, r: any) => ops.push(['add', k, r]), del() {}, patch: (k: string, id: any, ch: any) => ops.push(['patch', k, id, ch]), setKey() {}, replaceAll() {}, vault: 'off' };
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+
+it('🔑 Software: change a linked login’s password (and add a login) from the app’s row', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.setItem('lifemgr-view-sw', 'table');
+  const { Software } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Software)); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === '🔑 Edit') as HTMLButtonElement).click(); });
+  const form = [...document.querySelectorAll('form')].find((f) => f.querySelector('input[name="pw"]')) as HTMLFormElement;
+  const pw = form.querySelector('input[name="pw"]') as HTMLInputElement;
+  expect(pw.value).toBe('old-pass');
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(pw, 'new-pass-123'); pw.dispatchEvent(new Event('input', { bubbles: true })); });
+  await act(async () => { form.requestSubmit(); });
+  expect(ops[0]).toEqual(['patch', 'pw', 9, expect.objectContaining({ pw: 'new-pass-123', user: 'asha' })]);
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === '＋ Add login') as HTMLButtonElement).click(); });
+  const f2 = [...document.querySelectorAll('form')].find((f) => f.querySelector('input[name="pw"]') && (f.querySelector('input[name="user"]') as HTMLInputElement).value === '') as HTMLFormElement;
+  await act(async () => { f2.requestSubmit(); });
+  expect(ops.at(-1)).toEqual(['add', 'pw', expect.objectContaining({ sw: '4', site: 'Zomato' })]);
+});
