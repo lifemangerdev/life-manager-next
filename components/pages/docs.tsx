@@ -104,16 +104,16 @@ export function DocsSide({ side }: { side: Side }) {
   return (
     <>
       <div className="lbar" role="search" aria-label="Search documents" style={{ gap: 8, marginBottom: 12 }}>
-        <label style={{ flex: 1 }}>🔎 Search Docs
-          <input type="search" aria-label="Search Docs" placeholder="Search Docs by type, name, number, notes or filename…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: '100%' }} />
+        <label style={{ flex: 1, minWidth: 0 }}>🔎 Search Docs
+          <input type="search" aria-label="Search Docs" placeholder="Type, name, number, notes, file…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ width: '100%', boxSizing: 'border-box', minWidth: 0 }} />
         </label>
         {query ? <button type="button" className="fclear" onClick={() => setQuery('')}>Clear search</button> : null}
       </div>
       {!shownGroups.length ? <p role="status">No documents match “{query.trim()}”. Try another search or clear it.</p> : null}
       {shownGroups.length > 1 && !words.length ? (
-        <nav className="dgrp-jump" aria-label="Document groups">
+        <div className="dgrp-jump" role="navigation" aria-label="Document groups">
           {shownGroups.map((grp) => <a key={grp.g} href={`#dgrp-${side}-${grp.i}`} onClick={(e) => { e.preventDefault(); document.getElementById(`dgrp-${side}-${grp.i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{grp.i} {grp.g} <span className="mu">({savedIn(grp)})</span></a>)}
-        </nav>
+        </div>
       ) : null}
       {shownGroups.map((grp) => (
         <section key={grp.g} id={`dgrp-${side}-${grp.i}`} className="dgrp-box" aria-label={grp.g}>
