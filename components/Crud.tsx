@@ -41,19 +41,22 @@ export function genPassword(n = 16) {
   return chars.join('');
 }
 
-/** A password box with 👁️ show / hide; `generate`: also 🎲 a strong one (asks first when it would replace one already there). */
+/** A password box with 👁️ show / hide; `generate`: also 🎲 a strong one, previewed first (🎲 another, ✓ use it, or cancel). */
 export function PasswordInput({ generate, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { generate?: boolean }) {
   const [visible, setVisible] = useState(false);
   const [note, setNote] = useState('');
+  // the generated one, shown before it's used (it replaces what's there only when you say so)
+  const [cand, setCand] = useState('');
+  const [had, setHad] = useState(false);
   const box = useRef<HTMLInputElement>(null);
-  const make = async () => {
+  const open = () => { setHad(!!box.current?.value); setCand(genPassword()); };
+  const use = async () => {
     const el = box.current;
-    if (!el) return;
-    if (el.value && !confirm('Replace the current password with a new generated one? The old one is gone once you save.')) return;
-    const pw = genPassword();
-    setFieldValue(el, pw);
+    if (!el || !cand) return;
+    setFieldValue(el, cand);
     setVisible(true);
-    try { await navigator.clipboard.writeText(pw); setNote('✓ New password made and copied'); } catch { setNote('✓ New password made'); }
+    try { await navigator.clipboard.writeText(cand); setNote('✓ Using the new password (copied)'); } catch { setNote('✓ Using the new password'); }
+    setCand('');
     setTimeout(() => setNote(''), 2500);
   };
   return (
@@ -69,8 +72,19 @@ export function PasswordInput({ generate, ...props }: Omit<InputHTMLAttributes<H
       >
         {visible ? '🙈' : '👁️'}
       </button>
-      {generate ? <button type="button" className="password-toggle password-gen" aria-label="Generate a strong password" title="Generate a strong password" onClick={make}>🎲</button> : null}
+      {generate ? <button type="button" className="password-toggle password-gen" aria-label="Generate a strong password" title="Generate a strong password" onClick={open}>🎲</button> : null}
       {note ? <small className="mu password-note" role="status">{note}</small> : null}
+      {cand ? (
+        <span className="password-cand" role="group" aria-label="Generated password">
+          <span className="mu" style={{ fontSize: 12 }}>{had ? 'Replace the current password with:' : 'New password:'}</span>
+          <code className="password-cand-v">{cand}</code>
+          <span className="password-cand-act">
+            <button type="button" className="fclear" onClick={() => setCand(genPassword())}>🎲 Another</button>
+            <button type="button" className="btn" onClick={use}>{had ? '✓ Replace with this' : '✓ Use it'}</button>
+            <button type="button" className="fclear" onClick={() => setCand('')}>Cancel</button>
+          </span>
+        </span>
+      ) : null}
     </span>
   );
 }

@@ -15,24 +15,26 @@ it('🎲 a generated password is strong: 16 characters, upper, lower, digit and 
   }
 });
 
-it('🎲 fills an empty box at once; asks before replacing a password already there', async () => {
-  let asked = 0, answer = false;
-  (window as any).confirm = () => { asked++; return answer; };
+it('🎲 shows the generated password first: use it, try another, or cancel (replacing one already there only when you say so)', async () => {
   Object.defineProperty(navigator, 'clipboard', { value: { writeText: async () => {} }, configurable: true });
   const el = document.createElement('div'); document.body.append(el);
-  const root = createRoot(el);
-  await act(async () => { root.render(h(PasswordInput, { name: 'pw', defaultValue: '', generate: true })); });
+  await act(async () => { createRoot(el).render(h(PasswordInput, { name: 'pw', defaultValue: 'old-secret', generate: true })); });
   const box = el.querySelector('input') as HTMLInputElement;
+  const btn = (t: string) => [...el.querySelectorAll('button')].find((b) => b.textContent === t) as HTMLButtonElement;
   await act(async () => { (el.querySelector('.password-gen') as HTMLButtonElement).click(); });
-  expect(asked).toBe(0);
-  expect(box.value).toHaveLength(16);
-  const first = box.value;
+  const shown = el.querySelector('.password-cand-v')!.textContent!;
+  expect(shown).toHaveLength(16);
+  expect(el.textContent).toContain('Replace the current password with:');
+  expect(box.value).toBe('old-secret'); // nothing changed yet
+  await act(async () => { btn('🎲 Another').click(); });
+  expect(el.querySelector('.password-cand-v')!.textContent).not.toBe(shown);
+  await act(async () => { btn('Cancel').click(); });
+  expect(box.value).toBe('old-secret');
+  expect(el.querySelector('.password-cand')).toBeNull();
   await act(async () => { (el.querySelector('.password-gen') as HTMLButtonElement).click(); });
-  expect(asked).toBe(1);
-  expect(box.value).toBe(first); // said no: kept
-  answer = true;
-  await act(async () => { (el.querySelector('.password-gen') as HTMLButtonElement).click(); });
-  expect(box.value).not.toBe(first);
+  const next = el.querySelector('.password-cand-v')!.textContent!;
+  await act(async () => { btn('✓ Replace with this').click(); });
+  expect(box.value).toBe(next);
 });
 
 it('no generator on a password box unless asked (e.g. logging in)', async () => {
