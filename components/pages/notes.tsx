@@ -9,7 +9,7 @@ import { blankSheet, cellName, evaluate, showValue, toCSV } from '@/lib/sheet';
 import { AddPopup, CopyBtn, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
 import { bizIds, jobLabel } from '@/lib/config';
 import { createdIso, fmtStamp, Stamps } from '../Crud';
-import { cleanHtml, makeChecklist, runTool, tickChecklistAt, toggleChecklistItem, TOOLBAR } from './planner';
+import { cleanHtml, makeChecklist, runTool, tabIndent, tickChecklistAt, toggleChecklistItem, TOOLBAR } from './planner';
 import { printRich } from '@/lib/print';
 
 const plain = (html: string) => {
@@ -131,7 +131,7 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
             <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
           ))}
         </div>
-        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write your note…" />
+        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="Write your note…" onKeyDown={(e) => { tabIndent(e); }} />
       </div>
       <div className="voice-list" style={{ flexBasis: '100%', gridColumn: '1 / -1' }}>
         <VoiceRecorder onDone={(c) => setClips((x) => [...x, c])} />

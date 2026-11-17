@@ -2979,6 +2979,29 @@ export function runTool(cmd: string, arg?: string) {
   document.execCommand(cmd, false, a);
 }
 
+/**
+ * ⇥ Tab while typing in a journal / note: in a list it nests the line (Shift+Tab moves it back out); in ordinary text it
+ * adds an indent (two em spaces, kept when saved) and Shift+Tab takes one away. True when it used the key.
+ */
+const INDENT = '\u2003\u2003';
+export function tabIndent(e: { key: string; shiftKey: boolean; altKey: boolean; ctrlKey: boolean; metaKey: boolean; preventDefault: () => void }) {
+  if (e.key !== 'Tab' || e.altKey || e.ctrlKey || e.metaKey) return false;
+  const sel = window.getSelection();
+  const node = sel?.anchorNode;
+  const el = (node instanceof Element ? node : node?.parentElement) as HTMLElement | null;
+  if (!el?.closest('[contenteditable]:not([contenteditable="false"])')) return false;
+  e.preventDefault();
+  if (el.closest('li')) { document.execCommand(e.shiftKey ? 'outdent' : 'indent'); return true; }
+  if (!e.shiftKey) { document.execCommand('insertText', false, INDENT); return true; }
+  // Shift+Tab: the indent just before the caret (or at the start of the line) comes out
+  if (node && node.nodeType === 3 && sel) {
+    const t = node.textContent || '', at = sel.anchorOffset;
+    const where = t.slice(0, at).endsWith(INDENT) ? at - 2 : t.startsWith(INDENT) ? 0 : -1;
+    if (where >= 0) { const r = document.createRange(); r.setStart(node, where); r.setEnd(node, where + 2); sel.removeAllRanges(); sel.addRange(r); document.execCommand('delete'); }
+  }
+  return true;
+}
+
 /** ☑ The toolbar's Checklist: turns the line(s) into a list with a tick box per item (or back into plain lines). */
 export function makeChecklist() {
   const sel = window.getSelection();
@@ -3451,7 +3474,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
           <button type="button" className="tbb" data-tip="Start over from the daily template" style={{ marginLeft: 'auto' }} onMouseDown={(e) => { e.preventDefault(); if (ed.current) ed.current.innerHTML = journalDueTasks(template.current, entryDate, list('todo')); }}>↺ Daily template</button>
           <button type="button" className="tbb" data-tip="Clear the page and write freely" onMouseDown={(e) => { e.preventDefault(); if (ed.current) { ed.current.innerHTML = ''; ed.current.focus(); } }}>Blank page</button>
         </div>
-        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="How was your day? (type @ to link anything, or add a dated comment)" onKeyDown={mentionKey} onInput={mentionInput} onPaste={pastePics} />{mentionMenu}
+        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph="How was your day? (type @ to link anything, or add a dated comment)" onKeyDown={(e) => { if (tabIndent(e)) return; mentionKey(e); }} onInput={mentionInput} onPaste={pastePics} />{mentionMenu}
       </div>
       {err ? <p style={{ color: 'var(--rd)', margin: 0, flexBasis: '100%', gridColumn: '1 / -1' }}>{err}</p> : null}
       <div className="modal-act" style={{ gridColumn: '1 / -1' }}>
