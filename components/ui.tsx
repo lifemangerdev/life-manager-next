@@ -1,6 +1,6 @@
 'use client';
 import { shortUrl } from '@/lib/links';
-import { createContext, ReactNode, useContext, useEffect, useState } from 'react';
+import { createContext, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { setTabInUrl, slugify, tabInUrl } from '@/lib/slug';
 import { useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
@@ -179,9 +179,30 @@ export const YNToggle = ({ on, labels, onChange, tick }: { on: boolean; labels: 
 );
 
 /** Full-screen reading view (journal entries, notes): Esc closes, ← / → move to the previous / next item. */
+// open full-page views, newest last, so Back closes only the top one
+let fullViewSeq = 0, fullViewStack: number[] = [], fullViewIgnoreUntil = 0;
 export function FullView({ title, meta, children, onClose, onEdit, onPrint, onPrev, onNext }: {
   title: ReactNode; meta?: ReactNode; children: ReactNode; onClose: () => void; onEdit?: () => void; onPrint?: () => void; onPrev?: () => void; onNext?: () => void;
 }) {
+  // ◀ the phone's / browser's Back closes it (the top one, when one opened from another), like going back a screen
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    const id = ++fullViewSeq;
+    fullViewStack.push(id);
+    history.pushState({ ...history.state, lmView: id }, '');
+    const back = () => {
+      if (Date.now() < fullViewIgnoreUntil || history.state?.lmView === id || history.state?.lmForm) return;
+      if (fullViewStack[fullViewStack.length - 1] === id) closeRef.current();
+    };
+    window.addEventListener('popstate', back);
+    return () => {
+      window.removeEventListener('popstate', back);
+      fullViewStack = fullViewStack.filter((x) => x !== id);
+      // closed with ✕ / Esc: its Back step goes too (that popstate isn't a Back press)
+      if (history.state?.lmView === id) { fullViewIgnoreUntil = Date.now() + 500; history.back(); }
+    };
+  }, []);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       // typing in a box (a sheet's cell, a search, an editor): the keys are its own (← → move the cursor, Esc leaves the cell)
