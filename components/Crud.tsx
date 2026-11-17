@@ -6,6 +6,7 @@ import { scheduleDayMinute } from '@/lib/shiftSchedule';
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
 import { shortUrl, splitLinks } from '@/lib/links';
+import { goalToTodo, todoToGoal } from '@/lib/convertTask';
 import { MEAL_SLOTS } from '@/lib/meals';
 import { blocksOf, boldParts, indentLines, inList, isFormatted, ListNode, nextMarker, toggleList } from '@/lib/richtext';
 import { colourCss } from '@/lib/colours';
@@ -3035,6 +3036,10 @@ export function Crud({
         {moreCount >= 3 && !ed && !formSections ? <button type="button" className="fclear fm-tog" onClick={(e) => e.currentTarget.form?.classList.toggle('fm-open')}><span className="fm-a">＋ More details ({moreCount})</span><span className="fm-b">− Fewer details</span></button> : null}
         <div className="modal-act" style={{ flexBasis: '100%' }}>
           {ed ? <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff', marginRight: 'auto' }} onClick={() => setPendingDel(ed)}>Delete</button> : null}
+          {/* ✅ ⇄ 🏔️ a todo made into a goal, or a goal into a todo */}
+          {ed && (k === 'todo' || k === 'goal') && !readOnly ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
+            onClick={() => { const name = k === 'todo' ? ed.text : ed.title; if (!confirm(`Make “${name || 'this'}” a ${k === 'todo' ? 'goal' : 'todo'}? It moves to ${k === 'todo' ? 'Goals' : 'Todo'}.`)) return; add(k === 'todo' ? 'goal' : 'todo', k === 'todo' ? todoToGoal(ed) : goalToTodo(ed)); del(k, ed.id); closeEdit(); }}>
+            {k === 'todo' ? '🏔️ Make it a goal' : '✅ Make it a todo'}</button> : null}
           <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={requestClose}>{t('Cancel')}</button>
           <button className="btn">{t(ed ? 'Save changes' : 'Add')}</button>
         </div>
