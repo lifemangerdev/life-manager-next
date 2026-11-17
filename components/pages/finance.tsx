@@ -834,7 +834,8 @@ export function Expenses() {
       dupReset={{ date: today(), time: '', att: null }}
       // the tick box and Name stay put while the table scrolls sideways (the name is the first column)
       freeze
-      tableOrder={['desc', '*']}
+      // ⏰ the time an expense was made comes last
+      tableOrder={['desc', '*', 'time']}
       notesUnderName
       // the total of what's shown, following search and filters as they change
       fieldTotals={{ amt: (shown) => money(sumOf(shown, 'amt')) }}
