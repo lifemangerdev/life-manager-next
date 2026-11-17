@@ -1450,6 +1450,35 @@ function CoursesPage() {
 }
 
 /**
+ * 🔗 A link's preview card (thumbnail, title, site), for a course's videos and modules. Fetched once and kept on the
+ * row (`pv`), since the preview service has a daily limit; YouTube links use YouTube's own thumbnail and title.
+ */
+export function LinkPreviewCard({ url, k, row }: { url: string; k: string; row: any }) {
+  const { patch } = useStore();
+  const pv = row?.pv && row.pv.url === url ? row.pv : null;
+  const asked = useRef('');
+  useEffect(() => {
+    if (pv || !/^https?:\/\//i.test(url) || asked.current === url) return;
+    asked.current = url;
+    let on = true;
+    const id = ytId(url);
+    (id ? ytInfo(url).then((i) => ({ url, title: i?.title || '', image: ytThumb(id), site: i?.author ? `YouTube · ${i.author}` : 'YouTube' }))
+      : linkPreview(url).then((p) => (p ? { url, title: p.title, image: p.image, site: p.site } : { url, title: '', image: '', site: '' })))
+      .then((x) => { if (on && (x.title || x.image)) patch(k, row.id, { pv: x }); })
+      .catch(() => {});
+    return () => { on = false; };
+  }, [url, pv]); // eslint-disable-line react-hooks/exhaustive-deps
+  let host = '';
+  try { host = new URL(url).hostname.replace(/^www\./, ''); } catch {}
+  return (
+    <a className="lpv" href={url} target="_blank" rel="noreferrer" title={url}>
+      {pv?.image ? <img src={pv.image} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span className="lpv-ph" aria-hidden="true">🔗</span>}
+      <span className="lpv-t"><b>{pv?.title || row?.title || host || url}</b><small className="mu">{pv?.site || host}</small></span>
+    </a>
+  );
+}
+
+/**
  * 🎓 A course as its own page: its details and progress, and its ▶️ videos (the modules) in order, each ticked when
  * watched and with its own 📝 notes; ＋ add a video right there (title and link). The course's own notes too.
  */
@@ -1477,9 +1506,11 @@ function CourseView({ id, onClose }: { id: any; onClose: () => void }) {
       <div className="crs-page">
         {vids.length ? <div className="crs-bar" role="progressbar" aria-valuenow={Math.round((watched / vids.length) * 100)} aria-valuemin={0} aria-valuemax={100}><i style={{ width: `${(watched / vids.length) * 100}%` }} /></div> : null}
         {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{String(v)}</dd></div>)}{c.url ? <div><dt>🔗 Link</dt><dd><LinkText text={String(c.url)} /></dd></div> : null}</dl> : null}
+        {c.url ? <LinkPreviewCard url={String(c.url)} k="crs" row={c} /> : null}
         {groups.map(([m, vs]) => (m === c && !vs.length && modules.length ? null : (
           <section key={m.id}>
             <h3>{m === c ? (modules.length ? '▶️ Course videos' : '▶️ Videos (modules)') : `📦 ${m.title || 'Module'}`} <span className="mu">({vs.filter((v: any) => v.status === 'Watched').length}/{vs.length})</span></h3>
+            {m !== c && m.url ? <LinkPreviewCard url={String(m.url)} k="crs" row={m} /> : null}
             {vs.length ? (
               <ol className="crs-vids">
                 {vs.map((v: any) => (
@@ -1489,6 +1520,7 @@ function CourseView({ id, onClose }: { id: any; onClose: () => void }) {
                       {v.url ? <a href={v.url} target="_blank" rel="noreferrer">{v.title || 'Untitled'}</a> : <b>{v.title || 'Untitled'}</b>}
                       {+v.dur ? <span className="mu">{fmtDur(+v.dur)}</span> : null}
                     </div>
+                    {v.url ? <LinkPreviewCard url={String(v.url)} k="video" row={v} /> : null}
                     {/* 📝 its notes, saved when you leave the box */}
                     <textarea className="crs-vid-notes" rows={2} defaultValue={v.notes || ''} placeholder="📝 Notes from this video…" aria-label={`Notes for ${v.title}`}
                       onBlur={(e) => { if (e.target.value !== (v.notes || '')) patch('video', v.id, { notes: e.target.value, edited: new Date().toISOString() }); }} />
