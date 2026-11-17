@@ -1216,12 +1216,15 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
   const setShowArch = (v: boolean) => { setShowArchState(v); try { localStorage.setItem('lifemgr-con-arch', v ? '1' : '0'); } catch {} };
   // no nickname: the first word of the name (Ramesh Kumar → Ramesh)
   const firstWord = (n: any) => String(n || '').trim().split(/\s+/)[0] || '';
-  // saved with a Born in place but no country / state / city: worked out from the place
+  // saved with a 🍼 Born in place / 🏠 living address but no country / state / city: worked out from it
+  const PLACE_FILL: [string, string, string, string][] = [['bplace', 'bcountry', 'bstate', 'bcity'], ['addr', 'lcountry', 'lstate', 'lcity']];
   const bornFill = async (c: any, before?: any) => {
-    if (!c.bplace || (c.bcountry && c.bstate && c.bcity) || (before && before.bplace === c.bplace && c.bcountry)) return;
-    const { regionOfPlace } = await import('@/lib/geo');
-    const g = await regionOfPlace(c.bplace);
-    if (g) patch('con', c.id, { ...(c.bcountry ? {} : { bcountry: g.country }), ...(c.bstate ? {} : { bstate: g.state }), ...(c.bcity ? {} : { bcity: g.city }) });
+    for (const [pl, co, st, ci] of PLACE_FILL) {
+      if (!c[pl] || (c[co] && c[st] && c[ci]) || (before && before[pl] === c[pl] && c[co])) continue;
+      const { regionOfPlace } = await import('@/lib/geo');
+      const g = await regionOfPlace(c[pl]);
+      if (g) patch('con', c.id, { ...(c[co] ? {} : { [co]: g.country }), ...(c[st] ? {} : { [st]: g.state }), ...(c[ci] ? {} : { [ci]: g.city }) });
+    }
   };
   // the nickname filled in for you (first name, plus Sir / Ma'am): kept up to date, while one you typed is left alone
   // 💰 "Add in budget?": ticked, the contact has one budget item (kept up to date, and picking up one already there under their name); unticked, one it made goes, unless expenses use it
@@ -1372,7 +1375,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
         freeze
         editInName
         photoInTitle
-        tableHide={['photo', 'gender', 'skills', 'langs', 'biz', 'ig', 'x', 'bplace', 'bcountry', 'bstate', 'bcity', 'bday', 'anniv', 'died', 'notes', ...(scope === 'work' ? ['side', 'nick', 'close', 'addr'] : []), ...(workRole === 'Team' ? ['side', 'nick', 'addr', 'metOnline', 'met', 'known', 'metAt', 'via', 'last', 'followOn', 'org'] : [])]}
+        tableHide={['photo', 'gender', 'skills', 'langs', 'biz', 'ig', 'x', 'bplace', 'bcountry', 'bstate', 'bcity', 'lcountry', 'lstate', 'lcity', 'bday', 'anniv', 'died', 'notes', ...(scope === 'work' ? ['side', 'nick', 'close', 'addr'] : []), ...(workRole === 'Team' ? ['side', 'nick', 'addr', 'metOnline', 'met', 'known', 'metAt', 'via', 'last', 'followOn', 'org'] : [])]}
         tableHideExtras={workRole === 'Team' ? ['Follow-up'] : []}
         hideCols={workRole === 'Team' ? [] : ['teamStatus']}
         // how many contacts are listed (filters included), under the Name heading
@@ -1398,17 +1401,19 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
         onDeleted={(c) => { const b = budOfCon(c); if (b) patch('bud', b.id, { conId: '' }); syncBackLinks(list, patch, 'con', 'edu', 'people', c, null); }}
         onChange={(form, name) => {
           suggestGender(form, name);
-          // 📍 Born in: the place found fills in the country, state and city below (still editable)
-          if (name === 'bplace') {
-            const el = form.elements as any, v = String(el.bplace?.value || '');
+          // 🍼 Born in / 🏠 Living in: the place found fills in the country, state and city below (still editable)
+          const fill = PLACE_FILL.find(([pl]) => pl === name);
+          if (fill) {
+            const [pl, co, st, ci] = fill;
+            const el = form.elements as any, v = String(el[pl]?.value || '');
             // looked up once typing pauses (or a suggestion is picked), not on every key
             clearTimeout(bornTimer);
             if (v.trim().length < 3) return;
             bornTimer = setTimeout(() => import('@/lib/geo').then(({ regionOfPlace }) => regionOfPlace(v)).then((g) => {
-              if (!g || String(el.bplace?.value || '') !== v) return; // typed on since
-              if (g.country && el.bcountry) setFieldValue(el.bcountry, g.country);
-              if (g.state && el.bstate) setFieldValue(el.bstate, g.state);
-              if (g.city && el.bcity) setTimeout(() => setFieldValue(el.bcity, g.city), 50); // after the state's city list updates
+              if (!g || String(el[pl]?.value || '') !== v) return; // typed on since
+              if (g.country && el[co]) setFieldValue(el[co], g.country);
+              if (g.state && el[st]) setFieldValue(el[st], g.state);
+              if (g.city && el[ci]) setTimeout(() => setFieldValue(el[ci], g.city), 50); // after the state's city list updates
             }).catch(() => {}), 700);
           }
         }}

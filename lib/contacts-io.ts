@@ -171,7 +171,7 @@ const fullPhone = (c: any) => (c.phone ? `${c.cc || ''} ${c.phone}`.trim() : '')
 const linkOf = (c: any, k: string) => (c[k] ? linkField(k).tpl.replace('{v}', encodeURIComponent(c[k])) : '');
 const extraNotes = (c: any) =>
   [c.notes, c.rel?.length && `Relation: ${c.rel}`, c.prel?.length && `Professional relation: ${c.prel}`, c.metOnline && `First met online: ${c.metOnline}`, c.met && `First met in person: ${c.met}`, c.last && `Last contacted: ${c.last}`, c.died && `Death anniversary: ${c.died}`,
-    [c.bcity, c.bstate, c.bcountry].filter(Boolean).length && `Born in: ${[c.bcity, c.bstate, c.bcountry].filter(Boolean).join(', ')}`]
+    [c.bcity, c.bstate, c.bcountry].filter(Boolean).length && `Born in: ${[c.bcity, c.bstate, c.bcountry].filter(Boolean).join(', ')}`, [c.lcity, c.lstate, c.lcountry].filter(Boolean).length && `Living in: ${[c.lcity, c.lstate, c.lcountry].filter(Boolean).join(', ')}`]
     .filter(Boolean).join('\n');
 
 const csvCell = (v: string) => (/[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
