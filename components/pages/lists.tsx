@@ -2906,7 +2906,7 @@ function SoftwareLogin({ sw, login, onClose }: { sw: any; login: any | null; onC
         <form onSubmit={save}>
           <label>👤 Username<input name="user" defaultValue={login?.user || ''} autoComplete="off" /></label>
           <label>✉️ Email<input name="email" type="email" defaultValue={login?.email || ''} autoComplete="off" /></label>
-          <label>🔒 Password<PasswordInput name="pw" defaultValue={login?.pw || ''} autoComplete="new-password" /></label>
+          <label>🔒 Password<PasswordInput name="pw" defaultValue={login?.pw || ''} autoComplete="new-password" generate /></label>
           <p className="mu" style={{ fontSize: 12, margin: 0, flexBasis: '100%' }}>Saved in Lists › Passwords, linked to {sw.name || 'this app'}.</p>
           <div className="modal-act"><button type="button" className="btn ghost" onClick={onClose}>Cancel</button><button className="btn">{login ? 'Save' : 'Add login'}</button></div>
         </form>

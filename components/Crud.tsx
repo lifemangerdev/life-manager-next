@@ -31,11 +31,34 @@ export * from './crud/listTools';
 const MAX_PDF = 5 * 1024 * 1024;
 export const fmtStamp = (iso: string) => fmtDateTime(iso);
 
-export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'>) {
+/** 🎲 A strong password: 16 characters with upper and lower case letters, digits and symbols (none that look alike). */
+export function genPassword(n = 16) {
+  const sets = ['ABCDEFGHJKLMNPQRSTUVWXYZ', 'abcdefghijkmnopqrstuvwxyz', '23456789', '!@#$%^&*-_=+?'];
+  const all = sets.join('');
+  const pick = (from: string) => from[crypto.getRandomValues(new Uint32Array(1))[0] % from.length];
+  const chars = [...sets.map(pick), ...Array.from({ length: Math.max(0, n - sets.length) }, () => pick(all))];
+  for (let i = chars.length - 1; i > 0; i--) { const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1); [chars[i], chars[j]] = [chars[j], chars[i]]; }
+  return chars.join('');
+}
+
+/** A password box with 👁️ show / hide; `generate`: also 🎲 a strong one (asks first when it would replace one already there). */
+export function PasswordInput({ generate, ...props }: Omit<InputHTMLAttributes<HTMLInputElement>, 'type'> & { generate?: boolean }) {
   const [visible, setVisible] = useState(false);
+  const [note, setNote] = useState('');
+  const box = useRef<HTMLInputElement>(null);
+  const make = async () => {
+    const el = box.current;
+    if (!el) return;
+    if (el.value && !confirm('Replace the current password with a new generated one? The old one is gone once you save.')) return;
+    const pw = genPassword();
+    setFieldValue(el, pw);
+    setVisible(true);
+    try { await navigator.clipboard.writeText(pw); setNote('✓ New password made and copied'); } catch { setNote('✓ New password made'); }
+    setTimeout(() => setNote(''), 2500);
+  };
   return (
     <span className="password-input">
-      <input {...props} type={visible ? 'text' : 'password'} />
+      <input ref={box} {...props} type={visible ? 'text' : 'password'} />
       <button
         type="button"
         className="password-toggle"
@@ -46,6 +69,8 @@ export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>,
       >
         {visible ? '🙈' : '👁️'}
       </button>
+      {generate ? <button type="button" className="password-toggle password-gen" aria-label="Generate a strong password" title="Generate a strong password" onClick={make}>🎲</button> : null}
+      {note ? <small className="mu password-note" role="status">{note}</small> : null}
     </span>
   );
 }
@@ -1132,7 +1157,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   if (t === 'color') return <input name={f.n} type="color" defaultValue={String(def || '#5b8ff9')} required={isRequired(f)} title={f.ph} />;
   // editing a row saved as "not sure" opens with the box ticked
   if (f.unsure) return <UnsureInput f={f} t={t} def={String(def)} startUnsure={defaults && f.n in defaults ? defaults[f.n] === '' : !!f.unsureFirst} />;
-  if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" />;
+  if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" generate />;
   if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} budLink={f.budLink} subCat={f.subCat} />;
   if (f.n === 'notes' || f.para) return <NotesInput name={f.n} def={String(def)} ph={f.ph} />;
   if (f.yesterday) return (

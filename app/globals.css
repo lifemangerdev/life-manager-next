@@ -1216,3 +1216,4 @@ body.jr-paper :is(.jr-money,.jr-food,.day-moods,.day-spent) :is(h4,.mu){color:#7
 .jgi .puse,.jgi .ppin,.jgi .pstat{position:absolute;z-index:2}.jg-end{display:none}
 @media (max-width:640px){.jg{gap:2px}}
 .con-comment-add{display:flex;gap:8px;align-items:flex-start;flex-wrap:wrap;margin-bottom:8px}.con-comment-add textarea{flex:1 1 240px}.con-comment{border-top:1px solid var(--bd);padding:8px 0}.con-comment-h{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.password-input .password-gen{right:34px}.password-input:has(.password-gen) input{padding-right:68px}.password-note{position:absolute;left:0;top:100%;font-size:11px;margin-top:2px;white-space:nowrap}
