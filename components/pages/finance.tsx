@@ -1216,6 +1216,31 @@ function BankBalance({ b }: { b: any }) {
   );
 }
 
+/** 📋 An account's details to send someone (holder, bank, account number, IFSC, branch, type, UPI): never the card, CVV or login. */
+export const bankDetailsText = (b: any, holder = '') => [
+  holder ? `Account holder: ${holder}` : '',
+  b.bank ? `Bank: ${b.bank}` : '',
+  b.acc ? `Account number: ${b.acc}` : '',
+  b.ifsc ? `IFSC: ${String(b.ifsc).toUpperCase()}` : '',
+  b.branch ? `Branch: ${b.branch}` : '',
+  b.atype ? `Account type: ${b.atype}` : '',
+  b.upi ? `UPI ID: ${b.upi}` : '',
+].filter(Boolean).join('\n');
+function CopyBankDetails({ b }: { b: any }) {
+  const { list } = useStore();
+  const [done, setDone] = useState('');
+  const holder = String(list('con').find((c: any) => String(c.id) === String(b.con))?.name || '');
+  const text = bankDetailsText(b, holder);
+  if (!text) return null;
+  return (
+    <button type="button" className="fclear" title={text} onClick={async (e) => {
+      e.stopPropagation();
+      try { await navigator.clipboard.writeText(text); setDone('✓ Copied'); } catch { setDone('✕ Couldn’t copy'); }
+      setTimeout(() => setDone(''), 1600);
+    }}>{done || '📋 Copy details'}</button>
+  );
+}
+
 export function Banks() {
   const { list, add } = useStore();
   const r = list('bank');
@@ -1253,6 +1278,7 @@ export function Banks() {
             galleryHide={['bal']}
             // the businesses that use this account (picked here, or in Work › Business)
             extra={[{ l: 'Business', ic: '🏢', cell: (b) => { const bs = list('biz').filter((x: any) => usedBy(b).includes(String(x.id))); return bs.length ? bs.map((x: any) => <span key={x.id} className="tag">🏢 {x.name}</span>) : null; } },
+              { l: 'Copy details', ic: '📋', cell: (b) => <CopyBankDetails b={b} /> },
               { l: 'Ledger', ic: '📒', cell: (b) => { const n = bankTxns(list, b.id).length; return <button type="button" className="fclear" onClick={() => setOpenBank(b.id)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }]}
           />
         </>

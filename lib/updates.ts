@@ -25,6 +25,7 @@ export const UPDATES: Update[] = [
       '👤 / 💼 Projects are personal or for a business / job, with All → Personal → each tabs and the switch',
       '📋 An organization’s page: its places in tables (co-working it runs, built, office in, malls with its shop, any other link): locality, city, status, contact, website',
       '🔎 Places › bulk edit: the value to set is picked from a searchable dropdown',
+      '📋 Banks: copy an account’s details (holder, bank, account number, IFSC, branch, type, UPI) in one tap',
       '⇥ Journal and notes: Tab indents as you type (nests a list line), Shift+Tab un-indents; no spelling check in the journal',
       '👥 Relationships › 🎯 Leads and 🛒 Customers pages (Work mode): All, then each business / job',
       '🏢 Each business and job opens as a page: 🎯 leads (🔥 hot · 🌤️ warm · 🧊 cold), 🛒 customers, 🏪 vendors, 👥 team',
