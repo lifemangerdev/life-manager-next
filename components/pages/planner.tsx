@@ -2434,6 +2434,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
                 >
                   {ttBtn(g)}<b className="withpic">{g.x.photo ? <AttImg att={g.x.photo} alt="" className="logo" /> : null}{g.x.title}</b>
                   <small>{timeOfDay(g.x.from).split(' ')[0]} {fmtTime(g.x.from)}{g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''}{g.x.cat ? ' · ' + prodLabel(cats, g.x.cat) : ''}</small>
+                  {dayDesc(g.x, day) ? <small className="dayv-desc">📝 {dayDesc(g.x, day)}</small> : null}
                 </div>
               );
             })}
@@ -2477,6 +2478,17 @@ function DayTimeCell({ r, date }: { r: any; date: string }) {
     </span>
   );
 }
+
+/** 📝 An activity's description for one day (Today's / Tomorrow's schedule only; the ideal schedule's notes stay as they are). */
+export const dayDesc = (r: any, date: string) => String(r?.dayNote?.[date] || '');
+/** Set it (empty removes it); notes for days over a month old are dropped as it's saved. */
+export const withDayDesc = (r: any, date: string, text: string, todayIs: string) => {
+  const cut = (() => { const d = new Date(todayIs + 'T12:00'); d.setDate(d.getDate() - 31); return ld(d); })();
+  const out: Record<string, string> = {};
+  Object.entries(r?.dayNote || {}).forEach(([d, v]) => { if (d >= cut && d !== date && v) out[d] = String(v); });
+  if (text.trim()) out[date] = text.trim();
+  return out;
+};
 
 /**
  * 📄 One activity on Today's / Tomorrow's schedule, as a page (from the Day view): that day's start, end and duration to
@@ -2525,6 +2537,12 @@ function ActivityDayPage({ id, date, onClose }: { id: any; date: string; onClose
             {isToday ? null : <p className="mu" style={{ fontSize: 12 }}>Tick them tomorrow, on Today’s schedule.</p>}
           </section>
         ) : null}
+        <section>
+          <h3>📝 {isToday ? 'Today' : 'Tomorrow'}’s description</h3>
+          <textarea key={`desc-${raw.id}-${date}`} className="actday-desc" rows={3} defaultValue={dayDesc(raw, date)} placeholder={`What this is about ${label}, e.g. read chapter 4, call Ravi first…`} aria-label={`${isToday ? 'Today' : 'Tomorrow'}’s description`}
+            onBlur={(e) => { if (e.target.value.trim() !== dayDesc(raw, date)) patch('schi', raw.id, { dayNote: withDayDesc(raw, date, e.target.value, today()), edited: new Date().toISOString() }); }} />
+          <p className="mu" style={{ fontSize: 12, margin: '4px 0 0' }}>Saved for {label} only; it shows on the activity in the Day view.</p>
+        </section>
         {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl> : null}
         {raw.notes ? <section><h3>🗒️ Notes</h3><p style={{ whiteSpace: 'pre-wrap' }}>{String(raw.notes)}</p></section> : null}
       </div>

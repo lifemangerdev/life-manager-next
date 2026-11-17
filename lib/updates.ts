@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 00:46 📝 Today’s schedule › Day view: add or edit a description for that day on an activity’s page; it shows on its block',
       '@2026-11-18 00:39 🔗 Course pages: a preview card (thumbnail, title, site) for every video and module link, and the course’s own link',
       '@2026-11-18 00:14 📡 Marketing › Channels: 🌐 Online or 🏪 Offline; an online channel picks its app from Lists › Software (its name fills in)',
       '@2026-11-17 23:19 🕒 Schedule opens in the Day view, scrolled to now (📋 Activities if you pick it)',
