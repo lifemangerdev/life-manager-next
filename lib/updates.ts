@@ -25,6 +25,7 @@ export const UPDATES: Update[] = [
       '👤 / 💼 Projects are personal or for a business / job, with All → Personal → each tabs and the switch',
       '📋 An organization’s page: its places in tables (co-working it runs, built, office in, malls with its shop, any other link): locality, city, status, contact, website',
       '🔎 Places › bulk edit: the value to set is picked from a searchable dropdown',
+      '🔖 Todo / goal forms: change each ↳ sub-task’s status (Not started · In progress · Completed) right in the list',
       '🎲 Password boxes: generate a strong password (asks before replacing one already there), copied for you',
       '🔑 Software: see (tap the dots), copy and change each app’s login password, username or email, or add a login, right from its row',
       '✅ ⇄ 🏔️ Make a todo a goal, or a goal a todo, from its edit form',

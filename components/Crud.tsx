@@ -1828,9 +1828,12 @@ export function newSubItem(fields: Field[], parentField: string, nameField: stri
  * add one. Editing, it's added straight away; adding, the names wait in `__subs` and are made when the row is saved.
  */
 function SubItemsBox({ k, fields, parent, parentField, label, nameField, inherit, onAdded, onOpen }: { k: string; fields: Field[]; parent: any | null; parentField: string; label: string; nameField: string; inherit?: string[]; onAdded?: (r: any) => void; onOpen: (r: any) => void }) {
-  const { list, add } = useStore();
+  const { list, add, patch } = useStore();
   const [v, setV] = useState('');
   const [waiting, setWaiting] = useState<string[]>([]);
+  // 🔖 each sub-item's status, changed right here (a list with a Status choice: Not started · In progress · Completed…)
+  const statusF = fields.find((f) => f.n === 'status' && f.t === 'select' && Array.isArray(f.o));
+  const setStatus = (x: any, st: string) => patch(k, x.id, { status: st, ...(k === 'todo' ? { done: st === 'Completed' } : {}), edited: new Date().toISOString() });
   const kids = parent ? list(k).filter((x: any) => String(x[parentField] ?? '') === String(parent.id) && !x.arch) : [];
   const addKid = () => {
     const name = v.trim();
@@ -1851,7 +1854,11 @@ function SubItemsBox({ k, fields, parent, parentField, label, nameField, inherit
           {kids.map((x: any) => (
             <li key={x.id} className={x.status === 'Completed' || x.done ? 'done' : ''}>
               <button type="button" className="ov-open" title={`Open this ${label}`} onClick={() => onOpen(x)}>{safeText(x[nameField]) || `Untitled ${label}`}</button>
-              {x.status ? <small className="mu">{x.status}</small> : null}
+              {statusF ? (
+                <select className={'tag goal-status-chip s-' + String(x.status || statusF.o![0]).toLowerCase().replace(/\s+/g, '-')} value={x.status || (x.done ? 'Completed' : String(statusF.o![0]))} aria-label={`Status of ${safeText(x[nameField]) || label}`} onChange={(e) => setStatus(x, e.target.value)}>
+                  {(statusF.o as string[]).map((o) => <option key={o} value={o}>{o}</option>)}
+                </select>
+              ) : x.status ? <small className="mu">{x.status}</small> : null}
             </li>
           ))}
           {waiting.map((w, i) => (
