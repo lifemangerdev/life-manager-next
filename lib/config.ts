@@ -251,7 +251,10 @@ export const tabBiz = (list: (k: string) => any[]) => list('biz').filter((b: any
 /** The businesses (or jobs, "wk:<id>") a row is for: Which business can hold one or several. */
 export const bizIds = (r: any): string[] => ([] as any[]).concat(r?.biz ?? []).map(String).filter(Boolean);
 /** Whether a row is for that business (or job). */
-export const inBiz = (r: any, id: any) => bizIds(r).includes(String(id));
+/** 🗂️ "All": a row for every business and job (picked as All in "Which business / job"). */
+export const ALL_BIZ = '*';
+export const ALL_BIZ_LABEL = '🗂️ All businesses & jobs';
+export const inBiz = (r: any, id: any) => { const ids = bizIds(r); return ids.includes(String(id)) || ids.includes(ALL_BIZ); };
 export const BIZ_F = f('biz', 'For business', '🏢', 'ref', { ref: 'biz', rl: (r) => r.name, none: '— Personal', opt: true, noCol: true });
 /** Asked first on a list with All / Personal / Work tabs. */
 const SIDE_F = (): Field[] => [f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }), { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] }];
@@ -1657,6 +1660,13 @@ export const C: Record<string, Collection> = {
   fb: { f: [f('date', 'Date', '📅', 'date'), f('title', 'Feature title', '💡'), f('area', 'Area', '🧭', 'select', { o: AREAS }), f('notes', 'Description', '🗒️')], sort: 'date', done: true },
   bug: { f: [f('date', 'Date', '📅', 'date'), f('title', 'Bug title', '🐞'), f('area', 'Area', '🧭', 'select', { o: AREAS }), f('sev', 'Severity', '🚨', 'select', { o: ['Low', 'Medium', 'High', 'Critical'] }), f('notes', 'Steps to reproduce', '🧪')], sort: 'date', done: true },
 };
+
+// 🗂️ every "Which business / job" pick (several allowed) also offers All: the row then counts for each business and job
+Object.values(C).forEach((c) => c.f.forEach((fld) => {
+  if (fld.ref !== 'biz' || !fld.many) return;
+  const own = fld.refExtra;
+  fld.refExtra = (l) => [[ALL_BIZ, ALL_BIZ_LABEL], ...(typeof own === 'function' ? own(l) : own || [])];
+}));
 
 // Not Met people (Relationships › Not Met) take the same details as contacts — except relation and the meeting dates —
 // plus the roles they're known as and what they're known for

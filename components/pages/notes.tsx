@@ -7,7 +7,7 @@ import { VoiceClip, VoicePlayer, VoiceRecorder } from '../VoiceNotes';
 import { SheetEditor, SheetPreview } from '../SheetEditor';
 import { blankSheet, cellName, evaluate, showValue, toCSV } from '@/lib/sheet';
 import { AddPopup, CopyBtn, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
-import { bizIds, jobLabel } from '@/lib/config';
+import { bizIds, inBiz, jobLabel } from '@/lib/config';
 import { createdIso, fmtStamp, Stamps } from '../Crud';
 import { cleanHtml, makeChecklist, runTool, tabIndent, tickChecklistAt, toggleChecklistItem, TOOLBAR } from './planner';
 import { printRich } from '@/lib/print';
@@ -49,7 +49,7 @@ type Which = '*' | 'life' | 'work' | `b:${string}`;
 const isWork = (w: Which) => w === 'work' || w.startsWith('b:');
 const tabBiz = (w: Which) => (w.startsWith('b:') ? w.slice(2) : '');
 // 👤 Personal: Personal and Both (and notes from before this was asked); 💼 Work: Work and Both; 🏢 a business / job: its notes
-const inTab = (n: any, which: Which) => which === '*' || (isWork(which) ? ['Work', 'Both'].includes(n.share) && (!tabBiz(which) || bizIds(n).includes(tabBiz(which))) : n.share !== 'Work');
+const inTab = (n: any, which: Which) => which === '*' || (isWork(which) ? ['Work', 'Both'].includes(n.share) && (!tabBiz(which) || inBiz(n, tabBiz(which))) : n.share !== 'Work');
 
 /** Add / edit form: related to (personal / work / both, and which businesses), title, folder, tags, pin and a rich-text body. */
 function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders: string[]; onDone: () => void; which?: Which }) {
@@ -107,6 +107,7 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
         <div style={{ fontSize: 12, color: 'var(--mu)' }}>
           🏢 Which job or business (optional)
           <div className="ms">
+            <label><input type="checkbox" name="biz" value="*" defaultChecked={note ? bizIds(note).includes('*') : false} /> 🗂️ All businesses &amp; jobs</label>
             {list('biz').map((b: any) => (
               <label key={b.id}><input type="checkbox" name="biz" value={String(b.id)} defaultChecked={note ? bizIds(note).includes(String(b.id)) : tabBiz(which) === String(b.id)} /> {b.name}</label>
             ))}
@@ -185,7 +186,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
   const folders = [...new Set(all.map((n: any) => n.folder).filter(Boolean))].sort() as string[];
   const tags = [...new Set(all.flatMap((n: any) => n.tags || []))].sort() as string[];
   const at = (n: any) => n.edited || n.created || '';
-  const bizName = (n: any) => bizIds(n).map((id) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}).replace('💼 ', '') : list('biz').find((b: any) => String(b.id) === id)?.name)).filter(Boolean).join(', ');
+  const bizName = (n: any) => bizIds(n).map((id) => (id === '*' ? 'All businesses & jobs' : id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}).replace('💼 ', '') : list('biz').find((b: any) => String(b.id) === id)?.name)).filter(Boolean).join(', ');
   // 👤 Personal, 💼 Work or both, and which job or business
   // the side is left off where it goes without saying: 💼 Work in the Work tab (or Work mode), 👤 Personal in Personal
   const here = which === '*' ? appScope : isWork(which) ? 'work' : which;

@@ -6,7 +6,7 @@ import { AddPopup, Card, CopyBtn, Empty, Popup, SelBar, useSelection } from '../
 import { isUrl } from '../Crud';
 import { NavCtx } from './home';
 import { useScope } from '@/lib/scope';
-import { bizIds, jobLabel } from '@/lib/config';
+import { bizIds, jobLabel, inBiz } from '@/lib/config';
 
 /** 👤 / 💼 which side a photo is on: Work (or a business's / job's), Both, else personal (older photos with nothing set). */
 export const photoSide = (x: any): 'life' | 'work' | 'both' => (x?.share === 'Both' ? 'both' : x?.share === 'Work' || bizIds(x).length ? 'work' : 'life');
@@ -319,7 +319,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
   if (photos === null) return <Empty>Loading photos…</Empty>;
 
   // 👤 / 💼 the switch: only this side's photos (passport photos are always yours)
-  const sided = fixedAlbum ? photos : photos.filter((x) => (biz ? bizIds(x).includes(biz) : photoInScope(x, scope)));
+  const sided = fixedAlbum ? photos : photos.filter((x) => (biz ? inBiz(x, biz) : photoInScope(x, scope)));
   const pool = fixedAlbum ? sided.filter((x) => x.album === fixedAlbum) : sided;
   const albums = [...new Set([...sided.map((x) => x.album), ...(scope === 'work' ? [] : S[ALBUMS_KEY] || [])])].sort();
   const tags = [...new Set(pool.flatMap((x) => x.tags || []))].sort();

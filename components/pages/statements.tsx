@@ -40,7 +40,7 @@ function StatementsFor({ biz }: { biz: string }) {
   const pl = profitAndLoss(exps, incs, bOf, from, to, (e) => topCat(e.cat), rfds);
   const cf = cashFlow(exps, incs, bOf, from, to, rfds);
   // a bank account is a business's when it's marked for it, or is the business's own account
-  const bankMine = (b: any) => biz === '*' || (biz ? bizIds(b).includes(biz) || list('biz').some((x: any) => String(x.id) === biz && String(x.bank) === String(b.id)) : b.share !== 'Work' && !bizIds(b).length);
+  const bankMine = (b: any) => biz === '*' || (biz ? inBiz(b, biz) || list('biz').some((x: any) => String(x.id) === biz && String(x.bank) === String(b.id)) : b.share !== 'Work' && !bizIds(b).length);
   const cashInHand = transferCash(list('xfer').filter(mine)) + incs.filter((r) => r.pay === 'Cash').reduce((a, r) => a + (+r.amt || 0), 0) - exps.filter((r) => r.pay === 'Cash').reduce((a, r) => a + (+r.amt || 0), 0) - rfds.filter((r) => r.pay === 'Cash').reduce((a, r) => a + (+r.amt || 0), 0);
   const bs = balanceSheet({ banks: list('bank').filter(bankMine), cashInHand, debts: list('debt').filter(mine), invs: list('inv').filter(mine), exps: list('exp').filter(mine) });
   const business = !!biz && biz !== '*';

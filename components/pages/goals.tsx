@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { bizIds, C, jobLabel, onSide, rowScope, Side, sideDefaults, wcatIcon, wcatValues } from '@/lib/config';
+import { bizIds, C, jobLabel, onSide, rowScope, Side, sideDefaults, wcatIcon, wcatValues, inBiz } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { overviewMatches, searchOverviewTasks } from '@/lib/goalsSearch';
@@ -520,12 +520,12 @@ export function Goals() {
                 ...list('biz').map((business: any) => ({
                   value: String(business.id),
                   label: `🏢 ${business.name}`,
-                  rows: openSideGoals.filter((g) => bizIds(g).includes(String(business.id))),
+                  rows: openSideGoals.filter((g) => inBiz(g, business.id)),
                 })),
                 ...list('wk').map((job: any) => ({
                   value: `wk:${job.id}`,
                   label: jobLabel(job),
-                  rows: openSideGoals.filter((g) => bizIds(g).includes(`wk:${job.id}`)),
+                  rows: openSideGoals.filter((g) => inBiz(g, `wk:${job.id}`)),
                 })),
                 ...(openSideGoals.some((g) => !bizIds(g).length) ? [{
                   value: NO_WAREA,

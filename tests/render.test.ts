@@ -182,7 +182,8 @@ describe('goals', () => {
     expect(by('status').o).toEqual(['Not started', 'In progress', 'Completed']);
     expect(by('biz').many).toBe(true);
     expect(by('share').o).toEqual(['Personal', 'Work', 'Both']);
-    expect(by('biz').refExtra((k: string) => (k === 'wk' ? [{ id: 3, company: 'Acme' }] : []))[0][0]).toBe('wk:3');
+    // 🗂️ All first, then the jobs
+    expect(by('biz').refExtra((k: string) => (k === 'wk' ? [{ id: 3, company: 'Acme' }] : [])).map((x: any) => x[0])).toEqual(['*', 'wk:3']);
     const { rowScope } = await import('@/lib/config');
     expect(rowScope(C.goal, { biz: ['wk:3'] })).toBe('work');
     expect(rowScope(C.goal, {})).toBe('life');

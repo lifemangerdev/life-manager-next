@@ -19,7 +19,7 @@ vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => scop
 it('📅 an event asks who it’s for (personal, or a business / job); each mode’s calendar shows its own', async () => {
   expect(C.ev.f[0]).toMatchObject({ n: 'share', o: ['Personal', 'Work'] });
   const biz = C.ev.f.find((f) => f.n === 'biz')!;
-  expect((biz.refExtra as any)((k: string) => data[k] || [])).toEqual([['wk:3', '💼 Acme · Designer']]);
+  expect((biz.refExtra as any)((k: string) => data[k] || [])).toEqual([['*', '🗂️ All businesses & jobs'], ['wk:3', '💼 Acme · Designer']]);
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Calendar } = await import('@/components/pages/planner');
   const el = document.createElement('div'); document.body.append(el);
