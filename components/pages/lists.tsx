@@ -3639,6 +3639,35 @@ function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[];
  * usual ones and any already typed on an organization or business (each added once: one you delete stays deleted), and
  * shows how many organizations and businesses have each.
  */
+/** 🏭 A business nature's page: the organizations of that nature, as 🏪 vendors, 🎯 leads and 🛒 customers (one added
+ * here gets this nature, and from Leads / Customers that lead status). */
+function BusinessNaturePage({ r, onClose }: { r: any; onClose: () => void }) {
+  const { list } = useStore();
+  const nat = list('bnat').find((x: any) => String(x.id) === String(r.id)) || r;
+  const key = (v: any) => String(v ?? '').trim().toLowerCase();
+  const mine = (v: any) => !v.arch && key(v.bnature) === key(nat.name);
+  const orgs = list('ven').filter(mine);
+  const groups: [string, string, (v: any) => boolean, Record<string, any>, string][] = [
+    ['ven', '🏪 Vendors', (v) => !isLeadOrg(v) && !isCustOrg(v), {}, 'No vendors of this kind yet.'],
+    ['lead', '🎯 Leads', isLeadOrg, { share: 'Work', lstat: 'Not contacted' }, 'No leads of this kind yet.'],
+    ['cust', '🛒 Customers', isCustOrg, { share: 'Work', lstat: 'Customer' }, 'No customers of this kind yet.'],
+  ];
+  const [tab, setTab] = useState('ven');
+  const g = groups.find(([k]) => k === tab) || groups[0];
+  return (
+    <FullView title={<span className="withpic">{nat.photo ? <AttImg att={nat.photo} alt="" className="logo" /> : nat.icon || '🏭'} {nat.name || 'Business nature'}</span>} onClose={onClose}
+      meta={<span className="mu">{groups.map(([, l, ok]) => `${l} ${orgs.filter(ok).length}`).join(' · ')}</span>}>
+      {nat.photo ? <AttImg att={nat.photo} alt="" className="prj-cover" /> : null}
+      {nat.notes ? <p className="mu" style={{ whiteSpace: 'pre-wrap' }}>{String(nat.notes)}</p> : null}
+      <div className="sub" role="tablist" aria-label="Business nature">
+        {groups.map(([k, l, ok]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l} ({orgs.filter(ok).length})</button>)}
+      </div>
+      <Crud key={`bnat-${nat.id}-${tab}`} k="ven" anySide editable confirmDelete="organization" addLabel={`Add ${g[1].split(' ')[1].replace(/s$/, '').toLowerCase()}`}
+        filter={(v) => mine(v) && g[2](v)} defaults={{ bnature: nat.name, ...g[3] }} empty={g[4]} />
+    </FullView>
+  );
+}
+
 export const BNAT_SEEN_KEY = 'bnatSeen';
 export function BusinessNatures() {
   const { S, list, add, setKey } = useStore();
@@ -3654,10 +3683,14 @@ export function BusinessNatures() {
     if (all.length !== (S[BNAT_SEEN_KEY] || []).length) setKey(BNAT_SEEN_KEY, all);
   }, [items, orgs, bizs]); // eslint-disable-line react-hooks/exhaustive-deps
   const count = (r: any, rows: any[]) => rows.filter((x: any) => key(x.bnature) === key(r.name)).length;
+  // 🏭 a business nature opens as its page: its organizations as vendors, leads and customers
+  const [open, setOpen] = useState<any>(null);
   return (
     <>
-      <Hint>The kinds of business: offered as Business nature on organizations (Lists › Organization) and on your business profile.</Hint>
+      <Hint>The kinds of business: offered as Business nature on organizations (Lists › Organization) and on your business profile. Open one to see its vendors, leads and customers.</Hint>
+      {open ? <BusinessNaturePage r={open} onClose={() => setOpen(null)} /> : null}
       <Crud k="bnat" editable pinnable editInName copyNames confirmDelete="business nature" addLabel="Add business nature" titlePrefix={(r: any) => `${r.icon || '🏭'} `}
+        onOpen={(r) => setOpen(r)} openInTable="Open this business nature’s page"
         empty="No business natures yet: add one, e.g. Retailer or Cloud kitchen."
         extra={[{ l: 'Organizations', ic: '🏢', after: 'name', cell: (r) => count(r, orgs) || null }, { l: 'Your businesses', ic: '💼', after: 'name', cell: (r) => count(r, bizs) || null }]} />
     </>
