@@ -31,6 +31,7 @@ import { AskClaude } from './AskClaude';
 import { JournalFab } from './JournalFab';
 import { MoodCheckIn } from './MoodCheckIn';
 import { Countdown } from './Countdown';
+import { TimerNudge } from './TimerNudge';
 import { SitReminder } from './SitReminder';
 import { WaterReminder } from './WaterReminder';
 import { PageCover } from './PageCover';
@@ -683,6 +684,7 @@ function AppShell() {
         {scope === 'work' ? null : <JournalFab go={go} here={route.tab === 'jr'} />}
         <MoodCheckIn />
         <Countdown />
+        <TimerNudge />
         <SitReminder />
         {scope === 'work' ? null : <WaterReminder />}
         <LockScreen />

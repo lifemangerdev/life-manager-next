@@ -15,7 +15,7 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => stor
 
 it("✕ on Today's schedule removes the activity for today only, never deleting it; it can be put back", async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-  localStorage.setItem('lifemgr-sched-day', 'today'); localStorage.setItem('lifemgr-view-schi', 'list');
+  localStorage.setItem('lifemgr-sched-day', 'today'); localStorage.setItem('lifemgr-schi-mode', 'list'); localStorage.setItem('lifemgr-view-schi', 'list');
   const { ScheduleIdeal } = await import('@/components/pages/planner');
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
@@ -49,6 +49,7 @@ it("a removed day doesn't ring, and the next day does", () => {
 });
 
 it('📋 Make same as ideal schedule: changed times and removed activities go back to the ideal schedule, for that day only', async () => {
+  try { localStorage.setItem('lifemgr-schi-mode', 'list'); } catch {} // 📋 Activities (the 🕒 Day view is the default now)
   rows[0].times = { [t]: { from: '09:00', to: '09:30' } }; rows[1].skip = [t];
   const { ScheduleIdeal } = await import('@/components/pages/planner');
   const el = document.createElement('div'); document.body.append(el);

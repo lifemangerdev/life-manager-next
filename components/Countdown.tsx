@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
-import { CD_KEY, fmtCountdownLen, fmtLeft, stopCountdown } from '@/lib/countdown';
+import { CD_KEY, chime, fmtCountdownLen, fmtLeft, stopCountdown } from '@/lib/countdown';
 
 /** ⏳ The running countdown, ticking in a chip (✕ cancels); at the end a "time's up" card with a chime and a buzz. */
 export function Countdown() {
@@ -20,10 +20,7 @@ export function Countdown() {
     if (!over || rang.current === run.end) return;
     rang.current = run.end;
     try { navigator.vibrate?.([300, 150, 300, 150, 600]); } catch {}
-    try {
-      const ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
-      [0, 0.35, 0.7].forEach((at) => { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = 880; g.gain.setValueAtTime(0.25, ctx.currentTime + at); g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + at + 0.3); o.connect(g).connect(ctx.destination); o.start(ctx.currentTime + at); o.stop(ctx.currentTime + at + 0.3); });
-    } catch {}
+    chime();
     if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
       try { new Notification(`⏰ ${run.name || 'Timer'}: time's up`, { body: `Your ${fmtCountdownLen(+run.mins || 0)} timer has finished.` }); } catch {}
     }

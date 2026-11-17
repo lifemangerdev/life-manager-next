@@ -2129,6 +2129,8 @@ const NOUNS: Record<string, string> = {
 
 // lists that open in the List view until another view is picked
 const LIST_FIRST = ['word', 'sch', 'schi', 'todo', 'idea'];
+// 📱 on a phone / in the app these open as a ¶ List rather than ▦ Gallery (e.g. ⏱️ time entries)
+const MOBILE_LIST_FIRST = ['tt'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
 // lists whose gallery starts with ℹ️ Info off (just photo and name) until you switch it
 const NOINFO_FIRST = ['val'];
@@ -2536,7 +2538,7 @@ export function Crud({
     try {
       const v = localStorage.getItem(activeViewKey());
       if (v === 'table' || v === 'gallery' || v === 'list' || owns.some((_, i) => ownKey(i) === v)) setViewState(v);
-      else if (mobileRef.current && firstOwn < 0) setViewState('gallery');
+      else if (mobileRef.current && firstOwn < 0) setViewState(MOBILE_LIST_FIRST.includes(k) ? 'list' : 'gallery');
     } catch {}
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // ℹ️ gallery info on / off: off shows each card as just its photo and name (remembered per list in this browser)

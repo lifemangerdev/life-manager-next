@@ -17,6 +17,7 @@ vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => 'all
 for (const [name, k, item] of [['ScheduleWeek', 'sch', 'Stretch'], ['ScheduleIdeal', 'schi', 'Read']] as const) {
   it(`${name}: each click on a sub-activity’s box: ✓ done → ✕ missed → blank`, async () => {
     (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+    localStorage.setItem('lifemgr-schi-mode', 'list'); // 📋 Activities (the 🕒 Day view is the default now)
     const mod: any = await import('@/components/pages/planner');
     const el = document.createElement('div'); document.body.append(el);
     const root = createRoot(el);

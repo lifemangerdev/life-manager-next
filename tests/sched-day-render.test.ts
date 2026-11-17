@@ -14,7 +14,7 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => stor
 
 it("📅 Today's schedule: the ideal activities with today's own times, and a start change keeps the duration", async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
-  localStorage.setItem('lifemgr-sched-day', 'today'); localStorage.setItem('lifemgr-view-schi', 'table');
+  localStorage.setItem('lifemgr-sched-day', 'today'); localStorage.setItem('lifemgr-schi-mode', 'list'); localStorage.setItem('lifemgr-view-schi', 'table');
   const { ScheduleIdeal } = await import('@/components/pages/planner');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });

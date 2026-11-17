@@ -2708,8 +2708,16 @@ export function ScheduleIdeal() {
   // ✨ the ideal list: its own (ideal) times, never a day's changed ones; on All, every activity counts
   const idealOrder = dayStartOf(list('schi').filter((r: any) => !dv.date || occursOn(r, dv.date)), '04:00');
   // list (table / gallery, with repeat tabs) or the 24-hour day view; remembered in this browser
-  const [mode, setModeState] = useState<'list' | 'day'>('list');
-  useEffect(() => { try { if (localStorage.getItem('lifemgr-schi-mode') === 'day') setModeState('day'); } catch {} }, []);
+  // 🕒 the Day view, at now, comes first (📋 Activities if that's what you picked last)
+  const [mode, setModeState] = useState<'list' | 'day'>('day');
+  useEffect(() => { try { if (localStorage.getItem('lifemgr-schi-mode') === 'list') setModeState('list'); } catch {} }, []);
+  const toNow = useRef(true);
+  useEffect(() => {
+    if (!toNow.current || mode !== 'day' || which !== 'today') return;
+    toNow.current = false;
+    const t = setTimeout(() => scrollToNow(), 350);
+    return () => clearTimeout(t);
+  }, [mode, which]);
   const setMode = (m: 'list' | 'day') => { setModeState(m); try { localStorage.setItem('lifemgr-schi-mode', m); } catch {} };
   // total time of a set of activities, e.g. "480 min (8 hr)"
   const totalOf = (rs: any[]) => fmtSpan(rs.reduce((a: number, x: any) => a + spanMins(x.from, x.to), 0));
@@ -2728,7 +2736,7 @@ export function ScheduleIdeal() {
       <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
       <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
     </div>
-    {which === 'today' && mode === 'list' ? <NowBtn /> : null}
+    {which === 'today' ? <NowBtn /> : null}
     </div>
   );
   // '*' = all activities, '' = personal ones, else a business's id
