@@ -28,6 +28,7 @@ import { AskClaude } from './AskClaude';
 import { JournalFab } from './JournalFab';
 import { MoodCheckIn } from './MoodCheckIn';
 import { SitReminder } from './SitReminder';
+import { WaterReminder } from './WaterReminder';
 import { QuickCapture } from './QuickCapture';
 import { PageCover } from './PageCover';
 import { Logo } from './Logo';
@@ -656,6 +657,7 @@ function AppShell() {
         {scope === 'work' ? null : <JournalFab go={go} here={route.tab === 'jr'} />}
         <MoodCheckIn />
         <SitReminder />
+        {scope === 'work' ? null : <WaterReminder />}
         <QuickCapture go={go} />
         <LockScreen />
         <WorkShareSync />

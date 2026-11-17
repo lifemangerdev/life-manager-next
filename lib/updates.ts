@@ -25,6 +25,7 @@ export const UPDATES: Update[] = [
       '👤 / 💼 Projects are personal or for a business / job, with All → Personal → each tabs and the switch',
       '📋 An organization’s page: its places in tables (co-working it runs, built, office in, malls with its shop, any other link): locality, city, status, contact, website',
       '🔎 Places › bulk edit: the value to set is picked from a searchable dropdown',
+      '💧 Water reminders: a 250 ml glass at a time to your daily goal, between waking and sleep, none from 45 min before a meal to 1 hr after (Settings › Reminders)',
       '⚡ Vision and Goals › All: Buy ASAP items stay out of the ✅ Todo section (they have their own)',
       '💼 Work mode hides Weaknesses and Bags (lists and their overview cards)',
       '🏭 Lists › Business natures (Work): the kinds of business, offered on organizations and your business profile',

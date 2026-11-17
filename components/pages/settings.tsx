@@ -953,6 +953,14 @@ export function Settings() {
           </select>
           <span className="mu" style={{ fontSize: 12 }}>of working without a break (using the app or a running timer; 5 min away counts as a break)</span>
         </label>
+        {/* 💧 water: 250 ml glasses to your daily goal, between waking and sleep, away from meals */}
+        <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
+          💧 Water reminders
+          <select value={p.waterRem === 'off' ? 'off' : 'on'} style={{ width: 'auto' }} onChange={(e) => setKey('prof', { ...p, waterRem: e.target.value })}><option value="on">On</option><option value="off">Off</option></select>
+          <span>wake up</span><input type="time" value={p.wakeAt || '07:00'} style={{ width: 'auto' }} onChange={(e) => setKey('prof', { ...p, wakeAt: e.target.value })} aria-label="Wake-up time" />
+          <span>sleep</span><input type="time" value={p.sleepAt || '23:00'} style={{ width: 'auto' }} onChange={(e) => setKey('prof', { ...p, sleepAt: e.target.value })} aria-label="Sleep time" />
+          <span className="mu" style={{ fontSize: 12 }}>a 250 ml glass at a time, to your daily goal (Diet › Water); none from 45 min before a meal to 1 hr after; your schedule’s Wake up / Sleep times win</span>
+        </label>
         {/* 🔊 the alarm's sound and loudness (reminders and the timer's time's-up) */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
           🔊 👤 Personal sound
