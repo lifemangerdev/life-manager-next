@@ -6,7 +6,7 @@ import { buildRows, keyOf, matchField, nameFieldOf, rowsFromPaste, sheetCsvUrl }
 import { loadXlsx } from '@/lib/export';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, C, Field, isCustOrg, isLeadOrg, isPinned, jobLabel, MOODS, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, BIZ_NATURES, C, Field, isCustOrg, isLeadOrg, isPinned, jobLabel, MOODS, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { activities } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -243,7 +243,7 @@ export function ListsOverview() {
                 <HomeCard cover bare={noInfo} go="places:x" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
         <HomeCard cover bare={noInfo} go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
         <HomeCard cover bare={noInfo} go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
-        <HomeCard cover bare={noInfo} go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} />
+        {shownHere('weak') ? <HomeCard cover bare={noInfo} go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} /> : null}
         <HomeCard cover bare={noInfo} go="lists:act" icon="🧩" title="Activity list" rows={[['Activities', acts.filter((a) => a.uses.some((u) => u.main)).length], ['Sub-activities', acts.filter((a) => a.uses.some((u) => !u.main)).length], ['With a photo', acts.filter((a) => a.photo).length]]} />
         {shownHere('mood') ? <HomeCard cover bare={noInfo} go="lists:mood" icon="😊" title="Feelings & mood" rows={[['Today', todayMood ? todayMood.mood : '—'], ['Days logged', moodDays], ['Logs', moods.length]]} /> : null}
         {shownHere('comp') ? <HomeCard cover bare={noInfo} go="lists:comp" icon="⚔️" title="Competitors" rows={[['Competitors', scoped('comp').length], ['High threat', scoped('comp').filter((c: any) => c.threat === 'High').length]]} /> : null}
@@ -251,7 +251,7 @@ export function ListsOverview() {
         {shownHere('skin') ? <HomeCard cover bare={noInfo} go="lists:skin" icon="🧴" title="Skin care" rows={[[ 'Face packs', skinCareCount('face')], ['Hair packs', skinCareCount('hair')]]} /> : null}
         {shownHere('cloth') ? <HomeCard cover bare={noInfo} go="lists:cloth" icon="🧴" title="Grooming" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} /> : null}
         <HomeCard cover bare={noInfo} go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
-        <HomeCard cover bare={noInfo} go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.inside || []).length, 0)]]} />
+        {shownHere('bag') ? <HomeCard cover bare={noInfo} go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.inside || []).length, 0)]]} /> : null}
         <HomeCard cover bare={noInfo} go="lists:ven" icon="🏢" title="Organization" rows={[['Vendors', n('ven')], ['Leads', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Lead')).length], ['Customers', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Customer')).length]]} />
       </div>
       <Card title="🕒 Recently added">
@@ -3597,7 +3597,7 @@ export function Values() {
 /** 🧑‍💼 A role's page: what it is (business / job, department, level, reports to, pay, what it does, skills) and its 👥 people,
  * the contacts with that designation (one added here gets it). */
 function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[]; onClose: () => void }) {
-  const { list } = useStore();
+  const { list, patch } = useStore();
   const role = list('role').find((x: any) => String(x.id) === String(r.id)) || r;
   const key = (v: any) => String(v ?? '').trim().toLowerCase();
   const people = holders(role);
@@ -3617,6 +3617,15 @@ function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[];
       {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{String(v)}</dd></div>)}</dl> : null}
       {role.does ? <><h4 style={{ margin: '12px 0 4px' }}>📋 What they do</h4><p style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}>{role.does}</p></> : null}
       <h4 style={{ margin: '14px 0 6px' }}>👥 People <span className="mu">({people.length})</span></h4>
+      {/* ＋ someone you already have in Contacts gets this designation (added to any they have) */}
+      <div className="lbar role-pick" style={{ margin: '0 0 8px', gap: 8 }}>
+        <span className="mu" style={{ fontSize: 13 }}>＋ Pick an existing contact:</span>
+        <span style={{ flex: '1 1 240px', maxWidth: 360, position: 'relative' }}>
+          <SearchPick opts={list('con').filter((c: any) => !c.arch && !([] as any[]).concat(c.desig ?? []).some((d) => key(d) === key(role.name))).map((c: any) => ({ v: String(c.id), l: String(c.name || 'Unnamed'), img: c.photo, hint: ([] as any[]).concat(c.desig ?? []).join(', ') || undefined }))}
+            value="" none="Search your contacts…" label={`Give the ${role.name || 'role'} designation to a contact`}
+            onPick={(id) => { const c = list('con').find((x: any) => String(x.id) === id); if (!c) return; patch('con', c.id, { desig: [...new Set([...([] as any[]).concat(c.desig ?? []).filter(Boolean), role.name])], edited: new Date().toISOString() }); }} />
+        </span>
+      </div>
       <Crud key={`role-${role.id}`} k="con" anySide editable confirmDelete="contact" addLabel="Add person"
         filter={(c) => !c.arch && ([] as any[]).concat(c.desig ?? []).some((d) => key(d) === key(role.name))}
         defaults={{ desig: [role.name], side: role.share === 'Personal' ? 'Personal' : 'Professional', ...(bizIds(role).length ? { biz: bizIds(role) } : {}) }}
@@ -3625,17 +3634,51 @@ function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[];
   );
 }
 
-export function Roles() {
-  const { list, add } = useStore();
+/**
+ * 🏭 Lists › Business natures (Work): the kinds of business (Retailer, Manufacturer, Cloud kitchen…). It starts with the
+ * usual ones and any already typed on an organization or business (each added once: one you delete stays deleted), and
+ * shows how many organizations and businesses have each.
+ */
+export const BNAT_SEEN_KEY = 'bnatSeen';
+export function BusinessNatures() {
+  const { S, list, add, setKey } = useStore();
   const key = (v: any) => String(v ?? '').trim().toLowerCase();
-  // 🧑‍💼 every designation your contacts have is a role here too (added once, then kept like any other)
+  const items = list('bnat'), orgs = list('ven'), bizs = list('biz');
+  useEffect(() => {
+    const seen = new Set<string>([...(S[BNAT_SEEN_KEY] || []), ...items.map((r: any) => key(r.name))]);
+    const fresh = new Map<string, string>();
+    [...BIZ_NATURES, ...orgs.map((v: any) => v.bnature), ...bizs.map((b: any) => b.bnature)].forEach((n0) => { const n = String(n0 ?? '').trim(); if (n && !seen.has(key(n)) && !fresh.has(key(n))) fresh.set(key(n), n); });
+    const now = Date.now(), at = new Date().toISOString();
+    [...fresh.values()].forEach((n, i) => add('bnat', { id: now + i, name: n, created: at }));
+    const all = [...new Set([...seen, ...fresh.keys()])];
+    if (all.length !== (S[BNAT_SEEN_KEY] || []).length) setKey(BNAT_SEEN_KEY, all);
+  }, [items, orgs, bizs]); // eslint-disable-line react-hooks/exhaustive-deps
+  const count = (r: any, rows: any[]) => rows.filter((x: any) => key(x.bnature) === key(r.name)).length;
+  return (
+    <>
+      <Hint>The kinds of business: offered as Business nature on organizations (Lists › Organization) and on your business profile.</Hint>
+      <Crud k="bnat" editable pinnable editInName copyNames confirmDelete="business nature" addLabel="Add business nature" titlePrefix={(r: any) => `${r.icon || '🏭'} `}
+        empty="No business natures yet: add one, e.g. Retailer or Cloud kitchen."
+        extra={[{ l: 'Organizations', ic: '🏢', after: 'name', cell: (r) => count(r, orgs) || null }, { l: 'Your businesses', ic: '💼', after: 'name', cell: (r) => count(r, bizs) || null }]} />
+    </>
+  );
+}
+
+export const ROLE_SEEN_KEY = 'roleSeen';
+export function Roles() {
+  const { S, list, add, setKey } = useStore();
+  const key = (v: any) => String(v ?? '').trim().toLowerCase();
+  // 🧑‍💼 every designation your contacts have is a role here too: added once, then kept like any other. Each one added is
+  // remembered (roleSeen), so a role you delete stays deleted even while a contact still has that designation.
   const cons = list('con'), roles = list('role');
   useEffect(() => {
-    const have = new Set(roles.map((r: any) => key(r.name)));
+    const seen = new Set<string>([...(S[ROLE_SEEN_KEY] || []), ...roles.map((r: any) => key(r.name))]);
     const fresh = new Map<string, string>();
-    cons.forEach((c: any) => ([] as any[]).concat(c.desig ?? []).forEach((d) => { const n = String(d ?? '').trim(); if (n && !have.has(key(n)) && !fresh.has(key(n))) fresh.set(key(n), n); }));
+    cons.forEach((c: any) => ([] as any[]).concat(c.desig ?? []).forEach((d) => { const n = String(d ?? '').trim(); if (n && !seen.has(key(n)) && !fresh.has(key(n))) fresh.set(key(n), n); }));
     const now = Date.now(), at = new Date().toISOString();
     [...fresh.values()].forEach((n, i) => add('role', { id: now + i, name: n, side: 'Professional', created: at }));
+    const all = [...new Set([...seen, ...fresh.keys()])];
+    if (all.length !== (S[ROLE_SEEN_KEY] || []).length) setKey(ROLE_SEEN_KEY, all);
   }, [cons, roles]); // eslint-disable-line react-hooks/exhaustive-deps
   const holders = (r: any) => list('con').filter((c: any) => !c.arch && ([] as any[]).concat(c.desig ?? []).some((d) => key(d) === key(r.name)));
   // 🧑‍💼 a role opens as its page: what it is, and its people
@@ -3644,7 +3687,7 @@ export function Roles() {
     <>
       <Hint>Each role in your businesses and jobs: what it does, the skills and salary, who it reports to and how many people it needs. 👥 People are the contacts with that designation (set on the contact); roles here are suggested there.</Hint>
       {openRole ? <RolePage r={openRole} holders={holders} onClose={() => setOpenRole(null)} /> : null}
-      <Crud k="role" editable pinnable editInName copyNames confirmDelete="role" addLabel="Add role" onOpen={(r) => setOpenRole(r)}
+      <Crud k="role" editable pinnable editInName copyNames confirmDelete="role" addLabel="Add role" onOpen={(r) => setOpenRole(r)} openInTable="Open this role’s page"
         empty="No roles yet: add one, e.g. Head chef or Sales executive."
         extra={[{ l: 'People', ic: '👥', after: 'name', cell: (r) => { const ps = holders(r); const n = +r.need || 0; return ps.length || n ? <span title={ps.map((c: any) => c.name).join(', ')}><b>{ps.length}</b>{n ? <span className="mu"> of {n}</span> : null}{ps.length ? <span className="mu"> · {ps.slice(0, 3).map((c: any) => c.name).join(', ')}{ps.length > 3 ? '…' : ''}</span> : null}{n > ps.length ? <span style={{ color: 'var(--rd)' }}> · {n - ps.length} to hire</span> : null}</span> : <span className="mu">—</span>; } }]} />
     </>

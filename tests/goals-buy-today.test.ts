@@ -19,3 +19,13 @@ it('🏔️ Vision and Goals › All: 📅 Today first; a scheduled Buy ASAP ite
   expect(el.querySelector('[aria-label="Today"]')!.textContent).toContain('Buy Printer ink');
   expect([...el.querySelectorAll('.ov-add button')].map((b) => b.textContent)).toContain('＋ Add');
 });
+
+it('⚡ Buy ASAP items stay out of the ✅ Todo section (still in Today and their own section)', async () => {
+  const { GoalsOverview } = await import('@/components/pages/goals');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(GoalsOverview, { open() {} })); });
+  const todo = [...el.querySelectorAll('section.ov-sec')].find((s) => /✅ Todo/.test(s.querySelector('h3')?.textContent || ''))!;
+  expect(todo.textContent).not.toContain('Printer ink');
+  expect(todo.querySelector('h3')!.textContent).toContain('(0)');
+  expect(el.querySelector('[aria-label="Today"]')!.textContent).toContain('Buy Printer ink');
+});

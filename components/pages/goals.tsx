@@ -180,7 +180,9 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   // ↳ a sub-task goes under its task (▸ / ▾ shows or hides them), not in the list on its own
   const taskIds = new Set(tasks.map((r: any) => String(r.id)));
   const kidsOf = (r: any) => tasks.filter((x: any) => String(x.parent ?? '') === String(r.id));
-  const byPrio = tasks.filter((r: any) => !r.parent || !taskIds.has(String(r.parent))).sort((a: any, b: any) => prioOf(a) - prioOf(b));
+  // ✅ Todo: tasks only (⚡ Buy ASAP items have their own section; dated ones still show in 📅 Today / ⚠️ Overdue / 🌅 Tomorrow)
+  const todoTasks = tasks.filter((r: any) => !r.overviewBudget);
+  const byPrio = todoTasks.filter((r: any) => !r.parent || !taskIds.has(String(r.parent))).sort((a: any, b: any) => prioOf(a) - prioOf(b));
   const shownTasks = byPrio.slice(0, taskLimit);
   const [openKids, setOpenKids] = useState<Set<string>>(new Set());
   const flipKids = (r: any) => setOpenKids((o) => { const n = new Set(o); if (n.has(String(r.id))) n.delete(String(r.id)); else n.add(String(r.id)); return n; });
@@ -337,8 +339,8 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         {more(goals.length, 'goals', 'goals')}
       </section>
       <section className="card ov-sec">
-        <div className="ov-h"><h3>✅ Todo <span className="mu">({tasks.length})</span></h3><button type="button" className="fclear" onClick={() => open('todo')}>Open →</button></div>
-        {tasks.length ? (
+        <div className="ov-h"><h3>✅ Todo <span className="mu">({todoTasks.length})</span></h3><button type="button" className="fclear" onClick={() => open('todo')}>Open →</button></div>
+        {todoTasks.length ? (
           <ul className="ov-list">
             {shownTasks.map((r: any, i: number) => (
               <Fragment key={r.id}>
