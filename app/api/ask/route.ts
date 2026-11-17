@@ -86,7 +86,9 @@ export async function POST(req: Request) {
 
   const overviewText = `<data_overview today="${String(body.today || '').slice(0, 10)}">\n${overview(S)}\n</data_overview>`;
   if (gemini) {
-    const g = await askGemini({ system: `${SYSTEM}\n\n${overviewText}`, messages: messages as { role: 'user' | 'assistant'; content: string }[], tools: TOOLS as any, run, maxSteps: MAX_STEPS });
+    // your own key, from Settings (read with your data, never shown to the model: askdata leaves it out)
+    const ownKey = (rows || []).find((r: any) => r.key === 'prof')?.value?.geminiKey;
+    const g = await askGemini({ key: typeof ownKey === 'string' ? ownKey : '', system: `${SYSTEM}\n\n${overviewText}`, messages: messages as { role: 'user' | 'assistant'; content: string }[], tools: TOOLS as any, run, maxSteps: MAX_STEPS });
     return 'answer' in g ? json({ answer: g.answer }) : json({ error: g.error }, g.status);
   }
 

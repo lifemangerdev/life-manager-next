@@ -16,9 +16,10 @@ export const geminiTools = (tools: Tool[]) => [{ functionDeclarations: tools.map
 /** The chat so far, in Gemini's shape (Claude's "assistant" is Gemini's "model"). */
 export const geminiContents = (messages: Msg[]) => messages.map((m) => ({ role: m.role === 'assistant' ? 'model' : 'user', parts: [{ text: m.content }] }));
 
-export async function askGemini(opts: { system: string; messages: Msg[]; tools: Tool[]; run: (name: string, input: any) => any; maxSteps: number; fetcher?: typeof fetch }): Promise<GeminiResult> {
-  const key = geminiKey();
-  if (!key) return { error: 'Ask with Gemini isn’t set up yet: add GEMINI_API_KEY (from Google AI Studio) to the site’s environment variables.', status: 503 };
+export async function askGemini(opts: { key?: string; system: string; messages: Msg[]; tools: Tool[]; run: (name: string, input: any) => any; maxSteps: number; fetcher?: typeof fetch }): Promise<GeminiResult> {
+  // your own key (Settings › 🔷 Gemini) first, else the site's
+  const key = String(opts.key || '').trim() || geminiKey();
+  if (!key) return { error: 'Ask with Gemini isn’t set up yet: add your Gemini API key in Settings › 🔷 Gemini.', status: 503 };
   const go = opts.fetcher || fetch;
   const contents: any[] = geminiContents(opts.messages);
   for (let step = 0; step < opts.maxSteps; step++) {
@@ -33,8 +34,8 @@ export async function askGemini(opts: { system: string; messages: Msg[]; tools: 
     const d: any = await r.json().catch(() => ({}));
     if (!r.ok) {
       if (r.status === 429) return { error: 'Gemini is busy (or the free limit is used up) — try again in a minute.', status: 429 };
-      if (r.status === 400 && /API key/i.test(d?.error?.message || '')) return { error: 'Gemini’s API key isn’t valid — check GEMINI_API_KEY.', status: 500 };
-      if (r.status === 401 || r.status === 403) return { error: 'Gemini’s API key isn’t valid — check GEMINI_API_KEY.', status: 500 };
+      if ((r.status === 400 && /API key/i.test(d?.error?.message || '')) || r.status === 401) return { error: 'The Gemini API key isn’t valid — check it in Settings › 🔷 Gemini.', status: 500 };
+      if (r.status === 403) return { error: /billing|free tier/i.test(d?.error?.message || '') ? 'Google needs billing turned on for this Gemini key’s project (aistudio.google.com/billing), or use another key.' : 'The Gemini API key isn’t allowed to do this — check it in Settings › 🔷 Gemini.', status: 500 };
       return { error: `Gemini had a problem (${r.status}). Try again.`, status: 502 };
     }
     const cand = d?.candidates?.[0];

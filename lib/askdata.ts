@@ -7,7 +7,7 @@
 // never shown: secrets and ID numbers, and big binary fields (photos, files)
 import { isSealed } from './vault';
 
-const SECRET = new Set(['pw', 'cvv', 'card', 'acc', 'no', 'pin', 'gmapsKey', 'password', 'otp', 'vault', 'pass', 'secret', 'token']);
+const SECRET = new Set(['pw', 'cvv', 'card', 'acc', 'no', 'pin', 'gmapsKey', 'geminiKey', 'password', 'otp', 'vault', 'pass', 'secret', 'token']);
 const BINARY = new Set(['photo', 'logo', 'att', 'cert', 'data', 'th', 'cover', 'img', 'pics', 'p']);
 const SKIP_SECTIONS = new Set(['vault', 'bak', 'ttRun']);
 const plain = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();

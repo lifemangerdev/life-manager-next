@@ -793,6 +793,19 @@ export function Settings() {
               monthly allowance. The key is stored only in this browser and included in Export data.
             </p>
           </Card>
+          <Card title="🔷 Gemini (Ask)">
+            <form onSubmit={saveLook}>
+              <label>
+                🔑 Gemini API key
+                <PasswordInput name="geminiKey" defaultValue={p.geminiKey || ''} placeholder="Leave empty to use the app’s key" autoComplete="off" spellCheck={false} />
+              </label>
+              <button className="btn">Save</button>
+            </form>
+            <p className="mu" style={{ marginBottom: 0, fontSize: 13 }}>
+              Used when you pick 🔷 Gemini in ✨ Ask. Get a key at <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener noreferrer">Google AI Studio</a> (its project may need billing turned on).
+              The key is saved with your account and used only to call Gemini; it’s never shown to Gemini or Claude, nor shared with people you share Work with.
+            </p>
+          </Card>
           <AlexaSettings />
           <ExtensionSettings />
           <Card title="📅 Date, time & week">

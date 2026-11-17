@@ -25,5 +25,15 @@ it('🔷 Gemini looks up the data with the same tools, then answers', async () =
 
 it('🔷 without a key it says how to set it up', async () => {
   const r: any = await askGemini({ system: '', messages: [], tools, run: () => null, maxSteps: 1 });
-  expect(r.status).toBe(503); expect(r.error).toContain('GEMINI_API_KEY');
+  expect(r.status).toBe(503); expect(r.error).toContain('Settings › 🔷 Gemini');
+});
+
+it('🔑 your own key from Settings is used first, and never reaches the model', async () => {
+  process.env.GEMINI_API_KEY = 'site';
+  let used = '';
+  const fetcher: any = async (_: string, init: any) => { used = init.headers['x-goog-api-key']; return new Response(JSON.stringify({ candidates: [{ content: { parts: [{ text: 'hi' }] } }] }), { status: 200 }); };
+  await askGemini({ key: ' mine ', system: '', messages: [{ role: 'user', content: 'x' }], tools, run: () => null, maxSteps: 1, fetcher });
+  expect(used).toBe('mine');
+  const { sectionsFrom } = await import('@/lib/askdata');
+  expect(sectionsFrom([{ key: 'prof', value: { name: 'Dev', geminiKey: 'mine' } }]).prof).toEqual({ name: 'Dev' });
 });
