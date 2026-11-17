@@ -28,6 +28,7 @@ export const UPDATES: Update[] = [
       '💧 Water reminders: a 250 ml glass at a time to your daily goal, between waking and sleep, none from 45 min before a meal to 1 hr after (Settings › Reminders)',
       '⚡ Vision and Goals › All: Buy ASAP items stay out of the ✅ Todo section (they have their own)',
       '💼 Work mode hides Weaknesses and Bags (lists and their overview cards)',
+      '📱 Android app: the page sits below the phone’s status bar (no more overlapping top bars) and above the keyboard; the bars take the app’s colour, light or dark (new APK)',
       '🔷 Ask: pick ✨ Claude or 🔷 Gemini (Google) to answer from your data',
       '◀ Android app: the Back button goes to the previous screen (and closes an opened page) instead of leaving the app (new APK)',
       '📱 On a phone and in the Android app, lists open in ▦ Gallery view first (a view you pick there is remembered separately from the computer)',
