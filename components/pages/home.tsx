@@ -14,7 +14,8 @@ import { TodaysDiet, TodayWorkoutPanel } from './health';
 import { ld, today, fmtDate } from '@/lib/util';
 import { dayItems } from './planner';
 
-export const NavCtx = createContext<(tab: string, sub: string) => void>(() => {});
+import { NavCtx } from '@/lib/navigation';
+export { NavCtx } from '@/lib/navigation';
 
 /**
  * Overview card; with `go` the whole card opens that page, without it the card is static (its rows can hold their own buttons).

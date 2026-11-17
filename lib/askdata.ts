@@ -7,9 +7,9 @@
 // never shown: secrets and ID numbers, and big binary fields (photos, files)
 import { isSealed } from './vault';
 
-export const SECRET = new Set(['pw', 'cvv', 'card', 'acc', 'no', 'pin', 'gmapsKey', 'geminiKey', 'password', 'otp', 'vault', 'pass', 'secret', 'token']);
+export const SECRET = new Set(['pw', 'cvv', 'card', 'acc', 'no', 'pin', 'gmapsKey', 'geminiKey', 'password', 'otp', 'vault', 'pass', 'secret', 'token', 'workShare']);
 export const BINARY = new Set(['photo', 'logo', 'att', 'cert', 'data', 'th', 'cover', 'img', 'pics', 'p']);
-const SKIP_SECTIONS = new Set(['vault', 'bak', 'ttRun']);
+const SKIP_SECTIONS = new Set(['vault', 'bak', 'ttRun', 'alexa']);
 const plain = (html: string) => html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/\s+/g, ' ').trim();
 // encrypted values (when encryption is on) stay out too
 const sealed = (x: any) => isSealed(x);
@@ -76,7 +76,11 @@ const inRange = (r: any, from?: string, to?: string, field = 'date') => { const 
 export function searchRows(S: Sections, a: { section: string; query?: string; fields?: string[]; from?: string; to?: string; date_field?: string; offset?: number; limit?: number }) {
   const v = S[a.section];
   if (v === undefined) return { error: `No section "${a.section}". Sections: ${Object.keys(S).join(', ')}` };
-  if (!Array.isArray(v)) return { section: a.section, settings: JSON.parse(cut(JSON.stringify(v), MAX_OUT)) };
+  if (!Array.isArray(v)) {
+    const settings = pick(v, a.fields);
+    if (JSON.stringify(settings).length > MAX_OUT) return { error: 'Settings are too large. Request specific fields with fields.' };
+    return { section: a.section, settings };
+  }
   const q = words(a.query);
   const hit = v.filter((r) => matches(r, q) && inRange(r, a.from, a.to, a.date_field));
   const offset = Math.max(0, a.offset || 0), limit = Math.min(500, Math.max(1, a.limit || 100));

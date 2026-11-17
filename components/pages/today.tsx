@@ -5,7 +5,7 @@ import { useScope } from '@/lib/scope';
 import { C, inScope } from '@/lib/config';
 import { Need, needsToday, renewals, weeklyReview } from '@/lib/today';
 import { money, today } from '@/lib/util';
-import { NavCtx } from './home';
+import { NavCtx } from '@/lib/navigation';
 import { occursOn } from './planner';
 
 const SHOWN = 8;

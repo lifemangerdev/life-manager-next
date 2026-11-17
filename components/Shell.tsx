@@ -1,5 +1,5 @@
 'use client';
-import { ComponentType, FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { ComponentType, FormEvent, useDeferredValue, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FONTS, NAV, Scope, THEMES } from '@/lib/config';
 import { parseRoute, parseRouteScope, routePath } from '@/lib/slug';
 import { PhotoZoom } from './PhotoZoom';
@@ -7,16 +7,19 @@ import { PhotoZoom } from './PhotoZoom';
 const TAB_LINKS: Record<string, string> = { 'health:log': 'physical-logger' };
 import { setScope, useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
+import { navigationFavorites } from '@/lib/navFavorites';
+import { ModalFocus } from './ModalFocus';
+import { Recovery } from './Recovery';
 import { searchData } from '@/lib/search';
 import { is12h } from '@/lib/util';
 import { t } from '@/lib/i18n';
 import { Preloader } from './Preloader';
 import { findInList, PasswordInput } from './Crud';
 import { usePastePhotos } from './ui';
-import { NativeAlarms } from './NativeAlarms';
+
 import { CastButton } from './CastButton';
 import { MuscleWords } from './MuscleWords';
-import { Reminders } from './Reminders';
+
 import { WorkShareSync } from './WorkShare';
 import { VendorSidesSync } from './VendorSidesSync';
 import { TidyData } from './TidyData';
@@ -29,7 +32,6 @@ import { JournalFab } from './JournalFab';
 import { MoodCheckIn } from './MoodCheckIn';
 import { SitReminder } from './SitReminder';
 import { WaterReminder } from './WaterReminder';
-import { QuickCapture } from './QuickCapture';
 import { PageCover } from './PageCover';
 import { Logo } from './Logo';
 import { InstallButton } from './InstallApp';
@@ -40,18 +42,26 @@ import { watchBrokenPhotos } from '@/lib/photoFallback';
 import { ExportMenu } from './ExportMenu';
 import { ShareView } from './ShareView';
 import { VaultGate } from './Vault';
+// Overview, Planner, Finance, Timer and Health import each other: they load up front (loading them on demand at the same
+// time can deadlock); the other pages load when first opened
 import { Banks, Budget, Savings, Categories, Debt, EarningGoal, Expenses, FinOverview, Income, Invest, MoneyOut } from './pages/finance';
 import { Statements } from './pages/statements';
 import { Diet, Physical } from './pages/health';
-import { Calendar, Habits, Journal, DailyTicksReset, JournalDailyScheduler, NowNext, ProductivityAlbumBackfill, ScheduleIdeal } from './pages/planner';
-import { AppUsage, RUN_KEY, stopTimer, TimeTracker } from './pages/timer';
-import { useUsageTracker } from '@/lib/usage';
-import { Banner, Home, NavCtx } from './pages/home';
+import { Calendar, Habits, Journal, ScheduleIdeal, ScheduleWeek } from './pages/planner';
+import { AppUsage, TimeTracker } from './pages/timer';
+import { Banner, Home } from './pages/home';
 import { RenewalAlert } from './pages/today';
+import { RUN_KEY, stopTimer } from '@/lib/timerCore';
+import { useUsageTracker } from '@/lib/usage';
+
+import { NavCtx } from '@/lib/navigation';
+
 
 
 // Pages that load when first opened, to keep the start fast (Overview, Planner, Finance, Timer and Health depend on each other and load up front).
 const LOADERS: Record<string, () => Promise<any>> = {
+  home: () => import('./pages/home'), finance: () => import('./pages/finance'), health: () => import('./pages/health'), planner: () => import('./pages/planner'), timer: () => import('./pages/timer'), statements: () => import('./pages/statements'),
+  runtime: () => import('./ShellRuntime'), today: () => import('./pages/today'),
   work: () => import('./pages/work'), lists: () => import('./pages/lists'), goals: () => import('./pages/goals'), people: () => import('./pages/people'),
   photos: () => import('./pages/photos'), marketing: () => import('./pages/marketing'), notes: () => import('./pages/notes'), docs: () => import('./pages/docs'), settings: () => import('./pages/settings'),
 };
@@ -64,6 +74,8 @@ const onDemand = (mod: string, name: string) => lazy(() => LOADERS[mod]().then((
   throw err;
 }));
 const many = (mod: string, names: string[]) => Object.fromEntries(names.map((n) => [n, onDemand(mod, n)]));
+const ShellRuntime = lazy(() => import('./ShellRuntime').then((m) => ({ default: m.ShellRuntime })));
+const ScheduleStrip = lazy(() => import('./ShellRuntime').then((m) => ({ default: m.ScheduleStrip })));
 const { Business, Freelance, Jobs, RelLeads, RelCustomers } = many('work', ['Business', 'Freelance', 'Jobs', 'RelLeads', 'RelCustomers']);
 const { Education, Bags, Books, LifeAreas, Quotes, Clothing, SkinCare, Courses, Videos, Documentaries, Podcasts, Blogs, Ideas, ListsOverview, StudyOverview, Movies, Music, Words, Subjects, Passwords, Places, Skills, Software, Organization, Weaknesses, ActivityList, CustomTags , Competitors , Values , Roles , Moods, BusinessNatures } = many('lists', ['Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'SkinCare', 'Courses', 'Videos', 'Documentaries', 'Podcasts', 'Blogs', 'Ideas', 'ListsOverview', 'StudyOverview', 'Movies', 'Music', 'Words', 'Subjects', 'Passwords', 'Places', 'Skills', 'Software', 'Organization', 'Weaknesses', 'ActivityList', 'CustomTags', 'Competitors', 'Values', 'Roles', 'Moods', 'BusinessNatures']);
 const { Goals } = many('goals', ['Goals']);
@@ -221,7 +233,7 @@ export function TimeAndTimer({ onTimer }: { onTimer?: () => void }) {
           <button type="button" className="runchip-stop" title="Stop and save" aria-label={`Stop the timer on ${run.task || 'Timer'}`} onClick={() => stopTimer(run, add, setKey)}>⏹</button>
         </div>
       ) : null}
-      <button type="button" className="lock-btn" title="Lock screen (L)" aria-label="Lock screen" onClick={lockNow}>🔒</button>
+      <button type="button" className="lock-btn" title="Privacy cover (L); tap to dismiss" aria-label="Privacy cover" onClick={lockNow}>🔒</button>
       <div className="clk" title={n.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })}>
         <b>{n.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: is12h() })}</b>
         <small>{n.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', month: 'short' })}</small>
@@ -235,7 +247,9 @@ export function TimeAndTimer({ onTimer }: { onTimer?: () => void }) {
  * matches, Esc clears; Ctrl/⌘ + K or "/" jumps here from anywhere.
  */
 function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => void; mini: boolean; expand: () => void }) {
-  const { list } = useStore();
+  const { list, readOnly } = useStore();
+  const scope = useScope();
+  const [kind, setKind] = useState('all');
   const [q, setQ] = useState('');
   const [hi, setHi] = useState(0);
   const ref = useRef<HTMLInputElement>(null);
@@ -260,7 +274,8 @@ function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => voi
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [mini, expand]);
-  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const deferred = useDeferredValue(q);
+  const words = deferred.trim().toLowerCase().split(/\s+/).filter(Boolean);
   // page tabs inside a page can be opened directly from this search too
   const innerTabDefs = [['lists', 'cloth', 'Skin care', 'skin-care'], ['lists', 'cloth', 'Hair care', 'hair-care'], ['lists', 'ven', 'Vendors', 'vendors'], ['lists', 'ven', 'Leads', 'leads'], ['lists', 'ven', 'Customers', 'customers']] as const;
   const innerTabs = innerTabDefs.flatMap(([section, page, name, slug]) => {
@@ -268,19 +283,20 @@ function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => voi
     return n && s ? [{ n, s, name, target: `${s.k}#${slug}`, label: `${n.t} › ${s.t} › ${name}` }] : [];
   });
   // every page as "Section › Tab", plus the searchable tabs inside selected pages
-  const pageHits = NAV.flatMap((n) => n.subs.map((s) => ({ n, s, name: s.t, target: s.k, label: n.subs.length > 1 ? `${n.t} › ${s.t}` : n.t })));
+  const pageHits = NAV.filter((n) => !readOnly || !WORK_HIDDEN_TABS.includes(n.k)).filter((n) => scope === 'all' || !n.scope || n.scope === scope).flatMap((n) => n.subs.filter((s) => scope === 'all' || !s.scope || s.scope === scope).map((s) => ({ n, s, name: s.t, target: s.k, label: n.subs.length > 1 ? `${n.t} › ${s.t}` : n.t })));
   const hits = words.length
     ? [...pageHits, ...innerTabs]
-        .filter((x) => words.every((w) => x.label.toLowerCase().includes(w)))
+        .filter((x) => (kind === 'all' || x.n.k === kind) && words.every((w) => x.label.toLowerCase().includes(w)))
         .sort((a, b) => Number(!b.name.toLowerCase().startsWith(words[0])) - Number(!a.name.toLowerCase().startsWith(words[0])))
         .slice(0, 5)
     : [];
   // …then your own data (words, habits, activities, tasks, notes…), opened on its page
-  const data = words.length ? searchData(list, words, 8) : [];
+  const data = words.length ? searchData(list, words, 8, { scope, section: kind === 'all' ? undefined : kind, readOnly }) : [];
   const total = hits.length + data.length;
   const open = (i: number) => {
+    if (i < 0 || i >= total) return;
     if (i < hits.length) { const x = hits[i]; go(x.n.k, x.target); }
-    else { const d = data[i - hits.length]; if (!d) return; go(d.tab, d.sub); findInList(d.k, d.name); }
+    else { const d = data[i - hits.length]; if (!d) return; go(d.tab, d.k === 'note' ? `${d.sub}#all` : d.k === 'con' ? 'all' : d.sub); findInList(d.k, d.name, d.id); }
     setQ(''); setHi(0); ref.current?.blur();
   };
   if (mini) return <button className="nsearch-mini" title="Search tabs (Ctrl/⌘ K)" aria-label="Search tabs" onClick={() => { expand(); setTimeout(() => ref.current?.focus(), 0); }}>🔎</button>;
@@ -293,19 +309,22 @@ function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => voi
         placeholder={`🔎 ${t('Go to…')}  (Ctrl/⌘ K)`}
         title="Search tabs and your data (words, habits, activities, tasks, notes…)"
         aria-label="Search tabs and your data"
+        role="combobox"
+        aria-expanded={words.length > 0}
         aria-controls="nsearch-list"
         onChange={(e) => { setQ(e.target.value); setHi(0); }}
         onKeyDown={(e) => {
-          if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(h + 1, total - 1)); }
+          if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.max(0, Math.min(h + 1, total - 1))); }
           else if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
           else if (e.key === 'Enter') { e.preventDefault(); open(hi); }
           else if (e.key === 'Escape') { setQ(''); ref.current?.blur(); }
         }}
       />
+      {q.trim() ? <select aria-label="Search section" value={kind} onChange={(e) => { setKind(e.target.value); setHi(0); }}><option value="all">All sections</option>{NAV.filter((n) => (!readOnly || !WORK_HIDDEN_TABS.includes(n.k)) && (scope === 'all' || !n.scope || n.scope === scope)).map((n) => <option key={n.k} value={n.k}>{n.t}</option>)}</select> : null}
       {words.length ? (
         <div id="nsearch-list" className="nsearch-list" role="listbox">
           {hits.map((x, i) => (
-            <button key={x.n.k + x.s.k} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); open(i); }}>
+            <button key={x.n.k + x.s.k} role="option" aria-selected={i === hi} className={i === hi ? 'on' : ''} onMouseEnter={() => setHi(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => open(i)}>
               {x.n.i} {x.label}
             </button>
           ))}
@@ -313,7 +332,7 @@ function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => voi
           {data.map((d, j) => {
             const i = hits.length + j;
             return (
-              <button key={d.k + d.id} role="option" aria-selected={i === hi} className={'nsearch-d' + (i === hi ? ' on' : '')} onMouseEnter={() => setHi(i)} onMouseDown={(e) => { e.preventDefault(); open(i); }}>
+              <button key={d.k + d.id} role="option" aria-selected={i === hi} className={'nsearch-d' + (i === hi ? ' on' : '')} onMouseEnter={() => setHi(i)} onMouseDown={(e) => e.preventDefault()} onClick={() => open(i)}>
                 <span>{d.icon} {d.name}</span>
                 <small className="mu">{d.where}{d.detail ? ` · ${d.detail}` : ''}</small>
               </button>
@@ -476,8 +495,15 @@ function ScopeSwitch({ mini }: { mini: boolean }) {
 }
 
 function AppShell() {
-  const { S, saveError, readOnly } = useStore();
+  const { S, setKey, saveError, saveStatus, retrySync, syncedAt, readOnly } = useStore();
+  const [library, setLibrary] = useState(false);
   const scope = useScope();
+  const favorites = navigationFavorites(S.prof?.navFavorites, scope);
+  const pinned = navigationFavorites(S.prof?.navFavorites, 'all').map((f) => f.key);
+  const toggleFavorite = (key: string) => {
+    if (!pinned.includes(key) && pinned.length >= 7) return;
+    setKey('prof', { ...(S.prof || {}), navFavorites: pinned.includes(key) ? pinned.filter((k) => k !== key) : [...pinned, key] });
+  };
   useEffect(() => {
     if (readOnly) return;
     const urlScope = parseRouteScope(location.pathname);
@@ -649,19 +675,14 @@ function AppShell() {
   return (
     <NavCtx.Provider value={go}>
       {readOnly ? null : <>
-        <JournalDailyScheduler />
-        <DailyTicksReset />
-        <ProductivityAlbumBackfill />
+        <Suspense fallback={null}><ShellRuntime go={go} /></Suspense>
         <AutoBackup />
-        <Reminders />
-        <NativeAlarms />
         <MuscleWords />
-        <AskClaude />
+        {S.prof?.tools?.ask === false ? null : <AskClaude />}
         {scope === 'work' ? null : <JournalFab go={go} here={route.tab === 'jr'} />}
         <MoodCheckIn />
         <SitReminder />
         {scope === 'work' ? null : <WaterReminder />}
-        <QuickCapture go={go} />
         <LockScreen />
         <WorkShareSync />
         <VendorSidesSync />
@@ -669,6 +690,8 @@ function AppShell() {
         <MeContactSync />
       </>}
       <PhotoZoom />
+      <ModalFocus />
+      <a href="#main-content" className="skip-link">Skip to content</a>
       <header className="mbar">
         <button type="button" aria-label="Open menu" aria-expanded={drawer} onClick={() => setDrawer(true)}>☰</button>
         <b>{item.i} {t(item.subs.length > 1 ? sub.t : item.t)}</b>
@@ -686,7 +709,11 @@ function AppShell() {
         </div>
         {readOnly ? null : <ScopeSwitch mini={mini && !phone} />}
         <NavSearch go={go} mini={mini && !phone} expand={toggleMini} />
-        {!(mini && !phone) ? (
+        {!readOnly ? <div className="nav-favorites" aria-label="Favorite pages">
+          {favorites.map((f) => <button key={f.key} type="button" className={route.tab === f.tab && route.sub === f.sub ? 'on' : ''} title={f.label} aria-current={route.tab === f.tab && route.sub === f.sub ? 'page' : undefined} onClick={() => go(f.tab, f.sub)}>{f.icon}<span className="lbl"> {t(f.label)}</span></button>)}
+          <button type="button" aria-expanded={library} onClick={() => setLibrary(!library)} title="All pages">☷<span className="lbl"> {library ? 'Hide library' : 'All pages'}</span></button>
+        </div> : null}
+        {(library || readOnly) && !(mini && !phone) ? (
           <div className="ncoll">
             {Object.values(open).some(Boolean) ? (
               <button type="button" onClick={() => setOpen({})} title="Close every section's sub-tabs">⊟ {t('Collapse all')}</button>
@@ -695,7 +722,7 @@ function AppShell() {
             )}
           </div>
         ) : null}
-        {NAV.filter((n) => (scope === 'all' || !n.scope || n.scope === scope) && !(readOnly && WORK_HIDDEN_TABS.includes(n.k))).map((n, ni, nav) => {
+        {(library || readOnly ? NAV : []).filter((n) => (scope === 'all' || !n.scope || n.scope === scope) && !(readOnly && WORK_HIDDEN_TABS.includes(n.k))).map((n, ni, nav) => {
           const multi = n.subs.length > 1;
           const isOpen = multi && open[n.k];
           return (
@@ -719,7 +746,7 @@ function AppShell() {
               </button>
               {isOpen ? (
                 <div className="kids">
-                  {n.subs.filter((s) => (!s.scope || s.scope === scope) && s.hideIn !== scope).map((s, i) => (
+                  {n.subs.filter((s) => (scope === 'all' || !s.scope || s.scope === scope) && s.hideIn !== scope).map((s, i) => (
                     <div key={s.k}>
                       {s.g && s.g !== (i ? n.subs[i - 1].g : '') ? <div className="kg">{s.g}</div> : null}
                       <button className={'nk ' + (route.tab === n.k && sub.k === s.k ? 'on' : '')} onClick={() => go(n.k, s.k)}>{t(s.t)}</button>
@@ -733,23 +760,28 @@ function AppShell() {
         })}
         <div className="ninstall"><InstallButton compact={mini && !phone} /></div>
       </nav>
-      <main>
+      <main id="main-content" tabIndex={-1}>
         {readOnly ? <p role="status" className="card" style={{ padding: '8px 12px' }}>👁️ View only: this is someone’s Work side, shared with you. It updates when they make changes.</p> : null}
-        {saveError ? <p role="status" className="card" style={{ color: 'var(--rd)', padding: '8px 12px' }}>⚠️ {saveError}</p> : null}
-        <NowNext onOpen={() => go('sched', 'ideal')} right={<TimeAndTimer onTimer={() => go('timer', 'x')} />} />
+        <div className="context-status">
+          <span className={'context-badge ' + scope}>{scope === 'life' ? '👤 Personal' : scope === 'work' ? '💼 Work' : '🗂️ Personal + Work'}</span>
+          {!readOnly ? <span role="status" aria-live="polite" title={syncedAt ? `Last saved ${new Date(syncedAt).toLocaleString()}` : undefined}>{saveError || (saveStatus === 'saving' ? 'Saving…' : '✓ Saved')}{saveError && retrySync ? <button type="button" className="fclear" onClick={() => { retrySync(); }}>Retry sync</button> : null}</span> : null}
+        </div>
+        <Recovery />
+        <Suspense fallback={<TimeAndTimer onTimer={() => go('timer', 'x')} />}><ScheduleStrip go={go} right={<TimeAndTimer onTimer={() => go('timer', 'x')} />} /></Suspense>
         {/* 📌 your note on every screen (Settings › Note on every screen), to keep what matters in sight */}
         {!readOnly && String(S.prof?.topNote || '').trim() ? <p className="top-note" role="note" ref={stickUnderStrip}><span aria-hidden="true">📌</span> <span>{String(S.prof.topNote).trim()}</span></p> : null}
         <Clock />
-        <RenewalAlert />
+        <Suspense fallback={null}><RenewalAlert /></Suspense>
         <PageCover key={'cover-' + pageKey} page={pageKey} />
-        {item.k === 'home' ? <Banner /> : null}
+        {item.k === 'home' ? <Suspense fallback={null}><Banner /></Suspense> : null}
         <div className="hd">
           <h2>{item.i} {t(item.t)}{item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}</h2>
           {readOnly ? null : <UndoButton />}
           <ChecklistClicks />
+          {!readOnly ? <button type="button" className="fclear" aria-pressed={pinned.includes(pageKey)} disabled={!pinned.includes(pageKey) && pinned.length >= 7} title="Keep up to seven favorite pages in the sidebar" onClick={() => toggleFavorite(pageKey)}>{pinned.includes(pageKey) ? '★ Unpin' : '☆ Pin page'}</button> : null}
           <button type="button" className="fclear" title="Print this page as it's set up now: its tab, view, filters and sort" onClick={() => { if (pageBody.current) printView(pageBody.current, `${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`); }}>🖨️ Print</button>
           {readOnly ? null : <ShareView root={pageBody} page={pageKey} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />}
-          <CastButton />
+          {S.prof?.tools?.cast === false ? null : <CastButton />}
           <ExportMenu root={pageBody} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />
           {/* the sidebar's search, one tap away on a phone too */}
           <button type="button" className="fclear hd-search" title="Search everything (Ctrl/⌘ K)" onClick={() => { setDrawer(true); setTimeout(() => window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })), 0); }}>🔎 Search</button>
@@ -758,7 +790,7 @@ function AppShell() {
         {item.subs.length > 1 ? (
           // phones: this section's tabs, one tap away
           <div className="msubs" role="tablist" aria-label={`${item.t} tabs`}>
-            {item.subs.map((s, i) => [
+            {item.subs.filter((s) => scope === 'all' || !s.scope || s.scope === scope).map((s, i) => [
               // a group's heading (e.g. Learning resources) where the group starts
               s.g && s.g !== (i ? item.subs[i - 1].g : '') ? <span key={'g' + s.k} className="msubs-g" role="presentation">{s.g}</span> : null,
               <button key={s.k} role="tab" aria-selected={sub.k === s.k} className={sub.k === s.k ? 'on' : ''} onClick={() => go(item.k, s.k)}>{t(s.t)}</button>,

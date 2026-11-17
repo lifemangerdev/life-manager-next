@@ -7,7 +7,7 @@ it('Settings has a note that shows at the top of every page', () => {
   expect(settings).toMatch(/<textarea name="topNote"[^>]*defaultValue=\{p\.topNote \|\| ''\}/);
   const shell = readFileSync('components/Shell.tsx', 'utf8');
   // in the shell, right under the top strip, so every page shows it; empty hides it
-  expect(shell).toMatch(/<NowNext [^\n]*\n\s*\{\/\* 📌[^\n]*\n\s*\{!readOnly && String\(S\.prof\?\.topNote \|\| ''\)\.trim\(\) \? <p className="top-note"/);
+  expect(shell).toMatch(/<(?:NowNext|Suspense[^\n]*<ScheduleStrip) [^\n]*\n\s*\{\/\* 📌[^\n]*\n\s*\{!readOnly && String\(S\.prof\?\.topNote \|\| ''\)\.trim\(\) \? <p className="top-note"/);
 });
 
 it('the note stays in sight when scrolling, just under the top strip', () => {

@@ -1,6 +1,6 @@
 'use client';
 import { Fragment, FormEvent, useContext, useEffect, useRef, useState } from 'react';
-import { NavCtx } from './home';
+import { NavCtx } from '@/lib/navigation';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';

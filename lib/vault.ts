@@ -77,9 +77,18 @@ export const openValue = async (key: CryptoKey, v: any) => {
 };
 
 /** Whether a list still holds a value that isn't encrypted. */
-export const hasPlain = (k: string, rows: any) => Array.isArray(rows) && !!SEALED[k] && rows.some((r: any) => SEALED[k].some((n) => r[n] !== '' && r[n] != null && !isSealed(r[n])));
+export const hasPlain = (k: string, rows: any): boolean => Array.isArray(rows) && (k === '_trash'
+  ? rows.some((entry: any) => hasPlain(entry.section, [entry.row]) || (entry.changes || []).some((c: any) => (c.before && hasPlain(c.key, [c.before])) || (c.after && hasPlain(c.key, [c.after]))))
+  : !!SEALED[k] && rows.some((r: any) => r && SEALED[k].some((n) => r[n] !== '' && r[n] != null && !isSealed(r[n]))));
 
 const mapRows = async (k: string, rows: any, fn: (v: any) => Promise<any>) => {
+  if (k === '_trash' && Array.isArray(rows)) return Promise.all(rows.map(async (entry: any) => ({
+    ...entry, row: (await mapRows(entry.section, [entry.row], fn))[0],
+    ...(entry.changes ? { changes: await Promise.all(entry.changes.map(async (c: any) => ({ ...c,
+      ...(c.before ? { before: (await mapRows(c.key, [c.before], fn))[0] } : {}),
+      ...(c.after ? { after: (await mapRows(c.key, [c.after], fn))[0] } : {}),
+    }))) } : {}),
+  })));
   if (!SEALED[k] || !Array.isArray(rows)) return rows;
   return Promise.all(rows.map(async (r: any) => {
     const out = { ...r };
@@ -93,6 +102,6 @@ export const openRows = (key: CryptoKey, k: string, rows: any) => mapRows(k, row
 /** Every encrypted list of a whole data object sealed (or opened). */
 export async function mapSections(s: any, fn: (k: string, rows: any) => Promise<any>) {
   const out = { ...s };
-  for (const k of Object.keys(SEALED)) if (k in out) out[k] = await fn(k, out[k]);
+  for (const k of [...Object.keys(SEALED), '_trash']) if (k in out) out[k] = await fn(k, out[k]);
   return out;
 }

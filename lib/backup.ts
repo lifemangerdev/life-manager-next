@@ -5,6 +5,9 @@
  */
 import { attDB, backupDB, backupId, photoDB, sealForStorage } from './store';
 import { readUsage, writeUsage } from './usage';
+import { isOffline } from './offline';
+import { captureAccount } from './accountSession';
+import { validateBackup } from './backupFormat';
 import { today } from './util';
 
 export const BAK_KEY = 'bak'; // settings: { freq, keep, photos, dl, last, err }
@@ -20,9 +23,10 @@ export const bakSettings = (S: any): BakSettings => ({ freq: 'daily', keep: KEEP
 
 /** Delete the backups older than KEEP_DAYS, always keeping the newest (so there's one even after a long break). */
 export async function pruneBackups() {
+  const account = captureAccount();
   const all = await backupDB.list(); // newest first
   const cut = Date.now() - KEEP_DAYS * 864e5;
-  for (const x of all.slice(1)) if (new Date(x.at).getTime() < cut) await backupDB.remove(x.id);
+  for (const x of all.slice(1)) { account.assert(); if (new Date(x.at).getTime() < cut) await backupDB.remove(x.id); }
 }
 
 /** Whether a scheduled backup is due now. */
@@ -31,11 +35,15 @@ export const backupDue = (b: BakSettings) => b.freq !== 'off' && (!b.last || Dat
 /** The export / backup file: all sections (not the backup settings), app usage, and photos + files if asked. */
 export async function buildBackup(S: any, photos: boolean) {
   // encrypted fields stay encrypted in the file
-  const o: any = { ...(await sealForStorage(S)), __usage: readUsage() };
+  const account = captureAccount();
+  const o: any = { ...(await sealForStorage(S)), __usage: readUsage(), __format: { app: 'life-manager', version: 1 } };
+  account.assert();
   delete o[BAK_KEY];
   if (photos) {
     o.__photos = await photoDB.all();
+    account.assert();
     o.__att = await attDB.all();
+    account.assert();
   }
   return o;
 }
@@ -57,36 +65,48 @@ async function pack(text: string) {
 }
 /** A saved backup with its contents readable, whichever way it was saved. */
 export async function readBackup(id: string) {
+  const account = captureAccount();
   const x = await backupDB.get(id);
+  account.assert();
   if (!x?.gz) return x;
   const bytes = Uint8Array.from(atob(x.gz), (c) => c.charCodeAt(0));
   const text = await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+  account.assert();
   const { gz: _, ...rest } = x;
   return { ...rest, data: JSON.parse(text) };
 }
 async function saveBackup(data: any, photos: boolean, auto: boolean, at: string) {
+  const account = captureAccount();
   const text = JSON.stringify(data);
   const id = backupId(new Date(at).getTime(), text.length, photos, auto);
-  await backupDB.put({ id, at, size: text.length, photos, auto, gz: await pack(text) });
+  const gz = await pack(text);
+  account.assert();
+  await backupDB.put({ id, at, size: text.length, photos, auto, gz });
+  account.assert();
 }
 
 /** Save a backup in your account, then delete those older than KEEP_DAYS. */
 export async function takeBackup(S: any, b: BakSettings, auto: boolean) {
+  const account = captureAccount();
   let data: any, photos = b.photos;
   const at = new Date().toISOString();
   try {
     data = await buildBackup(S, photos);
+    account.assert();
     await saveBackup(data, photos, auto, at);
   } catch (err) {
+    account.assert();
     if (!photos) throw err;
     // too big with every photo, or the photos couldn't all be read: your data is what matters most, so that's still saved
     // (photos stay in your account anyway)
     console.error('Backup with photos failed, saving it without them.', err);
     photos = false;
     data = await buildBackup(S, false);
+    account.assert();
     await saveBackup(data, photos, auto, at);
   }
   // the backup is saved by now: tidying up old ones failing doesn't undo that, and it's tried again at the next check
+  account.assert();
   await pruneBackups().catch((e) => console.error('Could not delete old backups.', e));
   if (b.dl) downloadBackup(data, `life-manager-backup-${at.slice(0, 16).replace('T', '-').replace(':', '')}.json`);
   return at;
@@ -96,22 +116,48 @@ export async function takeBackup(S: any, b: BakSettings, auto: boolean) {
  * Put a backup / export file's contents back: every section is replaced (your backup settings are kept), and its
  * photos and files too when it has them. Throws when it isn't a backup.
  */
-export async function applyBackup(o: any, replaceAll: (data: any) => void, keep: any) {
-  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('not a backup');
-  o = { ...o };
-  const photos = Array.isArray(o.__photos) ? o.__photos.filter((x: any) => x && x.id && (String(x.data).startsWith('data:image/') || /^https?:\/\//.test(String(x.url)))) : null;
-  const atts = Array.isArray(o.__att) ? o.__att.filter((x: any) => x && x.id && /^data:(image\/|application\/pdf|audio\/)/.test(String(x.data))) : null;
-  const usage = o.__usage && typeof o.__usage === 'object' && !Array.isArray(o.__usage) ? o.__usage : null;
-  delete o.__photos; delete o.__att; delete o.__usage;
-  if (usage) writeUsage(usage);
-  replaceAll({ ...o, ...(keep ? { [BAK_KEY]: keep } : {}) });
-  if (photos) { await photoDB.clear(); for (const x of photos) await photoDB.put(x); }
-  if (atts) { await attDB.clear(); for (const x of atts) await attDB.put(x); }
+export async function applyBackup(o: any, replaceAll: (data: any) => void, keep: any, current: any, progress?: (text: string) => void) {
+  validateBackup(o);
+  if (isOffline()) throw new Error('Connect to the internet before restoring a backup.');
+  const account = captureAccount();
+  if (!current) throw new Error('Current data is required to create a recovery backup.');
+  progress?.('Saving recovery backup…');
+  // This must succeed with files included; never fall back to a data-only recovery copy.
+  const recovery = await buildBackup(current, true);
+  account.assert();
+  await saveBackup(recovery, true, false, new Date().toISOString());
+  account.assert();
+  const changes: { db: typeof attDB; id: any; before: any }[] = [];
+  try {
+    const jobs = [...(o.__photos || []).map((x: any) => ({ db: photoDB, x })), ...(o.__att || []).map((x: any) => ({ db: attDB, x }))];
+    for (let i = 0; i < jobs.length; i++) {
+      account.assert();
+      progress?.(`Restoring files ${i + 1} of ${jobs.length}…`);
+      const { db, x } = jobs[i], before = await db.get(x.id);
+      account.assert();
+      changes.push({ db, id: x.id, before });
+      await db.put(x);
+      account.assert();
+    }
+    const { __photos, __att, __usage, __format, ...data } = o;
+    account.assert();
+    if (__usage) writeUsage(__usage);
+    replaceAll({ ...data, ...(keep ? { [BAK_KEY]: keep } : {}) });
+    progress?.('Restored. A recovery backup is available in Settings.');
+  } catch (error) {
+    // Restore overwritten files while the original account is still active. A durable
+    // recovery backup also survives a disconnect or account change during rollback.
+    if (account.current()) for (const { db, id, before } of changes.reverse()) {
+      try { account.assert(); if (before) await db.put(before); else await db.remove(id); } catch { /* recovery backup remains */ }
+    }
+    throw error;
+  }
+  // Existing files absent from the backup are retained for recovery; no bulk clear.
 }
 
 /** What an export / backup file holds: each list with how many rows (and how many of those aren't in `current` yet). */
 export function backupSummary(o: any, current: any) {
-  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('not a backup');
+  validateBackup(o);
   const lists = Object.entries(o).filter(([k, v]) => !k.startsWith('__') && k !== BAK_KEY && Array.isArray(v) && v.length) as [string, any[]][];
   return {
     lists: lists.map(([k, rows]) => {
@@ -129,9 +175,11 @@ export function backupSummary(o: any, current: any) {
  * Returns how many rows were added.
  */
 export async function mergeBackup(o: any, current: any, setKey: (k: string, v: any) => void) {
-  if (!o || typeof o !== 'object' || Array.isArray(o)) throw new Error('not a backup');
+  validateBackup(o);
+  const account = captureAccount();
   let added = 0;
   for (const [k, v] of Object.entries(o)) {
+    account.assert();
     if (k.startsWith('__') || k === BAK_KEY || k === 'vault') continue;
     const here = current?.[k];
     if (Array.isArray(v)) {
@@ -146,8 +194,8 @@ export async function mergeBackup(o: any, current: any, setKey: (k: string, v: a
   }
   const photos = Array.isArray(o.__photos) ? o.__photos.filter((x: any) => x && x.id && (String(x.data).startsWith('data:image/') || /^https?:\/\//.test(String(x.url)))) : [];
   const atts = Array.isArray(o.__att) ? o.__att.filter((x: any) => x && x.id && /^data:(image\/|application\/pdf|audio\/)/.test(String(x.data))) : [];
-  for (const x of photos) await photoDB.put(x);
-  for (const x of atts) await attDB.put(x);
+  for (const x of photos) { account.assert(); await photoDB.put(x); }
+  for (const x of atts) { account.assert(); await attDB.put(x); }
   return added;
 }
 

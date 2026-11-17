@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { aggregate, overview, searchRows, sectionsFrom } from '@/lib/askdata';
 import { askGemini } from '@/lib/askgemini';
 import { type AskAction, isWriteTool, propose, WRITE_TOOLS } from '@/lib/askwrite';
+import { parseAskRequest } from '@/lib/askrequest';
 
 /**
  * ✨ Ask Claude: answers a question about the signed-in user's own Life Manager data. The data is read here with their
@@ -73,9 +74,10 @@ export async function POST(req: Request) {
   const { data: who, error: authErr } = await createClient(url, anon).auth.getUser(token);
   if (authErr || !who?.user) return json({ error: 'Please log in again.' }, 401);
 
-  let body: { messages?: Anthropic.Beta.BetaMessageParam[]; today?: string; provider?: string };
-  try { body = await req.json(); } catch { return json({ error: 'Bad request.' }, 400); }
-  const messages = (body.messages || []).filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim());
+  let body;
+  try { body = parseAskRequest(await req.json()); } catch { return json({ error: 'Bad request.' }, 400); }
+  if (!body) return json({ error: 'Bad request.' }, 400);
+  const messages = body.messages;
   // every call is paid for: nobody signed in can send an endless chat or an oversized question
   if (messages.length > MAX_TURNS || messages.some((m) => String(m.content).length > MAX_TURN_CHARS)) return json({ error: 'That’s too long. Start a new chat, or ask something shorter.' }, 413);
   if (!messages.length || messages[messages.length - 1].role !== 'user') return json({ error: 'Ask a question.' }, 400);

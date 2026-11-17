@@ -8,6 +8,7 @@ import { UpdateCheck } from '@/components/UpdateCheck';
 const roboto = Roboto_Flex({ subsets: ['latin'], variable: '--font-roboto', display: 'swap' });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || 'https://life-manager-next.vercel.app'),
   title: 'Life Manager',
   description: 'Finance, health, work, relationships, todos, habits, journal and more in one place.',
   manifest: '/manifest.webmanifest',

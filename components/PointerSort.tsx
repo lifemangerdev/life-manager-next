@@ -40,10 +40,18 @@ export function usePointerSort(onDrop: (id: string, group: string, index: number
   const dropRef = useRef(onDrop);
   dropRef.current = onDrop;
   const cleanup = useRef<() => void>(() => {});
-  useEffect(() => () => cleanup.current(), []);
+  const clickCleanup = useRef<() => void>(() => {});
+  useEffect(() => () => { cleanup.current(); clickCleanup.current(); }, []);
 
   const item = (id: string, group: string, index: number) => ({
     'data-sort-id': id,
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      if (!e.altKey || !['ArrowUp', 'ArrowDown'].includes(e.key) || (e.target as HTMLElement).closest('input, select, textarea, [contenteditable="true"]')) return;
+      e.preventDefault(); e.stopPropagation();
+      const order = [...document.querySelectorAll<HTMLElement>('[data-sort-id]')].map((el) => el.dataset.sortId || '');
+      const ids = pickedRef.current.includes(id) ? [...new Set(order.filter((key) => pickedRef.current.includes(key)))] : [id];
+      dropRef.current(id, group, Math.max(0, e.key === 'ArrowUp' ? index - 1 : index + 2), ids);
+    },
     'data-sort-group': group,
     'data-sort-index': index,
     // the browser's own dragging of a card's photo or text would cancel this one (so a card with a picture wouldn't drop)
@@ -110,9 +118,12 @@ export function usePointerSort(onDrop: (id: string, group: string, index: number
         end();
         if (!was) return;
         // the click that ends a drag doesn't open the card
+        clickCleanup.current();
         const swallow = (ev: Event) => { ev.stopPropagation(); ev.preventDefault(); };
         window.addEventListener('click', swallow, { capture: true, once: true });
-        setTimeout(() => window.removeEventListener('click', swallow, { capture: true }), 50);
+        const target = window;
+        const clickTimer = setTimeout(() => target.removeEventListener('click', swallow, { capture: true }), 50);
+        clickCleanup.current = () => { clearTimeout(clickTimer); target.removeEventListener('click', swallow, { capture: true }); };
         if (!where) return;
         // the picked ones, in the order they're shown (or just this one when it isn't picked)
         const order = [...document.querySelectorAll('[data-sort-id]')].map((x) => (x as HTMLElement).dataset.sortId || '');
@@ -148,7 +159,7 @@ export function usePointerSort(onDrop: (id: string, group: string, index: number
   };
   /** ○ / ● on a card: picks it to drag along with others */
   const pickBtn = (id: string, name = 'this') => (
-    <button type="button" className={'x sort-pick' + (picked.includes(id) ? ' on' : '')} aria-pressed={picked.includes(id)} title={picked.includes(id) ? 'Picked: drag any picked one to move them all' : 'Pick, to drag several at once'} aria-label={`${picked.includes(id) ? 'Unpick' : 'Pick'} ${name}`} onClick={(e) => { e.stopPropagation(); togglePick(id); }}>{picked.includes(id) ? '●' : '○'}</button>
+    <button type="button" className={'x sort-pick' + (picked.includes(id) ? ' on' : '')} aria-pressed={picked.includes(id)} title={picked.includes(id) ? 'Picked: drag any picked one to move them all' : 'Pick to move several; Alt+↑ / Alt+↓ reorders with the keyboard'} aria-label={`${picked.includes(id) ? 'Unpick' : 'Pick'} ${name}`} onClick={(e) => { e.stopPropagation(); togglePick(id); }}>{picked.includes(id) ? '●' : '○'}</button>
   );
   /** while some are picked: how many, and Clear */
   const pickBar = picked.length ? (

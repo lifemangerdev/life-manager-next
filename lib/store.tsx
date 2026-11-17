@@ -1,5 +1,5 @@
 'use client';
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from 'react';
 import { Base, saveSection, SectionDb } from './sync';
 import { withFinishDate } from './resources';
 import { withDebtBalances } from './debts';
@@ -12,6 +12,8 @@ import { REPEAT_KEYS, upgrade, withRepeat, withTodoStatus } from './upgrade';
 import { emailPhone, isRealEmail, loginEmail, phoneEmail, supabase, supabaseConfigured } from './supabase';
 import { Preloader } from '@/components/Preloader';
 import { checkRestricted, doneFile, dropSnapshot, isOffline, isRestricted, lastUser, pendingFile, pendingFiles, queueFile, readSnapshot, rememberUser, storedUserId, writeSnapshot } from './offline';
+import { relatedChanges, restoreRelated } from './recovery';
+import { captureAccount, setAccountOwner } from './accountSession';
 import { url as sbUrl, key as sbKey } from './supabase';
 
 
@@ -51,6 +53,11 @@ type Ctx = {
   syncedAt: string;
   /** set while changes haven't reached Supabase (they keep retrying) */
   saveError: string;
+  saveStatus?: 'saved' | 'saving' | 'offline' | 'error';
+  retrySync?: () => Promise<boolean>;
+  restoreDeleted?: (id: string) => void;
+  transaction?: (action: () => void) => void;
+  purgeDeleted?: (id: string) => void;
   /** the 10-digit number used to log in */
   loginPhone: string;
   add: (k: string, row: any) => void;
@@ -80,7 +87,7 @@ let vaultKey: CryptoKey | null = null;
 export async function sealForStorage(s: any) {
   if (!s?.vault) return s;
   if (vaultKey) { const key = vaultKey; return mapSections(s, (k, rows) => sealRows(key, k, rows)); }
-  if (Object.keys(SEALED).some((k) => hasPlain(k, s[k]))) throw new Error('Unlock your encrypted data first.');
+  if ([...Object.keys(SEALED), '_trash'].some((k) => hasPlain(k, s[k]))) throw new Error('Unlock your encrypted data first.');
   return s;
 }
 
@@ -118,6 +125,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [loadError, setLoadError] = useState('');
   const [saveError, setSaveError] = useState('');
   const [syncedAt, setSyncedAt] = useState('');
+  const [saving, setSaving] = useState(false);
   const [vaultOpen, setVaultOpen] = useState(false);
   const dirty = useRef(new Set<string>()); // sections changed since the last save
   const latest = useRef<any>(null);
@@ -134,21 +142,27 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const flushing = useRef<Promise<boolean> | null>(null);
   // the sections being sent right now: a check for changes leaves only these alone (not every section)
   const sendingNow = useRef(new Set<string>());
-  const sectionDb: SectionDb = useMemo(() => ({
+  const sectionDb = useCallback((owner: string, assert: () => void): SectionDb => ({
     update: async (key, value, at) => {
+      assert();
       const now = new Date().toISOString();
-      const { data, error } = await supabase.from('user_data').update({ value, updated_at: now }).eq('user_id', uid).eq('key', key).eq('updated_at', at).select('updated_at');
+      const { data, error } = await supabase.from('user_data').update({ value, updated_at: now }).eq('user_id', owner).eq('key', key).eq('updated_at', at).select('updated_at');
+      assert();
       if (error) throw error;
       return data?.[0]?.updated_at ?? null;
     },
     insert: async (key, value) => {
+      assert();
       const now = new Date().toISOString();
-      const { data, error } = await supabase.from('user_data').upsert({ user_id: uid, key, value, updated_at: now }, { onConflict: 'user_id,key', ignoreDuplicates: true }).select('updated_at');
+      const { data, error } = await supabase.from('user_data').upsert({ user_id: owner, key, value, updated_at: now }, { onConflict: 'user_id,key', ignoreDuplicates: true }).select('updated_at');
+      assert();
       if (error) throw error;
       return data?.[0]?.updated_at ?? null;
     },
     fetch: async (key) => {
-      const { data, error } = await supabase.from('user_data').select('value, updated_at').eq('user_id', uid).eq('key', key).maybeSingle();
+      assert();
+      const { data, error } = await supabase.from('user_data').select('value, updated_at').eq('user_id', owner).eq('key', key).maybeSingle();
+      assert();
       if (error) throw error;
       return data ? { value: data.value, at: data.updated_at } : null;
     },
@@ -158,15 +172,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const persist = useCallback(() => {
     clearTimeout(persistT.current);
     persistT.current = setTimeout(async () => {
-      const id = uid, s = latest.current;
+      const account = captureAccount();
+      const id = account.id, s = latest.current;
       if (!id || !s) return;
       try {
         // passwords and ID numbers only ever stored encrypted (locked with readable values: skipped until unlocked)
         const S = await sealForStorage(s);
         const baseVals = await sealForStorage({ ...Object.fromEntries([...bases.current].map(([k, b]) => [k, b.value])), vault: s.vault });
-        if (id !== uid) return;
-        await writeSnapshot(id, { S, bases: [...bases.current].map(([k, b]) => [k, { value: baseVals[k], at: b.at }]), dirty: [...dirty.current], at: new Date().toISOString() });
-      } catch { /* next change */ }
+        if (!account.current()) return;
+        await writeSnapshot(id, { S, bases: [...bases.current].map(([k, b]) => [k, { value: baseVals[k], at: b.at }]), dirty: [...new Set([...dirty.current, ...sendingNow.current])], at: new Date().toISOString() });
+      } catch { if (account.current()) setSaveError('Could not save a device copy. Keep the app open and check device storage before going offline.'); }
     }, 400);
   }, []);
   const showSection = useCallback((k: string, value: any) => {
@@ -177,12 +192,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
   /** Sends every changed section to Supabase; on failure they stay queued and are retried. True when all saved. */
   const flush = useCallback(async (): Promise<boolean> => {
+    const account = captureAccount();
+    const originalDirty = dirty.current;
     clearTimeout(timer.current);
     // one save at a time: anything changed meanwhile goes straight after
-    if (flushing.current) { await flushing.current; return dirty.current.size ? flush() : true; }
+    if (flushing.current) { const ok = await flushing.current; if (!account.current()) return false; return ok && dirty.current.size ? flush() : ok; }
     const run = (async () => {
       const keys = [...dirty.current];
       if (!keys.length || !uid) return true;
+      setSaving(true);
+      const db = sectionDb(account.id, account.assert);
       dirty.current.clear();
       const s = latest.current || {};
       // with encryption on, nothing readable leaves this device: values that can't be sealed yet (locked) wait for the unlock
@@ -194,12 +213,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       const failed = new Set<string>();
       const saveOne = async (k: string) => {
         try {
-          const next = await saveSection(sectionDb, k, bases.current.get(k), {
-            current: () => latest.current?.[k],
-            apply: (merged) => showSection(k, merged),
+          const next = await saveSection(db, k, bases.current.get(k), {
+            current: () => { account.assert(); return latest.current?.[k]; },
+            apply: (merged) => { account.assert(); showSection(k, merged); },
             seal: async (v) => (latest.current?.vault && vaultKey ? sealRows(vaultKey, k, v) : v),
             open: async (v) => (vaultKey ? openRows(vaultKey, k, v) : v),
           });
+          if (!account.current()) return;
           bases.current.set(k, next);
           refreshSyncedAt();
         } catch (err) {
@@ -210,8 +230,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       // the encryption details go first: sealed values must never reach the server without them
       if (sending.includes('vault') && s.vault !== undefined) await saveOne('vault');
       await Promise.all(sending.filter((k) => k !== 'vault' && s[k] !== undefined).map(saveOne));
+      if (!account.current()) return false;
       if (gone.length) {
-        const { error } = await supabase.from('user_data').delete().eq('user_id', uid).in('key', gone);
+        const { error } = await supabase.from('user_data').delete().eq('user_id', account.id).in('key', gone);
+        if (!account.current()) return false;
         if (error) gone.forEach((k) => failed.add(k)); else gone.forEach((k) => bases.current.delete(k));
       }
       persist();
@@ -222,26 +244,35 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         timer.current = setTimeout(flush, 5000);
         return false;
       }
-      if (!dirty.current.size || held.length === dirty.current.size) setSaveError('');
+      if (!dirty.current.size || held.length === dirty.current.size) {
+        const pending = await pendingFiles();
+        if (!account.current()) return false;
+        setSaveError(pending.some((p) => p.uid === account.id) ? 'Files are waiting to sync. Keep the app open and retry.' : held.length ? 'Unlock the vault to finish saving protected fields.' : '');
+      }
       return true;
     })();
     flushing.current = run;
     try { return await run; } finally {
+      if (account.current() && dirty.current === originalDirty) {
       flushing.current = null; sendingNow.current = new Set();
+      setSaving(dirty.current.size > 0);
       // other tabs of this app in this browser check straight away (other devices hear through Supabase)
       try { tabsChannel()?.postMessage('saved'); } catch {}
       try { liveCh?.send({ type: 'broadcast', event: 'saved', payload: {} }); } catch {}
+      }
     }
   }, [sectionDb, showSection, persist]);
 
   /** Picks up what's been saved elsewhere, so this tab doesn't keep working from an old copy. */
   const pull = useCallback(async () => {
     if (!uid || !latest.current) return;
+    const account = captureAccount();
     // ⛔ paused: ask again now and then; once Supabase is back, changes made meanwhile go up (signing in again first when
     // the login lapsed meanwhile: the copy here, changes and all, is kept for it)
     if (isRestricted()) {
       if (await checkRestricted(sbUrl, sbKey)) return;
       const { data } = await supabase.auth.getSession();
+      if (!account.current()) return;
       if (!data.session) { persist(); setTimeout(() => location.reload(), 1500); return; }
       setSaveError('');
       flush();
@@ -249,20 +280,29 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // a section changed here, or being sent right now, is left alone: its save merges what changed elsewhere
     const busy = (k: string) => dirty.current.has(k) || sendingNow.current.has(k);
     try {
-      const { data, error } = await supabase.from('user_data').select('key, updated_at');
+      const { data, error } = await supabase.from('user_data').select('key, updated_at').eq('user_id', account.id);
+      if (!account.current()) return;
       if (error || !data) return;
       const changed = data.filter((r) => bases.current.get(r.key)?.at !== r.updated_at && !busy(r.key)).map((r) => r.key);
-      if (!changed.length) return;
+      // A complete listing has fewer rows than Supabase's default 1,000-row cap.
+      if (data.length < 1000) {
+        const present = new Set(data.map((r) => r.key));
+        for (const k of bases.current.keys()) if (!present.has(k) && !busy(k)) {
+          bases.current.delete(k);
+          const next = { ...latest.current }; delete next[k]; latest.current = next; setS(next); persist();
+        }
+      }
+      if (!changed.length) { refreshSyncedAt(); return; }
       // each section on its own, small ones first: a large one (e.g. 60,000 words) never holds up a small one (e.g. the timer)
       const size = (k: string) => (Array.isArray(latest.current?.[k]) ? latest.current[k].length : 0);
       await Promise.all(changed.sort((a, b) => size(a) - size(b)).map(async (k) => {
         const was = bases.current.get(k)?.at;
         try {
-          const { data: r, error: e } = await supabase.from('user_data').select('key, value, updated_at').eq('key', k).maybeSingle();
-          if (e || !r || busy(k)) return;
+          const { data: r, error: e } = await supabase.from('user_data').select('key, value, updated_at').eq('user_id', account.id).eq('key', k).maybeSingle();
+          if (!account.current() || e || !r || busy(k)) return;
           const value = vaultKey ? await openRows(vaultKey, k, r.value) : r.value;
           // changed here while reading (or saved meanwhile, which is newer): the save merges them
-          if (busy(k) || bases.current.get(k)?.at !== was) return;
+          if (!account.current() || busy(k) || bases.current.get(k)?.at !== was) return;
           bases.current.set(k, { value, at: r.updated_at });
           showSection(k, value);
         } catch { /* this one next time */ }
@@ -284,38 +324,45 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const load = useCallback(async (id: string) => {
+    const account = captureAccount();
+    if (account.id !== id || userRef.current !== id) return;
     try {
       setLoadError('');
       setS(null);
       // 📦 sections unchanged since this device last had them come from its own copy; only the rest are downloaded
       // (the words list alone is 8 MB). Not with the 🔒 vault on: its copy here may be in another form.
       const pre = await readSnapshot(id).catch(() => null);
+      if (!account.current()) return;
       const mine = pre && !pre.S?.vault && Array.isArray(pre.bases) ? new Map<string, { value: any; at: string | null }>(pre.bases) : null;
       let data: { key: string; value: any; updated_at: string }[] | null = null, error: any = null;
       if (mine?.size) {
-        const heads = await supabase.from('user_data').select('key, updated_at');
+        const heads = await supabase.from('user_data').select('key, updated_at').eq('user_id', id);
+        if (!account.current()) return;
         error = heads.error;
         if (!error && heads.data) {
           const stale = heads.data.filter((h: any) => { const b = mine.get(h.key); return !b || b.at !== h.updated_at || b.value === undefined; }).map((h: any) => h.key);
-          const got = stale.length ? await supabase.from('user_data').select('key, value, updated_at').in('key', stale) : { data: [], error: null };
+          const got = stale.length ? await supabase.from('user_data').select('key, value, updated_at').eq('user_id', id).in('key', stale) : { data: [], error: null };
           error = got.error;
           if (!error) data = heads.data.map((h: any) => (got.data || []).find((g: any) => g.key === h.key) || { key: h.key, value: mine.get(h.key)!.value, updated_at: h.updated_at });
         }
       } else {
-        const all = await supabase.from('user_data').select('key, value, updated_at');
+        const all = await supabase.from('user_data').select('key, value, updated_at').eq('user_id', id);
         data = all.data; error = all.error;
       }
+      if (!account.current()) return;
       if (error || !data) {
         if (isOffline(error) && (await openOffline(id))) return;
         console.error('Could not load from Supabase.', error); setLoadError('Could not load your data. Check your internet connection.'); return;
       }
-      if (userRef.current !== id) return; // signed out (or in as someone else) meanwhile
+      if (!account.current() || userRef.current !== id) return; // signed out (or in as someone else) meanwhile
       let raw: any = Object.fromEntries(data.map((r) => [r.key, r.value]));
       const saved = Object.fromEntries(data.map((r) => [r.key, JSON.stringify(r.value)]));
       bases.current = new Map(data.map((r) => [r.key, { value: r.value, at: r.updated_at }]));
       const moving = !data.length && (await localData());
+      if (!account.current()) return;
       if (moving) {
         try { await moveLocalFiles(); } catch (err) { console.error('Could not copy photos to Supabase.', err); setLoadError('Could not copy this browser’s photos to your account. Try again.'); return; }
+        if (!account.current()) return;
         raw = moving;
       }
       const s = upgrade(raw);
@@ -324,7 +371,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       Object.keys(s).forEach((k) => { if (JSON.stringify(s[k]) !== saved[k]) dirty.current.add(k); });
       // 📴 changes made offline and not saved before the app was closed: saved now, merged with what's on the server
       const snap = moving ? null : await readSnapshot(id);
-      if (userRef.current !== id) return;
+      if (!account.current() || userRef.current !== id) return;
       if (snap?.dirty?.length) {
         const was = new Map(snap.bases);
         snap.dirty.forEach((k) => {
@@ -344,6 +391,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       persist();
       sendPendingFiles();
     } catch (err) {
+      if (!account.current()) return;
       if (isOffline(err) && (await openOffline(id))) return;
       console.error('Could not load from Supabase.', err);
       setLoadError('Could not load your data. Check your internet connection.');
@@ -369,18 +417,32 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setTimeout(async () => {
           if (userRef.current !== undefined && userRef.current !== null) return;
           if (await checkRestricted(sbUrl, sbKey)) {
-            userRef.current = was; uid = was;
+            userRef.current = was; uid = was; setAccountOwner(was);
             dirty.current.clear(); bases.current = new Map(); vaultKey = null;
             if (!(await openOffline(was))) { setAuthenticated(false); setS(blank()); setLoadError(PAUSED_MSG); }
             setAuthReady(true);
-          } else { userRef.current = null; uid = ''; setAuthenticated(false); setS(blank()); setAuthReady(true); }
+          } else { userRef.current = null; uid = ''; setAccountOwner(''); setAuthenticated(false); setS(blank()); setAuthReady(true); }
         }, 0);
         return;
       }
       if (id) rememberUser(id);
       if (id === userRef.current) { setAuthReady(true); return; } // token refreshes etc.
+      const previousId = uid, previous = latest.current, oldBases = [...bases.current];
+      const unsaved = [...new Set([...dirty.current, ...sendingNow.current])];
+      if (previousId && previous && unsaved.length) {
+        const safeState = sealForStorage(previous);
+        const safeBases = sealForStorage({ ...Object.fromEntries(oldBases.map(([k, b]) => [k, b.value])), vault: previous.vault });
+        Promise.all([safeState, safeBases]).then(([S, values]) => writeSnapshot(previousId, { S, bases: oldBases.map(([k, b]) => [k, { value: values[k], at: b.at }]), dirty: unsaved, at: new Date().toISOString() })).catch(() => {});
+      }
       userRef.current = id;
       uid = id || '';
+      setAccountOwner(uid);
+      clearTimeout(timer.current); clearTimeout(persistT.current);
+      latest.current = null;
+      dirty.current = new Set();
+      flushing.current = null; sendingNow.current = new Set();
+      setSaving(false); setAuthenticated(false);
+      setSyncedAt('');
       loginPhone = emailPhone(session?.user.email);
       dirty.current.clear();
       bases.current = new Map();
@@ -396,7 +458,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         setAuthReady(true);
       }
     });
-    return () => sub.subscription.unsubscribe();
+    return () => { sub.subscription.unsubscribe(); clearTimeout(timer.current); clearTimeout(persistT.current); };
   }, [load]);
 
   // save straight away when the tab is hidden or closed
@@ -460,8 +522,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, []);
   const logout = useCallback(async () => {
     // the copy on this device goes too, unless changes in it couldn't be saved (they'd be lost)
-    if ((await flush()) && uid) await dropSnapshot(uid);
-    await supabase.auth.signOut();
+    if ((await flush()) && uid && !dirty.current.size) await dropSnapshot(uid);
+    const result = await supabase.auth.signOut();
+    if (!result?.error) rememberUser('');
   }, [flush]);
 
   // ↶ Undo: the lists as they were before each change you made (a click or key press just before it), newest last.
@@ -473,7 +536,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     window.addEventListener('pointerdown', mark, true); window.addEventListener('keydown', mark, true);
     return () => { window.removeEventListener('pointerdown', mark, true); window.removeEventListener('keydown', mark, true); };
   }, []);
+  // 🧾 a transaction: several changes saved (and undone) as one
+  const transactionFns = useRef<((s: any) => any)[] | null>(null);
   const commit = useCallback((fn: (s: any) => any, label?: string) => {
+    if (transactionFns.current) { transactionFns.current.push(fn); return; }
     if (!uid) return;
     setS((prev: any) => {
       const next = withSubjects(prev, withDebtBalances(prev, fn(prev)));
@@ -489,16 +555,42 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       latest.current = next;
       clearTimeout(timer.current);
       timer.current = setTimeout(flush, SAVE_DELAY);
+      setSaving(true);
       persist();
       return next;
     });
   }, [flush, persist]);
 
+  const transaction = useCallback((action: () => void) => {
+    if (transactionFns.current) { action(); return; }
+    transactionFns.current = [];
+    let operations: ((s: any) => any)[];
+    try { action(); operations = transactionFns.current; } finally { transactionFns.current = null; }
+    commit((before) => {
+      let next = operations.reduce((s, fn) => fn(s), before);
+      const priorIds = new Set((before._trash || []).map((x: any) => x.id));
+      next = { ...next, _trash: (next._trash || []).map((entry: any) => priorIds.has(entry.id) ? entry : { ...entry, changes: relatedChanges(before, next, entry.section, entry.row.id) }) };
+      return next;
+    }, 'changing');
+  }, [commit]);
   const add = useCallback((k: string, row: any) => commit((s) => ({ ...s, [k]: [...(s[k] || []), withFinishDate(k, undefined, row, today())] }), 'adding'), [commit]);
-  const del = useCallback(
-    (k: string, id: number) => commit((s) => ({ ...s, [k]: (s[k] || []).filter((r: any) => r.id !== id) }), 'deleting'),
-    [commit]
-  );
+  // 🗑️ deleted rows go to Deleted items (restore or remove for good from there)
+  const del = useCallback((k: string, id: number) => commit((s) => {
+    const row = (s[k] || []).find((r: any) => r.id === id);
+    if (!row) return s;
+    const entry = { id: crypto.randomUUID(), section: k, row, index: s[k].indexOf(row), deletedAt: new Date().toISOString() };
+    return { ...s, [k]: s[k].filter((r: any) => r.id !== id), _trash: [...(s._trash || []), entry] };
+  }, 'deleting'), [commit]);
+  const restoreDeleted = useCallback((id: string) => commit((s) => {
+    const entry = (s._trash || []).find((x: any) => x.id === id);
+    if (!entry) return s;
+    const restored = restoreRelated(s, entry.changes || []);
+    const rows = [...(restored[entry.section] || [])];
+    if (rows.some((r: any) => String(r.id) === String(entry.row.id))) return s;
+    rows.splice(Math.min(entry.index, rows.length), 0, entry.row);
+    return { ...restored, [entry.section]: rows, _trash: s._trash.filter((x: any) => x.id !== id) };
+  }, 'restoring'), [commit]);
+  const purgeDeleted = useCallback((id: string) => commit((s) => ({ ...s, _trash: (s._trash || []).filter((x: any) => x.id !== id) })), [commit]);
   const patch = useCallback(
     (k: string, id: number, changes: any) =>
       commit((s) => ({ ...s, [k]: (s[k] || []).map((r: any) => (r.id === id ? withFinishDate(k, r, { ...r, ...changes }, today()) : r)) }), 'the change'),
@@ -514,33 +606,39 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const showOpened = useCallback(async () => {
     const key = vaultKey;
     if (!key) return;
+    const account = captureAccount();
     const before = latest.current;
-    const opened = await mapSections(before, (k, rows) => (Array.isArray(rows) && rows.some((r: any) => SEALED[k].some((n) => isSealed(r[n]))) ? openRows(key, k, rows) : Promise.resolve(rows)));
+    const opened = await mapSections(before, (k, rows) => openRows(key, k, rows));
+    account.assert();
     setS((prev: any) => {
       const next = { ...prev };
-      Object.keys(SEALED).forEach((k) => { if (prev[k] === before[k]) next[k] = opened[k]; });
-      Object.keys(SEALED).forEach((k) => { const b = bases.current.get(k); if (b && prev[k] === before[k]) bases.current.set(k, { ...b, value: opened[k] }); });
+      [...Object.keys(SEALED), '_trash'].forEach((k) => { if (prev[k] === before[k]) next[k] = opened[k]; });
+      [...Object.keys(SEALED), '_trash'].forEach((k) => { const b = bases.current.get(k); if (b && prev[k] === before[k]) bases.current.set(k, { ...b, value: opened[k] }); });
       latest.current = next;
       return next;
     });
   }, []);
   const vaultSetup = useCallback(async (passphrase: string) => {
     if (latest.current?.vault) throw new Error('Encryption is already on.');
+    const account = captureAccount();
     const { meta, key, recovery } = await createVault(passphrase);
+    account.assert();
     vaultKey = key;
-    Object.keys(SEALED).forEach((k) => { if (latest.current?.[k] !== undefined) dirty.current.add(k); });
+    [...Object.keys(SEALED), '_trash'].forEach((k) => { if (latest.current?.[k] !== undefined) dirty.current.add(k); });
     commit((s) => ({ ...s, vault: meta }));
     setVaultOpen(true);
     return recovery;
   }, [commit]);
   const vaultUnlock = useCallback(async (secret: string) => {
+    const account = captureAccount();
     const key = await unlockVault(latest.current?.vault as VaultMeta, secret);
+    account.assert();
     if (!key) return false;
     vaultKey = key;
     await showOpened();
     setVaultOpen(true);
     // anything saved unencrypted meanwhile (an old tab, a restored backup) gets sealed now
-    Object.keys(SEALED).forEach((k) => dirty.current.add(k));
+    [...Object.keys(SEALED), '_trash'].forEach((k) => dirty.current.add(k));
     flush();
     return true;
   }, [flush, showOpened]);
@@ -548,7 +646,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const key = vaultKey;
     if (!key) return;
     if (!(await flush())) return;
+    const account = captureAccount();
     const sealed = await mapSections(latest.current, (k, rows) => sealRows(key, k, rows));
+    account.assert();
     vaultKey = null;
     latest.current = sealed;
     setS(sealed);
@@ -556,7 +656,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [flush]);
   const vaultChange = useCallback(async (passphrase: string) => {
     if (!vaultKey) throw new Error('Unlock first.');
+    const account = captureAccount();
     const meta = await rewrapVault(latest.current.vault, vaultKey, passphrase);
+    account.assert();
     commit((s) => ({ ...s, vault: meta }));
     await flush();
   }, [commit, flush]);
@@ -588,7 +690,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   setWeekStart(S.prof && S.prof.wstart);
   const list = (k: string) => S[k] || [];
   return (
-    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, resetPassword, recovering, setNewPassword, logout, syncedAt, saveError, loginPhone, add, del, patch, setKey, replaceAll, undo, undoLabel, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
+    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, resetPassword, recovering, setNewPassword, logout, syncedAt, saveError, saveStatus: saveError ? (isOffline() ? 'offline' : 'error') : saving ? 'saving' : 'saved', retrySync: async () => { await sendPendingFiles(); return flush(); }, restoreDeleted, purgeDeleted, transaction, loginPhone, add, del, patch, setKey, replaceAll, undo, undoLabel, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
       {children}
     </StoreCtx.Provider>
   );
@@ -599,67 +701,86 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 const PAGE = 500;
 
 function files(store: 'p' | 'att' | 'bak') {
+  const owned = () => captureAccount();
+  async function upload(x: any, account = owned()) {
+    account.assert();
+    if (x._lite) {
+      const { _lite, ...rest } = x;
+      if (rest.data) x = rest;
+      else {
+        const { data: had, error } = await supabase.from('user_files').select('value').eq('user_id', account.id).eq('store', store).eq('id', String(x.id)).maybeSingle();
+        account.assert();
+        if (error) throw error;
+        if (!had?.value?.data) throw new Error('Could not find the full photo to save.');
+        x = { ...had.value, ...rest };
+      }
+    }
+    account.assert();
+    const { error } = await supabase.from('user_files').upsert({ user_id: account.id, store, id: String(x.id), value: x, updated_at: new Date().toISOString() });
+    account.assert();
+    if (error) throw error;
+  }
+  async function removeNow(id: string | number, account = owned()) {
+    account.assert();
+    const { error } = await supabase.from('user_files').delete().eq('user_id', account.id).eq('store', store).eq('id', String(id));
+    account.assert();
+    if (error) throw error;
+  }
   return {
     all: async () => {
-      const out: any[] = [];
+      const account = owned(), out: any[] = [];
       for (let from = 0; ; from += PAGE) {
-        const { data, error } = await supabase.from('user_files').select('value').eq('store', store).order('id').range(from, from + PAGE - 1);
+        account.assert();
+        const { data, error } = await supabase.from('user_files').select('value').eq('user_id', account.id).eq('store', store).order('id').range(from, from + PAGE - 1);
+        account.assert();
         if (error) throw error;
         out.push(...data.map((r) => r.value));
         if (data.length < PAGE) return out;
       }
     },
-    /** the items whose `field` is `value` (e.g. the photos in one album) */
     where: async (field: string, value: string) => {
-      const { data, error } = await supabase.from('user_files').select('value').eq('store', store).eq(`value->>${field}`, value);
+      const account = owned();
+      const { data, error } = await supabase.from('user_files').select('value').eq('user_id', account.id).eq('store', store).eq(`value->>${field}`, value);
+      account.assert();
       if (error) throw error;
       return data.map((r) => r.value);
     },
     get: async (id: string | number) => {
-      // 📴 added or removed offline and not uploaded yet
-      const waiting = await pendingFile(store, id);
-      if (waiting && waiting.uid === uid) return waiting.op === 'put' ? waiting.x : undefined;
-      const { data, error } = await supabase.from('user_files').select('value').eq('store', store).eq('id', String(id)).maybeSingle();
+      const account = owned();
+      const waiting = await pendingFile(store, id, account.id);
+      account.assert();
+      if (waiting) return waiting.op === 'put' ? waiting.x : undefined;
+      const { data, error } = await supabase.from('user_files').select('value').eq('user_id', account.id).eq('store', store).eq('id', String(id)).maybeSingle();
+      account.assert();
       if (error) throw error;
       return data ? data.value : undefined;
     },
     put: async (x: any) => {
-      // 📴 offline: it waits on this device and is uploaded when back online (sendPendingFiles)
-      if (isOffline()) { await queueFile({ uid, store, id: String(x.id), op: 'put', x }); return; }
-      try { await upload(x); } catch (err) { if (!isOffline(err)) throw err; await queueFile({ uid, store, id: String(x.id), op: 'put', x }); }
+      const account = owned();
+      if (isOffline()) { await queueFile({ uid: account.id, store, id: String(x.id), op: 'put', x }); return; }
+      try { await upload(x, account); } catch (err) {
+        account.assert();
+        if (!isOffline(err)) throw err;
+        await queueFile({ uid: account.id, store, id: String(x.id), op: 'put', x });
+      }
     },
     remove: async (id: string | number) => {
-      if (isOffline()) { await queueFile({ uid, store, id: String(id), op: 'remove' }); return; }
-      try { await removeNow(id); } catch (err) { if (!isOffline(err)) throw err; await queueFile({ uid, store, id: String(id), op: 'remove' }); }
+      const account = owned();
+      if (isOffline()) { await queueFile({ uid: account.id, store, id: String(id), op: 'remove' }); return; }
+      try { await removeNow(id, account); } catch (err) {
+        account.assert();
+        if (!isOffline(err)) throw err;
+        await queueFile({ uid: account.id, store, id: String(id), op: 'remove' });
+      }
     },
     clear: async () => {
-      const { error } = await supabase.from('user_files').delete().eq('store', store);
+      const account = owned();
+      const { error } = await supabase.from('user_files').delete().eq('user_id', account.id).eq('store', store);
+      account.assert();
       if (error) throw error;
     },
-    upload: (x: any) => upload(x),
-    removeNow: (id: string | number) => removeNow(id),
+    upload, removeNow,
   };
-  async function upload(x: any) {
-    {
-      // a thumbnail-only copy (see thumbs) is merged onto the stored photo, so its full image is never lost
-      if (x._lite) {
-        const { _lite, ...rest } = x;
-        if (rest.data) x = rest;
-        else {
-          const { data: had, error: readErr } = await supabase.from('user_files').select('value').eq('store', store).eq('id', String(x.id)).maybeSingle();
-          if (readErr) throw readErr;
-          if (!had?.value?.data) throw new Error('Could not find the full photo to save.');
-          x = { ...had.value, ...rest };
-        }
-      }
-      const { error } = await supabase.from('user_files').upsert({ user_id: uid, store, id: String(x.id), value: x, updated_at: new Date().toISOString() });
-      if (error) throw error;
-    }
-  }
-  async function removeNow(id: string | number) {
-    const { error } = await supabase.from('user_files').delete().eq('store', store).eq('id', String(id));
-    if (error) throw error;
-  }
 }
 
 /** 📴 Uploads (and removes) the photos and attachments changed while offline; any that still can't go wait for next time. */
@@ -667,13 +788,16 @@ let sending = false;
 export async function sendPendingFiles() {
   if (sending || !uid || isOffline()) return;
   sending = true;
+  const account = captureAccount();
   try {
-    for (const p of (await pendingFiles()).filter((x) => x.uid === uid)) {
+    for (const p of (await pendingFiles()).filter((x) => x.uid === account.id)) {
       try {
+        account.assert();
         const f = files(p.store as 'p' | 'att' | 'bak');
-        if (p.op === 'put') await f.upload(p.x); else await f.removeNow(p.id);
+        if (p.op === 'put') await f.upload(p.x, account); else await f.removeNow(p.id, account);
+        account.assert();
         await doneFile(p);
-      } catch (err) { if (isOffline(err)) break; console.error('Could not upload a file saved offline.', err); }
+      } catch (err) { if (!account.current() || isOffline(err)) break; console.error('Could not upload a file saved offline.', err); }
     }
   } finally { sending = false; }
 }
@@ -683,9 +807,12 @@ export const photoDB = {
   /** Every photo without its full image (`_lite`, with its thumbnail): what lists need, a fraction of the download. */
   // `onPage`: what has arrived so far, after each page (so the first photos show before the rest have come)
   thumbs: async (onPage?: (sofar: any[]) => void): Promise<any[]> => {
-    const out: any[] = [];
+    const account = captureAccount(), out: any[] = [];
+
     for (let from = 0; ; from += PAGE) {
+      account.assert();
       const { data, error } = await supabase.rpc('photo_thumbs', { from_row: from, page_size: PAGE });
+      account.assert();
       if (error) return photoDB.all();
       out.push(...(data as any[]));
       if ((data as any[]).length < PAGE) return out;
@@ -761,12 +888,15 @@ const readLocal = (d: IDBDatabase, store: string) =>
   });
 
 async function moveLocalFiles() {
-  const d = await openLocal();
+  const account = captureAccount(), d = await openLocal();
   if (!d) return;
-  for (const [store, db] of [['p', photoDB], ['att', attDB]] as const) {
-    for (const x of await readLocal(d, store)) await db.put(x);
-  }
-  d.close();
+  try {
+    account.assert();
+    for (const [store, db] of [['p', photoDB], ['att', attDB]] as const) {
+      const rows = await readLocal(d, store);
+      for (const x of rows) { account.assert(); await db.put(x); }
+    }
+  } finally { d.close(); }
 }
 
 export function usePhotos() {

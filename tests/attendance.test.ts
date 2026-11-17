@@ -57,6 +57,7 @@ it('shows as a tab in each business’s contacts', async () => {
   const root = createRoot(el);
   await act(async () => { root.render(h(Contacts)); });
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Owala/.test(b.textContent || '')) as HTMLElement).click(); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Team/.test(b.textContent || '')) as HTMLElement).click(); });
   expect([...el.querySelectorAll('button')].some((b) => /Attendance/.test(b.textContent || ''))).toBe(true);
   await act(async () => { root.unmount(); });
 });

@@ -12,7 +12,7 @@ import { askHave, budHave, haveStock, stockAs, stockText } from '@/lib/budstock'
 import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodIcon, renameCat, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
 import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
-import { NavCtx } from './home';
+import { NavCtx } from '@/lib/navigation';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { BIZ_CATS_KEY, bizIds, C, RECUR, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
@@ -1561,16 +1561,8 @@ export const budgetInTab = (r: any, biz: string | undefined, scope: string) => {
   return (!bizIds(r).length && r.share !== 'Work') || r.share === 'Both';
 };
 
-/**
- * 💰 Budget. With `editor`, only its edit pop-up (hidden list), handed back to open an item from elsewhere — e.g. Vision and
- * Goals' ⚡ Buy ASAP — with the same saving and syncing as here.
- */
-export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }) => void } = {}) {
+export function Budget({ editorOnly = false, controller }: { editorOnly?: boolean; controller?: (api: { edit: (row: any) => void }) => void } = {}) {
   const { list, patch: storePatch, add, setKey } = useStore();
-  // 📄 an item's own page: what was spent on it (its transactions) and its details; ✏️ Edit there opens its form
-  const [openBudgetId, setOpenBudgetId] = useState<string | null>(null);
-  const [editBudget, setEditBudget] = useState<((row: any) => void) | null>(null);
-  const openBudget = (row: any, edit?: (row: any) => void) => { setOpenBudgetId(String(row.id)); setEditBudget(() => edit || null); };
   const patch = (k: string, id: any, changes: any) => {
     const before = k === 'bud' ? list('bud').find((r: any) => r.id === id) : null;
     const synced = before && ('cat' in changes || 'area' in changes)
@@ -1579,6 +1571,10 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
   };
   const scope = useScope();
   const buds = list('bud'), exps = list('exp');
+  const [openBudgetId, setOpenBudgetId] = useState<string | null>(null);
+  const [editBudget, setEditBudget] = useState<((row: any) => void) | null>(null);
+  const openBudget = (row: any, edit?: (row: any) => void) => { setOpenBudgetId(String(row.id)); setEditBudget(() => edit || null); };
+  const openBudgetItem = buds.find((b: any) => String(b.id) === openBudgetId);
   const withBudgetLifeArea = (r: any, before?: any) => {
     const changed = before && r.area !== before.area && r.cat === before.cat ? 'area' : r.cat ? 'cat' : 'area';
     const changes = budgetAreaChanges(list, r, changed);
@@ -1587,7 +1583,7 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
     return { ...r, ...changes };
   };
   useEffect(() => {
-    if (editor) return; // only the hidden editor (Vision and Goals): the Budget page itself does these fixes
+    if (editorOnly) return;
     list('bud').forEach((b: any) => {
       if (!b.area || !b.cat) {
         const changes = budgetAreaChanges(list, b, b.cat ? 'cat' : 'area');
@@ -1605,7 +1601,7 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
     if (hi) patch('bud', r.id, { hi });
   };
   useEffect(() => {
-    if (editor) return;
+    if (editorOnly) return;
     let stop = false;
     (async () => {
       const todo = list('bud').filter((b: any) => !String(b.hi || '').trim() && String(b.name || '').trim()).slice(0, 20);
@@ -1628,7 +1624,7 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
     }));
   };
   // merchants on budgets saved before this was added
-  useEffect(() => { if (!editor) addVendors(buds); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (!editorOnly) addVendors(buds); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // a budget linked to software shares its stock status with that software and the software's other budgets
   const syncStock = (r: any) => {
     if (!r.sw) return;
@@ -1704,7 +1700,7 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
   };
   // items saved with no current price had no total: it's now worked out from halfway between their minimum and ideal
   useEffect(() => {
-    if (editor) return;
+    if (editorOnly) return;
     list('bud').forEach((r: any) => {
       if (+r.cur || +r.lim || !budPrice(r)) return;
       const lim = variableLim(r, customersOf(r)) ?? bothLim(r) ?? Math.round((+r.qty || 1) * budPrice(r) * 100) / 100;
@@ -1931,6 +1927,8 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
     <Crud
       key={`${mode}-${biz || 'personal'}-${archived}`}
       k="bud"
+      controller={(api) => { budgetApi = api; if (editorOnly) controller?.(api); }}
+      onOpen={(r) => openBudget(r, budgetApi?.edit)}
       // 🎨 variations (the same item in another colour) sit under their item, each added with ↳＋ Variation
       // 🧩 in a business's or job's tab: its items as a card per business area (Lists › Areas), like Goals' By area
       ownView={[
@@ -1995,10 +1993,8 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
       titleSuffix={(r) => <><Look b={r} />{String(r.hi || '').trim() ? <span className="mu" style={{ fontWeight: 400 }}> ({String(r.hi).trim()})</span> : null}<button type="button" className="lk" style={{ marginLeft: 8 }} onClick={() => openBudget(r, budgetApi?.edit)}>Open page →</button></>}
       freeze
       empty={bagF ? 'No budget items in that bag.' : asap ? 'Nothing to buy ASAP — budgets that are Important, Urgent and out of stock show here.' : mode === 'today' ? 'Nothing to buy today — daily budgets, and weekly / monthly / quarterly / yearly ones whose day is today, show here.' : 'No budgets yet.'}
-      noAdd={archived}
-      controller={(api) => { budgetApi = api; if (editor && !archived) editor(api); }}
-      onOpen={(r) => openBudget(r, budgetApi?.edit)}
-      filter={(r) => !!r.arch === archived && inBudTab(r, biz) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
+      noAdd={editorOnly || archived}
+      filter={(r) => !editorOnly && !!r.arch === archived && inBudTab(r, biz) && bagOk(r) && (!asap || (!!r.important && !!r.urgent && !r.stock)) && (mode !== 'today' || buyToday(r))}
       editable
       duplicable
       dupReset={{ twin: '', hab: '', isHab: false, log: {} }}
@@ -2116,12 +2112,11 @@ export function Budget({ editor }: { editor?: (api: { edit: (row: any) => void }
       onDeleted={(r) => { placeSync(r, null); habGoneFor(r); bagGone(r); syncBagParent({ ...r, inBag: '' }); syncBackLinks(list, patch, 'bud', 'docs', 'buds', r, null); }}
       prepEdit={prepBud}
     />
-    {archived || mode !== '' ? null : <ArchivedFold n={buds.filter((b: any) => b.arch && inBudTab(b, biz)).length} id="bud">{budList(mode, biz, true)}</ArchivedFold>}
+    {editorOnly || archived || mode !== '' ? null : <ArchivedFold n={buds.filter((b: any) => b.arch && inBudTab(b, biz)).length} id="bud">{budList(mode, biz, true)}</ArchivedFold>}
     </>
     );
   };
-  if (editor) return <div className="crud-ghost">{budList('asap', '*')}</div>;
-  const openBudgetItem = openBudgetId ? list('bud').find((b: any) => String(b.id) === openBudgetId) : null;
+  if (editorOnly) return <div className="crud-ghost">{budList('', '*')}</div>;
   return (
     <>
     <Tabbed

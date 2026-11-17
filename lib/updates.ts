@@ -15,6 +15,10 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-17 16:52 🗑️ Deleted items: anything you delete can be restored (Undo, or Restore from the recovery bar); removing for good is a second step',
+      '@2026-11-17 16:52 🛟 Safer backups: a restore first saves a recovery backup and checks the file is a real Life Manager backup',
+      '@2026-11-17 16:52 ⭐ Favorite pages: pin up to seven pages at the top of the sidebar',
+      '@2026-11-17 16:52 🔐 Offline changes and photo caches are kept per account; ✓ Saved / Saving… / Offline status at the top',
       '@2026-11-17 18:40 🕒 Settings › Updates: each update shows the date and time it went live',
       '@2026-11-17 18:40 🌊 Feelings & mood › Urges: log an urge (alcohol, TV, phone…) and whether you resisted, with analytics; no reminders',
       '@2026-11-16 09:00 🤝 Vision and Goals › Projects: work with other people (each with their own login) on shared projects only: a tasks board (To do · Doing · Done) with comments; you add people as editors or viewers and 🔗 share a link + secret code; projects in table, gallery or list view; a Linear / Todoist-style board you drag tasks around, with quick add',

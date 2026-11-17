@@ -9,6 +9,7 @@ import { blankSheet, cellName, evaluate, showValue, toCSV } from '@/lib/sheet';
 import { AddPopup, CopyBtn, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
 import { bizIds, inBiz, jobLabel } from '@/lib/config';
 import { createdIso, fmtStamp, Stamps } from '../Crud';
+import { takeFindInList } from '../Crud';
 import { cleanHtml, makeChecklist, runTool, tabIndent, tickChecklistAt, toggleChecklistItem, TOOLBAR } from './planner';
 import { printRich } from '@/lib/print';
 
@@ -41,7 +42,6 @@ export function noteText(n: any) {
   const body = out.split('\n').map((l) => l.trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
   return [String(n?.title || '').trim(), body].filter(Boolean).join('\n\n');
 }
-const dropVoice = (n: any) => ((n?.voice || []) as VoiceClip[]).forEach((c) => attDB.remove(c.id).catch(() => {}));
 const tagsOf = (v: string) => [...new Set(v.split(',').map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
 
 // '*' All, 'life', 'work', or one business / job's tab: "b:<business id>" or "b:wk:<job id>"
@@ -174,6 +174,10 @@ function NoteList({ which: tabWhich }: { which: Which }) {
   const [editing, setEditing] = useState<any>(null);
   const [pendingDel, setPendingDel] = useState<any>(null);
   const [viewId, setViewId] = useState<number | null>(null);
+  useEffect(() => {
+    const take = () => { const target = takeFindInList('note'); if (target?.id != null) { setQ(''); setFolder(''); setTag(''); setViewId(target.id); } };
+    take(); window.addEventListener('lm-find', take); return () => window.removeEventListener('lm-find', take);
+  }, []);
   const [full, fullBtn] = useFullEditor();
   // ✏️ Edit from a note open full page keeps the whole screen, and comes back to the note after
   const [editFull, setEditFull] = useState<number | null>(null);
@@ -205,6 +209,9 @@ function NoteList({ which: tabWhich }: { which: Which }) {
     .filter((n: any) => !tag || (n.tags || []).includes(tag))
     .filter((n: any) => !q.trim() || `${n.title} ${n.kind === 'sheet' ? Object.values(n.sheet?.cells || {}).join(' ') : plain(n.html)} ${(n.tags || []).join(' ')} ${n.folder || ''}`.toLowerCase().includes(q.trim().toLowerCase()))
     .sort((a: any, b: any) => Number(!!b.pin) - Number(!!a.pin) || at(b).localeCompare(at(a)));
+  const [limit, setLimit] = useState(60);
+  useEffect(() => setLimit(60), [q, folder, tag, which]);
+  const shown = rows.slice(0, limit);
   const active = !!(q || folder || tag);
   // full page view steps through the notes as they're listed (filters included)
   const vi = rows.findIndex((n: any) => n.id === viewId), view = vi >= 0 ? rows[vi] : null;
@@ -270,7 +277,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
           </> : null}
         </div>
       ) : null}
-      <SelBar n={pick.ids.length} total={rows.length} noun="note" onAll={pick.all} onClear={pick.clear} onDelete={() => { pick.ids.forEach((id) => { dropVoice(all.find((x: any) => x.id === id)); del('note', id as number); }); pick.clear(); }} />
+      <SelBar n={pick.ids.length} total={rows.length} noun="note" onAll={pick.all} onClear={pick.clear} onDelete={() => { pick.ids.forEach((id) => { del('note', id as number); }); pick.clear(); }} />
       {rows.length && mode === 'table' ? (
         <div className="card tw">
           <table>
@@ -278,7 +285,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
               <tr><th className="selcol"><SelAll on={pick.allOn} some={pick.some} onChange={(v) => (v ? pick.all() : pick.clear())} /></th><th>Title</th><th>Note</th><th>Folder</th><th>Tags</th><th>Created</th><th>Edited</th><th /></tr>
             </thead>
             <tbody>
-              {rows.map((n: any) => {
+              {shown.map((n: any) => {
                 const txt = n.kind === 'sheet' ? `📊 Sheet · ${n.sheet?.rows || 0} × ${n.sheet?.cols || 0}` : plain(n.html);
                 return (
                   <tr key={n.id} className={pick.has(n.id) ? 'picked' : ''} {...openOrEdit(n)} style={{ cursor: 'pointer' }} title="Click to open · double-click to edit">
@@ -303,8 +310,9 @@ function NoteList({ which: tabWhich }: { which: Which }) {
         </div>
       ) : rows.length ? (
         <div className={'cgrid' + (pick.some ? ' selmode' : '')}>
-          {rows.map((n: any) => (
+          {shown.map((n: any) => (
             <div key={n.id} className={'card ccard note' + (pick.has(n.id) ? ' picked' : '')} {...openOrEdit(n)} role="button" tabIndex={0} title="Click to open · double-click to edit" onKeyDown={(e) => e.key === 'Enter' && setViewId(n.id)}>
+
               <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(n.id)} onClick={stop} onKeyDown={stop} onChange={() => pick.toggle(n.id)} />
               <div className="cact">
                 <button className="x" title={n.pin ? 'Unpin' : 'Pin to top'} onClick={(e) => { e.stopPropagation(); patch('note', n.id, { pin: !n.pin }); }}>{n.pin ? '📌' : '📍'}</button>
@@ -328,6 +336,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
         <Empty>{all.length ? 'No notes match these filters.' : 'No notes yet — jot down anything you want to keep.'}</Empty>
       )}
 
+      {shown.length < rows.length ? <p className="mu">Showing {shown.length} of {rows.length} notes. <button type="button" className="fclear" onClick={() => setLimit((n) => n + 60)}>Show more notes</button></p> : null}
       {view ? (
         <FullView
           title={view.kind === 'sheet' ? <>{view.pin ? '📌 ' : ''}<input key={view.id} className="sheet-title-input" aria-label="Sheet title" defaultValue={view.title || 'Untitled sheet'} onBlur={(e) => {
@@ -374,10 +383,10 @@ function NoteList({ which: tabWhich }: { which: Which }) {
         <div className="modal-bg" onClick={() => setPendingDel(null)}>
           <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="note-del-title" onClick={(e) => e.stopPropagation()}>
             <h3 id="note-del-title">Delete note?</h3>
-            <p>Are you sure you want to delete “{pendingDel.title || 'Untitled'}”? This can’t be undone.</p>
+            <p>Are you sure you want to delete “{pendingDel.title || 'Untitled'}”? You can restore it from Deleted items.</p>
             <div className="modal-act">
               <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setPendingDel(null)}>Cancel</button>
-              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => { dropVoice(pendingDel); del('note', pendingDel.id); setPendingDel(null); }}>Delete</button>
+              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => { del('note', pendingDel.id); setPendingDel(null); }}>Delete</button>
             </div>
           </div>
         </div>

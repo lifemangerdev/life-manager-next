@@ -56,3 +56,15 @@ describe('encryption', () => {
     expect(await sealRows(key, 'bank', [{ cvv: '123' }])).toEqual([{ cvv: '123' }]);
   });
 });
+
+it('keeps deleted passwords and related recovery rows encrypted in backups and offline storage', async () => {
+  const { mapSections } = await import('@/lib/vault');
+  const { key } = await createVault('secret', ITER);
+  const source = { _trash: [{ id: 'deleted', section: 'pw', row: { id: 1, pw: 'private-password' }, changes: [{ key: 'pan', id: 2, before: { id: 2, no: 'ABCDE1234F' }, after: { id: 2, no: '' } }] }] };
+  expect(hasPlain('_trash', source._trash)).toBe(true);
+  const sealed = await mapSections(source, (k, rows) => sealRows(key, k, rows));
+  expect(JSON.stringify(sealed)).not.toContain('private-password');
+  expect(JSON.stringify(sealed)).not.toContain('ABCDE1234F');
+  expect(hasPlain('_trash', sealed._trash)).toBe(false);
+  expect(await mapSections(sealed, (k, rows) => openRows(key, k, rows))).toEqual(source);
+});

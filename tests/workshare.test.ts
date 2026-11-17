@@ -78,7 +78,11 @@ it('the link and code open a read-only Work side, and a wrong code does not', as
   for (const hidden of ['Settings', 'Journal', 'Diet', 'Docs', 'Photos', 'Study']) expect(nav.textContent).not.toContain(hidden);
   const open = async (name: string) => {
     await act(async () => { ([...nav.querySelectorAll('button')].find((b) => (b.textContent || '').includes(name)) as HTMLElement).click(); });
-    await act(async () => { await new Promise((r) => setTimeout(r, 300)); });
+    // pages load on demand: wait until the page is there, not its loading placeholder
+    await vi.waitFor(async () => {
+      await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+      expect([...el.querySelectorAll('main [role="status"]')].some((x) => x.textContent === 'Loading…')).toBe(false);
+    }, { timeout: 15000, interval: 100 });
   };
   // Todo is a tab of Vision and Goals
   await open('Vision and Goals');

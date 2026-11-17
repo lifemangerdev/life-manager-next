@@ -400,7 +400,7 @@ describe('the Diet page', () => {
     expect(renderToString(h(MealPlanner))).toContain('＋ Dish');
     const { ASK_FIRST, C } = await import('@/lib/config');
     expect(ASK_FIRST.meal).toEqual(expect.arrayContaining(['food', 'photo']));
-    expect(ASK_FIRST.dish).toEqual(['photo', 'cuisine', 'mtype', 'dkind', 'ingr']);
+    expect(ASK_FIRST.dish).toEqual(expect.arrayContaining(['photo', 'cuisine', 'mtype', 'dkind', 'ingr', 'cal', 'pro', 'carb', 'fat', 'fib', 'season', 'notes']));
     const by = (n: string): any => C.meal.f.find((x: any) => x.n === n);
     expect(by('time').unsure).toBe('Not sure');
     expect([by('food').l, by('food').t, by('meal').l]).toEqual(['Meal or ingredients', 'chips', 'Meal time type']);
@@ -516,7 +516,7 @@ describe('the workout plan', () => {
     expect((C.wp.f.find((x: any) => x.n === 'day') as any).o).toContain('Every day');
     const { Workout } = await import('@/components/pages/health');
     expect(renderToString(h(Workout))).toContain('Warm-up (every day)');
-    expect(renderToString(h(Workout))).toContain('Cool-down (every day)');
+    expect(renderToString(h(Workout))).toContain('General cool-down (every day)');
   });
 });
 describe('a sub-activity linked to a budget item', () => {

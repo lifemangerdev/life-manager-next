@@ -36,13 +36,13 @@ export function LockScreen() {
   }, [on]);
   if (!on) return null;
   return createPortal(
-    <div className="lockscr" role="dialog" aria-modal="true" aria-label="Lock screen — tap or press any key to go back" onClick={() => setOn(false)}
+    <div className="lockscr" role="dialog" aria-modal="true" aria-label="Privacy cover — tap or press any key to go back" onClick={() => setOn(false)}
       style={{ backgroundImage: `url(${lockPhoto(now)})` }}>
       <div className="lock-time">
         <b>{now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: is12h() }).replace(/\s?(am|pm)$/i, (m) => m.toUpperCase())}</b>
         <span>{now.toLocaleDateString('en-IN', { weekday: 'long', day: 'numeric', month: 'long' })}</span>
       </div>
-      <small className="lock-hint">Tap or press any key to go back</small>
+      <small className="lock-hint">Privacy cover · Tap or press any key to go back</small>
     </div>,
     document.body,
   );

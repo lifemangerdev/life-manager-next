@@ -15,7 +15,7 @@ import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from '@/lib/countries';
 import { readBackup, applyBackup, BAK_FREQS, BAK_KEY, bakSettings, buildBackup, downloadBackup, fmtSize, KEEP_DAYS, takeBackup, backupError, backupSummary, mergeBackup } from '@/lib/backup';
 import { sectionLabel } from '@/lib/askdata';
 import { WeatherLocation } from '../Weather';
-import { NavCtx } from './home';
+import { NavCtx } from '@/lib/navigation';
 import { VaultSettings } from '../Vault';
 import { WorkShareSettings } from '../WorkShare';
 import { MIN_PASSWORD } from '@/lib/store';
@@ -383,8 +383,8 @@ function Backups({ onNote }: { onNote: (s: string) => void }) {
   };
   const restore = async (id: string) => {
     setAsk(null); setBusy('Restoring…');
-    try { const x = await readBackup(id); await applyBackup(x?.data, replaceAll, S[BAK_KEY]); onNote(`Restored the backup from ${when(x.at)} ✓`); }
-    catch { onNote('Could not restore that backup.'); }
+    try { const x = await readBackup(id); await applyBackup(x?.data, replaceAll, S[BAK_KEY], S, setBusy); onNote(`Restored the backup from ${when(x.at)} ✓`); }
+    catch (e) { onNote(`Could not restore: ${backupError(e)}. Your recovery backup is kept if one was created.`); }
     setBusy('');
   };
   const remove = async (id: string) => { try { await backupDB.remove(id); } catch {} load(); };
@@ -435,7 +435,7 @@ function Backups({ onNote }: { onNote: (s: string) => void }) {
         <div className="modal-bg" onClick={() => setAsk(null)}>
           <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="rs-title" onClick={(e) => e.stopPropagation()}>
             <h3 id="rs-title">Restore this backup?</h3>
-            <p>Everything in the app goes back to how it was on <b>{when(ask.at)}</b>. Changes made since then will be lost, so you may want to <b>Back up now</b> first.</p>
+            <p>Everything in the app goes back to how it was on <b>{when(ask.at)}</b>. A recovery backup, including files, is saved first. Existing files are kept so you can recover them later.</p>
             <div className="modal-act">
               <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setAsk(null)}>Cancel</button>
               <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => restore(ask.id)}>Restore</button>
@@ -459,7 +459,7 @@ function ChangePassword() {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
     const cur = String(fd.get('cur') || ''), nw = String(fd.get('nw') || ''), again = String(fd.get('again') || '');
-    if (nw.length < 6) return setMsg({ t: 'The new password needs at least 6 characters.' });
+    if (nw.length < MIN_PASSWORD) return setMsg({ t: `The new password needs at least ${MIN_PASSWORD} characters.` });
     if (nw !== again) return setMsg({ t: 'The two new passwords don’t match.' });
     if (nw === cur) return setMsg({ t: 'The new password is the same as the current one.' });
     setBusy(true); setMsg(null);
@@ -592,7 +592,7 @@ const SHORTCUTS: [string[], string][] = [
   [['S'], 'Search this list (or the sidebar, on a page without a list)'],
   [['N'], 'Add to this page'],
   [['Q'], 'Quick capture'],
-  [['L'], 'Lock screen (a photo and the time; any key goes back)'],
+  [['L'], 'Privacy cover (a photo and the time; any key goes back)'],
   [['D'], 'Switch between dark and light'],
   [['G'], 'Cycle the sidebar scope: All → Personal → Work'],
   [['/'], 'Go to any page or find your data'],
@@ -695,8 +695,8 @@ export function Settings() {
   };
   const replaceIn = async () => {
     if (!pending) return;
-    try { await applyBackup(pending.o, replaceAll, S[BAK_KEY]); setNote(`Data replaced with ${pending.name} ✓`); }
-    catch { setNote('Import failed: not a valid backup file.'); }
+    try { await applyBackup(pending.o, replaceAll, S[BAK_KEY], S, setNote); setNote(`Data replaced with ${pending.name} ✓`); }
+    catch (e) { setNote(`Restore failed: ${backupError(e)}. Your previous data has a recovery backup if one was created.`); }
     setPending(null);
   };
 
@@ -722,6 +722,10 @@ export function Settings() {
               <p className="mu">Last updated: {new Date(syncedAt).toLocaleString()}</p>
             </Card>
           ) : null}
+          <Card title="Optional tools">
+            <p className="mu">Choose which tools appear in the app. Turning one off keeps your data and sharing links.</p>
+            {([['ask', 'Ask AI'], ['cast', 'Cast to another screen']] as const).map(([key, label]) => <label className="fcheck" key={key}><input type="checkbox" role="switch" checked={p.tools?.[key] !== false} onChange={(e) => setKey('prof', { ...p, tools: { ...(p.tools || {}), [key]: e.target.checked } })} /><span>{label}</span></label>)}
+          </Card>
           <Card title="Appearance">
             <form onSubmit={saveLook}>
               <label>

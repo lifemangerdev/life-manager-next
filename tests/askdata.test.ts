@@ -14,12 +14,24 @@ const S = sectionsFrom([
 ]);
 
 describe('Ask Claude reads your data in pieces', () => {
+  it('returns a useful error for oversized settings and supports selecting smaller fields', () => {
+    const large = { settings: { text: 'x'.repeat(60001), enabled: true } };
+    expect(searchRows(large, { section: 'settings' })).toHaveProperty('error');
+    expect(searchRows(large, { section: 'settings', fields: ['enabled'] })).toEqual({ section: 'settings', settings: { enabled: true } });
+  });
   it('never includes secrets, photos or the encryption details', () => {
     const all = JSON.stringify(S);
     expect(all).not.toContain('hunter2');
     expect(all).not.toContain('data:image');
     expect(all).not.toContain('SECRET');
     expect(S.vault).toBeUndefined();
+  });
+  it('never sends work-sharing credentials or Alexa linking codes to the AI', () => {
+    const result = sectionsFrom([
+      { key: 'prof', value: { cur: 'INR', workShare: { id: 'shared-id', code: 'private-work-code' } } },
+      { key: 'alexa', value: { code: 'private-alexa-code' } },
+    ]);
+    expect(result).toEqual({ prof: { cur: 'INR' } });
   });
   it('gives a short overview of every list, however big', () => {
     const o = overview(S);

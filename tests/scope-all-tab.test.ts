@@ -61,8 +61,9 @@ it('Vision and Goals › All: vision, goals and tasks once each, with no views o
   expect(text).not.toMatch(/Double revenue|Send invoice/);
   expect(el.querySelector('[aria-label="Goals view"], [aria-label="Todo view"]')).toBeNull();
   for (const h of ['🌟 Vision', '🏔️ Goals', '✅ Todo']) expect([...el.querySelectorAll('.ov-h h3')].map((x) => x.textContent).join('|')).toContain(h);
-  // a section's Open → goes to its tab (after 📅 Today, ⚠️ Overdue, 🌅 Tomorrow, 🌟 Vision and 🏔️ Goals, the 6th is ✅ Todo)
-  await click(/Open →/, '.ov-sec:nth-child(6) .ov-h button');
+  // a section's Open → goes to its tab
+  const todoSection = [...el.querySelectorAll('.ov-sec')].find((section) => section.querySelector('h3')?.textContent?.includes('Todo'))!;
+  await act(async () => { (todoSection.querySelector('.ov-h button') as HTMLButtonElement).click(); });
   expect(el.querySelector('[aria-label="Vision and Goals"] [aria-selected="true"]')?.textContent).toContain('Todo');
   localStorage.removeItem('lifemgr-goal-level');
 });

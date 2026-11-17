@@ -10,8 +10,8 @@ describe('dishes', () => {
   it('only adds what is new, ignoring case', () => {
     expect(newDishes(['poha', 'Dal', 'dal ', ''], [{ name: 'Poha' }])).toEqual(['Dal']);
   });
-  it('renames across the plan, whole lines only', () => {
-    expect(renameInPlan({ Mon: { lunch: 'Dal\nDal fry' } }, 'dal', 'Dal tadka')).toEqual({ Mon: { lunch: 'Dal tadka\nDal fry' } });
+  it('renames complete dish names and preserves explicit plan joins', () => {
+    expect(renameInPlan({ Mon: { lunch: 'Dal\nDal fry' } }, 'dal', 'Dal tadka')).toEqual({ Mon: { lunch: 'Dal tadka\nAND\nDal fry' } });
   });
   it('starts from what was logged and planned, once', () => {
     const raw = { meal: [{ food: 'Poha', cal: 300 }], mealPlan: { Mon: { lunch: 'Dal' } } };

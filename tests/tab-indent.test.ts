@@ -24,5 +24,5 @@ it('⇥ Tab while typing: an indent in ordinary text, a nested line in a list; o
 
 it('🔤 the journal editor has no spelling check', async () => {
   const { readFileSync } = await import('node:fs');
-  expect(readFileSync('components/pages/planner.tsx', 'utf8')).toMatch(/className="ed rt"[^>]*spellCheck=\{false\}[^>]*How was your day/);
+  expect(readFileSync('components/pages/planner.tsx', 'utf8')).toMatch(/className="ed rt[^"]*"[^>]*spellCheck=\{false\}[^>]*How was your day/);
 });

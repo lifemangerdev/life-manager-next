@@ -1,0 +1,14 @@
+'use client';
+import { ReactNode } from 'react';
+import { DailyTicksReset, JournalDailyScheduler, NowNext, ProductivityAlbumBackfill } from './pages/planner';
+import { NativeAlarms } from './NativeAlarms';
+import { Reminders } from './Reminders';
+import { QuickCapture } from './QuickCapture';
+import { useStore } from '@/lib/store';
+export function ShellRuntime({ go }: { go: (tab: string, sub: string) => void }) {
+  return <><JournalDailyScheduler /><DailyTicksReset /><ProductivityAlbumBackfill /><Reminders /><NativeAlarms /><QuickCapture go={go} /></>;
+}
+export function ScheduleStrip({ go, right }: { go: (tab: string, sub: string) => void; right: ReactNode }) {
+  const { S } = useStore();
+  return <NowNext onOpen={() => go('sched', S.prof?.useIdeal ? 'ideal' : 'week')} right={right} />;
+}

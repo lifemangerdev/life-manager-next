@@ -1,8 +1,7 @@
 'use client';
 import { DEFAULT_PHOTO } from '@/lib/photoFallback';
-import { scheduleTimerMatches, RUN_KEY } from '@/lib/timerCore';
-import { stopTimer } from './pages/timer';
 import { createPortal } from 'react-dom';
+import { scheduleTimerMatches, stopTimer, RUN_KEY } from '@/lib/timerCore';
 import { scheduleDayMinute } from '@/lib/shiftSchedule';
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
@@ -102,7 +101,7 @@ const readDataUrl = (file: File) =>
 let ignorePopUntil = 0;
 
 // an item the sidebar search asked to show; the list it belongs to picks it up when it appears (or is already open)
-let pendingFind: { k: string; text: string } | null = null;
+let pendingFind: { k: string; text: string; id?: any } | null = null;
 // another page asked to add to a list, e.g. Clothing › "Add clothing budget": its add form opens with these values
 let pendingAdd: { k: string; defaults: Record<string, string> } | null = null;
 export function addInList(k: string, defaults: Record<string, string>) {
@@ -111,9 +110,10 @@ export function addInList(k: string, defaults: Record<string, string>) {
 }
 
 /** Whether the sidebar search is about to show an item of list `k` (a page can then open on All instead of a filter tab). */
+export const takeFindInList = (k: string) => { if (pendingFind?.k !== k) return null; const target = pendingFind; pendingFind = null; return target; };
 export const findingIn = (k: string) => pendingFind?.k === k;
-export function findInList(k: string, text: string) {
-  pendingFind = { k, text };
+export function findInList(k: string, text: string, id?: any) {
+  pendingFind = { k, text, id };
   setTimeout(() => window.dispatchEvent(new Event('lm-find')), 50);
 }
 
@@ -2368,7 +2368,7 @@ export function Crud({
   ownView?: OwnView | OwnView[];
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
 }) {
-  const { S, add, del, patch, list, readOnly, setKey } = useStore();
+  const { S, add, del, patch, list, readOnly, transaction, setKey } = useStore();
   const linkedIds = new Set(additionalRows.map((r: any) => r.id));
   const isLinked = (r: any) => linkedIds.has(r.id);
   if (readOnly) { editable = false; noAdd = true; duplicable = false; bulk = undefined; reorderable = false; doneTick = undefined; rowAct = undefined; }
@@ -2434,14 +2434,16 @@ export function Crud({
     };
   }, [formOpen]);
   const remove = (r: any) => {
+    const action = () => {
     if (isLinked(r)) return;
     if (edit?.id === r.id) setEdit(null);
     // a deleted row's children move up to its own parent (or the top level)
     if (parentField) list(k).filter((x: any) => String(x[parentField] ?? '') === String(r.id)).forEach((x: any) => patch(k, x.id, { [parentField]: r[parentField] || '' }));
-    c.f.forEach((f) => f.t === 'file' && r[f.n] && !r[f.n].url && attDB.remove(r[f.n].id).catch(() => {}));
-    ([].concat(r.pics || []) as any[]).forEach((a) => { if (!a.url) attDB.remove(a.id).catch(() => {}); });
+    // Attachments remain available when this record is restored from Deleted items.
     del(k, r.id);
     onDeleted?.(r);
+    };
+    if (transaction) transaction(action); else action();
   };
   // the field that names a row in titles and confirmations; never a masked one (card / ID numbers must stay hidden)
   const nameF = (c.name && c.f.find((f) => f.n === c.name)) || c.f.find((f) => (!f.t || f.t === 'text' || f.t === 'combo') && !f.mask && f.n !== 'notes') || c.f.find((f) => f.t === 'select');
@@ -2733,7 +2735,13 @@ export function Crud({
   }, [k]); // eslint-disable-line react-hooks/exhaustive-deps
   // the sidebar search opened an item of this list: show it by searching for its name
   useEffect(() => {
-    const take = () => { if (pendingFind?.k !== k) return; setFiltersOpen(true); setFlt({ __q: pendingFind.text }); pendingFind = null; };
+    const take = () => {
+      if (pendingFind?.k !== k) return;
+      const target = pendingFind; pendingFind = null;
+      const row = target.id == null ? null : bothSides.find((r: any) => String(r.id) === String(target.id));
+      setFlt({ __q: target.text }); setFiltersOpen(false);
+      if (row && editable && !readOnly) startEdit(row);
+    };
     take();
     window.addEventListener('lm-find', take);
     return () => window.removeEventListener('lm-find', take);
@@ -3345,7 +3353,7 @@ export function Crud({
         <div className="modal-bg" onClick={() => setPendingDel(null)}>
           <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="del-title" onClick={(e) => e.stopPropagation()}>
             <h3 id="del-title">Delete {noun}?</h3>
-            <p>Are you sure you want to delete {quoted(pendingDel)}? This can’t be undone.</p>
+            <p>Are you sure you want to delete {quoted(pendingDel)}? You can restore it from Deleted items.</p>
             <div className="modal-act">
               <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setPendingDel(null)}>{t('Cancel')}</button>
               <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => { remove(pendingDel); setPendingDel(null); }}>Delete</button>

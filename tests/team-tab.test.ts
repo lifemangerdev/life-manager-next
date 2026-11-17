@@ -1,31 +1,29 @@
-import { expect, it } from 'vitest';
+import { createElement as h } from 'react';
+import { renderToString } from 'react-dom/server';
+import { expect, it, vi } from 'vitest';
 import { NAV } from '@/lib/config';
-import fs from 'node:fs';
-
-it('shows Relationships Team only in Work mode', () => {
-  const relationships = NAV.find((n) => n.k === 'rel')!;
-  const team = relationships.subs.find((s) => s.k === 'team');
-  expect(team).toMatchObject({ t: 'Team', scope: 'work' });
+const rows: Record<string, any[]> = {
+  biz: [{ id: 7, name: 'Studio' }],
+  con: [{ id: 1, name: 'Alice', biz: ['7'], bizRel: 'Team', desig: ['Designer'] }],
+};
+const store: any = { S: { prof: {}, me: {}, teamRoles: { Director: { star: true } } }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch() {}, setKey() {}, vault: 'off' };
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => 'work' }));
+it('keeps Team and Designations as Work navigation choices', () => {
+  const subs = NAV.find((n) => n.k === 'rel')!.subs;
+  expect(subs.find((s) => s.k === 'team')).toMatchObject({ t: 'Team', scope: 'work' });
+  expect(subs.find((s) => s.k === 'designations')).toMatchObject({ t: 'Designations', scope: 'work' });
 });
-
-it('shows Work Team contacts grouped by company or job', () => {
-  const people = fs.readFileSync('components/pages/people.tsx', 'utf8');
-  expect(people).toContain("const teamTabs = workTabs.filter");
-  expect(people).toContain("conList(work.id, 'Team')");
+it('renders the company team with active, applicant, left and attendance views', async () => {
+  const { Team } = await import('@/components/pages/people');
+  const html = renderToString(h(Team));
+  for (const text of ['Alice', 'Active', 'Applicant', 'Left', 'Attendance']) expect(html).toContain(text);
 });
-
-it('shows a separate Work-only Designations tab with starred empty roles', () => {
-  const nav = NAV.find((n) => n.k === 'rel')!;
-  expect(nav.subs.find((s) => s.k === 'designations')).toMatchObject({ t: 'Designations', scope: 'work' });
-  // the list code is split across Crud.tsx and components/crud/ (grouped cards live there)
-  const crud = fs.readFileSync('components/Crud.tsx', 'utf8') + fs.readFileSync('components/crud/GroupedCards.tsx', 'utf8');
-  expect(crud).toContain('extraGroups');
-});
-
-it('persists Team role details without role budget links', () => {
-  const people = fs.readFileSync('components/pages/people.tsx', 'utf8');
-  expect(people).toContain("setKey('teamRoles'");
-  expect(people).toContain('role-cover');
-  expect(people).not.toContain('Linked budgets');
-  expect(people).toContain('budgetRoleName(c) || c.name');
+it('shows starred empty designations with role controls without budget links', async () => {
+  const { TeamByRole } = await import('@/components/pages/people');
+  const html = renderToString(h(TeamByRole, { rows: [], onOpen() {} }));
+  expect(html).toContain('Director');
+  expect(html).toContain('Starred designation');
+  expect(html).toContain('Edit role details');
+  expect(html).not.toContain('Linked budgets');
 });

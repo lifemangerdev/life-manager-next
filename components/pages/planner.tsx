@@ -25,7 +25,7 @@ import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
 import { AddPopup, ArchivedFold, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder } from '../Crud';
+import { takeFindInList, AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { dayBlocks, fmtDur, habLink, minsOf, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer, TimeDay, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -3127,7 +3127,7 @@ export function JournalTemplateEditor({ storeKey = 'jrTemplate', def = DEFAULT_J
           <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); run(cmd, arg); }}>{label}</button>
         ))}
       </div>
-      <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning data-ph={ph} />
+      <div className={`ed rt${storeKey === 'jrTemplate' ? ' journal-content' : ''}`} ref={edRef} contentEditable suppressContentEditableWarning data-ph={ph} />
       <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 10, flexWrap: 'wrap' }}>
         <button type="button" className="btn" onClick={() => { if (ed.current) { setKey(storeKey, cleanHtml(ed.current.innerHTML)); flash('Template saved ✓'); } }}>Save template</button>
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { if (ed.current) ed.current.innerHTML = def; setKey(storeKey, ''); flash('Back to the built-in template ✓'); }}>↺ Reset to default</button>
@@ -3516,7 +3516,7 @@ function JournalForm({ entry, onDone }: { entry?: any; onDone: () => void }) {
           <button type="button" className="tbb" data-tip="Start over from the daily template" style={{ marginLeft: 'auto' }} onMouseDown={(e) => { e.preventDefault(); if (ed.current) ed.current.innerHTML = journalDueTasks(template.current, entryDate, list('todo')); }}>↺ Daily template</button>
           <button type="button" className="tbb" data-tip="Clear the page and write freely" onMouseDown={(e) => { e.preventDefault(); if (ed.current) { ed.current.innerHTML = ''; ed.current.focus(); } }}>Blank page</button>
         </div>
-        <div className="ed rt" ref={edRef} contentEditable suppressContentEditableWarning spellCheck={false} data-ph="How was your day? (type @ to link anything, or add a dated comment)" onKeyDown={(e) => { if (tabIndent(e)) return; mentionKey(e); }} onInput={mentionInput} onPaste={pastePics} />{mentionMenu}
+        <div className="ed rt journal-content" ref={edRef} contentEditable suppressContentEditableWarning spellCheck={false} data-ph="How was your day? (type @ to link anything, or add a dated comment)" onKeyDown={(e) => { if (tabIndent(e)) return; mentionKey(e); }} onInput={mentionInput} onPaste={pastePics} />{mentionMenu}
       </div>
       {err ? <p style={{ color: 'var(--rd)', margin: 0, flexBasis: '100%', gridColumn: '1 / -1' }}>{err}</p> : null}
       <div className="modal-act" style={{ gridColumn: '1 / -1' }}>
@@ -3804,9 +3804,11 @@ function JournalEntries() {
   const [editing, setEditing] = useState<any>(null);
   const [pendingDel, setPendingDel] = useState<any>(null);
   const [viewId, setViewId] = useState<number | null>(() => takeJournalEntry());
+  // 🔎 a search result: open that entry
+  useEffect(() => { const take = () => { const target = takeFindInList('jr'); if (target?.id != null) setViewId(target.id); }; take(); window.addEventListener('lm-find', take); return () => window.removeEventListener('lm-find', take); }, []);
   const [full, fullBtn] = useFullEditor();
   const remove = (r: any) => {
-    [r.photo, ...[].concat(r.pics || [])].forEach((a: any) => { if (a && !a.url) attDB.remove(a.id).catch(() => {}); });
+    // Keep attachments for deleted-item recovery.
     del('jr', r.id);
   };
   const rows = list('jr').slice().sort((a: any, b: any) => b.date.localeCompare(a.date) || b.id - a.id);
@@ -3892,7 +3894,7 @@ function JournalEntries() {
                 </span>
               </div>
               <JournalPhotos r={r} />
-              <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addMet(addSpent(addMoods(addHabits(markMissed(cleanHtml(r.html), r.date), r.date, list('hab')), r.date, list('mood')), r.date, list('tt')), r.date, list('con'), list('plc')) : plainToHtml(r.text), r.date, list('todo'), list('goal'))) }} />
+              <div className="rt journal-content" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addMet(addSpent(addMoods(addHabits(markMissed(cleanHtml(r.html), r.date), r.date, list('hab')), r.date, list('mood')), r.date, list('tt')), r.date, list('con'), list('plc')) : plainToHtml(r.text), r.date, list('todo'), list('goal'))) }} />
               <WhatIAte date={r.date} />
               {hasSection(r.html, FELT_H) ? null : <DayMoods date={r.date} />}{hasSection(r.html, SPENT_H) ? null : <DaySpent date={r.date} />}
               {hasSection(r.html, MET_H) ? null : <FirstMet date={r.date} />}
@@ -3918,7 +3920,7 @@ function JournalEntries() {
           <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
           <DayRating value={+view.rate || 0} onChange={(v) => patch('jr', view.id, { rate: v || undefined })} />
           <JournalPhotos r={view} />
-          <div className="rt" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addMet(addSpent(addMoods(addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')), view.date, list('mood')), view.date, list('tt')), view.date, list('con'), list('plc')) : plainToHtml(view.text), view.date, list('todo'), list('goal'))) }} />
+          <div className="rt journal-content" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addMet(addSpent(addMoods(addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')), view.date, list('mood')), view.date, list('tt')), view.date, list('con'), list('plc')) : plainToHtml(view.text), view.date, list('todo'), list('goal'))) }} />
           <WhatIAte date={view.date} />
           {hasSection(view.html, FELT_H) ? null : <DayMoods date={view.date} />}{hasSection(view.html, SPENT_H) ? null : <DaySpent date={view.date} />}
           {hasSection(view.html, MET_H) ? null : <FirstMet date={view.date} />}

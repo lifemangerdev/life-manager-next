@@ -9,7 +9,7 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => stor
 it('Lists › Overview covers what Lists holds now (Areas, Weaknesses…), not Study’s books and movies', async () => {
   const { ListsOverview } = await import('@/components/pages/lists');
   const html = renderToString(h(ListsOverview));
-  for (const t of ['Areas', 'Places', 'Passwords', 'Ideas', 'Weaknesses', 'Clothing', 'Software', 'Bags (Storage)', 'Vendors (Brands)']) expect(html).toContain(t);
+  for (const t of ['Areas', 'Places', 'Passwords', 'Ideas', 'Weaknesses', 'Grooming', 'Software', 'Bags (Storage)', 'Organization']) expect(html).toContain(t);
   for (const t of ['Books', 'Movies', 'Podcasts', 'Documentaries', 'Atomic Habits', 'Quotes']) expect(html).not.toContain(t);
   expect(html).toContain('Procrastination');
 });

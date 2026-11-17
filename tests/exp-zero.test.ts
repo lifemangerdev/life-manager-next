@@ -47,10 +47,10 @@ it('an expense needs its bank account, unless paid in cash or by someone else', 
   await act(async () => { root.unmount(); });
 });
 
-it('the bank account comes straight after the payment method; tags wait under More details', async () => {
+it('the bank account comes straight after the payment method; tags stay visible in Main', async () => {
   const { C, ASK_FIRST } = await import('@/lib/config');
   const n = C.exp.f.map((f) => f.n);
   expect(n.indexOf('bank')).toBe(n.indexOf('pay') + 1);
   const tags = C.exp.f.find((f) => f.n === 'tags')!;
-  expect(tags.opt && !tags.showWhen && !tags.hideWhen && !(ASK_FIRST.exp || []).includes('tags')).toBe(true);
+  expect(tags.opt && !tags.showWhen && !tags.hideWhen && (ASK_FIRST.exp || []).includes('tags')).toBe(true);
 });

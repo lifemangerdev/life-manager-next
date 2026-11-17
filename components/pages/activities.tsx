@@ -31,7 +31,7 @@ export function ActivityList() {
 
   return (
     <>
-      <Hint>Every activity and sub-activity of your 🗓️ Current and ✨ Ideal schedules and every 🎯 habit and sub-habit, once each. ✏️ Edit changes its name, duration and photo everywhere it’s used.</Hint>
+      <Hint>Every activity and sub-activity of your 🗓️ Current and ✨ Ideal schedules and every 🎯 habit and sub-habit, once each. ✏️ Edit changes its name, duration, photo and delegatability everywhere it’s used.</Hint>
       <Stats>
         <Stat l="🧩 Activities" v={all.filter((a) => a.uses.some((u) => u.main)).length} />
         <Stat l="↳ Sub-activities" v={all.filter((a) => a.uses.some((u) => !u.main)).length} />
@@ -118,7 +118,7 @@ function EditActivity({ a, cats, catLabel, onClose, onSave }: { a: Activity; cat
     <Popup title={`✏️ ${a.name}`} onClose={onClose}>
       <form onSubmit={submit} className="act-edit">
         <label>🧩 Name<input value={name} onChange={(e) => setName(e.target.value)} required autoFocus /></label>
-        <label>🤝 Is delegatable?<input type="checkbox" checked={delegatable} onChange={(e) => setDelegatable(e.target.checked)} /></label>
+        <label><span>🤝 Is delegatable?</span><input type="checkbox" checked={delegatable} onChange={(e) => setDelegatable(e.target.checked)} /></label>
         <label>⏱️ Duration (min)<input type="text" inputMode="decimal" value={mins} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value)) setMins(e.target.value); }} placeholder="e.g. 3" /></label>
         <label>🧩 Life area<select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">—</option>{[...new Set([...cats, ...(a.cat ? [a.cat] : [])])].map((c) => <option key={c} value={c}>{catLabel(c)}</option>)}</select></label>
         <div className="mf"><span>🖼️ Photo</span> <CheckPhoto p={photo} onSet={setPhoto} /></div>

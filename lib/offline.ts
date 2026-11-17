@@ -24,13 +24,13 @@ function db(): Promise<IDBDatabase | null> {
 }
 async function tx<T>(store: string, mode: IDBTransactionMode, fn: (s: IDBObjectStore) => IDBRequest<T> | void): Promise<T | undefined> {
   const d = await db();
-  if (!d) return undefined;
-  return new Promise((res) => {
+  if (!d) { if (mode === 'readwrite') throw new Error('Device storage is unavailable. Keep the app open and try again.'); return undefined; }
+  return new Promise((res, reject) => {
     try {
       const t = d.transaction(store, mode), req = fn(t.objectStore(store));
       t.oncomplete = () => res(req ? req.result : undefined);
-      t.onerror = t.onabort = () => res(undefined);
-    } catch { res(undefined); }
+      t.onerror = t.onabort = () => mode === 'readwrite' ? reject(t.error || new Error('Could not save to device storage.')) : res(undefined);
+    } catch (error) { if (mode === 'readwrite') reject(error); else res(undefined); }
   });
 }
 
@@ -83,9 +83,26 @@ export function storedUserId(storageKey?: string): string {
 
 /* ---------- photos and attachments added or removed offline ---------- */
 
-export type Pending = { uid: string; store: string; id: string; op: 'put' | 'remove'; x?: any };
-const pkey = (store: string, id: any) => `${store}:${id}`;
-export const queueFile = (p: Pending) => tx(OUTBOX, 'readwrite', (s) => { s.put(p, pkey(p.store, p.id)); });
-export const pendingFile = (store: string, id: any) => tx<Pending>(OUTBOX, 'readonly', (s) => s.get(pkey(store, id)));
+export type Pending = { uid: string; store: string; id: string; op: 'put' | 'remove'; x?: any; revision?: string };
+export const pendingKey = (p: Pick<Pending, 'uid' | 'store' | 'id'>) => JSON.stringify([p.uid, p.store, String(p.id)]);
+const legacyKey = (store: string, id: any) => `${store}:${id}`;
+export const queueFile = (p: Pending) => tx(OUTBOX, 'readwrite', (s) => {
+  if (!p.uid) throw new Error('Sign in before saving files.');
+  s.put({ ...p, revision: crypto.randomUUID() }, pendingKey(p));
+});
+export async function pendingFile(store: string, id: any, uid: string) {
+  const current = await tx<Pending>(OUTBOX, 'readonly', (s) => s.get(pendingKey({ uid, store, id })));
+  if (current) return current;
+  const legacy = await tx<Pending>(OUTBOX, 'readonly', (s) => s.get(legacyKey(store, id)));
+  return legacy?.uid === uid ? legacy : undefined;
+}
 export const pendingFiles = async () => (await tx<Pending[]>(OUTBOX, 'readonly', (s) => s.getAll())) || [];
-export const doneFile = (p: Pending) => tx(OUTBOX, 'readwrite', (s) => { s.delete(pkey(p.store, p.id)); });
+/** Acknowledge exactly the queued version that was uploaded, never a newer edit. */
+export const doneFile = (p: Pending) => tx(OUTBOX, 'readwrite', (s) => {
+  const key = p.revision ? pendingKey(p) : legacyKey(p.store, p.id);
+  const read = s.get(key);
+  read.onsuccess = () => {
+    const current: Pending | undefined = read.result;
+    if (current?.uid === p.uid && current.revision === p.revision) s.delete(key);
+  };
+});

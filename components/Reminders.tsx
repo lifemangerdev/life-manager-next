@@ -4,7 +4,7 @@ import { dndOn } from '@/lib/dnd';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { fmtTime, ld } from '@/lib/util';
-import { NavCtx } from './pages/home';
+import { NavCtx } from '@/lib/navigation';
 import { habArchived, habDueOn, occursOn, remOn } from './pages/planner';
 import { onDay, skippedOn } from '@/lib/schedDay';
 import { ALARM_SOUND_NAMES, C, rowScope } from '@/lib/config';

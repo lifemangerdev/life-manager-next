@@ -1,6 +1,7 @@
 'use client';
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { MAX_SHARE_CHARS, newShareCode, newShareId, sealShare } from '@/lib/share';
+import { captureAccount } from '@/lib/accountSession';
 import { useStore } from '@/lib/store';
 import { supabase } from '@/lib/supabase';
 import { jobLabel } from '@/lib/config';
@@ -12,10 +13,13 @@ const STALE = 7 * 864e5;
 
 /** Encrypts the Work side and stores it behind the link; the link lasts 30 days from the last time it was updated. */
 async function pushWorkShare(S: any, share: { id: string; code: string } & WorkPick): Promise<string> {
+  const account = captureAccount();
   const at = new Date().toISOString();
   const sealed = await sealShare({ at, S: workSnapshot(S, share) }, share.code);
+  account.assert();
   if (sealed.length > MAX_SHARE_CHARS) return 'Your Work side is too big to share.';
-  const { error } = await supabase.from('shared_views').upsert({ id: share.id, label: '💼 Work access', data: sealed, expires_at: new Date(Date.now() + 30 * 864e5).toISOString() });
+  const { error } = await supabase.from('shared_views').upsert({ user_id: account.id, id: share.id, label: '💼 Work access', data: sealed, expires_at: new Date(Date.now() + 30 * 864e5).toISOString() });
+  account.assert();
   if (!error) return '';
   return /shared_views|schema cache|does not exist/i.test(error.message) ? 'Sharing needs one setup step first: run “npx supabase db push --linked” in the project folder.' : 'Couldn’t update the link. Check your internet connection.';
 }

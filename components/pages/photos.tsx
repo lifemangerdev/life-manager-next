@@ -4,7 +4,7 @@ import { fullPhoto, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from
 import { fmtDate, today } from '@/lib/util';
 import { AddPopup, Card, CopyBtn, Empty, Popup, SelBar, useSelection } from '../ui';
 import { isUrl } from '../Crud';
-import { NavCtx } from './home';
+import { NavCtx } from '@/lib/navigation';
 import { useScope } from '@/lib/scope';
 import { bizIds, jobLabel, inBiz } from '@/lib/config';
 

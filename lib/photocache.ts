@@ -1,3 +1,5 @@
+import { accountOwner } from './accountSession';
+const cacheKey = (id: string) => JSON.stringify([accountOwner(), id]);
 /*
  * Photos without the wait: each shows a small saved copy straight away (kept on this device), then its full image.
  * Only photos on screen are fetched, a few at a time, and each only once.
@@ -15,19 +17,20 @@ export async function inTurn<T>(job: () => Promise<T>, limit = AT_ONCE): Promise
   try { return await job(); } finally { running--; waiting.shift()?.(); }
 }
 
-export const fullInMemory = (id: string) => full.get(id) || '';
+export const fullInMemory = (id: string) => full.get(cacheKey(id)) || '';
 const remember = (id: string, src: string) => {
   full.delete(id); full.set(id, src);
   if (full.size > FULL_KEEP) full.delete(full.keys().next().value as string);
 };
 /** The full image, fetched once however many places show it. */
 export function loadFull(id: string, fetch: (id: string) => Promise<string | null | undefined>): Promise<string | null> {
-  const had = full.get(id);
+  const key = cacheKey(id);
+  const had = full.get(key);
   if (had) return Promise.resolve(had);
-  let p = inFlight.get(id);
+  let p = inFlight.get(key);
   if (!p) {
-    p = inTurn(async () => { const src = (await fetch(id)) || null; if (src) remember(id, src); return src; }).finally(() => inFlight.delete(id));
-    inFlight.set(id, p);
+    p = inTurn(async () => { const src = (await fetch(id)) || null; if (src) remember(key, src); return src; }).finally(() => inFlight.delete(key));
+    inFlight.set(key, p);
   }
   return p;
 }
@@ -40,13 +43,15 @@ const open = () => new Promise<IDBDatabase>((ok, no) => {
   r.onerror = () => no(r.error);
 });
 export async function smallCopy(id: string): Promise<string> {
+  const key = cacheKey(id);
   try {
     const db = await open();
-    return await new Promise((ok) => { const q = db.transaction('p').objectStore('p').get(id); q.onsuccess = () => ok(q.result || ''); q.onerror = () => ok(''); });
+    try { return await new Promise<string>((ok) => { const q = db.transaction('p').objectStore('p').get(key); q.onsuccess = () => ok(q.result || ''); q.onerror = () => ok(''); }); } finally { db.close(); }
   } catch { return ''; }
 }
 /** Saves a small copy of a full image for next time; a failure only means waiting for the full one again. */
 export async function keepSmallCopy(id: string, src: string) {
+  const key = cacheKey(id);
   try {
     const img = new Image();
     img.src = src;
@@ -56,7 +61,9 @@ export async function keepSmallCopy(id: string, src: string) {
     c.width = Math.max(1, Math.round(img.naturalWidth * scale)); c.height = Math.max(1, Math.round(img.naturalHeight * scale));
     c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height);
     const small = c.toDataURL('image/jpeg', 0.6), db = await open();
-    db.transaction('p', 'readwrite').objectStore('p').put(small, id);
+    const transaction = db.transaction('p', 'readwrite');
+    transaction.objectStore('p').put(small, key);
+    transaction.oncomplete = transaction.onerror = transaction.onabort = () => db.close();
   } catch { /* next time */ }
 }
 

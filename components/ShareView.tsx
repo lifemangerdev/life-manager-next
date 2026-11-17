@@ -1,4 +1,5 @@
 'use client';
+import { captureAccount } from '@/lib/accountSession';
 import { RefObject, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { printableCopy } from '@/lib/print';
@@ -25,12 +26,15 @@ export function ShareView({ root, title, page }: { root: RefObject<HTMLDivElemen
   const show = () => { setOpen(true); setMade(null); setErr(''); load(); };
   const create = async () => {
     if (!root.current) return;
+    const account = captureAccount();
     setBusy(true); setErr('');
     try {
       const code = newShareCode(), id = newShareId();
       const sealed = await sealShare({ title, html: printableCopy(root.current).innerHTML, at: new Date().toISOString() }, code);
+      account.assert();
       if (sealed.length > MAX_SHARE_CHARS) { setErr('This view is too big to share (usually photos). Filter it, or use the table view.'); setBusy(false); return; }
-      const { error } = await supabase.from('shared_views').insert({ id, label: title, data: sealed, expires_at: new Date(Date.now() + days * 864e5).toISOString() });
+      const { error } = await supabase.from('shared_views').insert({ user_id: account.id, id, label: title, data: sealed, expires_at: new Date(Date.now() + days * 864e5).toISOString() });
+      account.assert();
       if (error) { setErr(/shared_views|schema cache|does not exist/i.test(error.message) ? 'Sharing needs one setup step first: run “npx supabase db push --linked” in the project folder.' : 'Couldn’t create the link. Check your internet connection.'); setBusy(false); return; }
       setMade({ link: `${location.origin}/shared#${id}`, code });
       load();

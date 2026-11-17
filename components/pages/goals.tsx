@@ -6,7 +6,7 @@ import { useScope } from '@/lib/scope';
 import { overviewMatches, searchOverviewTasks } from '@/lib/goalsSearch';
 import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
 import { fmtDate, ld, money, today } from '@/lib/util';
-import { NavCtx } from './home';
+import { NavCtx } from '@/lib/navigation';
 import { budHave, budNeed, stockAs } from '@/lib/budstock';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
@@ -279,7 +279,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
       </div>
       </>}
       <div className="crud-ghost"><Crud k="goal" addLabel="Add" filter={() => false} empty="" editable noAdd confirmDelete="goal" parentField="parent" childLabel="sub-goal" controller={(api) => (goalApi.current = api)} /></div>
-    <Budget editor={(api) => { budgetApi.current = api; }} />
+    <Budget editorOnly controller={(api) => { budgetApi.current = api; }} />
     <div className={'goals-ov' + (compact ? ' goals-ov-today' : '')}>
       {/* 📅 Today, ⚠️ Overdue (due before today, still open) and 🌅 Tomorrow: goals by their target date, tasks by their due date */}
       {([['today', '📅 TODAY', 'Today', (d: string) => d === t0], ['overdue', '⚠️ OVERDUE', 'Overdue', (d: string) => !!d && d < t0], ['tomorrow', '🌅 TOMORROW', 'Tomorrow', (d: string) => d === t1]] as [string, string, string, (d: string) => boolean][]).filter(([day]) => !compact || day === 'overdue' || day === 'today').map(([day, label, aria, on]) => {

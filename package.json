@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "check": "tsc --noEmit && vitest run",
-    "build:mobile": "mv app/api .api-set-aside && MOBILE=1 next build; s=$?; mv .api-set-aside app/api; exit $s",
+    "build:mobile": "node scripts/build-mobile.mjs",
     "android:sync": "npm run build:mobile && rm -rf out/download && cap sync android",
     "android:open": "cap open android",
     "android:apk": "npm run android:sync && cd android && ./gradlew clean assembleDebug",

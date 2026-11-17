@@ -15,65 +15,11 @@ import { useScope } from '@/lib/scope';
 import { activeHabits, isNoHabit } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 
-export const RUN_KEY = 'ttRun'; // the running timer lives in the store so it survives reloads
-
-export const fmtDur = (mins: number) => {
-  const m = Math.round(mins);
-  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}`;
-};
-const hhmm = (d: Date) => d.toTimeString().slice(0, 5);
-/** Minutes between two "HH:MM" times; an end before the start means it ran past midnight. */
-const between = (a: string, b: string) => {
-  if (!a || !b) return 0;
-  const [h1, m1] = a.split(':').map(Number), [h2, m2] = b.split(':').map(Number);
-  const d = h2 * 60 + m2 - (h1 * 60 + m1);
-  return d < 0 ? d + 1440 : d;
-};
-export const minsOf = (r: any) => +r.mins || between(r.start, r.end);
-
-export function startTimerForTodo(todo: any, run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
-  if (run) add('tt', entryFor(run));
-  setKey(RUN_KEY, {
-    task: String(todo.text || '').trim() || 'Untitled',
-    todoId: String(todo.id),
-    cat: todo.cat || 'Other',
-    work: todo.cat === 'Work' ? todo.work || '' : '',
-    wcat: todo.cat === 'Work' ? todo.wcat || '' : '',
-    start: new Date().toISOString(),
-  });
-}
-
-/** A habit's value in a timer's / entry's link (`todoId`), next to Todo task ids. */
-export const habLink = (h: any) => `hab:${h.id}`;
-
-/** Start the timer on a habit (a running timer is stopped and saved first). */
-export function startTimerForHabit(h: any, run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
-  if (run) add('tt', entryFor(run));
-  setKey(RUN_KEY, { task: String(h.name || '').trim() || 'Untitled', todoId: habLink(h), cat: h.cat || 'Other', work: h.cat === 'Work' ? h.work || '' : '', wcat: h.cat === 'Work' ? h.wcat || '' : '', start: new Date().toISOString() });
-}
-
-/** Start the timer on any activity (e.g. a schedule's), optionally linked (`todoId`); a running timer is stopped and saved first. */
-export function startTimerFor(task: string, cat: string, todoId: string, run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
-  if (run) add('tt', entryFor(run));
-  setKey(RUN_KEY, { task: String(task || '').trim() || 'Untitled', todoId, cat: cat || 'Other', work: '', start: new Date().toISOString() });
-}
-
-/** A course's value in a timer's / entry's link (`todoId`), like a habit's. */
-export const crsLink = (c: any) => `crs:${c.id}`;
-
-/** Start the timer on a course (a running timer is stopped and saved first); filed under Study. */
-export function startTimerForCourse(c: any, run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
-  if (run) add('tt', entryFor(run));
-  setKey(RUN_KEY, { task: String(c.title || '').trim() || 'Untitled', todoId: crsLink(c), cat: 'Study', work: '', start: new Date().toISOString() });
-}
-
-/** A schedule activity's value in a timer's / entry's link (`todoId`): "sch:<id>" (current) or "schi:<id>" (ideal). */
-export const schLink = (k: 'sch' | 'schi', r: any) => `${k}:${r.id}`;
-/** One of its ☑️ Sub items: "schsub:<id>:<name>" / "schisub:<id>:<name>" (by name, so moving items around keeps the link). */
-export const schSubLink = (k: 'sch' | 'schi', r: any, t: string) => `${k}sub:${r.id}:${encodeURIComponent(String(t).trim())}`;
-
+import { entryFor, between, RUN_KEY, fmtDur, minsOf, startTimerForTodo, habLink, startTimerForHabit, startTimerFor, crsLink, startTimerForCourse, schLink, schSubLink, stopTimer } from '@/lib/timerCore';
+export { entryFor, between, RUN_KEY, fmtDur, minsOf, startTimerForTodo, habLink, startTimerForHabit, startTimerFor, crsLink, startTimerForCourse, schLink, schSubLink, stopTimer } from '@/lib/timerCore';
 /** What a timer can be linked to: Todo tasks (open ones unless `all`), active habits, courses (not completed unless `all`)
  * and schedule activities (current and ideal), as { id, text, cat }. */
+const hhmm = (d: Date) => d.toTimeString().slice(0, 5);
 const linkables = (list: (k: string) => any[], all = false): { id: string; text: string; cat: string; wcat?: string; hab?: boolean; crs?: boolean; sch?: 'sch' | 'schi'; of?: string; act?: string }[] => [
   ...list('todo').filter((t: any) => all || t.status !== 'Completed').map((t: any) => ({ id: String(t.id), text: t.text, cat: t.cat, wcat: t.wcat })),
   ...activeHabits(list('hab')).filter((h: any) => !isNoHabit(h)).map((h: any) => ({ id: habLink(h), text: h.name, cat: h.cat, wcat: h.wcat, hab: true })),
@@ -178,21 +124,6 @@ const syncTodoFields = (form: HTMLFormElement, name: string, todos: any[], past:
       if (last) { if (last.cat) setSelect(categorySelect, last.cat); if (last.work) setWork(last.work); if (last.wcat) setSelect(form.elements.namedItem('wcat'), last.wcat); }
     }
   }
-};
-
-/** Stop the running timer and save its entry. */
-export function stopTimer(run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
-  if (run) add('tt', entryFor(run));
-  setKey(RUN_KEY, null);
-}
-
-/** The finished entry for a running timer. */
-const entryFor = (run: any) => {
-  const s = new Date(run.start), e = new Date();
-  return {
-    id: Date.now(), date: ld(s), task: run.task, todoId: run.todoId || '', cat: run.cat, work: run.work || '', wcat: run.wcat || '', start: hhmm(s), end: hhmm(e),
-    mins: Math.max(1, Math.round((e.getTime() - s.getTime()) / 6e4)), notes: '', created: e.toISOString(),
-  };
 };
 
 /* ---------- Time spent at a place or with a person (Time Tracker entries' Place / With fields) ---------- */
