@@ -26,7 +26,7 @@ export const UPDATES: Update[] = [
       '📋 An organization’s page: its places in tables (co-working it runs, built, office in, malls with its shop, any other link): locality, city, status, contact, website',
       '🔎 Places › bulk edit: the value to set is picked from a searchable dropdown',
       '🎲 Password boxes: generate a strong password (asks before replacing one already there), copied for you',
-      '🔑 Software: change a linked login’s password, username or email (or add a login) right from the app’s row',
+      '🔑 Software: see (tap the dots), copy and change each app’s login password, username or email, or add a login, right from its row',
       '✅ ⇄ 🏔️ Make a todo a goal, or a goal a todo, from its edit form',
       '🗂️ “Which business / job” also offers All: the item then shows for every business and job',
       '📅 Calendar events: personal or for a business / job, each mode showing its own',

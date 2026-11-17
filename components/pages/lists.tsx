@@ -11,7 +11,7 @@ import { autoSaver } from '@/lib/autosave';
 import { activities } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { cm, fmtDate, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
-import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
+import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, MaskCell, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { addInList, AddressInput, AttImg, PasswordInput, SearchPick, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { wordsContaining } from '@/lib/wordrelated';
@@ -20,6 +20,7 @@ import { coursePage, guessLanguage, isSpotifyTrack, linkPreview, mmss, spotifyTr
 import { HomeCard, NavCtx } from './home';
 import { useScope } from '@/lib/scope';
 import { VaultGate } from '../Vault';
+import { isSealed } from '@/lib/vault';
 import { PlacesAnalytics } from './placesAnalytics';
 import { CardLinks, SortedToggle } from '../CardLinks';
 import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
@@ -2996,6 +2997,10 @@ export function Software() {
         l: 'Logins', ic: '🔑',
         cell: (s) => <>
           {logins(s).map((p: any) => <div key={p.id}>👤 {p.user || (p.email ? null : '—')}{p.user && p.email ? ' · ' : ''}{p.email ? <>{p.email} <CopyBtn text={p.email} label={`Copy ${p.email}`} /></> : null}
+            {/* 🔒 its password: tap the dots to see it, 📋 to copy (locked: unlock first) */}
+            {p.pw ? (isSealed(p.pw)
+              ? <button type="button" className="fclear" style={{ marginLeft: 6 }} title="Your passwords are locked: unlock to see or copy" onClick={(e) => { e.stopPropagation(); setLoginEdit({ sw: s, login: p }); }}>🔒 Unlock</button>
+              : <span className="mask-cp" style={{ marginLeft: 6 }} onClick={(e) => e.stopPropagation()}>🔒 <MaskCell value={String(p.pw)} hidden="••••••••" /><CopyBtn text={String(p.pw)} label={`Copy the ${s.name || ''} password`} /></span>) : null}
             <button type="button" className="fclear" style={{ marginLeft: 6 }} title="Change this login (password, username, email)" onClick={(e) => { e.stopPropagation(); setLoginEdit({ sw: s, login: p }); }}>🔑 Edit</button></div>)}
           <button type="button" className="fclear" title={`Save a login for ${s.name}`} onClick={(e) => { e.stopPropagation(); setLoginEdit({ sw: s, login: null }); }}>＋ Add login</button>
         </>,

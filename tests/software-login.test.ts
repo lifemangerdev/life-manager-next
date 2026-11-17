@@ -27,3 +27,15 @@ it('🔑 Software: change a linked login’s password (and add a login) from the
   await act(async () => { f2.requestSubmit(); });
   expect(ops.at(-1)).toEqual(['add', 'pw', expect.objectContaining({ sw: '4', site: 'Zomato' })]);
 });
+
+it('🔒 Software rows show each login’s password hidden: tap to see it, 📋 to copy', async () => {
+  const { Software } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Software)); });
+  const dots = [...el.querySelectorAll('.mask-cp span')].find((x) => x.textContent === '••••••••') as HTMLElement;
+  expect(dots).toBeTruthy();
+  expect(el.textContent).not.toContain('old-pass');
+  await act(async () => { dots.click(); });
+  expect(el.textContent).toContain('old-pass');
+  expect(el.querySelector('.mask-cp button[aria-label^="Copy the Zomato password"], .mask-cp button[title^="Copy the Zomato password"]')).toBeTruthy();
+});
