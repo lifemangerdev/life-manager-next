@@ -66,7 +66,7 @@ const { Business, Freelance, Jobs, RelLeads, RelCustomers } = many('work', ['Bus
 const { Education, Bags, Books, LifeAreas, Quotes, Clothing, SkinCare, Courses, Videos, Documentaries, Podcasts, Blogs, Ideas, ListsOverview, StudyOverview, Movies, Music, Words, Subjects, Passwords, Places, Skills, Software, Organization, Weaknesses, ActivityList, CustomTags , Competitors , Values , Roles , Moods } = many('lists', ['Education', 'Bags', 'Books', 'LifeAreas', 'Quotes', 'Clothing', 'SkinCare', 'Courses', 'Videos', 'Documentaries', 'Podcasts', 'Blogs', 'Ideas', 'ListsOverview', 'StudyOverview', 'Movies', 'Music', 'Words', 'Subjects', 'Passwords', 'Places', 'Skills', 'Software', 'Organization', 'Weaknesses', 'ActivityList', 'CustomTags', 'Competitors', 'Values', 'Roles', 'Moods']);
 const { Goals } = many('goals', ['Goals']);
 const { Marketing } = many('marketing', ['Marketing']);
-const { AllContacts, Contacts, Team, Designations, NotMet } = many('people', ['AllContacts', 'Contacts', 'Team', 'Designations', 'NotMet']);
+const { Contacts, Team, Designations, NotMet } = many('people', ['Contacts', 'Team', 'Designations', 'NotMet']);
 const { Photos } = many('photos', ['Photos']);
 const { Notes } = many('notes', ['Notes']);
 const { Docs } = many('docs', ['Docs']);
@@ -80,7 +80,7 @@ const PAGES: Record<string, ComponentType> = {
   'fin:overview': FinOverview, 'fin:stmt': Statements, 'fin:exp': Expenses, 'fin:inc': Income, 'fin:out': MoneyOut, 'fin:banks': Banks, 'fin:sav': Savings, 'fin:budget': Budget, 'fin:cats': Categories, 'fin:debt': Debt, 'fin:invest': Invest, 'fin:goal': EarningGoal,
   'diet:x': Diet, 'health:x': Physical,
   'work:wk': Jobs, 'work:frl': Freelance, 'work:biz': Business,
-  'rel:all': AllContacts, 'rel:contacts': Contacts, 'rel:team': Team, 'rel:leads': RelLeads, 'rel:customers': RelCustomers, 'rel:designations': Designations, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
+  'rel:all': Contacts, // (All Contacts is gone: an old link opens My Contacts) 'rel:contacts': Contacts, 'rel:team': Team, 'rel:leads': RelLeads, 'rel:customers': RelCustomers, 'rel:designations': Designations, 'rel:notmet': NotMet, 'rel:settings': RelationshipSettings,
   'goals:x': Goals, 'todo:x': Goals, 'habits:x': Habits, 'cal:x': Calendar, 'sched:ideal': ScheduleIdeal, 'timer:x': TimeTracker, 'timer:app': AppUsage, 'jr:x': Journal,
   'lists:ov': ListsOverview, 'lists:weak': Weaknesses, 'lists:act': ActivityList, 'lists:tags': CustomTags, 'lists:comp': Competitors, 'lists:val': Values, 'lists:role': Roles, 'lists:mood': Moods, 'study:edu': Education, 'lists:area': LifeAreas, 'lists:cloth': Clothing, 'lists:skin': SkinCare, 'study:bk': Books, 'study:mv': Movies, 'study:pod': Podcasts, 'study:blog': Blogs, 'study:mus': Music, 'study:word': Words, 'study:subj': Subjects, 'study:sk': Skills, 'study:dcm': Documentaries, 'study:crs': Courses, 'study:video': Videos, 'lists:plc': Places, 'places:x': Places, 'lists:sw': Software, 'lists:pw': gated(Passwords), 'lists:idea': Ideas, 'lists:bag': Bags, 'study:qt': Quotes, 'study:ov': StudyOverview, 'lists:ven': Organization, 'org:x': Organization,
   'notes:x': Notes,

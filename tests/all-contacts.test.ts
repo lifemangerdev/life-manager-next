@@ -10,11 +10,11 @@ const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || []
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 describe('Relationships tabs', () => {
-  it('are All Contacts, My Contacts, Figures, then Settings (old addresses still open)', async () => {
+  it('are My Contacts, Figures, then Settings: no All Contacts tab (old addresses still open)', async () => {
     const { NAV } = await import('@/lib/config');
     const { parseRoute } = await import('@/lib/slug');
     const rel = NAV.find((n) => n.k === 'rel')!;
-    expect(rel.subs.filter((s) => !s.scope).map((s) => s.t)).toEqual(['All Contacts', 'My Contacts', 'Figures', 'Settings']);
+    expect(rel.subs.filter((s) => !s.scope).map((s) => s.t)).toEqual(['My Contacts', 'Figures', 'Settings']);
     expect(parseRoute('/relationships/contacts')).toEqual({ tab: 'rel', sub: 'contacts' });
     expect(parseRoute('/relationships/not-met')).toEqual({ tab: 'rel', sub: 'notmet' });
     expect(parseRoute('/relationships/figures')).toEqual({ tab: 'rel', sub: 'notmet' });
