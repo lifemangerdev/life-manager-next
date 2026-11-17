@@ -136,7 +136,8 @@ it('schedules Buy ASAP purchases without copying tasks and opens their budget ed
     expect(section('TODAY').textContent).toContain('Printer today');
     expect(section('TODAY').textContent).not.toContain('Desk tomorrow');
     expect(section('TOMORROW').textContent).toContain('Desk tomorrow');
-    expect(section('✅ Todo').textContent).toContain('Printer today');
+    // ⚡ Buy ASAP items stay out of ✅ Todo (they have their own section, and dated ones show in Today / Tomorrow)
+    expect(section('✅ Todo').textContent).not.toContain('Printer today');
     expect(section('✅ Todo').textContent).not.toContain('Undated purchase');
     expect(overview.textContent).not.toContain('Already bought');
     expect(overview.textContent).not.toContain('Work purchase');
