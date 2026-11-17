@@ -2171,6 +2171,12 @@ const NO_MORE_PICS = ['pcat', 'bank', 'muscle'];
 /** A list longer than PAGE_FROM draws PAGE_ROWS at a time. */
 export const PAGE_FROM = 500, PAGE_ROWS = 200;
 
+/** 📱 A phone-sized screen, or the Android app. */
+export const onMobile = () => {
+  if (typeof window === 'undefined') return false;
+  try { return !!(window as any).Capacitor?.isNativePlatform?.() || !!window.matchMedia?.('(max-width: 700px)').matches; } catch { return false; }
+};
+
 export function Crud({
   k,
   empty = 'Nothing here yet.',
@@ -2518,8 +2524,17 @@ export function Crud({
   const ownKey = (i: number) => (i ? `own${i}` : 'own');
   const firstOwn = owns.findIndex((o) => o.first || o.only);
   const [savedView, setViewState] = useState<string>(firstOwn >= 0 ? ownKey(firstOwn) : LIST_FIRST.includes(k) ? 'list' : card || GALLERY_FIRST.includes(k) ? 'gallery' : 'table');
+  // 📱 on a phone / in the app, ▦ Gallery is the first view (a list's own first view, e.g. a board, still comes first);
+  // the view picked there is remembered apart from the computer's
+  const mobileRef = useRef(false);
+  const activeViewKey = () => (mobileRef.current ? `lifemgr-view-m-${k}` : viewKey);
   useEffect(() => {
-    try { const v = localStorage.getItem(viewKey); if (v === 'table' || v === 'gallery' || v === 'list' || owns.some((_, i) => ownKey(i) === v)) setViewState(v); } catch {}
+    mobileRef.current = onMobile();
+    try {
+      const v = localStorage.getItem(activeViewKey());
+      if (v === 'table' || v === 'gallery' || v === 'list' || owns.some((_, i) => ownKey(i) === v)) setViewState(v);
+      else if (mobileRef.current && firstOwn < 0) setViewState('gallery');
+    } catch {}
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // ℹ️ gallery info on / off: off shows each card as just its photo and name (remembered per list in this browser)
   const [noInfo, setNoInfoState] = useState(false);
@@ -2530,7 +2545,7 @@ export function Crud({
   const shownOwn = owns.find((_, i) => ownKey(i) === view);
   const setView = (v: string) => {
     setViewState(v);
-    try { localStorage.setItem(viewKey, v); } catch {}
+    try { localStorage.setItem(activeViewKey(), v); } catch {}
   };
   // lists with an amount (expenses, income, budgets…) can sort by it, and total it over the rows on screen, filters included
   const moneyF = c.f.find((f) => f.mul) || c.f.find((f) => f.m && f.t === 'number');
