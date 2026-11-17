@@ -1535,6 +1535,9 @@ export const C: Record<string, Collection> = {
     sections: [['📝 Main', ['name', 'photo', 'share', 'biz', 'wcat', 'level', 'reportsTo', 'need']], ['📋 The role', ['does', 'skills', 'salMin', 'salMax']], ['🗂️ Other', ['notes']]] },
   // 📡 Marketing › Channels: where you reach customers, what each costs and brings in
   mchan: { f: [f('name', 'Channel', '📡', 'text', { ph: 'e.g. Instagram, Google Ads, Flyers' }),
+    // 🌐 online or 🏪 offline; an online one can be one of your 💻 apps / software (Lists › Software)
+    f('mode', 'Online or offline', '🌐', 'select', { o: ['🌐 Online', '🏪 Offline'], none: '—', opt: true, filter: true }),
+    f('sw', 'Software / app', '💻', 'ref', { ref: 'sw', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, addNew: 'software', showWhen: ['mode', ['🌐 Online']] }),
     { ...BIZ_F, l: 'For which business or job', noCol: false, filter: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
     f('ctype', 'Type', '🧩', 'select', { o: ['Owned (your own)', 'Paid', 'Earned (word of mouth, press)', 'Partner / referral', 'Offline'], none: '—', opt: true, filter: true }),
     f('mstatus', 'Status', '🚦', 'select', { o: ['Active', 'Testing', 'Planned', 'Stopped'], none: '—', opt: true, filter: true, inline: true }),

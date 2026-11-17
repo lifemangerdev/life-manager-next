@@ -1,7 +1,7 @@
 'use client';
 import { useStore } from '@/lib/store';
 import { money } from '@/lib/util';
-import { Hint, Crud, GroupedCards, AttImg } from '../Crud';
+import { Hint, Crud, GroupedCards, AttImg, setFieldValue } from '../Crud';
 import { Stat, Stats, Tabbed } from '../ui';
 import { SocialMedia } from './photos';
 
@@ -49,10 +49,13 @@ function Campaigns() {
 
 /** 📡 / 🧭 / 👥 a marketing list (work: kept on the 💼 side), with a "By stage" view for touchpoints. */
 function MarketingList({ k, add, hint, empty, group }: { k: string; add: string; hint: string; empty: string; group?: string }) {
+  const { list } = useStore();
   return (
     <>
       <Hint>{hint}</Hint>
-      <Crud k={k} editable pinnable editInName copyNames photoInTitle confirmDelete={add.replace(/^Add /, '')} addLabel={add} defaults={{ side: 'Professional' }} empty={empty}
+      <Crud k={k} editable pinnable
+        // 💻 a channel's app picked: its name fills the Channel name, if that's still empty
+        onChange={k === 'mchan' ? (form, name) => { if (name !== 'sw') return; const el = form.elements as any, app = list('sw').find((x: any) => String(x.id) === String(el.sw?.value || '')); if (app?.name && el.name && !String(el.name.value || '').trim()) setFieldValue(el.name, app.name); } : undefined} editInName copyNames photoInTitle confirmDelete={add.replace(/^Add /, '')} addLabel={add} defaults={{ side: 'Professional' }} empty={empty}
         ownView={group ? { label: 'By journey stage', ic: '🪜', render: (rows, act) => <GroupedCards k={k} rows={rows} groupOf={(r) => r[group] || ''} none="No stage" groupLabel={(g) => <>🪜 {g}</>} onOpen={act.edit} img={(r) => (r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : <span className="logo-ic" aria-hidden="true">🧭</span>)} /> } : undefined} />
     </>
   );
