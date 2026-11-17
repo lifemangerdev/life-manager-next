@@ -1,4 +1,5 @@
 'use client';
+import { DEFAULT_PHOTO } from '@/lib/photoFallback';
 import { scheduleTimerMatches, RUN_KEY } from '@/lib/timerCore';
 import { stopTimer } from './pages/timer';
 import { createPortal } from 'react-dom';
@@ -675,14 +676,14 @@ export function AttImg({ att, alt, className, style }: { att: any; alt: string; 
     let on = true, shown = false;
     smallCopy(id).then((small) => { if (on && small && !shown) setSrc(small); });
     loadFull(id, (x) => attDB.get(x).then((a) => a?.data)).then((data) => {
-      if (!data) return;
+      if (!data) { if (on && !shown && !had) setBad(true); return; } // the file is gone: the default picture
       keepSmallCopy(id, data);
       shown = true;
       if (on) setSrc(data);
     }).catch(() => {});
     return () => { on = false; };
   }, [att.id, att.url, near]);
-  if (bad) return <div className={className} title="Couldn’t load this photo link">🖼️</div>;
+  if (bad) return <img src={DEFAULT_PHOTO} alt={alt} className={(className ? className + ' ' : '') + 'photo-default'} style={style} title="Couldn’t load this photo" draggable={false} data-fallback="1" />;
   return src ? <img src={src} alt={alt} className={className} style={style} referrerPolicy="no-referrer" draggable={false} data-zoom onError={() => setBad(true)} /> : <div ref={spot} className={className} />;
 }
 

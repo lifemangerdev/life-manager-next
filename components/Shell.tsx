@@ -36,6 +36,7 @@ import { InstallButton } from './InstallApp';
 import { AutoBackup } from './AutoBackup';
 import { printView } from '@/lib/print';
 import { setMapsKey } from '@/lib/geo';
+import { watchBrokenPhotos } from '@/lib/photoFallback';
 import { ExportMenu } from './ExportMenu';
 import { ShareView } from './ShareView';
 import { VaultGate } from './Vault';
@@ -555,6 +556,8 @@ function AppShell() {
   };
   useTheme();
   usePastePhotos();
+  // 🖼️ a photo that doesn't load shows the standard default picture
+  useEffect(() => watchBrokenPhotos(), []);
 
   // the address follows the page; Back and Forward move between them
   useEffect(() => {

@@ -1221,3 +1221,4 @@ body.jr-paper :is(.jr-money,.jr-food,.day-moods,.day-spent) :is(h4,.mu){color:#7
 .water-bar{height:6px;border-radius:99px;background:var(--bd);overflow:hidden;margin:2px 0 10px}.water-bar i{display:block;height:100%;background:#3a86ff}
 
 .ask-ai{display:inline-flex;gap:4px;flex-wrap:wrap}.ask-ai button{font-weight:600}
+img.photo-default{object-fit:cover;background:#dfe9e3}

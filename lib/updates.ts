@@ -28,6 +28,8 @@ export const UPDATES: Update[] = [
       '💧 Water reminders: a 250 ml glass at a time to your daily goal, between waking and sleep, none from 45 min before a meal to 1 hr after (Settings › Reminders)',
       '⚡ Vision and Goals › All: Buy ASAP items stay out of the ✅ Todo section (they have their own)',
       '💼 Work mode hides Weaknesses and Bags (lists and their overview cards)',
+      '🖼️ A photo that doesn’t load shows a standard default picture everywhere (covers, contacts, cards, galleries)',
+      '🔷 Ask with Gemini is ready (new key)',
       '🪧 Reminder pop-ups take turns: 😊 How are you feeling?, 💧 water and 🧍 stand up never show at the same time',
       '📱 Android app: the page sits below the phone’s status bar (no more overlapping top bars) and above the keyboard; the bars take the app’s colour, light or dark (new APK)',
       '🔷 Ask: pick ✨ Claude or 🔷 Gemini (Google) to answer from your data',
