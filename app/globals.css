@@ -1222,3 +1222,4 @@ body.jr-paper :is(.jr-money,.jr-food,.day-moods,.day-spent) :is(h4,.mu){color:#7
 
 .ask-ai{display:inline-flex;gap:4px;flex-wrap:wrap}.ask-ai button{font-weight:600}
 img.photo-default{object-fit:cover;background:#dfe9e3}
+.ask-acts{display:flex;flex-direction:column;gap:8px;margin-top:10px}.ask-act{border:1px solid var(--bd);border-radius:10px;padding:8px 10px;background:var(--sf);display:flex;flex-direction:column;gap:4px;font-size:13px}.ask-act.skip{opacity:.6}.ask-act-b{display:flex;gap:6px;flex-wrap:wrap}

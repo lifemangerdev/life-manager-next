@@ -2,6 +2,11 @@
 import { FormEvent, useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { today } from '@/lib/util';
+import { useStore } from '@/lib/store';
+import { useScope } from '@/lib/scope';
+import { C } from '@/lib/config';
+import { sectionLabel } from '@/lib/askdata';
+import type { AskAction } from '@/lib/askwrite';
 
 /* ---------- ✨ Ask Claude: questions answered from your own Life Manager data ---------- */
 
@@ -11,7 +16,9 @@ import { today } from '@/lib/util';
 // the website answers; the Android app (its own static copy) asks the website
 const ENDPOINT = () => ((window as any).Capacitor?.isNativePlatform?.() ? 'https://life-manager-next.vercel.app/api/ask' : '/api/ask');
 
-type Msg = { role: 'user' | 'assistant'; content: string };
+// ✍️ an answer can carry proposed adds / changes, each saved only when you tap Apply
+type Act = AskAction & { state?: 'done' | 'skip' };
+type Msg = { role: 'user' | 'assistant'; content: string; actions?: Act[] };
 // ✨ Claude or 🔷 Gemini (Google) answers, remembered in this browser
 type AI = 'claude' | 'gemini';
 const AI_KEY = 'lifemgr-ask-ai';
@@ -23,6 +30,8 @@ export function AskClaude() {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const { add, patch, list } = useStore();
+  const scope = useScope();
   const [ai, setAiState] = useState<AI>('claude');
   useEffect(() => { try { if (localStorage.getItem(AI_KEY) === 'gemini') setAiState('gemini'); } catch {} }, []);
   const setAi = (v: AI) => { setAiState(v); setErr(''); try { localStorage.setItem(AI_KEY, v); } catch {} };
@@ -64,15 +73,46 @@ export function AskClaude() {
       const r = await fetch(ENDPOINT(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` },
-        body: JSON.stringify({ messages: next, today: today(), provider: ai }),
+        body: JSON.stringify({ messages: next.map(({ role, content }) => ({ role, content })), today: today(), provider: ai }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.answer) throw new Error(d.error || `Something went wrong (${r.status}).`);
-      setMsgs([...next, { role: 'assistant', content: d.answer }]);
+      setMsgs([...next, { role: 'assistant', content: d.answer, ...(Array.isArray(d.actions) && d.actions.length ? { actions: d.actions } : {}) }]);
     } catch (x: any) {
       setErr(x?.message || `Couldn’t reach ${who}. Try again.`);
       setMsgs(msgs); setQ(text); // put the question back to retry
     } finally { setBusy(false); }
+  };
+
+  // ✅ Apply: saved through the app like anything you add (Personal / Work from the switch when the list asks it)
+  const apply = (mi: number, ai2: number) => {
+    const a = msgs[mi]?.actions?.[ai2];
+    if (!a || a.state) return;
+    if (a.op === 'add') {
+      const sided = C[a.section]?.f?.some((f: any) => f.n === 'share');
+      add(a.section, { id: Date.now() + ai2, created: new Date().toISOString(), ...(sided && !a.values.share ? { share: scope === 'work' ? 'Work' : 'Personal' } : {}), ...a.values });
+    } else if (list(a.section).some((r: any) => String(r.id) === String(a.id))) patch(a.section, a.id as any, a.values);
+    mark(mi, ai2, 'done');
+  };
+  const mark = (mi: number, ai2: number, state: 'done' | 'skip') => setMsgs((ms) => ms.map((m, i) => (i !== mi ? m : { ...m, actions: m.actions?.map((x, j) => (j === ai2 ? { ...x, state } : x)) })));
+  const actionCards = (m: Msg, mi: number) => {
+    const acts = m.actions || [];
+    if (!acts.length) return null;
+    const pending = acts.map((a, j) => (a.state ? -1 : j)).filter((j) => j >= 0);
+    return (
+      <div className="ask-acts">
+        {acts.map((a, j) => (
+          <div key={j} className={'ask-act' + (a.state ? ' ' + a.state : '')}>
+            <div><b>{a.op === 'add' ? '➕ Add to' : '✏️ Change in'} {sectionLabel(a.section)}</b></div>
+            <div className="mu">{a.label || Object.entries(a.values).map(([k, v]) => `${k}: ${v}`).join(' · ')}</div>
+            {a.state === 'done' ? <span className="tag">✅ Saved</span> : a.state === 'skip' ? <span className="mu">Skipped</span> : (
+              <span className="ask-act-b"><button type="button" className="btn" onClick={() => apply(mi, j)}>✅ Apply</button><button type="button" className="fclear" onClick={() => mark(mi, j, 'skip')}>Skip</button></span>
+            )}
+          </div>
+        ))}
+        {pending.length > 1 ? <button type="button" className="fclear" onClick={() => pending.forEach((j) => apply(mi, j))}>✅ Apply all {pending.length}</button> : null}
+      </div>
+    );
   };
 
   return (
@@ -101,7 +141,7 @@ export function AskClaude() {
                 <small>Passwords, card, bank-account and ID numbers, and photos are never sent.</small>
               </div>
             ) : null}
-            {msgs.map((m, i) => <div key={i} className={'ask-msg ' + m.role}>{m.content}</div>)}
+            {msgs.map((m, i) => <div key={i} className={'ask-msg ' + m.role}>{m.content}{actionCards(m, i)}</div>)}
             {busy ? <div className="ask-msg assistant mu">Thinking…</div> : null}
             {err ? <p role="alert" style={{ color: 'var(--rd)', fontSize: 13, margin: 0 }}>{err}</p> : null}
             <div ref={end} />

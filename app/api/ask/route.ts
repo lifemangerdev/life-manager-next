@@ -2,6 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 import { aggregate, overview, searchRows, sectionsFrom } from '@/lib/askdata';
 import { askGemini } from '@/lib/askgemini';
+import { type AskAction, isWriteTool, propose, WRITE_TOOLS } from '@/lib/askwrite';
 
 /**
  * ✨ Ask Claude: answers a question about the signed-in user's own Life Manager data. The data is read here with their
@@ -25,9 +26,11 @@ const SYSTEM = `You are the assistant inside Life Manager, a personal app where 
 
 Answer the user's questions from their own data. <data_overview> lists every section of it: what it is, how many rows, its fields and one example row. The data itself is too big to show at once, so look up what a question needs with the tools: search_rows to read matching rows (filter by words and by date), aggregate to count or total a list (e.g. expenses by category for a month), and search_rows on a settings section to read it. Use as few lookups as you need; ask for only the fields you need when a list is long.
 
-If the answer isn't in their data, say so plainly and, if useful, say which part of the app they could fill in; don't invent records, numbers or dates. Money amounts are in the user's currency (profile setting "cur"; default Indian rupees). Dates are YYYY-MM-DD. Keep answers short and practical, in plain language, with short lists or small tables when they help.`;
+If the answer isn't in their data, say so plainly and, if useful, say which part of the app they could fill in; don't invent records, numbers or dates. Money amounts are in the user's currency (profile setting "cur"; default Indian rupees). Dates are YYYY-MM-DD. Keep answers short and practical, in plain language, with short lists or small tables when they help.
 
-const TOOLS: Anthropic.Beta.BetaTool[] = [
+When the user asks you to add, log, create, change or mark something, use add_row or update_row (search_rows first to find an entry's id, and to see the fields a list uses). These only propose the change: the user taps Apply in the app to save it, so say what you proposed and ask them to tap Apply; never claim it is already saved. You cannot delete anything; if asked to, say they can delete it in the app. Fill the fields the list's other rows use (e.g. an expense: amt, date, cat, desc), with today's date when none is given.`;
+
+const READ_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
     name: 'search_rows',
     description: 'Read rows of one section of the user\'s data. Every word in `query` must appear somewhere in a row (case-insensitive); leave it out to read rows in order. `from`/`to` (YYYY-MM-DD) keep rows whose `date_field` (default "date") is in range. `fields` returns only those fields. Results are paged with `offset`/`limit` (max 500). On a settings section (not a list) it returns the settings.',
@@ -56,6 +59,8 @@ const TOOLS: Anthropic.Beta.BetaTool[] = [
   },
 ];
 
+const TOOLS: Anthropic.Beta.BetaTool[] = [...READ_TOOLS, ...(WRITE_TOOLS as Anthropic.Beta.BetaTool[])];
+
 export function OPTIONS() {
   return new Response(null, { status: 204, headers: CORS });
 }
@@ -82,14 +87,17 @@ export async function POST(req: Request) {
   const { data: rows, error: dbErr } = await db.from('user_data').select('key, value');
   if (dbErr) return json({ error: 'Couldn’t read your data. Try again.' }, 502);
   const S = sectionsFrom(rows || []);
-  const run = (name: string, input: any) => (name === 'search_rows' ? searchRows(S, input) : name === 'aggregate' ? aggregate(S, input) : { error: `Unknown tool ${name}` });
+  // ✍️ proposed adds / changes, sent back for the user to Apply (lib/askwrite)
+  const actions: AskAction[] = [];
+  const run = (name: string, input: any) => (isWriteTool(name) ? propose(S, name, input, actions) : name === 'search_rows' ? searchRows(S, input) : name === 'aggregate' ? aggregate(S, input) : { error: `Unknown tool ${name}` });
+  const done = (answer: string) => json({ answer, ...(actions.length ? { actions } : {}) });
 
   const overviewText = `<data_overview today="${String(body.today || '').slice(0, 10)}">\n${overview(S)}\n</data_overview>`;
   if (gemini) {
     // your own key, from Settings (read with your data, never shown to the model: askdata leaves it out)
     const ownKey = (rows || []).find((r: any) => r.key === 'prof')?.value?.geminiKey;
     const g = await askGemini({ key: typeof ownKey === 'string' ? ownKey : '', system: `${SYSTEM}\n\n${overviewText}`, messages: messages as { role: 'user' | 'assistant'; content: string }[], tools: TOOLS as any, run, maxSteps: MAX_STEPS });
-    return 'answer' in g ? json({ answer: g.answer }) : json({ error: g.error }, g.status);
+    return 'answer' in g ? done(g.answer) : json({ error: g.error }, g.status);
   }
 
   const client = new Anthropic();
@@ -111,12 +119,12 @@ export async function POST(req: Request) {
         ],
         messages: convo,
       });
-      if (response.stop_reason === 'refusal') return json({ answer: 'Sorry — I can’t help with that one.' });
+      if (response.stop_reason === 'refusal') return done('Sorry — I can’t help with that one.');
       const text = response.content.filter((b): b is Anthropic.Beta.BetaTextBlock => b.type === 'text').map((b) => b.text).join('\n').trim();
       const calls = response.content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === 'tool_use');
       if (response.stop_reason !== 'tool_use' || !calls.length) {
         if (response.stop_reason === 'pause_turn') { convo.push({ role: 'assistant', content: response.content }); continue; }
-        return json({ answer: text || 'I couldn’t come up with an answer — try asking another way.' });
+        return done(text || 'I couldn’t come up with an answer — try asking another way.');
       }
       convo.push({ role: 'assistant', content: response.content });
       // every lookup's result goes back in one message
@@ -126,7 +134,7 @@ export async function POST(req: Request) {
         return { type: 'tool_result' as const, tool_use_id: c.id, content: JSON.stringify(out), ...(out?.error ? { is_error: true } : {}) };
       }) });
     }
-    return json({ answer: 'That needed more looking up than I can do in one go — try asking about a smaller part.' });
+    return done('That needed more looking up than I can do in one go — try asking about a smaller part.');
   } catch (e) {
     if (e instanceof Anthropic.RateLimitError) return json({ error: 'Claude is busy right now — try again in a minute.' }, 429);
     if (e instanceof Anthropic.AuthenticationError) return json({ error: 'Ask Claude’s API key isn’t valid — check ANTHROPIC_API_KEY.' }, 500);

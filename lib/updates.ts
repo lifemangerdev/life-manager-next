@@ -28,6 +28,7 @@ export const UPDATES: Update[] = [
       '💧 Water reminders: a 250 ml glass at a time to your daily goal, between waking and sleep, none from 45 min before a meal to 1 hr after (Settings › Reminders)',
       '⚡ Vision and Goals › All: Buy ASAP items stay out of the ✅ Todo section (they have their own)',
       '💼 Work mode hides Weaknesses and Bags (lists and their overview cards)',
+      '✍️ Ask (Gemini or Claude) can add and change entries: it proposes each one and you tap ✅ Apply to save it (nothing is deleted)',
       '🔑 Settings › 🔷 Gemini: use your own Gemini API key for Ask',
       '🖼️ A photo that doesn’t load shows a standard default picture everywhere (covers, contacts, cards, galleries)',
       '🔷 Ask with Gemini is ready (new key)',
