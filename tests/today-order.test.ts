@@ -19,3 +19,13 @@ it('✋ 📅 Today: tasks in the order you dragged them, each one draggable', as
   expect([...sec.querySelectorAll('.ov-drag .ov-t')].map((b) => b.textContent)).toEqual(['Gamma', 'Alpha', 'Beta']);
   expect(sec.querySelectorAll('[data-sort-id]').length).toBe(3);
 });
+
+it('✋ ⚠️ Overdue: tasks in the order you dragged them too', async () => {
+  data.todo = [{ id: 7, text: 'Late A', due: '2020-01-01', status: 'Not started' }, { id: 8, text: 'Late B', due: '2020-01-02', status: 'Not started' }];
+  store.S.dayOrder = { overdue: ['t:8', 't:7'] };
+  const { GoalsOverview } = await import('@/components/pages/goals');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(GoalsOverview, { open() {} })); });
+  const sec = el.querySelector('[aria-label="Overdue"]')!;
+  expect([...sec.querySelectorAll('.ov-drag .ov-t')].map((b) => b.textContent)).toEqual(['Late B', 'Late A']);
+});

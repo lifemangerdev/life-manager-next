@@ -2215,6 +2215,7 @@ export function Crud({
   doneTick,
   titleSuffix,
   notesUnderName = false,
+  underName,
   titlePrefix,
   stampFilters,
   picOf,
@@ -2350,6 +2351,7 @@ export function Crud({
   titleSuffix?: (row: any) => ReactNode;
   /** Show notes beneath the name in table, list and gallery views. */
   notesUnderName?: boolean;
+  underName?: (r: any) => ReactNode; // a line under each row's name in every view (e.g. a todo as a sentence)
   /** shown right before a row's name (List, Table, Gallery), e.g. a bag's emoji */
   titlePrefix?: (row: any) => ReactNode;
   /** the filters also offer 🆕 Added on and ✏️ Edited on, each a from – to date range */
@@ -2663,7 +2665,7 @@ export function Crud({
     }
     onEdited?.(r, after);
   };
-  const nameNote = (r: any) => notesUnderName && String(r.notes || '').trim() ? <RichText text={r.notes} className="expense-name-note" /> : null;
+  const nameNote = (r: any) => { const u = underName?.(r); const n = notesUnderName && String(r.notes || '').trim() ? <RichText text={r.notes} className="expense-name-note" /> : null; return u || n ? <>{u}{n}</> : null; };
   /** Gallery card for lists without their own: photo, title, then every filled-in field. */
   const autoCard = (r: any) => {
     // the name is already the cover: it isn't written again underneath

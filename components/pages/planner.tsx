@@ -161,7 +161,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
       <>
         {task.photo || linkedBudgetPhoto(task) ? <AttImg att={task.photo || linkedBudgetPhoto(task)} alt={task.text || ''} className="cph fit" /> : null}
         <h4><input type="checkbox" className="done-ck" style={{ width: 'auto', marginRight: 6, verticalAlign: 'middle' }} aria-label={`Completed: ${task.text || 'task'}`} title="Mark completed" checked={task.status === 'Completed'} onChange={(e) => tick.set(task, e.target.checked)} />{task.text || 'Untitled task'}</h4>
-        {task.plc || task.from || task.to || task.why ? <div style={{ fontSize: 13 }}><TodoLine r={{ ...task, due: '' }} /></div> : null}
+        <div style={{ fontSize: 13 }}><TodoSentence r={task} /></div>
         <div className="mu" style={{ fontSize: 13 }}>
           {[task.cat, task.due ? `Due ${fmtDate(task.due)}` : '', +task.dur ? `⏱️ ${fmtMins(task.dur)}` : '', task.status || 'Not started'].filter(Boolean).join(' · ')}
         </div>
@@ -182,6 +182,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
     <div className="todo-tbl">
       <Crud
         k="todo"
+        underName={(r: any) => <TodoSentence r={r} />}
         picOf={(r) => r.photo || linkedBudgetPhoto(r)}
         bulk={todoBulk}
         photoInTitle
@@ -239,6 +240,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
           <div className={'todo-tbl' + (tview !== 'list' ? ' only-modals' : '')}>
           <Crud
             k="todo"
+            underName={(r: any) => <TodoSentence r={r} />}
             picOf={(r) => r.photo || linkedBudgetPhoto(r)}
         bulk={todoBulk}
             reorderable
@@ -286,6 +288,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
             {showDone ? (
               <Crud
             k="todo"
+            underName={(r: any) => <TodoSentence r={r} />}
             picOf={(r) => r.photo || linkedBudgetPhoto(r)}
         bulk={todoBulk}
             reorderable
@@ -326,6 +329,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
           <ArchivedFold n={list('todo').filter((r: any) => inTab(r) && r.arch).length} id={`todo-${which}-${area}`}>
             <Crud
               k="todo"
+              underName={(r: any) => <TodoSentence r={r} />}
               filter={(r) => inTab(r) && !!r.arch}
               empty="No archived tasks."
               editable
@@ -827,6 +831,28 @@ export const habitSentence = (h: any, placeName = '') => {
   ].filter(Boolean);
   return parts.length ? `Do ${String(h?.name || '').trim()} ${parts.join(' ')}` : '';
 };
+
+/**
+ * ✍️ A todo as a sentence, under its name: "Do <name> on or before <date> <time> (from … to …) in <place> by <me / who
+ * it's delegated to> to <why>". Shown when it has a date, time, place, delegate or reason; what you set in bold.
+ */
+export function TodoSentence({ r }: { r: any }) {
+  const { list } = useStore();
+  const place = r.plc ? placeTitle(list, r.plc) : '';
+  const who = r.deleg ? delegName(list, r.deleg) : '';
+  const why = String(r.why || '').trim().replace(/^to\s+/i, '');
+  if (!r.due && !r.dueT && !r.from && !place && !who && !why) return null;
+  return (
+    <span className="hab-line todo-line">
+      Do <b>{String(r.text || '').trim() || 'this'}</b>
+      {r.due || r.dueT ? <> on or before <b>{[r.due ? fmtDate(r.due) : '', r.dueT ? fmtTime(r.dueT) : ''].filter(Boolean).join(', ')}</b></> : null}
+      {r.from && r.to ? <> from <b>{fmtTime(r.from)}</b> to <b>{fmtTime(r.to)}</b></> : r.from ? <> at <b>{fmtTime(r.from)}</b></> : null}
+      {place ? <> in <b>{place}</b></> : null}
+      {' '}by <b>{who || 'me'}</b>
+      {why ? <> to <b>{why}</b></> : null}
+    </span>
+  );
+}
 
 function useTodoSchLink() {
   const { list, add, patch } = useStore();
@@ -1683,18 +1709,14 @@ const spanMins = (from?: string, to?: string) => {
 // "30 min (0.5 hr)", "90 min (1.5 hr)"
 const fmtSpan = (m: number) => (m ? `${m} min (${Math.round((m / 60) * 100) / 100} hr)` : '');
 // the Duration column on both schedule lists
-/** A task in the List view: "Do Groceries at Big Bazaar from 6:00 pm to 7:00 pm for the week's meals" (missing parts are left out), then the time left. */
+/** A task in the List view: its name, tags, life area and the time left (the sentence is under it). */
 function TodoLine({ r }: { r: any }) {
   const { list } = useStore();
-  const place = r.plc ? placeTitle(list, r.plc) : '';
   const left = todoLeft(r);
   return (
     <>
-      Do <b>{r.text || 'Untitled task'}</b>
-      {place ? <> at <b>{place}</b></> : null}
-      {r.from ? <> from <b>{fmtTime(r.from)}</b></> : null}
-      {r.to ? <>{r.from ? ',' : ''} to <b>{fmtTime(r.to)}</b></> : null}
-      {r.why ? <> for <b>{r.why}</b></> : null}
+      {/* (its sentence, Do … on or before … in … by … to …, is under it: TodoSentence) */}
+      <b>{r.text || 'Untitled task'}</b>
       {[].concat(r.tags || []).length ? <span style={{ fontWeight: 400 }}> {[].concat(r.tags).map((t: string) => <span key={t} className="tag">#{t}</span>)}</span> : null}
       {r.cat ? <span className="tag todo-cat" style={{ fontWeight: 400 }} title="Category"> {todoCatLabel(list, r)}</span> : null}
       {left ? <span className="mu" style={{ fontWeight: 400, fontSize: 12, color: left.endsWith('overdue') ? 'var(--rd)' : undefined }}> · ⌛ {left}</span> : null}
