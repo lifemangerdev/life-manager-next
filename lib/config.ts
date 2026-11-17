@@ -1698,7 +1698,7 @@ export const NAV: NavItem[] = [
   // time: what's on when, and where it went
   { k: 'cal', t: 'Calendar', i: '📅', sub: 'Time', subs: [{ k: 'x', t: 'Calendar' }] },
   { k: 'sched', t: 'Schedule', i: '🗓️', sub: 'Time', subs: [{ k: 'ideal', t: 'Schedule' }] },
-  { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Tracker' }, { k: 'app', t: 'App Usage' }], hrAfter: true },
+  { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Time Tracker' }], hrAfter: true }, // (📱 App usage is a tab inside it)
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
     { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings & mood', hideIn: 'work' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'role', t: 'Roles (designations)', hideIn: 'life' },

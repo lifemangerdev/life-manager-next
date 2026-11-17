@@ -661,7 +661,7 @@ export function TimeTracker() {
     <Tabbed
       label="Time Tracker"
       analytics={<TimeAnalytics />}
-      more={[['📅 Today', <TimeDay key="t" day={today()} />], ['⏪ Yesterday', <TimeDay key="y" day={daysAgo(1)} />]]}
+      more={[['📅 Today', <TimeDay key="t" day={today()} />], ['⏪ Yesterday', <TimeDay key="y" day={daysAgo(1)} />], ['📱 App usage', <AppUsage key="app" />]]}
       main={
         <>
           <Running />

@@ -83,3 +83,27 @@ it('🫂 the template’s Whom I met today? lists the contacts first met that da
   const box2 = document.createElement('div'); box2.innerHTML = addMet(html, '2020-01-01', cons, []);
   expect(box2.textContent).toContain('No one new');
 });
+
+it('📓 sections written as bold lines or plain questions (not headings) are filled too', async () => {
+  const { addMoods, addSpent, addHabits, hasSection } = await import('@/components/pages/planner');
+  const html = '<p><b>🔥 Habit tracker status?</b></p><p><br></p><p><b>⏳ How I spent my day?</b></p><p><br></p><p>😊 How I felt today?</p><p><br></p><p>Dinner was great</p>';
+  const out = addMoods(addSpent(addHabits(html, today(), [{ id: 1, name: 'Walk', rec: 'Daily' }]), today(), data.tt), today(), [{ id: 1, date: today(), time: '10:00', mood: '🙂 Good' }]);
+  const box = document.createElement('div'); box.innerHTML = out;
+  const ps = [...box.children];
+  const after = (re: RegExp) => ps[ps.findIndex((x) => re.test(x.textContent || '')) + 1];
+  expect(after(/Habit tracker status/)!.textContent).toMatch(/of \d+ done|No habits due/);
+  expect(after(/How I spent my day/)!.textContent).toContain('1h 40m tracked');
+  expect(after(/How I felt today/)!.textContent).toContain('🙂 Good');
+  expect(box.textContent).toContain('Dinner was great');
+  expect(hasSection(html, /how i felt/i)).toBe(true);
+});
+
+it('⏱️ Time Tracker is one page in the sidebar; 📱 App usage is a tab in it', async () => {
+  const { NAV } = await import('@/lib/config');
+  expect(NAV.find((n) => n.k === 'timer')!.subs).toEqual([{ k: 'x', t: 'Time Tracker' }]);
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { TimeTracker } = await import('@/components/pages/timer');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(TimeTracker)); });
+  expect([...el.querySelectorAll('.sub button')].map((b) => b.textContent)).toContain('📱 App usage');
+});

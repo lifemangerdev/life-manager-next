@@ -3148,7 +3148,7 @@ export function journalDueTasks(html: string, date: string, tasks: any[], goals:
   const box = inertBox();
   box.innerHTML = html;
   box.querySelectorAll('[data-jr-due]').forEach((el) => el.remove());
-  let heading = [...box.querySelectorAll('h2, h3')].find((el) => /what i want to achieve by (?:the )?end of today/i.test(el.textContent || ''));
+  let heading = findSectionHead(box, /what i want to achieve by (?:the )?end of today/i);
   if (!heading) {
     heading = box.ownerDocument.createElement('h3');
     heading.textContent = '✨ What I want to achieve by end of today?';
@@ -3243,11 +3243,10 @@ export function addHabits(html: string, date: string, habs: any[]) {
   const box = inertBox();
   box.innerHTML = html;
   // 🔥 the template's "Habit tracker status?" section (else the first heading about habits)
-  const hs = [...box.querySelectorAll('h2, h3')];
-  const h = hs.find((x) => /habit\s*tracker/i.test(x.textContent || '')) || hs.find((x) => /habit/i.test(x.textContent || ''));
+  const h = findSectionHead(box, /habit\s*tracker/i) || findSectionHead(box, /habit/i);
   if (!h) return html;
   const part: Element[] = [];
-  for (let n = h.nextElementSibling; n && !/^H[1-3]$/.test(n.tagName); n = n.nextElementSibling) part.push(n);
+  for (let n = h.nextElementSibling; n && !isSectionHead(n); n = n.nextElementSibling) part.push(n);
   // the template's empty lines go; anything written stays
   part.filter((n) => !(n.textContent || '').trim() && !n.querySelector('img')).forEach((n) => n.remove());
   const doc = box.ownerDocument;
@@ -3273,14 +3272,33 @@ export function addHabits(html: string, date: string, habs: any[]) {
 }
 const FELT_H = /how i felt/i, SPENT_H = /how i spent my day/i;
 /** Has the entry a section headed like this (from the journal template)? */
-export const hasSection = (html: string, re: RegExp) => { if (!html) return false; const box = inertBox(); box.innerHTML = html; return [...box.querySelectorAll('h2, h3')].some((x) => re.test(x.textContent || '')); };
+export const hasSection = (html: string, re: RegExp) => { if (!html) return false; const box = inertBox(); box.innerHTML = html; return !!findSectionHead(box, re); };
 /** The section after `re`'s heading: its empty template lines removed, then `body` put first. */
+/**
+ * A journal template's section titles, however they're written: a heading (h1–h6), or a short line on its own that's
+ * all bold or ends in "?" (e.g. "<p><b>🔥 Habit tracker status?</b></p>", "😊 How I felt today?").
+ */
+export function isSectionHead(el: Element | null): boolean {
+  if (!el) return false;
+  if (/^H[1-6]$/.test(el.tagName)) return true;
+  if (!/^(P|DIV)$/.test(el.tagName) || el.querySelector('p, div, ul, ol, li, img, blockquote, h1, h2, h3, h4, h5, h6')) return false;
+  const t = (el.textContent || '').trim();
+  if (!t || t.length > 120) return false;
+  const bold = [...el.querySelectorAll('b, strong')].map((b) => b.textContent || '').join('').trim();
+  return bold === t || /\?\s*$/.test(t);
+}
+/** The first section title matching `re` (headings first, then bold / question lines). */
+export function findSectionHead(box: Element, re: RegExp): Element | null {
+  const hs = [...box.querySelectorAll('h1, h2, h3, h4, h5, h6')].filter((x) => re.test(x.textContent || ''));
+  if (hs.length) return hs[0];
+  return [...box.querySelectorAll('p, div')].find((x) => isSectionHead(x) && re.test(x.textContent || '')) || null;
+}
 function fillSection(html: string, re: RegExp, body: string) {
   const box = inertBox();
   box.innerHTML = html;
-  const h = [...box.querySelectorAll('h2, h3')].find((x) => re.test(x.textContent || ''));
+  const h = findSectionHead(box, re);
   if (!h) return html;
-  for (let n = h.nextElementSibling; n && !/^H[1-3]$/.test(n.tagName);) { const nx = n.nextElementSibling; if (!(n.textContent || '').trim() && !n.querySelector('img')) n.remove(); n = nx; }
+  for (let n = h.nextElementSibling; n && !isSectionHead(n);) { const nx = n.nextElementSibling; if (!(n.textContent || '').trim() && !n.querySelector('img')) n.remove(); n = nx; }
   h.insertAdjacentHTML('afterend', body);
   return box.innerHTML;
 }
