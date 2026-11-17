@@ -25,7 +25,7 @@ export const UPDATES: Update[] = [
       '👤 / 💼 Projects are personal or for a business / job, with All → Personal → each tabs and the switch',
       '📋 An organization’s page: its places in tables (co-working it runs, built, office in, malls with its shop, any other link): locality, city, status, contact, website',
       '🔎 Places › bulk edit: the value to set is picked from a searchable dropdown',
-      '🧑‍💼 Roles (designations): Personal / Work / Both like the budget; each role opens as a page with its people',
+      '🧑‍💼 Roles (designations): Personal / Work / Both like the budget; a cover photo; each role opens as a page with its people',
       '✍️ Todos read as a sentence under their name: Do … on or before … in … by me / who it’s delegated to … to …',
       '🔖 Todo / goal forms: change each ↳ sub-task’s status (Not started · In progress · Completed) right in the list',
       '🎲 Password boxes: generate a strong password, previewed first (🎲 another, use it, or cancel), copied for you',

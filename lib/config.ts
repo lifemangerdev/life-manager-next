@@ -1507,6 +1507,8 @@ export const C: Record<string, Collection> = {
   // 🧑‍💼 Lists › Roles (designations): each role in your businesses / jobs, what it does and needs; its people are the
   // contacts with that designation (and a role added here is suggested in their Designation)
   role: { f: [f('name', 'Role / designation', '🧑‍💼', 'text', { ph: 'e.g. Head chef, Sales executive' }),
+    // 🖼️ its cover photo (gallery cards and its page)
+    f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true }),
     // 👥 personal (e.g. a home cook, a driver), work or both, as in Budget; then which business or job
     f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
     { ...BIZ_F, l: 'In which business or job', many: true, noCol: false, filter: true, showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
@@ -1519,7 +1521,7 @@ export const C: Record<string, Collection> = {
     f('salMin', 'Salary from (a month)', '💰', 'number', { m: true, opt: true }), f('salMax', 'Salary up to (a month)', '💰', 'number', { m: true, opt: true }),
     f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }),
     f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'biz',
-    sections: [['📝 Main', ['name', 'share', 'biz', 'wcat', 'level', 'reportsTo', 'need']], ['📋 The role', ['does', 'skills', 'salMin', 'salMax']], ['🗂️ Other', ['notes']]] },
+    sections: [['📝 Main', ['name', 'photo', 'share', 'biz', 'wcat', 'level', 'reportsTo', 'need']], ['📋 The role', ['does', 'skills', 'salMin', 'salMax']], ['🗂️ Other', ['notes']]] },
   // 📡 Marketing › Channels: where you reach customers, what each costs and brings in
   mchan: { f: [f('name', 'Channel', '📡', 'text', { ph: 'e.g. Instagram, Google Ads, Flyers' }),
     { ...BIZ_F, l: 'For which business or job', noCol: false, filter: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },

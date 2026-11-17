@@ -3612,7 +3612,8 @@ function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[];
     ['🧠 Skills', ([] as any[]).concat(role.skills || []).join(', ')],
   ] as [string, any][]).filter(([, v]) => v);
   return (
-    <FullView title={<>🧑‍💼 {role.name || 'Role'}</>} onClose={onClose} meta={<span className="mu">{people.length} {people.length === 1 ? 'person' : 'people'}</span>}>
+    <FullView title={<span className="withpic">{role.photo ? <AttImg att={role.photo} alt="" className="logo" /> : '🧑‍💼'} {role.name || 'Role'}</span>} onClose={onClose} meta={<span className="mu">{people.length} {people.length === 1 ? 'person' : 'people'}</span>}>
+      {role.photo ? <AttImg att={role.photo} alt="" className="prj-cover" /> : null}
       {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{String(v)}</dd></div>)}</dl> : null}
       {role.does ? <><h4 style={{ margin: '12px 0 4px' }}>📋 What they do</h4><p style={{ whiteSpace: 'pre-wrap', marginTop: 0 }}>{role.does}</p></> : null}
       <h4 style={{ margin: '14px 0 6px' }}>👥 People <span className="mu">({people.length})</span></h4>
