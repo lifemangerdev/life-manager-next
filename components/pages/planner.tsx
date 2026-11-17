@@ -1452,6 +1452,8 @@ export function Calendar() {
   const flipShown = (k: string) => setShownState((cur) => { const next = { ...cur, [k]: !cur[k] }; try { localStorage.setItem(CAL_SHOW_KEY, JSON.stringify(next)); } catch {} return next; });
   const scope = useScope();
   const side: Side = scope === 'all' ? '*' : scope;
+  // 👤 / 💼 events for this mode only (personal ones, or a business's / job's)
+  const evScoped = (k: string) => (k === 'ev' ? list('ev').filter((e: any) => inScope(C.ev, e, scope)) : list(k));
   // 🏔️ a goal on its target date (and its start date); 🔁 the habits due that day
   const goalChips = (d: string): CalItem[] => list('goal').filter((g: any) => !g.arch && g.status !== 'Completed' && onSide(g, side)).flatMap((g: any) => [
     ...(g.by === d ? [{ k: 'goal' as const, t: `🏔️ ${safeText(g.title) || 'Goal'} (target)` }] : []),
@@ -1460,7 +1462,7 @@ export function Calendar() {
   const habs = activeHabits(list('hab'));
   const habChips = (d: string): CalItem[] => habs.filter((h: any) => habDueOn(h, d, list('hab'))).map((h: any) => ({ k: 'hab', t: `🔁 ${h.from ? fmtTime(h.from) + ' ' : ''}${h.name}` }));
   const items = (d: string): CalItem[] => [
-    ...calItems(d, list, S.me, S.prof).filter((x) => !(x.k in shown) || shown[x.k] || (x.k === 'mt' && shown.ev)),
+    ...calItems(d, evScoped, S.me, S.prof).filter((x) => !(x.k in shown) || shown[x.k] || (x.k === 'mt' && shown.ev)),
     ...(shown.goal ? goalChips(d) : []),
     ...(shown.hab ? habChips(d) : []),
     ...(personal && shown.wp ? workoutChip(d) : []),
