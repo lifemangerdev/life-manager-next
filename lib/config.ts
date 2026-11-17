@@ -602,6 +602,9 @@ const WORK_HOURS = ['wdays', 'diffHours', 'tOpen', 'tClose', ...WEEK_DAYS.map((d
 
 /** 😊 Moods, best first (the order the charts and averages use), and the feelings to pick from. */
 export const MOODS = ['😄 Great', '🙂 Good', '😐 Okay', '😔 Bad', '😢 Terrible'];
+// 🌊 Lists › Feelings & mood › Urges: the urges it starts with (any other can be typed)
+export const URGES = ['🍺 Alcohol', '🚬 Smoking', '🔞 Masturbation', '📺 Watch TV', '📱 Phone scrolling', '🎮 Gaming', '🍔 Junk food', '🍬 Sugar', '☕ Caffeine', '🛍️ Shopping', '😴 Oversleep'];
+export const URGE_OUTCOMES = ['💪 Resisted', '⏳ Delayed', '🫠 Gave in'];
 export const FEELING_GROUPS: [string, string[]][] = [
   ['🌞 Pleasant', ['😊 Happy', '🤩 Excited', '🙏 Grateful', '🦁 Proud', '🥰 Loved', '💪 Motivated', '🌱 Hopeful', '😎 Confident']],
   ['🌿 Calm', ['😌 Calm', '🛋️ Relaxed', '🧘 Peaceful', '🤔 Thoughtful']],
@@ -1576,6 +1579,16 @@ export const C: Record<string, Collection> = {
     f('with', 'With', '👥', 'ref', { ref: 'con', many: true, search: true, rl: (r) => r.name, rimg: 'photo', opt: true }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', asc: false,
     sections: [['😊 How I feel', ['date', 'time', 'mood', 'feel', 'energy']], ['🔍 Why', ['why', 'plc', 'with']], ['🗂️ Other', ['photo', 'notes']]] },
+  // 🌊 Lists › Feelings & mood › Urges: an urge you felt (alcohol, TV…), how strong, and whether you gave in. No reminders.
+  urge: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕘', 'time', { opt: true }), TOD_F('time'),
+    f('what', 'Urge', '🌊', 'combo', { o: URGES, from: [['urge', 'what']], filter: true, ph: 'e.g. Alcohol, Watch TV' }),
+    f('strength', 'How strong', '🔥', 'select', { o: ['1 Mild', '2', '3 Strong', '4', '5 Overwhelming'], none: '—', opt: true, filter: true }),
+    f('outcome', 'What I did', '🎯', 'select', { o: URGE_OUTCOMES, none: '—', opt: true, filter: true, pills: true }),
+    f('why', 'What triggered it', '🔍', 'text', { opt: true, ph: 'e.g. bored, stressed, alone at night' }),
+    f('mood', 'Mood then', '😊', 'select', { o: MOODS, none: '—', opt: true }),
+    f('plc', 'Where', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, search: true }),
+    f('notes', 'Notes', '🗒️')], sort: 'date', asc: false,
+    sections: [['🌊 The urge', ['date', 'time', 'what', 'strength', 'outcome']], ['🔍 Why', ['why', 'mood', 'plc']], ['🗂️ Other', ['notes']]] },
   // ⚔️ Lists › Competitors (Work mode): the businesses you compete with, what they offer and charge, how strong they are,
   // and how you compare (strengths, weaknesses, your edge), for competitive analysis
   comp: { f: [f('name', 'Competitor', '⚔️', 'text', { ph: 'e.g. Zomato, a rival studio down the road' }),

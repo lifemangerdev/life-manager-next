@@ -34,7 +34,7 @@ const LABELS: Record<string, string> = {
   con: 'Contacts', nm: 'People not met yet', exp: 'Expenses (amt = amount, date, cat = category)', inc: 'Money in / income', rfd: 'Refunds', xfer: 'Transfers between your own bank accounts and cash in hand (from / to = bank id or "cash")', bank: 'Bank accounts', bud: 'Budget items',
   sav: 'Savings goals', debt: 'Debts / loans', inv: 'Investments', wk: 'Jobs', frl: 'Freelance clients', biz: 'Businesses', wp: 'Workout plan', muscle: 'Muscles', exer: 'Physical exercises',
   yoga: 'Yoga poses', meal: 'Meals eaten', water: 'Water drunk (ml; goal: waterGoal setting, default 3000 ml a day)', dish: 'Dishes', cdoc: 'Documents', wt: 'Weight log', ht: 'Height log', prof: 'Profile & settings', me: 'About me', fcat: 'Expense categories', prodcat: 'Product categories (pcatg on budget items and expenses)',
-  bcat: 'Business categories', pcat: 'Life areas', shop: 'Shopping list', med: 'Medicines', chk: 'Health checkups',
+  urge: 'Urges logged (what = the urge, outcome = Resisted / Delayed / Gave in, strength 1–5)', mood: 'Mood log (mood, feel = feelings)', bcat: 'Business categories', pcat: 'Life areas', shop: 'Shopping list', med: 'Medicines', chk: 'Health checkups',
 };
 
 /** A list's name, e.g. exp → "Expenses (amt = amount…)" shortened to "Expenses". */

@@ -6,7 +6,7 @@ import { buildRows, keyOf, matchField, nameFieldOf, rowsFromPaste, sheetCsvUrl }
 import { loadXlsx } from '@/lib/export';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, BIZ_NATURES, C, Field, isCustOrg, isLeadOrg, isPinned, jobLabel, MOODS, NAV, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, BIZ_NATURES, C, Field, isCustOrg, isLeadOrg, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { activities } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -245,7 +245,7 @@ export function ListsOverview() {
         <HomeCard cover bare={noInfo} go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
         {shownHere('weak') ? <HomeCard cover bare={noInfo} go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} /> : null}
         <HomeCard cover bare={noInfo} go="lists:act" icon="🧩" title="Activity list" rows={[['Activities', acts.filter((a) => a.uses.some((u) => u.main)).length], ['Sub-activities', acts.filter((a) => a.uses.some((u) => !u.main)).length], ['With a photo', acts.filter((a) => a.photo).length]]} />
-        {shownHere('mood') ? <HomeCard cover bare={noInfo} go="lists:mood" icon="😊" title="Feelings & mood" rows={[['Today', todayMood ? todayMood.mood : '—'], ['Days logged', moodDays], ['Logs', moods.length]]} /> : null}
+        {shownHere('mood') ? <HomeCard cover bare={noInfo} go="lists:mood" icon="😊" title="Feelings & mood" rows={[['Today', todayMood ? todayMood.mood : '—'], ['Days logged', moodDays], ['Logs', moods.length], ['🌊 Urges today', list('urge').filter((u: any) => u.date === today()).length]]} /> : null}
         {shownHere('comp') ? <HomeCard cover bare={noInfo} go="lists:comp" icon="⚔️" title="Competitors" rows={[['Competitors', scoped('comp').length], ['High threat', scoped('comp').filter((c: any) => c.threat === 'High').length]]} /> : null}
         {shownHere('role') ? <HomeCard cover bare={noInfo} go="lists:role" icon="🧑‍💼" title="Roles (designations)" rows={[['Roles', roles.length], ['People with a role', list('con').filter((c: any) => !c.arch && ([] as any[]).concat(c.desig || c.role || []).filter(Boolean).length).length]]} /> : null}
         {shownHere('skin') ? <HomeCard cover bare={noInfo} go="lists:skin" icon="🧴" title="Skin care" rows={[[ 'Face packs', skinCareCount('face')], ['Hair packs', skinCareCount('hair')]]} /> : null}
@@ -3742,7 +3742,9 @@ export function Moods() {
     setNote(''); setDone(`Logged ${m} ✓`); setTimeout(() => setDone(''), 2500);
   };
   const rows = list('mood');
-  return (
+  // 😊 Mood, and 🌊 Urges (logged the same way, never reminded)
+  return <Tabbed label="😊 Mood" main={moodPage(rows)} more={[['🌊 Urges', <Urges key="urges" />]]} />;
+  function moodPage(rows: any[]) { return (
     <ListOrAnalytics
       list={(
         <>
@@ -3765,6 +3767,87 @@ export function Moods() {
       )}
       analytics={<MoodAnalytics rows={rows} />}
     />
+  ); }
+}
+
+/**
+ * 🌊 Feelings & mood › Urges: an urge you felt (alcohol, TV, phone…). Pick it, tap what you did (💪 resisted · ⏳ delayed ·
+ * 🫠 gave in) and it's logged now; open an entry for how strong, what triggered it, where. Unlike mood, no reminders.
+ */
+function Urges() {
+  const { list, add } = useStore();
+  const rows = list('urge');
+  const [what, setWhat] = useState('');
+  const [strength, setStrength] = useState('');
+  const [done, setDone] = useState('');
+  // yours first (most logged), then the usual ones
+  const counts: Record<string, number> = {};
+  rows.forEach((r: any) => { const w = String(r.what || '').trim(); if (w) counts[w] = (counts[w] || 0) + 1; });
+  const chips = [...new Set([...Object.keys(counts).sort((a, b) => counts[b] - counts[a]), ...URGES])];
+  const log = (outcome: string) => {
+    const w = what.trim();
+    if (!w) return;
+    const d = new Date();
+    add('urge', { id: Date.now(), date: today(), time: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`, what: w, outcome, ...(strength ? { strength } : {}), created: d.toISOString() });
+    setDone(`Logged ${w} · ${outcome} ✓`); setWhat(''); setStrength(''); setTimeout(() => setDone(''), 2500);
+  };
+  return (
+    <ListOrAnalytics
+      list={(
+        <>
+          <Card>
+            <div className="mood-log">
+              <h3 style={{ margin: '0 0 10px' }}>Feeling an urge?</h3>
+              <div className="urge-chips" role="group" aria-label="Which urge">
+                {chips.map((u) => <button key={u} type="button" className={'tag urge-chip' + (what === u ? ' on' : '')} aria-pressed={what === u} onClick={() => setWhat(what === u ? '' : u)}>{u}</button>)}
+              </div>
+              <input value={chips.includes(what) ? '' : what} onChange={(e) => setWhat(e.target.value)} placeholder="Or type another urge" aria-label="Another urge" />
+              {what ? (
+                <>
+                  <div className="urge-row" role="group" aria-label="How strong">
+                    <span className="mu">🔥 How strong</span>
+                    {['1 Mild', '2', '3 Strong', '4', '5 Overwhelming'].map((x) => <button key={x} type="button" className={'fclear' + (strength === x ? ' set' : '')} aria-pressed={strength === x} onClick={() => setStrength(strength === x ? '' : x)}>{x.split(' ')[0]}</button>)}
+                  </div>
+                  <div className="urge-row">
+                    {URGE_OUTCOMES.map((o) => <button key={o} type="button" className={o.includes('Gave') ? 'fclear' : 'btn'} onClick={() => log(o)}>{o}</button>)}
+                  </div>
+                </>
+              ) : null}
+              {done ? <p className="mu" role="status" style={{ margin: '6px 0 0', fontSize: 13 }}>{done}</p> : null}
+            </div>
+          </Card>
+          <Crud k="urge" editable confirmDelete="urge" addLabel="Add with details" empty="No urges logged yet: pick one above when you feel it." dayBreak="date"
+            defaults={{ time: (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })() }} />
+        </>
+      )}
+      analytics={<UrgeAnalytics rows={rows} />}
+    />
+  );
+}
+
+function UrgeAnalytics({ rows }: { rows: any[] }) {
+  if (!rows.length) return <Empty>Log your urges for a while and you’ll see which come most, when, and how often you resist.</Empty>;
+  const count = (f: (r: any) => string) => { const o: Record<string, number> = {}; rows.forEach((r) => { const k = f(r); if (k) o[k] = (o[k] || 0) + 1; }); return o; };
+  const resisted = rows.filter((r) => String(r.outcome || '').includes('Resisted')).length, gave = rows.filter((r) => String(r.outcome || '').includes('Gave')).length;
+  const since = (() => { const d = new Date(today() + 'T12:00'); d.setDate(d.getDate() - 6); return ld(d); })();
+  // per urge: how often you resist it
+  const resistBy: Record<string, number> = {};
+  Object.keys(count((r) => r.what)).forEach((w) => { const of = rows.filter((r) => r.what === w && r.outcome); if (of.length) resistBy[w] = Math.round((of.filter((r) => String(r.outcome).includes('Resisted')).length / of.length) * 100); });
+  return (
+    <>
+      <Stats>
+        <Stat l="🌊 Urges logged" v={rows.length} s={`${rows.filter((r) => r.date >= since).length} in the last 7 days`} />
+        <Stat l="💪 Resisted" v={`${resisted + gave ? Math.round((resisted / (resisted + gave)) * 100) : 0}%`} s={`${resisted} of ${resisted + gave}`} />
+        <Stat l="🫠 Gave in" v={gave} />
+      </Stats>
+      <div className="pie-grid">
+        <Card><Pie title="🌊 Urges you get most" data={count((r) => r.what)} mode="bar" /></Card>
+        <Card><Pie title="🎯 What you did" data={count((r) => r.outcome)} mode="bar" /></Card>
+        {Object.keys(resistBy).length ? <Card><Pie title="💪 % resisted, by urge" data={resistBy} mode="bar" /></Card> : null}
+        <Card><Pie title="🕰️ When they come" data={count((r) => r.tod)} mode="bar" /></Card>
+        <Card><Pie title="🔍 What triggers them" data={count((r) => String(r.why || '').trim())} mode="bar" /></Card>
+      </div>
+    </>
   );
 }
 

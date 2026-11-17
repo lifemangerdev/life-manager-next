@@ -3,7 +3,7 @@ import { createElement as h, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import { C } from '@/lib/config';
-import { UPDATES } from '@/lib/updates';
+import { UPDATES, updateItem } from '@/lib/updates';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const store: any = { S: { prof: {}, me: {} }, list: () => [], add() {}, del() {}, patch() {}, setKey() {}, vault: 'off' };
@@ -16,8 +16,12 @@ it('🆕 Settings › Updates: a timeline, newest first, marks what’s new sinc
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Updates)); });
   expect(el.querySelectorAll('.wn-tl > li').length).toBe(UPDATES.length);
-  expect(el.querySelectorAll('.wn-tl > li.new').length).toBe(UPDATES.filter((u) => u.date > '2026-11-14').length);
-  expect(localStorage.getItem('lifemgr-updates-seen')).toBe(UPDATES[0].date);
+  // new: a release with an update after the last look; each update shows when it went live
+  const last = (u: any) => u.items.map((x: string) => updateItem(x).at).sort().pop() || '';
+  expect(el.querySelectorAll('.wn-tl > li.new').length).toBe(UPDATES.filter((u) => last(u) > '2026-11-14').length);
+  expect(localStorage.getItem('lifemgr-updates-seen')).toBe(last(UPDATES[0]));
+  expect(el.querySelector('.wn-at')?.textContent).toMatch(/🕒 .+ · \d{1,2}:\d{2}/);
+  expect(UPDATES.every((u) => u.items.every((x) => updateItem(x).at))).toBe(true);
   await act(async () => { ([...el.querySelectorAll('[role=tab]')].find((b) => b.textContent === 'Mood') as HTMLButtonElement).click(); });
   expect(el.querySelectorAll('.wn-tl > li').length).toBe(UPDATES.filter((u) => u.areas.includes('Mood')).length);
 });
