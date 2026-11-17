@@ -28,7 +28,7 @@ export const UPDATES: Update[] = [
       '💧 Water reminders: a 250 ml glass at a time to your daily goal, between waking and sleep, none from 45 min before a meal to 1 hr after (Settings › Reminders)',
       '⚡ Vision and Goals › All: Buy ASAP items stay out of the ✅ Todo section (they have their own)',
       '💼 Work mode hides Weaknesses and Bags (lists and their overview cards)',
-      '🪪 Docs: one page divided into 🏛️ Government docs and 📁 Other docs; government docs are separate for 👤 Personal (Aadhaar, PAN, Voter ID, Passport, Driving Licence, Birth Certificate) and 💼 Work (GST, company PAN, licences…: a work document ticked 🏛️ Government), with buttons to jump to each and a count of what you saved',
+      '🪪 Docs: one page divided into 🏛️ Government docs and 📁 Other docs; government docs are separate for 👤 Personal (Aadhaar, PAN, Voter ID, Passport, Driving Licence, Birth Certificate) and 💼 Work (GST, company PAN, licences…: a work document ticked 🏛️ Government), each document type a card (✅ saved · ＋ not added yet · ⌛ expiring) that opens as its page; buttons jump to each section',
       '🏭 Lists › Business natures (Work): the kinds of business, offered on organizations and your business profile; each opens as a page with its vendors, leads and customers',
       '➕ A role’s page: pick an existing contact to give them that designation; 🗑️ deleted roles stay deleted',
       '🧑‍💼 Roles (designations): Personal / Work / Both like the budget; a cover photo; each role opens as a page with its people',

@@ -1,7 +1,7 @@
 'use client';
 import { ComponentType, useState } from 'react';
 import { DOC_LINKS, onSide, Side, sideDefaults } from '@/lib/config';
-import { Tabbed } from '../ui';
+import { FullView, Tabbed } from '../ui';
 import { useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
 import { Crud } from '../Crud';
@@ -36,6 +36,13 @@ const DOC_GROUPS: { g: string; i: string; items: DocSection[] }[] = [
   },
 ];
 
+/** The soonest expiry (within 90 days, or already past) among saved documents, for a card's ⌛ badge. */
+const expiry = (rows: any[]) => {
+  const today = new Date(new Date().toDateString()).getTime();
+  const days = rows.map((r) => r.expd || r.valid).filter(Boolean).map((d) => Math.round((new Date(String(d)).getTime() - today) / 864e5)).filter((d) => !isNaN(d) && d <= 90).sort((a, b) => a - b);
+  return days.length ? { days: days[0] } : null;
+};
+
 /** Docs in tabs: 🗂️ All, 👤 Personal, 💼 Work. */
 /** A document's name, as budget items show it. */
 const docTitle = (k: string, r: any) => { const n = DOC_LINKS.find(([c]) => c === k)?.[1]; return String((typeof n === 'function' ? n(r) : n ? r[n] : '') || 'Document'); };
@@ -58,6 +65,7 @@ export function DocsSide({ side }: { side: Side }) {
   const scope = useScope();
   const workOnly = side === 'work' || scope === 'work';
   const [query, setQuery] = useState('');
+  const [open, setOpen] = useState<DocSection | null>(null);
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const matches = (d: DocSection, r?: any) => {
     const text = [d.t, r?.title, r?.no, r?.qual, r?.board, r?.year, r?.by, r?.notes, ...(r?.tags || []), r?.docImage?.name, r?.docPdf?.name, r?.att?.name].filter(Boolean).join(' ').toLocaleLowerCase();
@@ -92,6 +100,7 @@ export function DocsSide({ side }: { side: Side }) {
   const unlink = (k: string, r: any) => linkedBud(k, r).forEach((b: any) => patch('bud', b.id, { docs: ([] as string[]).concat(b.docs || []).filter((x) => x !== `${k}:${r.id}`) }));
   // opens ticked when it's in the budget, with what it costs there
   const prep = (k: string) => (r: any) => { const b = linkedBud(k, r)[0]; return { ...r, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '' }; };
+  const body = (d: DocSection) => (d.page ? <d.page /> : <Crud key={`${side}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && (!d.only || d.only(r)) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' ? 'work' : side), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />);
   return (
     <>
       <div className="lbar" role="search" aria-label="Search documents" style={{ gap: 8, marginBottom: 12 }}>
@@ -101,7 +110,7 @@ export function DocsSide({ side }: { side: Side }) {
         {query ? <button type="button" className="fclear" onClick={() => setQuery('')}>Clear search</button> : null}
       </div>
       {!shownGroups.length ? <p role="status">No documents match “{query.trim()}”. Try another search or clear it.</p> : null}
-      {shownGroups.length > 1 ? (
+      {shownGroups.length > 1 && !words.length ? (
         <nav className="dgrp-jump" aria-label="Document groups">
           {shownGroups.map((grp) => <a key={grp.g} href={`#dgrp-${side}-${grp.i}`} onClick={(e) => { e.preventDefault(); document.getElementById(`dgrp-${side}-${grp.i}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}>{grp.i} {grp.g} <span className="mu">({savedIn(grp)})</span></a>)}
         </nav>
@@ -109,14 +118,34 @@ export function DocsSide({ side }: { side: Side }) {
       {shownGroups.map((grp) => (
         <section key={grp.g} id={`dgrp-${side}-${grp.i}`} className="dgrp-box" aria-label={grp.g}>
           <h2 className="dgrp">{grp.i} {grp.g} <span className="mu">({savedIn(grp)})</span></h2>
-          {grp.items.map((d) => (
+          {words.length ? grp.items.map((d) => (
+            // 🔎 searching: the matching documents, right here
             <section key={d.id || d.k} id={`doc-${side}-${d.id || d.k}`} className="dsec">
               <h3>{d.i} {d.t}</h3>
-              {d.page ? <d.page /> : <Crud key={`${side}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && (!d.only || d.only(r)) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' ? 'work' : side), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />}
+              {body(d)}
             </section>
-          ))}
+          )) : (
+            <div className="doc-grid">
+              {grp.items.map((d) => {
+                const rows = d.page ? [] : rowsOf(d), due = expiry(rows);
+                return (
+                  <button key={d.id || d.k} type="button" className={`doc-card${rows.length || d.page ? ' has' : ''}`} onClick={() => setOpen(d)} aria-label={`Open ${d.t}`}>
+                    <span className="doc-ic" aria-hidden>{d.i}</span>
+                    <b>{d.t}</b>
+                    <span className="mu">{d.page ? 'Photos' : rows.length ? `✅ ${rows.length} saved` : '＋ Not added yet'}</span>
+                    {due ? <span className={`tag${due.days < 0 ? ' bad' : ''}`}>{due.days < 0 ? '⌛ Expired' : `⌛ Expires in ${due.days} d`}</span> : null}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </section>
       ))}
+      {open ? (
+        <FullView title={`${open.i} ${open.t}`} onClose={() => setOpen(null)}>
+          {body(open)}
+        </FullView>
+      ) : null}
     </>
   );
 }

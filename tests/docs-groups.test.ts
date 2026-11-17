@@ -17,6 +17,12 @@ it('🪪 Docs is one page divided into Government docs and Other docs', async ()
   expect(boxes.map((b) => b.querySelector('h2')?.textContent)).toEqual(['🏛️ Government docs (2)', '📁 Other docs (1)']);
   expect(boxes[0].textContent).toContain('Passport'); expect(boxes[1].textContent).toContain('Marksheets');
   expect([...el.querySelectorAll('.dgrp-jump a')].length).toBe(2);
+  // each document type is a card: saved or not yet; one opens as its page
+  const aadhaar = el.querySelector('[aria-label="Open Aadhaar Card"]') as HTMLButtonElement;
+  expect(aadhaar.textContent).toContain('1 saved');
+  expect((el.querySelector('[aria-label="Open Voter ID"]') as HTMLElement).textContent).toContain('Not added yet');
+  await act(async () => { aadhaar.click(); });
+  expect(document.querySelectorAll('table, .card, .lrow').length).toBeGreaterThan(0);
 });
 
 it('🏛️ government docs are separate for Personal and Work', async () => {
@@ -25,9 +31,9 @@ it('🏛️ government docs are separate for Personal and Work', async () => {
   const render = async (side: string) => { const el = document.createElement('div'); document.body.append(el); await act(async () => { createRoot(el).render(h(DocsSide, { side } as any)); }); return [...el.querySelectorAll('.dgrp-box')]; };
   const work = await render('work');
   expect(work.map((b) => b.querySelector('h2')?.textContent)).toEqual(['🏛️ Government docs (1)', '📁 Other docs (1)']);
-  expect(work[0].textContent).toContain('GST certificate'); expect(work[0].textContent).not.toContain('Aadhaar');
-  expect(work[1].textContent).toContain('Office rent agreement'); expect(work[1].textContent).not.toContain('GST certificate');
+  expect(work[0].textContent).toContain('Business Government Docs✅ 1 saved'); expect(work[0].textContent).not.toContain('Aadhaar');
+  expect(work[1].textContent).toContain('My Documents✅ 1 saved');
   const life = await render('life');
   expect(life[0].textContent).toContain('Aadhaar'); expect(life[0].textContent).not.toContain('Business Government Docs');
-  expect(life[1].textContent).toContain('Home insurance'); expect(life[1].textContent).not.toContain('Office rent');
+  expect(life[1].textContent).toContain('My Documents✅ 1 saved');
 });
