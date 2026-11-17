@@ -3,7 +3,7 @@ import { C } from '@/lib/config';
 
 it('a time entry\'s form comes in Main, Time and Other boxes, every field in one', () => {
   expect(C.tt.sections).toEqual([
-    ['📝 Main', ['task', 'cat', 'work', 'wcat', 'todoId']],
+    ['📝 Main', ['task', 'cat', 'tags', 'work', 'wcat', 'todoId']],
     ['⏱️ Time', ['date', 'start', 'end', 'mins']],
     ['🗂️ Other', ['plc', 'room', 'with', 'notes']],
   ]);

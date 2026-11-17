@@ -992,7 +992,7 @@ export const C: Record<string, Collection> = {
     sort: 'date',
     // the add / edit form in three boxes: what it was, when, and the rest
     sections: [
-      ['📝 Main', ['task', 'cat', 'work', 'wcat', 'todoId']],
+      ['📝 Main', ['task', 'cat', 'tags', 'work', 'wcat', 'todoId']],
       ['⏱️ Time', ['date', 'start', 'end', 'mins']],
       ['🗂️ Other', ['plc', 'room', 'with', 'notes']],
     ],
