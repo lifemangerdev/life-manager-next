@@ -12,6 +12,10 @@ import { today } from '@/lib/util';
 const ENDPOINT = () => ((window as any).Capacitor?.isNativePlatform?.() ? 'https://life-manager-next.vercel.app/api/ask' : '/api/ask');
 
 type Msg = { role: 'user' | 'assistant'; content: string };
+// ✨ Claude or 🔷 Gemini (Google) answers, remembered in this browser
+type AI = 'claude' | 'gemini';
+const AI_KEY = 'lifemgr-ask-ai';
+const AI_NAME: Record<AI, string> = { claude: '✨ Claude', gemini: '🔷 Gemini' };
 
 export function AskClaude() {
   const [open, setOpen] = useState(false);
@@ -19,6 +23,10 @@ export function AskClaude() {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [ai, setAiState] = useState<AI>('claude');
+  useEffect(() => { try { if (localStorage.getItem(AI_KEY) === 'gemini') setAiState('gemini'); } catch {} }, []);
+  const setAi = (v: AI) => { setAiState(v); setErr(''); try { localStorage.setItem(AI_KEY, v); } catch {} };
+  const who = ai === 'gemini' ? 'Gemini' : 'Claude';
   const end = useRef<HTMLDivElement>(null);
   // 🎤 speak the question (the browser's speech recognition; Chrome / Edge / Safari / Android)
   const [listening, setListening] = useState(false);
@@ -56,24 +64,26 @@ export function AskClaude() {
       const r = await fetch(ENDPOINT(), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${data.session?.access_token || ''}` },
-        body: JSON.stringify({ messages: next, today: today() }),
+        body: JSON.stringify({ messages: next, today: today(), provider: ai }),
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.answer) throw new Error(d.error || `Something went wrong (${r.status}).`);
       setMsgs([...next, { role: 'assistant', content: d.answer }]);
     } catch (x: any) {
-      setErr(x?.message || 'Couldn’t reach Claude. Try again.');
+      setErr(x?.message || `Couldn’t reach ${who}. Try again.`);
       setMsgs(msgs); setQ(text); // put the question back to retry
     } finally { setBusy(false); }
   };
 
   return (
     <>
-      <button type="button" className="ask-fab" onClick={() => setOpen(!open)} title="Ask Claude about your data" aria-expanded={open}>✨ Ask Claude</button>
+      <button type="button" className="ask-fab" onClick={() => setOpen(!open)} title={`Ask ${who} about your data`} aria-expanded={open}>{ai === 'gemini' ? '🔷' : '✨'} Ask {who}</button>
       {open ? (
-        <div className="ask-panel" role="dialog" aria-label="Ask Claude">
+        <div className="ask-panel" role="dialog" aria-label={`Ask ${who}`}>
           <div className="ask-hd">
-            <b>✨ Ask Claude</b>
+            <span className="ask-ai" role="radiogroup" aria-label="Answered by">
+              {(Object.keys(AI_NAME) as AI[]).map((a) => <button key={a} type="button" role="radio" aria-checked={ai === a} className={'fclear' + (ai === a ? ' set' : '')} onClick={() => setAi(a)}>{AI_NAME[a]}</button>)}
+            </span>
             <span>
               {msgs.length ? <button type="button" className="fclear" onClick={() => { setMsgs([]); setErr(''); }}>New chat</button> : null}
               <button type="button" className="x" aria-label="Close" onClick={() => setOpen(false)}>✕</button>
@@ -82,7 +92,7 @@ export function AskClaude() {
           <div className="ask-body">
             {!msgs.length ? (
               <div className="mu" style={{ fontSize: 13 }}>
-                Ask anything about what you’ve added in Life Manager — Claude answers only from your own data.
+                Ask anything about what you’ve added in Life Manager — {who} answers only from your own data.
                 <div className="ask-eg">
                   {['How much did I spend on food this month?', 'Which habits did I miss most this week?', 'What tasks are overdue?', 'How am I doing on my goals?'].map((x) => (
                     <button key={x} type="button" className="tag" onClick={() => setQ(x)}>{x}</button>

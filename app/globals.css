@@ -1219,3 +1219,5 @@ body.jr-paper :is(.jr-money,.jr-food,.day-moods,.day-spent) :is(h4,.mu){color:#7
 .password-input .password-gen{right:34px}.password-input:has(.password-gen) input{padding-right:68px}.password-note{position:absolute;left:0;top:100%;font-size:11px;margin-top:2px;white-space:nowrap}
 .password-cand{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:30;display:flex;flex-direction:column;gap:6px;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--sf);box-shadow:0 6px 18px rgba(0,0,0,.12)}.password-cand-v{font-size:15px;letter-spacing:.5px;word-break:break-all;padding:6px 8px;border-radius:6px;background:color-mix(in srgb,var(--bd) 35%,transparent)}.password-cand-act{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .water-bar{height:6px;border-radius:99px;background:var(--bd);overflow:hidden;margin:2px 0 10px}.water-bar i{display:block;height:100%;background:#3a86ff}
+
+.ask-ai{display:inline-flex;gap:4px;flex-wrap:wrap}.ask-ai button{font-weight:600}

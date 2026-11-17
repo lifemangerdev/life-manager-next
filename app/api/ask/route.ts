@@ -1,12 +1,14 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 import { aggregate, overview, searchRows, sectionsFrom } from '@/lib/askdata';
+import { askGemini } from '@/lib/askgemini';
 
 /**
  * ✨ Ask Claude: answers a question about the signed-in user's own Life Manager data. The data is read here with their
  * login (not uploaded: it can be far bigger than a request), and Claude looks up what it needs (lib/askdata) — passwords,
  * card / ID numbers and photos are never shown to it. Only signed-in users can call it (their Supabase session is checked).
- * Needs ANTHROPIC_API_KEY in the deployment's environment.
+ * Needs ANTHROPIC_API_KEY in the deployment's environment; 🔷 with `provider: "gemini"` it asks Google's Gemini instead
+ * (GEMINI_API_KEY, see lib/askgemini).
  */
 export const maxDuration = 120;
 
@@ -59,8 +61,6 @@ export function OPTIONS() {
 }
 
 export async function POST(req: Request) {
-  if (!process.env.ANTHROPIC_API_KEY) return json({ error: 'Ask Claude isn’t set up yet: add ANTHROPIC_API_KEY to the site’s environment variables.' }, 503);
-
   // only signed-in users
   const token = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || '', anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || '';
@@ -68,12 +68,14 @@ export async function POST(req: Request) {
   const { data: who, error: authErr } = await createClient(url, anon).auth.getUser(token);
   if (authErr || !who?.user) return json({ error: 'Please log in again.' }, 401);
 
-  let body: { messages?: Anthropic.Beta.BetaMessageParam[]; today?: string };
+  let body: { messages?: Anthropic.Beta.BetaMessageParam[]; today?: string; provider?: string };
   try { body = await req.json(); } catch { return json({ error: 'Bad request.' }, 400); }
   const messages = (body.messages || []).filter((m) => (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim());
   // every call is paid for: nobody signed in can send an endless chat or an oversized question
   if (messages.length > MAX_TURNS || messages.some((m) => String(m.content).length > MAX_TURN_CHARS)) return json({ error: 'That’s too long. Start a new chat, or ask something shorter.' }, 413);
   if (!messages.length || messages[messages.length - 1].role !== 'user') return json({ error: 'Ask a question.' }, 400);
+  const gemini = body.provider === 'gemini';
+  if (!gemini && !process.env.ANTHROPIC_API_KEY) return json({ error: 'Ask Claude isn’t set up yet: add ANTHROPIC_API_KEY to the site’s environment variables.' }, 503);
 
   // the user's data, read here with their own login (row-level security: only their rows), not uploaded with the question
   const db = createClient(url, anon, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false } });
@@ -81,6 +83,12 @@ export async function POST(req: Request) {
   if (dbErr) return json({ error: 'Couldn’t read your data. Try again.' }, 502);
   const S = sectionsFrom(rows || []);
   const run = (name: string, input: any) => (name === 'search_rows' ? searchRows(S, input) : name === 'aggregate' ? aggregate(S, input) : { error: `Unknown tool ${name}` });
+
+  const overviewText = `<data_overview today="${String(body.today || '').slice(0, 10)}">\n${overview(S)}\n</data_overview>`;
+  if (gemini) {
+    const g = await askGemini({ system: `${SYSTEM}\n\n${overviewText}`, messages: messages as { role: 'user' | 'assistant'; content: string }[], tools: TOOLS as any, run, maxSteps: MAX_STEPS });
+    return 'answer' in g ? json({ answer: g.answer }) : json({ error: g.error }, g.status);
+  }
 
   const client = new Anthropic();
   const convo: Anthropic.Beta.BetaMessageParam[] = [...messages];
@@ -97,7 +105,7 @@ export async function POST(req: Request) {
         system: [
           { type: 'text', text: SYSTEM },
           // the overview, cached so the lookups and follow-up questions cost less
-          { type: 'text', text: `<data_overview today="${String(body.today || '').slice(0, 10)}">\n${overview(S)}\n</data_overview>`, cache_control: { type: 'ephemeral' } },
+          { type: 'text', text: overviewText, cache_control: { type: 'ephemeral' } },
         ],
         messages: convo,
       });
