@@ -684,7 +684,7 @@ function AppShell() {
         {scope === 'work' ? null : <JournalFab go={go} here={route.tab === 'jr'} />}
         <MoodCheckIn />
         <Countdown />
-        <TimerNudge />
+        <TimerNudge go={go} />
         <SitReminder />
         {scope === 'work' ? null : <WaterReminder />}
         <LockScreen />

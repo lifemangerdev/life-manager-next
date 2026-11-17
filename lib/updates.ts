@@ -16,7 +16,7 @@ export const UPDATES: Update[] = [
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
       '@2026-11-17 23:19 🕒 Schedule opens in the Day view, scrolled to now (📋 Activities if you pick it)',
-      '@2026-11-17 23:19 ⏺ A Time Tracker timer running for 5 minutes chimes once with a "still running" card (a phone notification in the Android app)',
+      '@2026-11-17 23:30 ⏱️ No Time Tracker timer running for 5 minutes (while you’re awake): one chime and a “No timer running” card with ▶ Start (a phone notification in the Android app)',
       '@2026-11-17 23:19 📱 Time Tracker entries open as a List on a phone',
       '@2026-11-17 17:05 ⏳ Ask (Gemini or Claude) can start a live countdown ("10 minute timer"), and start or stop the Time Tracker, straight away',
       '@2026-11-17 17:05 🔖 Time Tracker: add tags when you start a timer (after Category), kept on the saved entry',
