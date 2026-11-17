@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { releasePopup, takePopup } from '@/lib/popupTurn';
 import { WATER_GOAL, fmtWater } from '@/lib/config';
 import { dndOn } from '@/lib/dnd';
 import { useStore } from '@/lib/store';
@@ -41,7 +42,7 @@ export function WaterReminder() {
       let last: number | null = null;
       try { const v = JSON.parse(localStorage.getItem(LAST) || 'null'); if (v?.day === today()) last = v.m; } catch {}
       const r = waterDue({ now, wake: L.wake, sleep: L.sleep, goal: L.goal, drunk: L.drunk, last, meals: L.meals });
-      if (!r.due) return;
+      if (!r.due || !takePopup('water')) return;
       try { localStorage.setItem(LAST, JSON.stringify({ day: today(), m: now })); } catch {}
       setOpen(true);
       if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
@@ -52,6 +53,8 @@ export function WaterReminder() {
     const t = setInterval(check, 60000);
     return () => { clearTimeout(first); clearInterval(t); };
   }, [on]);
+  // 🪧 closed (or gone): the next reminder may take its turn
+  useEffect(() => (open ? () => releasePopup('water') : undefined), [open]);
   if (!open) return null;
   const drank = () => {
     const d = new Date();

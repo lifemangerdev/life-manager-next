@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { releasePopup, takePopup } from '@/lib/popupTurn';
 import { MOODS } from '@/lib/config';
 import { dndOn } from '@/lib/dnd';
 import { useStore } from '@/lib/store';
@@ -36,12 +37,14 @@ export function MoodCheckIn() {
     const check = () => {
       const now = new Date(), { rows, prof } = live.current;
       const lastLogged = rows.reduce((a: number, r: any) => Math.max(a, Date.parse(r.created || `${r.date}T${r.time || '12:00'}`) || 0), 0);
-      if (!dndOn(prof || {}, now) && moodDue(now, every, lastLogged, +read(ASKED) || 0, +read(SNOOZE) || 0)) { write(ASKED, String(now.getTime())); setOpen(true); }
+      if (!dndOn(prof || {}, now) && moodDue(now, every, lastLogged, +read(ASKED) || 0, +read(SNOOZE) || 0) && takePopup('mood')) { write(ASKED, String(now.getTime())); setOpen(true); }
     };
     const first = setTimeout(check, 20000);
     const t = setInterval(check, 60000);
     return () => { clearTimeout(first); clearInterval(t); };
   }, [every]);
+  // 🪧 closed (or gone): the next reminder may take its turn
+  useEffect(() => (open ? () => releasePopup('mood') : undefined), [open]);
   if (!open) return null;
   const log = (m: string) => {
     const d = new Date();

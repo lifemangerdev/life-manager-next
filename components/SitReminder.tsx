@@ -1,5 +1,6 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
+import { releasePopup, takePopup } from '@/lib/popupTurn';
 import { dndOn } from '@/lib/dnd';
 import { useStore } from '@/lib/store';
 
@@ -43,7 +44,7 @@ export function SitReminder() {
       const start = read(SIT_START), last = read(SIT_LAST);
       if (now - last >= BREAK_MS) return; // away: already a break
       if (dndOn(live.current.prof || {}, new Date(now))) return;
-      if (sitDue(start, now, every, snooze.current)) {
+      if (sitDue(start, now, every, snooze.current) && takePopup('sit')) {
         setOpen(true);
         if (document.hidden && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
           try { new Notification('🧍 Time to stand up', { body: `You've been at it for ${Math.round((now - start) / 60e3)} minutes. Stretch, walk, drink some water.` }); } catch {}
@@ -52,6 +53,8 @@ export function SitReminder() {
     }, 30e3);
     return () => { evs.forEach((e) => window.removeEventListener(e, onAct)); clearInterval(t); };
   }, [every]);
+  // 🪧 closed (or gone): the next reminder may take its turn
+  useEffect(() => (open ? () => releasePopup('sit') : undefined), [open]);
   if (!open) return null;
   const mins = Math.round((Date.now() - read(SIT_START)) / 60e3);
   const took = () => { const n = Date.now(); write(SIT_START, n); write(SIT_LAST, n); snooze.current = 0; setOpen(false); };
