@@ -15,6 +15,10 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-17 17:05 ⏳ Ask (Gemini or Claude) can start a live countdown ("10 minute timer"), and start or stop the Time Tracker, straight away',
+      '@2026-11-17 17:05 🔖 Time Tracker: add tags when you start a timer (after Category), kept on the saved entry',
+      '@2026-11-17 17:05 🔎 On a phone, list search boxes are one line tall again',
+      '@2026-11-17 17:05 😊 Lists › Feelings, mood & urges (renamed)',
       '@2026-11-17 16:52 🗑️ Deleted items: anything you delete can be restored (Undo, or Restore from the recovery bar); removing for good is a second step',
       '@2026-11-17 16:52 🛟 Safer backups: a restore first saves a recovery backup and checks the file is a real Life Manager backup',
       '@2026-11-17 16:52 ⭐ Favorite pages: pin up to seven pages at the top of the sidebar',

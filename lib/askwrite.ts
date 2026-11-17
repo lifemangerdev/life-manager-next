@@ -6,7 +6,10 @@
 import { C } from './config';
 import { BINARY, SECRET, type Sections } from './askdata';
 
-export type AskAction = { op: 'add' | 'update'; section: string; id?: string | number; values: Record<string, any>; label?: string };
+export type AskAction = { op: 'add' | 'update'; section: string; id?: string | number; values: Record<string, any>; label?: string }
+  // ⏱️ timer actions run straight away (like tapping Start / Stop), no Apply
+  | { op: 'tracker-start'; task: string; cat: string; label?: string } | { op: 'tracker-stop'; label?: string }
+  | { op: 'countdown-start'; mins: number; name: string; label?: string } | { op: 'countdown-stop'; label?: string };
 
 const pairs = { type: 'array', description: 'The fields to set, each as { field, value }. Field names are the section\'s field keys (see the overview, or the error listing them). Dates YYYY-MM-DD, times HH:MM, numbers as plain digits.', items: { type: 'object', properties: { field: { type: 'string' }, value: { type: 'string' } }, required: ['field', 'value'] } };
 
@@ -22,7 +25,16 @@ export const WRITE_TOOLS = [
     input_schema: { type: 'object', properties: { section: { type: 'string' }, id: { type: 'string', description: 'The entry\'s id from search_rows' }, fields: pairs, summary: { type: 'string' } }, required: ['section', 'id', 'fields'] },
   },
 ];
-export const isWriteTool = (name: string) => name === 'add_row' || name === 'update_row';
+export const isWriteTool = (name: string) => name === 'add_row' || name === 'update_row' || name in TIMER_TOOLS_BY_NAME;
+
+/** ⏱️ The Time Tracker and a ⏳ countdown: done as soon as the answer arrives. */
+export const TIMER_TOOLS = [
+  { name: 'start_time_tracker', description: 'Start the Time Tracker on a task now (a timer already running is stopped and saved first). Runs straight away.', input_schema: { type: 'object', properties: { task: { type: 'string', description: 'What the user is doing, e.g. "Reading", "Client call"' }, category: { type: 'string', description: 'Its category if clear (e.g. Work, Study, Health); else leave out' } }, required: ['task'] } },
+  { name: 'stop_time_tracker', description: 'Stop the running Time Tracker and save its entry. Runs straight away.', input_schema: { type: 'object', properties: { note: { type: 'string' } } } },
+  { name: 'start_countdown', description: 'Start a live countdown timer (e.g. "10 minute timer", "remind me in 25 min to check the oven"). It shows ticking in the app and alerts when it ends. Runs straight away.', input_schema: { type: 'object', properties: { minutes: { type: 'number', description: 'Length in minutes (decimals allowed, e.g. 0.5 = 30 s)' }, label: { type: 'string', description: 'What it is for, e.g. "Tea", "Break"' } }, required: ['minutes'] } },
+  { name: 'stop_countdown', description: 'Cancel the running countdown timer.', input_schema: { type: 'object', properties: { note: { type: 'string' } } } },
+];
+const TIMER_TOOLS_BY_NAME: Record<string, true> = Object.fromEntries(TIMER_TOOLS.map((t) => [t.name, true]));
 
 /** Fields Ask may write on a list: its own fields (plus Personal / Work), never secrets, ID numbers or files. */
 export const writableFields = (section: string) => {
@@ -35,6 +47,21 @@ const numberField = (section: string, n: string) => C[section]?.f?.some((f: any)
 
 /** Check one proposal (against the lists, their fields and, for a change, the entry) and keep it; the result goes back to the model. */
 export function propose(S: Sections, name: string, input: any, out: AskAction[]) {
+  if (name === 'start_time_tracker') {
+    const task = String(input?.task || '').trim().slice(0, 120);
+    if (!task) return { error: 'Say what the timer is for (task).' };
+    out.push({ op: 'tracker-start', task, cat: String(input?.category || '').trim().slice(0, 60) || 'Other', label: `⏱️ Time Tracker started: ${task}` });
+    return { status: 'done', note: 'The Time Tracker is running on it now.' };
+  }
+  if (name === 'stop_time_tracker') { out.push({ op: 'tracker-stop', label: '⏹️ Time Tracker stopped and saved' }); return { status: 'done', note: 'Stopped; its entry is saved (if one was running).' }; }
+  if (name === 'start_countdown') {
+    const mins = +input?.minutes;
+    if (!(mins > 0) || mins > 24 * 60) return { error: 'Give the length in minutes (more than 0, at most 24 hours).' };
+    const nm = String(input?.label || '').trim().slice(0, 80) || 'Timer';
+    out.push({ op: 'countdown-start', mins, name: nm, label: `⏳ Countdown: ${nm} · ${mins < 1 ? `${Math.round(mins * 60)} s` : `${+mins.toFixed(1)} min`}` });
+    return { status: 'done', note: 'The countdown is running in the app now.' };
+  }
+  if (name === 'stop_countdown') { out.push({ op: 'countdown-stop', label: '⏹️ Countdown cancelled' }); return { status: 'done' }; }
   const section = String(input?.section || '');
   const ok = writableFields(section);
   if (!ok) return { error: `"${section}" isn't a list that can be added to. Use a list key such as exp, inc, todo, goal, con, note, water, meal, hab, ev.` };

@@ -22,5 +22,15 @@ it('✍️ a dropdown value must be one of its options', async () => {
   const [k, f] = sel; const out: AskAction[] = [];
   expect((propose({}, 'add_row', { section: k, fields: [{ field: f.n, value: 'zzz-not-an-option' }] }, out) as any).error).toContain('Options:');
   expect(propose({}, 'add_row', { section: k, fields: [{ field: f.n, value: String(f.o[0]).toUpperCase() }] }, out)).toMatchObject({ status: 'proposed' });
-  expect(out[0].values[f.n]).toBe(f.o[0]);
+  expect((out[0] as any).values[f.n]).toBe(f.o[0]);
+});
+
+it('⏱️ Ask starts / stops the Time Tracker and a countdown straight away', () => {
+  const out: AskAction[] = [];
+  expect(propose({}, 'start_time_tracker', { task: 'Reading', category: 'Study' }, out)).toMatchObject({ status: 'done' });
+  expect(propose({}, 'start_countdown', { minutes: 10, label: 'Tea' }, out)).toMatchObject({ status: 'done' });
+  expect(propose({}, 'start_countdown', { minutes: 0 }, out)).toHaveProperty('error');
+  expect(propose({}, 'stop_time_tracker', {}, out)).toMatchObject({ status: 'done' });
+  expect(out.map((a) => a.op)).toEqual(['tracker-start', 'countdown-start', 'tracker-stop']);
+  expect(out[1]).toMatchObject({ mins: 10, name: 'Tea' });
 });

@@ -7,6 +7,8 @@ import { useScope } from '@/lib/scope';
 import { C } from '@/lib/config';
 import { sectionLabel } from '@/lib/askdata';
 import type { AskAction } from '@/lib/askwrite';
+import { RUN_KEY, startTimerFor, stopTimer } from '@/lib/timerCore';
+import { startCountdown, stopCountdown } from '@/lib/countdown';
 
 /* ---------- ✨ Ask Claude: questions answered from your own Life Manager data ---------- */
 
@@ -30,7 +32,7 @@ export function AskClaude() {
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const { add, patch, list } = useStore();
+  const { S, add, patch, list, setKey } = useStore();
   const scope = useScope();
   const [ai, setAiState] = useState<AI>('claude');
   useEffect(() => { try { if (localStorage.getItem(AI_KEY) === 'gemini') setAiState('gemini'); } catch {} }, []);
@@ -77,21 +79,31 @@ export function AskClaude() {
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok || !d.answer) throw new Error(d.error || `Something went wrong (${r.status}).`);
-      setMsgs([...next, { role: 'assistant', content: d.answer, ...(Array.isArray(d.actions) && d.actions.length ? { actions: d.actions } : {}) }]);
+      // ⏱️ timer actions happen right away; adds and changes wait for ✅ Apply
+      const acts: Act[] = (Array.isArray(d.actions) ? d.actions : []).map((a: Act) => (runNow(a) ? { ...a, state: 'done' as const } : a));
+      setMsgs([...next, { role: 'assistant', content: d.answer, ...(acts.length ? { actions: acts } : {}) }]);
     } catch (x: any) {
       setErr(x?.message || `Couldn’t reach ${who}. Try again.`);
       setMsgs(msgs); setQ(text); // put the question back to retry
     } finally { setBusy(false); }
   };
 
+  const runNow = (a: Act) => {
+    if (a.op === 'tracker-start') { startTimerFor(a.task, a.cat, '', S[RUN_KEY], add, setKey); return true; }
+    if (a.op === 'tracker-stop') { stopTimer(S[RUN_KEY], add, setKey); return true; }
+    if (a.op === 'countdown-start') { startCountdown(setKey, a.mins, a.name); return true; }
+    if (a.op === 'countdown-stop') { stopCountdown(setKey); return true; }
+    return false;
+  };
   // ✅ Apply: saved through the app like anything you add (Personal / Work from the switch when the list asks it)
   const apply = (mi: number, ai2: number) => {
     const a = msgs[mi]?.actions?.[ai2];
     if (!a || a.state) return;
+    if (runNow(a)) { mark(mi, ai2, 'done'); return; }
     if (a.op === 'add') {
       const sided = C[a.section]?.f?.some((f: any) => f.n === 'share');
       add(a.section, { id: Date.now() + ai2, created: new Date().toISOString(), ...(sided && !a.values.share ? { share: scope === 'work' ? 'Work' : 'Personal' } : {}), ...a.values });
-    } else if (list(a.section).some((r: any) => String(r.id) === String(a.id))) patch(a.section, a.id as any, a.values);
+    } else if (a.op === 'update' && list(a.section).some((r: any) => String(r.id) === String(a.id))) patch(a.section, a.id as any, a.values);
     mark(mi, ai2, 'done');
   };
   const mark = (mi: number, ai2: number, state: 'done' | 'skip') => setMsgs((ms) => ms.map((m, i) => (i !== mi ? m : { ...m, actions: m.actions?.map((x, j) => (j === ai2 ? { ...x, state } : x)) })));
@@ -103,9 +115,11 @@ export function AskClaude() {
       <div className="ask-acts">
         {acts.map((a, j) => (
           <div key={j} className={'ask-act' + (a.state ? ' ' + a.state : '')}>
-            <div><b>{a.op === 'add' ? '➕ Add to' : '✏️ Change in'} {sectionLabel(a.section)}</b></div>
-            <div className="mu">{a.label || Object.entries(a.values).map(([k, v]) => `${k}: ${v}`).join(' · ')}</div>
-            {a.state === 'done' ? <span className="tag">✅ Saved</span> : a.state === 'skip' ? <span className="mu">Skipped</span> : (
+            {a.op === 'add' || a.op === 'update' ? <>
+              <div><b>{a.op === 'add' ? '➕ Add to' : '✏️ Change in'} {sectionLabel(a.section)}</b></div>
+              <div className="mu">{a.label || Object.entries(a.values).map(([k, v]) => `${k}: ${v}`).join(' · ')}</div>
+            </> : <div><b>{a.label}</b></div>}
+            {a.state === 'done' ? <span className="tag">{a.op === 'add' || a.op === 'update' ? '✅ Saved' : '✅ Done'}</span> : a.state === 'skip' ? <span className="mu">Skipped</span> : (
               <span className="ask-act-b"><button type="button" className="btn" onClick={() => apply(mi, j)}>✅ Apply</button><button type="button" className="fclear" onClick={() => mark(mi, j, 'skip')}>Skip</button></span>
             )}
           </div>

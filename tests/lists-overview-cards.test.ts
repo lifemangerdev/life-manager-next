@@ -9,12 +9,12 @@ const store: any = { S: { prof: {}, me: {} }, list: (k: string) => rows[k] || []
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => scope }));
 
-it('Lists › Overview has cards for Values, Activity list, Feelings & mood and Roles (each only where its tab shows)', async () => {
+it('Lists › Overview has cards for Values, Activity list, Feelings, mood & urges and Roles (each only where its tab shows)', async () => {
   const { ListsOverview } = await import('@/components/pages/lists');
   let html = renderToString(h(ListsOverview));
-  for (const t of ['Values', 'Activity list', 'Feelings &amp; mood', 'Roles (designations)', '🙂 Good']) expect(html).toContain(t);
+  for (const t of ['Values', 'Activity list', 'Feelings, mood &amp; urges', 'Roles (designations)', '🙂 Good']) expect(html).toContain(t);
   scope = 'work'; html = renderToString(h(ListsOverview));
-  expect(html).toContain('Roles (designations)'); expect(html).toContain('Competitors'); expect(html).not.toContain('Feelings &amp; mood'); expect(html).not.toContain('Skin care');
+  expect(html).toContain('Roles (designations)'); expect(html).toContain('Competitors'); expect(html).not.toContain('Feelings, mood &amp; urges'); expect(html).not.toContain('Skin care');
   scope = 'life'; html = renderToString(h(ListsOverview));
-  expect(html).toContain('Roles (designations)'); expect(html).not.toContain('Competitors'); expect(html).toContain('Feelings &amp; mood');
+  expect(html).toContain('Roles (designations)'); expect(html).not.toContain('Competitors'); expect(html).toContain('Feelings, mood &amp; urges');
 });

@@ -602,7 +602,7 @@ const WORK_HOURS = ['wdays', 'diffHours', 'tOpen', 'tClose', ...WEEK_DAYS.map((d
 
 /** 😊 Moods, best first (the order the charts and averages use), and the feelings to pick from. */
 export const MOODS = ['😄 Great', '🙂 Good', '😐 Okay', '😔 Bad', '😢 Terrible'];
-// 🌊 Lists › Feelings & mood › Urges: the urges it starts with (any other can be typed)
+// 🌊 Lists › Feelings, mood & urges › Urges: the urges it starts with (any other can be typed)
 export const URGES = ['🍺 Alcohol', '🚬 Smoking', '🔞 Masturbation', '📺 Watch TV', '📱 Phone scrolling', '🎮 Gaming', '🍔 Junk food', '🍬 Sugar', '☕ Caffeine', '🛍️ Shopping', '😴 Oversleep'];
 export const URGE_OUTCOMES = ['💪 Resisted', '⏳ Delayed', '🫠 Gave in'];
 export const FEELING_GROUPS: [string, string[]][] = [
@@ -984,7 +984,7 @@ export const C: Record<string, Collection> = {
       // a Todo task, a habit as "hab:<id>", a course as "crs:<id>" or a schedule activity as "sch:<id>" / "schi:<id>" (archived and "No …" habits aren't offered; one already linked still shows its name)
       f('todoId', 'Linked task / habit / course / schedule', '🔗', 'ref', { ref: 'todo', rl: (r) => r.text, none: 'Not linked', opt: true,
         refExtra: (l) => [...l('hab').filter((h: any) => !h.arch && !/^\s*no\b/i.test(String(h.name || ''))).map((h: any) => [`hab:${h.id}`, `🎯 ${h.name}`] as [string, string]), ...l('crs').map((c: any) => [`crs:${c.id}`, `🎓 ${c.title}`] as [string, string]), ...l('sch').map((r: any) => [`sch:${r.id}`, `🗓️ ${r.title}`] as [string, string]), ...l('schi').map((r: any) => [`schi:${r.id}`, `✨ ${r.title}`] as [string, string])] }),
-      f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, search: true }), { ...WORK_F, l: 'Which business or job' }, WCAT_F,
+      f('cat', 'Category', '🏷️', 'select', { vic: PROD_VIC, opts: PROD_OPTS, search: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'e.g. deep work, meeting' }), { ...WORK_F, l: 'Which business or job' }, WCAT_F,
       f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place', refExtra: ROOM_OPTS }), ROOM_F, f('with', 'With', '👥', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts you were with' }),
       f('start', 'Start', '▶️', 'time', { now: true }), f('end', 'End', '⏹️', 'time'),
       f('mins', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes · auto from start / end', fmt: fmtMins }), f('notes', 'Notes', '🗒️'),
@@ -1567,7 +1567,7 @@ export const C: Record<string, Collection> = {
     f('size', 'How many (estimate)', '👥', 'number', { opt: true }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'biz' },
-  // 😊 Lists › Feelings & mood: how you feel through the day (one tap to log, details if you like)
+  // 😊 Lists › Feelings, mood & urges: how you feel through the day (one tap to log, details if you like)
   mood: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕘', 'time', { opt: true }), TOD_F('time'),
     f('mood', 'Mood', '😊', 'select', { o: MOODS, ranked: true, filter: true, pills: true }),
     f('feel', 'Feelings', '💭', 'multi', { o: FEELINGS, groups: FEELING_GROUPS, opt: true, filter: true }),
@@ -1579,7 +1579,7 @@ export const C: Record<string, Collection> = {
     f('with', 'With', '👥', 'ref', { ref: 'con', many: true, search: true, rl: (r) => r.name, rimg: 'photo', opt: true }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', asc: false,
     sections: [['😊 How I feel', ['date', 'time', 'mood', 'feel', 'energy']], ['🔍 Why', ['why', 'plc', 'with']], ['🗂️ Other', ['photo', 'notes']]] },
-  // 🌊 Lists › Feelings & mood › Urges: an urge you felt (alcohol, TV…), how strong, and whether you gave in. No reminders.
+  // 🌊 Lists › Feelings, mood & urges › Urges: an urge you felt (alcohol, TV…), how strong, and whether you gave in. No reminders.
   urge: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕘', 'time', { opt: true }), TOD_F('time'),
     f('what', 'Urge', '🌊', 'combo', { o: URGES, from: [['urge', 'what']], filter: true, ph: 'e.g. Alcohol, Watch TV' }),
     f('strength', 'How strong', '🔥', 'select', { o: ['1 Mild', '2', '3 Strong', '4', '5 Overwhelming'], none: '—', opt: true, filter: true }),
@@ -1739,7 +1739,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Time Tracker' }], hrAfter: true }, // (📱 App usage is a tab inside it)
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings & mood', hideIn: 'work' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
     { k: 'skin', t: 'Skin care', g: 'Belongings', hideIn: 'work' }, { k: 'cloth', t: 'Grooming', g: 'Belongings', hideIn: 'work' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings', hideIn: 'work' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   // 📍 Places (was Lists › Places) and, at work, 🏢 Organization (also in Lists) have their own place under Archive

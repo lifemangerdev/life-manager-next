@@ -66,7 +66,7 @@ export function stopTimer(run: any, add: (k: string, row: any) => void, setKey: 
 export const entryFor = (run: any) => {
   const s = new Date(run.start), e = new Date();
   return {
-    id: Date.now(), date: ld(s), task: run.task, todoId: run.todoId || '', cat: run.cat, work: run.work || '', wcat: run.wcat || '', start: hhmm(s), end: hhmm(e),
+    id: Date.now(), date: ld(s), task: run.task, todoId: run.todoId || '', cat: run.cat, ...(Array.isArray(run.tags) && run.tags.length ? { tags: run.tags } : {}), work: run.work || '', wcat: run.wcat || '', start: hhmm(s), end: hhmm(e),
     mins: Math.max(1, Math.round((e.getTime() - s.getTime()) / 6e4)), notes: '', created: e.toISOString(),
   };
 };

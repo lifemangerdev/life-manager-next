@@ -589,7 +589,7 @@ export const chipValues = (form: HTMLFormElement, name: string) => Array.from(fo
 export const setChipValues = (form: HTMLFormElement, name: string, vals: string[]) =>
   form.querySelector(`[data-chips="${name}"]`)?.dispatchEvent(new CustomEvent('chips:set', { detail: vals }));
 
-function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: string[]; hash?: boolean }) {
+export function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: string[]; hash?: boolean }) {
   const fallback = f.default ? [f.default] : [];
   const [vals, setVals] = useState<string[]>(initial.length ? initial : fallback);
   const [q, setQ] = useState('');

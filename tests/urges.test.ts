@@ -8,7 +8,7 @@ const data: Record<string, any[]> = { urge: [{ id: 1, date: '2026-11-01', what: 
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add: (k: string, r: any) => added.push([k, r]), del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('🌊 Feelings & mood has an Urges tab: pick an urge, tap what you did, it’s logged', async () => {
+it('🌊 Feelings, mood & urges has an Urges tab: pick an urge, tap what you did, it’s logged', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Moods } = await import('@/components/pages/lists');
   const el = document.createElement('div'); document.body.append(el);

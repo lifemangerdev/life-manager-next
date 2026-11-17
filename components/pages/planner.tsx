@@ -3326,7 +3326,7 @@ function fillSection(html: string, re: RegExp, body: string) {
   h.insertAdjacentHTML('afterend', body);
   return box.innerHTML;
 }
-/** 😊 How I felt today?: that day's logs from Lists › Feelings & mood, in the template's own section. */
+/** 😊 How I felt today?: that day's logs from Lists › Feelings, mood & urges, in the template's own section. */
 export function addMoods(html: string, date: string, moods: any[]) {
   const rows = moods.filter((m: any) => m.date === date).sort((a: any, b: any) => String(a.time || '').localeCompare(String(b.time || '')));
   const body = rows.length
@@ -3602,11 +3602,11 @@ export function DayLearning({ date }: { date: string }) {
 }
 
 /** 💰 That day's money in and out, from Finance; follows it like the food log. Balances have no history, so only today's entry shows them. */
-/** 😊 That day's feelings (Lists › Feelings & mood) on its journal entry, with one-tap faces to log one for that day. */
+/** 😊 That day's feelings (Lists › Feelings, mood & urges) on its journal entry, with one-tap faces to log one for that day. */
 export function DayMoods({ date }: { date: string }) {
   const { list } = useStore();
   const nav = useContext(NavCtx);
-  // shown from 📋 Lists › Feelings & mood only: logged there (or from the check-in pop-up), not here
+  // shown from 📋 Lists › Feelings, mood & urges only: logged there (or from the check-in pop-up), not here
   const rows = list('mood').filter((m: any) => m.date === date).sort((a: any, b: any) => String(a.time || '').localeCompare(String(b.time || '')));
   return (
     <div className="day-moods">
@@ -3723,7 +3723,7 @@ export function JournalAnalytics() {
   const byMonth: Record<string, number> = Object.fromEntries(months.map((m) => [new Date(m + '-15T12:00').toLocaleDateString('en-IN', { month: 'short', year: '2-digit' }), r1(avg(rated.filter((r: any) => String(r.date).startsWith(m)).map((r: any) => +r.rate)))]));
   const bands: Record<string, number> = {};
   rated.forEach((r: any) => { const k = r.rate >= 9 ? '🤩 Amazing (9–10)' : r.rate >= 7 ? '🙂 Good (7–8)' : r.rate >= 5 ? '😐 Okay (5–6)' : r.rate >= 3 ? '😕 Rough (3–4)' : '😣 Awful (1–2)'; bands[k] = (bands[k] || 0) + 1; });
-  // 😊 with Feelings & mood: the day's rating against that day's average mood
+  // 😊 with Feelings, mood & urges: the day's rating against that day's average mood
   const SCORE: Record<string, number> = Object.fromEntries(MOODS.map((m, i) => [m, 5 - i]));
   const moodByDay = new Map<string, number[]>();
   list('mood').forEach((m: any) => { const v = SCORE[m.mood]; if (v) moodByDay.set(m.date, [...(moodByDay.get(m.date) || []), v]); });

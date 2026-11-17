@@ -30,6 +30,7 @@ import { flippedTheme, themeNow } from '@/lib/dnd';
 import { AskClaude } from './AskClaude';
 import { JournalFab } from './JournalFab';
 import { MoodCheckIn } from './MoodCheckIn';
+import { Countdown } from './Countdown';
 import { SitReminder } from './SitReminder';
 import { WaterReminder } from './WaterReminder';
 import { PageCover } from './PageCover';
@@ -681,6 +682,7 @@ function AppShell() {
         {S.prof?.tools?.ask === false ? null : <AskClaude />}
         {scope === 'work' ? null : <JournalFab go={go} here={route.tab === 'jr'} />}
         <MoodCheckIn />
+        <Countdown />
         <SitReminder />
         {scope === 'work' ? null : <WaterReminder />}
         <LockScreen />

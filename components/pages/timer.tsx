@@ -7,10 +7,10 @@ import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { useStore } from '@/lib/store';
 import { daysAgo, fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { Crud, Hint, SearchPick, setFieldValue } from '../Crud';
+import { Chips, Crud, Hint, SearchPick, setFieldValue } from '../Crud';
 import { BELL, breathAt, BREATH, breathSession, medLeft, MedStep, OM, roundSecs, SILENT } from '@/lib/breath';
 import { useUsage } from '@/lib/usage';
-import { jobLabel, wcatIcon, wcatValues } from '@/lib/config';
+import { C, jobLabel, wcatIcon, wcatValues } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { activeHabits, isNoHabit } from './planner';
 import { withIcon } from '@/lib/chartIcons';
@@ -310,6 +310,8 @@ function BreathView({ kind, endAt, onEnd, onClose }: { kind: MedKind; endAt: num
   );
 }
 
+// 🔖 the Time Tracker's Tags field, for the start row
+const TT_TAGS = () => C.tt.f.find((f) => f.n === 'tags')!;
 const MED_HERE = 'lifemgr-med-here';
 
 /** Starts a session: until the running timer's planned end, or for the minutes given (which starts a timer for it), or open-ended. */
@@ -386,6 +388,8 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
       wcat: inWork ? String(fd.get('wcat') || selectedTodo?.wcat || '') : '',
       // a planned duration (minutes): an alarm rings when it's over (Reminders)
       ...(+(fd.get('plan') || 0) > 0 ? { plan: +(fd.get('plan') || 0) } : {}),
+      // 🔖 its tags, kept on the entry it saves
+      ...(() => { const tags = [...new Set(fd.getAll('tags').flatMap((v) => String(v).split(',')).map((x) => x.trim().replace(/^#/, '')).filter(Boolean))]; return tags.length ? { tags } : {}; })(),
       start: new Date().toISOString(),
     });
   };
@@ -474,6 +478,11 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
           <input type="hidden" name="cat" value={cat} />
         </label>
       )}
+      {/* 🔖 tags, after the category */}
+      <label style={{ flex: '1 1 180px' }}>
+        🔖 Tags
+        <Chips f={TT_TAGS()} k="tt" hash initial={[]} />
+      </label>
       {/* the job / business / client, only for Work time */}
       {/* 👤 not in Personal mode */}
       {(inWork || (cat === 'Work' && scope !== 'life')) && (jobs.length || bizs.length || gigs.length) ? (

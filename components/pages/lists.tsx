@@ -209,7 +209,7 @@ export function ListsOverview() {
   const inStock = list('sw').filter((x: any) => x.stock).length;
   const weak = list('word').filter(isWeakness);
   const scope = useScope(), scoped = useScopedList();
-  // only the cards whose tab the sidebar shows in this mode (e.g. 😊 Feelings & mood is personal, 🧑‍💼 Roles is work)
+  // only the cards whose tab the sidebar shows in this mode (e.g. 😊 Feelings, mood & urges is personal, 🧑‍💼 Roles is work)
   const shownHere = (k: string) => { const s = NAV.find((x) => x.k === 'lists')?.subs.find((x) => x.k === k); return !s || ((!s.scope || s.scope === scope) && s.hideIn !== scope); };
   const acts = activities({ sch: scoped('sch'), schi: scoped('schi'), hab: scoped('hab') });
   const moods = list('mood'), todayMood = moods.filter((m: any) => m.date === today()).sort((a: any, b: any) => String(b.time || '').localeCompare(String(a.time || '')))[0];
@@ -245,7 +245,7 @@ export function ListsOverview() {
         <HomeCard cover bare={noInfo} go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
         {shownHere('weak') ? <HomeCard cover bare={noInfo} go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} /> : null}
         <HomeCard cover bare={noInfo} go="lists:act" icon="🧩" title="Activity list" rows={[['Activities', acts.filter((a) => a.uses.some((u) => u.main)).length], ['Sub-activities', acts.filter((a) => a.uses.some((u) => !u.main)).length], ['With a photo', acts.filter((a) => a.photo).length]]} />
-        {shownHere('mood') ? <HomeCard cover bare={noInfo} go="lists:mood" icon="😊" title="Feelings & mood" rows={[['Today', todayMood ? todayMood.mood : '—'], ['Days logged', moodDays], ['Logs', moods.length], ['🌊 Urges today', list('urge').filter((u: any) => u.date === today()).length]]} /> : null}
+        {shownHere('mood') ? <HomeCard cover bare={noInfo} go="lists:mood" icon="😊" title="Feelings, mood & urges" rows={[['Today', todayMood ? todayMood.mood : '—'], ['Days logged', moodDays], ['Logs', moods.length], ['🌊 Urges today', list('urge').filter((u: any) => u.date === today()).length]]} /> : null}
         {shownHere('comp') ? <HomeCard cover bare={noInfo} go="lists:comp" icon="⚔️" title="Competitors" rows={[['Competitors', scoped('comp').length], ['High threat', scoped('comp').filter((c: any) => c.threat === 'High').length]]} /> : null}
         {shownHere('role') ? <HomeCard cover bare={noInfo} go="lists:role" icon="🧑‍💼" title="Roles (designations)" rows={[['Roles', roles.length], ['People with a role', list('con').filter((c: any) => !c.arch && ([] as any[]).concat(c.desig || c.role || []).filter(Boolean).length).length]]} /> : null}
         {shownHere('skin') ? <HomeCard cover bare={noInfo} go="lists:skin" icon="🧴" title="Skin care" rows={[[ 'Face packs', skinCareCount('face')], ['Hair packs', skinCareCount('hair')]]} /> : null}
@@ -3728,7 +3728,7 @@ export function Roles() {
 }
 
 /**
- * 😊 Lists › Feelings & mood: “How are you feeling?” — tap a face (with a note, if you like) and it's logged now; open an
+ * 😊 Lists › Feelings, mood & urges: “How are you feeling?” — tap a face (with a note, if you like) and it's logged now; open an
  * entry to add feelings, energy, what triggered it, where and with whom. 📊 Analytics: how your mood goes.
  */
 const moodScore = (m: any) => { const i = MOODS.indexOf(String(m || '')); return i < 0 ? null : 5 - i; };
@@ -3771,7 +3771,7 @@ export function Moods() {
 }
 
 /**
- * 🌊 Feelings & mood › Urges: an urge you felt (alcohol, TV, phone…). Pick it, tap what you did (💪 resisted · ⏳ delayed ·
+ * 🌊 Feelings, mood & urges › Urges: an urge you felt (alcohol, TV, phone…). Pick it, tap what you did (💪 resisted · ⏳ delayed ·
  * 🫠 gave in) and it's logged now; open an entry for how strong, what triggered it, where. Unlike mood, no reminders.
  */
 function Urges() {

@@ -12,8 +12,8 @@ const added: any[] = [];
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add: (k: string, r: any) => added.push([k, r]), del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('😊 Feelings & mood: “How are you feeling?” — a tap (with a note) logs it now; hidden at work', async () => {
-  expect(NAV.find((n) => n.k === 'lists')!.subs.find((s) => s.k === 'mood')).toMatchObject({ t: 'Feelings & mood', hideIn: 'work' });
+it('😊 Feelings, mood & urges: “How are you feeling?” — a tap (with a note) logs it now; hidden at work', async () => {
+  expect(NAV.find((n) => n.k === 'lists')!.subs.find((s) => s.k === 'mood')).toMatchObject({ t: 'Feelings, mood & urges', hideIn: 'work' });
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Moods } = await import('@/components/pages/lists');
   const el = document.createElement('div'); document.body.append(el);

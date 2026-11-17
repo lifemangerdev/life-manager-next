@@ -2,7 +2,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 import { aggregate, overview, searchRows, sectionsFrom } from '@/lib/askdata';
 import { askGemini } from '@/lib/askgemini';
-import { type AskAction, isWriteTool, propose, WRITE_TOOLS } from '@/lib/askwrite';
+import { type AskAction, isWriteTool, propose, TIMER_TOOLS, WRITE_TOOLS } from '@/lib/askwrite';
 import { parseAskRequest } from '@/lib/askrequest';
 
 /**
@@ -29,7 +29,7 @@ Answer the user's questions from their own data. <data_overview> lists every sec
 
 If the answer isn't in their data, say so plainly and, if useful, say which part of the app they could fill in; don't invent records, numbers or dates. Money amounts are in the user's currency (profile setting "cur"; default Indian rupees). Dates are YYYY-MM-DD. Keep answers short and practical, in plain language, with short lists or small tables when they help.
 
-When the user asks you to add, log, create, change or mark something, use add_row or update_row (search_rows first to find an entry's id, and to see the fields a list uses). These only propose the change: the user taps Apply in the app to save it, so say what you proposed and ask them to tap Apply; never claim it is already saved. You cannot delete anything; if asked to, say they can delete it in the app. Fill the fields the list's other rows use (e.g. an expense: amt, date, cat, desc), with today's date when none is given.`;
+When the user asks you to add, log, create, change or mark something, use add_row or update_row (search_rows first to find an entry's id, and to see the fields a list uses). These only propose the change: the user taps Apply in the app to save it, so say what you proposed and ask them to tap Apply; never claim it is already saved. You cannot delete anything; if asked to, say they can delete it in the app. The Time Tracker (start_time_tracker / stop_time_tracker) and a countdown timer (start_countdown / stop_countdown) are different: they happen straight away, so just confirm them. Fill the fields the list's other rows use (e.g. an expense: amt, date, cat, desc), with today's date when none is given.`;
 
 const READ_TOOLS: Anthropic.Beta.BetaTool[] = [
   {
@@ -60,7 +60,7 @@ const READ_TOOLS: Anthropic.Beta.BetaTool[] = [
   },
 ];
 
-const TOOLS: Anthropic.Beta.BetaTool[] = [...READ_TOOLS, ...(WRITE_TOOLS as Anthropic.Beta.BetaTool[])];
+const TOOLS: Anthropic.Beta.BetaTool[] = [...READ_TOOLS, ...(WRITE_TOOLS as Anthropic.Beta.BetaTool[]), ...(TIMER_TOOLS as Anthropic.Beta.BetaTool[])];
 
 export function OPTIONS() {
   return new Response(null, { status: 204, headers: CORS });
