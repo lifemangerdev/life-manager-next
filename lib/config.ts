@@ -1105,6 +1105,8 @@ export const C: Record<string, Collection> = {
       // a work goal uses your business areas instead of a life area
       f('area', 'Life area', '🧭', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),
       { ...WCAT_F, showWhen: ['share', ['Work', 'Both']] as [string, string[]] },
+      // 📍 where it happens (a place, or a room of one)
+      f('plc', 'Place at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place', noCol: true, refExtra: ROOM_OPTS }),
       f('horizon', 'Time horizon', '🔭', 'select', { o: ['1 day', '1 week', '1 month', '1 quarter', '1 year', '3 years', '5 years', '10 years', 'Lifetime'], none: '—', opt: true, filter: true }),
       f('start', 'Start date', '▶️', 'date', { blank: true, opt: true }),
       f('by', 'Target date / deadline', '🎯', 'date', { blank: true }),
@@ -1126,19 +1128,19 @@ export const C: Record<string, Collection> = {
     sort: 'by', asc: true,
     // the add / edit form in three boxes: what it is, when and how pressing, and the rest
     sections: [
-      ['📝 Main', ['title', 'photo', 'why', 'kind', 'steps', '§ 🧭 Area', 'share', 'biz', 'area', 'wcat', 'parent']],
+      ['📝 Main', ['title', 'photo', 'why', 'kind', 'steps', '§ 🧭 Area', 'share', 'biz', 'area', 'wcat', 'parent', 'plc']],
       ['⏱️ Time & priority', ['status', 'horizon', '§ ▶️ Start', 'start', 'from', '§ 🎯 Deadline', 'by', 'byT', 'to', '§ ⚡ Priority', 'important', 'urgent']],
       ['🗂️ Others', ['deleg', 'measure', 'rel', '__pics', 'notes']],
     ],
   },
 
   /* ---------- Todo / Calendar / Schedule ---------- */
-  todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place', refExtra: ROOM_OPTS }), ROOM_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true, follow: 'dueT' }), f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('why', 'Vision / purpose — why it matters', '💭', 'text', { ph: 'Why it matters, e.g. to stay healthy' }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. errands, deep work', filter: true }), f('goal', 'Towards goal', '🏔️', 'ref', { ref: 'goal', rl: (r) => `🏔️ ${r.title}`, none: '—', opt: true, filter: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true, bare: true }), f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }), RELATED_F, f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), DELEG_F, f('cat', 'Life area', '🧭', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', labelWhen: ['share', ['Work'], 'Category'] }), WORK_F, WCAT_F, f('start', 'Start date', '▶️', 'date', { blank: true, opt: true }), f('due', 'Target date / deadline', '🎯', 'date'), f('dueT', 'Deadline time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('left', 'Time left', '⌛', 'text', { derive: todoLeft }), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), f('important', 'Important?', '📌', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('horizon', 'Time horizon', '🔭', 'select', { o: ['1 day', '1 week', '1 month', '1 quarter', '1 year', '3 years', '5 years', '10 years', 'Lifetime'], none: '—', opt: true, filter: true }), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'due', asc: true,
+  todo: { f: [f('text', 'Task', '✅', 'text', { wide: true, ph: 'What do you need to do?' }), f('plc', 'Place at', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place', refExtra: ROOM_OPTS }), ROOM_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true, follow: 'dueT' }), f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('why', 'Vision / purpose — why it matters', '💭', 'text', { ph: 'Why it matters, e.g. to stay healthy' }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. errands, deep work', filter: true }), f('goal', 'Towards goal', '🏔️', 'ref', { ref: 'goal', rl: (r) => `🏔️ ${r.title}`, none: '—', opt: true, filter: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true, bare: true }), f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }), RELATED_F, f('parent', 'Sub-task of', '↳', 'ref', { ref: 'todo', rl: (r) => r.text, none: '— (a main task)', opt: true, noCol: true, noShow: true }), DELEG_F, f('cat', 'Life area', '🧭', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', labelWhen: ['share', ['Work'], 'Category'] }), WORK_F, WCAT_F, f('start', 'Start date', '▶️', 'date', { blank: true, opt: true }), f('due', 'Target date / deadline', '🎯', 'date'), f('dueT', 'Deadline time', '⏰', 'time', { opt: true }), TOD_F('dueT'), f('left', 'Time left', '⌛', 'text', { derive: todoLeft }), f('dur', 'Duration', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), f('important', 'Important?', '📌', 'checkbox'), f('urgent', 'Urgent?', '🚨', 'checkbox'), f('horizon', 'Time horizon', '🔭', 'select', { o: ['1 day', '1 week', '1 month', '1 quarter', '1 year', '3 years', '5 years', '10 years', 'Lifetime'], none: '—', opt: true, filter: true }), f('status', 'Status', '🔖', 'select', { o: TODO_STATUS, inline: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'due', asc: true,
     // the add / edit form in three boxes, like a goal's
     sections: [
-      ['📝 Main', ['text', 'why', 'goal', '§ 🧭 Area', 'share', 'cat', 'work', 'wcat', 'parent']],
+      ['📝 Main', ['text', 'why', 'goal', '§ 🧭 Area', 'share', 'cat', 'work', 'wcat', 'parent', 'plc', 'room']],
       ['⏱️ Time & priority', ['status', 'horizon', '§ ▶️ Start', 'start', 'from', '§ 🎯 Deadline', 'due', 'dueT', 'to', 'dur', 'left', 'tod', '§ ⚡ Priority', 'important', 'urgent', 'isSch']],
-      ['🗂️ Others', ['deleg', 'plc', 'room', 'tags', 'rel', 'photo', '__pics', 'notes']],
+      ['🗂️ Others', ['deleg', 'tags', 'rel', 'photo', '__pics', 'notes']],
     ],
   },
   // 👤 / 💼 what it's for: personal, or one of your businesses / jobs (so each mode's calendar shows its own)

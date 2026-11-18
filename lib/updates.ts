@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 17:50 🏔️ Goals and ✅ to-dos ask “📍 Place at” (in 📝 Main), and read “Do … of {area} at {place} before the end of … at … to …. Assigned to …”',
       '@2026-11-18 17:35 🧴 Grooming › Skin care / Hair care: each pack card folds (▸ / ▾ on its name), remembered in this browser',
       '@2026-11-18 17:20 📅 Schedule: a timer for a sub-activity no longer rings “time’s up” (its activity still does)',
       '@2026-11-18 17:10 📋 Grooming › Today: each card shows topwear, then bottomwear, then footwear, one row each (items side by side), and the cards wrap to fill the space',

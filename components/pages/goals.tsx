@@ -210,8 +210,8 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const [openKids, setOpenKids] = useState<Set<string>>(new Set());
   const flipKids = (r: any) => setOpenKids((o) => { const n = new Set(o); if (n.has(String(r.id))) n.delete(String(r.id)); else n.add(String(r.id)); return n; });
   /**
-   * 🗣️ each row as a sentence: a goal "Complete {name} for {area} before the end of {date} at {time} (within {horizon}) to
-   * {purpose}. Assigned to {who}.", a to-do the same with "Do"; parts not filled in are left out
+   * 🗣️ each row as a sentence: a to-do "Do {name} of {area} at {place} before the end of {date} at {time} to {purpose}.
+   * Assigned to {who}.", a goal the same with "Complete"; parts not filled in are left out
    */
   const summary = (k: 'goal' | 'todo', r: any) => {
     const name = String((k === 'goal' ? safeText(r.title) : r.text) || '').trim() || (k === 'goal' ? 'this goal' : 'this');
@@ -219,15 +219,18 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     const date = r[k === 'goal' ? 'by' : 'due'], time = r[k === 'goal' ? 'byT' : 'dueT'];
     const why = String(r.why || '').trim().replace(/^to\s+/i, '');
     const who = r.deleg ? delegName(list, r.deleg) : '';
+    // 📍 Place at: a place, or a room ("room:<id>") of one
+    const pv = String(r.plc || ''), room = pv.startsWith('room:') ? list('room').find((x: any) => `room:${x.id}` === pv) : null;
+    const place = room ? String(room.name || '') : pv ? String(list('plc').find((x: any) => String(x.id) === pv)?.title || '') : '';
     // a name that already starts with an action ("Give …", "Call …", "Run …") reads on its own, without "Do" / "Complete"
     const lead = startsWithAction(name) ? '' : k === 'goal' ? 'Complete ' : 'Do ';
     return (
       <span className="ov-sentence">
         {lead}<b>{name}</b>
-        {area ? <> for <b>{area}</b></> : null}
+        {area ? <> of <b>{area}</b></> : null}
+        {place ? <> at <b>{place}</b></> : null}
         {date ? <> before the end of <b>{fmtDate(date)}</b></> : null}
         {time ? <> at <b>{fmtTime(time)}</b></> : null}
-        {r.horizon ? <> (within <b>{r.horizon}</b>)</> : null}
         {why ? <> to <b>{why}</b></> : null}.
         {' '}Assigned to <b>{who || 'me'}</b>.
       </span>

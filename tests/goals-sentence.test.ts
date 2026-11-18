@@ -7,9 +7,10 @@ import { today } from '@/lib/util';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const T = today();
 const data: Record<string, any[]> = {
-  goal: [{ id: 1, title: 'Run a marathon', area: 'Health', by: T, byT: '18:00', horizon: '1 year', why: 'stay fit', deleg: '', status: 'In progress', photo: { id: 'p1', url: 'https://x.test/run.jpg' } }],
+  goal: [{ id: 1, title: 'Run a marathon', area: 'Health', by: T, byT: '18:00', horizon: '1 year', plc: '7', why: 'stay fit', deleg: '', status: 'In progress', photo: { id: 'p1', url: 'https://x.test/run.jpg' } }],
   todo: [{ id: 2, text: 'Call the bank', due: T, dueT: '11:00', horizon: '1 day', why: 'to fix my card', deleg: '9', status: 'Not started' }],
   con: [{ id: 9, name: 'Ravi' }],
+  plc: [{ id: 7, title: 'Central Park' }],
 };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => ({ S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' }) }));
 
@@ -20,9 +21,10 @@ it('🗣️ Vision and Goals › All: goals read "Complete …", to-dos "Do …"
   await act(async () => { createRoot(el).render(h(GoalsOverview, { open: () => {} })); });
   const txt = (el.textContent || '').replace(/\s+/g, ' ');
   // "Run a marathon" starts with an action: no "Complete" in front
-  expect(txt).toMatch(/Run a marathon for .*Health.* before the end of .+ at 6:00 pm \(within 1 year\) to stay fit\. Assigned to me\./i);
+  expect(txt).toMatch(/Run a marathon of .*Health.* at Central Park before the end of .+ at 6:00 pm to stay fit\. Assigned to me\./i);
   expect(txt).not.toMatch(/Do Call the bank/); expect(txt).not.toMatch(/Complete Run a marathon/);
-  expect(txt).toMatch(/Call the bank .*before the end of .+ at 11:00 am \(within 1 day\) to fix my card\. Assigned to Ravi\./i);
+  expect(txt).toMatch(/Call the bank .*before the end of .+ at 11:00 am to fix my card\. Assigned to Ravi\./i);
+  expect(txt).not.toMatch(/within/);
   expect(el.querySelector('img.ov-cover')?.getAttribute('src')).toBe('https://x.test/run.jpg');
 });
 
