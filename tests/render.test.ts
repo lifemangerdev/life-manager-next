@@ -568,10 +568,11 @@ describe('schedule ticks', () => {
   });
 });
 describe('the wardrobe', () => {
-  it('has a section for each kind of wear, keeping casual as it was', async () => {
+  it('is one 👕 Wear plan (no Workout / Work / Sleep / Festival wear tabs), with Skin and Hair care', async () => {
     const { Clothing, clothCell } = await import('@/components/pages/lists');
     const html = renderToString(h(Clothing));
-    for (const x of ['Casual wear', 'Workout wear', 'Work wear', 'Sleep wear', 'Festival wear']) expect(html).toContain(x);
+    expect(html).toContain('👕 Wear'); expect(html).toContain('Skin care'); expect(html).toContain('Hair care');
+    for (const x of ['Casual wear', 'Workout wear', 'Work wear', 'Sleep wear', 'Festival wear']) expect(html).not.toContain(x);
     expect(clothCell('', 'Monday:w1')).toBe('Monday:w1');
     expect(clothCell('sleep', 'Monday:w1')).toBe('sleep/Monday:w1');
   });

@@ -3453,13 +3453,13 @@ function WeekWardrobe({ plan, links, wear }: { plan: Record<string, Record<strin
   );
 }
 
-// casual wear is the plan you already had; the others start blank, each with its own colours and linked clothes
-const WEAR: [string, string][] = [['workout', '🏋️ Workout wear'], ['work', '💼 Work wear'], ['sleep', '😴 Sleep wear'], ['festival', '🎉 Festival wear']];
+// 👕 Wear is the plan you already had (the Workout / Work / Sleep / Festival wear tabs are gone; what they held is kept)
+const WEAR: [string, string][] = [];
 /** A cell's key in the linked clothes: as it was for casual wear, with its section in front for the others. */
 export const clothCell = (wear: string, id: string) => (wear ? `${wear}/${id}` : id);
 
 export function Clothing() {
-  return <Tabbed label="👕 Casual wear" main={<WearPlan wear="" />} more={[...WEAR.map(([w, l]) => [l, <WearPlan key={w} wear={w} />] as [string, ReactNode]), ['🧴 Skin care', <SkinCareItems key="skin-care" kind="face" label="🧖 Face packs" />], ['💆 Hair care', <SkinCareItems key="hair-care" kind="hair" label="💆 Hair packs" />]]} />;
+  return <Tabbed label="👕 Wear" main={<WearPlan wear="" />} more={[...WEAR.map(([w, l]) => [l, <WearPlan key={w} wear={w} />] as [string, ReactNode]), ['🧴 Skin care', <SkinCareItems key="skin-care" kind="face" label="🧖 Face packs" />], ['💆 Hair care', <SkinCareItems key="hair-care" kind="hair" label="💆 Hair packs" />]]} />;
 }
 
 function WearPlan({ wear }: { wear: string }) {
