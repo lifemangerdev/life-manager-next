@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 15:46 🔎 Grooming › Wear: a search box when linking items to a day',
       '@2026-11-18 15:40 📅 Grooming › Today: today’s top and bottom colours, what’s linked for work, casual, formal, workout and sleepwear, and your skin and hair care routines',
       '@2026-11-18 15:40 👖 Wear has a bottom colour for each day too, set in the new 🎨 Colour plan tab (one plan for every kind of wear)',
       '@2026-11-18 15:40 🎨 Colours like Dusty rose, Mauve, Khaki and Camel (and olive, mint, wine, denim…) show their colour dots',

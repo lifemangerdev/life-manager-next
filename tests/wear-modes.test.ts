@@ -51,3 +51,18 @@ it('🎨 Colour plan: one top / bottom colour plan for every kind of wear; 👕 
   await act(async () => { cell.click(); });
   expect(cell.querySelector('input[aria-label$="top colour"]')).toBeTruthy();
 });
+
+it('🔎 the 🔗 linking pop-up has a search box', async () => {
+  const { Clothing } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Clothing)); });
+  await act(async () => { ([...el.querySelectorAll('[role=tab], .sub button')].find((b) => (b.textContent || '').trim() === '👕 Wear') as HTMLButtonElement).click(); });
+  const cell = el.querySelectorAll('table.cloth tbody tr:nth-child(2) td')[1] as HTMLElement; // Tuesday (nothing linked)
+  await act(async () => { (cell.querySelector('.cloth-link') as HTMLButtonElement).click(); });
+  const box = [...document.querySelectorAll('input.outfit-search')].pop() as HTMLInputElement;
+  expect(box).toBeTruthy();
+  const names = () => [...([...document.querySelectorAll('.outfit-pick')].pop()?.querySelectorAll('button') || [])].map((b) => b.textContent);
+  expect(names().length).toBe(3);
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(box, 'beard'); box.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(names()).toEqual(['🧴Beard oil']); // a grooming item without a photo shows 🧴
+});

@@ -3400,7 +3400,7 @@ const OutfitItems = ({ ids, big }: { ids: string[]; big?: boolean }) => {
   const items = ids.map((id) => list('bud').find((b: any) => String(b.id) === id)).filter(Boolean);
   return items.length ? (
     <span className={'outfit' + (big ? ' big' : '')}>
-      {items.map((b: any) => <span key={b.id} className="outfit-i" title={b.name}>{b.photo ? <AttImg att={b.photo} alt={b.name} className="outfit-pic" /> : <span className="outfit-pic none">👕</span>}<small>{b.name}</small></span>)}
+      {items.map((b: any) => <span key={b.id} className="outfit-i" title={b.name}>{b.photo ? <AttImg att={b.photo} alt={b.name} className="outfit-pic" /> : <span className="outfit-pic none">{isGrooming(b) ? '🧴' : '👕'}</span>}<small>{b.name}</small></span>)}
     </span>
   ) : null;
 };
@@ -3411,18 +3411,24 @@ function OutfitPicker({ cell, onClose }: { cell: string; onClose: () => void }) 
   const nav = useContext(NavCtx);
   const links: Record<string, string[]> = S[CLOTH_LINKS] || {};
   const cur = links[cell] || [];
-  const items = clothItems(list);
+  const all = clothItems(list);
+  // 🔎 find an item by name, category or tags (linked ones stay in view)
+  const [q, setQ] = useState('');
+  const words = q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const items = all.filter((b: any) => !words.length || cur.includes(String(b.id)) || words.every((w) => [b.name, b.cat, b.pcatg, b.brand, ...([] as any[]).concat(b.tags || [])].join(' ').toLowerCase().includes(w)));
   const toggle = (id: string) => setKey(CLOTH_LINKS, { ...links, [cell]: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] });
   const [day, col] = (cell.split('/').pop() || '').split(':');
   return (
     <Popup title={<>👕 {day} · {CLOTH_COLS.find(([c]) => c === col)?.[1]}</>} onClose={onClose}>
+      {all.length > 0 ? <input type="search" className="outfit-search" autoFocus value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Search your clothes and grooming items…" aria-label="Search items to link" /> : null}
+      {all.length && !items.length ? <p className="mu">Nothing matches “{q.trim()}”.</p> : null}
       {items.length ? (
         <div className="outfit-pick">
           {items.map((b: any) => {
             const on = cur.includes(String(b.id));
             return (
               <button key={b.id} type="button" className={on ? 'on' : ''} aria-pressed={on} onClick={() => toggle(String(b.id))}>
-                {b.photo ? <AttImg att={b.photo} alt="" className="outfit-pic" /> : <span className="outfit-pic none">👕</span>}
+                {b.photo ? <AttImg att={b.photo} alt="" className="outfit-pic" /> : <span className="outfit-pic none">{isGrooming(b) ? '🧴' : '👕'}</span>}
                 <span>{on ? '✓ ' : ''}{b.name}</span>
               </button>
             );
