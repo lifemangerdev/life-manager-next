@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 12:06 ⭐ Vision and Goals › Today: star your one most important goal or task for the day',
       '@2026-11-18 11:56 🏔️ Vision and Goals › All: goals and to-dos already in 📅 Today or ⚠️ Overdue aren’t listed again under 🏔️ Goals / ✅ Todo',
       '@2026-11-18 11:10 🟤 “Not started” shows in brown (with white text) everywhere',
       '@2026-11-18 10:58 🤝 Delegate to: pick several people (or vendors, apps, devices) on to-dos, goals and habits',

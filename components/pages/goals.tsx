@@ -108,6 +108,8 @@ function GoalTasks({ rows }: { rows: any[] }) {
  */
 /** ✋ the order you dragged 📅 Today's goals and tasks into: { [date]: ["g:<id>" | "t:<id>"] } (today's only) */
 export const DAY_ORDER_KEY = 'dayOrder';
+/** ⭐ The one goal or task starred in 📅 Today: { date, key } ("g:<id>" / "t:<id>"); a new day starts with none. */
+export const TODAY_STAR_KEY = 'todayStar';
 /** `today`: just ⚠️ Overdue, 📅 Today (goals and tasks due today) and ⚡ Buy ASAP, for Overview; `open` then goes to Vision and Goals. */
 export function GoalsOverview({ open, today: compact = false }: { open: (level: 'goals' | 'todo' | 'vision') => void; today?: boolean }) {
   const { list, patch, S, setKey } = useStore();
@@ -117,6 +119,13 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const matches = (r: any) => overviewMatches(query, r.title, r.text, r.name, r.why, r.notes, r.tags, r.area, r.wcat, r.cat, r.horizon);
   const side: Side = scope === 'all' ? '*' : scope;
   const t0 = today();
+  // ⭐ at most one starred in 📅 Today: starring another moves it there, starring it again clears it
+  const starKey = S[TODAY_STAR_KEY]?.date === t0 ? String(S[TODAY_STAR_KEY].key || '') : '';
+  const starBtn = (key: string, name: string) => {
+    const on = starKey === key;
+    return <button type="button" className={'ov-star' + (on ? ' on' : '')} aria-pressed={on} title={on ? 'Remove the star' : 'Star it: your one most important thing today'} aria-label={on ? `Remove the star from ${name}` : `Star ${name}`}
+      onClick={(e) => { e.stopPropagation(); setKey(TODAY_STAR_KEY, on ? null : { date: t0, key }); }}>{on ? '⭐' : '☆'}</button>;
+  };
   const tomorrow = new Date(t0 + 'T12:00');
   tomorrow.setDate(tomorrow.getDate() + 1);
   const t1 = ld(tomorrow);
@@ -227,7 +236,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     const next = new Set(seen).add(String(r.id)), kids = dated ? [] : kidsOf(r), open = !!query.trim() || openKids.has(String(r.id));
     return (
       <Fragment key={r.id}>
-        <li className={'ov-row' + (depth ? ' ov-sub' : '')} style={depth ? { paddingLeft: 4 + depth * 24 } : undefined} onClick={rowOpen(() => sourceGoal ? goalApi.current?.edit(sourceGoal) : editTask(r))}>
+        <li className={'ov-row' + (depth ? ' ov-sub' : '') + (noDue && starKey === `t:${r.id}` ? ' ov-starred' : '')} style={depth ? { paddingLeft: 4 + depth * 24 } : undefined} onClick={rowOpen(() => sourceGoal ? goalApi.current?.edit(sourceGoal) : editTask(r))}>
           <div className="ov-row-check">
             <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch(sourceKind, sourceRow.id, { status: 'Completed', ...(!sourceGoal ? { done: true } : {}), edited: new Date().toISOString() })} />
             {kids.length ? <button type="button" className="grp-fold ov-fold" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the sub-tasks of ${r.text || 'this task'}`} title={`${open ? 'Hide' : 'Show'} its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}`} onClick={() => flipKids(r)}>{open ? '▾' : '▸'}</button> : null}
@@ -235,7 +244,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           <div className={'ov-row-body ov-item-line ov-named' + (noDue ? ' ov-nodue' : '')}>
             {/* the name, and its sentence on the next line under it */}
             <div className="ov-namecell">
-              <button type="button" className="ov-t ov-open" title="Open this task">{cover(sourceRow)}<span>{r.text || 'Untitled task'}</span></button>
+              <span className="ov-name-row">{noDue ? starBtn(`t:${r.id}`, r.text || 'this task') : null}<button type="button" className="ov-t ov-open" title="Open this task">{cover(sourceRow)}<span>{r.text || 'Untitled task'}</span></button></span>
               <small className="mu ov-row-category">{summary(sourceKind, sourceRow)}{kids.length ? ` · ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''}</small>
             </div>
             {noDue ? null : dueChip(sourceKind, sourceRow, r.text || 'task')}
@@ -267,10 +276,10 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     </label>;
   };
   const goalRow = (g: any, noDue = false) => (
-    <li key={g.id} className="ov-row ov-goal-row" onClick={rowOpen(() => goalApi.current?.edit(g))}>
+    <li key={g.id} className={'ov-row ov-goal-row' + (noDue && starKey === `g:${g.id}` ? ' ov-starred' : '')} onClick={rowOpen(() => goalApi.current?.edit(g))}>
       <div className={'ov-row-body ov-item-line ov-named' + (noDue ? ' ov-nodue' : '')}>
         <div className="ov-namecell">
-          <button type="button" className="ov-t ov-open" title="Open this goal">{cover(g)}<span>{safeText(g.title) || 'Untitled goal'}</span></button>
+          <span className="ov-name-row">{noDue ? starBtn(`g:${g.id}`, safeText(g.title) || 'this goal') : null}<button type="button" className="ov-t ov-open" title="Open this goal">{cover(g)}<span>{safeText(g.title) || 'Untitled goal'}</span></button></span>
           <small className="mu ov-row-category">{summary('goal', g)}</small>
         </div>
         {noDue ? null : dueChip('goal', g, safeText(g.title) || 'goal')}
