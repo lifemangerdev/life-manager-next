@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 10:48 💭 A goal can’t be saved without its Vision / purpose (required boxes of several lines are checked now)',
       '@2026-11-18 10:25 🏢 Work to-dos, goals, budgets, expenses…: Which business / job is now required',
       '@2026-11-18 10:25 🗣️ Task and goal sentences skip “Do” / “Complete” when the name already starts with an action (“Give and note …”)',
       '@2026-11-18 10:19 🗣️ Vision and Goals › All: each goal’s / to-do’s sentence sits on the line under its name',

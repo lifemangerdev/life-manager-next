@@ -2921,6 +2921,8 @@ export function Crud({
     setErr('');
     // e.g. categories: no two rows may have the same name
     { const missing = c.f.find((f) => f.needWhen?.(fd) && !String(fd.get(f.n) ?? '').trim()); if (missing) return setErr(`${missing.l} is needed.`); }
+    // a required multi-line box (e.g. 💭 Vision / purpose): browsers don't check those, so it's checked here (unless hidden)
+    { const blank = c.f.find((f) => f.para && !f.opt && !f.hide && !(form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null)?.hidden && form.querySelector(`[data-f="${f.n}"]`) && !String(fd.get(f.n) ?? '').trim()); if (blank) return setErr(`${blank.l} is needed.`); }
     { const zero = c.f.find((f) => f.positive && !(Number(fromCommas(String(fd.get(f.n) ?? ''))) > 0)); if (zero) return setErr(`${zero.l} must be more than 0.`); }
     // ↳ a row can't be its own parent, nor sit under one of its own sub-items (a loop)
     if (parentField && edit) {
