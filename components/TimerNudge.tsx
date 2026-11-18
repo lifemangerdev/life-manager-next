@@ -8,13 +8,15 @@ import { releasePopup, takePopup } from '@/lib/popupTurn';
 import { toMin } from '@/lib/water';
 
 /**
- * ⏱️ No Time Tracker timer running for 5 minutes (while you're awake, outside do-not-disturb): one chime and a
- * "No timer running" card with ▶ Start, so untracked time gets noticed. Once per idle stretch: starting a timer re-arms
- * it. In the Android app the phone also gets a notification at that moment, even when the app is in the background.
+ * ⏱️ No Time Tracker timer running for 5 minutes (while you're awake, outside do-not-disturb): a "No timer running" card
+ * that keeps chiming (every 20 s, with a buzz) until a timer starts. ▶ Start opens the Time Tracker; Not now hushes it
+ * and starts the 5 minutes again. In the Android app the phone also gets a notification every 5 minutes (for an hour)
+ * until a timer starts, even with the app in the background.
  */
 export const IDLE_MIN = 5;
-const IDLE = 'lifemgr-tt-idle', SEEN = 'lifemgr-tt-idle-seen';
-const NOTE_ID = 7_302;
+const RING_SEC = 20;
+const IDLE = 'lifemgr-tt-idle';
+const NOTE_IDS = Array.from({ length: 12 }, (_, i) => 7_302 + i);
 const native = () => typeof window !== 'undefined' && !!(window as any).Capacitor?.isNativePlatform?.();
 const get = (k: string) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const set = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch {} };
@@ -33,52 +35,68 @@ export function TimerNudge({ go }: { go?: (tab: string, sub: string) => void }) 
   const sleep = timeOf(/\b(sleep|bed ?time|go to bed)\b/i) ?? toMin(S.prof?.sleepAt || '23:00')!;
   const live = useRef({ wake, sleep, prof: S.prof });
   live.current = { wake, sleep, prof: S.prof };
+  const quiet = (d: Date) => !awakeAt(minsNow(d), live.current.wake, live.current.sleep) || dndOn(live.current.prof || {}, d);
+  // 📱 the phone's own notifications: every 5 minutes from the idle mark, for an hour (cancelled when a timer starts)
+  const schedulePhone = () => {
+    if (!native()) return;
+    import('@capacitor/local-notifications').then(async ({ LocalNotifications }) => {
+      try {
+        await LocalNotifications.cancel({ notifications: NOTE_IDS.map((id) => ({ id })) });
+        const since = get(IDLE);
+        if (S[RUN_KEY]?.start || !since) return;
+        const first = new Date(since).getTime() + IDLE_MIN * 60_000;
+        const at = NOTE_IDS.map((id, i) => ({ id, d: new Date(Math.max(first, Date.now() + 5_000) + i * IDLE_MIN * 60_000) })).filter((x) => !quiet(x.d));
+        if (!at.length) return;
+        if ((await LocalNotifications.checkPermissions()).display !== 'granted') await LocalNotifications.requestPermissions();
+        await LocalNotifications.schedule({ notifications: at.map(({ id, d }) => ({ id, title: '⏱️ No timer running', body: 'Nothing is being tracked. What are you doing now?', schedule: { at: d, allowWhileIdle: true } })) });
+      } catch {}
+    }).catch(() => {});
+  };
   // idle since the timer stopped (or since the app opened with none running)
   useEffect(() => {
     if (run?.start) { set(IDLE, ''); setShow(false); }
     else if (!get(IDLE)) set(IDLE, new Date().toISOString());
-    // 📱 the phone's own notification when 5 idle minutes are up (cancelled when a timer starts)
-    if (!native()) return;
-    import('@capacitor/local-notifications').then(async ({ LocalNotifications }) => {
-      try {
-        await LocalNotifications.cancel({ notifications: [{ id: NOTE_ID }] });
-        const since = get(IDLE), at = since ? new Date(since).getTime() + IDLE_MIN * 60_000 : 0;
-        if (run?.start || !at || at <= Date.now() || get(SEEN) === since) return;
-        const d = new Date(at), L = live.current;
-        if (!awakeAt(minsNow(d), L.wake, L.sleep) || dndOn(L.prof || {}, d)) return;
-        if ((await LocalNotifications.checkPermissions()).display !== 'granted') await LocalNotifications.requestPermissions();
-        await LocalNotifications.schedule({ notifications: [{ id: NOTE_ID, title: '⏱️ No timer running', body: `Nothing tracked for ${IDLE_MIN} minutes. What are you doing now?`, schedule: { at: d, allowWhileIdle: true } }] });
-      } catch {}
-    }).catch(() => {});
-  }, [run?.start]);
-  // in the app: checked every few seconds
+    schedulePhone();
+  }, [run?.start]); // eslint-disable-line react-hooks/exhaustive-deps
+  // in the app: due after 5 idle minutes (checked every few seconds)
   useEffect(() => {
     if (run?.start) return;
     const check = () => {
-      const since = get(IDLE), d = new Date(), L = live.current;
-      if (!since || get(SEEN) === since || Date.now() - new Date(since).getTime() < IDLE_MIN * 60_000) return;
-      if (!awakeAt(minsNow(d), L.wake, L.sleep) || dndOn(L.prof || {}, d) || !takePopup('idle')) return;
-      set(SEEN, since);
-      chime();
-      try { navigator.vibrate?.([200, 100, 200]); } catch {}
-      if (document.hidden && !native() && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-        try { new Notification('⏱️ No timer running', { body: `Nothing tracked for ${IDLE_MIN} minutes.` }); } catch {}
-      }
+      const since = get(IDLE), d = new Date();
+      if (!since || Date.now() - new Date(since).getTime() < IDLE_MIN * 60_000 || quiet(d) || !takePopup('idle')) return;
       setShow(true);
     };
     check();
     const t = setInterval(check, 5000);
     return () => clearInterval(t);
-  }, [run?.start]);
+  }, [run?.start]); // eslint-disable-line react-hooks/exhaustive-deps
+  // 🔔 while it shows: a chime (and a buzz) straight away, then every 20 seconds
+  useEffect(() => {
+    if (!show || run?.start) return;
+    const ring = () => {
+      if (quiet(new Date())) return;
+      chime();
+      try { navigator.vibrate?.([200, 100, 200]); } catch {}
+      if (document.hidden && !native() && typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+        try { new Notification('⏱️ No timer running', { body: 'Nothing is being tracked. What are you doing now?', tag: 'lm-no-timer' }); } catch {}
+      }
+    };
+    ring();
+    const t = setInterval(ring, RING_SEC * 1000);
+    return () => clearInterval(t);
+  }, [show, run?.start]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => (show ? () => releasePopup('idle') : undefined), [show]);
+  // Not now: quiet, and the 5 minutes start again
+  // ▶ Start: a minute to start one before it asks again
+  const later = () => { set(IDLE, new Date().toISOString()); setShow(false); schedulePhone(); };
   if (!show || run?.start) return null;
   return (
     <div className="mood-ask tt-nudge" role="alertdialog" aria-label="No timer running">
-      <div className="mood-ask-h"><b>⏱️ No timer running</b><button type="button" className="x" aria-label="Not now" onClick={() => setShow(false)}>✕</button></div>
+      <div className="mood-ask-h"><b>⏱️ No timer running</b><button type="button" className="x" aria-label="Not now" onClick={later}>✕</button></div>
       <p style={{ margin: '4px 0 8px' }}>Nothing has been tracked for {IDLE_MIN}+ minutes. What are you doing now?</p>
       <div className="mood-ask-act">
-        <button type="button" className="btn" onClick={() => { setShow(false); go?.('timer', 'x'); }}>▶ Start a timer</button>
-        <button type="button" className="fclear" onClick={() => setShow(false)}>Not now</button>
+        <button type="button" className="btn" onClick={() => { set(IDLE, new Date(Date.now() - (IDLE_MIN - 1) * 60_000).toISOString()); setShow(false); go?.('timer', 'x'); }}>▶ Start a timer</button>
+        <button type="button" className="fclear" onClick={later}>Not now</button>
       </div>
     </div>
   );

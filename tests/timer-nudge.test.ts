@@ -10,15 +10,23 @@ vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => ({ S
 beforeEach(() => { localStorage.clear(); resetPopups(); });
 const mount = async () => { const { TimerNudge } = await import('@/components/TimerNudge'); const el = document.createElement('div'); document.body.append(el); await act(async () => { createRoot(el).render(h(TimerNudge)); }); return el; };
 
-it('⏱️ no timer running for 5+ minutes: one chime and a "No timer running" card', async () => {
+it('⏱️ no timer running for 5+ minutes: a "No timer running" card that keeps chiming; Not now starts the 5 minutes again', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const countdown = await import('@/lib/countdown');
+  const chime = vi.spyOn(countdown, 'chime').mockImplementation(() => {});
   S.ttRun = null;
   localStorage.setItem('lifemgr-tt-idle', new Date(Date.now() - 2 * 60_000).toISOString());
   expect((await mount()).textContent).toBe(''); // only 2 minutes idle
   localStorage.setItem('lifemgr-tt-idle', new Date(Date.now() - 6 * 60_000).toISOString());
   const el = await mount();
   expect(el.textContent).toContain('No timer running');
-  resetPopups();
-  expect((await mount()).textContent).toBe(''); // once per idle stretch
+  const rings = chime.mock.calls.length;
+  await act(async () => { vi.advanceTimersByTime(41_000); });
+  expect(chime.mock.calls.length).toBeGreaterThanOrEqual(rings + 2); // again every 20 s
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === 'Not now') as HTMLButtonElement).click(); });
+  expect(el.textContent).toBe('');
+  expect(Date.now() - new Date(localStorage.getItem('lifemgr-tt-idle')!).getTime()).toBeLessThan(5_000);
+  chime.mockRestore(); vi.useRealTimers();
 });
 
 it('⏺ a running timer never shows it, and re-arms it', async () => {
