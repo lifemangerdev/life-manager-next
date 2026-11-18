@@ -224,9 +224,9 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const dueChip = (k: 'goal' | 'todo' | 'bud', r: any, name: string) => {
     const field = k === 'goal' ? 'by' : 'due';
     const date = r[field] || '';
-    return <label className="ov-control"><span className="ov-control-label">Due date{date && date <= t0 ? <span className={date === t0 ? 'ov-date-note' : 'ov-date-note overdue'}>{date === t0 ? 'Today' : 'Overdue'}</span> : null}</span>
+    return <label className="ov-control"><span className="ov-control-label">Deadline{date && date <= t0 ? <span className={date === t0 ? 'ov-date-note' : 'ov-date-note overdue'}>{date === t0 ? 'Today' : 'Overdue'}</span> : null}</span>
     <input type="date" className={'tag ov-date-chip' + (date === t0 ? ' ov-today' : '')}
-      value={date} aria-label={`Due date for ${name}`}
+      value={date} aria-label={`Deadline for ${name}`}
       title={date ? `Change due date · ${fmtDate(date)}${date < t0 ? ' · Overdue' : date === t0 ? ' · Today' : ''}` : 'Set due date'}
       onClick={(e) => e.stopPropagation()}
       onChange={(e) => patch(k, r.id, { [field]: e.target.value, edited: new Date().toISOString() })} />
@@ -325,7 +325,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           <h3>🏔️ Goals <span className="mu">({goals.length})</span></h3>
           <div className="ov-section-actions">
             <select aria-label="Sort goals" value={goalSort} onChange={(e) => setGoalSort(e.target.value)}>
-              <option value="due">Due date · earliest first</option>
+              <option value="due">Deadline · earliest first</option>
               <option value="status">Status · in progress first</option>
             </select>
             <button type="button" className="fclear" onClick={() => open('goals')}>Open →</button>

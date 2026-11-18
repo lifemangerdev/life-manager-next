@@ -48,7 +48,7 @@ export function BulkTodo({ rows, onDone }: { rows: any[]; onDone: (after: any[])
         <Popup title={`✏️ Edit ${rows.length} task${rows.length === 1 ? '' : 's'}`} onClose={() => setOpen(false)}>
           <div className="bulk-grid">
             {select('plc', '📍 Place', list('plc').map((p: any) => [String(p.id), p.title] as [string, string]))}
-            <label>⏳ Due date
+            <label>🎯 Target date / deadline
               <input type="date" value={v.due && v.due !== CLEAR ? v.due : ''} disabled={v.due === CLEAR} onChange={(e) => set('due', e.target.value)} />
               <span className="fcheck mini"><input type="checkbox" checked={v.due === CLEAR} onChange={(e) => set('due', e.target.checked ? CLEAR : '')} /> Clear the due date</span>
             </label>

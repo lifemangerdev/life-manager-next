@@ -46,7 +46,7 @@ it('changes and clears goal and task due dates directly without opening an edito
   await act(async () => root.render(h(Goals)));
   await act(async () => (el.querySelector('.goals-main-level button') as HTMLButtonElement).click());
   for (const [name, collection, field] of [['Goal 1', 'goal', 'by'], ['Parent task', 'todo', 'due']]) {
-    const input = el.querySelector(`input[aria-label="Due date for ${name}"]`) as HTMLInputElement;
+    const input = el.querySelector(`input[aria-label="Deadline for ${name}"]`) as HTMLInputElement;
     expect(input.type).toBe('date');
     await act(async () => input.click());
     expect(el.querySelector('[role="dialog"]')).toBeNull();
@@ -99,7 +99,7 @@ it('shows records marked Todo under Todo instead of Goals and edits their origin
     const todo = section('✅ Todo');
     expect(todo.textContent).toContain('Fridge transfered');
     expect(todo.textContent).toContain('Parent task');
-    const date = todo.querySelector('input[aria-label="Due date for Fridge transfered from home to owk office"]') as HTMLInputElement;
+    const date = todo.querySelector('input[aria-label="Deadline for Fridge transfered from home to owk office"]') as HTMLInputElement;
     expect(date.value).toBe('2026-11-12');
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(date, '2026-11-13');
@@ -143,7 +143,7 @@ it('schedules Buy ASAP purchases without copying tasks and opens their budget ed
     expect(overview.textContent).not.toContain('Work purchase');
     expect(rows.todo).toHaveLength(taskCount);
     const asap = section('⚡ Buy ASAP');
-    const due = asap.querySelector('input[aria-label="Due date for Undated purchase"]') as HTMLInputElement;
+    const due = asap.querySelector('input[aria-label="Deadline for Undated purchase"]') as HTMLInputElement;
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(due, today());
       due.dispatchEvent(new Event('change', { bubbles: true }));

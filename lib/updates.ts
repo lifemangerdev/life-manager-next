@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 09:28 🎯 To-dos use the same names as goals: Target date / deadline (required), Deadline time, and an optional End time',
       '@2026-11-18 09:16 ☰ The sidebar shows every page again (no favorites row and no All pages / Hide library switch)',
       '@2026-11-18 09:15 📌 Every table keeps its first columns (tick box, ✓ and name) in place while you scroll sideways; sheets keep their row numbers',
       '@2026-11-18 09:15 📊 Relationships › Leads: Analytics for All and for each business / job (status, hot · warm · cold, new by month, became customers)',
