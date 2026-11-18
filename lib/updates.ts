@@ -15,6 +15,8 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 15:32 👕 Grooming › Wear: pick what you dress for (Casual, Formal workwear, Work, Festive, Workout, Sleepwear); the colours stay, each links its own items',
+      '@2026-11-18 15:32 🧴 Wear: link Hygiene & Grooming items from your Budget too, not only clothes',
       '@2026-11-18 15:24 👕 Lists › Grooming: one 👕 Wear plan (Workout, Work, Sleep and Festival wear tabs removed; Casual wear is now Wear)',
       '@2026-11-18 15:19 ☀️ Time Tracker › Today / Yesterday start when you woke up (your morning sleep’s end), not 12 AM; what you did after midnight before sleeping goes with the day before',
       '@2026-11-18 14:50 🗣️ Settings › Reminders: pick the voice things are read out in (any of your device’s voices, Hindi too), with speed and pitch',

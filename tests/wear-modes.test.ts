@@ -1,0 +1,39 @@
+// @vitest-environment jsdom
+import { createElement as h, act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const S: any = {
+  prof: {},
+  clothing: { Monday: { w1: 'Blue', def: 'Blue' } },
+  clothLinks: { 'Monday:w1': ['1'], 'workout/Monday:w1': ['2'] },
+};
+const data: Record<string, any[]> = {
+  bud: [
+    { id: 1, name: 'Blue shirt', cat: 'Clothing & Accessories' },
+    { id: 2, name: 'Gym tee', cat: 'Clothing & Accessories' },
+    { id: 3, name: 'Beard oil', cat: 'Hygiene & Grooming' },
+    { id: 4, name: 'Rice', cat: 'Groceries' },
+  ],
+};
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => ({ S, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey: (k: string, v: any) => { S[k] = v; }, replaceAll() {}, vault: 'off' }) }));
+
+it('👕 Wear: a mode for what you dress for; the colours stay, each mode has its own linked items', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.clear();
+  const { Clothing, WEAR_MODES } = await import('@/components/pages/lists');
+  expect(WEAR_MODES.map(([, l]) => l)).toEqual(['👕 Casual wear', '👔 Formal workwear', '💼 Work wear', '🎉 Festive wear', '🏋️ Workout wear', '😴 Sleepwear']);
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(Clothing)); });
+  const cell = () => el.querySelectorAll('table.cloth tbody tr:first-child td')[1] as HTMLElement; // Monday, 1st week (after Default)
+  expect(cell().textContent).toContain('Blue'); expect(cell().textContent).toContain('Blue shirt');
+  await act(async () => { ([...el.querySelectorAll('.wear-modes button')].find((b) => /Workout/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  expect(cell().textContent).toContain('Blue'); // same colour
+  expect(cell().textContent).toContain('Gym tee'); expect(cell().textContent).not.toContain('Blue shirt');
+  // 🔗 links from clothing and from Hygiene & Grooming (not groceries)
+  await act(async () => { (cell().querySelector('.cloth-link') as HTMLButtonElement).click(); });
+  const pick = document.body.textContent || '';
+  expect(pick).toContain('Beard oil'); expect(pick).not.toContain('Rice');
+});
