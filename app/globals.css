@@ -757,8 +757,8 @@ body.sorting,body.sorting *{cursor:grabbing!important;-webkit-user-select:none;u
 .cal-show{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:6px 0 10px;font-size:13px}.cal-tog{border:1px solid var(--bd);background:var(--sf);color:var(--mu);border-radius:999px;padding:3px 10px;font-size:12px;cursor:pointer}.cal-tog.on{background:var(--acs);color:var(--tx);border-color:var(--ac)}
 
 /* 🔖 status colours, everywhere: Not started grey · In progress yellow · Completed green (chips, dropdowns, Kanban and status card heads) */
-:root{--st-ns:#e5e7eb;--st-ns-t:#374151;--st-ip:#fde68a;--st-ip-t:#713f12;--st-c:#bbf7d0;--st-c-t:#14532d}
-:root[data-theme="dark"]{--st-ns:#3a3f44;--st-ns-t:#e5e7eb;--st-ip:#5c4a12;--st-ip-t:#fde68a;--st-c:#1d4a30;--st-c-t:#bbf7d0}
+:root{--st-ns:#8b5a2b;--st-ns-t:#ffffff;--st-ip:#fde68a;--st-ip-t:#713f12;--st-c:#bbf7d0;--st-c-t:#14532d}
+:root[data-theme="dark"]{--st-ns:#7a4b22;--st-ns-t:#ffffff;--st-ip:#5c4a12;--st-ip-t:#fde68a;--st-c:#1d4a30;--st-c-t:#bbf7d0}
 .s-not-started:not(.st-card),.st-card.s-not-started .tcat-h{background:var(--st-ns)!important;color:var(--st-ns-t)!important;border-color:var(--st-ns)!important}
 .s-in-progress:not(.st-card),.st-card.s-in-progress .tcat-h{background:var(--st-ip)!important;color:var(--st-ip-t)!important;border-color:var(--st-ip)!important}
 .s-completed:not(.st-card),.st-card.s-completed .tcat-h{background:var(--st-c)!important;color:var(--st-c-t)!important;border-color:var(--st-c)!important}
@@ -1266,3 +1266,5 @@ table.sheet tbody th{left:0;z-index:2}table.sheet th.sheet-corner{left:0;z-index
 .goals-ov li.ov-drag{flex:1 1 100%;min-width:0}.goals-ov li.ov-drag>ul.ov-inner{flex:1 1 auto;min-width:0}
 .ov-row-body.ov-item-line.ov-named.ov-nodue{grid-template-columns:minmax(0,1fr) 150px}
 @media(max-width:820px){.ov-row-body.ov-item-line.ov-named.ov-nodue{grid-template-columns:minmax(0,1fr)}}
+/* a coloured status picker: its open list keeps the usual colours */
+select.s-not-started option,select.s-in-progress option,select.s-completed option{color:var(--tx);background:var(--sf)}
