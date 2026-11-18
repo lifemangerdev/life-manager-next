@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 18:45 🏔️ Vision and Goals: the goal / to-do sentences are easier to read: the filled-in parts in bold, the words between them plain',
       '@2026-11-18 18:30 🏔️ Vision and Goals: 📅 Today and ⚠️ Overdue sort by ✋ your order, 📍 place, 🎯 due date & time, 🧭 area, 🔖 status or 🤝 delegate',
       '@2026-11-18 18:30 🏔️ Vision and Goals: goals and to-dos show just their sentence (no separate name line; ⚡ Buy ASAP unchanged); one moved off a passed deadline says “⚠️ Overdue since N days” in red',
       '@2026-11-18 18:10 🏢 Organization: in a vendor’s 🏭 Business nature, type a new one and pick “＋ Add … as a new business nature” to create it (saved in Lists › Business natures)',
