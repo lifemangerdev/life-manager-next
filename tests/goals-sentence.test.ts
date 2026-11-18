@@ -19,7 +19,17 @@ it('🗣️ Vision and Goals › All: goals read "Complete …", to-dos "Do …"
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(GoalsOverview, { open: () => {} })); });
   const txt = (el.textContent || '').replace(/\s+/g, ' ');
-  expect(txt).toMatch(/Complete Run a marathon for .*Health.* before the end of .+ at 6:00 pm \(within 1 year\) to stay fit\. Assigned to me\./i);
-  expect(txt).toMatch(/Do Call the bank .*before the end of .+ at 11:00 am \(within 1 day\) to fix my card\. Assigned to Ravi\./i);
+  // "Run a marathon" starts with an action: no "Complete" in front
+  expect(txt).toMatch(/Run a marathon for .*Health.* before the end of .+ at 6:00 pm \(within 1 year\) to stay fit\. Assigned to me\./i);
+  expect(txt).not.toMatch(/Do Call the bank/); expect(txt).not.toMatch(/Complete Run a marathon/);
+  expect(txt).toMatch(/Call the bank .*before the end of .+ at 11:00 am \(within 1 day\) to fix my card\. Assigned to Ravi\./i);
   expect(el.querySelector('img.ov-cover')?.getAttribute('src')).toBe('https://x.test/run.jpg');
+});
+
+it('🗣️ "Do" / "Complete" only when the name doesn’t already start with an action', async () => {
+  const { startsWithAction } = await import('@/components/pages/goals');
+  expect(startsWithAction('Give and note exact measurements to care tags')).toBe(true);
+  expect(startsWithAction('Call the bank')).toBe(true);
+  expect(startsWithAction('Tax return 2026')).toBe(false);
+  expect(startsWithAction('Marathon')).toBe(false);
 });

@@ -1,4 +1,5 @@
 'use client';
+import { startsWithAction } from '@/lib/sentence';
 import { delegationLabel, delegationCounts } from '@/lib/activityList';
 import { scheduleTimerMatches } from '@/lib/timerCore';
 import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
@@ -845,7 +846,7 @@ export function TodoSentence({ r }: { r: any }) {
   if (!r.due && !r.dueT && !r.from && !place && !who && !why) return null;
   return (
     <span className="hab-line todo-line">
-      Do <b>{String(r.text || '').trim() || 'this'}</b>
+      {startsWithAction(String(r.text || '')) ? null : 'Do '}<b>{String(r.text || '').trim() || 'this'}</b>
       {r.due || r.dueT ? <> on or before <b>{[r.due ? fmtDate(r.due) : '', r.dueT ? fmtTime(r.dueT) : ''].filter(Boolean).join(', ')}</b></> : null}
       {r.from && r.to ? <> from <b>{fmtTime(r.from)}</b> to <b>{fmtTime(r.to)}</b></> : r.from ? <> at <b>{fmtTime(r.from)}</b></> : null}
       {place ? <> in <b>{place}</b></> : null}

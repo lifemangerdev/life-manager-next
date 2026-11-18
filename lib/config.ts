@@ -1690,6 +1690,10 @@ export const C: Record<string, Collection> = {
   fb: { f: [f('date', 'Date', '📅', 'date'), f('title', 'Feature title', '💡'), f('area', 'Area', '🧭', 'select', { o: AREAS }), f('notes', 'Description', '🗒️')], sort: 'date', done: true },
   bug: { f: [f('date', 'Date', '📅', 'date'), f('title', 'Bug title', '🐞'), f('area', 'Area', '🧭', 'select', { o: AREAS }), f('sev', 'Severity', '🚨', 'select', { o: ['Low', 'Medium', 'High', 'Critical'] }), f('notes', 'Steps to reproduce', '🧪')], sort: 'date', done: true },
 };
+// 🏢 Which business / job is required whenever a row is Work (or Both): wherever that picker shows for 👥 Related to
+Object.values(C).forEach((c) => c.f.forEach((f) => {
+  if (f.n === 'biz' && f.showWhen?.[0] === 'share' && !f.needWhen) { const vals = f.showWhen[1]; f.needWhen = (fd) => vals.includes(String(fd.get('share') || '')); }
+}));
 
 // 🗂️ every "Which business / job" pick (several allowed) also offers All: the row then counts for each business and job
 Object.values(C).forEach((c) => c.f.forEach((fld) => {

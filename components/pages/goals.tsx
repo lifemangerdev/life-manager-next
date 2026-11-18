@@ -13,6 +13,8 @@ import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode }
 import { Projects } from '../Projects';
 import { AttImg, checkItems, ChecklistView, Crud, FoldAllBar, FoldBtn, Hint, LinkText, safeText, statusCls, useFolded } from '../Crud';
 import { Todo, TodoAnalytics, todoCatLabel, useTodoEditor } from './planner';
+import { startsWithAction } from '@/lib/sentence';
+export { startsWithAction } from '@/lib/sentence';
 import { Budget } from './finance';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 
@@ -196,9 +198,11 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     const date = r[k === 'goal' ? 'by' : 'due'], time = r[k === 'goal' ? 'byT' : 'dueT'];
     const why = String(r.why || '').trim().replace(/^to\s+/i, '');
     const who = r.deleg ? delegName(list, r.deleg) : '';
+    // a name that already starts with an action ("Give …", "Call …", "Run …") reads on its own, without "Do" / "Complete"
+    const lead = startsWithAction(name) ? '' : k === 'goal' ? 'Complete ' : 'Do ';
     return (
       <span className="ov-sentence">
-        {k === 'goal' ? 'Complete' : 'Do'} <b>{name}</b>
+        {lead}<b>{name}</b>
         {area ? <> for <b>{area}</b></> : null}
         {date ? <> before the end of <b>{fmtDate(date)}</b></> : null}
         {time ? <> at <b>{fmtTime(time)}</b></> : null}

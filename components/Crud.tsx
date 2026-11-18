@@ -332,7 +332,8 @@ function AttActions({ att }: { att: any }) {
 }
 
 const isRequired = (f: Field) => ['text', 'number', 'password'].includes(f.t || 'text') && f.n !== 'notes' && f.n !== 'det' && !f.opt;
-const fieldMark = (f: Field) => f.needWhen ? null : (f.opt || f.n === 'notes' || f.n === 'det')
+// a field needed only when it shows (e.g. 🏢 which business, for Work) is marked required
+const fieldMark = (f: Field) => f.needWhen ? (f.showWhen ? <span className="field-mark required" title="Required">*</span> : null) : (f.opt || f.n === 'notes' || f.n === 'det')
   ? <span className="field-mark optional">(optional)</span>
   : <span className="field-mark required" title="Required">*</span>;
 
