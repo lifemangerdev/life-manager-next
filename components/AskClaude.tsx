@@ -267,7 +267,7 @@ function AskPics({ text, list }: { text: string; list: (k: string) => any[] }) {
   const pics = askPhotos(text, list);
   return pics.length ? (
     <div className="ask-pics">
-      {pics.map((p) => <figure key={p.key + p.id}><AttImg att={p.att} alt={p.name} /><figcaption>{p.name}</figcaption></figure>)}
+      {pics.map((p) => <figure key={p.key + p.id}><AttImg att={p.att} alt={p.name} /><figcaption>{p.name}{p.color ? <small> · {p.color}</small> : null}</figcaption></figure>)}
     </div>
   ) : null;
 }

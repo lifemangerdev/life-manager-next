@@ -18,3 +18,14 @@ it('🖼️ Ask answers show the photos of the saved things they name, in order,
   expect(askPhotos('nothing here', list)).toEqual([]);
   expect(askPhotos('a JACKET for rain', list).map((p) => p.id)).toEqual(['2']);
 });
+
+it('🎨 an item’s colour variations show too; a colour the answer names picks that one', () => {
+  const d: Record<string, any[]> = { bud: [
+    { id: 1, name: 'Denim Jacket', color: ['Blue'], photo: { id: 'b' } },
+    { id: 2, name: 'Denim Jacket', varOf: 1, color: ['Teal'], photo: { id: 't' } },
+    { id: 3, varOf: 1, color: 'Black', photo: { id: 'k' } }, // no name of its own: the item's
+  ] };
+  const l = (k: string) => d[k] || [];
+  expect(askPhotos('Top: Denim Jacket', l).map((p) => p.id)).toEqual(['1', '2', '3']);
+  expect(askPhotos('Top: Denim Jacket (Teal)', l).map((p) => [p.id, p.color])).toEqual([['2', 'Teal']]);
+});
