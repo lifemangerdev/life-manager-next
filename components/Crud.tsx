@@ -563,6 +563,9 @@ export function Combo({ f: field, k, initial }: { f: Field; k: string; initial: 
       addRow('con', { id: Date.now(), created: now, name: n, cc: '+91', side: scope === 'work' ? 'Professional' : 'Personal', close: 'Not so close', langs: [] });
     if (as === 'ven' && !lst('ven').some((x: any) => String(x.name || '').trim().toLowerCase() === low))
       addRow('ven', { id: Date.now(), name: n, logo: null, web: '', phone: '', addr: '', notes: '', created: now });
+    // 🏭 a new business nature: kept in Lists › Business natures
+    if (as === 'bnat' && !lst('bnat').some((x: any) => String(x.name || '').trim().toLowerCase() === low))
+      addRow('bnat', { id: Date.now(), name: n, created: now });
   };
   const dd = useDropdown(items, q, pickAs, f.create || f.createAs ? () => true : undefined, f.create || '', false, f.createAs);
   return (
