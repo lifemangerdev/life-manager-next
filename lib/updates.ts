@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 13:02 📱 Today’s schedule › Day view starts at 15-minute steps on a phone (your pick there is remembered apart from the computer’s)',
       '@2026-11-18 12:56 ⧉ Meal planner: plan dinner “Same as lunch” (or lunch “Same as dinner”) for that day in one tap',
       '@2026-11-18 12:49 🩹 Meal planner: dish names wrap inside their cards (no more spilling into the next column)',
       '@2026-11-18 12:26 📝 Ask (Gemini / Claude): answers show formatted (headings, bold, lists, dividers, tables) instead of ** and ### marks',

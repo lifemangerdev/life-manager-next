@@ -26,7 +26,7 @@ import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
 import { AddPopup, ArchivedFold, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { takeFindInList, AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder } from '../Crud';
+import { takeFindInList, AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder, onMobile } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { dayBlocks, fmtDur, habLink, minsOf, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer, TimeDay, totalMins } from './timer';
 import { NavCtx } from './home';
@@ -2110,6 +2110,8 @@ export function ScheduleWeek() {
 }
 
 // 🕒 the Day view's grid: a line every 15, 30 or 45 minutes or every hour; finer steps get taller, so short blocks read
+// 📱 on a phone / in the app the Day view starts at 15-minute steps; the step picked there is remembered apart from the computer's
+const stepKey = () => (onMobile() ? 'lifemgr-dayv-step-m' : 'lifemgr-dayv-step');
 export const DAY_STEPS: [number, string, number][] = [[15, '15 min', 176], [30, '30 min', 112], [45, '45 min', 80], [60, '1 hr', 52]];
 const toMins = (t?: string) => (t && /^\d{1,2}:\d{2}/.test(t) ? +t.split(':')[0] * 60 + +t.split(':')[1].slice(0, 2) : -1);
 const hhmm = (m: number) => `${String(Math.floor(m / 60) % 24).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
@@ -2286,8 +2288,8 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
   // ⏱️ the grid step, and which of to-dos / goals / events show: remembered in this browser
   const [step, setStepState] = useState(60);
   const [want, setWantState] = useState<Plans>({ todo: true, goal: true, ev: true, hab: true });
-  useEffect(() => { try { const v = +(localStorage.getItem('lifemgr-dayv-step') || 0); if (DAY_STEPS.some(([m]) => m === v)) setStepState(v); const w = JSON.parse(localStorage.getItem('lifemgr-dayv-plans') || 'null'); if (w && typeof w === 'object') setWantState((x) => ({ ...x, ...w })); } catch {} }, []);
-  const setStep = (v: number) => { setStepState(v); try { localStorage.setItem('lifemgr-dayv-step', String(v)); } catch {} };
+  useEffect(() => { try { const v = +(localStorage.getItem(stepKey()) || 0); if (DAY_STEPS.some(([m]) => m === v)) setStepState(v); else if (onMobile()) setStepState(15); const w = JSON.parse(localStorage.getItem('lifemgr-dayv-plans') || 'null'); if (w && typeof w === 'object') setWantState((x) => ({ ...x, ...w })); } catch {} }, []);
+  const setStep = (v: number) => { setStepState(v); try { localStorage.setItem(stepKey(), String(v)); } catch {} };
   const toggle = (key: keyof Plans) => setWantState((x) => { const n = { ...x, [key]: !x[key] }; try { localStorage.setItem('lifemgr-dayv-plans', JSON.stringify(n)); } catch {} return n; });
   // ⤢ fit to screen: the whole day in view without scrolling (remembered too)
   const [anyOpen, setAnyState] = useState(false);
