@@ -8,6 +8,7 @@ import { C } from '@/lib/config';
 import { sectionLabel } from '@/lib/askdata';
 import type { AskAction } from '@/lib/askwrite';
 import { MiniMarkdown } from './MiniMarkdown';
+import { speechRecognizer } from '@/lib/speech';
 import { RUN_KEY, startTimerFor, stopTimer } from '@/lib/timerCore';
 import { startCountdown, stopCountdown } from '@/lib/countdown';
 
@@ -28,7 +29,7 @@ const AI_KEY = 'lifemgr-ask-ai';
 const AI_NAME: Record<AI, string> = { claude: '✨ Claude', gemini: '🔷 Gemini' };
 
 /** 🎙️ "Hey Lofi" (and how it's often heard: "hey lo-fi", "hey low fi", "hi lofi", "hey loafy"). */
-export const isWakePhrase = (t: string) => /\b(hey|hay|hi|hei)[\s,.!]*(lo[\s-]?fi|low[\s-]?fi|loafy|lofy|lo fy)\b/i.test(t);
+export const isWakePhrase = (t: string) => /\b(hey|hay|hi|hei|high|hai|hii|a)[\s,.!-]*(lo[\s-]?fi|low[\s-]?fi|lo[\s-]?phi|low[\s-]?phi|loafy|lofy|lofie|lowfie|lo[\s-]?fy|low[\s-]?fy|love[\s-]?fi|lofi)\b/i.test(t);
 
 export function AskClaude() {
   const [open, setOpen] = useState(false);
@@ -46,7 +47,8 @@ export function AskClaude() {
   // 🎤 speak the question (the browser's speech recognition; Chrome / Edge / Safari / Android)
   const [listening, setListening] = useState(false);
   const rec = useRef<any>(null);
-  const SR = typeof window !== 'undefined' ? (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition : null;
+  // the browser's speech recognition, or the phone's in the Android app (lib/speech)
+  const SR = speechRecognizer();
   const voice = () => {
     if (listening) { rec.current?.stop(); return; }
     if (!SR) return;
@@ -74,7 +76,8 @@ export function AskClaude() {
   const listeningRef = useRef(false);
   // 🎙️ "Hey Lofi" (Settings › 🔷 Gemini): while the app is open and on screen, the mic waits for it; saying it opens
   // Ask with 🔷 Gemini, listening for your question (sent when you stop speaking)
-  const wakeOn = S.prof?.wakeWord === 'on' && !!SR;
+  // on unless turned off in Settings › 🔷 Gemini
+  const wakeOn = S.prof?.wakeWord !== 'off' && !!SR;
   const [waking, setWaking] = useState(false);
   const wakeStart = useRef<(() => void) | null>(null);
   const wakeStop = useRef<(() => void) | null>(null);

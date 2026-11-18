@@ -10,7 +10,7 @@ vi.mock('@/lib/supabase', () => ({ supabase: { auth: { getSession: async () => (
 
 it('🎙️ "Hey Lofi" and its near-misses wake it; other talk doesn’t', async () => {
   const { isWakePhrase } = await import('@/components/AskClaude');
-  for (const t of ['hey lofi', 'Hey, Lo-Fi', 'hey low fi what did I spend', 'hi lofi']) expect(isWakePhrase(t), t).toBe(true);
+  for (const t of ['hey lofi', 'Hey, Lo-Fi', 'hey low fi what did I spend', 'hi lofi', 'Hi Lofi', 'high lofi', 'hey love fi', 'hey lo phi']) expect(isWakePhrase(t), t).toBe(true);
   for (const t of ['lofi music', 'hey there', 'hello']) expect(isWakePhrase(t), t).toBe(false);
 });
 
@@ -37,4 +37,17 @@ it('🎙️ saying "Hey Lofi" opens Ask with 🔷 Gemini, listening; the questio
   expect(fetchMock).toHaveBeenCalledTimes(1);
   expect(JSON.parse((fetchMock.mock.calls[0] as any)[1].body)).toMatchObject({ provider: 'gemini', messages: [{ role: 'user', content: 'what is for lunch' }] });
   vi.useRealTimers();
+});
+
+it('🎙️ on by default; off only when turned off in Settings', async () => {
+  (window as any).SpeechRecognition = function (this: any) { this.start = () => {}; this.stop = () => {}; this.abort = () => {}; };
+  S.prof = {};
+  const { AskClaude } = await import('@/components/AskClaude');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(AskClaude)); });
+  expect(el.querySelector('.ask-wake')).toBeTruthy();
+  S.prof = { wakeWord: 'off' };
+  await act(async () => { root.render(h(AskClaude, { key: 'off' } as any)); });
+  expect(el.querySelector('.ask-wake')).toBeNull();
 });
