@@ -1,4 +1,5 @@
 'use client';
+import { isSchSubRun } from '@/lib/timerCore';
 import { breathSession } from '@/lib/breath';
 import { dndOn } from '@/lib/dnd';
 import { useContext, useEffect, useRef, useState } from 'react';
@@ -213,7 +214,7 @@ export function Reminders() {
       listRef.current('ev').forEach((x: any) => { if (x.date === day && x.time && x.title) soon(x.time, x.title, x.end || undefined, 'cal', 'x', undefined, undefined, ['ev', x]); });
       // a time entry added before it ended (start + duration, or start – end, today) whose time is now up
       listRef.current('tt').forEach((x: any) => {
-        if (x.date !== day || !x.start) return;
+        if (x.date !== day || !x.start || isSchSubRun(x)) return; // ☑️ a schedule sub-activity: no time's up
         const s = toM(x.start), dur = +x.mins || (x.end ? (toM(x.end) - s + 1440) % 1440 : 0), endM = s + dur;
         if (s < 0 || !dur || endM >= 1440) return;
         const c = x.created ? new Date(x.created) : null;
@@ -226,7 +227,7 @@ export function Reminders() {
       });
       // the running timer's planned duration is over
       const run = runRef.current;
-      if (run && !breathSession.on && +run.plan > 0 && now.getTime() - new Date(run.start).getTime() >= +run.plan * 60000) {
+      if (run && !breathSession.on && !isSchSubRun(run) && +run.plan > 0 && now.getTime() - new Date(run.start).getTime() >= +run.plan * 60000) {
         // keyed by the planned length too, so extending it rings again when the extra time is up
         const key = `up|${run.start}|${run.plan}`;
         due.set(key, { key, name: run.task || 'Timer', from: '', tab: 'timer', sub: 'x', up: true });
