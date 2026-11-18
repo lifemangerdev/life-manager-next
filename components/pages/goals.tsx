@@ -115,7 +115,10 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const { list, patch, S, setKey } = useStore();
   const scope = useScope();
   const [query, setQuery] = useState('');
-  const [goalSort, setGoalSort] = useState('due');
+  // 🏔️ Goals' order: ✋ yours (dragged, kept on each goal), by deadline or by status; remembered in this browser
+  const [goalSort, setGoalSortState] = useState('mine');
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-ov-goal-sort'); if (v === 'mine' || v === 'due' || v === 'status') setGoalSortState(v); } catch {} }, []);
+  const setGoalSort = (v: string) => { setGoalSortState(v); try { localStorage.setItem('lifemgr-ov-goal-sort', v); } catch {} };
   const matches = (r: any) => overviewMatches(query, r.title, r.text, r.name, r.why, r.notes, r.tags, r.area, r.wcat, r.cat, r.horizon);
   const side: Side = scope === 'all' ? '*' : scope;
   const t0 = today();
@@ -153,6 +156,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const goals = goalItems.filter((g: any) => g.kind !== 'Todo' && matches(g)).sort((a: any, b: any) => {
     const due = String(a.by || '9999-12-31').localeCompare(String(b.by || '9999-12-31'));
     const status = Number(b.status === 'In progress') - Number(a.status === 'In progress');
+    if (goalSort === 'mine') return (a.ord ?? 1e9) - (b.ord ?? 1e9) || due || status;
     return (goalSort === 'status' ? status || due : due || status) || (a.ord ?? 1e9) - (b.ord ?? 1e9);
   });
   const asap = list('bud').filter((b: any) => !b.arch && b.important && b.urgent && !b.stock && onSide(b, side) && matches(b));
@@ -194,6 +198,11 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   // already in 📅 Today or ⚠️ Overdue (due today or before): not listed again in 🏔️ Goals / ✅ Todo below
   const inTodayOrOverdue = (d: any) => !!d && String(d) <= t0;
   const restGoals = goals.filter((g: any) => !inTodayOrOverdue(g.by));
+  const goalDrag = usePointerSort((_id, _group, index, ids) => {
+    const moved = ids.map((id) => restGoals.find((g: any) => `g:${g.id}` === id)).filter(Boolean);
+    if (!moved.length) return;
+    placeManyIn(restGoals, moved, index).forEach((g: any, i: number) => { if (g.ord !== i) patch('goal', g.id, { ord: i, edited: new Date().toISOString() }); });
+  });
   // ✅ Todo: tasks only (⚡ Buy ASAP items have their own section), less those in 📅 Today / ⚠️ Overdue
   const todoTasks = tasks.filter((r: any) => !r.overviewBudget && !inTodayOrOverdue(r.due));
   const byPrio = todoTasks.filter((r: any) => !r.parent || !taskIds.has(String(r.parent))).sort((a: any, b: any) => prioOf(a) - prioOf(b));
@@ -370,6 +379,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           <h3>🏔️ Goals <span className="mu">({restGoals.length})</span></h3>
           <div className="ov-section-actions">
             <select aria-label="Sort goals" value={goalSort} onChange={(e) => setGoalSort(e.target.value)}>
+              <option value="mine">✋ My order (drag to arrange)</option>
               <option value="due">Deadline · earliest first</option>
               <option value="status">Status · in progress first</option>
             </select>
@@ -377,9 +387,22 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           </div>
         </div>
         {restGoals.length ? (
+          goalSort === 'mine' && !query.trim() ? (
+            // ✋ drag a goal to its place (the order is kept on the goals, as in the 🏔️ Goals tab)
+            <ul className="ov-list"><li className="ov-drag-zone" {...goalDrag.zone('goals', Math.min(restGoals.length, goalLimit))}><ul className="ov-list ov-inner">
+              {restGoals.slice(0, goalLimit).map((g: any, i: number, shown: any[]) => (
+                <Fragment key={`g:${g.id}`}>
+                  {goalDrag.showsAt('goals', i, shown.map((x: any) => `g:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}
+                  <li className="ov-drag" {...goalDrag.item(`g:${g.id}`, 'goals', i)} title="Drag to reorder"><ul className="ov-list ov-inner">{goalRow(g)}</ul></li>
+                </Fragment>
+              ))}
+              {goalDrag.showsAt('goals', Math.min(restGoals.length, goalLimit), restGoals.slice(0, goalLimit).map((x: any) => `g:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}
+            </ul></li></ul>
+          ) : (
           <ul className="ov-list">
             {restGoals.slice(0, goalLimit).map((g: any) => goalRow(g))}
           </ul>
+          )
         ) : <p className="mu">{query.trim() ? 'No goals match this search.' : goals.length ? 'Every open goal is in 📅 Today or ⚠️ Overdue above.' : 'No open goals.'}</p>}
         {more(restGoals.length, 'goals', 'goals')}
       </section>
