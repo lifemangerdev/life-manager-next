@@ -224,9 +224,12 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
             <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch(sourceKind, sourceRow.id, { status: 'Completed', ...(!sourceGoal ? { done: true } : {}), edited: new Date().toISOString() })} />
             {kids.length ? <button type="button" className="grp-fold ov-fold" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the sub-tasks of ${r.text || 'this task'}`} title={`${open ? 'Hide' : 'Show'} its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}`} onClick={() => flipKids(r)}>{open ? '▾' : '▸'}</button> : null}
           </div>
-          <div className="ov-row-body ov-item-line">
-            <button type="button" className="ov-t ov-open" title="Open this task">{cover(sourceRow)}<span>{r.text || 'Untitled task'}</span></button>
-            <small className="mu ov-row-category">{summary(sourceKind, sourceRow)}{kids.length ? ` · ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''}</small>
+          <div className="ov-row-body ov-item-line ov-named">
+            {/* the name, and its sentence on the next line under it */}
+            <div className="ov-namecell">
+              <button type="button" className="ov-t ov-open" title="Open this task">{cover(sourceRow)}<span>{r.text || 'Untitled task'}</span></button>
+              <small className="mu ov-row-category">{summary(sourceKind, sourceRow)}{kids.length ? ` · ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''}</small>
+            </div>
             {dueChip(sourceKind, sourceRow, r.text || 'task')}
             {chip(sourceKind, sourceRow, r.text || 'task')}
           </div>
@@ -257,9 +260,11 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   };
   const goalRow = (g: any) => (
     <li key={g.id} className="ov-row ov-goal-row" onClick={rowOpen(() => goalApi.current?.edit(g))}>
-      <div className="ov-row-body ov-item-line">
-        <button type="button" className="ov-t ov-open" title="Open this goal">{cover(g)}<span>{safeText(g.title) || 'Untitled goal'}</span></button>
-        <small className="mu ov-row-category">{summary('goal', g)}</small>
+      <div className="ov-row-body ov-item-line ov-named">
+        <div className="ov-namecell">
+          <button type="button" className="ov-t ov-open" title="Open this goal">{cover(g)}<span>{safeText(g.title) || 'Untitled goal'}</span></button>
+          <small className="mu ov-row-category">{summary('goal', g)}</small>
+        </div>
         {dueChip('goal', g, safeText(g.title) || 'goal')}
         {chip('goal', g, safeText(g.title) || 'goal')}
       </div>

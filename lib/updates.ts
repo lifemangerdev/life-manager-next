@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 10:19 🗣️ Vision and Goals › All: each goal’s / to-do’s sentence sits on the line under its name',
       '@2026-11-18 09:59 🩹 Vision and Goals › All: the whole 🎯 deadline date shows, and on a phone each row wraps (nothing pushed off screen)',
       '@2026-11-18 09:53 📊 Vision and Goals › Analytics: Todo vs Goal vs Unassigned, Personal vs Work (and which business or job), and ⚡ Priority (important / urgent)',
       '@2026-11-18 09:53 📝 Goal and to-do forms: 💭 Vision / purpose in Main, ↳ Part of under 🧭 Area, 📌 Important and 🚨 Urgent under ⚡ Priority',

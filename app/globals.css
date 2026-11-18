@@ -1256,3 +1256,11 @@ table.sheet tbody th{left:0;z-index:2}table.sheet th.sheet-corner{left:0;z-index
 .ov-item-line>.ov-t{display:flex;align-items:center;gap:8px;text-align:left}
 .goals-ov .ov-list li.ov-row:has(>.ov-item-line){min-width:0}
 @media(max-width:820px){.ov-row-body.ov-item-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ov-item-line>.ov-t,.ov-item-line>.ov-row-category{grid-column:1/-1}}
+/* 🏔️ All rows: the name with its sentence on the line under it, then the deadline and status */
+.ov-row-body.ov-item-line.ov-named{grid-template-columns:minmax(0,1fr) 216px 150px}.ov-named input.ov-date-chip{min-width:200px;padding-left:8px;padding-right:6px}
+.ov-namecell{display:flex;flex-direction:column;gap:2px;min-width:0}.ov-namecell>.ov-t{display:flex;align-items:center;gap:8px;text-align:left;font-size:14px;font-weight:600}
+.ov-namecell>.ov-row-category{line-height:1.5;overflow-wrap:anywhere}
+@media(max-width:820px){.ov-row-body.ov-item-line.ov-named{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ov-item-line>.ov-namecell{grid-column:1/-1}.ov-item-line input.ov-date-chip{min-width:0}}
+.goals-ov .ov-list>li.ov-row:has(.ov-named),.goals-ov .ov-list li.ov-row:has(.ov-named){width:100%;justify-self:stretch;box-sizing:border-box}
+/* ✋ the draggable rows in Today / Overdue take the whole width too */
+.goals-ov li.ov-drag{flex:1 1 100%;min-width:0}.goals-ov li.ov-drag>ul.ov-inner{flex:1 1 auto;min-width:0}
