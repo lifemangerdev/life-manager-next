@@ -228,7 +228,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
       <span className="ov-sentence">
         {lead}<b>{name}</b>
         {area ? <> of <b>{area}</b></> : null}
-        {place ? <> at <b>{place}</b></> : null}
+        {place ? <> at <b><u className="ov-place">{place}</u></b></> : null}
         {date ? <> before the end of <b>{fmtDate(date)}</b></> : null}
         {time ? <> at <b>{fmtTime(time)}</b></> : null}
         {why ? <> to <b>{why}</b></> : null}.
