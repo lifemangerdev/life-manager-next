@@ -56,3 +56,23 @@ it('👥 Relationships › 🎯 Leads and 🛒 Customers: their own pages (Work)
   await act(async () => { root.render(h(RelCustomers)); });
   expect(el.textContent).toContain('Big Corp');
 });
+
+it('📊 Leads analytics, for All and for each business / job; a lead contacts table leaves out the personal columns', async () => {
+  const { RelLeads, LEAD_CON_HIDE } = await import('@/components/WorkPage');
+  expect(LEAD_CON_HIDE).toEqual(['side', 'bizRel', 'teamStatus', 'nick', 'rel', 'close']);
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(RelLeads)); });
+  const click = async (re: RegExp) => { await act(async () => { ([...el.querySelectorAll('button')].find((b) => re.test(b.textContent || '')) as HTMLButtonElement).click(); }); };
+  await click(/📊 Analytics/);
+  expect(el.textContent).toContain('🎯 Leads'); expect(el.textContent).toContain('Became customers');
+  // the business's own tab has its own
+  await click(/🏢 Owala Kitchen/);
+  await click(/📊 Analytics/);
+  expect(el.textContent).toMatch(/🎯 Leads\s*3/);
+  // the contacts table: no Nickname / Closeness / Personal or professional? columns
+  await click(/📋 List/);
+  await click(/👤 Contacts/);
+  localStorage.setItem('lifemgr-view-con', 'table');
+  const heads = [...el.querySelectorAll('th')].map((x) => x.textContent || '');
+  for (const gone of ['Nickname', 'Closeness', 'Personal or professional?', 'Personal relation']) expect(heads.some((t) => t.includes(gone))).toBe(false);
+});

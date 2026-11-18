@@ -2198,7 +2198,7 @@ export function Crud({
   dupReset,
   dupSameName,
   photoInTitle,
-  freeze,
+  freeze = true,
   controller,
   sortFields,
   customSorts,
@@ -2282,7 +2282,7 @@ export function Crud({
   photoInTitle?: boolean; // table: the photo as a thumbnail left of the name, not its own column
   anySide?: boolean; // shown whatever the Personal / Work switch says (its filter already picks the rows)
   quickAdd?: boolean; // 🔎 a name searched that isn't there: ＋ Add it from the search box (several, comma-separated), no form
-  freeze?: boolean; // table: the tick box and name columns stay put while scrolling sideways (like frozen columns in a spreadsheet)
+  freeze?: boolean; // table: the tick box (and ✓) and name columns stay put while scrolling sideways (like frozen columns in a spreadsheet); on unless a list turns it off
   formHide?: string[]; // fields this view doesn't ask in its form (kept, with their default or current value)
   hideCols?: string[]; // fields this view leaves off its table and cards (e.g. weekly days on a daily tab)
   galleryHide?: string[]; // fields omitted from gallery cards only
@@ -3232,11 +3232,11 @@ export function Crud({
       ) : (
       <div className="card tw">
         {rows.length ? (
-          <table className={freeze && !c.done ? 'freeze' : undefined}>
+          <table className={freeze ? 'freeze' + (c.done || doneTick ? ' has-done' : '') : undefined}>
             <thead>
               <tr>
                 <th className="selcol"><SelAll on={pick.allOn} some={pick.some} onChange={(v) => (v ? pick.all() : pick.clear())} /></th>
-                {c.done || doneTick ? <th title={doneTick ? 'Completed' : undefined}>{doneTick ? '✓' : null}</th> : null}
+                {c.done || doneTick ? <th className="donecol" title={doneTick ? 'Completed' : undefined}>{doneTick ? '✓' : null}</th> : null}
                 {tblF.map((f, fi) => (
                   <Fragment key={f.n}>
                     <th className={fi === 0 ? 'tname' : undefined}>{f.l}{copyNames && fi === 0 ? <span className="th-count"> ({rows.length.toLocaleString('en-IN')})</span> : null}{copyNames && fi === 0 && rows.length ? <span className="th-copy"><CopyBtn text={rows.map((r: any) => String(nameOf(r) ?? '').trim()).filter(Boolean).join('\n')} label={`Copy all ${rows.length.toLocaleString('en-IN')} names, top to bottom`} /></span> : null}{fieldTotals?.[f.n] ? <div className="thtot">Total: {fieldTotals[f.n](rows)}</div> : null}</th>
@@ -3252,9 +3252,9 @@ export function Crud({
               {withNow(paged.map((r: any, ri: number) => (
                 <Fragment key={r.id}>{pinDiv(ri, true)}<tr className={(brk(ri) ? 'brk ' : '') + (r.done ? 'done' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r)} style={edit?.id === r.id ? { background: 'var(--acs)' } : undefined} {...dragProps(r)}>
                   <td className="selcol">{handle}<input type="checkbox" className="selck" aria-label="Select" disabled={isLinked(r)} checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} /></td>
-                  {doneTick?.missed ? <td><ThreeTick t={doneTick} r={r} name={nameOf(r)} /></td> : doneTick ? <td><input type="checkbox" className="done-ck" style={{ width: 'auto' }} aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} /></td> : null}
+                  {doneTick?.missed ? <td className="donecol"><ThreeTick t={doneTick} r={r} name={nameOf(r)} /></td> : doneTick ? <td className="donecol"><input type="checkbox" className="done-ck" style={{ width: 'auto' }} aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} /></td> : null}
                   {!doneTick && c.done ? (
-                    <td>
+                    <td className="donecol">
                       <input
                         type="checkbox"
                         style={{ width: 'auto' }}

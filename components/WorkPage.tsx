@@ -1,10 +1,10 @@
 'use client';
 import { useState } from 'react';
-import { bizIds, inBiz, isCustOrg, isLeadOrg, jobLabel, leadStatus } from '@/lib/config';
+import { bizIds, inBiz, isCustOrg, isLeadOrg, jobLabel, leadIc, leadStatus } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { Crud } from './Crud';
 import { hasWorkRole } from './pages/people';
-import { FullView, Tabbed } from './ui';
+import { Card, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed } from './ui';
 
 /*
  * 🏢 A business's or job's own page (Work › Business / Jobs, click one): its 🎯 leads (all, or 🔥 hot · 🌤️ warm · 🧊 cold),
@@ -23,7 +23,9 @@ export function LeadsView({ bizKey }: { bizKey?: string }) {
   const mine = useMine(bizKey);
   const leadOrgs = list('ven').filter((v: any) => mine(v) && isLeadOrg(v)), leadPeople = list('con').filter((c: any) => mine(c) && hasWorkRole(c, 'Lead'));
   const isHeat = (v: any, h: string) => String(leadStatus(v)).endsWith(h);
-  return (
+  // 📊 Analytics: these leads (all of your work's, or this business's / job's), next to their customers
+  const custOrgs = list('ven').filter((v: any) => mine(v) && isCustOrg(v)), custPeople = list('con').filter((c: any) => mine(c) && hasWorkRole(c, 'Customer'));
+  return <ListOrAnalytics analytics={<LeadAnalytics orgs={leadOrgs} people={leadPeople} customers={custOrgs.length + custPeople.length} />} list={(
     <>
       <div className="sub" role="tablist" aria-label="Lead kind">
         <button type="button" role="tab" aria-selected={kind === 'org'} className={kind === 'org' ? 'on' : ''} onClick={() => setKind('org')}>🏢 Organizations ({leadOrgs.length})</button>
@@ -36,10 +38,12 @@ export function LeadsView({ bizKey }: { bizKey?: string }) {
         <Crud key={`ven-lead-${bizKey}-${heat}`} k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && isLeadOrg(v) && (!heat || isHeat(v, heat))}
           defaults={orgNew(bizKey, { lstat: heat ? `Interested lead › ${heat}` : 'Not contacted' })} addLabel="Add organization lead" empty={heat ? `No ${heat.toLowerCase()}s yet.` : 'No organizations as leads yet: ＋ add one that could become a customer.'} />
       </> : (
-        <Crud key={`con-lead-${bizKey}`} k="con" anySide editable confirmDelete="contact" filter={(c) => mine(c) && hasWorkRole(c, 'Lead')} defaults={conNew(bizKey, 'Lead')} addLabel="Add contact lead" empty="No contacts as leads yet: ＋ add a person who could become a customer." />
+        <Crud key={`con-lead-${bizKey}`} k="con" anySide editable confirmDelete="contact" filter={(c) => mine(c) && hasWorkRole(c, 'Lead')}
+          // a lead's table: who they are as a lead, not their personal side (still in their form and page)
+          tableHide={LEAD_CON_HIDE} defaults={conNew(bizKey, 'Lead')} addLabel="Add contact lead" empty="No contacts as leads yet: ＋ add a person who could become a customer." />
       )}
     </>
-  );
+  )} />;
 }
 
 /** 🛒 Customers (organizations and people): of one business / job (`bizKey`), or of all your work. */
@@ -61,6 +65,8 @@ export function CustomersView({ bizKey }: { bizKey?: string }) {
 const useMine = (bizKey?: string) => (r: any) => !r.arch && (bizKey ? inBiz(r, bizKey) : ['Work', 'Both'].includes(r.share) || ['Professional', 'Both'].includes(r.side) || bizIds(r).length > 0);
 const orgNew = (bizKey: string | undefined, extra: Record<string, any>) => ({ share: 'Work', ...(bizKey ? { biz: [bizKey] } : {}), ...extra });
 const conNew = (bizKey: string | undefined, rel: string) => ({ side: 'Professional', ...(bizKey ? { biz: [bizKey] } : {}), bizRel: [rel] });
+// 🎯 not in a lead contacts table: Personal or professional?, Professional relationship, Team status, Nickname, Personal relation, Closeness
+export const LEAD_CON_HIDE = ['side', 'bizRel', 'teamStatus', 'nick', 'rel', 'close'];
 const section = (h: string, n: number) => <h4 style={{ margin: '14px 0 6px' }}>{h} <span className="mu">({n})</span></h4>;
 
 /** Work › businesses and current jobs, for tabs: [key ("<id>" / "wk:<id>"), "🏢 name"]. */
@@ -104,4 +110,37 @@ export function RelLeads() {
 export function RelCustomers() {
   const works = useWorkTabs();
   return <Tabbed label="🗂️ All" main={<CustomersView key="all" />} more={works.map(([k, l]) => [l, <CustomersView key={k} bizKey={k} />] as [string, React.ReactNode])} />;
+}
+
+/** 📊 Leads analytics: how many and how warm, how they're moving (new each month, not yet contacted), and how many became customers. */
+export function LeadAnalytics({ orgs, people, customers }: { orgs: any[]; people: any[]; customers: number }) {
+  const all = [...orgs, ...people];
+  if (!all.length) return <p className="mu">No leads here yet: add some and their analytics show up here.</p>;
+  const count = (rows: any[], f: (r: any) => string) => { const o: Record<string, number> = {}; rows.forEach((r) => { const k = f(r); if (k) o[k] = (o[k] || 0) + 1; }); return o; };
+  const status = (v: any) => { const s = String(leadStatus(v)).split(' › ').pop() || ''; return s ? `${leadIc(s)} ${s}`.trim() : ''; };
+  const heat = (h: string) => orgs.filter((v: any) => String(leadStatus(v)).endsWith(h)).length;
+  const month = (r: any) => String(r.created || '').slice(0, 7);
+  const months = Array.from({ length: 6 }, (_, i) => { const d = new Date(); d.setDate(1); d.setMonth(d.getMonth() - 5 + i); return d.toISOString().slice(0, 7); });
+  const byMonth: Record<string, number> = {};
+  months.forEach((m) => { byMonth[new Date(m + '-15').toLocaleDateString('en-IN', { month: 'short', year: '2-digit' })] = all.filter((r) => month(r) === m).length; });
+  const thisMonth = all.filter((r) => month(r) === months[5]).length;
+  const conv = customers + all.length ? Math.round((customers / (customers + all.length)) * 100) : 0;
+  const notYet = orgs.filter((v: any) => leadStatus(v) === 'Not contacted').length;
+  return (
+    <>
+      <Stats>
+        <Stat l="🎯 Leads" v={all.length} s={`${orgs.length} organization${orgs.length === 1 ? '' : 's'} · ${people.length} contact${people.length === 1 ? '' : 's'}`} />
+        <Stat l="🔥 Hot · 🌤️ Warm · 🧊 Cold" v={`${heat('Hot lead')} · ${heat('Warm lead')} · ${heat('Cold lead')}`} />
+        <Stat l="📭 Not contacted yet" v={notYet} />
+        <Stat l="🆕 New this month" v={thisMonth} />
+        <Stat l="🛒 Became customers" v={`${conv}%`} s={`${customers} customer${customers === 1 ? '' : 's'}`} />
+      </Stats>
+      <div className="pie-grid">
+        {orgs.length ? <Card><Pie title="🚦 Organizations by lead status" data={count(orgs, status)} /></Card> : null}
+        <Card><Pie title="🆕 New leads by month" data={byMonth} mode="bar" /></Card>
+        {orgs.some((v: any) => v.bnature) ? <Card><Pie title="🏭 By business nature" data={count(orgs, (v) => String(v.bnature || '').trim())} mode="bar" /></Card> : null}
+        {orgs.some((v: any) => v.city) ? <Card><Pie title="🏙️ By city" data={count(orgs, (v) => String(v.city || '').trim())} mode="bar" /></Card> : null}
+      </div>
+    </>
+  );
 }
