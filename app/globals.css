@@ -1303,3 +1303,4 @@ main{padding-bottom:calc(24px + var(--bsafe) + 56px)}
 .groom-today{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.groom-today .card{margin:0}
 .cloth-low.ro{cursor:default}
 .outfit-search{width:100%;box-sizing:border-box;margin:0 0 10px}
+.cloth-part{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}.cloth .cloth-link{position:static;padding:1px 7px;font-size:11px}
