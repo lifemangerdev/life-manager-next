@@ -6,7 +6,7 @@ import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekSta
 import { Bar, Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
 import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
-import { MEAL_SLOTS } from '@/lib/meals';
+import { MEAL_SLOTS, mealTimeFromTracker } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { dishCost, dishMacros, foodsOf, mealCost, newDishes, planJoins, planLines, planText, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
@@ -134,10 +134,24 @@ function useAddDishes() {
 
 /** 🍴 Meals eaten: picking a dish fills in its calories and macros, and a new name joins Dishes. */
 export function FoodLogger() {
-  const { list } = useStore();
+  const { S, list } = useStore();
   const addDishes = useAddDishes();
+  // ⏱️ the meal's time from the Time Tracker: picking Dinner (or changing the date) takes when that day's "Dinner" timer
+  // started; a time you've typed yourself stays
+  const fromTracker = (form: HTMLFormElement, name: string) => {
+    if (name !== 'meal' && name !== 'date') return;
+    const el = form.elements as any;
+    const at = mealTimeFromTracker(list('tt'), S[RUN_KEY], String(el.date?.value || today()), String(el.meal?.value || ''));
+    const box = el.time as HTMLInputElement | undefined;
+    if (!at || !box || form.dataset.ttTouched === '1') return;
+    const unsure = box.parentElement?.querySelector('.unsure-tick input') as HTMLInputElement | null;
+    if (box.disabled && unsure?.checked) unsure.click();
+    setTimeout(() => { setFieldValue(box, at); form.dataset.ttTime = at; }, 0);
+  };
   // the picked dishes' figures added up; a figure you've changed by hand stays
   const fill = (form: HTMLFormElement, name: string) => {
+    fromTracker(form, name);
+    if (name === 'time' && (form.elements as any).time?.value !== form.dataset.ttTime) form.dataset.ttTouched = '1';
     if (name !== 'food') return;
     const el = form.elements as any, picked = chipValues(form, 'food').map((n) => n.trim().toLowerCase());
     const auto = JSON.parse(form.dataset.dishFigs || '{}');
@@ -154,6 +168,8 @@ export function FoodLogger() {
   };
   // a dish only takes the meal's figures when it's the only one in it
   const toDishes = (r: any) => { const foods = foodsOf(r); addDishes(foods, foods.length === 1 ? r : {}); takePhoto(r); };
+  // saved with no time ("Not sure"): the Time Tracker's, if that day has one for this meal
+  const timeLater = (r: any) => { if (r.time) return; const at = mealTimeFromTracker(list('tt'), S[RUN_KEY], r.date, r.meal); if (at) patch('meal', r.id, { time: at }); };
   // 🛒 a meal without a photo of its own takes the photo of the first budget item in it
   const { patch } = useStore();
   const takePhoto = async (r: any) => {
@@ -162,7 +178,7 @@ export function FoodLogger() {
     if (pic) patch('meal', r.id, { photo: await copyAtt(pic, `meal-${r.id}-photo`) });
   };
   // each day apart; the macros are worked out for Today's totals, not shown on each meal
-  return <ListOrAnalytics list={<Crud k="meal" dayBreak="date" duplicable dupSameName dupReset={{ date: today(), time: (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })() }} hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={toDishes} onEdited={(_, r) => toDishes(r)} />} analytics={<FoodAnalytics />} />;
+  return <ListOrAnalytics list={<Crud k="meal" dayBreak="date" duplicable dupSameName dupReset={{ date: today(), time: (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })() }} hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={(r) => { toDishes(r); timeLater(r); }} onEdited={(_, r) => toDishes(r)} />} analytics={<FoodAnalytics />} />;
 }
 
 /** 📊 Food logger analytics, for a period: totals, meal times, homemade vs outside, what you eat most, and calories day by day. */

@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 08:33 ⏱️ Food logger: a meal’s time comes from the Time Tracker (e.g. your “Dinner” timer’s start), unless you type one',
       '@2026-11-18 08:26 ⧉ Food logger: duplicate a meal to log it again (today, now; opens to edit)',
       '@2026-11-18 07:45 😴 Physical › Sleep: your sleep from the Time Tracker (bedtime, wake-up, hours, sleep debt against your goal, naps, what stands out), and a 😴 Going to sleep button',
       '@2026-11-18 00:46 📝 Today’s schedule › Day view: add or edit a description for that day on an activity’s page; it shows on its block',
