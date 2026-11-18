@@ -1298,3 +1298,4 @@ select.s-not-started option,select.s-in-progress option,select.s-completed optio
 .ask-panel{height:min(560px,calc(100vh - 100px - var(--bsafe)))}
 main{padding-bottom:calc(24px + var(--bsafe) + 56px)}
 .ask-wake{font-size:12px;opacity:.9}
+.ask-lang{min-width:34px;font-weight:700}

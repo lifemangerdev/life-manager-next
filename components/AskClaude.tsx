@@ -30,14 +30,16 @@ const AI_KEY = 'lifemgr-ask-ai';
 const AI_NAME: Record<AI, string> = { claude: '✨ Claude', gemini: '🔷 Gemini' };
 
 /** 🎙️ The calling words: "hey" / "hi" (and how they're heard: "hay", "hai", "high"…), then your calling name. */
-const WAKE_HELLO = '(?:hey|hay|hi|hei|high|hai|hii|a)';
+const WAKE_HELLO = '(?:hey|hay|hi|hei|high|hai|hii|a|हे|हेय|हाय|है|हेलो|हैलो)';
 /** "Lofi" (the default) keeps how it's often heard ("lo-fi", "low fi", "love fi"…); any other name may be heard split up ("Jar vis"). */
-const LOFI = '(?:lo[\\s-]?fi|low[\\s-]?fi|lo[\\s-]?phi|low[\\s-]?phi|loafy|lofy|lofie|lowfie|lo[\\s-]?fy|low[\\s-]?fy|love[\\s-]?fi|lofi)';
+const LOFI = '(?:लो[\\s-]?फाई|लोफाई|लो[\\s-]?फ़ाई|लोफ़ी|लोफी|लो[\\s-]?फी|लो[\\s-]?फ़ी|lo[\\s-]?fi|low[\\s-]?fi|lo[\\s-]?phi|low[\\s-]?phi|loafy|lofy|lofie|lowfie|lo[\\s-]?fy|low[\\s-]?fy|love[\\s-]?fi|lofi)';
 export const DEFAULT_WAKE_NAME = 'Lofi';
+// several spellings, comma-separated ("Jarvis, जार्विस"); Hindi letters count as letters (not \b, which is English-only)
 export const wakeRegex = (name = DEFAULT_WAKE_NAME) => {
-  const n = String(name || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
-  const body = !n || n === 'lofi' ? LOFI : [...n].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s-]?');
-  return new RegExp(`\\b${WAKE_HELLO}[\\s,.!-]*${body}\\b`, 'iu');
+  const names = String(name || '').split(/[,،]/).map((x) => x.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]/gu, '')).filter(Boolean);
+  const one = (n: string) => (n === 'lofi' ? LOFI : [...n].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s-]?'));
+  const body = names.length ? `(?:${[...new Set(names.map(one))].join('|')})` : LOFI;
+  return new RegExp(`(?<![\\p{L}\\p{M}\\p{N}])${WAKE_HELLO}[\\s,.!-]*${body}(?![\\p{L}\\p{M}\\p{N}])`, 'iu');
 };
 export const isWakePhrase = (t: string, name?: string) => wakeRegex(name).test(t);
 /** What was said after "Hey <name>" ("open expenses", a question…), '' if nothing yet, null without the calling words. */
@@ -61,11 +63,15 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
   const rec = useRef<any>(null);
   // the browser's speech recognition, or the phone's in the Android app (lib/speech)
   const SR = speechRecognizer();
+  // 🗣️ the language you speak in: English (India) or हिन्दी (Settings, or EN / हि in the panel)
+  const voiceLang = S.prof?.voiceLang === 'hi-IN' ? 'hi-IN' : 'en-IN';
+  const voiceLangRef = useRef(voiceLang);
+  voiceLangRef.current = voiceLang;
   const voice = () => {
     if (listening) { rec.current?.stop(); return; }
     if (!SR) return;
     const r = new SR();
-    r.lang = navigator.language || 'en-IN';
+    r.lang = voiceLangRef.current;
     r.interimResults = true;
     r.continuous = false;
     const before = q.trim();
@@ -115,7 +121,7 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
     const start = () => {
       if (off || r || document.hidden || listeningRef.current) return;
       r = new SR();
-      r.lang = navigator.language || 'en-IN';
+      r.lang = voiceLangRef.current;
       r.continuous = true;
       r.interimResults = true;
       r.onresult = (e: any) => {
@@ -140,7 +146,7 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
     document.addEventListener('visibilitychange', vis);
     start();
     return () => { off = true; document.removeEventListener('visibilitychange', vis); stop(); wakeStart.current = null; wakeStop.current = null; };
-  }, [wakeOn]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [wakeOn, voiceLang]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [msgs, busy]);
 
   const askRef = useRef<((e?: FormEvent, said?: string) => void) | null>(null);
@@ -216,6 +222,7 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
       {open ? (
         <div className="ask-panel" role="dialog" aria-label={`Ask ${who}`}>
           <div className="ask-hd">
+            {SR ? <button type="button" className="fclear ask-lang" title={voiceLang === 'hi-IN' ? 'Speaking in हिन्दी: tap for English' : 'Speaking in English: tap for हिन्दी'} aria-label={voiceLang === 'hi-IN' ? 'Voice in Hindi; switch to English' : 'Voice in English; switch to Hindi'} onClick={() => setKey('prof', { ...(S.prof || {}), voiceLang: voiceLang === 'hi-IN' ? 'en-IN' : 'hi-IN' })}>{voiceLang === 'hi-IN' ? 'हि' : 'EN'}</button> : null}
             <span className="ask-ai" role="radiogroup" aria-label="Answered by">
               {(Object.keys(AI_NAME) as AI[]).map((a) => <button key={a} type="button" role="radio" aria-checked={ai === a} className={'fclear' + (ai === a ? ' set' : '')} onClick={() => setAi(a)}>{AI_NAME[a]}</button>)}
             </span>
