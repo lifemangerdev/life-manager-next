@@ -87,7 +87,7 @@ it('sorts overview goals by due date or status with undated goals last', async (
 
 it('shows records marked Todo under Todo instead of Goals and edits their original record', async () => {
   const original = rows.goal;
-  rows.goal = [...original, { id: 1, title: 'Fridge transfered from home to owk office', kind: 'Todo', share: 'Personal', by: '2026-11-12', wcat: 'Inventory & Procurement' }];
+  rows.goal = [...original, { id: 1, title: 'Fridge transfered from home to owk office', kind: 'Todo', share: 'Personal', by: '2099-11-12', wcat: 'Inventory & Procurement' }];
   localStorage.clear(); patch.mockClear();
   const el = document.createElement('div'); document.body.append(el); const root = createRoot(el);
   try {
@@ -100,12 +100,12 @@ it('shows records marked Todo under Todo instead of Goals and edits their origin
     expect(todo.textContent).toContain('Fridge transfered');
     expect(todo.textContent).toContain('Parent task');
     const date = todo.querySelector('input[aria-label="Deadline for Fridge transfered from home to owk office"]') as HTMLInputElement;
-    expect(date.value).toBe('2026-11-12');
+    expect(date.value).toBe('2099-11-12');
     await act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(date, '2026-11-13');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(date, '2099-11-13');
       date.dispatchEvent(new Event('change', { bubbles: true }));
     });
-    expect(patch).toHaveBeenLastCalledWith('goal', 1, expect.objectContaining({ by: '2026-11-13' }));
+    expect(patch).toHaveBeenLastCalledWith('goal', 1, expect.objectContaining({ by: '2099-11-13' }));
     const status = todo.querySelector('select[aria-label="Status for Fridge transfered from home to owk office"]') as HTMLSelectElement;
     await act(async () => { status.value = 'In progress'; status.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(patch).toHaveBeenLastCalledWith('goal', 1, expect.objectContaining({ status: 'In progress' }));

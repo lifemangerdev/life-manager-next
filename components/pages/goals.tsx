@@ -182,8 +182,11 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   // ↳ a sub-task goes under its task (▸ / ▾ shows or hides them), not in the list on its own
   const taskIds = new Set(tasks.map((r: any) => String(r.id)));
   const kidsOf = (r: any) => tasks.filter((x: any) => String(x.parent ?? '') === String(r.id));
-  // ✅ Todo: tasks only (⚡ Buy ASAP items have their own section; dated ones still show in 📅 Today / ⚠️ Overdue / 🌅 Tomorrow)
-  const todoTasks = tasks.filter((r: any) => !r.overviewBudget);
+  // already in 📅 Today or ⚠️ Overdue (due today or before): not listed again in 🏔️ Goals / ✅ Todo below
+  const inTodayOrOverdue = (d: any) => !!d && String(d) <= t0;
+  const restGoals = goals.filter((g: any) => !inTodayOrOverdue(g.by));
+  // ✅ Todo: tasks only (⚡ Buy ASAP items have their own section), less those in 📅 Today / ⚠️ Overdue
+  const todoTasks = tasks.filter((r: any) => !r.overviewBudget && !inTodayOrOverdue(r.due));
   const byPrio = todoTasks.filter((r: any) => !r.parent || !taskIds.has(String(r.parent))).sort((a: any, b: any) => prioOf(a) - prioOf(b));
   const shownTasks = byPrio.slice(0, taskLimit);
   const [openKids, setOpenKids] = useState<Set<string>>(new Set());
@@ -355,7 +358,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
       </section>
       <section className="card ov-sec">
         <div className="ov-h ov-goals-heading">
-          <h3>🏔️ Goals <span className="mu">({goals.length})</span></h3>
+          <h3>🏔️ Goals <span className="mu">({restGoals.length})</span></h3>
           <div className="ov-section-actions">
             <select aria-label="Sort goals" value={goalSort} onChange={(e) => setGoalSort(e.target.value)}>
               <option value="due">Deadline · earliest first</option>
@@ -364,12 +367,12 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
             <button type="button" className="fclear" onClick={() => open('goals')}>Open →</button>
           </div>
         </div>
-        {goals.length ? (
+        {restGoals.length ? (
           <ul className="ov-list">
-            {goals.slice(0, goalLimit).map((g: any) => goalRow(g))}
+            {restGoals.slice(0, goalLimit).map((g: any) => goalRow(g))}
           </ul>
-        ) : <p className="mu">{query.trim() ? 'No goals match this search.' : 'No open goals.'}</p>}
-        {more(goals.length, 'goals', 'goals')}
+        ) : <p className="mu">{query.trim() ? 'No goals match this search.' : goals.length ? 'Every open goal is in 📅 Today or ⚠️ Overdue above.' : 'No open goals.'}</p>}
+        {more(restGoals.length, 'goals', 'goals')}
       </section>
       <section className="card ov-sec">
         <div className="ov-h"><h3>✅ Todo <span className="mu">({todoTasks.length})</span></h3><button type="button" className="fclear" onClick={() => open('todo')}>Open →</button></div>
