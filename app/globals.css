@@ -1315,3 +1315,4 @@ main{padding-bottom:calc(24px + var(--bsafe) + 56px)}
 .groom-today{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px}.groom-today>.card{flex:1 1 auto;min-width:min(100%,200px);max-width:100%}
 .groom-parts{display:flex;flex-direction:column;gap:8px}.groom-parts .cloth-part{width:100%}.groom-parts .outfit{flex-wrap:wrap;justify-content:flex-start}
 @media (max-width:560px){.groom-parts .outfit{justify-content:flex-start}}
+.skin-fold{flex:1;display:flex;align-items:baseline;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.skin-fold small{font-weight:400;font-size:12px}

@@ -281,6 +281,10 @@ function SkinCareItems({ kind, label }: { kind: string; label: string }) {
   const [newPackName, setNewPackName] = useState('');
   const [packFilter, setPackFilter] = useState('all');
   const [stockFilter, setStockFilter] = useState('all');
+  // ▸ / ▾ each pack folds (remembered in this browser)
+  const [folded, setFoldedState] = useState<string[]>([]);
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem('lifemgr-skin-fold') || '[]'); if (Array.isArray(v)) setFoldedState(v.map(String)); } catch {} }, []);
+  const flipFold = (id: string) => setFoldedState((cur) => { const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id]; try { localStorage.setItem('lifemgr-skin-fold', JSON.stringify(next)); } catch {} return next; });
   const matching = available.filter((b: any) => !pickerSearch.trim() || `${b.name || ''} ${b.cat || ''}`.toLowerCase().includes(pickerSearch.trim().toLowerCase()));
   const savePacks = (next: typeof packs) => setKey(SKIN_PACKS, { ...savedPacks, [kind]: next });
   const addPack = () => {
@@ -320,9 +324,10 @@ function SkinCareItems({ kind, label }: { kind: string; label: string }) {
         </div>
         <div style={{ display: 'grid', gap: 10 }}>
           {shownPacks.map(({ pack, linked, items }) => {
-            return <section className="card skin-pack" key={pack.id}>
-              <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '0 0 8px' }}><span style={{ flex: 1 }}>{pack.name}</span><button type="button" className="x skin-pack-action" aria-label={`Rename ${pack.name}`} title="Rename pack" onClick={() => renamePack(pack)}>✏️</button></h3>
-              {items.length ? items.map((b: any) => (
+            const shut = folded.includes(pack.id) && !search.trim();
+            return <section className={'card skin-pack' + (shut ? ' shut' : '')} key={pack.id}>
+              <h3 style={{ display: 'flex', alignItems: 'center', gap: 8, margin: shut ? 0 : '0 0 8px' }}><button type="button" className="skin-fold" aria-expanded={!shut} onClick={() => flipFold(pack.id)}><span aria-hidden="true">{shut ? '▸' : '▾'}</span> {pack.name}{shut ? <small className="mu"> · {linked.length} item{linked.length === 1 ? '' : 's'}</small> : null}</button><button type="button" className="x skin-pack-action" aria-label={`Rename ${pack.name}`} title="Rename pack" onClick={() => renamePack(pack)}>✏️</button></h3>
+              {shut ? null : <>{items.length ? items.map((b: any) => (
                 <div className="row" key={b.id}>
                   <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     {b.photo ? <AttImg att={b.photo} alt="" className="outfit-pic" /> : <span aria-hidden="true">🎯</span>}
@@ -331,7 +336,7 @@ function SkinCareItems({ kind, label }: { kind: string; label: string }) {
                   <button type="button" className="x skin-pack-action" title={`Unlink ${b.name || 'budget item'}`} aria-label={`Unlink ${b.name || 'budget item'} from ${pack.name}`} onClick={() => toggle(pack.id, String(b.id))}>🔗</button>
                 </div>
               )) : <p className="mu">{linked.length ? 'No linked items match these filters.' : 'No budget items linked yet.'}</p>}
-              <button type="button" className="btn skin-pack-action" onClick={() => { setPickerSearch(''); setPicking(pack.id); }}>🔗 Link budget items</button>
+              <button type="button" className="btn skin-pack-action" onClick={() => { setPickerSearch(''); setPicking(pack.id); }}>🔗 Link budget items</button></>}
             </section>;
           })}
           {!shownPacks.length ? <p className="mu">No packs match these filters.</p> : null}
