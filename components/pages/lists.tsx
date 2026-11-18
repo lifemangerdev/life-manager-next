@@ -3359,6 +3359,9 @@ const SWATCH: [string, string][] = ([
   ['dark green', '#1f5130'], ['army green', '#4b5320'], ['light brown', '#b5835a'], ['dark brown', '#5a3a22'], ['dark grey', '#4a4a4a'], ['off-white', '#f6f1e3'],
   ['burgundy', '#800020'], ['maroon', '#7b1e2b'], ['charcoal', '#36454f'], ['lavender', '#b9a7e6'], ['mustard', '#d6a400'], ['coral', '#ff7f6b'], ['peach', '#ffc7a6'],
   ['cream', '#fff4d6'], ['beige', '#e6d5b0'], ['orange', '#f08a24'], ['rust', '#b7410e'], ['purple', '#7d3cb5'], ['teal', '#14858a'], ['yellow', '#f5d000'],
+  ['dusty rose', '#c99ba0'], ['mauve', '#b784a7'], ['rose', '#e8a0ad'], ['khaki', '#c3b091'], ['camel', '#c19a6b'], ['tan', '#d2b48c'], ['olive', '#708238'],
+  ['sky blue', '#87ceeb'], ['powder blue', '#b0d4e8'], ['baby pink', '#f8c8dc'], ['mint', '#98e0c0'], ['sea green', '#2e8b57'], ['turquoise', '#30c5c0'], ['cobalt', '#0047ab'],
+  ['indigo', '#3f3f9a'], ['denim', '#3f5f8a'], ['lilac', '#c8a2c8'], ['magenta', '#d1338a'], ['wine', '#722f37'], ['ivory', '#fffff0'], ['gold', '#d4af37'], ['silver', '#c0c0c0'],
   ['green', '#2f9e44'], ['pink', '#f39bc3'], ['white', '#ffffff'], ['black', '#111111'], ['blue', '#2f6fe0'], ['red', '#d33'], ['grey', '#9a9a9a'], ['gray', '#9a9a9a'], ['brown', '#8b5a2b'],
 ] as [string, string][]).sort((a, b) => b[0].length - a[0].length);
 const swatchesOf = (text: string) => {
@@ -3435,13 +3438,13 @@ function OutfitPicker({ cell, onClose }: { cell: string; onClose: () => void }) 
 }
 
 /** This week as a wardrobe: each day's outfit (its column follows that date's week of the month). */
-function WeekWardrobe({ plan, links, wear }: { plan: Record<string, Record<string, string>>; links: Record<string, string[]>; wear: string }) {
+function WeekWardrobe({ plan, bottom, links, wear }: { plan: Record<string, Record<string, string>>; bottom: Record<string, Record<string, string>>; links: Record<string, string[]>; wear: string }) {
   const t = today();
   const days = weekDays().map((d) => {
     const x = new Date(weekStartOf(t) + 'T12:00');
     x.setDate(x.getDate() + weekDays().indexOf(d));
     const date = ld(x), name = CLOTH_DAYS[(x.getDay() + 6) % 7], wk = Math.ceil(x.getDate() / 7), col = wk <= 4 ? `w${wk}` : 'def';
-    return { date, name, col, colour: plan[name]?.[col] || plan[name]?.def || '', ids: links[clothCell(wear, `${name}:${col}`)] || links[clothCell(wear, `${name}:def`)] || [] };
+    return { date, name, col, colour: plan[name]?.[col] || plan[name]?.def || '', low: bottom[name]?.[col] || bottom[name]?.def || '', ids: links[clothCell(wear, `${name}:${col}`)] || links[clothCell(wear, `${name}:def`)] || [] };
   });
   return (
     <Card title="👕 This week's wardrobe">
@@ -3450,7 +3453,8 @@ function WeekWardrobe({ plan, links, wear }: { plan: Record<string, Record<strin
           <div key={d.date} className={'wardrobe-day' + (d.date === t ? ' today' : '')}>
             <b>{d.name.slice(0, 3)} <small className="mu">{+d.date.slice(8)}</small></b>
             <OutfitItems ids={d.ids} big />
-            <span className="cloth-v"><Swatches text={d.colour} />{d.colour || <span className="mu">—</span>}</span>
+            <span className="cloth-v" title="Top"><Swatches text={d.colour} />{d.colour || <span className="mu">—</span>}</span>
+            {d.low ? <span className="cloth-v cloth-low" title="Bottom">👖 <Swatches text={d.low} />{d.low}</span> : null}
           </div>
         ))}
       </div>
@@ -3464,14 +3468,55 @@ export const WEAR_MODES: [string, string][] = [['', '👕 Casual wear'], ['forma
 /** A cell's key in the linked clothes: as it was for casual wear, with its section in front for the others. */
 export const clothCell = (wear: string, id: string) => (wear ? `${wear}/${id}` : id);
 
-export function Clothing() {
-  return <Tabbed label="👕 Wear" main={<WearPlan />} more={[['🧴 Skin care', <SkinCareItems key="skin-care" kind="face" label="🧖 Face packs" />], ['💆 Hair care', <SkinCareItems key="hair-care" kind="hair" label="💆 Hair packs" />]]} />;
+/**
+ * 📅 Grooming › Today: today's top and bottom colours, what's linked for each kind of wear today, and your skin care
+ * and hair care routines.
+ */
+const TODAY_WEAR: [string, string][] = [['work', '💼 Work wear'], ['', '👕 Casual wear'], ['formal', '👔 Formal workwear'], ['workout', '🏋️ Workout wear'], ['sleep', '😴 Sleepwear']];
+function GroomingToday() {
+  const { S } = useStore();
+  const top = todayOutfit(S.clothing), low = todayOutfit(S.clothingBottom || {});
+  const links: Record<string, string[]> = S[CLOTH_LINKS] || {};
+  const ord = ['', '1st', '2nd', '3rd', '4th'];
+  return (
+    <>
+      <div className="card cloth-today">
+        <Swatches text={top.pick} />
+        <div>
+          <small className="mu">📅 Today · {top.day}, {top.wk <= 4 ? `${ord[top.wk]} week of the month` : 'day 29+ (Default)'}</small>
+          <b>👕 {top.pick || '—'}</b>
+          <b className="cloth-low">👖 <Swatches text={low.pick} />{low.pick || <span className="mu">—</span>}</b>
+        </div>
+      </div>
+      <div className="groom-today">
+        {TODAY_WEAR.map(([k, l]) => {
+          const ids = links[clothCell(k, `${top.day}:${top.col}`)] || links[clothCell(k, `${top.day}:def`)] || [];
+          return (
+            <Card key={k || 'casual'} title={l}>
+              {ids.length ? <OutfitItems ids={ids} big /> : <p className="mu" style={{ margin: 0, fontSize: 13 }}>Nothing linked for today: 🔗 link it in 👕 Wear ({l.replace(/^\S+\s/, '')}).</p>}
+            </Card>
+          );
+        })}
+      </div>
+      <h3 style={{ margin: '18px 0 6px' }}>🧖 Skin care routine</h3>
+      <SkinCareItems kind="face" label="🧖 Face packs" />
+      <h3 style={{ margin: '18px 0 6px' }}>💆 Hair care routine</h3>
+      <SkinCareItems kind="hair" label="💆 Hair packs" />
+    </>
+  );
 }
 
-function WearPlan() {
+export function Clothing() {
+  return <Tabbed label="👕 Wear" before={[['📅 Today', <GroomingToday key="today" />]]} main={<WearPlan />} more={[['🎨 Colour plan', <WearPlan key="colours" colours />], ['🧴 Skin care', <SkinCareItems key="skin-care" kind="face" label="🧖 Face packs" />], ['💆 Hair care', <SkinCareItems key="hair-care" kind="hair" label="💆 Hair packs" />]]} />;
+}
+
+/** 👕 Wear (`colours` off): what each mode links to the colours. 🎨 Colour plan (`colours`): the one top / bottom colour plan, for every mode. */
+function WearPlan({ colours = false }: { colours?: boolean }) {
   const { S, setKey } = useStore();
-  // the colours: your one plan, the same in every mode
+  // the colours: your one plan (👕 top, 👖 bottom), the same in every mode
   const { plan, day, wk, col, pick } = todayOutfit(S.clothing);
+  const low = todayOutfit(S.clothingBottom || {});
+  const bottom = low.plan;
   // the mode (remembered in this browser): which clothes are linked to those colours
   const [wear, setWearState] = useState('');
   useEffect(() => { try { const v = localStorage.getItem('lifemgr-wear-mode') || ''; if (WEAR_MODES.some(([k]) => k === v)) setWearState(v); } catch {} }, []);
@@ -3479,20 +3524,22 @@ function WearPlan() {
   const [editing, setEditing] = useState('');
   const [picking, setPicking] = useState('');
   const save = (d: string, c: string, v: string) => { setKey('clothing', { ...plan, [d]: { ...plan[d], [c]: v.trim() } }); setEditing(''); };
+  const saveLow = (d: string, c: string, v: string) => { setKey('clothingBottom', { ...bottom, [d]: { ...bottom[d], [c]: v.trim() } }); setEditing(''); };
   const ord = ['', '1st', '2nd', '3rd', '4th'];
   return (
     <>
-      <div className="sub wear-modes" role="tablist" aria-label="What you're dressing for">
+      {colours ? <p className="mu" style={{ fontSize: 13, margin: '0 0 8px' }}>🎨 One colour plan for all your wear (casual, work, festive, workout, sleep…): 👕 top and 👖 bottom for each day and week. Link the clothes for each kind in 👕 Wear.</p> : <div className="sub wear-modes" role="tablist" aria-label="What you're dressing for">
         {WEAR_MODES.map(([k, l]) => <button key={k || 'casual'} type="button" role="tab" aria-selected={wear === k} className={wear === k ? 'on' : ''} onClick={() => setWear(k)}>{l}</button>)}
-      </div>
+      </div>}
       <div className="card cloth-today">
         <Swatches text={pick} />
         <div>
           <small className="mu">👕 Today · {day}, {wk <= 4 ? `${ord[wk]} week of the month` : 'day 29+ (Default)'}</small>
-          <b>{pick || '—'}</b>
+          <b>👕 {pick || '—'}</b>
+          <b className="cloth-low">👖 <Swatches text={low.pick} />{low.pick || <span className="mu">— no bottom colour set</span>}</b>
         </div>
       </div>
-      <WeekWardrobe plan={plan} links={S[CLOTH_LINKS] || {}} wear={wear} />
+      {colours ? null : <WeekWardrobe plan={plan} bottom={bottom} links={S[CLOTH_LINKS] || {}} wear={wear} />}
       <div className="card tw">
         <table className="cloth">
           <thead><tr><th>Day</th>{CLOTH_COLS.map(([c, l]) => <th key={c} className={c === col ? 'cur' : ''}>{l}</th>)}</tr></thead>
@@ -3504,14 +3551,20 @@ function WearPlan() {
                   // the colour is the cell's own; the linked clothes are this mode's
                   const cell = `${d}:${c}`, id = clothCell(wear, cell), v = plan[d]?.[c] || '';
                   return (
-                    <td key={c} className={d === day && c === col ? 'today' : ''} onClick={() => setEditing(cell)} title="Click to change">
+                    <td key={c} className={d === day && c === col ? 'today' : ''} onClick={colours ? () => setEditing(cell) : undefined} title={colours ? 'Click to change the top colour' : undefined}>
                       {editing === cell ? (
-                        <input autoFocus defaultValue={v} aria-label={`${d}, ${c}`} onBlur={(e) => save(d, c, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditing(''); }} />
+                        <input autoFocus defaultValue={v} aria-label={`${d}, ${c}: top colour`} onBlur={(e) => save(d, c, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditing(''); }} />
                       ) : (
-                        <span className="cloth-v"><Swatches text={v} />{v || <span className="mu">—</span>}</span>
+                        <span className="cloth-v" title="Top"><Swatches text={v} />{v || <span className="mu">—</span>}</span>
                       )}
-                      <OutfitItems ids={(S[CLOTH_LINKS] || {})[id] || []} />
-                      <button type="button" className="x cloth-link" title="Link clothing items" aria-label={`Link clothing items for ${d}, ${c}`} onClick={(e) => { e.stopPropagation(); setPicking(id); }}>🔗</button>
+                      {/* 👖 the bottom's colour, its own */}
+                      {editing === `${cell}|b` ? (
+                        <input autoFocus defaultValue={bottom[d]?.[c] || ''} aria-label={`${d}, ${c}: bottom colour`} onClick={(e) => e.stopPropagation()} onBlur={(e) => saveLow(d, c, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); if (e.key === 'Escape') setEditing(''); }} />
+                      ) : (
+                        <span className={'cloth-v cloth-low' + (colours ? '' : ' ro')} title={colours ? 'Bottom: click to change' : 'Bottom'} role={colours ? 'button' : undefined} tabIndex={colours ? 0 : undefined} onClick={colours ? (e) => { e.stopPropagation(); setEditing(`${cell}|b`); } : undefined}>👖 <Swatches text={bottom[d]?.[c] || ''} />{bottom[d]?.[c] || <span className="mu">bottom</span>}</span>
+                      )}
+                      {colours ? null : <OutfitItems ids={(S[CLOTH_LINKS] || {})[id] || []} />}
+                      {colours ? null : <button type="button" className="x cloth-link" title="Link clothing items" aria-label={`Link clothing items for ${d}, ${c}`} onClick={(e) => { e.stopPropagation(); setPicking(id); }}>🔗</button>}
                     </td>
                   );
                 })}
@@ -3522,8 +3575,11 @@ function WearPlan() {
       </div>
       {picking ? <OutfitPicker cell={picking} onClose={() => setPicking('')} /> : null}
       <p className="mu" style={{ fontSize: 12.5 }}>
-        Pick what you're dressing for above (the colours stay the same; each one links its own items). Click any cell to change its colour, or 🔗 to link what you'll wear and use (your Budget list's Clothing & Accessories and Hygiene & Grooming items, with their photos). Week columns follow the date: days 1–7 are the 1st week, 8–14 the 2nd, 15–21 the 3rd, 22–28 the 4th; days 29–31 use Default.
-        {S.clothing ? <> <button type="button" className="lk" onClick={() => setKey('clothing', undefined)}>↺ Reset to my original plan</button></> : null}
+        {colours
+          ? 'Click a cell to change its 👕 top colour, or its 👖 line for the bottom; every kind of wear uses these colours. '
+          : 'Pick what you’re dressing for above, then 🔗 a cell to link what you’ll wear and use for it (your Budget list’s Clothing & Accessories and Hygiene & Grooming items, with their photos); change the colours in 🎨 Colour plan. '}
+        Week columns follow the date: days 1–7 are the 1st week, 8–14 the 2nd, 15–21 the 3rd, 22–28 the 4th; days 29–31 use Default.
+        {colours && S.clothing ? <> <button type="button" className="lk" onClick={() => setKey('clothing', undefined)}>↺ Reset to my original plan</button></> : null}
       </p>
     </>
   );

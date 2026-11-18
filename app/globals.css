@@ -1299,3 +1299,6 @@ select.s-not-started option,select.s-in-progress option,select.s-completed optio
 main{padding-bottom:calc(24px + var(--bsafe) + 56px)}
 .ask-wake{font-size:12px;opacity:.9}
 .ask-lang{min-width:34px;font-weight:700}
+.cloth-low{display:flex;align-items:center;gap:4px;font-size:12.5px;margin-top:2px;cursor:pointer}.cloth-today .cloth-low{font-size:14px}
+.groom-today{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.groom-today .card{margin:0}
+.cloth-low.ro{cursor:default}

@@ -572,7 +572,8 @@ describe('the wardrobe', () => {
     const { Clothing, clothCell } = await import('@/components/pages/lists');
     const html = renderToString(h(Clothing));
     expect(html).toContain('👕 Wear'); expect(html).toContain('Skin care'); expect(html).toContain('Hair care');
-    for (const x of ['Casual wear', 'Formal workwear', 'Work wear', 'Festive wear', 'Workout wear', 'Sleepwear']) expect(html).toContain(x);
+    // opens on 📅 Today: each kind of wear for today
+    for (const x of ['📅 Today', '🎨 Colour plan', 'Casual wear', 'Formal workwear', 'Work wear', 'Workout wear', 'Sleepwear']) expect(html).toContain(x);
     expect(clothCell('', 'Monday:w1')).toBe('Monday:w1');
     expect(clothCell('sleep', 'Monday:w1')).toBe('sleep/Monday:w1');
   });

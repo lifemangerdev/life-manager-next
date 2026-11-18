@@ -27,6 +27,8 @@ it('👕 Wear: a mode for what you dress for; the colours stay, each mode has it
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
   await act(async () => { root.render(h(Clothing)); });
+  // (it opens on 📅 Today) → 👕 Wear
+  await act(async () => { ([...el.querySelectorAll('[role=tab], .sub button')].find((b) => (b.textContent || '').trim() === '👕 Wear') as HTMLButtonElement).click(); });
   const cell = () => el.querySelectorAll('table.cloth tbody tr:first-child td')[1] as HTMLElement; // Monday, 1st week (after Default)
   expect(cell().textContent).toContain('Blue'); expect(cell().textContent).toContain('Blue shirt');
   await act(async () => { ([...el.querySelectorAll('.wear-modes button')].find((b) => /Workout/.test(b.textContent || '')) as HTMLButtonElement).click(); });
@@ -36,4 +38,16 @@ it('👕 Wear: a mode for what you dress for; the colours stay, each mode has it
   await act(async () => { (cell().querySelector('.cloth-link') as HTMLButtonElement).click(); });
   const pick = document.body.textContent || '';
   expect(pick).toContain('Beard oil'); expect(pick).not.toContain('Rice');
+});
+
+it('🎨 Colour plan: one top / bottom colour plan for every kind of wear; 👕 Wear only links items', async () => {
+  const { Clothing } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Clothing)); });
+  await act(async () => { ([...el.querySelectorAll('[role=tab], .sub button')].find((b) => /Colour plan/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  expect(el.querySelector('.wear-modes')).toBeNull(); // no modes here: the colours are for all of them
+  expect(el.querySelector('.cloth-link')).toBeNull();
+  const cell = el.querySelectorAll('table.cloth tbody tr:first-child td')[1] as HTMLElement;
+  await act(async () => { cell.click(); });
+  expect(cell.querySelector('input[aria-label$="top colour"]')).toBeTruthy();
 });

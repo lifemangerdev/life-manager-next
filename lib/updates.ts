@@ -15,6 +15,9 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 15:40 📅 Grooming › Today: today’s top and bottom colours, what’s linked for work, casual, formal, workout and sleepwear, and your skin and hair care routines',
+      '@2026-11-18 15:40 👖 Wear has a bottom colour for each day too, set in the new 🎨 Colour plan tab (one plan for every kind of wear)',
+      '@2026-11-18 15:40 🎨 Colours like Dusty rose, Mauve, Khaki and Camel (and olive, mint, wine, denim…) show their colour dots',
       '@2026-11-18 15:32 👕 Grooming › Wear: pick what you dress for (Casual, Formal workwear, Work, Festive, Workout, Sleepwear); the colours stay, each links its own items',
       '@2026-11-18 15:32 🧴 Wear: link Hygiene & Grooming items from your Budget too, not only clothes',
       '@2026-11-18 15:24 👕 Lists › Grooming: one 👕 Wear plan (Workout, Work, Sleep and Festival wear tabs removed; Casual wear is now Wear)',
