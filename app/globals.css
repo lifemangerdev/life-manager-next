@@ -1305,3 +1305,7 @@ main{padding-bottom:calc(24px + var(--bsafe) + 56px)}
 .outfit-search{width:100%;box-sizing:border-box;margin:0 0 10px}
 .cloth-part{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}.cloth .cloth-link{position:static;padding:1px 7px;font-size:11px}
 .outfit-i{position:relative}.outfit-x{position:absolute;top:-4px;right:-4px;width:16px;height:16px;padding:0;border:0;border-radius:50%;background:var(--rd);color:#fff;font-size:11px;line-height:16px;cursor:pointer;opacity:.85}.outfit-x:hover{opacity:1}
+
+.groom-today{grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr))}.groom-parts{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;align-items:start}.groom-parts .cloth-part{margin:0;min-width:0}
+.groom-today .outfit.big .outfit-pic,.acc-list .outfit.big .outfit-pic{width:96px;height:96px;border-radius:10px}.groom-today .outfit.big .outfit-i,.acc-list .outfit.big .outfit-i{max-width:104px}.groom-today .outfit.big .outfit-i small{font-size:11.5px}
+@media (max-width:560px){.groom-today .outfit.big .outfit-pic{width:88px;height:88px}.groom-today .outfit.big .outfit-i{max-width:96px}.groom-parts .outfit{justify-content:center}}

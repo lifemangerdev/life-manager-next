@@ -67,14 +67,14 @@ it('🔎 the 🔗 linking pop-up has a search box', async () => {
   expect(names()).toEqual(['🧴Beard oil']); // a grooming item without a photo shows 🧴
 });
 
-it('👕 / 👖 each day has its own 🔗 Top and 🔗 Bottom; what was linked before is the top', async () => {
+it('👕 / 👖 / 👟 each day has its own 🔗 Top, 🔗 Bottom and 🔗 Footwear; what was linked before is the top', async () => {
   const { Clothing } = await import('@/components/pages/lists');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Clothing)); });
   await act(async () => { ([...el.querySelectorAll('[role=tab], .sub button')].find((b) => (b.textContent || '').trim() === '👕 Wear') as HTMLButtonElement).click(); });
   await act(async () => { ([...el.querySelectorAll('.wear-modes button')].find((b) => /Casual/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   const cell = el.querySelectorAll('table.cloth tbody tr:first-child td')[1] as HTMLElement; // Monday, 1st week
-  expect([...cell.querySelectorAll('.cloth-link')].map((b) => b.textContent)).toEqual(['🔗 Top', '🔗 Bottom']);
+  expect([...cell.querySelectorAll('.cloth-link')].map((b) => b.textContent)).toEqual(['🔗 Top', '🔗 Bottom', '🔗 Footwear']);
   expect(cell.querySelectorAll('.cloth-part')[0].textContent).toContain('Blue shirt'); // linked before = topwear
   await act(async () => { (cell.querySelector('.cloth-link-b') as HTMLButtonElement).click(); });
   expect(document.body.textContent).toContain('👖 Bottomwear · Monday');
@@ -82,23 +82,39 @@ it('👕 / 👖 each day has its own 🔗 Top and 🔗 Bottom; what was linked b
   await act(async () => { ([...pop.querySelectorAll('button')].find((b) => /Gym tee/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(S.clothLinks['Monday:w1#b']).toEqual(['2']);
   expect(S.clothLinks['Monday:w1']).toEqual(['1']); // the top is untouched
+  await act(async () => { (cell.querySelector('.cloth-link-f') as HTMLButtonElement).click(); });
+  expect(document.body.textContent).toContain('👟 Footwear · Monday');
 });
 
-it('🎒 Accessories comes after 👕 Wear; each day links its own accessories', async () => {
+it('🎨 Colour plan: 👟 footwear has its own colour, as top and bottom do', async () => {
+  const { Clothing } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Clothing)); });
+  await act(async () => { ([...el.querySelectorAll('[role=tab], .sub button')].find((b) => /Colour plan/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  const cell = el.querySelectorAll('table.cloth tbody tr:first-child td')[1] as HTMLElement;
+  await act(async () => { (cell.querySelector('.cloth-foot') as HTMLElement).click(); });
+  const inp = cell.querySelector('input[aria-label$="footwear colour"]') as HTMLInputElement;
+  expect(inp).toBeTruthy();
+  inp.value = 'Brown';
+  await act(async () => { inp.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+  expect(S.clothingFoot.Monday.w1).toBe('Brown');
+  expect(S.clothing.Monday.w1).toBe('Blue'); // the top is its own
+});
+
+it('🎒 Accessories comes after 👕 Wear: one simple list, the same every day', async () => {
   const { Clothing } = await import('@/components/pages/lists');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Clothing)); });
   const tabs = [...el.querySelectorAll('[role=tab], .sub button')].map((b) => (b.textContent || '').trim()).filter((t) => /Today|Wear|Accessories|Colour plan|Skin care|Hair care/.test(t) && !/wear$/.test(t));
   expect(tabs.slice(0, 4)).toEqual(['📅 Today', '👕 Wear', '🎒 Accessories', '🎨 Colour plan']);
   await act(async () => { ([...el.querySelectorAll('[role=tab], .sub button')].find((b) => (b.textContent || '').trim() === '🎒 Accessories') as HTMLButtonElement).click(); });
-  await act(async () => { ([...el.querySelectorAll('.wear-modes button')].find((b) => /Casual/.test(b.textContent || '')) as HTMLButtonElement).click(); });
-  const cell = el.querySelectorAll('table.cloth tbody tr:first-child td')[1] as HTMLElement;
-  expect([...cell.querySelectorAll('.cloth-link')].map((b) => b.textContent)).toEqual(['🔗 Accessories']);
-  await act(async () => { (cell.querySelector('.cloth-link-a') as HTMLButtonElement).click(); });
-  expect(document.body.textContent).toContain('🎒 Accessories · Monday');
+  expect(el.querySelector('table.cloth')).toBeNull(); // no day-by-day table
+  expect(el.querySelector('.wear-modes')).toBeNull();
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Link accessories/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  expect(document.body.textContent).toContain('🎒 Accessories · every day');
   const pop = [...document.querySelectorAll('.outfit-pick')].pop()!;
   await act(async () => { ([...pop.querySelectorAll('button')].find((b) => /Beard oil/.test(b.textContent || '')) as HTMLButtonElement).click(); });
-  expect(S.clothLinks['Monday:w1#a']).toEqual(['3']);
+  expect(S.clothLinks.accessories).toEqual(['3']);
 });
 
 it('× unlinks one item from a cell; ⚙️ Settings turns kinds of wear off (at least one stays)', async () => {
