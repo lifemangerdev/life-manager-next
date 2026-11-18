@@ -133,7 +133,7 @@ function useAddDishes() {
 }
 
 /** 🍴 Meals eaten: picking a dish fills in its calories and macros, and a new name joins Dishes. */
-function FoodLogger() {
+export function FoodLogger() {
   const { list } = useStore();
   const addDishes = useAddDishes();
   // the picked dishes' figures added up; a figure you've changed by hand stays
@@ -162,7 +162,7 @@ function FoodLogger() {
     if (pic) patch('meal', r.id, { photo: await copyAtt(pic, `meal-${r.id}-photo`) });
   };
   // each day apart; the macros are worked out for Today's totals, not shown on each meal
-  return <ListOrAnalytics list={<Crud k="meal" dayBreak="date" hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={toDishes} onEdited={(_, r) => toDishes(r)} />} analytics={<FoodAnalytics />} />;
+  return <ListOrAnalytics list={<Crud k="meal" dayBreak="date" duplicable dupSameName dupReset={{ date: today(), time: (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })() }} hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={toDishes} onEdited={(_, r) => toDishes(r)} />} analytics={<FoodAnalytics />} />;
 }
 
 /** 📊 Food logger analytics, for a period: totals, meal times, homemade vs outside, what you eat most, and calories day by day. */
