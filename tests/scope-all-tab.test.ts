@@ -55,7 +55,9 @@ it('Vision and Goals › All: vision, goals and tasks once each, with no views o
   const { el, click } = await mount(Goals);
   expect(el.querySelector('[aria-label="Vision and Goals"] [aria-selected="true"]')?.textContent).toContain('All');
   const text = el.textContent || '';
-  const times = (t: string) => text.split(t).length - 1;
+  // each once: its row's title (the row's sentence names it again)
+  const titles = [...el.querySelectorAll('.ov-open')].map((b) => b.textContent || '');
+  const times = (t: string) => titles.filter((x) => x.includes(t)).length;
   expect(times('Run a marathon')).toBe(1);
   expect(times('Buy milk')).toBe(1);
   expect(text).not.toMatch(/Double revenue|Send invoice/);

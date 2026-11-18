@@ -1250,3 +1250,4 @@ table.freeze thead th.selcol,table.freeze thead th.tname,table.freeze thead th.d
 table.sheet tbody th{left:0;z-index:2}table.sheet th.sheet-corner{left:0;z-index:3}
 /* 📌 a table with pinned columns: no side padding in its card, or scrolled cells show in the gap left of the pinned ones */
 .card.tw:has(> table.freeze){padding-left:0;padding-right:0}
+.ov-cover{width:40px;height:40px;border-radius:8px;object-fit:cover;flex:none}.ov-sentence b{font-weight:600;color:var(--tx)}

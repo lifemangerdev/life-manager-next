@@ -15,6 +15,9 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 09:53 📊 Vision and Goals › Analytics: Todo vs Goal vs Unassigned, Personal vs Work (and which business or job), and ⚡ Priority (important / urgent)',
+      '@2026-11-18 09:53 📝 Goal and to-do forms: 💭 Vision / purpose in Main, ↳ Part of under 🧭 Area, 📌 Important and 🚨 Urgent under ⚡ Priority',
+      '@2026-11-18 09:47 🗣️ Vision and Goals › All: each goal reads “Complete … for … before the end of … at … (within …) to …. Assigned to …”, each to-do the same with “Do”, beside its cover photo',
       '@2026-11-18 09:43 🎯 To-dos and goals: ▶️ Start (date, time) and 🎯 Deadline (date, time, end time) grouped; 💭 Vision / purpose required; 🤝 Delegate to on both; 📏 Done when… removed',
       '@2026-11-18 09:28 🎯 To-dos use the same names as goals: Target date / deadline (required), Deadline time, and an optional End time',
       '@2026-11-18 09:16 ☰ The sidebar shows every page again (no favorites row and no All pages / Hide library switch)',

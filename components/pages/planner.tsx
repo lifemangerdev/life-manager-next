@@ -329,6 +329,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
           <ArchivedFold n={list('todo').filter((r: any) => inTab(r) && r.arch).length} id={`todo-${which}-${area}`}>
             <Crud
               k="todo"
+              photoInTitle
               underName={(r: any) => <TodoSentence r={r} />}
               filter={(r) => inTab(r) && !!r.arch}
               empty="No archived tasks."

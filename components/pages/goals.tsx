@@ -1,11 +1,11 @@
 'use client';
 import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
-import { bizIds, C, jobLabel, onSide, rowScope, Side, sideDefaults, wcatIcon, wcatValues, inBiz } from '@/lib/config';
+import { bizIds, C, delegName, jobLabel, onSide, rowScope, Side, sideDefaults, wcatIcon, wcatValues, inBiz } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { overviewMatches, searchOverviewTasks } from '@/lib/goalsSearch';
 import { hasStatement, PERSONAL, savedStatement, statementOf } from '@/lib/statements';
-import { fmtDate, ld, money, today } from '@/lib/util';
+import { fmtDate, fmtTime, ld, money, today } from '@/lib/util';
 import { NavCtx } from '@/lib/navigation';
 import { budHave, budNeed, stockAs } from '@/lib/budstock';
 import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categories';
@@ -186,13 +186,36 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const shownTasks = byPrio.slice(0, taskLimit);
   const [openKids, setOpenKids] = useState<Set<string>>(new Set());
   const flipKids = (r: any) => setOpenKids((o) => { const n = new Set(o); if (n.has(String(r.id))) n.delete(String(r.id)); else n.add(String(r.id)); return n; });
+  /**
+   * 🗣️ each row as a sentence: a goal "Complete {name} for {area} before the end of {date} at {time} (within {horizon}) to
+   * {purpose}. Assigned to {who}.", a to-do the same with "Do"; parts not filled in are left out
+   */
+  const summary = (k: 'goal' | 'todo', r: any) => {
+    const name = String((k === 'goal' ? safeText(r.title) : r.text) || '').trim() || (k === 'goal' ? 'this goal' : 'this');
+    const area = k === 'goal' ? (r.area ? prodLabel(list(PROD_CATS_KEY), r.area) : r.wcat || '') : todoCatLabel(list, r);
+    const date = r[k === 'goal' ? 'by' : 'due'], time = r[k === 'goal' ? 'byT' : 'dueT'];
+    const why = String(r.why || '').trim().replace(/^to\s+/i, '');
+    const who = r.deleg ? delegName(list, r.deleg) : '';
+    return (
+      <span className="ov-sentence">
+        {k === 'goal' ? 'Complete' : 'Do'} <b>{name}</b>
+        {area ? <> for <b>{area}</b></> : null}
+        {date ? <> before the end of <b>{fmtDate(date)}</b></> : null}
+        {time ? <> at <b>{fmtTime(time)}</b></> : null}
+        {r.horizon ? <> (within <b>{r.horizon}</b>)</> : null}
+        {why ? <> to <b>{why}</b></> : null}.
+        {' '}Assigned to <b>{who || 'me'}</b>.
+      </span>
+    );
+  };
+  // 🖼️ its cover photo, beside it
+  const cover = (r: any) => (r?.photo ? <AttImg att={r.photo} alt="" className="ov-cover" /> : null);
   const taskRow = (r: any, depth: number, seen: Set<string>, dated = false): ReactNode => {
     if (r.overviewBudget) return purchaseRow(r.overviewBudget, true);
     if (seen.has(String(r.id))) return null;
     const sourceGoal = r.overviewGoal;
     const sourceKind = sourceGoal ? 'goal' : 'todo';
     const sourceRow = sourceGoal || r;
-    const category = sourceGoal ? sourceGoal.wcat || (sourceGoal.area ? prodLabel(list(PROD_CATS_KEY), sourceGoal.area) : '') : todoCatLabel(list, r);
     const next = new Set(seen).add(String(r.id)), kids = dated ? [] : kidsOf(r), open = !!query.trim() || openKids.has(String(r.id));
     return (
       <Fragment key={r.id}>
@@ -202,8 +225,9 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
             {kids.length ? <button type="button" className="grp-fold ov-fold" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the sub-tasks of ${r.text || 'this task'}`} title={`${open ? 'Hide' : 'Show'} its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}`} onClick={() => flipKids(r)}>{open ? '▾' : '▸'}</button> : null}
           </div>
           <div className="ov-row-body ov-item-line">
+            {cover(sourceRow)}
             <button type="button" className="ov-t ov-open" title="Open this task">{r.text || 'Untitled task'}</button>
-            <small className="mu ov-row-category">{[category, kids.length ? `${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''].filter(Boolean).join(' · ') || '—'}</small>
+            <small className="mu ov-row-category">{summary(sourceKind, sourceRow)}{kids.length ? ` · ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''}</small>
             {dueChip(sourceKind, sourceRow, r.text || 'task')}
             {chip(sourceKind, sourceRow, r.text || 'task')}
           </div>
@@ -235,8 +259,9 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const goalRow = (g: any) => (
     <li key={g.id} className="ov-row ov-goal-row" onClick={rowOpen(() => goalApi.current?.edit(g))}>
       <div className="ov-row-body ov-item-line">
+        {cover(g)}
         <button type="button" className="ov-t ov-open" title="Open this goal">{safeText(g.title) || 'Untitled goal'}</button>
-        <small className="mu ov-row-category">{[g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.wcat || '', g.horizon].filter(Boolean).join(' · ') || '—'}</small>
+        <small className="mu ov-row-category">{summary('goal', g)}</small>
         {dueChip('goal', g, safeText(g.title) || 'goal')}
         {chip('goal', g, safeText(g.title) || 'goal')}
       </div>
@@ -691,6 +716,7 @@ export function Goals() {
       <ArchivedFold n={sideGoals.filter((g: any) => g.arch).length} id={`goal-${side}`}>
         <Crud
           k="goal"
+          photoInTitle
           filter={(g) => onSide(g, side) && !!g.arch}
           empty="No archived goals."
           editable
@@ -718,11 +744,23 @@ export function Goals() {
               <Stat l="🏆 Completed" v={anGoals.filter((g: any) => g.status === 'Completed').length} />
               <Stat l="⏰ Date passed" v={anGoals.filter((g: any) => g.by && g.by < t0 && g.status !== 'Completed').length} s="not completed yet" />
             </Stats>
+            {/* 🏷️ by Type: Todo vs Goal vs Unassigned */}
+            <Stats>
+              <Stat l="✅ Todo" v={anGoals.filter((g: any) => g.kind === 'Todo').length} />
+              <Stat l="🏔️ Goal" v={anGoals.filter((g: any) => g.kind === 'Goal').length} />
+              <Stat l="❔ Unassigned" v={anGoals.filter((g: any) => !g.kind || g.kind === 'Unassigned').length} s="no type picked yet" />
+            </Stats>
             <ChartModeToggle mode={mode} setMode={setMode} />
             <div className="ph">
+              <Pie title="🏷️ Todo vs Goal vs Unassigned" mode={mode} data={count(anGoals, (g) => (g.kind === 'Todo' || g.kind === 'Goal' ? g.kind : 'Unassigned'))} />
               <Pie title="🔖 By status" mode={mode} data={count(anGoals, (g) => g.status || 'Not started')} />
               <Pie title="🔭 By time horizon" mode={mode} data={count(anGoals, (g) => g.horizon || 'Not set')} />
               <Pie title="🧩 By area" mode={mode} data={count(anGoals, (g) => (g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : 'Not set'))} />
+              <Pie title="👥 Related to: Personal vs Work" mode={mode} data={count(anGoals, (g) => g.share || (bizIds(g).length ? 'Work' : 'Personal'))} />
+              {anGoals.some((g: any) => ['Work', 'Both'].includes(g.share) || bizIds(g).length) ? (
+                <Pie title="🏢 Work goals by business or job" mode={mode} data={Object.fromEntries(Object.entries(anGoals.filter((g: any) => ['Work', 'Both'].includes(g.share) || bizIds(g).length).flatMap((g: any) => (bizIds(g).length ? bizIds(g) : [''])).reduce((o: Record<string, number>, id: string) => { const n = !id ? 'Not set' : id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) || 'Job' : list('biz').find((b: any) => String(b.id) === id)?.name || 'Business'; o[n] = (o[n] || 0) + 1; return o; }, {})))} />
+              ) : null}
+              <Pie title="⚡ Priority" mode={mode} data={count(anGoals, (g) => (g.important && g.urgent ? '🔥 Important and urgent' : g.important ? '📌 Important, not urgent' : g.urgent ? '🚨 Urgent, not important' : '🌿 Neither'))} />
             </div>
           </>
         ) : <p className="mu">Add a goal first.</p>
