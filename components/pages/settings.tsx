@@ -21,7 +21,7 @@ import { WorkShareSettings } from '../WorkShare';
 import { MIN_PASSWORD } from '@/lib/store';
 import { DARK_FROM, DARK_TO } from '@/lib/dnd';
 import { previewSound, SOUNDS } from '../Reminders';
-import { firstName, speak, testCloudVoice, withName } from '@/lib/speak';
+import { firstName, speak, testCloudVoice, withName, listVoices, setVoicePrefs, VoiceOption } from '@/lib/speak';
 import { WidgetLinks } from '../WidgetInstall';
 import { BusinessProfiles } from '../BusinessProfile';
 import { useScope } from '@/lib/scope';
@@ -967,6 +967,8 @@ export function Settings() {
           🗣️ Read reminders out loud, with your name (e.g. “{firstName(S.me) || 'Your name'}, Gym, starts at 9:00 AM”)
           <button type="button" className="fclear" onClick={() => speak(withName('Gym, starts at 9:00 AM, in 2 minutes.', firstName(S.me)))}>▶ Hear it</button>
         </label>
+        {/* 🗣️ which voice, how fast, how high */}
+        <VoicePicker p={p} onSet={(ch) => setKey('prof', { ...p, ...ch })} name={firstName(S.me)} />
         <CastVoice p={p} name={firstName(S.me)} onSet={(v) => setKey('prof', { ...p, remCast: v ? 'on' : '' })} />
         {/* 😊 the mood check-in pop-up: how often (9 AM – 10 PM) */}
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
@@ -1175,6 +1177,32 @@ function CastVoice({ p, name, onSet }: { p: any; name: string; onSet: (on: boole
       </label>
       <p className="mu" style={{ margin: '4px 0 0', fontSize: 12 }}>The computer’s own voice plays only on the laptop when you cast a tab; the alarm sound already goes to the cast screen. This uses Google Cloud Text-to-Speech with your Maps API key (turn that API on in Google Cloud), so the reminder’s words are sent to Google to be spoken. If it can’t play, the computer’s voice is used.</p>
       {msg ? <p role="status" style={{ margin: '4px 0 0', fontSize: 13 }}>{msg}</p> : null}
+    </div>
+  );
+}
+
+/** 🗣️ The voice everything is read out in: one of this device's voices, its speed and pitch, with ▶ Hear it. */
+function VoicePicker({ p, onSet, name }: { p: any; onSet: (ch: Record<string, any>) => void; name: string }) {
+  const [voices, setVoices] = useState<VoiceOption[]>([]);
+  useEffect(() => { let on = true; listVoices().then((v) => { if (on) setVoices(v); }); return () => { on = false; }; }, []);
+  const rate = +p.ttsRate || 1, pitch = +p.ttsPitch || 1;
+  const hear = () => { setVoicePrefs({ voice: p.ttsVoice, rate, pitch }); speak(withName('Gym, starts at 9:00 AM, in 2 minutes.', name)); };
+  return (
+    <div className="voice-pick" style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'flex-end', margin: '8px 0' }}>
+      <label style={{ minWidth: 220, flex: '1 1 240px' }}>🗣️ Voice
+        <select value={p.ttsVoice || ''} onChange={(e) => onSet({ ttsVoice: e.target.value })} aria-label="Voice">
+          <option value="">Default (Indian English)</option>
+          {voices.map((v) => <option key={v.id} value={v.id}>{v.label}</option>)}
+        </select>
+      </label>
+      <label style={{ flex: '0 1 150px' }}>⏩ Speed {rate.toFixed(1)}×
+        <input type="range" min={0.5} max={2} step={0.1} value={rate} onChange={(e) => onSet({ ttsRate: +e.target.value })} aria-label="Speed" />
+      </label>
+      <label style={{ flex: '0 1 150px' }}>🎚️ Pitch {pitch.toFixed(1)}
+        <input type="range" min={0.5} max={2} step={0.1} value={pitch} onChange={(e) => onSet({ ttsPitch: +e.target.value })} aria-label="Pitch" />
+      </label>
+      <button type="button" className="fclear" onClick={hear}>▶ Hear it</button>
+      {!voices.length ? <span className="mu" style={{ fontSize: 12 }}>Loading this device’s voices…</span> : null}
     </div>
   );
 }
