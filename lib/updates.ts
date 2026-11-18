@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 12:56 ⧉ Meal planner: plan dinner “Same as lunch” (or lunch “Same as dinner”) for that day in one tap',
       '@2026-11-18 12:49 🩹 Meal planner: dish names wrap inside their cards (no more spilling into the next column)',
       '@2026-11-18 12:26 📝 Ask (Gemini / Claude): answers show formatted (headings, bold, lists, dividers, tables) instead of ** and ### marks',
       '@2026-11-18 12:19 🔔 No timer running for 5+ minutes: the reminder keeps chiming (every 20 s) until a timer starts; Not now waits another 5 minutes (phone notifications every 5 min in the app)',

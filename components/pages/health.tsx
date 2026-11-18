@@ -433,6 +433,14 @@ export function MealPlanner() {
                       </Fragment>;
                     })}
                   </div>
+                  {/* ⧉ lunch and dinner: copy one from the other, that day */}
+                  {(() => {
+                    const other = k === 'dinner' ? 'lunch' : k === 'lunch' ? 'dinner' : '';
+                    const from = other ? String(plan[d]?.[other] || '').trim() : '';
+                    if (!from || from === current.trim()) return null;
+                    const otherName = other === 'lunch' ? 'lunch' : 'dinner';
+                    return <button type="button" className="fclear mp-same" title={`Plan the same dishes as ${DAY_NAMES[d]}’s ${otherName}`} onClick={() => set(d, k, from)}>⧉ Same as {otherName}</button>;
+                  })()}
                   {/* 🔎 each pick adds one saved dish; repeat to choose several */}
                   {dishes.length ? <SearchPick className="mp-add" value="" none="＋ Dish" label={`Add a dish to ${DAY_NAMES[d]} ${l}`}
                     opts={dishes.filter((x: any) => !planned.some((n: string) => same(n, x.name))).map((x: any) => ({ v: String(x.name), l: String(x.name), img: x.photo, hint: x.cuisine || x.dkind }))}

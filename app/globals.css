@@ -1286,3 +1286,4 @@ select.s-not-started option,select.s-in-progress option,select.s-completed optio
 .mealplan td,.mealplan td .mp-picked-name,.mealplan th{white-space:normal}
 .mealplan .mp-picked-name{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .mealplan table{min-width:1040px}.mealplan .mp-picked-photo{width:30px;height:30px}.mealplan .mp-picked-name{overflow-wrap:break-word;hyphens:auto}
+.mealplan .mp-same{display:block;margin:2px 6px 0;padding:2px 8px;font-size:11.5px}
