@@ -76,7 +76,7 @@ it('sorts overview goals by due date or status with undated goals last', async (
     await act(async () => root.render(h(Goals)));
     await act(async () => (el.querySelector('.goals-main-level button') as HTMLButtonElement).click());
     const sort = el.querySelector('select[aria-label="Sort goals"]') as HTMLSelectElement;
-    const names = () => [...sort.closest('section')!.querySelectorAll('.ov-open')].map((n) => n.textContent);
+    const names = () => [...sort.closest('section')!.querySelectorAll('.ov-open')].map((n) => (n.getAttribute('aria-label') || '').replace(/^Open /, ''));
     expect(names()).toEqual(['Earlier active', 'Earlier planned', 'Later active', 'Undated']);
     await act(async () => { sort.value = 'status'; sort.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(names()).toEqual(['Earlier active', 'Later active', 'Earlier planned', 'Undated']);

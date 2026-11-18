@@ -16,7 +16,7 @@ it('✋ 📅 Today: tasks in the order you dragged them, each one draggable', as
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(GoalsOverview, { open() {} })); });
   const sec = el.querySelector('[aria-label="Today"]')!;
-  expect([...sec.querySelectorAll('.ov-drag .ov-t')].map((b) => b.textContent)).toEqual(['Gamma', 'Alpha', 'Beta']);
+  expect([...sec.querySelectorAll('.ov-drag .ov-t')].map((b) => (b.getAttribute('aria-label') || '').replace(/^Open /, ''))).toEqual(['Gamma', 'Alpha', 'Beta']);
   expect(sec.querySelectorAll('[data-sort-id]').length).toBe(3);
 });
 
@@ -27,5 +27,5 @@ it('✋ ⚠️ Overdue: tasks in the order you dragged them too', async () => {
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(GoalsOverview, { open() {} })); });
   const sec = el.querySelector('[aria-label="Overdue"]')!;
-  expect([...sec.querySelectorAll('.ov-drag .ov-t')].map((b) => b.textContent)).toEqual(['Late B', 'Late A']);
+  expect([...sec.querySelectorAll('.ov-drag .ov-t')].map((b) => (b.getAttribute('aria-label') || '').replace(/^Open /, ''))).toEqual(['Late B', 'Late A']);
 });

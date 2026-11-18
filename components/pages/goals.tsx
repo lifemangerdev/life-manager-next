@@ -1,5 +1,6 @@
 'use client';
 import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
+import { overdueSinceText } from '@/lib/resources';
 import { bizIds, C, delegName, jobLabel, onSide, rowScope, Side, sideDefaults, wcatIcon, wcatValues, inBiz } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
@@ -117,6 +118,10 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const [query, setQuery] = useState('');
   // 🏔️ Goals' order: ✋ yours (dragged, kept on each goal), by deadline or by status; remembered in this browser
   const [goalSort, setGoalSortState] = useState('mine');
+  // ↕️ 📅 Today's and ⚠️ Overdue's own sort (remembered in this browser): ✋ your order, or by place, due, area, status, delegate
+  const [daySortBy, setDaySortByState] = useState<Record<string, string>>({});
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem('lifemgr-ov-day-sort') || '{}'); if (v && typeof v === 'object') setDaySortByState(v); } catch {} }, []);
+  const setDaySortBy = (day: string, v: string) => setDaySortByState((cur) => { const next = { ...cur, [day]: v }; try { localStorage.setItem('lifemgr-ov-day-sort', JSON.stringify(next)); } catch {} return next; });
   useEffect(() => { try { const v = localStorage.getItem('lifemgr-ov-goal-sort'); if (v === 'mine' || v === 'due' || v === 'status') setGoalSortState(v); } catch {} }, []);
   const setGoalSort = (v: string) => { setGoalSortState(v); try { localStorage.setItem('lifemgr-ov-goal-sort', v); } catch {} };
   const matches = (r: any) => overviewMatches(query, r.title, r.text, r.name, r.why, r.notes, r.tags, r.area, r.wcat, r.cat, r.horizon);
@@ -209,19 +214,25 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const shownTasks = byPrio.slice(0, taskLimit);
   const [openKids, setOpenKids] = useState<Set<string>>(new Set());
   const flipKids = (r: any) => setOpenKids((o) => { const n = new Set(o); if (n.has(String(r.id))) n.delete(String(r.id)); else n.add(String(r.id)); return n; });
+  // 🧭 a row's area, 📍 its place and 🤝 who it's delegated to, as words (for its sentence and for sorting)
+  const areaOf = (k: 'goal' | 'todo', r: any) => String((k === 'goal' ? (r.area ? prodLabel(list(PROD_CATS_KEY), r.area) : r.wcat || '') : todoCatLabel(list, r)) || '');
+  const placeOf = (r: any) => {
+    const pv = String(r.plc || ''), room = pv.startsWith('room:') ? list('room').find((x: any) => `room:${x.id}` === pv) : null;
+    return room ? String(room.name || '') : pv ? String(list('plc').find((x: any) => String(x.id) === pv)?.title || '') : '';
+  };
+  const whoOf = (r: any) => (r.deleg ? String(delegName(list, r.deleg) || '') : '');
   /**
    * 🗣️ each row as a sentence: a to-do "Do {name} of {area} at {place} before the end of {date} at {time} to {purpose}.
    * Assigned to {who}.", a goal the same with "Complete"; parts not filled in are left out
    */
   const summary = (k: 'goal' | 'todo', r: any) => {
     const name = String((k === 'goal' ? safeText(r.title) : r.text) || '').trim() || (k === 'goal' ? 'this goal' : 'this');
-    const area = k === 'goal' ? (r.area ? prodLabel(list(PROD_CATS_KEY), r.area) : r.wcat || '') : todoCatLabel(list, r);
+    const area = areaOf(k, r);
     const date = r[k === 'goal' ? 'by' : 'due'], time = r[k === 'goal' ? 'byT' : 'dueT'];
     const why = String(r.why || '').trim().replace(/^to\s+/i, '');
-    const who = r.deleg ? delegName(list, r.deleg) : '';
+    const who = whoOf(r);
     // 📍 Place at: a place, or a room ("room:<id>") of one
-    const pv = String(r.plc || ''), room = pv.startsWith('room:') ? list('room').find((x: any) => `room:${x.id}` === pv) : null;
-    const place = room ? String(room.name || '') : pv ? String(list('plc').find((x: any) => String(x.id) === pv)?.title || '') : '';
+    const place = placeOf(r);
     // a name that already starts with an action ("Give …", "Call …", "Run …") reads on its own, without "Do" / "Complete"
     const lead = startsWithAction(name) ? '' : k === 'goal' ? 'Complete ' : 'Do ';
     return (
@@ -254,10 +265,10 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
             {kids.length ? <button type="button" className="grp-fold ov-fold" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the sub-tasks of ${r.text || 'this task'}`} title={`${open ? 'Hide' : 'Show'} its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}`} onClick={() => flipKids(r)}>{open ? '▾' : '▸'}</button> : null}
           </div>
           <div className={'ov-row-body ov-item-line ov-named' + (noDue ? ' ov-nodue' : '')}>
-            {/* the name, and its sentence on the next line under it */}
+            {/* just its sentence (the name is in it), and ⚠️ how long it's been overdue when it was moved on */}
             <div className="ov-namecell">
-              <span className="ov-name-row">{noDue ? starBtn(`t:${r.id}`, r.text || 'this task') : null}<button type="button" className="ov-t ov-open" title="Open this task">{cover(sourceRow)}<span>{r.text || 'Untitled task'}</span></button></span>
-              <small className="mu ov-row-category">{summary(sourceKind, sourceRow)}{kids.length ? ` · ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''}</small>
+              <span className="ov-name-row">{noDue ? starBtn(`t:${r.id}`, r.text || 'this task') : null}<button type="button" className="ov-t ov-open ov-sum-open" title="Open this task" aria-label={`Open ${r.text || 'this task'}`}>{cover(sourceRow)}<span className="ov-sum">{summary(sourceKind, sourceRow)}{kids.length ? ` · ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''}</span></button></span>
+              {overdueSinceText(sourceRow, t0) ? <small className="ov-od-since">⚠️ {overdueSinceText(sourceRow, t0)}</small> : null}
             </div>
             {noDue ? null : dueChip(sourceKind, sourceRow, r.text || 'task')}
             {chip(sourceKind, sourceRow, r.text || 'task')}
@@ -291,8 +302,8 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     <li key={g.id} className={'ov-row ov-goal-row' + (noDue && starKey === `g:${g.id}` ? ' ov-starred' : '')} onClick={rowOpen(() => goalApi.current?.edit(g))}>
       <div className={'ov-row-body ov-item-line ov-named' + (noDue ? ' ov-nodue' : '')}>
         <div className="ov-namecell">
-          <span className="ov-name-row">{noDue ? starBtn(`g:${g.id}`, safeText(g.title) || 'this goal') : null}<button type="button" className="ov-t ov-open" title="Open this goal">{cover(g)}<span>{safeText(g.title) || 'Untitled goal'}</span></button></span>
-          <small className="mu ov-row-category">{summary('goal', g)}</small>
+          <span className="ov-name-row">{noDue ? starBtn(`g:${g.id}`, safeText(g.title) || 'this goal') : null}<button type="button" className="ov-t ov-open ov-sum-open" title="Open this goal" aria-label={`Open ${safeText(g.title) || 'this goal'}`}>{cover(g)}<span className="ov-sum">{summary('goal', g)}</span></button></span>
+          {overdueSinceText(g, t0) ? <small className="ov-od-since">⚠️ {overdueSinceText(g, t0)}</small> : null}
         </div>
         {noDue ? null : dueChip('goal', g, safeText(g.title) || 'goal')}
         {chip('goal', g, safeText(g.title) || 'goal')}
@@ -342,11 +353,28 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
       {([['today', '📅 TODAY', 'Today', (d: string) => d === t0], ['overdue', '⚠️ OVERDUE', 'Overdue', (d: string) => !!d && d < t0], ['tomorrow', '🌅 TOMORROW', 'Tomorrow', (d: string) => d === t1]] as [string, string, string, (d: string) => boolean][]).filter(([day]) => !compact || day === 'overdue' || day === 'today').map(([day, label, aria, on]) => {
         // ✋ 📅 Today and ⚠️ Overdue: drag into your own order
         const today0 = day === 'today' || day === 'overdue';
-        const dayGoals = (today0 ? (rs: any[]) => inDayOrder(rs, 'g', day) : (rs: any[]) => rs)(goals.filter((g: any) => on(String(g.by || ''))));
-        const dayTasks = (today0 ? (rs: any[]) => inDayOrder(rs, 't', day) : (rs: any[]) => rs)(tasks.filter((r: any) => on(String(r.due || ''))));
+        const sortBy = today0 ? daySortBy[day] || 'mine' : 'mine';
+        // ↕️ sorted by a field (blanks last, then by due date & time); ✋ your order otherwise
+        const sortRows = (rs: any[], kind: 'g' | 't') => {
+          const src = (r: any): ['goal' | 'todo', any] => (kind === 'g' ? ['goal', r] : r.overviewGoal ? ['goal', r.overviewGoal] : ['todo', r]);
+          const dueKey = (r: any) => { const [k, x] = src(r); return `${x[k === 'goal' ? 'by' : 'due'] || '9999-12-31'} ${x[k === 'goal' ? 'byT' : 'dueT'] || '99:99'}`; };
+          const key = (r: any) => {
+            if (r.overviewBudget) return '';
+            const [k, x] = src(r);
+            if (sortBy === 'place') return placeOf(x);
+            if (sortBy === 'area') return areaOf(k, x);
+            if (sortBy === 'deleg') return whoOf(x);
+            if (sortBy === 'status') return String(['In progress', 'Not started'].indexOf(x.status || 'Not started') + 1 || 3);
+            return dueKey(r);
+          };
+          return [...rs].sort((a, b) => { const ka = key(a).toLowerCase(), kb = key(b).toLowerCase(); return (!ka ? 1 : 0) - (!kb ? 1 : 0) || ka.localeCompare(kb) || dueKey(a).localeCompare(dueKey(b)); });
+        };
+        const arrange = (rs: any[], kind: 'g' | 't') => (!today0 ? rs : sortBy === 'mine' ? inDayOrder(rs, kind, day) : sortRows(rs, kind));
+        const dayGoals = arrange(goals.filter((g: any) => on(String(g.by || ''))), 'g');
+        const dayTasks = arrange(tasks.filter((r: any) => on(String(r.due || ''))), 't');
         if (today0) daySorted.current = { ...daySorted.current, [`${day}-g`]: dayGoals, [`${day}-t`]: dayTasks };
         // ✋ in 📅 Today each row can be dragged into place (within goals, within tasks)
-        const drag = (group: string, rows: any[], pre: string, row: (r: any) => ReactNode) => (today0 && !query.trim() ? rows.map((r: any, i: number) => (
+        const drag = (group: string, rows: any[], pre: string, row: (r: any) => ReactNode) => (today0 && !query.trim() && sortBy === 'mine' ? rows.map((r: any, i: number) => (
           <Fragment key={`${pre}:${r.id}`}>
             {daySort.showsAt(group, i, rows.map((x: any) => `${pre}:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}
             <li className="ov-drag" {...daySort.item(`${pre}:${r.id}`, group, i)} title="Drag to reorder"><ul className="ov-list ov-inner">{row(r)}</ul></li>
@@ -360,7 +388,16 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         );
         return (
           <section key={day} className={'card ov-sec' + (day === 'overdue' && (dayGoals.length || dayTasks.length) ? ' ov-overdue' : '')} aria-label={aria}>
-            <div className="ov-h"><h3>{label} <span className="mu">({dayGoals.length + dayTasks.length})</span></h3></div>
+            <div className="ov-h"><h3>{label} <span className="mu">({dayGoals.length + dayTasks.length})</span></h3>
+              {today0 ? <div className="ov-section-actions"><select className="ov-day-sort" aria-label={`Sort ${aria}`} value={sortBy} onChange={(e) => setDaySortBy(day, e.target.value)}>
+                <option value="mine">✋ My order (drag to arrange)</option>
+                <option value="place">📍 Place</option>
+                <option value="due">🎯 Due date &amp; time</option>
+                <option value="area">🧭 Area</option>
+                <option value="status">🔖 Status · in progress first</option>
+                <option value="deleg">🤝 Delegate to</option>
+              </select></div> : null}
+            </div>
             {dayGoals.length || dayTasks.length ? (
               <ul className="ov-list">
                 {dayGoals.length ? <li className="hdiv ov-div" role="separator"><span>🏔️ Goals ({dayGoals.length})</span></li> : null}

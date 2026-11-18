@@ -1316,3 +1316,4 @@ main{padding-bottom:calc(24px + var(--bsafe) + 56px)}
 .groom-parts{display:flex;flex-direction:column;gap:8px}.groom-parts .cloth-part{width:100%}.groom-parts .outfit{flex-wrap:wrap;justify-content:flex-start}
 @media (max-width:560px){.groom-parts .outfit{justify-content:flex-start}}
 .skin-fold{flex:1;display:flex;align-items:baseline;gap:6px;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}.skin-fold small{font-weight:400;font-size:12px}
+.ov-sum-open{text-align:left;font-weight:400;white-space:normal}.ov-sum{font-size:13.5px;line-height:1.4}.ov-od-since{display:block;color:var(--rd);font-weight:600;font-size:12px;margin-top:2px}

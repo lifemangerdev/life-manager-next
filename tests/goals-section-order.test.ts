@@ -22,7 +22,7 @@ it('✋ 🏔️ Goals on the All tab: your own order by default, each row dragga
   const sec = [...el.querySelectorAll('section')].find((s) => /🏔️ Goals/.test(s.querySelector('h3')?.textContent || '')) as HTMLElement;
   const sel = sec.querySelector('select[aria-label="Sort goals"]') as HTMLSelectElement;
   expect(sel.value).toBe('mine');
-  const order = () => [...sec.querySelectorAll('.ov-open')].map((b) => b.textContent);
+  const order = () => [...sec.querySelectorAll('.ov-open')].map((b) => (b.getAttribute('aria-label') || '').replace(/^Open /, ''));
   expect(order()).toEqual(['Beta', 'Gamma', 'Alpha']);
   expect(sec.querySelectorAll('li.ov-drag')).toHaveLength(3);
   await act(async () => { sel.value = 'due'; sel.dispatchEvent(new Event('change', { bubbles: true })); });
