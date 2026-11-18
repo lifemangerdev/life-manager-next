@@ -52,12 +52,15 @@ export function AskClaude() {
     r.interimResults = true;
     r.continuous = false;
     const before = q.trim();
+    // 🎤 what was said fills the box as you speak; when you stop, it's sent (no need to press Enter)
+    let heard = '', errored = false;
     r.onresult = (e: any) => {
       const said = Array.from(e.results).map((x: any) => x[0].transcript).join('');
-      setQ((before ? before + ' ' : '') + said);
+      heard = (before ? before + ' ' : '') + said;
+      setQ(heard);
     };
-    r.onerror = (e: any) => { if (e.error === 'not-allowed') setErr('Allow the microphone for this site to ask by voice.'); };
-    r.onend = () => setListening(false);
+    r.onerror = (e: any) => { errored = true; if (e.error === 'not-allowed') setErr('Allow the microphone for this site to ask by voice.'); };
+    r.onend = () => { setListening(false); if (!errored && heard.trim()) askRef.current?.(undefined, heard); };
     rec.current = r;
     setErr('');
     setListening(true);
@@ -65,9 +68,10 @@ export function AskClaude() {
   };
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [msgs, busy]);
 
-  const ask = async (e?: FormEvent) => {
+  const askRef = useRef<((e?: FormEvent, said?: string) => void) | null>(null);
+  const ask = async (e?: FormEvent, said?: string) => {
     e?.preventDefault();
-    const text = q.trim();
+    const text = (said ?? q).trim();
     if (!text || busy) return;
     const next: Msg[] = [...msgs, { role: 'user', content: text }];
     setMsgs(next); setQ(''); setErr(''); setBusy(true);
@@ -88,6 +92,7 @@ export function AskClaude() {
       setMsgs(msgs); setQ(text); // put the question back to retry
     } finally { setBusy(false); }
   };
+  askRef.current = ask;
 
   const runNow = (a: Act) => {
     if (a.op === 'tracker-start') { startTimerFor(a.task, a.cat, '', S[RUN_KEY], add, setKey); return true; }

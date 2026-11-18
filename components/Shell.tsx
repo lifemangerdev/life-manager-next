@@ -580,6 +580,8 @@ function AppShell() {
   usePastePhotos();
   // 🖼️ a photo that doesn't load shows the standard default picture
   useEffect(() => watchBrokenPhotos(), []);
+  // 📱 in the Android app: marks the page, so what's pinned to the bottom keeps clear of the phone's own bottom bar
+  useEffect(() => { if ((window as any).Capacitor?.isNativePlatform?.()) document.documentElement.classList.add('in-app'); }, []);
 
   // the address follows the page; Back and Forward move between them
   useEffect(() => {
