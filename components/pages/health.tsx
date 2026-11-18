@@ -11,6 +11,7 @@ import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay,
 import { dishCost, dishMacros, foodsOf, mealCost, newDishes, planJoins, planLines, planText, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
+import { isSleepEntry, sleepReport } from '@/lib/sleep';
 
 // Common diet types; Eggetarian and Jain are widely used in India
 const DIET_TYPES = [
@@ -977,7 +978,7 @@ function MuscleHeatmap() {
 
 /** 🏃 Physical: the workout plan and the body log, a tab each. */
 export function Physical() {
-  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />], ['🏋️ Equipment', <FitnessEquipment key="equipment" />], ['💪 Muscles', <Muscles key="muscles" />], ['🔥 Muscle balance', <MuscleHeatmap key="heat" />], ['🏋️ Exercises', <AllExercises key="exer" />]]} />;
+  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />], ['🏋️ Equipment', <FitnessEquipment key="equipment" />], ['💪 Muscles', <Muscles key="muscles" />], ['🔥 Muscle balance', <MuscleHeatmap key="heat" />], ['🏋️ Exercises', <AllExercises key="exer" />], ['😴 Sleep', <SleepTab key="sleep" />]]} />;
 }
 
 /** 🏋️ Physical › Equipment: budget items filed under Physical Fitness › Fitness Equipment. */
@@ -1351,5 +1352,80 @@ export function PhysicalLogger() {
         </>
       }
     />
+  );
+}
+
+/**
+ * 😴 Physical › Sleep: your sleep from the Time Tracker (entries in the Sleep category, or named sleep / nap): last
+ * night, averages, usual bedtime and wake-up, how steady they are, sleep debt against your goal, and what stands out.
+ * 😴 Going to sleep starts the timer; stop it when you wake up.
+ */
+function SleepTab() {
+  const { S, list, add, setKey } = useStore();
+  const goalH = +S.prof?.sleepGoal > 0 ? +S.prof.sleepGoal : 8;
+  const r = sleepReport(list('tt'), today(), goalH);
+  const run = S[RUN_KEY];
+  const asleep = !!run && isSleepEntry(run);
+  const hm = (m: number) => fmtDur(Math.round(m));
+  const clock = (m: number | null) => {
+    if (m === null) return '—';
+    const d = new Date(2000, 0, 1, Math.floor(m / 60), m % 60);
+    return d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+  };
+  const goal = goalH * 60;
+  // what stands out, in plain words
+  const notes: string[] = [];
+  if (r.loggedWeek) {
+    if (r.shortNights) notes.push(`😪 ${r.shortNights} of the last ${r.loggedWeek} logged nights were short of your ${goalH} h goal.`);
+    else notes.push(`✅ Every logged night this week reached about ${goalH} h.`);
+    if (r.debtWeek >= 60) notes.push(`💤 Sleep debt this week: ${hm(r.debtWeek)}. An earlier night or two pays it back better than one long lie-in.`);
+  }
+  if (r.nights.length >= 4) {
+    if (r.spread > 60) notes.push(`🕰️ Your bedtime moves around by about ${hm(r.spread)}. A steadier bedtime (even at weekends) tends to make sleep come easier.`);
+    else notes.push(`🕰️ Steady bedtime: within about ${hm(r.spread)} most nights.`);
+    const wk = ['Sat', 'Sun'].map((d) => r.weekdayAvg[d]).filter(Boolean) as number[], wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'].map((d) => r.weekdayAvg[d]).filter(Boolean) as number[];
+    if (wk.length && wd.length) {
+      const diff = wk.reduce((a, b) => a + b, 0) / wk.length - wd.reduce((a, b) => a + b, 0) / wd.length;
+      if (diff >= 1) notes.push(`📅 Weekends run about ${diff.toFixed(1)} h longer than weekdays: a sign of catching up on the week.`);
+    }
+  }
+  if (r.naps.count) notes.push(`🛋️ ${r.naps.count} nap${r.naps.count === 1 ? '' : 's'} this week (${hm(r.naps.mins)}).`);
+  const last14 = Array.from({ length: 14 }, (_, i) => { const d = new Date(today() + 'T12:00'); d.setDate(d.getDate() - 13 + i); return ld(d); });
+  const nightly: Record<string, number> = {};
+  last14.forEach((d) => { const n = r.nights.find((x) => x.wake === d); if (n) nightly[fmtDate(d)] = Math.round((n.mins / 60) * 10) / 10; });
+  return (
+    <>
+      <div className="lbar" style={{ alignItems: 'center', marginBottom: 12 }}>
+        {asleep ? <span className="tag">😴 Sleeping since {clock(new Date(run.start).getHours() * 60 + new Date(run.start).getMinutes())}: stop the timer when you wake up</span>
+          : <button type="button" className="btn" onClick={() => startTimerFor('Sleep', 'Sleep', '', run, add, setKey)}>😴 Going to sleep</button>}
+        <label style={{ display: 'inline-flex', gap: 6, alignItems: 'center', fontSize: 13 }}>🎯 Goal
+          <input type="number" min={4} max={12} step={0.5} defaultValue={goalH} style={{ width: 70 }} aria-label="Sleep goal (hours a night)"
+            onBlur={(e) => { const v = +e.target.value; if (v >= 4 && v <= 12 && v !== goalH) setKey('prof', { ...(S.prof || {}), sleepGoal: v }); }} /> h a night
+        </label>
+      </div>
+      {!r.nights.length && !r.last ? (
+        <Empty>No sleep tracked yet. Tap 😴 Going to sleep at bedtime (or add a Time Tracker entry in the Sleep category), and stop it when you wake up: your sleep analysis builds up here.</Empty>
+      ) : (
+        <>
+          <Stats>
+            <Stat l="🌙 Last night" v={r.last ? hm(r.last.mins) : '—'} s={r.last ? `${clock(r.last.bed)} → ${clock(r.last.up)}` : ''} />
+            <Stat l="📅 7-day average" v={r.avgWeek ? hm(r.avgWeek) : '—'} s={r.avgWeek ? `${r.avgWeek >= goal ? '✅ at' : '⚠️ under'} your ${goalH} h goal` : ''} />
+            <Stat l="🗓️ 30-day average" v={r.avgMonth ? hm(r.avgMonth) : '—'} s={`${r.nights.length} night${r.nights.length === 1 ? '' : 's'} logged`} />
+            <Stat l="🛏️ Usual bedtime" v={clock(r.bedtime)} s={`⏰ up at ${clock(r.wakeup)}`} />
+            <Stat l="💤 Sleep debt (7 days)" v={r.debtWeek ? hm(r.debtWeek) : 'None'} />
+          </Stats>
+          {notes.length ? <Card title="💡 What stands out"><ul className="sleep-notes">{notes.map((n) => <li key={n}>{n}</li>)}</ul></Card> : null}
+          <div className="pie-grid">
+            {Object.keys(nightly).length ? <Card><Pie title="🌙 Hours slept, last 14 nights" data={nightly} mode="bar" /></Card> : null}
+            {Object.keys(r.weekdayAvg).length > 1 ? <Card><Pie title="📅 Average hours by weekday (morning)" data={r.weekdayAvg} mode="bar" /></Card> : null}
+          </div>
+          <Card title="🛏️ Nights">
+            <table className="sleep-tbl"><thead><tr><th>Morning</th><th>Bed</th><th>Up</th><th>Slept</th></tr></thead>
+              <tbody>{r.nights.slice(0, 30).map((n) => <tr key={n.wake}><td>{fmtDate(n.wake)}</td><td>{clock(n.bed)}</td><td>{clock(n.up)}</td><td className={n.mins < goal - 30 ? 'short' : undefined}>{hm(n.mins)}</td></tr>)}</tbody>
+            </table>
+          </Card>
+        </>
+      )}
+    </>
   );
 }
