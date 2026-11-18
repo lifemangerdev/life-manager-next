@@ -14,6 +14,7 @@ import { C, jobLabel, wcatIcon, wcatValues } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { activeHabits, isNoHabit } from './planner';
 import { withIcon } from '@/lib/chartIcons';
+import { isSleepEntry } from '@/lib/sleep';
 
 import { entryFor, between, RUN_KEY, fmtDur, minsOf, startTimerForTodo, habLink, startTimerForHabit, startTimerFor, crsLink, startTimerForCourse, schLink, schSubLink, stopTimer } from '@/lib/timerCore';
 export { entryFor, between, RUN_KEY, fmtDur, minsOf, startTimerForTodo, habLink, startTimerForHabit, startTimerFor, crsLink, startTimerForCourse, schLink, schSubLink, stopTimer } from '@/lib/timerCore';
@@ -661,6 +662,31 @@ export function dayBlocks(rows: any[], day: string, run?: any, nowMin?: number) 
   return { blocks: out, lanes: Math.max(1, ends.length) };
 }
 
+/** 😴 The minute a day started: the end of its morning sleep (a Sleep entry starting before noon), else null. */
+export function wakeMinute(rows: any[], day: string): number | null {
+  const ends = rows.filter((r) => r.date === day && isSleepEntry(r)).map((r) => {
+    const s = toMin(r.start); let e = toMin(r.end);
+    if (!Number.isFinite(e)) e = s + (+r.mins || 0);
+    return { s, e };
+  }).filter((x) => Number.isFinite(x.s) && x.s < 12 * 60 && x.e > x.s);
+  return ends.length ? Math.max(...ends.map((x) => x.e)) : null;
+}
+/**
+ * ☀️ A day as you lived it: from waking up (the morning's sleep ending) to going to sleep again. What you did after
+ * midnight before sleeping, and that sleep, belong to the day before (minutes past 1440 = after midnight).
+ */
+export function wakeDayBlocks(rows: any[], day: string, run?: any, nowMin?: number) {
+  const w = wakeMinute(rows, day) ?? 0;
+  const next = (() => { const d = new Date(day + 'T12:00'); d.setDate(d.getDate() + 1); return ld(d); })();
+  const wn = wakeMinute(rows, next);
+  const own = dayBlocks(rows, day, run, nowMin).blocks.filter((b) => b.s >= w || b.live);
+  const night = wn != null ? dayBlocks(rows, next).blocks.filter((b) => b.s < wn).map((b) => ({ ...b, s: b.s + 1440, e: b.e + 1440 })) : [];
+  const out = [...own, ...night].sort((a, b) => a.s - b.s || a.e - b.e);
+  const ends: number[] = [];
+  out.forEach((b) => { let l = ends.findIndex((e) => e <= b.s); if (l < 0) l = ends.length; ends[l] = b.e; b.lane = l; });
+  return { blocks: out, lanes: Math.max(1, ends.length) };
+}
+
 /** `inJournal`: the journal's ⏳ How I spent my day: just the timeline and totals, nothing when that day has no entries. */
 export function TimeDay({ day, inJournal }: { day: string; inJournal?: boolean }) {
   const { S } = useStore();
@@ -671,7 +697,8 @@ export function TimeDay({ day, inJournal }: { day: string; inJournal?: boolean }
   useEffect(() => { if (!isToday) return; const t = setInterval(() => setNow(new Date()), 30000); return () => clearInterval(t); }, [isToday]);
   const nowMin = now.getHours() * 60 + now.getMinutes();
   const rows = list('tt');
-  const { blocks, lanes } = dayBlocks(rows, day, isToday ? S[RUN_KEY] : null, nowMin);
+  // ☀️ from waking up (the morning's sleep ending), not from midnight; late-night entries go to the day before
+  const { blocks, lanes } = wakeDayBlocks(rows, day, isToday ? S[RUN_KEY] : null, nowMin);
   const untimed = rows.filter((r: any) => r.date === day && !Number.isFinite(toMin(r.start)));
   const label = (b: { r: any }) => String(b.r.task || 'Untitled');
   const tagOf = (r: any) => (inWork ? r.wcat || r.cat || '' : r.cat || '');
@@ -682,7 +709,9 @@ export function TimeDay({ day, inJournal }: { day: string; inJournal?: boolean }
   const gaps: [number, number][] = [];
   let cur = first;
   blocks.forEach((b) => { if (b.s - cur >= 5) gaps.push([cur, b.s]); cur = Math.max(cur, b.e); });
-  const top = Math.floor(first / 60) * 60, bottom = Math.min(1440, Math.ceil(Math.max(last, isToday ? nowMin : 0) / 60) * 60 || 60);
+  const top = Math.floor(first / 60) * 60, bottom = Math.min(2880, Math.ceil(Math.max(last, isToday ? nowMin : 0) / 60) * 60 || 60);
+  // a time past midnight (over 1440) reads as the clock time
+  const at = (m: number) => fmtTime(fromMin(((m % 1440) + 1440) % 1440));
   const hours = Array.from({ length: (bottom - top) / 60 + 1 }, (_, i) => top + i * 60);
   return (
     <div className={inJournal ? 'day-spent' : undefined}>
@@ -690,21 +719,21 @@ export function TimeDay({ day, inJournal }: { day: string; inJournal?: boolean }
       {/* the journal shows just the timeline */}
       {inJournal ? null : <Stats>
         <Stat l={`⏱️ Tracked ${isToday ? 'today' : day === daysAgo(1) ? 'yesterday' : 'that day'}`} v={fmtDur(tracked)} s={`${blocks.length + untimed.length} entries`} />
-        {blocks.length ? <Stat l="▶️ First start" v={fmtTime(fromMin(first))} /> : null}
-        {blocks.length ? <Stat l="⏹️ Last end" v={fmtTime(fromMin(last))} /> : null}
+        {blocks.length ? <Stat l="▶️ First start" v={at(first)} /> : null}
+        {blocks.length ? <Stat l="⏹️ Last end" v={at(last)} /> : null}
         {blocks.length ? <Stat l="⚪ Untracked in between" v={fmtDur(gaps.reduce((a, [x, y]) => a + y - x, 0))} s={`${gaps.length} gap${gaps.length === 1 ? '' : 's'} of 5 min or more`} /> : null}
       </Stats>}
       {blocks.length ? (
         <Card title={`📅 ${fmtDate(day)} · to the minute`}>
           <div className="tday" style={{ height: (bottom - top) * PX }}>
-            {hours.map((m) => <div key={m} className="tday-h" style={{ top: (m - top) * PX }}><span>{fmtTime(fromMin(m))}</span></div>)}
+            {hours.map((m) => <div key={m} className="tday-h" style={{ top: (m - top) * PX }}><span>{at(m)}</span></div>)}
             {gaps.map(([x, y]) => <div key={`g${x}`} className="tday-gap" style={{ top: (x - top) * PX, height: (y - x) * PX }}>{(y - x) * PX >= 14 ? <small>untracked · {fmtDur(y - x)}</small> : null}</div>)}
             {blocks.map((b) => {
               const h = (b.e - b.s) * PX, hue = hueOf(tagOf(b.r) || label(b));
               return (
-                <div key={`${b.r.id}-${b.s}`} className={'tday-b' + (b.live ? ' live' : '')} title={`${label(b)} · ${fmtTime(fromMin(b.s))} – ${b.live ? 'now' : fmtTime(fromMin(b.e))} · ${fmtDur(b.e - b.s)}`}
+                <div key={`${b.r.id}-${b.s}`} className={'tday-b' + (b.live ? ' live' : '')} title={`${label(b)} · ${at(b.s)} – ${b.live ? 'now' : at(b.e)} · ${fmtDur(b.e - b.s)}`}
                   style={{ top: (b.s - top) * PX, height: Math.max(h, 3), left: `calc(56px + (100% - 56px) * ${b.lane / lanes})`, width: `calc((100% - 56px) / ${lanes} - 3px)`, background: `hsl(${hue} 70% 50% / .18)`, borderLeftColor: `hsl(${hue} 65% 45%)` }}>
-                  {h >= 14 ? <><b>{b.live ? '⏺ ' : ''}{label(b)}</b> <small>{fmtTime(fromMin(b.s))}–{b.live ? 'now' : fmtTime(fromMin(b.e))} · {fmtDur(b.e - b.s)}{h >= 30 && tagOf(b.r) ? ` · ${tagOf(b.r)}` : ''}</small></> : null}
+                  {h >= 14 ? <><b>{b.live ? '⏺ ' : ''}{label(b)}</b> <small>{at(b.s)}–{b.live ? 'now' : at(b.e)} · {fmtDur(b.e - b.s)}{h >= 30 && tagOf(b.r) ? ` · ${tagOf(b.r)}` : ''}</small></> : null}
                 </div>
               );
             })}
@@ -716,7 +745,7 @@ export function TimeDay({ day, inJournal }: { day: string; inJournal?: boolean }
         <div className="tw"><table>
           <thead><tr><th>Start</th><th>End</th><th>Duration</th><th>Name</th><th>{inWork ? 'Business area' : 'Category'}</th></tr></thead>
           <tbody>
-            {blocks.map((b) => <tr key={`${b.r.id}-${b.s}`}><td>{fmtTime(fromMin(b.s))}</td><td>{b.live ? <span className="mu">running</span> : fmtTime(fromMin(b.e))}</td><td><b>{fmtDur(b.e - b.s)}</b></td><td className="tname">{label(b)}</td><td>{tagOf(b.r) || <span className="mu">—</span>}</td></tr>)}
+            {blocks.map((b) => <tr key={`${b.r.id}-${b.s}`}><td>{at(b.s)}</td><td>{b.live ? <span className="mu">running</span> : at(b.e)}</td><td><b>{fmtDur(b.e - b.s)}</b></td><td className="tname">{label(b)}</td><td>{tagOf(b.r) || <span className="mu">—</span>}</td></tr>)}
             {untimed.map((r: any) => <tr key={r.id}><td colSpan={2} className="mu">no start time</td><td><b>{fmtDur(minsOf(r))}</b></td><td className="tname">{r.task || 'Untitled'}</td><td>{tagOf(r) || <span className="mu">—</span>}</td></tr>)}
           </tbody>
         </table></div>

@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 15:19 ☀️ Time Tracker › Today / Yesterday start when you woke up (your morning sleep’s end), not 12 AM; what you did after midnight before sleeping goes with the day before',
       '@2026-11-18 14:50 🗣️ Settings › Reminders: pick the voice things are read out in (any of your device’s voices, Hindi too), with speed and pitch',
       '@2026-11-18 14:15 🇮🇳 Hindi: speak to Ask in हिन्दी (Settings › 🔷 Gemini, or EN / हि in the panel), call it with “हे लोफी”, open pages with “खर्चे खोलो”; answers come in your language',
       '@2026-11-18 14:08 🗣️ Settings › 🔷 Gemini: pick your own calling name (“Hey Jarvis” instead of “Hey Lofi”); “hey” / “hi” stay the same',
