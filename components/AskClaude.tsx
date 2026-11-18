@@ -27,6 +27,9 @@ type AI = 'claude' | 'gemini';
 const AI_KEY = 'lifemgr-ask-ai';
 const AI_NAME: Record<AI, string> = { claude: '✨ Claude', gemini: '🔷 Gemini' };
 
+/** 🎙️ "Hey Lofi" (and how it's often heard: "hey lo-fi", "hey low fi", "hi lofi", "hey loafy"). */
+export const isWakePhrase = (t: string) => /\b(hey|hay|hi|hei)[\s,.!]*(lo[\s-]?fi|low[\s-]?fi|loafy|lofy|lo fy)\b/i.test(t);
+
 export function AskClaude() {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
@@ -60,12 +63,52 @@ export function AskClaude() {
       setQ(heard);
     };
     r.onerror = (e: any) => { errored = true; if (e.error === 'not-allowed') setErr('Allow the microphone for this site to ask by voice.'); };
-    r.onend = () => { setListening(false); if (!errored && heard.trim()) askRef.current?.(undefined, heard); };
+    r.onend = () => { setListening(false); listeningRef.current = false; if (!errored && heard.trim()) askRef.current?.(undefined, heard); setTimeout(() => wakeStart.current?.(), 1200); };
     rec.current = r;
     setErr('');
     setListening(true);
+    listeningRef.current = true;
+    wakeStop.current?.();
     r.start();
   };
+  const listeningRef = useRef(false);
+  // 🎙️ "Hey Lofi" (Settings › 🔷 Gemini): while the app is open and on screen, the mic waits for it; saying it opens
+  // Ask with 🔷 Gemini, listening for your question (sent when you stop speaking)
+  const wakeOn = S.prof?.wakeWord === 'on' && !!SR;
+  const [waking, setWaking] = useState(false);
+  const wakeStart = useRef<(() => void) | null>(null);
+  const wakeStop = useRef<(() => void) | null>(null);
+  const voiceRef = useRef(voice);
+  voiceRef.current = voice;
+  useEffect(() => {
+    if (!wakeOn) { setWaking(false); return; }
+    let r: any = null, off = false;
+    const stop = () => { try { r?.abort(); } catch {} r = null; setWaking(false); };
+    const start = () => {
+      if (off || r || document.hidden || listeningRef.current) return;
+      r = new SR();
+      r.lang = navigator.language || 'en-IN';
+      r.continuous = true;
+      r.interimResults = true;
+      r.onresult = (e: any) => {
+        for (let i = e.resultIndex ?? 0; i < e.results.length; i++) {
+          if (!isWakePhrase(String(e.results[i][0]?.transcript || ''))) continue;
+          stop();
+          setOpen(true); setAi('gemini');
+          setTimeout(() => voiceRef.current(), 350);
+          return;
+        }
+      };
+      r.onerror = (e: any) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { off = true; setErr('Allow the microphone for this site to use “Hey Lofi”.'); } };
+      r.onend = () => { r = null; setWaking(false); if (!off) setTimeout(start, 800); };
+      try { r.start(); setWaking(true); } catch { r = null; }
+    };
+    wakeStart.current = start; wakeStop.current = stop;
+    const vis = () => (document.hidden ? stop() : start());
+    document.addEventListener('visibilitychange', vis);
+    start();
+    return () => { off = true; document.removeEventListener('visibilitychange', vis); stop(); wakeStart.current = null; wakeStop.current = null; };
+  }, [wakeOn]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [msgs, busy]);
 
   const askRef = useRef<((e?: FormEvent, said?: string) => void) | null>(null);
@@ -137,7 +180,7 @@ export function AskClaude() {
 
   return (
     <>
-      <button type="button" className="ask-fab" onClick={() => setOpen(!open)} title={`Ask ${who} about your data`} aria-expanded={open}>{ai === 'gemini' ? '🔷' : '✨'} Ask {who}</button>
+      <button type="button" className="ask-fab" onClick={() => setOpen(!open)} title={`Ask ${who} about your data${waking ? ' · listening for “Hey Lofi”' : ''}`} aria-expanded={open}>{ai === 'gemini' ? '🔷' : '✨'} Ask {who}{waking ? <span className="ask-wake" aria-label="Listening for Hey Lofi"> 🎙️</span> : null}</button>
       {open ? (
         <div className="ask-panel" role="dialog" aria-label={`Ask ${who}`}>
           <div className="ask-hd">

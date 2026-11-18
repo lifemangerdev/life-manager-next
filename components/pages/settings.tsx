@@ -798,6 +798,8 @@ export function Settings() {
             </p>
           </Card>
           <Card title="🔷 Gemini (Ask)">
+            {/* 🎙️ the wake word: off until turned on (the mic listens while the app is open) */}
+            <label className="mini-tick" style={{ marginBottom: 10 }}><input type="checkbox" checked={p.wakeWord === 'on'} onChange={(e) => setKey('prof', { ...p, wakeWord: e.target.checked ? 'on' : 'off' })} /> 🎙️ Say “Hey Lofi” to ask 🔷 Gemini by voice <span className="mu" style={{ fontSize: 12 }}>(the microphone listens while the app is open and on screen; Chrome / Edge)</span></label>
             <form onSubmit={saveLook}>
               <label>
                 🔑 Gemini API key
