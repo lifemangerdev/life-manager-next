@@ -1282,3 +1282,7 @@ select.s-not-started option,select.s-in-progress option,select.s-completed optio
 .md code{font-size:12.5px;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--tx) 8%,transparent)}
 .md a{color:var(--ac);text-decoration:underline}
 .md-tw{overflow-x:auto}.md table{border-collapse:collapse;font-size:13px}.md th,.md td{border:1px solid color-mix(in srgb,var(--tx) 15%,transparent);padding:4px 8px;text-align:left}.md th{background:color-mix(in srgb,var(--tx) 6%,transparent)}
+/* 🗓️ Meal planner: dish names wrap inside their cards (tables keep cells on one line elsewhere) */
+.mealplan td,.mealplan td .mp-picked-name,.mealplan th{white-space:normal}
+.mealplan .mp-picked-name{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mealplan table{min-width:1040px}.mealplan .mp-picked-photo{width:30px;height:30px}.mealplan .mp-picked-name{overflow-wrap:break-word;hyphens:auto}
