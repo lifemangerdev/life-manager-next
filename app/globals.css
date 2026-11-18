@@ -1251,3 +1251,8 @@ table.sheet tbody th{left:0;z-index:2}table.sheet th.sheet-corner{left:0;z-index
 /* 📌 a table with pinned columns: no side padding in its card, or scrolled cells show in the gap left of the pinned ones */
 .card.tw:has(> table.freeze){padding-left:0;padding-right:0}
 .ov-cover{width:40px;height:40px;border-radius:8px;object-fit:cover;flex:none}.ov-sentence b{font-weight:600;color:var(--tx)}
+/* 🏔️ Vision and Goals › All rows: name (with its cover) · sentence · 🎯 deadline (the whole date shows) · status; on a phone they wrap */
+.ov-row-body.ov-item-line{grid-template-columns:minmax(150px,1fr) minmax(200px,1.6fr) 196px 150px}.ov-item-line input.ov-date-chip{min-width:180px}
+.ov-item-line>.ov-t{display:flex;align-items:center;gap:8px;text-align:left}
+.goals-ov .ov-list li.ov-row:has(>.ov-item-line){min-width:0}
+@media(max-width:820px){.ov-row-body.ov-item-line{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.ov-item-line>.ov-t,.ov-item-line>.ov-row-category{grid-column:1/-1}}

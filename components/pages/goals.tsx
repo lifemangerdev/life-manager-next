@@ -225,8 +225,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
             {kids.length ? <button type="button" className="grp-fold ov-fold" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the sub-tasks of ${r.text || 'this task'}`} title={`${open ? 'Hide' : 'Show'} its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}`} onClick={() => flipKids(r)}>{open ? '▾' : '▸'}</button> : null}
           </div>
           <div className="ov-row-body ov-item-line">
-            {cover(sourceRow)}
-            <button type="button" className="ov-t ov-open" title="Open this task">{r.text || 'Untitled task'}</button>
+            <button type="button" className="ov-t ov-open" title="Open this task">{cover(sourceRow)}<span>{r.text || 'Untitled task'}</span></button>
             <small className="mu ov-row-category">{summary(sourceKind, sourceRow)}{kids.length ? ` · ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''}</small>
             {dueChip(sourceKind, sourceRow, r.text || 'task')}
             {chip(sourceKind, sourceRow, r.text || 'task')}
@@ -259,8 +258,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const goalRow = (g: any) => (
     <li key={g.id} className="ov-row ov-goal-row" onClick={rowOpen(() => goalApi.current?.edit(g))}>
       <div className="ov-row-body ov-item-line">
-        {cover(g)}
-        <button type="button" className="ov-t ov-open" title="Open this goal">{safeText(g.title) || 'Untitled goal'}</button>
+        <button type="button" className="ov-t ov-open" title="Open this goal">{cover(g)}<span>{safeText(g.title) || 'Untitled goal'}</span></button>
         <small className="mu ov-row-category">{summary('goal', g)}</small>
         {dueChip('goal', g, safeText(g.title) || 'goal')}
         {chip('goal', g, safeText(g.title) || 'goal')}
