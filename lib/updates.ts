@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 15:59 🎒 Grooming › Accessories (after Wear): link a watch, belt, shoes, bag… to each day, for each kind of wear; Today shows them too',
       '@2026-11-18 15:53 👕 / 👖 Grooming › Wear: each day has its own 🔗 Top and 🔗 Bottom (what you linked before is the top); Today and the week show them apart',
       '@2026-11-18 15:46 🔎 Grooming › Wear: a search box when linking items to a day',
       '@2026-11-18 15:40 📅 Grooming › Today: today’s top and bottom colours, what’s linked for work, casual, formal, workout and sleepwear, and your skin and hair care routines',
