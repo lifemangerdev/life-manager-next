@@ -7,7 +7,6 @@ import { PhotoZoom } from './PhotoZoom';
 const TAB_LINKS: Record<string, string> = { 'health:log': 'physical-logger' };
 import { setScope, useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
-import { navigationFavorites } from '@/lib/navFavorites';
 import { ModalFocus } from './ModalFocus';
 import { Recovery } from './Recovery';
 import { searchData } from '@/lib/search';
@@ -499,14 +498,8 @@ function ScopeSwitch({ mini }: { mini: boolean }) {
 
 function AppShell() {
   const { S, setKey, saveError, saveStatus, retrySync, syncedAt, readOnly } = useStore();
-  const [library, setLibrary] = useState(false);
+  // (the sidebar shows every page: no favorites row or All pages switch)
   const scope = useScope();
-  const favorites = navigationFavorites(S.prof?.navFavorites, scope);
-  const pinned = navigationFavorites(S.prof?.navFavorites, 'all').map((f) => f.key);
-  const toggleFavorite = (key: string) => {
-    if (!pinned.includes(key) && pinned.length >= 7) return;
-    setKey('prof', { ...(S.prof || {}), navFavorites: pinned.includes(key) ? pinned.filter((k) => k !== key) : [...pinned, key] });
-  };
   useEffect(() => {
     if (readOnly) return;
     const urlScope = parseRouteScope(location.pathname);
@@ -714,11 +707,7 @@ function AppShell() {
         </div>
         {readOnly ? null : <ScopeSwitch mini={mini && !phone} />}
         <NavSearch go={go} mini={mini && !phone} expand={toggleMini} />
-        {!readOnly ? <div className="nav-favorites" aria-label="Favorite pages">
-          {favorites.map((f) => <button key={f.key} type="button" className={route.tab === f.tab && route.sub === f.sub ? 'on' : ''} title={f.label} aria-current={route.tab === f.tab && route.sub === f.sub ? 'page' : undefined} onClick={() => go(f.tab, f.sub)}>{f.icon}<span className="lbl"> {t(f.label)}</span></button>)}
-          <button type="button" aria-expanded={library} onClick={() => setLibrary(!library)} title="All pages">☷<span className="lbl"> {library ? 'Hide library' : 'All pages'}</span></button>
-        </div> : null}
-        {(library || readOnly) && !(mini && !phone) ? (
+        {!(mini && !phone) ? (
           <div className="ncoll">
             {Object.values(open).some(Boolean) ? (
               <button type="button" onClick={() => setOpen({})} title="Close every section's sub-tabs">⊟ {t('Collapse all')}</button>
@@ -727,7 +716,7 @@ function AppShell() {
             )}
           </div>
         ) : null}
-        {(library || readOnly ? NAV : []).filter((n) => (scope === 'all' || !n.scope || n.scope === scope) && !(readOnly && WORK_HIDDEN_TABS.includes(n.k))).map((n, ni, nav) => {
+        {NAV.filter((n) => (scope === 'all' || !n.scope || n.scope === scope) && !(readOnly && WORK_HIDDEN_TABS.includes(n.k))).map((n, ni, nav) => {
           const multi = n.subs.length > 1;
           const isOpen = multi && open[n.k];
           return (
@@ -783,7 +772,6 @@ function AppShell() {
           <h2>{item.i} {t(item.t)}{item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}</h2>
           {readOnly ? null : <UndoButton />}
           <ChecklistClicks />
-          {!readOnly ? <button type="button" className="fclear" aria-pressed={pinned.includes(pageKey)} disabled={!pinned.includes(pageKey) && pinned.length >= 7} title="Keep up to seven favorite pages in the sidebar" onClick={() => toggleFavorite(pageKey)}>{pinned.includes(pageKey) ? '★ Unpin' : '☆ Pin page'}</button> : null}
           <button type="button" className="fclear" title="Print this page as it's set up now: its tab, view, filters and sort" onClick={() => { if (pageBody.current) printView(pageBody.current, `${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`); }}>🖨️ Print</button>
           {readOnly ? null : <ShareView root={pageBody} page={pageKey} title={`${t(item.t)}${item.subs.length > 1 ? ` › ${t(sub.t)}` : ''}`} />}
           {S.prof?.tools?.cast === false ? null : <CastButton />}

@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 09:16 ☰ The sidebar shows every page again (no favorites row and no All pages / Hide library switch)',
       '@2026-11-18 09:15 📌 Every table keeps its first columns (tick box, ✓ and name) in place while you scroll sideways; sheets keep their row numbers',
       '@2026-11-18 09:15 📊 Relationships › Leads: Analytics for All and for each business / job (status, hot · warm · cold, new by month, became customers)',
       '@2026-11-18 09:15 🎯 Leads › Contacts table leaves out Personal or professional?, Professional relationship, Team status, Nickname, Personal relation and Closeness',
@@ -35,7 +36,6 @@ export const UPDATES: Update[] = [
       '@2026-11-17 17:05 😊 Lists › Feelings, mood & urges (renamed)',
       '@2026-11-17 16:52 🗑️ Deleted items: anything you delete can be restored (Undo, or Restore from the recovery bar); removing for good is a second step',
       '@2026-11-17 16:52 🛟 Safer backups: a restore first saves a recovery backup and checks the file is a real Life Manager backup',
-      '@2026-11-17 16:52 ⭐ Favorite pages: pin up to seven pages at the top of the sidebar',
       '@2026-11-17 16:52 🔐 Offline changes and photo caches are kept per account; ✓ Saved / Saving… / Offline status at the top',
       '@2026-11-17 18:40 🕒 Settings › Updates: each update shows the date and time it went live',
       '@2026-11-17 18:40 🌊 Feelings & mood › Urges: log an urge (alcohol, TV, phone…) and whether you resisted, with analytics; no reminders',
