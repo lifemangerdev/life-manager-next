@@ -1055,12 +1055,15 @@ function PhoneInput({ f, initial, code: start }: { f: Field; initial: string; co
 }
 
 /** A 'ref' that takes several (`many`): a tick box per row (and extra choice), e.g. the businesses a vendor serves. */
-function RefMany({ f, initial }: { f: Field; initial: string[] }) {
+export function RefMany({ f, initial }: { f: Field; initial: string[] }) {
   const { list } = useStore();
   const [sel, setSel] = useState<string[]>(initial);
+  // 👤 Me (your own contact) first, so it's always there to pick
+  const own = (r: any) => f.ref === 'con' && !!r?.self;
   const opts: [string, ReactNode][] = [
+    ...list(f.ref!).filter(own).map((r: any) => [String(r.id), `👤 ${r.name || 'Me'}`] as [string, ReactNode]),
     ...refExtras(f, list).map(([v, l]) => [v, l] as [string, ReactNode]),
-    ...list(f.ref!).map((r: any) => [String(r.id), <span key={r.id} className="withpic">{f.rimg && r[f.rimg] ? <AttImg att={r[f.rimg]} alt="" className="logo" /> : null}{f.rl ? f.rl(r) : r.id}</span>] as [string, ReactNode]),
+    ...list(f.ref!).filter((r: any) => !own(r)).map((r: any) => [String(r.id), <span key={r.id} className="withpic">{f.rimg && r[f.rimg] ? <AttImg att={r[f.rimg]} alt="" className="logo" /> : null}{f.rl ? f.rl(r) : r.id}</span>] as [string, ReactNode]),
   ];
   if (!opts.length) return <span className="mu">{f.none || 'Nothing to pick yet'}</span>;
   if (f.search) return <RefManySearch f={f} opts={opts} sel={sel} setSel={setSel} />;
@@ -1101,7 +1104,10 @@ function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, Reac
   const exists = (t: string) => opts.some(([, l]) => text(l).trim().toLowerCase() === t.trim().toLowerCase());
   const text = (n: ReactNode): string => (typeof n === 'string' ? n : (n as any)?.props?.children ? ([] as any[]).concat((n as any).props.children).map(text).join('') : '');
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  const found = opts.filter(([v, l]) => !sel.includes(v) && words.every((w) => text(l).toLowerCase().includes(w))).slice(0, 30);
+  // what's typed exactly first, then names starting with it, then the rest (in their order)
+  const qq = q.trim().toLowerCase();
+  const rank = (l: ReactNode) => { const t = text(l).toLowerCase().replace(/^[^\p{L}\p{N}]+/u, '').trim(); return !qq ? 0 : t === qq ? 0 : t.startsWith(qq) ? 1 : 2; };
+  const found = opts.filter(([v, l]) => !sel.includes(v) && words.every((w) => text(l).toLowerCase().includes(w))).map((o, i) => [o, rank(o[1]), i] as const).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([o]) => o).slice(0, 30);
   const pick = (v: string) => { setSel([...sel, v]); setQ(''); setHi(0); };
   return (
     <div className="refms">

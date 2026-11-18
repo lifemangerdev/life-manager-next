@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 19:00 🤝 Delegate to: 👤 Me is always first in the list, and what you type ranks exact and starting matches first',
       '@2026-11-18 18:45 🏔️ Vision and Goals: the goal / to-do sentences are easier to read: the filled-in parts in bold, the words between them plain',
       '@2026-11-18 18:30 🏔️ Vision and Goals: 📅 Today and ⚠️ Overdue sort by ✋ your order, 📍 place, 🎯 due date & time, 🧭 area, 🔖 status or 🤝 delegate',
       '@2026-11-18 18:30 🏔️ Vision and Goals: goals and to-dos show just their sentence (no separate name line; ⚡ Buy ASAP unchanged); one moved off a passed deadline says “⚠️ Overdue since N days” in red',
