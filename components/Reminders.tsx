@@ -202,13 +202,13 @@ export function Reminders() {
       // tasks due today that aren't done, at their start time (else their due time)
       if (remOn(profRef.current, 'todo')) listRef.current('todo').forEach((x: any) => {
         const at = x.from || x.dueT;
-        if (x.due === day && at && x.text && x.status !== 'Completed') soon(at, x.text, x.from ? x.to : undefined, 'todo', 'x', undefined, rowScope(C.todo, x) === 'work', ['todo', x]);
+        if (x.due === day && at && x.text && x.status !== 'Completed') soon(at, x.text, x.from ? x.dueT || x.to : undefined, 'todo', 'x', undefined, rowScope(C.todo, x) === 'work', ['todo', x]);
       });
       // 🏔️ goals (and to-dos kept as goals) on their target or start date, at their start time (else their deadline time):
       // the same ✅ To-dos & goals switch in Settings › Reminders
       if (remOn(profRef.current, 'todo')) listRef.current('goal').forEach((x: any) => {
         const at = x.from || (x.by === day ? x.byT : '');
-        if ((x.by === day || x.start === day) && at && x.title && x.status !== 'Completed' && !x.arch) soon(at, x.title, x.from ? x.to || x.byT : undefined, 'goals', 'x', undefined, rowScope(C.goal, x) === 'work', ['goal', x]);
+        if ((x.by === day || x.start === day) && at && x.title && x.status !== 'Completed' && !x.arch) soon(at, x.title, x.from ? x.byT || x.to : undefined, 'goals', 'x', undefined, rowScope(C.goal, x) === 'work', ['goal', x]);
       });
       // 📅 calendar events today, at their time
       listRef.current('ev').forEach((x: any) => { if (x.date === day && x.time && x.title) soon(x.time, x.title, x.end || undefined, 'cal', 'x', undefined, undefined, ['ev', x]); });

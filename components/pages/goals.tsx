@@ -1,7 +1,7 @@
 'use client';
 import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { overdueSinceText } from '@/lib/resources';
-import { bizIds, C, delegName, jobLabel, onSide, rowScope, Side, sideDefaults, wcatIcon, wcatValues, inBiz } from '@/lib/config';
+import { bizIds, C, delegName, jobLabel, onSide, rowScope, Side, sideDefaults, timeOfDay, wcatIcon, wcatValues, inBiz } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { overviewMatches, searchOverviewTasks } from '@/lib/goalsSearch';
@@ -218,6 +218,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const areaOf = (k: 'goal' | 'todo', r: any) => String((k === 'goal' ? (r.area ? prodLabel(list(PROD_CATS_KEY), r.area) : r.wcat || '') : todoCatLabel(list, r)) || '');
   const placeOf = (r: any) => {
     const pv = String(r.plc || ''), room = pv.startsWith('room:') ? list('room').find((x: any) => `room:${x.id}` === pv) : null;
+    if (pv.startsWith('sect:')) return String(list('sect').find((x: any) => `sect:${x.id}` === pv)?.name || ''); // 🏘️ a sector / locality
     return room ? String(room.name || '') : pv ? String(list('plc').find((x: any) => String(x.id) === pv)?.title || '') : '';
   };
   const whoOf = (r: any) => (r.deleg ? String(delegName(list, r.deleg) || '') : '');
@@ -241,7 +242,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         {area ? <> of <b>{area}</b></> : null}
         {place ? <> at <b><u className="ov-place">{place}</u></b></> : null}
         {date ? <> before the end of <b>{fmtDate(date)}</b></> : null}
-        {time ? <> at <b>{fmtTime(time)}</b></> : null}
+        {time ? <> at <b>{fmtTime(time)}</b>{timeOfDay(time) ? <> (<b>{timeOfDay(time).replace(/^\S+\s/, '')}</b>)</> : null}</> : null}
         {why ? <> to <b>{why}</b></> : null}.
         {' '}Assigned to <b>{who || 'me'}</b>.
       </span>

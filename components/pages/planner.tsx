@@ -864,7 +864,7 @@ function useTodoSchLink() {
   const fromTodo = (r: any) => {
     const s = list('sch').find((x: any) => String(x.todo) === String(r.id));
     if (!r.isSch) { if (s) patch('sch', s.id, { isTodo: false, todo: null }); return; }
-    const v = { title: r.text || 'Untitled task', rec: 'Once', start: r.due || today(), days: [], from: r.from || '', to: r.to || '', cat: r.cat || '', plc: r.plc || '', isTodo: true, todo: r.id };
+    const v = { title: r.text || 'Untitled task', rec: 'Once', start: r.due || today(), days: [], from: r.from || '', to: r.dueT || r.to || '', cat: r.cat || '', plc: r.plc || '', isTodo: true, todo: r.id };
     if (s) patch('sch', s.id, { ...v, edited: now() });
     else add('sch', { id: Date.now() + 1, notes: '', created: now(), ...v });
   };
@@ -1433,7 +1433,7 @@ export function calItems(d: string, list: (k: string) => any[], me?: any, prof?:
   list('mt').filter((m) => m.date === d).forEach((m) => out.push({ k: 'mt', t: '💼 ' + (m.time ? fmtTime(m.time) + ' ' : '') + m.title }));
   // a task with a start time shows as a time block (start – end), else at its due time
   const block = (a?: string, b?: string) => (a ? todIcon(a) + fmtTime(a) + (b ? '–' + fmtTime(b) : '') + ' ' : '');
-  list('todo').filter((t) => t.due === d && todoOpen(t)).forEach((t) => out.push({ k: 'todo', t: '☐ ' + (t.from ? block(t.from, t.to) : t.dueT ? todIcon(t.dueT) + fmtTime(t.dueT) + ' ' : '') + t.text }));
+  list('todo').filter((t) => t.due === d && todoOpen(t)).forEach((t) => out.push({ k: 'todo', t: '☐ ' + (t.from ? block(t.from, t.dueT || t.to) : t.dueT ? todIcon(t.dueT) + fmtTime(t.dueT) + ' ' : '') + t.text }));
   // one-off current-schedule activities (not the ones that are a task too, shown above)
   list('sch').filter((s) => s.rec === 'Once' && s.start === d && !s.todo).forEach((s) => out.push({ k: 'sch', t: '🗓️ ' + block(s.from, s.to) + s.title }));
   // books, courses and videos with a due date, until they're finished
@@ -2128,7 +2128,8 @@ export function plansOn(day: string, list: (k: string) => any[], want: Plans = {
   if (want.todo) list('todo').filter((t: any) => t.due === day && todoOpen(t) && !t.arch).forEach((t: any) => {
     const title = safeText(t.text) || 'To-do', s = toMins(t.from) >= 0 ? toMins(t.from) : toMins(t.dueT);
     if (s < 0) return void anytime.push({ id: `todo-${t.id}`, kind: 'todo', title });
-    let e = toMins(t.from) >= 0 ? toMins(t.to) : -1;
+    // ⏰ the deadline time is when it ends (an End time saved before, when there's none)
+    let e = toMins(t.from) >= 0 ? (toMins(t.dueT) >= 0 ? toMins(t.dueT) : toMins(t.to)) : -1;
     if (e <= s) e = s + (toMins(t.from) >= 0 && +t.dur > 0 ? +t.dur : 30);
     timed.push({ id: `todo-${t.id}`, kind: 'todo', title, s, e: Math.min(e, 1440), ic: '✅' });
   });
@@ -2141,7 +2142,7 @@ export function plansOn(day: string, list: (k: string) => any[], want: Plans = {
     if (g.by !== day && g.start !== day) return;
     const title = safeText(g.title) || 'Goal';
     // ⏰ with a Start time (or a Deadline time) it's a block: Start–End, else 30 min up to the deadline
-    const s0 = toMins(g.from), end = toMins(g.to) >= 0 ? toMins(g.to) : toMins(g.byT);
+    const s0 = toMins(g.from), end = toMins(g.byT) >= 0 ? toMins(g.byT) : toMins(g.to); // ⏰ the deadline time is when it ends
     const s = s0 >= 0 ? s0 : end >= 0 && g.by === day ? Math.max(0, end - 30) : -1;
     if (s >= 0) return void timed.push({ id: `goal-${g.id}`, kind: 'goal', title, s, e: Math.min(end > s ? end : s + 30, 1440), ic: '🏔️' });
     anytime.push({ id: `goal-${g.id}`, kind: 'goal', title: g.by === day ? `🏔️ ${title} (target)` : `▶️ ${title} starts` });

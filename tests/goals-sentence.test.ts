@@ -21,9 +21,9 @@ it('🗣️ Vision and Goals › All: goals read "Complete …", to-dos "Do …"
   await act(async () => { createRoot(el).render(h(GoalsOverview, { open: () => {} })); });
   const txt = (el.textContent || '').replace(/\s+/g, ' ');
   // "Run a marathon" starts with an action: no "Complete" in front
-  expect(txt).toMatch(/Run a marathon of .*Health.* at Central Park before the end of .+ at 6:00 pm to stay fit\. Assigned to me\./i);
+  expect(txt).toMatch(/Run a marathon of .*Health.* at Central Park before the end of .+ at 6:00 pm \(Evening\) to stay fit\. Assigned to me\./i);
   expect(txt).not.toMatch(/Do Call the bank/); expect(txt).not.toMatch(/Complete Run a marathon/);
-  expect(txt).toMatch(/Call the bank .*before the end of .+ at 11:00 am to fix my card\. Assigned to Ravi\./i);
+  expect(txt).toMatch(/Call the bank .*before the end of .+ at 11:00 am \(Morning\) to fix my card\. Assigned to Ravi\./i);
   expect(txt).not.toMatch(/within/);
   expect(el.querySelector('u.ov-place')?.textContent).toBe('Central Park');
   expect(el.querySelector('img.ov-cover')?.getAttribute('src')).toBe('https://x.test/run.jpg');
