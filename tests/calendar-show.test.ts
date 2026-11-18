@@ -37,12 +37,12 @@ it('the calendar shows events and goals by default, and the switches show or hid
   expect(JSON.parse(localStorage.getItem('lifemgr-cal-show')!)).toMatchObject({ todo: true, hab: true });
 });
 
-it('status colour classes: Not started grey, In progress yellow, Completed green', async () => {
+it('status colour classes: Not started brown, In progress yellow, Completed green', async () => {
   const { statusCls } = await import('@/components/Crud');
   expect([statusCls('Not started'), statusCls('In progress'), statusCls('Completed'), statusCls('')]).toEqual(['s-not-started', 's-in-progress', 's-completed', 's-not-started']);
   const { readFileSync } = await import('node:fs');
   const css = readFileSync('app/globals.css', 'utf8');
-  expect(css).toMatch(/--st-ns:#e5e7eb.*--st-ip:#fde68a.*--st-c:#bbf7d0/);
+  expect(css).toMatch(/--st-ns:#8b5a2b.*--st-ip:#fde68a.*--st-c:#bbf7d0/);
 });
 
 it('the calendar’s ＋ Add event is at the top, by Today, and opens the form for the day picked', async () => {
