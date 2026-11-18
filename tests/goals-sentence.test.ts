@@ -33,3 +33,14 @@ it('🗣️ "Do" / "Complete" only when the name doesn’t already start with an
   expect(startsWithAction('Tax return 2026')).toBe(false);
   expect(startsWithAction('Marathon')).toBe(false);
 });
+
+it('📅 Today rows leave out the deadline box (it’s today); other sections keep it', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { GoalsOverview } = await import('@/components/pages/goals');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(GoalsOverview, { open: () => {} })); });
+  const todaySec = el.querySelector('section[aria-label="Today"]') as HTMLElement;
+  expect(todaySec).toBeTruthy();
+  expect(todaySec.querySelectorAll('input.ov-date-chip').length).toBe(0);
+  expect(todaySec.querySelectorAll('select.goal-status-chip').length).toBeGreaterThan(0);
+});

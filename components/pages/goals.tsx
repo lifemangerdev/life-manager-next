@@ -214,7 +214,8 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   };
   // 🖼️ its cover photo, beside it
   const cover = (r: any) => (r?.photo ? <AttImg att={r.photo} alt="" className="ov-cover" /> : null);
-  const taskRow = (r: any, depth: number, seen: Set<string>, dated = false): ReactNode => {
+  // `noDue`: in 📅 Today the deadline box is left out (it's today)
+  const taskRow = (r: any, depth: number, seen: Set<string>, dated = false, noDue = false): ReactNode => {
     if (r.overviewBudget) return purchaseRow(r.overviewBudget, true);
     if (seen.has(String(r.id))) return null;
     const sourceGoal = r.overviewGoal;
@@ -228,13 +229,13 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
             <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch(sourceKind, sourceRow.id, { status: 'Completed', ...(!sourceGoal ? { done: true } : {}), edited: new Date().toISOString() })} />
             {kids.length ? <button type="button" className="grp-fold ov-fold" aria-expanded={open} aria-label={`${open ? 'Hide' : 'Show'} the sub-tasks of ${r.text || 'this task'}`} title={`${open ? 'Hide' : 'Show'} its ${kids.length} sub-task${kids.length === 1 ? '' : 's'}`} onClick={() => flipKids(r)}>{open ? '▾' : '▸'}</button> : null}
           </div>
-          <div className="ov-row-body ov-item-line ov-named">
+          <div className={'ov-row-body ov-item-line ov-named' + (noDue ? ' ov-nodue' : '')}>
             {/* the name, and its sentence on the next line under it */}
             <div className="ov-namecell">
               <button type="button" className="ov-t ov-open" title="Open this task">{cover(sourceRow)}<span>{r.text || 'Untitled task'}</span></button>
               <small className="mu ov-row-category">{summary(sourceKind, sourceRow)}{kids.length ? ` · ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''}</small>
             </div>
-            {dueChip(sourceKind, sourceRow, r.text || 'task')}
+            {noDue ? null : dueChip(sourceKind, sourceRow, r.text || 'task')}
             {chip(sourceKind, sourceRow, r.text || 'task')}
           </div>
         </li>
@@ -262,14 +263,14 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
       onChange={(e) => patch(k, r.id, { [field]: e.target.value, edited: new Date().toISOString() })} />
     </label>;
   };
-  const goalRow = (g: any) => (
+  const goalRow = (g: any, noDue = false) => (
     <li key={g.id} className="ov-row ov-goal-row" onClick={rowOpen(() => goalApi.current?.edit(g))}>
-      <div className="ov-row-body ov-item-line ov-named">
+      <div className={'ov-row-body ov-item-line ov-named' + (noDue ? ' ov-nodue' : '')}>
         <div className="ov-namecell">
           <button type="button" className="ov-t ov-open" title="Open this goal">{cover(g)}<span>{safeText(g.title) || 'Untitled goal'}</span></button>
           <small className="mu ov-row-category">{summary('goal', g)}</small>
         </div>
-        {dueChip('goal', g, safeText(g.title) || 'goal')}
+        {noDue ? null : dueChip('goal', g, safeText(g.title) || 'goal')}
         {chip('goal', g, safeText(g.title) || 'goal')}
       </div>
     </li>
@@ -339,9 +340,9 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
             {dayGoals.length || dayTasks.length ? (
               <ul className="ov-list">
                 {dayGoals.length ? <li className="hdiv ov-div" role="separator"><span>🏔️ Goals ({dayGoals.length})</span></li> : null}
-                {today0 ? <li className="ov-drag-zone" {...daySort.zone(`${day}-g`, dayGoals.length)}><ul className="ov-list ov-inner">{drag(`${day}-g`, dayGoals, 'g', goalRow)}{daySort.showsAt(`${day}-g`, dayGoals.length, dayGoals.map((x: any) => `g:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}</ul></li> : dayGoals.map(goalRow)}
+                {today0 ? <li className="ov-drag-zone" {...daySort.zone(`${day}-g`, dayGoals.length)}><ul className="ov-list ov-inner">{drag(`${day}-g`, dayGoals, 'g', (g: any) => goalRow(g, day === 'today'))}{daySort.showsAt(`${day}-g`, dayGoals.length, dayGoals.map((x: any) => `g:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}</ul></li> : dayGoals.map((g: any) => goalRow(g))}
                 {dayTasks.length ? <li className="hdiv ov-div" role="separator"><span>✅ Todo ({dayTasks.length})</span></li> : null}
-                {today0 ? <li className="ov-drag-zone" {...daySort.zone(`${day}-t`, dayTasks.length)}><ul className="ov-list ov-inner">{drag(`${day}-t`, dayTasks, 't', (r: any) => taskRow(r, 0, new Set(), true))}{daySort.showsAt(`${day}-t`, dayTasks.length, dayTasks.map((x: any) => `t:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}</ul></li> : dayTasks.map((r: any) => taskRow(r, 0, new Set(), true))}
+                {today0 ? <li className="ov-drag-zone" {...daySort.zone(`${day}-t`, dayTasks.length)}><ul className="ov-list ov-inner">{drag(`${day}-t`, dayTasks, 't', (r: any) => taskRow(r, 0, new Set(), true, day === 'today'))}{daySort.showsAt(`${day}-t`, dayTasks.length, dayTasks.map((x: any) => `t:${x.id}`)) ? <li className="goal-drop-ph" aria-hidden="true">Drop here</li> : null}</ul></li> : dayTasks.map((r: any) => taskRow(r, 0, new Set(), true))}
               </ul>
             ) : <p className="mu">{day === 'overdue' ? (query.trim() ? 'No overdue goals or tasks match this search.' : 'Nothing overdue 🎉') : query.trim() ? `No goals or tasks due ${day} match this search.` : `No open goals or tasks due ${day}.`}</p>}
           </section>
@@ -365,7 +366,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         </div>
         {goals.length ? (
           <ul className="ov-list">
-            {goals.slice(0, goalLimit).map(goalRow)}
+            {goals.slice(0, goalLimit).map((g: any) => goalRow(g))}
           </ul>
         ) : <p className="mu">{query.trim() ? 'No goals match this search.' : 'No open goals.'}</p>}
         {more(goals.length, 'goals', 'goals')}

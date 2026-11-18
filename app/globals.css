@@ -1264,3 +1264,5 @@ table.sheet tbody th{left:0;z-index:2}table.sheet th.sheet-corner{left:0;z-index
 .goals-ov .ov-list>li.ov-row:has(.ov-named),.goals-ov .ov-list li.ov-row:has(.ov-named){width:100%;justify-self:stretch;box-sizing:border-box}
 /* ✋ the draggable rows in Today / Overdue take the whole width too */
 .goals-ov li.ov-drag{flex:1 1 100%;min-width:0}.goals-ov li.ov-drag>ul.ov-inner{flex:1 1 auto;min-width:0}
+.ov-row-body.ov-item-line.ov-named.ov-nodue{grid-template-columns:minmax(0,1fr) 150px}
+@media(max-width:820px){.ov-row-body.ov-item-line.ov-named.ov-nodue{grid-template-columns:minmax(0,1fr)}}
