@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 08:47 🎯 Relationships › Leads: in All and each business / job, separate 🏢 Organizations and 👤 Contacts tabs, each with its own Add',
       '@2026-11-18 08:37 🩹 Relationships › Contacts, Team, Leads, Customers, Designations, Not met and Settings show again (a typo since 17 Nov left them blank; your contacts were safe)',
       '@2026-11-18 08:33 ⏱️ Food logger: a meal’s time comes from the Time Tracker (e.g. your “Dinner” timer’s start), unless you type one',
       '@2026-11-18 08:26 ⧉ Food logger: duplicate a meal to log it again (today, now; opens to edit)',

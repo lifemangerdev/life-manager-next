@@ -15,25 +15,29 @@ import { FullView, Tabbed } from './ui';
 type Tab = 'leads' | 'cust' | 'ven' | 'team';
 const HEAT: [string, string][] = [['', '🗂️ All'], ['Hot lead', '🔥 Hot'], ['Warm lead', '🌤️ Warm'], ['Cold lead', '🧊 Cold']];
 
-/** 🎯 Leads (organizations, and people when not narrowed to a heat): of one business / job (`bizKey`), or of all your work. */
+/** 🎯 Leads of one business / job (`bizKey`), or of all your work: 🏢 Organizations (all, or 🔥 hot · 🌤️ warm · 🧊 cold) and 👤 Contacts, each its own tab. */
 export function LeadsView({ bizKey }: { bizKey?: string }) {
   const { list } = useStore();
+  const [kind, setKind] = useState<'org' | 'con'>('org');
   const [heat, setHeat] = useState('');
   const mine = useMine(bizKey);
   const leadOrgs = list('ven').filter((v: any) => mine(v) && isLeadOrg(v)), leadPeople = list('con').filter((c: any) => mine(c) && hasWorkRole(c, 'Lead'));
   const isHeat = (v: any, h: string) => String(leadStatus(v)).endsWith(h);
   return (
     <>
-      <div className="sub" role="tablist" aria-label="Lead heat">
-        {HEAT.map(([h, l]) => <button key={h || 'all'} type="button" role="tab" aria-selected={heat === h} className={heat === h ? 'on' : ''} onClick={() => setHeat(h)}>{l} ({h ? leadOrgs.filter((v: any) => isHeat(v, h)).length : leadOrgs.length + leadPeople.length})</button>)}
+      <div className="sub" role="tablist" aria-label="Lead kind">
+        <button type="button" role="tab" aria-selected={kind === 'org'} className={kind === 'org' ? 'on' : ''} onClick={() => setKind('org')}>🏢 Organizations ({leadOrgs.length})</button>
+        <button type="button" role="tab" aria-selected={kind === 'con'} className={kind === 'con' ? 'on' : ''} onClick={() => setKind('con')}>👤 Contacts ({leadPeople.length})</button>
       </div>
-      {section('🏢 Organizations', heat ? leadOrgs.filter((v: any) => isHeat(v, heat)).length : leadOrgs.length)}
-      <Crud key={`ven-lead-${bizKey}-${heat}`} k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && isLeadOrg(v) && (!heat || isHeat(v, heat))}
-        defaults={orgNew(bizKey, { lstat: heat ? `Interested lead › ${heat}` : 'Not contacted' })} addLabel="Add lead" empty={heat ? `No ${heat.toLowerCase()}s yet.` : 'No leads yet: ＋ add an organization that could become a customer.'} />
-      {heat ? null : <>
-        {section('👤 People', leadPeople.length)}
-        <Crud key={`con-lead-${bizKey}`} k="con" anySide editable confirmDelete="contact" filter={(c) => mine(c) && hasWorkRole(c, 'Lead')} defaults={conNew(bizKey, 'Lead')} addLabel="Add lead" empty="No people as leads yet." />
-      </>}
+      {kind === 'org' ? <>
+        <div className="sub" role="tablist" aria-label="Lead heat">
+          {HEAT.map(([h, l]) => <button key={h || 'all'} type="button" role="tab" aria-selected={heat === h} className={heat === h ? 'on' : ''} onClick={() => setHeat(h)}>{l} ({h ? leadOrgs.filter((v: any) => isHeat(v, h)).length : leadOrgs.length})</button>)}
+        </div>
+        <Crud key={`ven-lead-${bizKey}-${heat}`} k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && isLeadOrg(v) && (!heat || isHeat(v, heat))}
+          defaults={orgNew(bizKey, { lstat: heat ? `Interested lead › ${heat}` : 'Not contacted' })} addLabel="Add organization lead" empty={heat ? `No ${heat.toLowerCase()}s yet.` : 'No organizations as leads yet: ＋ add one that could become a customer.'} />
+      </> : (
+        <Crud key={`con-lead-${bizKey}`} k="con" anySide editable confirmDelete="contact" filter={(c) => mine(c) && hasWorkRole(c, 'Lead')} defaults={conNew(bizKey, 'Lead')} addLabel="Add contact lead" empty="No contacts as leads yet: ＋ add a person who could become a customer." />
+      )}
     </>
   );
 }
