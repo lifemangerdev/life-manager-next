@@ -1304,3 +1304,4 @@ main{padding-bottom:calc(24px + var(--bsafe) + 56px)}
 .cloth-low.ro{cursor:default}
 .outfit-search{width:100%;box-sizing:border-box;margin:0 0 10px}
 .cloth-part{display:flex;flex-wrap:wrap;align-items:center;gap:4px;margin-top:4px}.cloth .cloth-link{position:static;padding:1px 7px;font-size:11px}
+.outfit-i{position:relative}.outfit-x{position:absolute;top:-4px;right:-4px;width:16px;height:16px;padding:0;border:0;border-radius:50%;background:var(--rd);color:#fff;font-size:11px;line-height:16px;cursor:pointer;opacity:.85}.outfit-x:hover{opacity:1}

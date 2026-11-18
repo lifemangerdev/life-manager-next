@@ -100,3 +100,28 @@ it('🎒 Accessories comes after 👕 Wear; each day links its own accessories',
   await act(async () => { ([...pop.querySelectorAll('button')].find((b) => /Beard oil/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(S.clothLinks['Monday:w1#a']).toEqual(['3']);
 });
+
+it('× unlinks one item from a cell; ⚙️ Settings turns kinds of wear off (at least one stays)', async () => {
+  S.clothLinks = { 'Monday:w1': ['1', '2'] }; S.prof = {};
+  const { Clothing } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(Clothing)); });
+  const tab = async (t: string) => { await act(async () => { ([...el.querySelectorAll('[role=tab], .sub button')].find((b) => (b.textContent || '').trim() === t) as HTMLButtonElement).click(); }); };
+  await tab('👕 Wear');
+  await act(async () => { ([...el.querySelectorAll('.wear-modes button')].find((b) => /Casual/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  const cell = el.querySelectorAll('table.cloth tbody tr:first-child td')[1] as HTMLElement;
+  await act(async () => { (cell.querySelector('[aria-label="Unlink Gym tee"]') as HTMLButtonElement).click(); });
+  expect(S.clothLinks['Monday:w1']).toEqual(['1']);
+  await tab('⚙️ Settings');
+  const box = (l: string) => ([...el.querySelectorAll('label.mini-tick')].find((x) => (x.textContent || '').includes(l))!.querySelector('input') as HTMLInputElement);
+  await act(async () => { box('Sleepwear').click(); });
+  expect(S.prof.wearOff).toEqual(['sleep']);
+  await act(async () => { root.render(h(Clothing, { key: 'x' } as any)); });
+  await tab('👕 Wear');
+  expect([...el.querySelectorAll('.wear-modes button')].map((b) => b.textContent)).not.toContain('😴 Sleepwear');
+  // turning every one off isn't allowed
+  S.prof.wearOff = ['', 'formal', 'work', 'festival', 'workout'].map((k) => k || 'casual').concat('sleep');
+  const { wearOn } = await import('@/components/pages/lists');
+  expect(wearOn(S)).toHaveLength(1);
+});
