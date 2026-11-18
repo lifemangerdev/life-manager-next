@@ -177,7 +177,8 @@ describe('goals', () => {
     expect(C.goal.f.some((x: any) => x.n === 'kind')).toBe(true);
     expect(C.goal.f.filter((x: any) => x.showWhen).map((x: any) => x.n)).toEqual(['biz', 'wcat']);
     const by = (n: string): any => C.goal.f.find((x: any) => x.n === n);
-    expect(by('measure').addHide).toBe(true);
+    expect(by('measure')).toMatchObject({ hide: true, noShow: true }); // 📏 Done when… is no longer asked
+    expect(by('why').opt).toBeFalsy(); expect(by('deleg')).toMatchObject({ l: 'Delegate to', ref: 'con' });
     expect(by('prog')).toBeUndefined();
     expect(by('status').o).toEqual(['Not started', 'In progress', 'Completed']);
     expect(by('biz').many).toBe(true);
