@@ -8,6 +8,8 @@ import { C } from '@/lib/config';
 import { sectionLabel } from '@/lib/askdata';
 import type { AskAction } from '@/lib/askwrite';
 import { MiniMarkdown } from './MiniMarkdown';
+import { AttImg } from './Crud';
+import { askPhotos } from '@/lib/askPhotos';
 import { speechRecognizer } from '@/lib/speech';
 import { findPage, navTarget } from '@/lib/voiceNav';
 import { RUN_KEY, startTimerFor, stopTimer } from '@/lib/timerCore';
@@ -243,7 +245,7 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
                 <small>Passwords, card, bank-account and ID numbers, and photos are never sent.</small>
               </div>
             ) : null}
-            {msgs.map((m, i) => <div key={i} className={'ask-msg ' + m.role}>{m.role === 'assistant' ? <MiniMarkdown text={m.content} /> : m.content}{actionCards(m, i)}</div>)}
+            {msgs.map((m, i) => <div key={i} className={'ask-msg ' + m.role}>{m.role === 'assistant' ? <><MiniMarkdown text={m.content} /><AskPics text={m.content} list={list} /></> : m.content}{actionCards(m, i)}</div>)}
             {busy ? <div className="ask-msg assistant mu">Thinking…</div> : null}
             {err ? <p role="alert" style={{ color: 'var(--rd)', fontSize: 13, margin: 0 }}>{err}</p> : null}
             <div ref={end} />
@@ -258,4 +260,14 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
       ) : null}
     </>
   );
+}
+
+/** 🖼️ Under an answer: the photos / covers of your saved things it names (clothes, books, people…). */
+function AskPics({ text, list }: { text: string; list: (k: string) => any[] }) {
+  const pics = askPhotos(text, list);
+  return pics.length ? (
+    <div className="ask-pics">
+      {pics.map((p) => <figure key={p.key + p.id}><AttImg att={p.att} alt={p.name} /><figcaption>{p.name}</figcaption></figure>)}
+    </div>
+  ) : null;
 }
