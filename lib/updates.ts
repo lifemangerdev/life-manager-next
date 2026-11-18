@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 14:08 🗣️ Settings › 🔷 Gemini: pick your own calling name (“Hey Jarvis” instead of “Hey Lofi”); “hey” / “hi” stay the same',
       '@2026-11-18 14:01 🧭 “Hey Lofi, open expenses” (or “go to habit tracker”, “show me notes”) opens that page; anything else is asked to Gemini',
       '@2026-11-18 13:50 🎤 Android app: voice works (🎤 in Ask and “Hey Lofi”) with the phone’s own speech recognition (new APK)',
       '@2026-11-18 13:50 🎙️ “Hey Lofi” is on by default (turn it off in Settings › 🔷 Gemini) and understands “hi lofi”, “high lofi”, “hey love fi”…',

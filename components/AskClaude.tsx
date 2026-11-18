@@ -29,11 +29,19 @@ type AI = 'claude' | 'gemini';
 const AI_KEY = 'lifemgr-ask-ai';
 const AI_NAME: Record<AI, string> = { claude: '✨ Claude', gemini: '🔷 Gemini' };
 
-/** 🎙️ "Hey Lofi" (and how it's often heard: "hey lo-fi", "hey low fi", "hi lofi", "hey loafy"). */
-const WAKE_RE = /\b(hey|hay|hi|hei|high|hai|hii|a)[\s,.!-]*(lo[\s-]?fi|low[\s-]?fi|lo[\s-]?phi|low[\s-]?phi|loafy|lofy|lofie|lowfie|lo[\s-]?fy|low[\s-]?fy|love[\s-]?fi|lofi)\b/i;
-export const isWakePhrase = (t: string) => WAKE_RE.test(t);
-/** What was said after "Hey Lofi" ("open expenses", a question…), '' if nothing yet, null without the wake phrase. */
-export const wakeRest = (t: string): string | null => { const m = WAKE_RE.exec(t); return m ? t.slice(m.index + m[0].length).replace(/^[\s,.!:-]+/, '').trim() : null; };
+/** 🎙️ The calling words: "hey" / "hi" (and how they're heard: "hay", "hai", "high"…), then your calling name. */
+const WAKE_HELLO = '(?:hey|hay|hi|hei|high|hai|hii|a)';
+/** "Lofi" (the default) keeps how it's often heard ("lo-fi", "low fi", "love fi"…); any other name may be heard split up ("Jar vis"). */
+const LOFI = '(?:lo[\\s-]?fi|low[\\s-]?fi|lo[\\s-]?phi|low[\\s-]?phi|loafy|lofy|lofie|lowfie|lo[\\s-]?fy|low[\\s-]?fy|love[\\s-]?fi|lofi)';
+export const DEFAULT_WAKE_NAME = 'Lofi';
+export const wakeRegex = (name = DEFAULT_WAKE_NAME) => {
+  const n = String(name || '').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const body = !n || n === 'lofi' ? LOFI : [...n].map((c) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[\\s-]?');
+  return new RegExp(`\\b${WAKE_HELLO}[\\s,.!-]*${body}\\b`, 'iu');
+};
+export const isWakePhrase = (t: string, name?: string) => wakeRegex(name).test(t);
+/** What was said after "Hey <name>" ("open expenses", a question…), '' if nothing yet, null without the calling words. */
+export const wakeRest = (t: string, name?: string): string | null => { const m = wakeRegex(name).exec(t); return m ? t.slice(m.index + m[0].length).replace(/^[\s,.!:-]+/, '').trim() : null; };
 
 export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = {}) {
   const [open, setOpen] = useState(false);
@@ -91,6 +99,10 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
   // Ask with 🔷 Gemini, listening for your question (sent when you stop speaking)
   // on unless turned off in Settings › 🔷 Gemini
   const wakeOn = S.prof?.wakeWord !== 'off' && !!SR;
+  // your calling name (Settings › 🔷 Gemini): "Hey <name>"
+  const wakeName = String(S.prof?.wakeName || '').trim() || DEFAULT_WAKE_NAME;
+  const wakeNameRef = useRef(wakeName);
+  wakeNameRef.current = wakeName;
   const [waking, setWaking] = useState(false);
   const wakeStart = useRef<(() => void) | null>(null);
   const wakeStop = useRef<(() => void) | null>(null);
@@ -108,7 +120,7 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
       r.interimResults = true;
       r.onresult = (e: any) => {
         for (let i = e.resultIndex ?? 0; i < e.results.length; i++) {
-          const rest = wakeRest(String(e.results[i][0]?.transcript || ''));
+          const rest = wakeRest(String(e.results[i][0]?.transcript || ''), wakeNameRef.current);
           // wait for the end of the phrase: "Hey Lofi" alone, or "Hey Lofi, open expenses" / a question
           if (rest === null || !e.results[i].isFinal) continue;
           stop();
@@ -119,7 +131,7 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
           return;
         }
       };
-      r.onerror = (e: any) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { off = true; setErr('Allow the microphone for this site to use “Hey Lofi”.'); } };
+      r.onerror = (e: any) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { off = true; setErr(`Allow the microphone for this site to use “Hey ${wakeNameRef.current}”.`); } };
       r.onend = () => { r = null; setWaking(false); if (!off) setTimeout(start, 800); };
       try { r.start(); setWaking(true); } catch { r = null; }
     };
@@ -200,7 +212,7 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
 
   return (
     <>
-      <button type="button" className="ask-fab" onClick={() => setOpen(!open)} title={`Ask ${who} about your data${waking ? ' · listening for “Hey Lofi”' : ''}`} aria-expanded={open}>{ai === 'gemini' ? '🔷' : '✨'} Ask {who}{waking ? <span className="ask-wake" aria-label="Listening for Hey Lofi"> 🎙️</span> : null}</button>
+      <button type="button" className="ask-fab" onClick={() => setOpen(!open)} title={`Ask ${who} about your data${waking ? ` · listening for “Hey ${wakeName}”` : ''}`} aria-expanded={open}>{ai === 'gemini' ? '🔷' : '✨'} Ask {who}{waking ? <span className="ask-wake" aria-label={`Listening for Hey ${wakeName}`}> 🎙️</span> : null}</button>
       {open ? (
         <div className="ask-panel" role="dialog" aria-label={`Ask ${who}`}>
           <div className="ask-hd">

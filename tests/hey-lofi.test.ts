@@ -51,3 +51,14 @@ it('🎙️ on by default; off only when turned off in Settings', async () => {
   await act(async () => { root.render(h(AskClaude, { key: 'off' } as any)); });
   expect(el.querySelector('.ask-wake')).toBeNull();
 });
+
+it('🗣️ the calling name can be changed; "hey" / "hi" stay', async () => {
+  const { isWakePhrase, wakeRest, wakeRegex } = await import('@/components/AskClaude');
+  // the default, Lofi, with how it's often heard
+  for (const t of ['hey lofi', 'hi lo-fi', 'hey love fi']) expect(isWakePhrase(t), t).toBe(true);
+  // your own name, said plainly or heard split up
+  for (const t of ['hey jarvis', 'Hi, Jarvis', 'high jar vis open notes']) expect(isWakePhrase(t, 'Jarvis'), t).toBe(true);
+  for (const t of ['hey lofi', 'jarvis', 'hey there']) expect(isWakePhrase(t, 'Jarvis'), t).toBe(false);
+  expect(wakeRest('hey jarvis, open expenses', 'Jarvis')).toBe('open expenses');
+  expect(String(wakeRegex('J.a(r)'))).not.toContain('(r)'); // odd characters are left out safely
+});

@@ -799,7 +799,12 @@ export function Settings() {
           </Card>
           <Card title="🔷 Gemini (Ask)">
             {/* 🎙️ the wake word: off until turned on (the mic listens while the app is open) */}
-            <label className="mini-tick" style={{ marginBottom: 10 }}><input type="checkbox" checked={p.wakeWord !== 'off'} onChange={(e) => setKey('prof', { ...p, wakeWord: e.target.checked ? 'on' : 'off' })} /> 🎙️ Say “Hey Lofi” to ask 🔷 Gemini by voice <span className="mu" style={{ fontSize: 12 }}>(the microphone listens while the app is open and on screen; in the Android app, Chrome or Edge)</span></label>
+            <label className="mini-tick" style={{ marginBottom: 6 }}><input type="checkbox" checked={p.wakeWord !== 'off'} onChange={(e) => setKey('prof', { ...p, wakeWord: e.target.checked ? 'on' : 'off' })} /> 🎙️ Say “Hey {String(p.wakeName || '').trim() || 'Lofi'}” to ask 🔷 Gemini by voice <span className="mu" style={{ fontSize: 12 }}>(the microphone listens while the app is open and on screen; in the Android app, Chrome or Edge)</span></label>
+            {/* 🗣️ the calling name: "Hey <name>" / "Hi <name>" */}
+            <label style={{ marginBottom: 10 }}>🗣️ Calling name <span className="mu" style={{ fontSize: 12 }}>(you say “Hey …” or “Hi …” and then this)</span>
+              <input key={String(p.wakeName || '')} defaultValue={String(p.wakeName || '').trim() || 'Lofi'} placeholder="Lofi" maxLength={30} autoComplete="off" spellCheck={false} aria-label="Calling name"
+                onBlur={(e) => { const v = e.target.value.trim(); if (v !== String(p.wakeName || '').trim()) setKey('prof', { ...p, wakeName: v && v.toLowerCase() !== 'lofi' ? v : '' }); }} />
+            </label>
             <form onSubmit={saveLook}>
               <label>
                 🔑 Gemini API key
