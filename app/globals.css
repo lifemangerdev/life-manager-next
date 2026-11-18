@@ -1272,3 +1272,13 @@ select.s-not-started option,select.s-in-progress option,select.s-completed optio
 .ov-star{flex:none;border:0;background:none;padding:2px 4px;font-size:18px;line-height:1;cursor:pointer;color:var(--mu)}.ov-star.on{color:#d4a017}.ov-star:hover{transform:scale(1.15)}
 .goals-ov li.ov-row.ov-starred{background:color-mix(in srgb,#f5c518 14%,var(--sf));box-shadow:inset 3px 0 0 #f5c518;border-radius:10px}
 .ov-name-row>.ov-t{display:flex;align-items:center;gap:8px;text-align:left;font-size:14px;font-weight:600;background:none;border:0;padding:0;color:inherit;cursor:pointer}
+/* 📝 an Ask answer, formatted */
+.ask-msg.assistant{white-space:normal}
+.md{display:flex;flex-direction:column;gap:6px;overflow-wrap:anywhere}
+.md>*{margin:0}.md p{margin:0}
+.md .md-h{margin:6px 0 0;font-size:14.5px;line-height:1.35;font-weight:700}.md h3.md-h{font-size:16px}
+.md ul,.md ol{margin:0;padding-left:20px;display:grid;gap:2px}.md li>ul,.md li>ol{margin-top:2px}
+.md hr{border:0;border-top:1px solid color-mix(in srgb,var(--tx) 15%,transparent);margin:4px 0;width:100%}
+.md code{font-size:12.5px;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--tx) 8%,transparent)}
+.md a{color:var(--ac);text-decoration:underline}
+.md-tw{overflow-x:auto}.md table{border-collapse:collapse;font-size:13px}.md th,.md td{border:1px solid color-mix(in srgb,var(--tx) 15%,transparent);padding:4px 8px;text-align:left}.md th{background:color-mix(in srgb,var(--tx) 6%,transparent)}

@@ -7,6 +7,7 @@ import { useScope } from '@/lib/scope';
 import { C } from '@/lib/config';
 import { sectionLabel } from '@/lib/askdata';
 import type { AskAction } from '@/lib/askwrite';
+import { MiniMarkdown } from './MiniMarkdown';
 import { RUN_KEY, startTimerFor, stopTimer } from '@/lib/timerCore';
 import { startCountdown, stopCountdown } from '@/lib/countdown';
 
@@ -155,7 +156,7 @@ export function AskClaude() {
                 <small>Passwords, card, bank-account and ID numbers, and photos are never sent.</small>
               </div>
             ) : null}
-            {msgs.map((m, i) => <div key={i} className={'ask-msg ' + m.role}>{m.content}{actionCards(m, i)}</div>)}
+            {msgs.map((m, i) => <div key={i} className={'ask-msg ' + m.role}>{m.role === 'assistant' ? <MiniMarkdown text={m.content} /> : m.content}{actionCards(m, i)}</div>)}
             {busy ? <div className="ask-msg assistant mu">Thinking…</div> : null}
             {err ? <p role="alert" style={{ color: 'var(--rd)', fontSize: 13, margin: 0 }}>{err}</p> : null}
             <div ref={end} />
