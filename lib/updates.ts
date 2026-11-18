@@ -15,6 +15,9 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-18 10:58 🤝 Delegate to: pick several people (or vendors, apps, devices) on to-dos, goals and habits',
+      '@2026-11-18 10:58 ⏰ New goals and to-dos start with their Deadline time and End time at the end of your work (from the schedule)',
+      '@2026-11-18 10:58 ↳ A goal whose Type is Todo has no Sub-goals box',
       '@2026-11-18 10:51 📅 Vision and Goals › All › Today: no deadline box on its goals and tasks (they’re due today)',
       '@2026-11-18 10:48 💭 A goal can’t be saved without its Vision / purpose (required boxes of several lines are checked now)',
       '@2026-11-18 10:25 🏢 Work to-dos, goals, budgets, expenses…: Which business / job is now required',

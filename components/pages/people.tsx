@@ -3,7 +3,7 @@ import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react
 import { VendorDirectory } from './lists';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
-import { BIZ_CATS_KEY, bizIds, C, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz } from '@/lib/config';
+import { BIZ_CATS_KEY, bizIds, C, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz, delegIds } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, ld, money, today, ym } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { GroupedCards, LinkText, AttImg, Avatar, Crud, Hint, isUrl, readFileField, setFieldValue, SearchPick } from '../Crud';
@@ -55,7 +55,7 @@ function MonthCols({ title, months, unit }: { title: string; months: number[]; u
 /** Open tasks and habits delegated to a contact, or (`vendor`) to a vendor (Todo / Habits › Delegated to). */
 function Delegated({ contact, vendor }: { contact: any; vendor?: boolean }) {
   const { list } = useStore();
-  const mine = (r: any) => String(r.deleg) === (vendor ? `ven:${contact.id}` : String(contact.id));
+  const mine = (r: any) => delegIds(r.deleg).includes(vendor ? `ven:${contact.id}` : String(contact.id));
   const tasks = list('todo').filter(mine), habits = activeHabits(list('hab')).filter(mine);
   const open = tasks.filter((x: any) => x.status !== 'Completed');
   return (

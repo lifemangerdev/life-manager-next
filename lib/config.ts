@@ -110,7 +110,7 @@ export type Field = {
   inline?: boolean; // 'select' that can be changed straight from the list, without opening the form
 };
 
-export type Collection = { foldSections?: boolean; f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string; noScope?: boolean; sections?: [string, string[]][]; workSections?: [string, string[]][] }; // sections: the form in titled boxes, each [title, field names] ('§ …' a sub-heading, '__pics' the More photos box); fields left out go at the end of the last box // noScope: the Life / Work switch leaves this list alone // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
+export type Collection = { foldSections?: boolean; f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string; noScope?: boolean; sections?: [string, string[]][]; workSections?: [string, string[]][]; subsHideWhen?: [string, string[]]; addDefs?: (list: (k: string) => any[]) => Record<string, string> }; // sections: the form in titled boxes, each [title, field names] ('§ …' a sub-heading, '__pics' the More photos box); fields left out go at the end of the last box // noScope: the Life / Work switch leaves this list alone // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
 
 const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<Field> = {}): Field => ({ n, l, ic, t, ...x });
 
@@ -257,6 +257,8 @@ export const bizIds = (r: any): string[] => ([] as any[]).concat(r?.biz ?? []).m
 export const ALL_BIZ = '*';
 export const ALL_BIZ_LABEL = '🗂️ All businesses & jobs';
 export const inBiz = (r: any, id: any) => { const ids = bizIds(r); return ids.includes(String(id)) || ids.includes(ALL_BIZ); };
+/** 🤝 who a row is delegated to, as a list (one or more; older rows hold one). */
+export const delegIds = (v: any): string[] => ([] as any[]).concat(v ?? []).map(String).filter(Boolean);
 export const BIZ_F = f('biz', 'For business', '🏢', 'ref', { ref: 'biz', rl: (r) => r.name, none: '— Personal', opt: true, noCol: true });
 /** Asked first on a list with All / Personal / Work tabs. */
 const SIDE_F = (): Field[] => [f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }), { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] }];
@@ -480,7 +482,8 @@ const RELATED_F = f('rel', 'Related to', '🔗', 'chips', {
 });
 // a task or habit handed to someone in Contacts (their contact pop-up lists it)
 // a contact (Relationships) by id, or a vendor as "ven:<id>"
-const DELEG_F = f('deleg', 'Delegate to', '🤝', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '— (me)', opt: true, search: true,
+// 🤝 one or more people (or vendors, apps, devices); older rows hold just one
+const DELEG_F = f('deleg', 'Delegate to', '🤝', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: '— (me)', opt: true, search: true, many: true,
   refExtra: (l) => delegExtras(l) });
 /** Besides contacts, a task can go to 🏪 a vendor, 💻 an app or AI tool (Software), or 📦 a device you own (a budget item that's goods). */
 export const delegExtras = (l: (k: string) => any[]): [string, string][] => [
@@ -489,7 +492,8 @@ export const delegExtras = (l: (k: string) => any[]): [string, string][] => [
   ...l('bud').filter((x: any) => x.name && !x.arch && x.kind !== 'Service').map((x: any) => [`bud:${x.id}`, `📦 ${x.name}`] as [string, string]),
 ];
 /** Who a task / habit / sub-activity is delegated to: a contact's name, or 🏪 a vendor's, 💻 an app's or 📦 a device's ('' when nobody). */
-export function delegName(list: (k: string) => any[], v: any) {
+export function delegName(list: (k: string) => any[], v: any): string {
+  if (Array.isArray(v)) return v.map((x) => delegName(list, x)).filter(Boolean).join(', ');
   if (!v) return '';
   const s = String(v);
   if (s.startsWith('ven:')) { const x = list('ven').find((y: any) => `ven:${y.id}` === s); return x ? `🏪 ${x.name}` : ''; }
@@ -1690,6 +1694,16 @@ export const C: Record<string, Collection> = {
   fb: { f: [f('date', 'Date', '📅', 'date'), f('title', 'Feature title', '💡'), f('area', 'Area', '🧭', 'select', { o: AREAS }), f('notes', 'Description', '🗒️')], sort: 'date', done: true },
   bug: { f: [f('date', 'Date', '📅', 'date'), f('title', 'Bug title', '🐞'), f('area', 'Area', '🧭', 'select', { o: AREAS }), f('sev', 'Severity', '🚨', 'select', { o: ['Low', 'Medium', 'High', 'Critical'] }), f('notes', 'Steps to reproduce', '🧪')], sort: 'date', done: true },
 };
+/** ⏰ When work ends, from the schedule: the latest end of an activity named Work / Office / Job / Shift / Duty (e.g. 18:00). */
+export function workEndTime(list: (k: string) => any[]): string {
+  const ends = [...list('schi'), ...list('sch')].filter((r: any) => /\b(work|office|job|shift|duty)\b/i.test(String(r.title || '')) && /^\d{2}:\d{2}/.test(String(r.to || ''))).map((r: any) => String(r.to).slice(0, 5));
+  return ends.sort().pop() || '';
+}
+// ⏰ a new goal / to-do starts with its deadline time and end time at the end of work (from the schedule), until changed
+C.goal.addDefs = (l) => { const t = workEndTime(l); return t ? { byT: t, to: t } : {}; };
+C.todo.addDefs = (l) => { const t = workEndTime(l); return t ? { dueT: t, to: t } : {}; };
+// ↳ a goal whose Type is Todo has no sub-goals
+C.goal.subsHideWhen = ['kind', ['Todo']];
 // 🏢 Which business / job is required whenever a row is Work (or Both): wherever that picker shows for 👥 Related to
 Object.values(C).forEach((c) => c.f.forEach((f) => {
   if (f.n === 'biz' && f.showWhen?.[0] === 'share' && !f.needWhen) { const vals = f.showWhen[1]; f.needWhen = (fd) => vals.includes(String(fd.get('share') || '')); }

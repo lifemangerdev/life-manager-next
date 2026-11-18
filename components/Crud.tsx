@@ -2631,6 +2631,8 @@ export function Crud({
       const span = form.querySelector(`[data-f="${f.n}"] .field-label`);
       span?.childNodes.forEach((n) => { if (n.nodeType === 3 && (n.nodeValue === f.l || n.nodeValue === text)) n.nodeValue = on ? text : f.l; });
     });
+    // ↳ the sub-items box hidden for some answers (e.g. a goal whose Type is Todo has no sub-goals)
+    if (c.subsHideWhen) { const sb = form.querySelector('[data-subs]') as HTMLElement | null; if (sb) sb.hidden = c.subsHideWhen[1].includes(String((form.elements as any).namedItem(c.subsHideWhen[0])?.value ?? '')); }
     c.f.filter((f) => f.hideWhen || f.showWhen || f.notIfOther).forEach((f) => {
       const wrap = form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null;
       const matches = ([dep, vals]: [string, string[]]) => {
@@ -3041,10 +3043,10 @@ export function Crud({
   const changeRef = useRef(onChange);
   changeRef.current = onChange;
   // ↳ a task's sub-tasks (a goal's sub-goals…): them, and a box to add one
-  const subBox = (ed: any) => (parentField && !readOnly && !noSubBox ? <SubItemsBox key={'subs-' + (ed ? ed.id : 'new' + formN)} k={k} fields={c.f} parent={ed || null} parentField={parentField} label={childLabel || 'sub-item'} nameField={nameF?.n || 'name'} inherit={inheritFromParent} onAdded={onAdded} onOpen={startEdit} /> : null);
+  const subBox = (ed: any) => (parentField && !readOnly && !noSubBox ? <div data-subs="1" key={'subw-' + (ed ? ed.id : 'new' + formN)}><SubItemsBox key={'subs-' + (ed ? ed.id : 'new' + formN)} k={k} fields={c.f} parent={ed || null} parentField={parentField} label={childLabel || 'sub-item'} nameField={nameF?.n || 'name'} inherit={inheritFromParent} onAdded={onAdded} onOpen={startEdit} /></div> : null);
   const form = (ed: any) => {
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
-    const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...defaults, ...addDefs };
+    const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...(c.addDefs?.(list) || {}), ...defaults, ...addDefs };
     return (
       <form key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => { const n = (e as CustomEvent<string>).detail; autoCalc(el, n); applyHideWhen(el); applyPull(el, n); changeRef.current?.(el, n); }); autoCalc(el); applyHideWhen(el); applyPull(el); applyFollow(el); } }} onSubmit={(e) => submit(e, ed)} onInvalidCapture={(e) => (e.target as HTMLElement).closest?.('fieldset.shut')?.classList.remove('shut')} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyFollow(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applySetsName(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
         {(() => {

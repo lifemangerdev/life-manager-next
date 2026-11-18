@@ -5,7 +5,7 @@ import { scheduleTimerMatches } from '@/lib/timerCore';
 import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
 import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
-import { bizIds, C, MOODS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle } from '@/lib/config';
+import { bizIds, C, MOODS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle, delegIds } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
@@ -588,7 +588,9 @@ export function TodoAnalytics({ only }: { only: (r: any) => boolean }) {
   const doneAt = (x: any) => String(x.edited || x.created || '').slice(0, 10);
   const perWeek = weeks.map((w, i) => done.filter((x: any) => { const d = doneAt(x); return d && monday(d) === w; }).length);
   const top = Math.max(1, ...perWeek);
-  const delegated = count(open.filter((x: any) => x.deleg), (x) => delegName(list, x.deleg));
+  // 🤝 each person (or vendor, app, device) counted for every open task they have
+  const delegated: Record<string, number> = {};
+  open.forEach((x: any) => delegIds(x.deleg).forEach((d) => { const n = delegName(list, d); if (n) delegated[n] = (delegated[n] || 0) + 1; }));
   return (
     <>
       <div className="an-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
@@ -611,7 +613,7 @@ export function TodoAnalytics({ only }: { only: (r: any) => boolean }) {
         <Stat l="✅ Completion rate" v={`${Math.round((done.length / all.length) * 100)}%`} />
         <Stat l="⚠️ Overdue" v={overdue.length} c={overdue.length ? 'var(--rd)' : undefined} />
         <Stat l="📅 Due today" v={open.filter((x: any) => x.due === t).length} s={`${open.filter((x: any) => x.due && x.due > t && x.due <= weekEnd).length} more in the next 7 days`} />
-        <Stat l="🤝 Delegated" v={open.filter((x: any) => x.deleg).length} s="open tasks" />
+        <Stat l="🤝 Delegated" v={open.filter((x: any) => delegIds(x.deleg).length).length} s="open tasks" />
       </Stats>
       <Card title="🧭 Urgent / important (open tasks)">
         <div className="eis">
