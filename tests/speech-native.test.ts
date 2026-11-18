@@ -26,7 +26,8 @@ it('🎤 in the Android app, the phone’s recognizer works like the browser’s
   listeners.partialResults({ matches: ['hey lofi'] });
   listeners.partialResults({ matches: ['hey lofi what is for lunch'] });
   listeners.listeningState({ status: 'stopped' });
-  expect(heard).toEqual(['hey lofi', 'hey lofi what is for lunch']);
+  // as you speak, then the last phrase once more, marked final
+  expect(heard).toEqual(['hey lofi', 'hey lofi what is for lunch', 'hey lofi what is for lunch']);
   expect(ended).toBe(1);
   delete (window as any).Capacitor;
 });

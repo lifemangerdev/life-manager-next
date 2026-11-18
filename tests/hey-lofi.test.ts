@@ -27,7 +27,7 @@ it('🎙️ saying "Hey Lofi" opens Ask with 🔷 Gemini, listening; the questio
   expect(el.querySelector('.ask-wake')).toBeTruthy(); // 🎙️ listening for the wake word
   const wake = made[0];
   expect(wake.continuous).toBe(true);
-  await act(async () => { wake.onresult({ resultIndex: 0, results: [[{ transcript: 'okay hey lofi' }]] }); });
+  await act(async () => { const res: any = [{ transcript: 'okay hey lofi' }]; res.isFinal = true; wake.onresult({ resultIndex: 0, results: [res] }); });
   await act(async () => { vi.advanceTimersByTime(400); });
   expect(el.querySelector('.ask-panel')).toBeTruthy();
   expect(el.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toContain('Gemini');

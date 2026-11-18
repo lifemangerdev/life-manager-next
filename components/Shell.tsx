@@ -676,7 +676,7 @@ function AppShell() {
         <Suspense fallback={null}><ShellRuntime go={go} /></Suspense>
         <AutoBackup />
         <MuscleWords />
-        {S.prof?.tools?.ask === false ? null : <AskClaude />}
+        {S.prof?.tools?.ask === false ? null : <AskClaude go={go} />}
         {scope === 'work' ? null : <JournalFab go={go} here={route.tab === 'jr'} />}
         <MoodCheckIn />
         <Countdown />

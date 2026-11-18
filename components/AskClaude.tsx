@@ -9,6 +9,7 @@ import { sectionLabel } from '@/lib/askdata';
 import type { AskAction } from '@/lib/askwrite';
 import { MiniMarkdown } from './MiniMarkdown';
 import { speechRecognizer } from '@/lib/speech';
+import { findPage, navTarget } from '@/lib/voiceNav';
 import { RUN_KEY, startTimerFor, stopTimer } from '@/lib/timerCore';
 import { startCountdown, stopCountdown } from '@/lib/countdown';
 
@@ -29,9 +30,12 @@ const AI_KEY = 'lifemgr-ask-ai';
 const AI_NAME: Record<AI, string> = { claude: '✨ Claude', gemini: '🔷 Gemini' };
 
 /** 🎙️ "Hey Lofi" (and how it's often heard: "hey lo-fi", "hey low fi", "hi lofi", "hey loafy"). */
-export const isWakePhrase = (t: string) => /\b(hey|hay|hi|hei|high|hai|hii|a)[\s,.!-]*(lo[\s-]?fi|low[\s-]?fi|lo[\s-]?phi|low[\s-]?phi|loafy|lofy|lofie|lowfie|lo[\s-]?fy|low[\s-]?fy|love[\s-]?fi|lofi)\b/i.test(t);
+const WAKE_RE = /\b(hey|hay|hi|hei|high|hai|hii|a)[\s,.!-]*(lo[\s-]?fi|low[\s-]?fi|lo[\s-]?phi|low[\s-]?phi|loafy|lofy|lofie|lowfie|lo[\s-]?fy|low[\s-]?fy|love[\s-]?fi|lofi)\b/i;
+export const isWakePhrase = (t: string) => WAKE_RE.test(t);
+/** What was said after "Hey Lofi" ("open expenses", a question…), '' if nothing yet, null without the wake phrase. */
+export const wakeRest = (t: string): string | null => { const m = WAKE_RE.exec(t); return m ? t.slice(m.index + m[0].length).replace(/^[\s,.!:-]+/, '').trim() : null; };
 
-export function AskClaude() {
+export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = {}) {
   const [open, setOpen] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [q, setQ] = useState('');
@@ -65,7 +69,7 @@ export function AskClaude() {
       setQ(heard);
     };
     r.onerror = (e: any) => { errored = true; if (e.error === 'not-allowed') setErr('Allow the microphone for this site to ask by voice.'); };
-    r.onend = () => { setListening(false); listeningRef.current = false; if (!errored && heard.trim()) askRef.current?.(undefined, heard); setTimeout(() => wakeStart.current?.(), 1200); };
+    r.onend = () => { setListening(false); listeningRef.current = false; if (!errored && heard.trim()) spokenRef.current(heard); setTimeout(() => wakeStart.current?.(), 1200); };
     rec.current = r;
     setErr('');
     setListening(true);
@@ -74,6 +78,15 @@ export function AskClaude() {
     r.start();
   };
   const listeningRef = useRef(false);
+  // 🧭 something said: "open expenses" / "go to habit tracker" opens that page; anything else is asked
+  const spoken = (text: string) => {
+    const want = navTarget(text), page = want ? findPage(want) : null;
+    if (page && go) { setQ(''); setOpen(false); go(page.tab, page.sub); return; }
+    setOpen(true);
+    askRef.current?.(undefined, text);
+  };
+  const spokenRef = useRef(spoken);
+  spokenRef.current = spoken;
   // 🎙️ "Hey Lofi" (Settings › 🔷 Gemini): while the app is open and on screen, the mic waits for it; saying it opens
   // Ask with 🔷 Gemini, listening for your question (sent when you stop speaking)
   // on unless turned off in Settings › 🔷 Gemini
@@ -95,9 +108,13 @@ export function AskClaude() {
       r.interimResults = true;
       r.onresult = (e: any) => {
         for (let i = e.resultIndex ?? 0; i < e.results.length; i++) {
-          if (!isWakePhrase(String(e.results[i][0]?.transcript || ''))) continue;
+          const rest = wakeRest(String(e.results[i][0]?.transcript || ''));
+          // wait for the end of the phrase: "Hey Lofi" alone, or "Hey Lofi, open expenses" / a question
+          if (rest === null || !e.results[i].isFinal) continue;
           stop();
-          setOpen(true); setAi('gemini');
+          setAi('gemini');
+          if (rest) { spokenRef.current(rest); return; }
+          setOpen(true);
           setTimeout(() => voiceRef.current(), 350);
           return;
         }
