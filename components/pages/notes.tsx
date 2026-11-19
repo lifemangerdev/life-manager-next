@@ -150,6 +150,29 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
 }
 
 /** Notes in tabs: 🗂️ All, 👤 Personal, 💼 Work. */
+/** 🎨 A note's background colours (soft, each with its own dark-mode shade): stored as the note's `color`. */
+export const NOTE_COLORS: [string, string][] = [['', 'Default'], ['red', 'Red'], ['orange', 'Orange'], ['yellow', 'Yellow'], ['green', 'Green'], ['teal', 'Teal'], ['blue', 'Blue'], ['purple', 'Purple'], ['pink', 'Pink'], ['brown', 'Brown'], ['grey', 'Grey']];
+const noteBg = (n: any) => (NOTE_COLORS.some(([k]) => k && k === n?.color) ? ` nc-${n.color}` : '');
+
+/** 🎨 The colour button on a note: a row of swatches to pick its background. */
+function NoteColor({ n }: { n: any }) {
+  const { patch } = useStore();
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="nc-wrap" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+      <button type="button" className="x" title="Background colour" aria-label="Background colour" aria-expanded={open} onClick={() => setOpen(!open)}>🎨</button>
+      {open ? (
+        <span className="nc-pop" role="group" aria-label="Pick a background colour">
+          {NOTE_COLORS.map(([k, l]) => (
+            <button key={k || 'none'} type="button" className={'nc-sw' + (k ? ` nc-${k}` : ' nc-none') + ((n.color || '') === k ? ' on' : '')} title={l} aria-label={l} aria-pressed={(n.color || '') === k}
+              onClick={() => { patch('note', n.id, { color: k, edited: new Date().toISOString() }); setOpen(false); }}>{(n.color || '') === k ? '✓' : ''}</button>
+          ))}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
 export function Notes() {
   // 🏢 each business and current job its own tab, after 💼 Work (in 💼 Work mode: All work → each of them)
   const { list } = useStore();
@@ -288,7 +311,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
               {shown.map((n: any) => {
                 const txt = n.kind === 'sheet' ? `📊 Sheet · ${n.sheet?.rows || 0} × ${n.sheet?.cols || 0}` : plain(n.html);
                 return (
-                  <tr key={n.id} className={pick.has(n.id) ? 'picked' : ''} {...openOrEdit(n)} style={{ cursor: 'pointer' }} title="Click to open · double-click to edit">
+                  <tr key={n.id} className={(pick.has(n.id) ? 'picked' : '') + noteBg(n)} {...openOrEdit(n)} style={{ cursor: 'pointer' }} title="Click to open · double-click to edit">
                     <td className="selcol" onClick={stop}><input type="checkbox" className="selck" aria-label="Select" checked={pick.has(n.id)} onChange={() => pick.toggle(n.id)} /></td>
                     <td style={{ fontWeight: 600 }}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</td>
                     <td className="mu" style={{ maxWidth: 360 }}>{(n.voice || []).length ? `🎙️ ${n.voice.length} · ` : ''}{txt.length > 90 ? txt.slice(0, 89) + '…' : txt || '—'}</td>
@@ -298,6 +321,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
                     <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{n.edited ? fmtStamp(n.edited) : '—'}</td>
                     <td className="ract" style={{ whiteSpace: 'nowrap' }}>
                       <button className="x" title={n.pin ? 'Unpin' : 'Pin to top'} onClick={(e) => { e.stopPropagation(); patch('note', n.id, { pin: !n.pin }); }}>{n.pin ? '📌' : '📍'}</button>
+                      <NoteColor n={n} />
                       <CopyBtn text={noteText(n)} label="Copy note" /><button className="x" title="Print" onClick={(e) => { e.stopPropagation(); print(n); }}>🖨️</button>
                 <button className="x" title="Edit" onClick={(e) => { e.stopPropagation(); setEditing(n); }}>✏️</button>
                       <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setPendingDel(n); }}>✕</button>
@@ -311,11 +335,12 @@ function NoteList({ which: tabWhich }: { which: Which }) {
       ) : rows.length ? (
         <div className={'cgrid' + (pick.some ? ' selmode' : '')}>
           {shown.map((n: any) => (
-            <div key={n.id} className={'card ccard note' + (pick.has(n.id) ? ' picked' : '')} {...openOrEdit(n)} role="button" tabIndex={0} title="Click to open · double-click to edit" onKeyDown={(e) => e.key === 'Enter' && setViewId(n.id)}>
+            <div key={n.id} className={'card ccard note' + noteBg(n) + (pick.has(n.id) ? ' picked' : '')} {...openOrEdit(n)} role="button" tabIndex={0} title="Click to open · double-click to edit" onKeyDown={(e) => e.key === 'Enter' && setViewId(n.id)}>
 
               <input type="checkbox" className="selck csel" aria-label="Select" checked={pick.has(n.id)} onClick={stop} onKeyDown={stop} onChange={() => pick.toggle(n.id)} />
               <div className="cact">
                 <button className="x" title={n.pin ? 'Unpin' : 'Pin to top'} onClick={(e) => { e.stopPropagation(); patch('note', n.id, { pin: !n.pin }); }}>{n.pin ? '📌' : '📍'}</button>
+                <NoteColor n={n} />
                 <CopyBtn text={noteText(n)} label="Copy note" /><button className="x" title="Print" onClick={(e) => { e.stopPropagation(); print(n); }}>🖨️</button>
                 <button className="x" title="Edit" onClick={(e) => { e.stopPropagation(); setEditing(n); }}>✏️</button>
                 <button className="x" title="Delete" onClick={(e) => { e.stopPropagation(); setPendingDel(n); }}>✕</button>
@@ -373,6 +398,8 @@ function NoteList({ which: tabWhich }: { which: Which }) {
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
               <h3 id="note-edit-title" style={{ marginRight: 'auto' }}>✏️ Edit note</h3>
               {editFull !== null ? <button type="button" className="fclear" onClick={() => setEditFull(null)} title="Back to a pop-up">🗗 Exit full page</button> : fullBtn}
+              {/* 🗑️ delete it from here too (asks first; it can be restored from Deleted items) */}
+              <button type="button" className="fclear note-del" title="Delete this note" onClick={() => setPendingDel(editing)}>🗑️ Delete</button>
               <button type="button" className="x" aria-label="Close" onClick={doneEditing}>✕</button>
             </div>
             <NoteForm key={editing.id} note={editing} folders={folders} onDone={doneEditing} />
@@ -386,7 +413,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
             <p>Are you sure you want to delete “{pendingDel.title || 'Untitled'}”? You can restore it from Deleted items.</p>
             <div className="modal-act">
               <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} autoFocus onClick={() => setPendingDel(null)}>Cancel</button>
-              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => { del('note', pendingDel.id); setPendingDel(null); }}>Delete</button>
+              <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={() => { del('note', pendingDel.id); if (editing?.id === pendingDel.id) { setEditing(null); setEditFull(null); } if (viewId === pendingDel.id) setViewId(null); setPendingDel(null); }}>Delete</button>
             </div>
           </div>
         </div>
