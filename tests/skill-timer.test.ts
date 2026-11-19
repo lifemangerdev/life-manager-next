@@ -21,3 +21,11 @@ it('🛠️ a skill has ▶ to start the timer, and its time invested', async ()
   await act(async () => { play.click(); });
   expect(S.ttRun).toMatchObject({ task: 'Guitar', todoId: 'sk:4', cat: 'Study' });
 });
+
+it('✋ Skills can be arranged by dragging (each row has a handle)', async () => {
+  data.sk.push({ id: 5, title: 'Piano', status: 'Learning' });
+  const { Skills } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Skills)); });
+  expect(el.querySelectorAll('.draghd').length).toBeGreaterThanOrEqual(2);
+});
