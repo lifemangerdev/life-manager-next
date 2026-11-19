@@ -196,7 +196,7 @@ export function Reminders() {
         listRef.current(k).filter((x: any) => !(k === 'schi' && skippedOn(x, day))).map((x: any) => (k === 'schi' ? onDay(x, day) : x)).forEach((x: any) => {
           if (!x.from || !x[nf] || !(k === 'hab' ? habDueOn(x, day, listRef.current('hab')) : occursOn(x, day))) return;
           if (k === 'hab' && habArchived(x, listRef.current('hab'))) return; // paused
-          soon(x.from, x[nf], x.to, tab, sub, soundId(x.sound), rowScope(C[k], x) === 'work', [k, x]);
+          soon(x.from, x[nf], x.to, tab, sub, k === 'hab' ? profRef.current.alarmSoundHab || undefined : soundId(x.sound), rowScope(C[k], x) === 'work', [k, x]); // 🎯 habits: one sound for all (Settings)
         })
       );
       // tasks due today that aren't done, at their start time (else their due time)

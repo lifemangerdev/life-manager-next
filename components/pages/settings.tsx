@@ -1013,6 +1013,16 @@ export function Settings() {
           </select>
           <button type="button" className="fclear" onClick={() => previewSound(p.alarmSoundWork || p.alarmSound || 'pop', p.alarmVol ?? 100)}>▶ Preview</button>
         </div>
+        {/* 🎯 every habit's reminder, one sound for all */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
+          🔊 🎯 Habit sound
+          <select aria-label="Habit sound" value={p.alarmSoundHab || ''} style={{ width: 'auto' }} onChange={(e) => { setKey('prof', { ...p, alarmSoundHab: e.target.value }); if (e.target.value) previewSound(e.target.value, p.alarmVol ?? 100); }}>
+            <option value="">Same as personal</option>
+            <optgroup label="Loud — to wake you from deep sleep">{SOUNDS.filter((x) => x.loud).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
+            <optgroup label="Calm">{SOUNDS.filter((x) => !x.loud).map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</optgroup>
+          </select>
+          <button type="button" className="fclear" onClick={() => previewSound(p.alarmSoundHab || p.alarmSound || 'pop', p.alarmVol ?? 100)}>▶ Preview</button>
+        </div>
         {/* the timer's time's-up, apart from schedule, habits and tasks */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
           🔊 ⏱️ Timer sound

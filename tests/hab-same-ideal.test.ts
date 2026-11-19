@@ -29,10 +29,10 @@ it('🎯 habit: End time "Same as start time" copies and locks it; ⏳ Ideal dur
   expect(to.readOnly).toBe(false);
 });
 
-it('🕰️ habit: Time of day fills from the start (else end) time; 🔊 Reminder sound is asked', async () => {
+it('🕰️ habit: Time of day fills from the start (else end) time; no Reminder sound per habit', async () => {
   const { Crud } = await import('@/components/Crud');
   const { C, habTimes } = await import('@/lib/config');
-  expect(C.hab.f.some((x) => x.n === 'sound')).toBe(true);
+  expect(C.hab.f.some((x) => x.n === 'sound')).toBe(false); // one Habit sound for all, in Settings
   expect(habTimes({ to: '20:00' })).toEqual(['🌇 Evening']);
   const el = document.createElement('div'); document.body.append(el);
   let api: any;
