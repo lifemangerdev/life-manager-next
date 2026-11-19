@@ -2762,6 +2762,59 @@ export function CopyToOwl() {
   );
 }
 
+/**
+ * ✨ Ideal schedule (all): each activity once (matched by name across both lists), with its 🌅 early-morning and 🦉
+ * night-owl start and end to set side by side. A time set for a list that doesn't have the activity yet adds it there
+ * (copied from the other one, with that time).
+ */
+export function IdealBothTimes({ mine = () => true }: { mine?: (r: any) => boolean }) {
+  const { list, patch, add } = useStore();
+  const key = (r: any) => String(r.title || '').trim().toLowerCase();
+  const early = list('schi').filter((r: any) => key(r) && mine(r)), owl = list('scho').filter((r: any) => key(r) && mine(r));
+  const names = [...new Set([...early.map(key), ...owl.map(key)])];
+  const rows = names.map((n) => ({ n, e: early.find((r: any) => key(r) === n), o: owl.find((r: any) => key(r) === n) }))
+    .sort((a, b) => String(a.e?.from || a.o?.from || '99').localeCompare(String(b.e?.from || b.o?.from || '99')));
+  const set = (k: 'schi' | 'scho', row: any, other: any, f: 'from' | 'to', v: string) => {
+    if (row) { if ((row[f] || '') !== v) patch(k, row.id, { [f]: v, edited: new Date().toISOString() }); return; }
+    if (!v || !other) return;
+    // not in this list yet: added, as the other list has it, at this time
+    const { id: _id, done: _d, missed: _m, ticks: _t, times: _tm, skip: _s, edited: _e, stepsOf: _so, isHab: _h, ...rest } = other;
+    add(k, { ...rest, id: Date.now(), sub: untick(other.sub), from: f === 'from' ? v : '', to: f === 'to' ? v : '', created: new Date().toISOString() });
+  };
+  const cell = (k: 'schi' | 'scho', row: any, other: any, f: 'from' | 'to', label: string) => (
+    <td><input type="time" key={`${k}-${row?.id || 'new'}-${row?.[f] || ''}`} defaultValue={row?.[f] || ''} aria-label={label} className={row ? '' : 'ib-new'} title={row ? undefined : 'Not in this schedule yet: setting a time adds it'}
+      onBlur={(e) => set(k, row, other, f, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></td>
+  );
+  const span = (r: any) => (r?.from && r?.to ? fmtSpan(spanMins(r.from, r.to)) : '');
+  return (
+    <>
+      <Hint>Every activity of both ideal schedules, once each, with its start and end time on an 🌅 early-morning day and a 🦉 night-owl day. Change them here; a time set where the activity isn’t yet adds it to that schedule.</Hint>
+      {rows.length ? (
+        <div className="card tw">
+          <table className="ideal-both">
+            <thead>
+              <tr><th rowSpan={2}>Activity</th><th colSpan={3} className="ib-early">🌅 Early morning</th><th colSpan={3} className="ib-owl">🦉 Night owl</th></tr>
+              <tr><th className="ib-early">Start</th><th className="ib-early">End</th><th className="ib-early">⏱️</th><th className="ib-owl">Start</th><th className="ib-owl">End</th><th className="ib-owl">⏱️</th></tr>
+            </thead>
+            <tbody>
+              {rows.map(({ n, e, o }) => {
+                const name = (e || o).title;
+                return (
+                  <tr key={n}>
+                    <th scope="row">{(e || o).photo ? <AttImg att={(e || o).photo} alt="" className="logo" /> : null} {name}</th>
+                    {cell('schi', e, o, 'from', `${name}: early-morning start`)}{cell('schi', e, o, 'to', `${name}: early-morning end`)}<td className="mu">{span(e)}</td>
+                    {cell('scho', o, e, 'from', `${name}: night-owl start`)}{cell('scho', o, e, 'to', `${name}: night-owl end`)}<td className="mu">{span(o)}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      ) : <Empty>No activities in either ideal schedule yet.</Empty>}
+    </>
+  );
+}
+
 export function ScheduleIdeal() {
   const { list, patch } = useStore();
   const actFill = useActivityFill('schi', 'title');
@@ -2781,9 +2834,9 @@ export function ScheduleIdeal() {
   const sideOf = (r: any) => (bizIds(r).length ? (r.share === 'Both' ? 'Both' : 'Work') : r.share || 'Personal');
   const ideal = useIdealLink();
   // ✨ Ideal schedule (every activity, with its repeat tabs) · 📅 Today's · 🌅 Tomorrow's: remembered in this browser
-  const [which, setWhichState] = useState<'ideal' | 'owl' | 'today' | 'tomorrow'>('today');
-  useEffect(() => { try { const w = localStorage.getItem('lifemgr-sched-day'); if (w === 'ideal' || w === 'owl' || w === 'today' || w === 'tomorrow') setWhichState(w); } catch {} }, []);
-  const setWhich = (w: 'ideal' | 'owl' | 'today' | 'tomorrow') => { setWhichState(w); try { localStorage.setItem('lifemgr-sched-day', w); } catch {} };
+  const [which, setWhichState] = useState<'both' | 'ideal' | 'owl' | 'today' | 'tomorrow'>('today');
+  useEffect(() => { try { const w = localStorage.getItem('lifemgr-sched-day'); if (w === 'both' || w === 'ideal' || w === 'owl' || w === 'today' || w === 'tomorrow') setWhichState(w); } catch {} }, []);
+  const setWhich = (w: 'both' | 'ideal' | 'owl' | 'today' | 'tomorrow') => { setWhichState(w); try { localStorage.setItem('lifemgr-sched-day', w); } catch {} };
   const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return ld(d); })();
   const date = which === 'tomorrow' ? tomorrow : today();
   const dv = useScheduleDays('schi', '');
@@ -2811,8 +2864,8 @@ export function ScheduleIdeal() {
   const bizs = list('biz').filter((b: any) => !b.status || b.status === 'Active');
   const dayTabs = (
     <div className="sub sched-which" role="tablist" aria-label="Which schedule">
-      {([['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule']] as const).map(([w, l]) => (
-        <button key={w} type="button" role="tab" aria-selected={which === w} className={which === w ? 'on' : ''} onClick={() => setWhich(w)} title={w === 'ideal' ? 'Every activity, at its ideal time (an early-morning day)' : w === 'owl' ? 'Your ideal day as a night owl: its own activities and times' : fmtDate(w === 'today' ? today() : tomorrow)}>{l}</button>
+      {([['both', '✨ Ideal schedule (all)'], ['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule']] as const).map(([w, l]) => (
+        <button key={w} type="button" role="tab" aria-selected={which === w} className={which === w ? 'on' : ''} onClick={() => setWhich(w)} title={w === 'both' ? 'Every activity with its early-morning and night-owl times, side by side' : w === 'ideal' ? 'Every activity, at its ideal time (an early-morning day)' : w === 'owl' ? 'Your ideal day as a night owl: its own activities and times' : fmtDate(w === 'today' ? today() : tomorrow)}>{l}</button>
       ))}
     </div>
   );
@@ -2879,6 +2932,7 @@ export function ScheduleIdeal() {
     }
     // ✨ early morning (the one Today's and Tomorrow's follow) or 🦉 night owl: the same page, each its own list
     if (which === 'owl') return owlBody(biz, mine, bizName, sideCols);
+    if (which === 'both') return <>{dayTabs}<IdealBothTimes mine={mine} /></>;
     const inTab = dv.rows.filter(mine);
     return (
       <>
