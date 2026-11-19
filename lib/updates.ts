@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-19 10:00 🗓️ Schedule: ✨ Ideal schedule is now “Ideal schedule (early morning)”, and a new 🦉 Ideal schedule (night owl) tab plans your late-riser day as its own list (Activities or Day view)',
       '@2026-11-18 19:20 📍 Place at (to-dos and goals) also offers your 🏘️ sectors / localities',
       '@2026-11-18 19:10 ✅ To-dos and 🏔️ goals no longer ask 🕔 End time: ⏰ Deadline time is their end time (in the schedule, reminders…)',
       '@2026-11-18 19:10 🗣️ Goal / to-do sentences say the time of day after the deadline time, e.g. “at 6:00 pm (Evening)”',

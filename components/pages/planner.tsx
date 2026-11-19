@@ -1962,7 +1962,7 @@ function useScheduleDays(k: string, first = 'today') {
  * 🔁 Same steps as: an activity following another takes its Sub steps (each keeps its own ticks, matched by the step's
  * text), and when an activity's steps change, every one following it gets them too.
  */
-function useSameSteps(k: 'sch' | 'schi') {
+function useSameSteps(k: 'sch' | 'schi' | 'scho') {
   const { list, patch } = useStore();
   const copy = (steps: any, r: any) => {
     // each follower keeps its own ✓ and ✕ missed marks
@@ -1979,7 +1979,7 @@ function useSameSteps(k: 'sch' | 'schi') {
 
 /** ✓ A schedule activity's own tick: its own, apart from its sub-activities (ticking one doesn't tick or clear the others). */
 export const schDone = (r: any) => !!r.done;
-function useSchTick(k: 'sch' | 'schi') {
+function useSchTick(k: 'sch' | 'schi' | 'scho') {
   const { S, patch, add, setKey } = useStore();
   return {
     get: schDone,
@@ -2018,7 +2018,7 @@ export function DailyTicksReset() {
       if (c.S.schTickDay === day) return;
       // the day the ticks belong to is kept on each activity before they're cleared
       const was = c.S.schTickDay;
-      if (was) (['sch', 'schi'] as const).forEach((k) => ticksToClear(c.list(k)).forEach((r: any) => c.patch(k, r.id, { ticks: keepTicks(r, was, ticksOf(r)), sub: untick(r.sub), done: false, missed: false })));
+      if (was) (['sch', 'schi', 'scho'] as const).forEach((k) => ticksToClear(c.list(k)).forEach((r: any) => c.patch(k, r.id, { ticks: keepTicks(r, was, ticksOf(r)), sub: untick(r.sub), done: false, missed: false })));
       c.setKey('schTickDay', day);
     };
     check();
@@ -2029,7 +2029,7 @@ export function DailyTicksReset() {
 }
 
 /** ⏪ A past day of a schedule, in the same list as today: each activity shows the ticks it had that day (kept when the day reset), and ticking changes that day's, not today's. */
-function usePastDay(k: 'sch' | 'schi', date: string) {
+function usePastDay(k: 'sch' | 'schi' | 'scho', date: string) {
   const { list, patch } = useStore();
   if (!date || date >= today()) return {};
   const view = (r: any) => {
@@ -2064,7 +2064,7 @@ function FoldAllSubs({ rows }: { rows: any[] }) {
 }
 
 /** ↺ Unticks every activity and sub-activity in a schedule; asks once, as there's no undo. */
-function ResetSubs({ k }: { k: 'sch' | 'schi' }) {
+function ResetSubs({ k }: { k: 'sch' | 'schi' | 'scho' }) {
   const { list, patch } = useStore();
   const [asking, setAsking] = useState(false);
   const ticked = list(k).filter((r: any) => r.done || r.missed || checkItems(r.sub).some((x) => x.d || x.x));
@@ -2715,14 +2715,20 @@ export function ScheduleIdeal() {
   const schTick = useSchTick('schi');
   // a business's activity is Work (charts and the Personal / Work switch use it)
   // older activities have no Related to: a business's one counts as Work
-  const workIfBiz = (r: any) => { if (r.share === 'Work' && r.cat !== 'Work') patch('schi', r.id, { cat: 'Work' }); };
+  const workIfBiz = (r: any, k = 'schi') => { if (r.share === 'Work' && r.cat !== 'Work') patch(k, r.id, { cat: 'Work' }); };
+  // 🦉 the night-owl ideal schedule: its own list, with the same tools
+  const actFillO = useActivityFill('scho', 'title');
+  const sameStepsO = useSameSteps('scho');
+  const schTickO = useSchTick('scho');
+  const dvO = useScheduleDays('scho', '');
+  const pastO = usePastDay('scho', dvO.date);
   // 💼 linked to a business or job: work (or both, when it says Both), never on 👤 Personal alone, whatever Related to says
   const sideOf = (r: any) => (bizIds(r).length ? (r.share === 'Both' ? 'Both' : 'Work') : r.share || 'Personal');
   const ideal = useIdealLink();
   // ✨ Ideal schedule (every activity, with its repeat tabs) · 📅 Today's · 🌅 Tomorrow's: remembered in this browser
-  const [which, setWhichState] = useState<'ideal' | 'today' | 'tomorrow'>('today');
-  useEffect(() => { try { const w = localStorage.getItem('lifemgr-sched-day'); if (w === 'ideal' || w === 'today' || w === 'tomorrow') setWhichState(w); } catch {} }, []);
-  const setWhich = (w: 'ideal' | 'today' | 'tomorrow') => { setWhichState(w); try { localStorage.setItem('lifemgr-sched-day', w); } catch {} };
+  const [which, setWhichState] = useState<'ideal' | 'owl' | 'today' | 'tomorrow'>('today');
+  useEffect(() => { try { const w = localStorage.getItem('lifemgr-sched-day'); if (w === 'ideal' || w === 'owl' || w === 'today' || w === 'tomorrow') setWhichState(w); } catch {} }, []);
+  const setWhich = (w: 'ideal' | 'owl' | 'today' | 'tomorrow') => { setWhichState(w); try { localStorage.setItem('lifemgr-sched-day', w); } catch {} };
   const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return ld(d); })();
   const date = which === 'tomorrow' ? tomorrow : today();
   const dv = useScheduleDays('schi', '');
@@ -2750,8 +2756,8 @@ export function ScheduleIdeal() {
   const bizs = list('biz').filter((b: any) => !b.status || b.status === 'Active');
   const dayTabs = (
     <div className="sub sched-which" role="tablist" aria-label="Which schedule">
-      {([['ideal', '✨ Ideal schedule'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule']] as const).map(([w, l]) => (
-        <button key={w} type="button" role="tab" aria-selected={which === w} className={which === w ? 'on' : ''} onClick={() => setWhich(w)} title={w === 'ideal' ? 'Every activity, at its ideal time' : fmtDate(w === 'today' ? today() : tomorrow)}>{l}</button>
+      {([['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule']] as const).map(([w, l]) => (
+        <button key={w} type="button" role="tab" aria-selected={which === w} className={which === w ? 'on' : ''} onClick={() => setWhich(w)} title={w === 'ideal' ? 'Every activity, at its ideal time (an early-morning day)' : w === 'owl' ? 'Your ideal day as a night owl: its own activities and times' : fmtDate(w === 'today' ? today() : tomorrow)}>{l}</button>
       ))}
     </div>
   );
@@ -2770,7 +2776,7 @@ export function ScheduleIdeal() {
     const mine = (r: any) => biz === '*' || (biz ? sideOf(r) !== 'Personal' && inBiz(r, biz) : sideOf(r) !== 'Work');
     const bizName = bizs.find((b: any) => String(b.id) === biz)?.name;
     const sideCols = biz === '*' ? [] : biz ? ['cat'] : ['wcat'];
-    if (which !== 'ideal') {
+    if (which === 'today' || which === 'tomorrow') {
       // 📅 that day: the ideal activities on it, each with that day's own start, end and duration
       const onIt = list('schi').filter((r: any) => mine(r) && occursOn(r, date) && !skippedOn(r, date)).map((r: any) => onDay(r, date));
       // 🗑️ removed from this day only: listed so they can come back
@@ -2782,7 +2788,7 @@ export function ScheduleIdeal() {
         <>
           {dayTabs}
           {modeTog}
-          <Hint>{`The same activities as your ideal schedule, for ${label} (${fmtDate(date)}). Change a start time, end time or duration here, or ✕ remove an activity, and only ${label} changes; your ideal schedule and Activity list stay as they are. Add or rename activities in ✨ Ideal schedule.`}</Hint>
+          <Hint>{`The same activities as your ideal schedule (early morning), for ${label} (${fmtDate(date)}). Change a start time, end time or duration here, or ✕ remove an activity, and only ${label} changes; your ideal schedule and Activity list stay as they are. Add or rename activities in ✨ Ideal schedule (early morning).`}</Hint>
           <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <FoldAllSubs rows={onIt} />
             {removed.length ? <span className="day-removed">🗑️ Removed from {label}: {removed.map((r: any) => <button key={r.id} type="button" className="fclear" title={`Put “${r.title}” back in ${label}’s schedule`} onClick={() => skip([r], false)}>↺ {r.title}</button>)}</span> : null}
@@ -2816,17 +2822,19 @@ export function ScheduleIdeal() {
         </>
       );
     }
+    // ✨ early morning (the one Today's and Tomorrow's follow) or 🦉 night owl: the same page, each its own list
+    if (which === 'owl') return owlBody(biz, mine, bizName, sideCols);
     const inTab = dv.rows.filter(mine);
     return (
       <>
         {dayTabs}
-        <Hint>Your schedule as you’d like it, every activity at its ideal time. Today’s and Tomorrow’s schedule start from it, and you can change a day’s times there without changing this.</Hint>
+        <Hint>Your schedule as you’d like it on an early-morning day, every activity at its ideal time. Today’s and Tomorrow’s schedule start from it, and you can change a day’s times there without changing this. Keep late hours some days? Plan that day in 🦉 Ideal schedule (night owl).</Hint>
         <div className="lbar" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
           <div className="vtog" role="group" aria-label="Schedule view">
             <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
             <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
           </div>
-          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><RecoverIdeal /><button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule', false)}>🖨️ Print ideal schedule</button></span>
+          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><RecoverIdeal /><button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule (early morning)', false)}>🖨️ Print ideal schedule</button></span>
         </div>
         {/* 🌅 sunrise and sunset: a line over the Day view (today); in the list they're lines between the activities */}
         {mode === 'day' ? <SunLine day={today()} onSettings={() => navTo('set', 'x')} /> : null}
@@ -2864,6 +2872,52 @@ export function ScheduleIdeal() {
           onAdded={(r) => { workIfBiz(r); sameSteps(r); idealToAlbum(r); ideal.idealHabit(r); actFill.onAdded(r); }}
           onEdited={(_, r) => { workIfBiz(r); sameSteps(r); ideal.idealEdited(r); idealToAlbum(r); ideal.idealHabit(r); }}
           onDeleted={ideal.idealGone}
+        />
+        </>}
+      </>
+    );
+  };
+  // 🦉 Ideal schedule (night owl): its activities as a list or a day, added and changed here only
+  const owlBody = (biz: string, mine: (r: any) => boolean, bizName: string | undefined, sideCols: string[]) => {
+    const inTab = dvO.rows.filter(mine);
+    const owlOrder = dayStartOf(list('scho').filter((r: any) => !dvO.date || occursOn(r, dvO.date)), '04:00');
+    return (
+      <>
+        {dayTabs}
+        <Hint>Your ideal day as a night owl: the activities and times for when you sleep late and wake late. It’s a plan of its own, kept apart from ✨ Ideal schedule (early morning), which Today’s and Tomorrow’s schedule follow.</Hint>
+        <div className="lbar" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
+          <div className="vtog" role="group" aria-label="Schedule view">
+            <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
+            <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
+          </div>
+          <button type="button" className="fclear" onClick={() => printSchedule(list, 'scho', 'Ideal schedule (night owl)', false)}>🖨️ Print night-owl schedule</button>
+        </div>
+        {mode === 'day' ? <><SunLine day={today()} onSettings={() => navTo('set', 'x')} /><DayTimeline k="scho" only={biz === '*' ? undefined : mine} /></> : <>
+        {dvO.tabs}
+        <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><FoldAllSubs rows={inTab} />{pastO.asOf ? null : <ResetSubs k="scho" />}</div>
+        <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time{dvO.view ? ` · ${dvO.label.toLowerCase()}` : ''}: <b style={{ color: 'var(--tx)' }}>{totalOf(inTab) || '0 min (0 hr)'}</b> across {inTab.length} activit{inTab.length === 1 ? 'y' : 'ies'}</p>
+        <Crud
+          key={`owl-${biz}-${dvO.view}`}
+          k="scho"
+          timeMarks={sunMarks}
+          asOf={pastO.asOf}
+          timeOrder={{ field: 'from', start: owlOrder }}
+          doneTick={pastO.doneTick || schTickO}
+          line={schLine}
+          freeze
+          editInName
+          hideCols={[...(dvO.hideCols || []), ...sideCols]}
+          empty={bizName ? `Nothing in ${bizName}’s night-owl schedule yet.` : 'No activities in your night-owl schedule yet: ＋ add your late-riser day.'}
+          duplicable
+          photoInTitle
+          filter={(r) => mine(r) && (!dvO.filter || dvO.filter(r))}
+          defaults={{ ...dvO.defaults, ...(biz && biz !== '*' ? { biz, cat: 'Work', share: 'Work' } : biz === '' ? { share: 'Personal' } : {}) }}
+          editable
+          confirmDelete="activity"
+          extra={DURATION_COL}
+          onChange={actFillO.onChange}
+          onAdded={(r) => { workIfBiz(r, 'scho'); sameStepsO(r); actFillO.onAdded(r); }}
+          onEdited={(_, r) => { workIfBiz(r, 'scho'); sameStepsO(r); }}
         />
         </>}
       </>

@@ -8,7 +8,7 @@ import { copyAtt, setSplitValue } from './Crud';
  * brings its 🧩 category into the form as it's typed (when none is picked yet), and its 🖼️ photo once saved (when none
  * was added; the Time tracker has no photo). Nothing already chosen is changed.
  */
-export function useActivityFill(k: 'sch' | 'schi' | 'hab' | 'tt', nameField: string) {
+export function useActivityFill(k: 'sch' | 'schi' | 'scho' | 'hab' | 'tt', nameField: string) {
   const { list, patch } = useStore();
   const find = (name: any) => activityNamed({ sch: list('sch'), schi: list('schi'), hab: list('hab') }, name);
   const onChange = (form: HTMLFormElement, name: string) => {

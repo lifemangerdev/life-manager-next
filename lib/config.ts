@@ -1731,6 +1731,10 @@ export const BUD_VAR_OWN = ['varOf', 'photo', 'color', 'material', 'arch', 'log'
 export const BUD_VAR_LOCK = C.bud.f.map((x) => x.n).filter((n) => !BUD_VAR_OWN.includes(n));
 C.bud.f.find((x) => x.n === 'varOf')!.pull!.lock = BUD_VAR_LOCK;
 
+// 🦉 Ideal schedule (night owl): a second ideal day, for when you keep late hours; the same fields as the (early morning)
+// one, its own activities (its Same steps as points within it; Track it as a habit isn't asked here)
+C.scho = { ...C.schi, f: C.schi.f.map((x) => (x.n === 'stepsOf' ? { ...x, ref: 'scho' } : x.n === 'isHab' ? { ...x, hide: true, noCol: true, noShow: true } : x)), sections: C.schi.sections!.map(([t, ns]) => [t, ns.filter((n) => n !== 'isHab')] as [string, string[]]) };
+
 C.nm = {
   f: C.con.f.filter((x) => !['followEvery', 'followOn', 'edu', 'side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'spouse', 'metOnline', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isLead', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>
     x.n === 'photo'

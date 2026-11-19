@@ -48,6 +48,6 @@ it("📅 Today's schedule: the ideal activities with today's own times, and a st
   expect(el2.querySelector('.lines input[aria-label="Gym: end"]')).not.toBeNull();
   expect(el2.querySelector('.lines input[aria-label="Gym: duration in minutes"]')).not.toBeNull();
   // the ideal tab still lists the ideal time
-  await act(async () => { (([...el.querySelectorAll('button')].find((b) => b.textContent === '✨ Ideal schedule')) as HTMLButtonElement).click(); });
+  await act(async () => { (([...el.querySelectorAll('button')].find((b) => b.textContent === '✨ Ideal schedule (early morning)')) as HTMLButtonElement).click(); });
   expect(el.querySelector('input[aria-label="Gym: start"]')).toBeNull();
 });

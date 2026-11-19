@@ -31,7 +31,7 @@ it("✕ on Today's schedule removes the activity for today only, never deleting 
   const back = [...el.querySelectorAll('.day-removed button')].find((b) => b.textContent?.includes('Gym')) as HTMLButtonElement;
   expect(back).toBeTruthy();
   // still in the ideal schedule
-  await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === '✨ Ideal schedule') as HTMLButtonElement).click(); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === '✨ Ideal schedule (early morning)') as HTMLButtonElement).click(); });
   expect(el.textContent).toContain('Gym');
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === '📅 Today’s schedule') as HTMLButtonElement).click(); });
   await act(async () => { ([...el.querySelectorAll('.day-removed button')].find((b) => b.textContent?.includes('Gym')) as HTMLButtonElement).click(); });
