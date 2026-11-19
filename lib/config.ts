@@ -1009,14 +1009,20 @@ export const C: Record<string, Collection> = {
   mt: { f: [f('title', 'Meeting title', '🤝'), f('date', 'Date', '📅', 'date'), f('time', 'Time', '⏰', 'time'), f('who', 'Attendees', '👥', 'text', { opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', asc: true },
   // Lists › Skills: what you can do (or want to), how well, and where you learned it
   sk: { f: [
-    f('title', 'Skill', '🛠️'), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }), f('stype', 'Skill type', '🏷️', 'select', { o: ['Technical', 'Soft skill', 'Language', 'Tool', 'Creative', 'Sport', 'Certification', 'Other'], filter: true }),
+    f('title', 'Skill name', '🛠️'), f('photo', 'Cover', '🖼️', 'file', { img: true, opt: true }), f('stype', 'Skill type', '🏷️', 'select', { o: ['Technical', 'Soft skill', 'Language', 'Tool', 'Creative', 'Sport', 'Certification', 'Other'], filter: true }),
     f('status', 'Status', '🔖', 'select', { o: ['Want to learn', 'Learning', 'Have it'] }),
     f('start', 'Started on', '🚀', 'date', { blank: true }),
     f('lvl', 'Level', '📶', 'select', { o: ['Beginner', 'Intermediate', 'Advanced', 'Expert'], filter: true }),
     // the courses, books and videos it was learned from (each lists its skills); a certificate from elsewhere is typed
     f('from', 'Learned from', '📚', 'links', { opt: true, ph: 'Search your courses, books and videos', links: [['crs', 'title', '🎓 Course', 'photo'], ['bk', 'title', '📖 Book', 'photo'], ['video', 'title', '▶️ Video', 'photo']] }),
     f('cert', 'Certificate', '📜', 'text', { opt: true, ph: 'e.g. AWS Cloud Practitioner' }), f('notes', 'Notes', '🗒️'),
-  ], sort: 'title', asc: true },
+  ], sort: 'title', asc: true,
+    // the add / edit form in two boxes: what it is and how far along, then the rest
+    sections: [
+      ['📝 Main', ['title', 'stype', 'photo', 'lvl', 'start']],
+      ['🗂️ Other', ['status', 'from', 'cert', 'notes', '__pics']],
+    ],
+  },
 
   /* ---------- Relationships ---------- */
   con: {

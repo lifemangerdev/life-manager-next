@@ -11,6 +11,8 @@ import { MiniMarkdown } from './MiniMarkdown';
 import { AttImg } from './Crud';
 import { askPhotos } from '@/lib/askPhotos';
 import { speechRecognizer } from '@/lib/speech';
+import { speak, stopSpeaking } from '@/lib/speak';
+import { speakableAnswer } from '@/lib/askSpeak';
 import { findPage, navTarget } from '@/lib/voiceNav';
 import { RUN_KEY, startTimerFor, stopTimer } from '@/lib/timerCore';
 import { startCountdown, stopCountdown } from '@/lib/countdown';
@@ -71,6 +73,7 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
   voiceLangRef.current = voiceLang;
   const voice = () => {
     if (listening) { rec.current?.stop(); return; }
+    void stopSpeaking(); // 🔇 a new question cuts the last answer short
     if (!SR) return;
     const r = new SR();
     r.lang = voiceLangRef.current;
@@ -170,6 +173,8 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
       // ⏱️ timer actions happen right away; adds and changes wait for ✅ Apply
       const acts: Act[] = (Array.isArray(d.actions) ? d.actions : []).map((a: Act) => (runNow(a) ? { ...a, state: 'done' as const } : a));
       setMsgs([...next, { role: 'assistant', content: d.answer, ...(acts.length ? { actions: acts } : {}) }]);
+      // 🔊 asked by voice: the answer is read out too
+      if (said !== undefined) void speak(speakableAnswer(d.answer));
     } catch (x: any) {
       setErr(x?.message || `Couldn’t reach ${who}. Try again.`);
       setMsgs(msgs); setQ(text); // put the question back to retry
