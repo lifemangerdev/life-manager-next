@@ -1324,3 +1324,4 @@ main{padding-bottom:calc(24px + var(--bsafe) + 56px)}
 .note-del{color:var(--rd);border-color:var(--rd)}
 table.ideal-both th[scope=row]{white-space:nowrap;text-align:left;font-weight:600}table.ideal-both th[scope=row] .logo{width:22px;height:22px;vertical-align:middle;border-radius:5px}table.ideal-both input[type=time]{min-width:104px}table.ideal-both .ib-early{background:color-mix(in srgb,var(--am) 14%,transparent)}table.ideal-both .ib-owl{background:color-mix(in srgb,var(--s7,#7c6fd8) 14%,transparent)}table.ideal-both input.ib-new{opacity:.6;border-style:dashed}
 .ib-switch{display:inline-flex;align-items:center;gap:4px;font-size:12px;white-space:nowrap;cursor:pointer}table.ideal-both input.ib-dim{opacity:.45}
+input.same-as{opacity:.6;cursor:not-allowed}

@@ -27,5 +27,7 @@ it('a habit without a start time can be given a time of day; a start time decide
   const from = el.querySelector('[name="from"]') as HTMLInputElement;
   const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!;
   await act(async () => { set.call(from, '08:00'); from.dispatchEvent(new Event('input', { bubbles: true })); from.dispatchEvent(new Event('change', { bubbles: true })); });
-  expect(box.hidden).toBe(true);
+  // the start time fills it in (still shown, to see and change)
+  expect(box.hidden).toBe(false);
+  expect([...box.querySelectorAll('input[name="todSet"]:checked')].map((i: any) => i.value)).toEqual(['🌅 Morning']);
 });

@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { scheduleTimerMatches, stopTimer, RUN_KEY } from '@/lib/timerCore';
 import { scheduleDayMinute } from '@/lib/shiftSchedule';
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, workDefaults } from '@/lib/config';
+import { ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, timeOfDay, workDefaults } from '@/lib/config';
 import { shortUrl, splitLinks } from '@/lib/links';
 import { goalToTodo, todoToGoal } from '@/lib/convertTask';
 import { MEAL_SLOTS } from '@/lib/meals';
@@ -246,9 +246,17 @@ function MultiCheck({ f, initial }: { f: Field; initial: string[] }) {
   const opts = f.o === DAYS ? weekDays() : (f.o as string[]);
   const [sel, setSel] = useState<string[]>(initial.filter((o) => opts.includes(o)));
   const all = sel.length === opts.length, some = sel.length > 0 && !all;
+  // values set from elsewhere in the form (setChipValues, e.g. Time of day from the start time)
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const el = box.current;
+    const on = (e: Event) => setSel([...new Set((e as CustomEvent<string[]>).detail)].filter((o) => opts.includes(o)));
+    el?.addEventListener('chips:set', on);
+    return () => el?.removeEventListener('chips:set', on);
+  }, [opts]);
   // under headings (e.g. feelings: 🌞 Pleasant, 🌿 Calm…), as chips to tick
   if (f.groups) return (
-    <div className="ms ms-groups">
+    <div className="ms ms-groups" ref={box} data-chips={f.n}>
       {f.groups.map(([g, xs]) => (
         <div key={g} className="ms-group"><b>{g}</b>
           <div>{xs.map((o) => <label key={o} className={'ms-chip' + (sel.includes(o) ? ' on' : '')}><input type="checkbox" name={f.n} value={o} checked={sel.includes(o)} onChange={(e) => setSel(e.target.checked ? [...sel, o] : sel.filter((x) => x !== o))} /> {o}</label>)}</div>
@@ -257,7 +265,7 @@ function MultiCheck({ f, initial }: { f: Field; initial: string[] }) {
     </div>
   );
   return (
-    <div className="ms">
+    <div className="ms" ref={box} data-chips={f.n}>
       {f.any ? null : (
         <label className="msall">
           <input type="checkbox" checked={all} ref={(el) => { if (el) el.indeterminate = some; }} onChange={() => setSel(all ? [] : opts)} /> Select all
@@ -2606,6 +2614,24 @@ export function Crud({
       form.dataset[key] = src.value;
     });
   };
+  // 🟰 "Same as start time" ticked: the box takes the other field's value and is locked; unticked, it's yours again
+  const applySame = (form: HTMLFormElement) => {
+    const el = form.elements as any;
+    c.f.filter((f) => f.sameAs).forEach((f) => {
+      const box = el[f.n], tick = el[f.sameAs![0]], src = el[f.sameAs![1]];
+      if (!(box instanceof HTMLInputElement) || !(tick instanceof HTMLInputElement) || !(src instanceof HTMLInputElement)) return;
+      if (tick.checked) { box.value = src.value; box.readOnly = true; box.classList.add('same-as'); }
+      else if (box.readOnly) { box.readOnly = false; box.classList.remove('same-as'); }
+    });
+  };
+  // 🕰️ Time of day filled in from the start (else end) time as it's set
+  const applyTod = (form: HTMLFormElement, name?: string) => {
+    c.f.filter((f) => f.todOf && name && f.todOf.includes(name)).forEach((f) => {
+      const v = f.todOf!.map((n) => String((form.elements.namedItem(n) as HTMLInputElement | null)?.value || '')).find(Boolean) || '';
+      const tod = timeOfDay(v);
+      if (tod) setChipValues(form, f.n, [tod]);
+    });
+  };
   const applyPull = (form: HTMLFormElement, name?: string) => {
     const el = form.elements as any;
     c.f.filter((f) => f.pull).forEach((f) => {
@@ -3057,7 +3083,7 @@ export function Crud({
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
     const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...(c.addDefs?.(list) || {}), ...defaults, ...addDefs };
     return (
-      <form key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => { const n = (e as CustomEvent<string>).detail; autoCalc(el, n); applyHideWhen(el); applyPull(el, n); changeRef.current?.(el, n); }); autoCalc(el); applyHideWhen(el); applyPull(el); applyFollow(el); } }} onSubmit={(e) => submit(e, ed)} onInvalidCapture={(e) => (e.target as HTMLElement).closest?.('fieldset.shut')?.classList.remove('shut')} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyFollow(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applySetsName(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
+      <form key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => { const n = (e as CustomEvent<string>).detail; autoCalc(el, n); applyHideWhen(el); applyPull(el, n); changeRef.current?.(el, n); }); autoCalc(el); applyHideWhen(el); applyPull(el); applyFollow(el); applySame(el); } }} onSubmit={(e) => submit(e, ed)} onInvalidCapture={(e) => (e.target as HTMLElement).closest?.('fieldset.shut')?.classList.remove('shut')} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyFollow(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applySame(e.currentTarget); applyTod(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applySetsName(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
         {(() => {
           const one = (f: Field) => (() => {
           // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange

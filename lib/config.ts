@@ -19,6 +19,8 @@ export type Field = {
   m?: boolean; // show as money
   opt?: boolean; // not required
   askFirst?: boolean; // on the form, at the very top (it keeps its place in tables and lists)
+  todOf?: string[]; // 'multi' Time of day: filled in from the first of these time fields that's set, as they change (still yours to change)
+  sameAs?: [string, string]; // [a tick box, another field]: while it's ticked, this box takes that field's value and can't be changed (e.g. End time "Same as start time")
   follow?: string; // takes that field's value as it changes (e.g. End time follows Due time) until it's changed by hand
   pills?: boolean; // 'select': its choices as big buttons in a row (e.g. the mood faces), not a dropdown
   groups?: [string, string[]][]; // 'multi': its choices under headings (e.g. feelings: pleasant, calm, low, tense)
@@ -376,7 +378,7 @@ export function todoLeft(r: any) {
   return ms < 0 ? `${txt} overdue` : `${txt} left`;
 }
 /** The times of day a habit is done: from its start time, else as picked (it can be several). */
-export const habTimes = (h: any): string[] => (timeOfDay(h.from) ? [timeOfDay(h.from)] : ([] as string[]).concat(h.todSet || []));
+export const habTimes = (h: any): string[] => (timeOfDay(h.from || h.to) ? [timeOfDay(h.from || h.to)] : ([] as string[]).concat(h.todSet || []));
 const TOD_F = (from: string) => f('tod', 'Time of day', '🕰️', 'select', { o: TIMES_OF_DAY, filter: true, derive: (r) => timeOfDay(r[from]) });
 
 /** "💼 Acme · Developer" for a job (Work › Job). */
@@ -1168,7 +1170,7 @@ export const C: Record<string, Collection> = {
       ['🗂️ Other', ['notes', '__pics', 'plc', 'room', 'sound', 'uses', 'isHab', 'isTodo']],
     ],
   },
-  hab: { f: [f('isBud', 'Make it a budget also?', '💰', 'checkbox', { last: true }), f('cost', 'Cost each time', '💵', 'number', { m: true, opt: true, showWhen: ['isBud', ['on']], noCol: true }), IDEAL_F(), ...SIDE_F(), f('name', 'Name', '🎯'), f('why', 'Why', '💭', 'text', { opt: true, noCol: true, ph: 'To… e.g. stay calm' }), f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place', noCol: true, refExtra: ROOM_OPTS }), ROOM_F, f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this habit' }), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true }), f('todSet', 'Time of day', '🕰️', 'multi', { o: TIMES_OF_DAY, opt: true, noCol: true, noShow: true, hideWhen: ['from', ['*']] }), MIN_DUR_F, { ...TOD_F('from'), t: 'multi', derive: habTimes },
+  hab: { f: [f('isBud', 'Make it a budget also?', '💰', 'checkbox', { last: true }), f('cost', 'Cost each time', '💵', 'number', { m: true, opt: true, showWhen: ['isBud', ['on']], noCol: true }), IDEAL_F(), ...SIDE_F(), f('name', 'Name', '🎯'), f('why', 'Why', '💭', 'text', { opt: true, noCol: true, ph: 'To… e.g. stay calm' }), f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place', noCol: true, refExtra: ROOM_OPTS }), ROOM_F, f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this habit' }), f('parent', 'Sub-habit of', '↳', 'ref', { ref: 'hab', rl: (r) => r.name, none: '— (a main habit)', opt: true, noCol: true, noShow: true }), DELEG_F, ...REPEAT_F, f('from', 'Start time', '🕘', 'time', { opt: true }), f('to', 'End time', '🕔', 'time', { opt: true, sameAs: ['toSame', 'from'] }), f('toSame', 'Same as start time', '🟰', 'checkbox', { noCol: true, noShow: true }), SOUND_F, f('todSet', 'Time of day', '🕰️', 'multi', { o: TIMES_OF_DAY, opt: true, noCol: true, noShow: true, todOf: ['from', 'to'] }), MIN_DUR_F, f('idealDur', 'Ideal duration', '⏳', 'number', { opt: true, noCol: true, ph: 'Minutes, e.g. 30', fmt: fmtMins }), { ...TOD_F('from'), t: 'multi', derive: habTimes },
     // 🔗 habit stacking: done right after / before another habit, or an activity of your Ideal or Current schedule
     ...(['after', 'before'] as const).map((n) => f(n, n === 'after' ? 'After' : 'Before', n === 'after' ? '⏮️' : '⏭️', 'combo', { opt: true, noCol: true, from: [['hab', 'name', '🎯 Habit'], ['schi', 'title', '✨ Ideal schedule'], ['sch', 'title', '🗓️ Current schedule']], logoFrom: ['hab', 'name', 'photo'], ph: n === 'after' ? 'Right after… e.g. Brushing teeth' : 'Right before… e.g. Breakfast' })),
     f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), { ...WORK_F, l: 'Which business or job', opt: true }, WCAT_F, f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true })],
@@ -1176,7 +1178,7 @@ export const C: Record<string, Collection> = {
     sections: [
       ['📝 Main', ['name', 'isBud', 'cost', 'ideal', 'share', 'biz', 'why']],
       ['ℹ️ More info', ['photo', 'deleg', 'cat', 'work', 'wcat', 'plc', 'room']],
-      ['⏱️ Time', ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'todSet', 'tod', 'minDur', 'after', 'before']],
+      ['⏱️ Time', ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'toSame', 'todSet', 'tod', 'minDur', 'idealDur', 'sound', 'after', 'before']],
       ['🗂️ Other', ['__pics', 'notes', 'parent', 'isSch', 'arch']],
     ],
   },

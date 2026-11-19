@@ -15,6 +15,9 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-19 13:15 🎯 Habits: 🔊 Reminder sound for each habit (as schedule activities have), and 🕰️ Time of day fills itself in from the start (or end) time',
+      '@2026-11-19 13:05 🎯 Habits: ⏳ Ideal duration (optional), after Minimum duration',
+      '@2026-11-19 13:00 🎯 Habits: 🕔 End time has “🟰 Same as start time”: ticked, the end is the start time (and follows it)',
       '@2026-11-19 12:45 📖 Words: Meaning is optional',
       '@2026-11-19 12:35 🛠️ Study › Skills: ✋ drag skills into your own order (↺ Reset order puts it back)',
       '@2026-11-19 12:25 🛠️ Skills: ▶ start the Time Tracker on a skill, and ⏱️ see the time invested in each',
