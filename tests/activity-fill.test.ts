@@ -35,6 +35,9 @@ it('🧩 adding an activity already in the Activity list fills its category as y
   const name = form.elements.namedItem('name') as HTMLInputElement;
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'gym'); name.dispatchEvent(new Event('input', { bubbles: true })); name.dispatchEvent(new Event('change', { bubbles: true })); });
   expect((form.elements.namedItem('cat') as HTMLSelectElement).value).toBe('Health');
+  // 💭 Why is required for a habit
+  const why = form.elements.namedItem('why') as HTMLInputElement | HTMLTextAreaElement;
+  await act(async () => { Object.getOwnPropertyDescriptor(Object.getPrototypeOf(why), 'value')!.set!.call(why, 'stay fit'); why.dispatchEvent(new Event('input', { bubbles: true })); });
   await act(async () => { form.requestSubmit(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
   const saved = rows.hab.at(-1);
