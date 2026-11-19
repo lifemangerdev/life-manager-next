@@ -401,14 +401,25 @@ const skillsCol = (k: string): Extra => ({ l: 'Skills', ic: '🛠️', cell: (r)
 /** Lists › Skills: by status, like Books and Courses. */
 export const Skills = () => <SkillsPage />;
 function SkillsPage() {
-  const { list, patch } = useStore();
+  const { S, list, patch, add, setKey } = useStore();
+  const nav = useContext(NavCtx);
+  // ▶ the Time Tracker on a skill (filed under Study, linked as "sk:<id>"), and the time put into it so far
+  const skLink = (r: any) => `sk:${r.id}`;
+  const timeCol: Extra = { l: 'Time invested', ic: '⏱️', cell: (r) => (
+    <span className="ttime">
+      {fmtDur(totalMins(list('tt').filter((t: any) => String(t.todoId) === skLink(r))))}
+      {String(S[RUN_KEY]?.todoId || '') === skLink(r)
+        ? <span className="mu">⏺ Running</span>
+        : <button type="button" className="ttplay" title={`Start timer for “${r.title}”`} aria-label={`Start timer for ${r.title}`} onClick={(e) => { e.stopPropagation(); startTimerFor(String(r.title || ''), 'Study', skLink(r), S[RUN_KEY], add, setKey); nav('timer', 'x'); }}>▶</button>}
+    </span>
+  ) };
   // a skill's 📚 Learned from course is also on the course's 🛠️ Skills
   // (only its courses: books and videos list their skills the other way)
   const crsOnly = (x: any) => (x ? { ...x, from: ([] as string[]).concat(x.from || []).filter((v) => String(v).startsWith('crs:')) } : null);
   const sync = (r: any, b?: any) => syncBackLinks(list, patch, 'sk', 'from', 'skills', crsOnly(b), crsOnly(r));
   return (
   <StatusList k="sk" afterSave={sync} label="Skills" statuses={['Want to learn', 'Learning', 'Have it']} empty="No skills yet — add one you have or want to learn." tabs={[['Learning', '📖 Learning'], ['Want to learn', '🎯 Want to learn'], ['Have it', '✅ Have it']]} sortFields={['lvl', 'stype']}
-    extra={[{ l: 'People', ic: '👥', cell: (r) => <Backlinks from="con" field="skills" target={`sk:${r.id}`} name="name" /> }]} />
+    extra={[timeCol, { l: 'People', ic: '👥', cell: (r) => <Backlinks from="con" field="skills" target={`sk:${r.id}`} name="name" /> }]} />
   );
 }
 
