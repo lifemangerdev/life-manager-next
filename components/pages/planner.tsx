@@ -24,7 +24,7 @@ import { t as tr } from '@/lib/i18n';
 import { DAYS, dateTimeInZone, fmtDate, fmtDateTime, fmtTime, ld, money, today, hijri, weekDays, weekPos, weekStartOf, fmtMins, sumOf } from '@/lib/util';
 import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
-import { AddPopup, ArchivedFold, Card, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
+import { AddPopup, ArchivedFold, Card, Popup, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
 import { takeFindInList, AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder, onMobile } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
@@ -2707,6 +2707,60 @@ function RecoverIdeal() {
   );
 }
 
+/**
+ * 📋 Copy from early morning: most of a night owl's day is the same activities, so pick them from ✨ Ideal schedule
+ * (early morning) and they're added to 🦉 night owl as they are (unticked, with their sub-activities), to move to their
+ * late times there. The ones night owl already has (same name) aren't picked to start with.
+ */
+export function CopyToOwl() {
+  const { list, add } = useStore();
+  const [open, setOpen] = useState(false);
+  const src = list('schi').filter((r: any) => String(r.title || '').trim());
+  const name = (r: any) => String(r.title || '').trim().toLowerCase();
+  const have = new Set(list('scho').map(name));
+  const [sel, setSel] = useState<Set<string>>(new Set());
+  const start = () => { setSel(new Set(src.filter((r: any) => !have.has(name(r))).map((r: any) => String(r.id)))); setOpen(true); };
+  const flip = (id: string) => setSel((cur) => { const n = new Set(cur); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const copy = () => {
+    const now = new Date().toISOString();
+    src.filter((r: any) => sel.has(String(r.id))).forEach((r: any, i: number) => {
+      // this day's own marks (ticks, a day's times, removed days) and links to the early-morning list stay behind
+      const { id: _id, done: _d, missed: _m, ticks: _t, times: _tm, skip: _s, edited: _e, stepsOf: _so, isHab: _h, ...rest } = r;
+      add('scho', { ...rest, id: Date.now() + i, sub: untick(r.sub), created: now });
+    });
+    setOpen(false);
+  };
+  if (!src.length) return null;
+  const order = [...src].sort((a: any, b: any) => String(a.from || '99').localeCompare(String(b.from || '99')));
+  return (
+    <>
+      <button type="button" className="fclear owl-copy" onClick={start} title="Add activities from ✨ Ideal schedule (early morning) to this night-owl day">📋 Copy from early morning</button>
+      {open ? (
+        <Popup title="📋 Copy from ✨ Ideal schedule (early morning)" onClose={() => setOpen(false)}>
+          <p className="mu" style={{ marginTop: 0 }}>Tick the activities your night-owl day has too: they’re added here as they are, and you change their times here (the early-morning schedule stays as it is).</p>
+          <div style={{ display: 'flex', gap: 8, margin: '0 0 8px' }}>
+            <button type="button" className="fclear" onClick={() => setSel(new Set(src.map((r: any) => String(r.id))))}>☑️ All</button>
+            <button type="button" className="fclear" onClick={() => setSel(new Set())}>☐ None</button>
+          </div>
+          <div className="owl-copy-list" style={{ display: 'grid', gap: 4, maxHeight: '50vh', overflow: 'auto' }}>
+            {order.map((r: any) => (
+              <label key={r.id} className="mini-tick" style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                <input type="checkbox" checked={sel.has(String(r.id))} onChange={() => flip(String(r.id))} aria-label={r.title} />
+                <span style={{ flex: 1 }}>{r.title}{r.from ? <small className="mu"> · {fmtTime(r.from)}{r.to ? `–${fmtTime(r.to)}` : ''}</small> : null}</span>
+                {have.has(name(r)) ? <small className="mu">🦉 already here</small> : null}
+              </label>
+            ))}
+          </div>
+          <div className="modal-act">
+            <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setOpen(false)}>Cancel</button>
+            <button type="button" className="btn" disabled={!sel.size} onClick={copy}>📋 Copy {sel.size} activit{sel.size === 1 ? 'y' : 'ies'}</button>
+          </div>
+        </Popup>
+      ) : null}
+    </>
+  );
+}
+
 export function ScheduleIdeal() {
   const { list, patch } = useStore();
   const actFill = useActivityFill('schi', 'title');
@@ -2890,7 +2944,7 @@ export function ScheduleIdeal() {
             <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
             <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
           </div>
-          <button type="button" className="fclear" onClick={() => printSchedule(list, 'scho', 'Ideal schedule (night owl)', false)}>🖨️ Print night-owl schedule</button>
+          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><CopyToOwl /><button type="button" className="fclear" onClick={() => printSchedule(list, 'scho', 'Ideal schedule (night owl)', false)}>🖨️ Print night-owl schedule</button></span>
         </div>
         {mode === 'day' ? <><SunLine day={today()} onSettings={() => navTo('set', 'x')} /><DayTimeline k="scho" only={biz === '*' ? undefined : mine} /></> : <>
         {dvO.tabs}
@@ -2907,7 +2961,7 @@ export function ScheduleIdeal() {
           freeze
           editInName
           hideCols={[...(dvO.hideCols || []), ...sideCols]}
-          empty={bizName ? `Nothing in ${bizName}’s night-owl schedule yet.` : 'No activities in your night-owl schedule yet: ＋ add your late-riser day.'}
+          empty={bizName ? `Nothing in ${bizName}’s night-owl schedule yet.` : 'No activities in your night-owl schedule yet: 📋 copy them from early morning, or ＋ add your late-riser day.'}
           duplicable
           photoInTitle
           filter={(r) => mine(r) && (!dvO.filter || dvO.filter(r))}

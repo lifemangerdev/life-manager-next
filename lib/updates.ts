@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-19 10:35 🦉 Ideal schedule (night owl): 📋 Copy from early morning: tick the activities it shares with your early-morning day and they’re added, to move to their late times',
       '@2026-11-19 10:20 🗒️ Notes: 🗑️ Delete a note from its edit page (asks first; restore it from Deleted items)',
       '@2026-11-19 10:15 🗒️ Notes: 🎨 give a note a background colour (red, orange, yellow, green, teal, blue, purple, pink, brown, grey), in the cards and the table',
       '@2026-11-19 10:00 🗓️ Schedule: ✨ Ideal schedule is now “Ideal schedule (early morning)”, and a new 🦉 Ideal schedule (night owl) tab plans your late-riser day as its own list (Activities or Day view)',
