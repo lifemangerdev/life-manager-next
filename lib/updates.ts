@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-19 12:45 📖 Words: Meaning is optional',
       '@2026-11-19 12:35 🛠️ Study › Skills: ✋ drag skills into your own order (↺ Reset order puts it back)',
       '@2026-11-19 12:25 🛠️ Skills: ▶ start the Time Tracker on a skill, and ⏱️ see the time invested in each',
       '@2026-11-19 12:15 🛠️ Skills: the add / edit form in 📝 Main (name, type, cover, level, started on) and 🗂️ Other (status, learned from, certificate, notes, more photos)',
