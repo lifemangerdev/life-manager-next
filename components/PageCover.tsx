@@ -115,7 +115,7 @@ const patternOf = (emoji: string[]) => {
   return `url("data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}")`;
 };
 
-function DefaultCover({ page }: { page: string }) {
+export function DefaultCover({ page }: { page: string }) {
   const [from, to, emoji] = lookFor(page);
   return (
     <div className="cover-def" style={{ backgroundImage: `${patternOf(emoji)}, linear-gradient(120deg, ${from}, ${to})` }} aria-hidden="true">

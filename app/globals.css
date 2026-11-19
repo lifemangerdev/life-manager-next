@@ -1329,3 +1329,4 @@ input.same-as{opacity:.6;cursor:not-allowed}
 :root[data-theme="dark"] .sk-want-to-learn{background:#4a3220;color:#fbd7a8}:root[data-theme="dark"] .sk-learning{background:#1f3048;color:#bcd5f7}:root[data-theme="dark"] .sk-have-it{background:#233d26;color:#bfe8bb}
 @media(prefers-color-scheme:dark){:root[data-theme="auto"] .sk-want-to-learn{background:#4a3220;color:#fbd7a8}:root[data-theme="auto"] .sk-learning{background:#1f3048;color:#bcd5f7}:root[data-theme="auto"] .sk-have-it{background:#233d26;color:#bfe8bb}}
 .sfold .card.sf-miss{display:none!important}.sfold .card.sf-hit.folded>:not(h3){display:revert!important}.set-search{flex:1 1 220px;max-width:420px;margin-right:auto}
+.hc-cover-def{overflow:hidden}.hc-cover-def .cover-def{height:110px}

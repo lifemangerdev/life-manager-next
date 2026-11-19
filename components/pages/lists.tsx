@@ -174,19 +174,19 @@ export function StudyOverview() {
         <Stat l="🎓 Courses in progress" v={n('crs', 'In progress')} />
       </Stats>
       <div className="hg">
-        <HomeCard go="study:word" icon="🔤" title="Words" rows={[['Words', words.length], ['Archived', list('word').filter((w: any) => w.arch).length]]} />
-        <HomeCard go="study:subj" icon="📘" title="Subjects" rows={[['Subjects', n('wsub')], ['Words in a subject', words.filter((w: any) => w.subj).length]]} />
-        <HomeCard go="study:sk" icon="🛠️" title="Skills" rows={[['Skills', n('sk')]]} />
-        <HomeCard go="study:edu" icon="🏫" title="Educational Institutes" rows={[['Institutes', n('edu')]]} />
-        <HomeCard go="study:qt" icon="💬" title="Quotes" rows={[['Quotes', n('qt')], ['Favourites', list('qt').filter((q: any) => q.fav).length]]} />
-        <HomeCard go="study:bk" icon="📖" title="Books" rows={[['Finished', of('bk', 'Finished')], ['Reading', n('bk', 'Reading')], ['To read', n('bk', 'To read')]]} />
-        <HomeCard go="study:mv" icon="🎬" title="Movies" rows={[['Watched', of('mv', 'Watched')], ['Watching', n('mv', 'Watching')], ['To watch', n('mv', 'To watch')]]} />
-        <HomeCard go="study:mus" icon="🎵" title="Favourite Music" rows={[['Songs', n('mus')], ['Singers', new Set(list('mus').map((x: any) => String(x.artist || '').trim()).filter(Boolean)).size]]} />
-        <HomeCard go="study:crs" icon="🎓" title="Courses" rows={[['Completed', of('crs', 'Completed')], ['In progress', n('crs', 'In progress')], ['Want to take', n('crs', 'Want to take')]]} />
-        <HomeCard go="study:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
-        <HomeCard go="study:dcm" icon="📽️" title="Documentaries" rows={[['Watched', of('dcm', 'Watched')], ['To watch', n('dcm', 'To watch')]]} />
-        <HomeCard go="study:pod" icon="🎙️" title="Podcasts" rows={[['Listened', of('pod', 'Listened')], ['Listening', n('pod', 'Listening')], ['To listen', n('pod', 'To listen')]]} />
-        <HomeCard go="study:blog" icon="📰" title="Blogs" rows={[['Read', of('blog', 'Read')], ['Reading', n('blog', 'Reading')], ['To read', n('blog', 'To read')]]} />
+        <HomeCard cover defCover go="study:word" icon="🔤" title="Words" rows={[['Words', words.length], ['Archived', list('word').filter((w: any) => w.arch).length]]} />
+        <HomeCard cover defCover go="study:subj" icon="📘" title="Subjects" rows={[['Subjects', n('wsub')], ['Words in a subject', words.filter((w: any) => w.subj).length]]} />
+        <HomeCard cover defCover go="study:sk" icon="🛠️" title="Skills" rows={[['Skills', n('sk')]]} />
+        <HomeCard cover defCover go="study:edu" icon="🏫" title="Educational Institutes" rows={[['Institutes', n('edu')]]} />
+        <HomeCard cover defCover go="study:qt" icon="💬" title="Quotes" rows={[['Quotes', n('qt')], ['Favourites', list('qt').filter((q: any) => q.fav).length]]} />
+        <HomeCard cover defCover go="study:bk" icon="📖" title="Books" rows={[['Finished', of('bk', 'Finished')], ['Reading', n('bk', 'Reading')], ['To read', n('bk', 'To read')]]} />
+        <HomeCard cover defCover go="study:mv" icon="🎬" title="Movies" rows={[['Watched', of('mv', 'Watched')], ['Watching', n('mv', 'Watching')], ['To watch', n('mv', 'To watch')]]} />
+        <HomeCard cover defCover go="study:mus" icon="🎵" title="Favourite Music" rows={[['Songs', n('mus')], ['Singers', new Set(list('mus').map((x: any) => String(x.artist || '').trim()).filter(Boolean)).size]]} />
+        <HomeCard cover defCover go="study:crs" icon="🎓" title="Courses" rows={[['Completed', of('crs', 'Completed')], ['In progress', n('crs', 'In progress')], ['Want to take', n('crs', 'Want to take')]]} />
+        <HomeCard cover defCover go="study:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
+        <HomeCard cover defCover go="study:dcm" icon="📽️" title="Documentaries" rows={[['Watched', of('dcm', 'Watched')], ['To watch', n('dcm', 'To watch')]]} />
+        <HomeCard cover defCover go="study:pod" icon="🎙️" title="Podcasts" rows={[['Listened', of('pod', 'Listened')], ['Listening', n('pod', 'Listening')], ['To listen', n('pod', 'To listen')]]} />
+        <HomeCard cover defCover go="study:blog" icon="📰" title="Blogs" rows={[['Read', of('blog', 'Read')], ['Reading', n('blog', 'Reading')], ['To read', n('blog', 'To read')]]} />
       </div>
       <Card title="🕒 Recently added">
         {recent.length ? recent.map((x, i) => (

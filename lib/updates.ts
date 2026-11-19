@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-19 14:35 📚 Study › Overview: each card shows its page’s cover photo (your own, else the page’s built-in cover)',
       '@2026-11-19 14:20 🎯 Habits: 💭 Why is required when adding or editing a habit',
       '@2026-11-19 14:10 ⚙️ Settings: 🔎 a search bar: only the boxes that match stay (opened, if folded)',
       '@2026-11-19 13:55 🗓️ Schedule: ⏱ Now in the 📋 Activities view too (ideal early morning, night owl and current schedule), with the now line in All and Today',
