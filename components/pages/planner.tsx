@@ -2830,8 +2830,25 @@ export function IdealBothTimes({ mine = () => true }: { mine?: (r: any) => boole
   );
 }
 
+/** ⚙️ Schedule › Settings: which ideal schedule is on (🌅 early bird or 🦉 night owl); the Schedule page opens on it. */
+export function ScheduleSettings() {
+  const { S, setKey } = useStore();
+  const on = S.prof?.schedOn === 'owl' ? 'owl' : 'early';
+  const pick = (v: 'early' | 'owl') => setKey('prof', { ...(S.prof || {}), schedOn: v });
+  return (
+    <Card title="⚙️ Which schedule is on?">
+      <p className="mu" style={{ margin: '0 0 8px', fontSize: 13 }}>The Schedule page opens on the one that’s on.</p>
+      {([['early', '🌅 Early bird', 'Ideal schedule (early morning)'], ['owl', '🦉 Night owl', 'Ideal schedule (night owl)']] as const).map(([v, l, d]) => (
+        <label key={v} className="mini-tick" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0' }}>
+          <input type="radio" name="sched-on" value={v} checked={on === v} onChange={() => pick(v)} /> <b>{l}</b> <small className="mu">· {d}</small>
+        </label>
+      ))}
+    </Card>
+  );
+}
+
 export function ScheduleIdeal() {
-  const { list, patch } = useStore();
+  const { S, list, patch } = useStore();
   const actFill = useActivityFill('schi', 'title');
   const navTo = useContext(NavCtx);
   const sameSteps = useSameSteps('schi');
@@ -2849,9 +2866,14 @@ export function ScheduleIdeal() {
   const sideOf = (r: any) => (bizIds(r).length ? (r.share === 'Both' ? 'Both' : 'Work') : r.share || 'Personal');
   const ideal = useIdealLink();
   // ✨ Ideal schedule (every activity, with its repeat tabs) · 📅 Today's · 🌅 Tomorrow's: remembered in this browser
-  const [which, setWhichState] = useState<'both' | 'ideal' | 'owl' | 'today' | 'tomorrow'>('today');
-  useEffect(() => { try { const w = localStorage.getItem('lifemgr-sched-day'); if (w === 'both' || w === 'ideal' || w === 'owl' || w === 'today' || w === 'tomorrow') setWhichState(w); } catch {} }, []);
-  const setWhich = (w: 'both' | 'ideal' | 'owl' | 'today' | 'tomorrow') => { setWhichState(w); try { localStorage.setItem('lifemgr-sched-day', w); } catch {} };
+  const [which, setWhichState] = useState<'both' | 'ideal' | 'owl' | 'today' | 'tomorrow' | 'set'>('today');
+  // ⚙️ the schedule that's on (Settings) is what the page opens on; before one is picked, the tab you had last
+  const schedOn = S.prof?.schedOn;
+  useEffect(() => {
+    if (schedOn === 'owl' || schedOn === 'early') { setWhichState(schedOn === 'owl' ? 'owl' : 'ideal'); return; }
+    try { const w = localStorage.getItem('lifemgr-sched-day'); if (w === 'both' || w === 'ideal' || w === 'owl' || w === 'today' || w === 'tomorrow' || w === 'set') setWhichState(w); } catch {}
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const setWhich = (w: 'both' | 'ideal' | 'owl' | 'today' | 'tomorrow' | 'set') => { setWhichState(w); try { localStorage.setItem('lifemgr-sched-day', w); } catch {} };
   const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return ld(d); })();
   const date = which === 'tomorrow' ? tomorrow : today();
   const dv = useScheduleDays('schi', '');
@@ -2879,8 +2901,8 @@ export function ScheduleIdeal() {
   const bizs = list('biz').filter((b: any) => !b.status || b.status === 'Active');
   const dayTabs = (
     <div className="sub sched-which" role="tablist" aria-label="Which schedule">
-      {([['both', '✨ Ideal schedule (all)'], ['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule']] as const).map(([w, l]) => (
-        <button key={w} type="button" role="tab" aria-selected={which === w} className={which === w ? 'on' : ''} onClick={() => setWhich(w)} title={w === 'both' ? 'Every activity with its early-morning and night-owl times, side by side' : w === 'ideal' ? 'Every activity, at its ideal time (an early-morning day)' : w === 'owl' ? 'Your ideal day as a night owl: its own activities and times' : fmtDate(w === 'today' ? today() : tomorrow)}>{l}</button>
+      {([['both', '✨ Ideal schedule (all)'], ['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule'], ['set', '⚙️ Settings']] as const).map(([w, l]) => (
+        <button key={w} type="button" role="tab" aria-selected={which === w} className={which === w ? 'on' : ''} onClick={() => setWhich(w)} title={w === 'set' ? 'Which schedule is on' : w === 'both' ? 'Every activity with its early-morning and night-owl times, side by side' : w === 'ideal' ? 'Every activity, at its ideal time (an early-morning day)' : w === 'owl' ? 'Your ideal day as a night owl: its own activities and times' : fmtDate(w === 'today' ? today() : tomorrow)}>{l}</button>
       ))}
     </div>
   );
@@ -2948,6 +2970,7 @@ export function ScheduleIdeal() {
     // ✨ early morning (the one Today's and Tomorrow's follow) or 🦉 night owl: the same page, each its own list
     if (which === 'owl') return owlBody(biz, mine, bizName, sideCols);
     if (which === 'both') return <>{dayTabs}<IdealBothTimes mine={mine} /></>;
+    if (which === 'set') return <>{dayTabs}<ScheduleSettings /></>;
     const inTab = dv.rows.filter(mine);
     return (
       <>

@@ -27,3 +27,20 @@ it('🦉 Ideal schedule (night owl): its own tab and list, beside ✨ Ideal sche
   expect(el.textContent).toContain('Wake up');
   expect(el.textContent).not.toContain('Late breakfast');
 });
+
+it('⚙️ Schedule › Settings: the schedule that’s on is where the page opens', async () => {
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  localStorage.setItem('lifemgr-sched-day', 'today');
+  store.S.prof = { schedOn: 'owl' };
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
+  expect(el.querySelector('.sched-which button[aria-selected=true]')?.textContent).toBe('🦉 Ideal schedule (night owl)');
+  store.setKey = (k: string, v: any) => { store.S[k] = v; };
+  await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /Settings/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  await act(async () => { (el.querySelector('input[name=sched-on][value=early]') as HTMLInputElement).click(); });
+  expect(store.S.prof.schedOn).toBe('early');
+  const el2 = document.createElement('div'); document.body.append(el2);
+  await act(async () => { createRoot(el2).render(h(ScheduleIdeal)); });
+  expect(el2.querySelector('.sched-which button[aria-selected=true]')?.textContent).toBe('✨ Ideal schedule (early morning)');
+  store.S.prof = {};
+});

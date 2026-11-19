@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-19 11:55 🗓️ Schedule › ⚙️ Settings: pick which schedule is on (🌅 early bird or 🦉 night owl); the Schedule page opens on it',
       '@2026-11-19 11:40 ⏱️ Time tracker: ✏️ Edit the running entry (what, when it started, planned minutes, category, tags, business): it keeps running',
       '@2026-11-19 11:20 🗓️ ✨ Ideal schedule (all): turn an activity On / Off for 🌅 early morning or 🦉 night owl: off, it’s left out of that schedule (Day view, Today’s, reminders) and its times are kept',
       '@2026-11-19 11:00 🗓️ Schedule: ✨ Ideal schedule (all): every activity once, with its 🌅 early-morning and 🦉 night-owl start and end side by side to change (a time set where it isn’t yet adds it there)',
