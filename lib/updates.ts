@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-19 13:55 🗓️ Schedule: ⏱ Now in the 📋 Activities view too (ideal early morning, night owl and current schedule), with the now line in All and Today',
       '@2026-11-19 13:40 🎯 Habits: no Reminder sound on each habit; one 🔊 Habit sound for all of them in Settings › Reminders',
       '@2026-11-19 13:30 🛠️ Skills: in the gallery, each card shows its status as a coloured chip (🎯 Want to learn, 📖 Learning, ✅ Have it)',
       '@2026-11-19 13:15 🎯 Habits: 🔊 Reminder sound for each habit (as schedule activities have), and 🕰️ Time of day fills itself in from the start (or end) time',

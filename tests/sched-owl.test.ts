@@ -44,3 +44,14 @@ it('⚙️ Schedule › Settings: the schedule that’s on is where the page ope
   expect(el2.querySelector('.sched-which button[aria-selected=true]')?.textContent).toBe('✨ Ideal schedule (early morning)');
   store.S.prof = {};
 });
+
+it('⏱ Now shows in the 📋 Activities view of the ideal schedules', async () => {
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  localStorage.setItem('lifemgr-sched-day', 'ideal'); localStorage.setItem('lifemgr-schi-mode', 'list');
+  store.S.prof = {};
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
+  expect(el.querySelector('.now-btn')).toBeTruthy();
+  await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /night owl/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  expect(el.querySelector('.now-btn')).toBeTruthy();
+});

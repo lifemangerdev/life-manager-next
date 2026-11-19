@@ -2100,7 +2100,7 @@ export function ScheduleWeek() {
         <>
           {S.prof?.useIdeal ? <p className="card" role="status" style={{ padding: '10px 14px', borderLeft: '4px solid var(--rd)', margin: '0 0 10px' }}>⏸️ <b>Current schedule is off</b> — the Ideal schedule is on, so reminders and Now / Next follow it. Turn it off on the Ideal Schedule page to use this one again.</p> : null}
           <Hint>How your week actually runs. Pick how often an activity repeats (for weekly, tick its days). The Overview page shows what’s on today. Tick “Also a habit?” to track it in Habits too — photo, repeat, days, start date, start / end time and category stay the same in both.</Hint>
-          <PrintBtn label="Print schedule" onClick={() => printSchedule(list, 'sch', 'Current schedule')} />
+          <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}><PrintBtn label="Print schedule" onClick={() => printSchedule(list, 'sch', 'Current schedule')} /><NowBtn /></span>
           <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}><FoldAllSubs rows={dv.rows} />{past.asOf ? null : <ResetSubs k="sch" />}</div>
           {dv.tabs}
           {/* keyed by view so the add form starts on that view's repeat */}
@@ -2977,10 +2977,14 @@ export function ScheduleIdeal() {
         {dayTabs}
         <Hint>Your schedule as you’d like it on an early-morning day, every activity at its ideal time. Today’s and Tomorrow’s schedule start from it, and you can change a day’s times there without changing this. Keep late hours some days? Plan that day in 🦉 Ideal schedule (night owl).</Hint>
         <div className="lbar" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-          <div className="vtog" role="group" aria-label="Schedule view">
-            <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
-            <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
-          </div>
+          <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="vtog" role="group" aria-label="Schedule view">
+              <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
+              <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
+            </div>
+            {/* ⏱ Now: to the current time in the Activities list too (the Day view has its own) */}
+            {mode === 'list' ? <NowBtn /> : null}
+          </span>
           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><RecoverIdeal /><button type="button" className="fclear" onClick={() => printSchedule(list, 'schi', 'Ideal schedule (early morning)', false)}>🖨️ Print ideal schedule</button></span>
         </div>
         {/* 🌅 sunrise and sunset: a line over the Day view (today); in the list they're lines between the activities */}
@@ -3004,7 +3008,7 @@ export function ScheduleIdeal() {
           editInName
           // a business's tab shows the Work category, not the life area (always Work there); 👤 Personal the other way round
           hideCols={[...(dv.hideCols || []), ...sideCols]}
-          nowLine={dv.view === 'today' ? 'from' : undefined}
+          nowLine={dv.view === 'today' || !dv.view ? 'from' : undefined}
           empty={bizName ? `Nothing in ${bizName}’s ideal schedule${dv.view ? ` for ${dv.label.toLowerCase()}` : ''} yet.` : dv.view ? `Nothing in your ideal schedule for ${dv.label.toLowerCase()}.` : 'No activities in your ideal schedule yet.'}
           duplicable
           photoInTitle
@@ -3033,10 +3037,14 @@ export function ScheduleIdeal() {
         {dayTabs}
         <Hint>Your ideal day as a night owl: the activities and times for when you sleep late and wake late. It’s a plan of its own, kept apart from ✨ Ideal schedule (early morning), which Today’s and Tomorrow’s schedule follow.</Hint>
         <div className="lbar" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
-          <div className="vtog" role="group" aria-label="Schedule view">
-            <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
-            <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
-          </div>
+          <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div className="vtog" role="group" aria-label="Schedule view">
+              <button type="button" className={mode === 'list' ? 'on' : ''} aria-pressed={mode === 'list'} onClick={() => setMode('list')}>📋 Activities</button>
+              <button type="button" className={mode === 'day' ? 'on' : ''} aria-pressed={mode === 'day'} onClick={() => setMode('day')}>🕒 Day</button>
+            </div>
+            {/* ⏱ Now: to the current time in the Activities list too (the Day view has its own) */}
+            {mode === 'list' ? <NowBtn /> : null}
+          </span>
           <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><CopyToOwl /><button type="button" className="fclear" onClick={() => printSchedule(list, 'scho', 'Ideal schedule (night owl)', false)}>🖨️ Print night-owl schedule</button></span>
         </div>
         {mode === 'day' ? <><SunLine day={today()} onSettings={() => navTo('set', 'x')} /><DayTimeline k="scho" only={biz === '*' ? undefined : mine} /></> : <>
@@ -3049,6 +3057,7 @@ export function ScheduleIdeal() {
           timeMarks={sunMarks}
           asOf={pastO.asOf}
           timeOrder={{ field: 'from', start: owlOrder }}
+          nowLine={dvO.view === 'today' || !dvO.view ? 'from' : undefined}
           doneTick={pastO.doneTick || schTickO}
           line={schLine}
           freeze
