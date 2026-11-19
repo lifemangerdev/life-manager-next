@@ -29,3 +29,13 @@ it('✋ Skills can be arranged by dragging (each row has a handle)', async () =>
   await act(async () => { createRoot(el).render(h(Skills)); });
   expect(el.querySelectorAll('.draghd').length).toBeGreaterThanOrEqual(2);
 });
+
+it('🔖 a skill card shows its status as a chip (gallery)', async () => {
+  localStorage.setItem('lifemgr-view-sk', 'gallery');
+  const { Skills } = await import('@/components/pages/lists');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Skills)); });
+  const chip = el.querySelector('.sk-chip.sk-learning');
+  expect(chip?.textContent).toBe('📖 Learning');
+  expect([...el.querySelectorAll('.cgrid dt')].some((d) => /Status/.test(d.textContent || ''))).toBe(false);
+});
