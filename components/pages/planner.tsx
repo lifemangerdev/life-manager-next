@@ -1937,12 +1937,13 @@ function useScheduleDays(k: string, first = 'today') {
   const short = (d: string) => new Date(d + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   const tabs = (
     <div className="sub" role="tablist" aria-label="Day">
+      {/* All first, then the days */}
+      <button role="tab" aria-selected={view === ''} className={view === '' ? 'on' : ''} onClick={() => setView('')}>All ({rows.length})</button>
       {days.map(([v, l, d]) => (
         <button key={v} role="tab" aria-selected={view === v} className={view === v ? 'on' : ''} onClick={() => setView(v)} title={fmtDate(d)}>
           {l}{v === 'sat' || v === 'sun' || v === 'yesterday' ? ` · ${short(d)}` : ''} ({due(d).length})
         </button>
       ))}
-      <button role="tab" aria-selected={view === ''} className={view === '' ? 'on' : ''} onClick={() => setView('')}>All ({rows.length})</button>
     </div>
   );
   const date = day ? day[2] : '';
