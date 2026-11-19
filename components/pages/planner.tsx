@@ -653,7 +653,7 @@ function printSchedule(list: (k: string) => any[], k: string, title: string, sho
     if (x.rec && x.rec !== 'Daily') return x.rec + (x.start ? ` (from ${fmtDate(x.start)})` : '');
     return 'Every day';
   };
-  const rows = [...list(k)]
+  const rows = list(k).filter((x: any) => !x.off) // ⏸️ turned off: not printed
     .sort((a: any, b: any) => String(a.from || '99').localeCompare(String(b.from || '99')))
     .map((x: any) => [x.from ? fmtTime(x.from) + (x.to ? ' ~ ' + fmtTime(x.to) : '') : 'Anytime', fmtSpan(spanMins(x.from, x.to)), x.title || '', ...(showRepeat ? [repeat(x)] : []), x.cat || '']);
   const head = ['Time', 'Duration', 'Activity', ...(showRepeat ? ['Repeats'] : []), 'Category'];
@@ -681,6 +681,8 @@ export const hStreak = (h: any) => {
  * Monthly / quarterly / yearly / 5-yearly ones fall on the day of `start` (the 1st of the month when there's no start date).
  */
 export function occursOn(x: any, d: string) {
+  // ⏸️ turned off in ✨ Ideal schedule (all): not on any day of its schedule until it's turned on again
+  if (x?.off) return false;
   const dayName = (value: string) => {
     const key = String(value || '').trim();
     return DAYS.find((day) => day.toLowerCase() === key.toLowerCase() || key.toLowerCase().startsWith(day.toLowerCase())) || key;
@@ -1932,7 +1934,7 @@ function useScheduleDays(k: string, first = 'today') {
   const [view, setView] = useState(() => (findingIn(k) ? '' : first));
   const days = scheduleDays();
   const day = days.find((d) => d[0] === view);
-  const rows = list(k);
+  const rows = list(k).filter((x: any) => !x.off); // ⏸️ turned off: left out
   const due = (d: string) => rows.filter((x: any) => occursOn(x, d));
   const short = (d: string) => new Date(d + 'T12:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
   const tabs = (
@@ -2782,28 +2784,41 @@ export function IdealBothTimes({ mine = () => true }: { mine?: (r: any) => boole
     add(k, { ...rest, id: Date.now(), sub: untick(other.sub), from: f === 'from' ? v : '', to: f === 'to' ? v : '', created: new Date().toISOString() });
   };
   const cell = (k: 'schi' | 'scho', row: any, other: any, f: 'from' | 'to', label: string) => (
-    <td><input type="time" key={`${k}-${row?.id || 'new'}-${row?.[f] || ''}`} defaultValue={row?.[f] || ''} aria-label={label} className={row ? '' : 'ib-new'} title={row ? undefined : 'Not in this schedule yet: setting a time adds it'}
+    <td><input type="time" key={`${k}-${row?.id || 'new'}-${row?.[f] || ''}`} defaultValue={row?.[f] || ''} aria-label={label} className={row ? (row.off ? 'ib-dim' : '') : 'ib-new'} title={row ? undefined : 'Not in this schedule yet: setting a time adds it'}
       onBlur={(e) => set(k, row, other, f, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /></td>
   );
   const span = (r: any) => (r?.from && r?.to ? fmtSpan(spanMins(r.from, r.to)) : '');
+  // ⏸️ on / off in each schedule: off keeps it (and its times) but leaves it out of that schedule; on for one it isn't
+  // in yet adds it there, at the other one's times
+  const onIn = (row: any) => !!row && !row.off;
+  const flip = (k: 'schi' | 'scho', row: any, other: any, on: boolean) => {
+    if (row) { patch(k, row.id, { off: !on, edited: new Date().toISOString() }); return; }
+    if (!on || !other) return;
+    const { id: _id, done: _d, missed: _m, ticks: _t, times: _tm, skip: _s, edited: _e, stepsOf: _so, isHab: _h, off: _o, ...rest } = other;
+    add(k, { ...rest, id: Date.now(), sub: untick(other.sub), created: new Date().toISOString() });
+  };
+  const tog = (k: 'schi' | 'scho', row: any, other: any, label: string) => (
+    <td className="ib-on"><label className="ib-switch" title={onIn(row) ? 'On: in this schedule (untick to leave it out)' : 'Off: not in this schedule (tick to put it in)'}>
+      <input type="checkbox" checked={onIn(row)} aria-label={label} onChange={(e) => flip(k, row, other, e.target.checked)} /> {onIn(row) ? 'On' : 'Off'}</label></td>
+  );
   return (
     <>
-      <Hint>Every activity of both ideal schedules, once each, with its start and end time on an 🌅 early-morning day and a 🦉 night-owl day. Change them here; a time set where the activity isn’t yet adds it to that schedule.</Hint>
+      <Hint>Every activity of both ideal schedules, once each, with its start and end time on an 🌅 early-morning day and a 🦉 night-owl day. Change them here; a time set where the activity isn’t yet adds it to that schedule. Turn one Off for a schedule to leave it out of that schedule (its times are kept for when you turn it On again).</Hint>
       {rows.length ? (
         <div className="card tw">
           <table className="ideal-both">
             <thead>
-              <tr><th rowSpan={2}>Activity</th><th colSpan={3} className="ib-early">🌅 Early morning</th><th colSpan={3} className="ib-owl">🦉 Night owl</th></tr>
-              <tr><th className="ib-early">Start</th><th className="ib-early">End</th><th className="ib-early">⏱️</th><th className="ib-owl">Start</th><th className="ib-owl">End</th><th className="ib-owl">⏱️</th></tr>
+              <tr><th rowSpan={2}>Activity</th><th colSpan={4} className="ib-early">🌅 Early morning</th><th colSpan={4} className="ib-owl">🦉 Night owl</th></tr>
+              <tr><th className="ib-early">On?</th><th className="ib-early">Start</th><th className="ib-early">End</th><th className="ib-early">⏱️</th><th className="ib-owl">On?</th><th className="ib-owl">Start</th><th className="ib-owl">End</th><th className="ib-owl">⏱️</th></tr>
             </thead>
             <tbody>
               {rows.map(({ n, e, o }) => {
                 const name = (e || o).title;
                 return (
-                  <tr key={n}>
+                  <tr key={n} className={(onIn(e) ? '' : ' ib-off-e') + (onIn(o) ? '' : ' ib-off-o')}>
                     <th scope="row">{(e || o).photo ? <AttImg att={(e || o).photo} alt="" className="logo" /> : null} {name}</th>
-                    {cell('schi', e, o, 'from', `${name}: early-morning start`)}{cell('schi', e, o, 'to', `${name}: early-morning end`)}<td className="mu">{span(e)}</td>
-                    {cell('scho', o, e, 'from', `${name}: night-owl start`)}{cell('scho', o, e, 'to', `${name}: night-owl end`)}<td className="mu">{span(o)}</td>
+                    {tog('schi', e, o, `${name}: in early morning`)}{cell('schi', e, o, 'from', `${name}: early-morning start`)}{cell('schi', e, o, 'to', `${name}: early-morning end`)}<td className="mu">{span(e)}</td>
+                    {tog('scho', o, e, `${name}: in night owl`)}{cell('scho', o, e, 'from', `${name}: night-owl start`)}{cell('scho', o, e, 'to', `${name}: night-owl end`)}<td className="mu">{span(o)}</td>
                   </tr>
                 );
               })}
@@ -2970,7 +2985,7 @@ export function ScheduleIdeal() {
           empty={bizName ? `Nothing in ${bizName}’s ideal schedule${dv.view ? ` for ${dv.label.toLowerCase()}` : ''} yet.` : dv.view ? `Nothing in your ideal schedule for ${dv.label.toLowerCase()}.` : 'No activities in your ideal schedule yet.'}
           duplicable
           photoInTitle
-          filter={(r) => mine(r) && (!dv.filter || dv.filter(r))}
+          filter={(r) => !r.off && mine(r) && (!dv.filter || dv.filter(r))}
           // a business's tab starts as Related to Work (for that business); 👤 Personal as Personal
           defaults={{ ...dv.defaults, ...(biz && biz !== '*' ? { biz, cat: 'Work', share: 'Work' } : biz === '' ? { share: 'Personal' } : {}) }}
           editable
@@ -3019,7 +3034,7 @@ export function ScheduleIdeal() {
           empty={bizName ? `Nothing in ${bizName}’s night-owl schedule yet.` : 'No activities in your night-owl schedule yet: 📋 copy them from early morning, or ＋ add your late-riser day.'}
           duplicable
           photoInTitle
-          filter={(r) => mine(r) && (!dvO.filter || dvO.filter(r))}
+          filter={(r) => !r.off && mine(r) && (!dvO.filter || dvO.filter(r))}
           defaults={{ ...dvO.defaults, ...(biz && biz !== '*' ? { biz, cat: 'Work', share: 'Work' } : biz === '' ? { share: 'Personal' } : {}) }}
           editable
           confirmDelete="activity"
