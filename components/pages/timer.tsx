@@ -6,7 +6,7 @@ import { createPortal } from 'react-dom';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { useStore } from '@/lib/store';
 import { daysAgo, fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
-import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
+import { Card, ChartModeToggle, Empty, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { Chips, Crud, Hint, SearchPick, setFieldValue } from '../Crud';
 import { BELL, breathAt, BREATH, breathSession, medLeft, MedStep, OM, roundSecs, SILENT } from '@/lib/breath';
 import { useUsage } from '@/lib/usage';
@@ -368,6 +368,30 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
   const run = S[RUN_KEY];
   const [now, setNow] = useState(Date.now());
   const [focus, setFocus] = useState(false);
+  // ✏️ the running entry being changed (what, since when, for how long, category, tags, business): it keeps running
+  const [editing, setEditing] = useState(false);
+  const [editErr, setEditErr] = useState('');
+  const saveRun = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const fd = new FormData(e.currentTarget);
+    const when = String(fd.get('since') || '');
+    const startAt = when ? new Date(when) : new Date(run.start);
+    if (isNaN(startAt.getTime()) || startAt.getTime() > Date.now()) { setEditErr('The start can’t be in the future.'); return; }
+    const plan = +(fd.get('plan') || 0);
+    const tags = [...new Set(fd.getAll('tags').flatMap((v) => String(v).split(',')).map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
+    const { plan: _p, tags: _t, ...rest } = run;
+    setKey(RUN_KEY, {
+      ...rest,
+      task: String(fd.get('task') || '').trim() || run.task || 'Untitled',
+      start: startAt.toISOString(),
+      ...(inWork ? { wcat: String(fd.get('wcat') || '') } : { cat: String(fd.get('cat') || run.cat || 'Other') }),
+      ...(fd.has('work') ? { work: String(fd.get('work') || '') } : {}),
+      ...(plan > 0 ? { plan } : {}),
+      ...(tags.length ? { tags } : {}),
+    });
+    setEditErr('');
+    setEditing(false);
+  };
   // the category picked in the start form (picking a task or habit sets it too); Subcategory shows only for Work
   const [cat, setCat] = useState(() => (cats.includes('Work') ? 'Work' : cats[0]));
   useEffect(() => {
@@ -413,9 +437,40 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
           {compact && onOpen ? <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onOpen}>Open</button> : null}
           {/* phones without the full screen feature still get the view, filling the page */}
           <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { document.documentElement.requestFullscreen?.().catch(() => {}); setFocus(true); }}>⛶ Focus</button>
+          <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { setEditErr(''); setEditing(true); }}>✏️ Edit</button>
           <button className="btn" style={{ background: 'var(--rd)', color: '#fff' }} onClick={stop}>⏹ Stop</button>
         </div>
         {focus ? <FocusView task={run.task} clock={clock} onClose={() => setFocus(false)} /> : null}
+        {editing ? (
+          <Popup title="✏️ Edit the running entry" onClose={() => setEditing(false)}>
+            <form className="tt-run-edit" onSubmit={saveRun} style={{ display: 'grid', gap: 10 }}>
+              <label>📝 What are you working on?<input name="task" defaultValue={run.task || ''} required /></label>
+              <label>▶️ Started at<input name="since" type="datetime-local" defaultValue={`${ld(new Date(run.start))}T${hhmm(new Date(run.start))}`} max={`${ld(new Date())}T${hhmm(new Date())}`} /></label>
+              <label>⏱️ For how long? (min)<input name="plan" type="number" min="1" inputMode="numeric" defaultValue={+run.plan > 0 ? run.plan : ''} placeholder="Optional, e.g. 25" /></label>
+              {inWork ? (areas.length ? (
+                <label>🧩 Business area<select name="wcat" defaultValue={run.wcat || ''}><option value="">—</option>{areas.map((a) => <option key={a} value={a}>{wcatIcon(every, a) ? `${wcatIcon(every, a)} ` : ''}{a}</option>)}</select></label>
+              ) : null) : (
+                <label>🏷️ Category<select name="cat" defaultValue={run.cat || ''}>{[...new Set([...(run.cat ? [run.cat] : []), ...cats])].map((c) => <option key={c} value={c}>{prodLabel(every(PROD_CATS_KEY), c)}</option>)}</select></label>
+              )}
+              <label>🔖 Tags<Chips f={TT_TAGS()} k="tt" hash initial={[].concat(run.tags || [])} /></label>
+              {(inWork || run.cat === 'Work' || run.work) && (jobs.length || bizs.length || gigs.length) ? (
+                <label>💼 Which business or job
+                  <select name="work" defaultValue={run.work || ''}>
+                    <option value="">—</option>
+                    {jobs.map((j: any) => <option key={j.id} value={String(j.id)}>{jobLabel(j)}</option>)}
+                    {bizs.map((b: any) => <option key={b.id} value={`biz:${b.id}`}>🏢 {b.name}</option>)}
+                    {gigs.map((x: any) => <option key={x.id} value={`frl:${x.id}`}>🤝 {x.client}{x.prof ? ` · ${x.prof}` : ''}</option>)}
+                  </select>
+                </label>
+              ) : null}
+              {editErr ? <p role="alert" style={{ color: 'var(--rd)', margin: 0 }}>{editErr}</p> : null}
+              <div className="modal-act">
+                <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => setEditing(false)}>Cancel</button>
+                <button className="btn">💾 Save</button>
+              </div>
+            </form>
+          </Popup>
+        ) : null}
       </div>
     );
   }
