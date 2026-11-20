@@ -5,7 +5,7 @@ import { scheduleTimerMatches, schPlanMins } from '@/lib/timerCore';
 import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
 import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
-import { bizIds, C, MOODS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle, delegIds } from '@/lib/config';
+import { bizIds, C, MOODS, PROB_KINDS, PROB_STATUS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle, delegIds } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
@@ -968,9 +968,20 @@ export function Habits() {
     }
   };
   const budgetsUnlink = (h: any) => list('bud').filter((b: any) => String(b.hab) === String(h.id)).forEach((b: any) => patch('bud', b.id, { hab: '', isHab: false }));
+  // 🧱 "Is it a problem also?": ticked, the habit gets (or keeps) a problem in Lists › Problems with its name; unticked or
+  // deleted, they're unlinked (the problem stays, with what you wrote in it)
+  const problemFollow = (h: any) => {
+    const linked = list('prob').filter((p: any) => String(p.fromHab) === String(h.id));
+    if (!h.isProb) { linked.forEach((p: any) => patch('prob', p.id, { fromHab: '' })); return; }
+    const now = new Date().toISOString();
+    if (!linked.length) add('prob', { id: Date.now() + 5, title: h.name, kind: PROB_KINDS[0], status: PROB_STATUS[0], since: today(), share: h.share || 'Personal', ...(h.biz ? { biz: h.biz } : {}), fromHab: h.id, created: now });
+    else linked.forEach((p: any) => { if (p.title !== h.name) patch('prob', p.id, { title: h.name, edited: now }); });
+  };
+  const problemUnlink = (h: any) => list('prob').filter((p: any) => String(p.fromHab) === String(h.id)).forEach((p: any) => patch('prob', p.id, { fromHab: '' }));
   // habits linked before the question existed open with it ticked, and their budget's cost
-  const prepHab = (h: any) => {
-    const b = list('bud').find((x: any) => String(x.hab) === String(h.id));
+  const prepHab = (h0: any) => {
+    const b = list('bud').find((x: any) => String(x.hab) === String(h0.id));
+    const h = h0.isProb === undefined && list('prob').some((p: any) => String(p.fromHab) === String(h0.id)) ? { ...h0, isProb: true } : h0;
     return b && h.isBud === undefined ? { ...h, isBud: true, cost: b.ideal ?? '' } : h;
   };
   const nav = useContext(NavCtx);
@@ -1380,9 +1391,9 @@ export function Habits() {
             // added on a tab, it repeats as that tab says (All: daily)
             defaults={{ rec: recTab === 'All' ? 'Daily' : recTab }}
             onChange={actFill.onChange}
-            onAdded={(r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); actFill.onAdded(r); }}
-            onEdited={(_, r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); }}
-            onDeleted={(r) => { link.habGone(r); budgetsUnlink(r); }}
+            onAdded={(r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); problemFollow(r); actFill.onAdded(r); }}
+            onEdited={(_, r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); problemFollow(r); }}
+            onDeleted={(r) => { link.habGone(r); budgetsUnlink(r); problemUnlink(r); }}
             prepEdit={prepHab}
             parentField="parent"
             // a sub-habit is added with ↳＋ Sub-habit on its main habit, not by picking one in the form

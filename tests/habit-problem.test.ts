@@ -1,13 +1,14 @@
 import { expect, it } from 'vitest';
+import { readFileSync } from 'fs';
 import { C } from '@/lib/config';
-import { idsIn } from '@/lib/idLinks';
 
-it('🧱 a habit links its problems (searched, or added new); the problem form no longer asks for habits', () => {
-  const f = C.hab.f.find((x) => x.n === 'prob')!;
-  expect(f).toMatchObject({ t: 'ref', ref: 'prob', many: true, opt: true, search: true, addNew: 'problem' });
-  expect(C.hab.sections![0][1]).toContain('prob');
-  expect(C.prob.f.some((x) => x.n === 'hab')).toBe(false);
-  expect(idsIn(['7', 8])).toEqual(['7', '8']);
-  expect(idsIn('7, 8')).toEqual(['7', '8']);
-  expect(idsIn(undefined)).toEqual([]);
+it('🧱 a habit asks “Is it a problem also?” (not which problem it tackles); ticked, it goes to Problems', () => {
+  expect(C.hab.f.some((x) => x.n === 'prob')).toBe(false);
+  expect(C.hab.f.find((x) => x.n === 'isProb')).toMatchObject({ t: 'checkbox', l: 'Is it a problem also?' });
+  expect(C.hab.sections![0][1]).toContain('isProb');
+  expect(C.prob.f.find((x) => x.n === 'fromHab')).toMatchObject({ hide: true });
+  const src = readFileSync('components/pages/planner.tsx', 'utf8');
+  expect(src).toContain("add('prob', { id: Date.now() + 5, title: h.name, kind: PROB_KINDS[0], status: PROB_STATUS[0]");
+  expect(src).toMatch(/onAdded=\{\(r\) => \{[^}]*problemFollow\(r\)/);
+  expect(src).toMatch(/onEdited=\{\(_, r\) => \{[^}]*problemFollow\(r\)/);
 });

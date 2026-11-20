@@ -27,7 +27,6 @@ import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, 
 import { budgetOf } from './finance';
 import { useBizAreas } from '../useBizAreas';
 import { syncBackLinks } from '@/lib/backlinks';
-import { idsIn } from '@/lib/idLinks';
 import { regionOfPlace } from '@/lib/geo';
 import { hasWorkRole, Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerFor, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
@@ -3762,9 +3761,8 @@ function FavSingers() {
 export const isActiveProb = (r: any) => !r.status || r.status === PROB_STATUS[0];
 export function Problems() {
   const { list } = useStore();
-  // 🎯 the habits that tackle it: linked from a habit's 🧱 Problem it tackles
-  const habsOf = (r: any) => list('hab').filter((h: any) => !h.arch && idsIn(h.prob).includes(String(r.id)));
-  const habCol = { l: 'Habits', ic: '🎯', cell: (r: any) => habsOf(r).map((h: any) => h.name).join(', ') || '—' };
+  // 🎯 the habit it came from (a habit ticked "Is it a problem also?")
+  const habCol = { l: 'Habit', ic: '🎯', cell: (r: any) => list('hab').find((h: any) => String(h.id) === String(r.fromHab))?.name || '—' };
   const all = useScopedList()('prob');
   const act = all.filter(isActiveProb).length;
   const tab = (active: boolean) => (

@@ -1186,11 +1186,11 @@ export const C: Record<string, Collection> = {
     // 🔗 habit stacking: done right after / before another habit, or an activity of your Ideal or Current schedule
     ...(['after', 'before'] as const).map((n) => f(n, n === 'after' ? 'After' : 'Before', n === 'after' ? '⏮️' : '⏭️', 'combo', { opt: true, noCol: true, from: [['hab', 'name', '🎯 Habit'], ['schi', 'title', '✨ Ideal schedule'], ['sch', 'title', '🗓️ Current schedule']], logoFrom: ['hab', 'name', 'photo'], ph: n === 'after' ? 'Right after… e.g. Brushing teeth' : 'Right before… e.g. Breakfast' })),
     f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), { ...WORK_F, l: 'Which business or job', opt: true }, WCAT_F, f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true }),
-    // 🧱 the problems this habit is for: searched (or a new one added) here; each problem lists its habits
-    f('prob', 'Problem it tackles', '🧱', 'ref', { ref: 'prob', many: true, rl: (r) => r.title, opt: true, noCol: true, search: true, addNew: 'problem', addNewWith: { status: '🔴 Active', since: '', share: 'Personal' } })],
+    // 🧱 "Is it a problem also?": ticked, the habit is in Lists › Problems too (e.g. a No habit you want to stop)
+    f('isProb', 'Is it a problem also?', '🧱', 'checkbox', { noCol: true, noShow: true })],
     // the add / edit form in four boxes: what it is, more about it, when, and the rest
     sections: [
-      ['📝 Main', ['name', 'isBud', 'cost', 'ideal', 'share', 'biz', 'why', 'prob']],
+      ['📝 Main', ['name', 'isBud', 'cost', 'isProb', 'ideal', 'share', 'biz', 'why']],
       ['ℹ️ More info', ['photo', 'deleg', 'cat', 'work', 'wcat', 'plc', 'room']],
       ['⏱️ Time', ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'toSame', 'todSet', 'tod', 'minDur', 'idealDur', 'after', 'before']],
       ['🗂️ Other', ['__pics', 'notes', 'parent', 'isSch', 'arch']],
@@ -1639,6 +1639,8 @@ export const C: Record<string, Collection> = {
     ...SIDE_F(),
     f('cause', 'Why it happens', '🔍', 'text', { opt: true, para: true, noCol: true, ph: 'Triggers, causes, e.g. phone in bed' }),
     f('plan', 'What I’m doing about it', '🛠️', 'text', { opt: true, para: true, noCol: true, ph: 'e.g. Phone charges outside the bedroom' }),
+    // 🎯 the habit it was made from (a habit ticked "Is it a problem also?"), not asked in the form
+    f('fromHab', 'From habit', '🎯', 'text', { hide: true, noCol: true, noShow: true, opt: true }),
     f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'since',
     sections: [['📝 Main', ['title', 'kind', 'status', 'sev', 'since', 'end']], ['👥 Personal or work', ['share', 'biz']], ['🛠️ Dealing with it', ['cause', 'plan']], ['🗂️ Other', ['tags', 'notes']]] },
   urge: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕘', 'time', { opt: true }), TOD_F('time'),
