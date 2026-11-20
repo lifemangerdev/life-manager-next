@@ -883,7 +883,8 @@ export const C: Record<string, Collection> = {
       f('rate', 'Interest % p.a.', '📈', 'number', { opt: true }),
       f('pay', 'Instalment', '🗓️', 'number', { m: true, opt: true, ph: 'What you pay each time, if in parts' }),
       f('payType', 'Instalment repeats', '🔁', 'select', { o: ['Monthly', 'One-time', 'Yearly', 'Quarterly'], opt: true }),
-      f('term', 'Due', '📆', 'select', { o: DEBT_TERMS, opt: true, workOnly: true }),
+      // (📆 Due, short / long term, is no longer asked: 🎯 Due / deadline's date decides it; what was picked before stays)
+      f('term', 'Due', '📆', 'select', { o: DEBT_TERMS, opt: true, workOnly: true, hide: true, noCol: true, noShow: true }),
     ],
   },
   inv: { f: [...SIDE_F(), f('name', 'Investment', '💹'), f('type', 'Type', '🧩', 'select', { o: ['Stocks', 'Mutual Fund', 'FD', 'Gold', 'Crypto', 'Real Estate', 'PPF/EPF', 'Other'] }), f('cost', 'Amount invested', '💰', 'number', { m: true }), f('val', 'Current value', '📊', 'number', { m: true })] },

@@ -88,7 +88,9 @@ export function balanceSheet({ banks, cashInHand, debts, invs, exps }: { banks: 
   const investments = sum(invs.map((v) => +v.val || +v.cost || 0)), invCost = sum(invs.map((v) => +v.cost || 0));
   const fixed = sum(exps.filter((e) => expHead(e) === 'Asset purchase').map(expAmt));
   const owed = debts.filter((d) => !d.direction || d.direction === 'Owed');
-  const longTerm = (d: any) => d.term === 'Long term';
+  // 📆 long term: due more than a year from now (its 🎯 Due / deadline date), else as picked before
+  const yearOn = (() => { const x = new Date(); x.setFullYear(x.getFullYear() + 1); return x.toISOString().slice(0, 10); })();
+  const longTerm = (d: any) => (d.due ? String(d.due) > yearOn : d.term === 'Long term');
   const shortDebt = sum(owed.filter((d) => !longTerm(d)).map((d) => +d.bal || 0)), longDebt = sum(owed.filter(longTerm).map((d) => +d.bal || 0));
   const current = Math.round((bank + cashInHand + receivable) * 100) / 100, nonCurrent = Math.round((investments + fixed) * 100) / 100;
   const assets = Math.round((current + nonCurrent) * 100) / 100, liabilities = Math.round((shortDebt + longDebt) * 100) / 100;

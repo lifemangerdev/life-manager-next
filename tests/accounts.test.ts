@@ -79,3 +79,15 @@ it('Finance › Statements shows all three, with a tab for each business', async
   expect(text).toContain('₹7,000');
   await act(async () => { root.unmount(); });
 });
+
+it('📆 a debt due more than a year away is long term (its Due / deadline date decides, else what was picked)', async () => {
+  const { balanceSheet } = await import('@/lib/accounts');
+  const far = new Date(); far.setFullYear(far.getFullYear() + 3);
+  const near = new Date(); near.setMonth(near.getMonth() + 2);
+  const iso = (d: Date) => d.toISOString().slice(0, 10);
+  const bs: any = balanceSheet({ banks: [], cashInHand: 0, debts: [{ bal: 100, due: iso(far) }, { bal: 10, due: iso(near), term: 'Long term' }, { bal: 1, term: 'Long term' }], invs: [], exps: [] });
+  expect(JSON.stringify(bs)).toBeTruthy();
+  const vals = Object.values(bs).filter((v) => typeof v === 'number') as number[];
+  expect(vals).toContain(101); // long term: the far one, and the older pick
+  expect(vals).toContain(10); // short term: due in two months
+});
