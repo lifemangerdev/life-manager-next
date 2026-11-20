@@ -65,10 +65,18 @@ export function dishCost(dish: any, buds: any[]) {
   });
   return { cost: Math.round(cost * 100) / 100, missing };
 }
+/** 🔢 How many of a dish a logged meal had (its × in the Food logger; 1 when not set). */
+export const mealQty = (m: any, name: string): number => {
+  let q: any = {};
+  try { q = typeof m?.fqty === 'string' ? JSON.parse(m.fqty || '{}') : m?.fqty || {}; } catch { q = {}; }
+  const hit = Object.entries(q).find(([n]) => key(n) === key(name));
+  const v = hit ? +(hit[1] as any) : 1;
+  return v > 0 ? v : 1;
+};
 /** A logged meal's cost: its dishes' costs added up (dishes not in the list count as nothing). */
 export const mealCost = (m: any, dishes: any[], buds: any[]) => {
-  const parts = foodsOf(m).map((n) => dishes.find((d) => key(d.name) === key(n))).filter(Boolean).map((d) => dishCost(d, buds));
-  return { cost: Math.round(parts.reduce((a, p) => a + p.cost, 0) * 100) / 100, missing: parts.flatMap((p) => p.missing) };
+  const parts = foodsOf(m).map((n) => [n, dishes.find((d) => key(d.name) === key(n))] as const).filter(([, d]) => d).map(([n, d]) => ({ ...dishCost(d, buds), q: mealQty(m, n) }));
+  return { cost: Math.round(parts.reduce((a, p) => a + p.cost * p.q, 0) * 100) / 100, missing: parts.flatMap((p) => p.missing) };
 };
 
 /** 🥗 A dish's macros from its ingredients: each food item's nutrition (per so many base units) × the amount used. Null when none is known. */

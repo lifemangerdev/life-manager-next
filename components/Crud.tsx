@@ -624,12 +624,25 @@ export function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: s
     setQ('');
   };
   // a name not used yet offers "＋ Create" unless this field only allows configured choices
+  // 🔢 `qtyIn`: how many of each (×), kept in that hidden field as JSON, so the form's figures can count them
+  const [qty, setQtyState] = useState<Record<string, string>>({});
+  const qtyBox = () => (f.qtyIn ? (box.current?.closest('form')?.elements.namedItem(f.qtyIn) as HTMLInputElement | null) : null);
+  useEffect(() => { if (!f.qtyIn) return; try { setQtyState(JSON.parse(qtyBox()?.value || '{}') || {}); } catch {} }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const setQty = (v: string, n: string) => {
+    const next = { ...qty, [v]: n };
+    if (!n || n === '1') delete next[v];
+    setQtyState(next);
+    const el = qtyBox();
+    if (el) { el.value = Object.keys(next).length ? JSON.stringify(next) : ''; box.current?.dispatchEvent(new CustomEvent('chips:changed', { bubbles: true, detail: f.n })); }
+  };
+  useEffect(() => { if (!f.qtyIn) return; const gone = Object.keys(qty).filter((x) => !vals.includes(x)); if (gone.length) { const next = { ...qty }; gone.forEach((x) => delete next[x]); setQtyState(next); const el = qtyBox(); if (el) el.value = Object.keys(next).length ? JSON.stringify(next) : ''; } }, [vals]); // eslint-disable-line react-hooks/exhaustive-deps
   const dd = useDropdown(items, q, addVal, f.noCreate ? undefined : (v) => !vals.some((x) => x.toLowerCase() === v.replace(hash ? /^#+/ : /^$/, '').toLowerCase()), f.create || '', !!f.swatch);
   return (
     <div className="chips sug" ref={box} data-chips={f.n}>
       {vals.map((v) => (
         <span key={v} className="tag">
           {f.swatch ? <Swatch c={v} /> : null}{hash ? '#' : ''}{v}
+          {f.qtyIn ? <label className="chip-qty" title="How many">×<input type="number" min="0.25" step="0.25" inputMode="decimal" value={qty[v] || '1'} aria-label={`How many ${v}`} onChange={(e) => setQty(v, e.target.value)} /></label> : null}
           <button type="button" aria-label={`Edit ${v}`} title={`Edit ${v}`} onClick={() => { setVals(vals.filter((x) => x !== v)); setQ(v); requestAnimationFrame(() => box.current?.querySelector<HTMLInputElement>('input:not([type="hidden"])')?.focus()); }}>✎</button>
           <button type="button" aria-label={`Remove ${v}`} title={`Remove ${v}`} onClick={() => setVals(vals.filter((x) => x !== v))}>×</button>
           <input type="hidden" name={f.n} value={v} />
@@ -2093,7 +2106,9 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
     // each name with its logo (e.g. a budget's merchants from Vendors), when there is one
     const [c, n, pf] = f.logoFrom;
     const picOf = (t: string) => list(c).find((x: any) => String(x[n] || '').trim().toLowerCase() === String(t).trim().toLowerCase())?.[pf];
-    return <>{[].concat(v || []).map((t: string) => { const pic = picOf(t); return <span key={t} className="tag withpic">{pic ? <AttImg att={pic} alt="" className="logo" /> : '🏪 '}{t}</span>; })}</>;
+    // 🔢 with how many of each (×), when it was more than one
+    const times = (t: string) => { if (!f.qtyIn || !r) return ''; try { const q = JSON.parse(r[f.qtyIn] || '{}'); const x = Object.entries(q).find(([n]) => n.trim().toLowerCase() === String(t).trim().toLowerCase())?.[1]; return x && +x !== 1 ? ` ×${x}` : ''; } catch { return ''; } };
+    return <>{[].concat(v || []).map((t: string) => { const pic = picOf(t); return <span key={t} className="tag withpic">{pic ? <AttImg att={pic} alt="" className="logo" /> : '🏪 '}{t}{times(t)}</span>; })}</>;
   }
   if (f.t === 'chips') return <>{[].concat(v || []).map((t: string) => { const i = f.vic?.(list, t); return <span key={t} className="tag">{f.swatch ? <Swatch c={t} /> : null}{i ? `${i} ` : ''}{t}</span>; })}</>;
   if (f.t === 'links') return <>{linkedItems(f, v, list).map((x) => <span key={x.key} className="tag withpic">{x.img ? <AttImg att={x.img} alt="" className="logo" /> : null}{x.name}{x.amt ? ` · ${x.amt}${x.unit ? ' ' + x.unit : ''}` : ''}</span>)}</>;

@@ -1353,3 +1353,4 @@ label.td-dish{flex-direction:row;align-items:center;color:var(--tx);font-size:14
 .debt-late{color:var(--rd);font-weight:600}
 .debt-gb{margin-left:6px;font-size:11px}.debt-gb.bad{color:var(--rd);border-color:color-mix(in srgb,var(--rd) 45%,var(--bd))}
 .bizplan{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}.bizplan>p{grid-column:1/-1}.bizplan-sec{margin:0}.bizplan-sec h4{margin:0 0 6px;font-size:14px}.bizplan-sec textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:70px}.bizplan-sec.filled{border-color:color-mix(in srgb,var(--ac) 45%,var(--bd))}
+.chip-qty{display:inline-flex;align-items:center;gap:1px;margin-left:4px;font-size:12px;color:var(--mu)}.chip-qty input{width:44px;padding:1px 3px;font-size:12px;margin:0;min-height:0;height:22px}

@@ -8,7 +8,8 @@ import { AttImg, chipValues, copyAtt, Crud, LinkText, SearchPick, setChipValues,
 import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
 import { MEAL_SLOTS, mealTimeFromTracker } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
-import { dishCost, dishMacros, foodsOf, mealCost, newDishes, planJoins, planLines, planText, renameInPlan } from '@/lib/dishes';
+import { BulkMeal } from '../BulkMeal';
+import { dishCost, dishMacros, foodsOf, mealCost, mealQty, newDishes, planJoins, planLines, planText, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
 import { isSleepEntry, sleepReport } from '@/lib/sleep';
@@ -156,11 +157,13 @@ export function FoodLogger() {
     const el = form.elements as any, picked = chipValues(form, 'food').map((n) => n.trim().toLowerCase());
     const auto = JSON.parse(form.dataset.dishFigs || '{}');
     const dishes = list('dish').filter((x: any) => picked.includes(String(x.name || '').trim().toLowerCase()));
+    // 🔢 each dish counted as many times as eaten (its ×)
+    const times = (d: any) => mealQty({ fqty: el.namedItem('fqty')?.value || '' }, d.name);
     DISH_FIGS.forEach((n) => {
       const box = el.namedItem(n);
       if (!box || (box.value && box.value !== auto[n])) return;
       // a dish's own figure, else what its ingredients' nutrition adds up to
-      const total = Math.round(dishes.reduce((a: number, d: any) => a + (+d[n] || (dishMacros(d, list('bud')) as any)?.[n] || 0), 0) * 10) / 10;
+      const total = Math.round(dishes.reduce((a: number, d: any) => a + (+d[n] || (dishMacros(d, list('bud')) as any)?.[n] || 0) * times(d), 0) * 10) / 10;
       auto[n] = total ? String(total) : '';
       setFieldValue(box, auto[n]);
     });
@@ -178,7 +181,7 @@ export function FoodLogger() {
     if (pic) patch('meal', r.id, { photo: await copyAtt(pic, `meal-${r.id}-photo`) });
   };
   // each day apart; the macros are worked out for Today's totals, not shown on each meal
-  return <ListOrAnalytics list={<Crud k="meal" dayBreak="date" duplicable dupSameName dupReset={{ date: today(), time: (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })() }} hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={(r) => { toDishes(r); timeLater(r); }} onEdited={(_, r) => toDishes(r)} />} analytics={<FoodAnalytics />} />;
+  return <ListOrAnalytics list={<Crud k="meal" bulk={(rows, clear) => <BulkMeal rows={rows} onDone={clear} />} dayBreak="date" duplicable dupSameName dupReset={{ date: today(), time: (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })() }} hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={(r) => { toDishes(r); timeLater(r); }} onEdited={(_, r) => toDishes(r)} />} analytics={<FoodAnalytics />} />;
 }
 
 /** 📊 Food logger analytics, for a period: totals, meal times, homemade vs outside, what you eat most, and calories day by day. */
