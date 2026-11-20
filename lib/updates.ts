@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-21 00:05 🔤 Words: opens in A → Z order (Name A → Z) by default',
       '@2026-11-20 23:50 ❤️ Health Connect is in ⚙️ Settings too (connect, sync, permissions), with how to let Google Fit share on Android 14+ (where Fit has no Sync switch)',
       '@2026-11-20 23:50 🔤 Words: one list in every mode (Personal, Work, All), like an encyclopedia',
       '@2026-11-20 23:35 🎯 Habits: 🧱 Problem it tackles is replaced by “Is it a problem also?”: ticked, the habit is added to Lists › Problems (as a 🚫 No habit, active) and its name stays in step',

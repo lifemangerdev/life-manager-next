@@ -2716,8 +2716,9 @@ export function Crud({
     ...(customSorts || []).map(([key, label]) => [`c:${key}`, label] as [string, string]),
   ];
   // sort order, remembered per list like the view
-  const sortKey = `lifemgr-sort-${k}`;
-  const [sortBy, setSortState] = useState('default');
+  // a list with its own default sort (c.defSort, e.g. Words A → Z) starts on it; the choice remembered before that is set aside
+  const sortKey = `lifemgr-sort-${k}${c.defSort ? `-${c.defSort}` : ''}`;
+  const [sortBy, setSortState] = useState(c.defSort || 'default');
   useEffect(() => {
     try { const v = localStorage.getItem(sortKey); if (v && sorts.some(([s]) => s === v)) setSortState(v); } catch {}
   }, [sortKey]);

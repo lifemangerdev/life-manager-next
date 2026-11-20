@@ -10,3 +10,7 @@ it('❤️ Health Connect can be connected from ⚙️ Settings too', () => {
   expect(readFileSync('components/pages/settings.tsx', 'utf8')).toContain('<HealthConnectCard />');
   expect(readFileSync('components/HealthConnectTab.tsx', 'utf8')).toContain('Health Connect › App permissions › Fit');
 });
+it('🔤 Words open A → Z', () => {
+  expect(C.word.defSort).toBe('az');
+  expect(readFileSync('components/Crud.tsx', 'utf8')).toContain("useState(c.defSort || 'default')");
+});

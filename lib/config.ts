@@ -114,7 +114,7 @@ export type Field = {
   inline?: boolean; // 'select' that can be changed straight from the list, without opening the form
 };
 
-export type Collection = { foldSections?: boolean; f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string; noScope?: boolean; sections?: [string, string[]][]; workSections?: [string, string[]][]; subsHideWhen?: [string, string[]]; keepInfo?: string[]; addDefs?: (list: (k: string) => any[]) => Record<string, string> }; // sections: the form in titled boxes, each [title, field names] ('§ …' a sub-heading, '__pics' the More photos box); fields left out go at the end of the last box // noScope: the Life / Work switch leaves this list alone // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
+export type Collection = { foldSections?: boolean; f: Field[]; sort?: string; asc?: boolean; done?: boolean; name?: string; unique?: string; uniqueIn?: string; noScope?: boolean; sections?: [string, string[]][]; workSections?: [string, string[]][]; subsHideWhen?: [string, string[]]; keepInfo?: string[]; defSort?: string; addDefs?: (list: (k: string) => any[]) => Record<string, string> }; // sections: the form in titled boxes, each [title, field names] ('§ …' a sub-heading, '__pics' the More photos box); fields left out go at the end of the last box // noScope: the Life / Work switch leaves this list alone // name: the field that names a row, when it isn't the first text one; unique: a field no two rows may share (ignoring case and spaces), among rows with the same `uniqueIn` (e.g. parent) when set
 
 const f = (n: string, l: string, ic: string, t: Field['t'] = 'text', x: Partial<Field> = {}): Field => ({ n, l, ic, t, ...x });
 
@@ -1760,6 +1760,8 @@ C.todo.addDefs = (l) => { const t = workEndTime(l); return t ? { dueT: t, to: t 
 C.goal.subsHideWhen = ['kind', ['Todo']];
 // 🎓 a word's subjects stay in the list view even with ℹ️ details hidden
 C.word.keepInfo = ['subj'];
+// 🔤 Words open A → Z (the sort picked before this is forgotten once)
+C.word.defSort = 'az';
 // 🔤 Words are one list for every mode (👤 Personal, 💼 Work, 🗂️ All), like an encyclopedia: noScope above
 // 🏢 Which business / job is required whenever a row is Work (or Both): wherever that picker shows for 👥 Related to
 Object.values(C).forEach((c) => c.f.forEach((f) => {
