@@ -12,7 +12,45 @@ import { Card, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed } from './ui'
  * Contacts) narrowed to this business / job; one added here starts linked to it.
  * `bizKey`: a business's id, or "wk:<id>" for a job.
  */
-type Tab = 'leads' | 'cust' | 'ven' | 'team';
+type Tab = 'leads' | 'cust' | 'ven' | 'team' | 'plan';
+
+/** 📝 A business plan's sections: [key, title, what to write]. */
+export const PLAN_SECTIONS: [string, string, string][] = [
+  ['summary', '🧾 Executive summary', 'The business in a few lines: what it does, for whom, and where it’s headed.'],
+  ['problem', '❗ Problem', 'What problem or need do your customers have?'],
+  ['solution', '💡 Solution', 'What you offer, and how it solves that problem.'],
+  ['customers', '🎯 Target customers', 'Who buys it: the kind of people or businesses, where they are, how many.'],
+  ['usp', '⭐ Unique value', 'Why customers would pick you over the alternatives.'],
+  ['competition', '⚔️ Competition', 'Who else serves them, and how you’re different (Lists › Competitors has the details).'],
+  ['revenue', '💰 Revenue model & pricing', 'How you make money: what you charge, and how often.'],
+  ['marketing', '📣 Marketing & sales', 'How customers will find you and buy: channels, offers, partnerships.'],
+  ['operations', '⚙️ Operations', 'How it runs day to day: place, suppliers, equipment, processes.'],
+  ['team', '👥 Team', 'Who does what, and who you still need.'],
+  ['finance', '📊 Financial plan', 'Start-up costs, monthly costs, sales target, and when it breaks even.'],
+  ['milestones', '🏁 Milestones', 'What you’ll achieve, and by when.'],
+  ['risks', '⚠️ Risks', 'What could go wrong, and what you’ll do about it.'],
+];
+
+/** 📝 Business › a business's plan: each section's text, saved on the business as you leave the box. */
+export function BizPlan({ bizKey }: { bizKey: string }) {
+  const { list, patch } = useStore();
+  const b = list('biz').find((x: any) => String(x.id) === String(bizKey));
+  if (!b) return <p className="mu">A business plan is for one of your businesses.</p>;
+  const plan: Record<string, string> = b.plan || {};
+  const done = PLAN_SECTIONS.filter(([k]) => String(plan[k] || '').trim()).length;
+  const save = (k: string, v: string) => { if ((plan[k] || '') !== v.trim()) patch('biz', b.id, { plan: { ...plan, [k]: v.trim() }, edited: new Date().toISOString() }); };
+  return (
+    <div className="bizplan">
+      <p className="mu" style={{ margin: '0 0 10px' }}>📝 {done} of {PLAN_SECTIONS.length} sections written · each is saved when you leave its box.</p>
+      {PLAN_SECTIONS.map(([k, t, ph]) => (
+        <section key={k} className={'card bizplan-sec' + (String(plan[k] || '').trim() ? ' filled' : '')}>
+          <h4>{t}</h4>
+          <textarea key={`${b.id}-${k}`} rows={3} defaultValue={plan[k] || ''} placeholder={ph} aria-label={t.replace(/^\S+\s/, '')} onBlur={(e) => save(k, e.target.value)} />
+        </section>
+      ))}
+    </div>
+  );
+}
 const HEAT: [string, string][] = [['', '🗂️ All'], ['Hot lead', '🔥 Hot'], ['Warm lead', '🌤️ Warm'], ['Cold lead', '🧊 Cold']];
 
 /** 🎯 Leads of one business / job (`bizKey`), or of all your work: 🏢 Organizations (all, or 🔥 hot · 🌤️ warm · 🧊 cold) and 👤 Contacts, each its own tab. */
@@ -86,14 +124,17 @@ export function WorkPage({ bizKey, title, photo, onClose }: { bizKey: string; ti
   const orgs = list('ven').filter(mine), people = list('con').filter(mine);
   const leadOrgs = orgs.filter(isLeadOrg), custOrgs = orgs.filter(isCustOrg), venOrgs = orgs.filter((v: any) => !isLeadOrg(v) && !isCustOrg(v));
   const leadPeople = people.filter((c: any) => hasWorkRole(c, 'Lead')), custPeople = people.filter((c: any) => hasWorkRole(c, 'Customer')), team = people.filter((c: any) => hasWorkRole(c, 'Team'));
-  const tabs: [Tab, string, number][] = [['leads', '🎯 Leads', leadOrgs.length + leadPeople.length], ['cust', '🛒 Customers', custOrgs.length + custPeople.length], ['ven', '🏪 Vendors', venOrgs.length], ['team', '👥 Team', team.length]];
+  // 📝 a business (not a job) also has its plan
+  const isBiz = list('biz').some((x: any) => String(x.id) === String(bizKey));
+  const planDone = (() => { const p = list('biz').find((x: any) => String(x.id) === String(bizKey))?.plan || {}; return PLAN_SECTIONS.filter(([k]) => String(p[k] || '').trim()).length; })();
+  const tabs: [Tab, string, number][] = [['leads', '🎯 Leads', leadOrgs.length + leadPeople.length], ['cust', '🛒 Customers', custOrgs.length + custPeople.length], ['ven', '🏪 Vendors', venOrgs.length], ['team', '👥 Team', team.length], ...(isBiz ? [['plan', '📝 Business plan', planDone] as [Tab, string, number]] : [])];
   return (
     <FullView title={<span className="withpic">{photo}{title}</span>} onClose={onClose}
       meta={<span className="mu">{tabs.map(([, l, n]) => `${l.split(' ')[0]} ${n}`).join(' · ')}</span>}>
       <div className="sub" role="tablist" aria-label="Business page">
-        {tabs.map(([k, l, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l} ({n})</button>)}
+        {tabs.map(([k, l, n]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l} ({k === 'plan' ? `${n}/${PLAN_SECTIONS.length}` : n})</button>)}
       </div>
-      {tab === 'leads' ? <LeadsView bizKey={bizKey} /> : tab === 'cust' ? <CustomersView bizKey={bizKey} /> : tab === 'ven' ? (
+      {tab === 'plan' ? <BizPlan bizKey={bizKey} /> : tab === 'leads' ? <LeadsView bizKey={bizKey} /> : tab === 'cust' ? <CustomersView bizKey={bizKey} /> : tab === 'ven' ? (
         <Crud key="ven-ven" k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && !isLeadOrg(v) && !isCustOrg(v)} defaults={orgNew(bizKey, { lstat: 'Not a lead' })} addLabel="Add vendor" empty="No vendors yet for this one." />
       ) : (
         <Crud key="con-team" k="con" anySide editable confirmDelete="contact" filter={(c) => mine(c) && hasWorkRole(c, 'Team')} defaults={conNew(bizKey, 'Team')} addLabel="Add team member" empty="No team members yet." />
