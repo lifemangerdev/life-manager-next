@@ -13,6 +13,7 @@ import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, ha
 import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
 import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
 import { NavCtx } from '@/lib/navigation';
+import { dineOutMeal } from '@/lib/dineOut';
 import { useStore } from '@/lib/store';
 import { useScope } from '@/lib/scope';
 import { BIZ_CATS_KEY, bizIds, C, RECUR, DEFAULT_BIZ_CATS, inBiz, inScope as inTopScope, onSide, Side, sideDefaults, groupOwed, MONTH_NAMES, myShare, tabBiz } from '@/lib/config';
@@ -821,6 +822,8 @@ export function Expenses() {
   const linkDish = (r: any) => { const d = dishOf(r), id = d ? d.id : null; if ((r.dish ?? null) !== id) patch('exp', r.id, { dish: id }); };
   // 🎓 named after a course (a paid one): linked to it, the same way
   const linkCourse = (r: any) => { const n = String(r.desc || '').trim().toLowerCase(), c = n ? list('crs').find((x: any) => String(x.title || '').trim().toLowerCase() === n) : null, id = c ? c.id : null; if ((r.crs ?? null) !== id) patch('exp', r.id, { crs: id }); };
+  // 🍽️ eaten out (Diet › Dine out): also in the Food logger, with its date and time (once per expense)
+  const dineOut = (r: any) => { const m = dineOutMeal(r); if (m && !list('meal').some((x: any) => String(x.fromExp ?? '') === String(r.id))) add('meal', m); };
   const keepAcct = (r: any) => { if (!r.acct) patch('exp', r.id, { acct: expHead(r, budgetOf(r, list('bud'))) }); };
   // 💼 Work: the table leaves out what's for personal spending (who it's shared with, splits, the time, the accounting head)
   const inWork = useScope() === 'work';
@@ -869,7 +872,7 @@ export function Expenses() {
         )
       }
       onFormReset={() => setLinked(null)}
-      onAdded={(r) => { payee(direct(r)); keepAcct(r); linkDish(r); linkCourse(r); toBank('exp', null, r); }}
+      onAdded={(r) => { payee(direct(r)); keepAcct(r); linkDish(r); linkCourse(r); toBank('exp', null, r); dineOut(r); }}
       onEdited={(b, r) => { payee(direct(r)); keepAcct(r); linkDish(r); linkCourse(r); toBank('exp', b, r); }}
       // ✏️ change the ticked expenses together (business, date, category, paid to, place, bank account)
       bulk={(rows, clear) => <BulkExpense rows={rows} onDone={(pairs) => { pairs.forEach(([b, r]) => { payee(direct(r)); keepAcct(r); toBank('exp', b, r); }); clear(); }} />}

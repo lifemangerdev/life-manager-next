@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 14:20 🍽️ Money Out: an expense under Diet › Dine out is also added to the Food logger: same date and time, what you had, the meal of the day from the time, Outside',
       '@2026-11-20 14:00 🖼️ Photos: ▶ Slideshow: the photos shown (album, search, tag) full screen, one after another every 3 / 5 / 10 s; ⏸ pause, ‹ › or swipe, Esc to close; or ▶ Slideshow from here on an open photo',
       '@2026-11-20 13:45 🔔 Settings › Reminders: the 📅 Today’s schedule switch turns on again (it follows the schedule that’s on)',
       '@2026-11-20 13:40 🧾 Money Out: ⚖️ Need or want? must be picked to save a personal expense',
