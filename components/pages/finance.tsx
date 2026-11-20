@@ -1285,6 +1285,8 @@ export function Banks() {
             k="bank"
             filter={(b) => !!b.arch === archived && inTab(biz)(b)}
             rowAct={archBtn}
+            // ✋ drag accounts into your own order (↺ Reset order puts it back)
+            reorderable
             defaults={biz && biz !== '*' ? { share: 'Work', biz: [biz] } : { share: 'Personal' }}
             empty="No bank accounts added yet."
             editable

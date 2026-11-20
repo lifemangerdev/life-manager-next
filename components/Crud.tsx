@@ -2886,6 +2886,16 @@ export function Crud({
   } : {});
   const dragCls = (r: any) => (canDrag ? ' dragrow' : '') + (dragId === r.id ? ' dragging' : '') + (overId === r.id && dragId !== r.id ? ' dragover' : '');
   const handle = canDrag ? <span className="draghd" title="Drag to reorder" aria-hidden="true">⠿</span> : null;
+  // ✋ a gallery card's handle: press and drag it (finger or mouse) onto the card it should go before
+  const rowAt = (x: number, y: number) => { const el = document.elementFromPoint(x, y)?.closest('[data-rid]'); return el ? paged.find((r: any) => String(r.id) === el.getAttribute('data-rid')) : undefined; };
+  const cardHandle = (r: any) => (canDrag ? (
+    <span className="draghd ghd" title="Drag to reorder" aria-label={`Move ${nameOf(r) || 'this'}`} role="button"
+      onPointerDown={(e) => { e.preventDefault(); e.stopPropagation(); setDragId(r.id); (e.currentTarget as Element).setPointerCapture?.(e.pointerId); }}
+      onPointerMove={(e) => { if (dragRef.current == null) return; const t = rowAt(e.clientX, e.clientY); setOverId(t ? t.id : null); }}
+      onPointerUp={(e) => { if (dragRef.current == null) return; const t = rowAt(e.clientX, e.clientY); if (t) dropOn(t); setDragId(null); setOverId(null); }}
+      onPointerCancel={() => { setDragId(null); setOverId(null); }}
+      onClick={(e) => e.stopPropagation()}>⠿</span>
+  ) : null);
   const hasOrder = !!reorderable && base.some((r: any) => r.ord != null);
 
   // the "Now" line: refreshed every minute, placed before the first row starting after now (default time order only)
@@ -3261,10 +3271,12 @@ export function Crud({
             <Fragment key={r.id}>{pinDiv(gi)}<div
               className={'card ccard' + (r.done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')}
               {...dragProps(r)}
+              data-rid={String(r.id)}
               style={edit?.id === r.id ? { borderColor: 'var(--ac)' } : undefined}
               onClick={onOpen ? (e) => { if (!(e.target as HTMLElement).closest('button, a, input, select, label, textarea')) onOpen(r); } : undefined}
             >
               <input type="checkbox" className="selck csel" aria-label="Select" disabled={isLinked(r)} checked={pick.has(r.id)} onChange={() => pick.toggle(r.id)} />
+              {cardHandle(r)}
               {ind(r) && parentField ? <small className="subof">↳ under {nameOf(list(k).find((x: any) => String(x.id) === String(r[parentField])) || {}) || '—'}</small> : null}
               {(card || autoCard)(r)}
               <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} />

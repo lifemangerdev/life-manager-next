@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 15:30 🏦 Banks: ✋ drag accounts into your own order, in the gallery too: each card has a ⠿ handle to drag (finger or mouse) onto where it goes; ↺ Reset order puts it back',
       '@2026-11-20 15:15 🥗 Food logger: 👨‍🍳 Made by whom: a contact or an organization (restaurant, brand), or a new one; a Dine out expense fills it from its brand, else who was paid',
       '@2026-11-20 15:00 🏦 Banks: 🗄️ archive an account (it moves to a folded Archived section; 📤 brings it back), and each card highlights its 🎯 purpose',
       '@2026-11-20 14:45 🏦 Finance › Banks opens in ▦ Gallery view first (the view you pick is still remembered)',
