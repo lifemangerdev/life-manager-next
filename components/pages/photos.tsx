@@ -231,6 +231,57 @@ const POST_IC: Record<string, string> = { Idea: '💡', Ready: '✅', Scheduled:
 export const PLATFORMS = ['Instagram', 'Facebook', 'LinkedIn', 'X', 'YouTube', 'WhatsApp', 'Google Business', 'Pinterest'];
 
 /** `biz`: one business's / job's photos only ("<id>" or "wk:<id>"), new ones filed under it. */
+/**
+ * ▶ Slideshow: the photos shown (the album, search and tag filter you're on), one at a time on a dark screen, moving on
+ * by itself every few seconds. ⏸ pauses, ‹ › (or the arrow keys, or a swipe) step through, Esc or ✕ closes.
+ */
+const SLIDE_SECS = [3, 5, 10];
+export function Slideshow({ photos, start = 0, onClose }: { photos: any[]; start?: number; onClose: () => void }) {
+  const [i, setI] = useState(Math.min(Math.max(0, start), Math.max(0, photos.length - 1)));
+  const [playing, setPlaying] = useState(true);
+  const [secs, setSecs] = useState(() => { try { const v = +(localStorage.getItem('lifemgr-slide-secs') || 0); return SLIDE_SECS.includes(v) ? v : 5; } catch { return 5; } });
+  const cur = photos[i];
+  const src = useFullSrc(cur || null);
+  const go = (d: number) => setI((x) => (x + d + photos.length) % photos.length);
+  useEffect(() => {
+    if (!playing || photos.length < 2) return;
+    const t = setTimeout(() => go(1), secs * 1000);
+    return () => clearTimeout(t);
+  }, [playing, secs, i, photos.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+      else if (e.key === 'ArrowRight') go(1);
+      else if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === ' ') { e.preventDefault(); setPlaying((p) => !p); }
+    };
+    window.addEventListener('keydown', onKey);
+    document.documentElement.requestFullscreen?.().catch(() => {});
+    return () => { window.removeEventListener('keydown', onKey); if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const touch = useRef<number | null>(null);
+  const setSpeed = (v: number) => { setSecs(v); try { localStorage.setItem('lifemgr-slide-secs', String(v)); } catch {} };
+  if (!cur) return null;
+  return (
+    <div className="slideshow" role="dialog" aria-modal="true" aria-label="Slideshow"
+      onTouchStart={(e) => { touch.current = e.touches[0].clientX; }}
+      onTouchEnd={(e) => { const x0 = touch.current; touch.current = null; if (x0 == null) return; const dx = e.changedTouches[0].clientX - x0; if (Math.abs(dx) > 40) go(dx < 0 ? 1 : -1); }}>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img key={cur.id} className="slide-img" src={src || cur.th || cur.data || cur.url} alt={cur.caption || ''} referrerPolicy="no-referrer" />
+      <div className="slide-cap">{cur.caption ? <b>{cur.caption}</b> : null}<span>{fmtDate(cur.date)}{cur.album ? ` · 📁 ${cur.album}` : ''}</span></div>
+      <button type="button" className="slide-nav prev" aria-label="Previous photo" onClick={() => go(-1)}>‹</button>
+      <button type="button" className="slide-nav next" aria-label="Next photo" onClick={() => go(1)}>›</button>
+      <div className="slide-bar">
+        <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pause' : 'Play'}>{playing ? '⏸' : '▶'}</button>
+        <span className="slide-n">{i + 1} / {photos.length}</span>
+        <select value={secs} onChange={(e) => setSpeed(+e.target.value)} aria-label="Seconds per photo">{SLIDE_SECS.map((v) => <option key={v} value={v}>{v} s</option>)}</select>
+        <button type="button" onClick={onClose} aria-label="Close slideshow">✕</button>
+      </div>
+      {playing && photos.length > 1 ? <i key={`${cur.id}-${secs}`} className="slide-prog" style={{ animationDuration: `${secs}s` }} /> : null}
+    </div>
+  );
+}
+
 function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: { fixedAlbum?: string; startAlbum?: string; onCover?: (photo: any) => void; social?: boolean; biz?: string }) {
   // 📣 social media content lives in its own album; unlike passport photos it's work, with a business or job
   const fixedAlbum = social ? SOCIAL_ALBUM : fixed0;
@@ -244,6 +295,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
   const [q, setQ] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
+  const [show, setShow] = useState<number | null>(null); // ▶ the slideshow, from this photo (index in the list shown)
   const [msg, setMsg] = useState('');
   const [askDel, setAskDel] = useState(false);
   // ✂️ the open photo's background removed, on this device: saved as a new photo next to it (the original stays)
@@ -443,6 +495,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
           <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Search photos: caption, album, tag, date…" aria-label="Search photos" style={{ flex: '1 1 200px', maxWidth: 340 }} />
           {tags.length ? <button type="button" className={'fclear' + (tag ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>🔎 Filter{tag ? ' (active)' : ''}</button> : null}
           <div style={{ flex: 1 }} />
+          {list.length ? <button type="button" className="fclear slide-btn" onClick={() => setShow(0)} title="Play the photos shown, one after another">▶ Slideshow</button> : null}
           <div className="vtog" role="group" aria-label="Photo size" style={{ marginLeft: 'auto' }}>
             {([['sm', 'Small'], ['md', 'Medium'], ['lg', 'Large']] as const).map(([v, l]) => (
               <button key={v} className={size === v ? 'on' : ''} aria-pressed={size === v} onClick={() => setSize(v)}>{l}</button>
@@ -494,6 +547,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
         <div className="card empty">{album ? `No photos in “${album}” yet — add some with the button above.` : 'No photos yet — upload your first one above.'}</div>
       )}
 
+      {show != null && list.length ? <Slideshow photos={list} start={show} onClose={() => setShow(null)} /> : null}
       {cur ? (
         <div className="lbw">
           <button className="lbk" aria-label="Close" onClick={() => setOpen(null)} />
@@ -514,6 +568,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} disabled={bgBusy} onClick={() => cutOut(cur)} title="Cut out the subject, on this device (the first time downloads a ~40 MB AI model)">✂️ {bgBusy ? 'Working…' : 'Remove background'}</button>{' '}
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => void downloadPhoto(cur)}>⬇️ Download</button>{' '}
             <button className="btn" onClick={() => { setOpen(null); setBg(''); }}>Close</button>{' '}
+            <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { const at = Math.max(0, list.findIndex((x) => x.id === cur.id)); setOpen(null); setShow(at); }}>▶ Slideshow from here</button>{' '}
             <button className="btn" style={{ background: 'var(--rd)' }} onClick={() => setAskDel(true)}>Delete</button>
             {bg ? <p className="mu" role="status" style={{ fontSize: 12, marginBottom: 0 }}>{bg}</p> : null}
           </div>
