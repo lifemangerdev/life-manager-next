@@ -1558,9 +1558,8 @@ export const C: Record<string, Collection> = {
   role: { f: [f('name', 'Role / designation', '🧑‍💼', 'text', { ph: 'e.g. Head chef, Sales executive' }),
     // 🖼️ its cover photo (gallery cards and its page)
     f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true }),
-    // 👥 personal (e.g. a home cook, a driver), work or both, as in Budget; then which business or job
-    f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
-    { ...BIZ_F, l: 'In which business or job', many: true, noCol: false, filter: true, showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
+    // the same roles in every mode (👤 Personal, 💼 Work, 🗂️ All): no "Related to"; which business or job is optional
+    { ...BIZ_F, l: 'In which business or job', many: true, opt: true, noCol: false, filter: true, showWhen: undefined, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
     { ...WCAT_F, l: 'Department (business area)', showWhen: undefined },
     f('level', 'Level', '🪜', 'select', { o: ['Intern', 'Entry', 'Mid', 'Senior', 'Lead / manager', 'Head / director', 'Founder / owner'], ranked: true, none: '—', opt: true, filter: true }),
     f('reportsTo', 'Reports to', '⬆️', 'ref', { ref: 'role', rl: (r) => r.name, none: '—', opt: true, search: true }),
@@ -1569,8 +1568,8 @@ export const C: Record<string, Collection> = {
     f('skills', 'Skills needed', '🧠', 'chips', { opt: true, filter: true, from: [['role', 'skills'], ['sk', 'name']], ph: 'e.g. Inventory, Tandoor' }),
     f('salMin', 'Salary from (a month)', '💰', 'number', { m: true, opt: true }), f('salMax', 'Salary up to (a month)', '💰', 'number', { m: true, opt: true }),
     f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }),
-    f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'biz',
-    sections: [['📝 Main', ['name', 'photo', 'share', 'biz', 'wcat', 'level', 'reportsTo', 'need']], ['📋 The role', ['does', 'skills', 'salMin', 'salMax']], ['🗂️ Other', ['notes']]] },
+    f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'biz', noScope: true,
+    sections: [['📝 Main', ['name', 'photo', 'biz', 'wcat', 'level', 'reportsTo', 'need']], ['📋 The role', ['does', 'skills', 'salMin', 'salMax']], ['🗂️ Other', ['notes']]] },
   // 📡 Marketing › Channels: where you reach customers, what each costs and brings in
   mchan: { f: [f('name', 'Channel', '📡', 'text', { ph: 'e.g. Instagram, Google Ads, Flyers' }),
     // 🌐 online or 🏪 offline; an online one can be one of your 💻 apps / software (Lists › Software)

@@ -14,9 +14,11 @@ const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || []
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('🧑‍💼 a role has a cover photo, asks Personal / Work / Both (then which business or job), and shows in Personal mode too', () => {
-  expect(C.role.f.find((f) => f.n === 'share')).toMatchObject({ o: ['Personal', 'Work', 'Both'] });
-  expect(C.role.f.find((f) => f.n === 'biz')).toMatchObject({ many: true, showWhen: ['share', ['Work', 'Both']] });
-  expect(C.role.sections![0][1].slice(0, 4)).toEqual(['name', 'photo', 'share', 'biz']);
+  // the same roles in every mode: no 👥 Related to; which business or job is optional
+  expect(C.role.f.find((f) => f.n === 'share')).toBeUndefined();
+  expect(C.role.noScope).toBe(true);
+  expect(C.role.f.find((f) => f.n === 'biz')).toMatchObject({ many: true, opt: true, showWhen: undefined });
+  expect(C.role.sections![0][1].slice(0, 3)).toEqual(['name', 'photo', 'biz']);
   expect(C.role.f.find((f) => f.n === 'photo')).toMatchObject({ t: 'file', img: true }); // 🖼️ cover photo
   expect(NAV.find((n) => n.k === 'lists')!.subs.find((s) => s.k === 'role')!.hideIn).toBeUndefined();
 });
