@@ -2862,7 +2862,7 @@ export function ScheduleSettings() {
   const pick = (v: 'early' | 'owl') => setKey('prof', { ...(S.prof || {}), schedOn: v });
   return (
     <Card title="⚙️ Which schedule is on?">
-      <p className="mu" style={{ margin: '0 0 8px', fontSize: 13 }}>The Schedule page opens on the one that’s on.</p>
+      <p className="mu" style={{ margin: '0 0 8px', fontSize: 13 }}>📅 Today’s and 🌅 Tomorrow’s schedule, its reminders and Now / Up next follow the one that’s on.</p>
       {([['early', '🌅 Early bird', 'Ideal schedule (early morning)'], ['owl', '🦉 Night owl', 'Ideal schedule (night owl)']] as const).map(([v, l, d]) => (
         <label key={v} className="mini-tick" style={{ display: 'flex', gap: 8, alignItems: 'center', margin: '8px 0' }}>
           <input type="radio" name="sched-on" value={v} checked={on === v} onChange={() => pick(v)} /> <b>{l}</b> <small className="mu">· {d}</small>
@@ -2892,10 +2892,8 @@ export function ScheduleIdeal() {
   const ideal = useIdealLink();
   // ✨ Ideal schedule (every activity, with its repeat tabs) · 📅 Today's · 🌅 Tomorrow's: remembered in this browser
   const [which, setWhichState] = useState<'both' | 'ideal' | 'owl' | 'today' | 'tomorrow' | 'set'>('today');
-  // ⚙️ the schedule that's on (Settings) is what the page opens on; before one is picked, the tab you had last
-  const schedOn = S.prof?.schedOn;
+  // the tab picked here (it opens on 📅 Today's: see below)
   useEffect(() => {
-    if (schedOn === 'owl' || schedOn === 'early') { setWhichState(schedOn === 'owl' ? 'owl' : 'ideal'); return; }
     try { const w = localStorage.getItem('lifemgr-sched-day'); if (w === 'both' || w === 'ideal' || w === 'owl' || w === 'today' || w === 'tomorrow' || w === 'set') setWhichState(w); } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const setWhich = (w: 'both' | 'ideal' | 'owl' | 'today' | 'tomorrow' | 'set') => { setWhichState(w); try { localStorage.setItem('lifemgr-sched-day', w); } catch {} };
@@ -2920,6 +2918,8 @@ export function ScheduleIdeal() {
     return () => clearTimeout(t);
   }, [mode, which]);
   const setMode = (m: 'list' | 'day') => { setModeState(m); try { localStorage.setItem('lifemgr-schi-mode', m); } catch {} };
+  // 📅 the Schedule always opens on Today's schedule, in the 🕒 Day view: what you switch to stays only while you're here
+  useEffect(() => () => { try { localStorage.setItem('lifemgr-sched-day', 'today'); localStorage.setItem('lifemgr-schi-mode', 'day'); } catch {} }, []);
   // total time of a set of activities, e.g. "480 min (8 hr)"
   const totalOf = (rs: any[]) => fmtSpan(rs.reduce((a: number, x: any) => a + spanMins(x.from, x.to), 0));
   // a tab for each active business (its own day, whatever its tab switch in Settings), besides 🗂️ All and 👤 Personal

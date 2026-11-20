@@ -28,20 +28,21 @@ it('🦉 Ideal schedule (night owl): its own tab and list, beside ✨ Ideal sche
   expect(el.textContent).not.toContain('Late breakfast');
 });
 
-it('⚙️ Schedule › Settings: the schedule that’s on is where the page opens', async () => {
+it('📅 the Schedule opens on Today’s schedule in the Day view; leaving it forgets the tab picked; ⚙️ Settings picks the schedule that’s on', async () => {
   const { ScheduleIdeal } = await import('@/components/pages/planner');
-  localStorage.setItem('lifemgr-sched-day', 'today');
+  localStorage.setItem('lifemgr-sched-day', 'today'); localStorage.setItem('lifemgr-schi-mode', 'day');
   store.S.prof = { schedOn: 'owl' };
   const el = document.createElement('div'); document.body.append(el);
-  await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
-  expect(el.querySelector('.sched-which button[aria-selected=true]')?.textContent).toBe('🦉 Ideal schedule (night owl)');
+  const root = createRoot(el);
+  await act(async () => { root.render(h(ScheduleIdeal)); });
+  expect(el.querySelector('.sched-which button[aria-selected=true]')?.textContent).toBe('📅 Today’s schedule');
   store.setKey = (k: string, v: any) => { store.S[k] = v; };
   await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /Settings/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   await act(async () => { (el.querySelector('input[name=sched-on][value=early]') as HTMLInputElement).click(); });
   expect(store.S.prof.schedOn).toBe('early');
-  const el2 = document.createElement('div'); document.body.append(el2);
-  await act(async () => { createRoot(el2).render(h(ScheduleIdeal)); });
-  expect(el2.querySelector('.sched-which button[aria-selected=true]')?.textContent).toBe('✨ Ideal schedule (early morning)');
+  await act(async () => { root.unmount(); });
+  expect(localStorage.getItem('lifemgr-sched-day')).toBe('today');
+  expect(localStorage.getItem('lifemgr-schi-mode')).toBe('day');
   store.S.prof = {};
 });
 
