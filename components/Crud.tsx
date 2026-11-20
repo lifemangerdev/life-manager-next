@@ -1974,7 +1974,7 @@ const ListKeyCtx = createContext('');
 function SubTimer({ r, x }: { r: any; x: { t: string; c?: string } }) {
   const { S, add, setKey } = useStore();
   const k = useContext(ListKeyCtx);
-  if (k !== 'sch' && k !== 'schi') return null;
+  if (k !== 'sch' && k !== 'schi' && k !== 'scho') return null;
   const task = `${String(r.title || '').trim()} › ${String(x.t || '').trim()}`, link = `${k}:${r.id}`;
   const run = S.ttRun;
   const on = !!run && run.todoId === link && run.task === task;

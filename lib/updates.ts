@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 11:00 🗓️ Schedule › 📋 Activities: each sub-activity’s ▶ timer button is always shown (not only on hover), in 🦉 night owl too',
       '@2026-11-20 10:40 🌙 Sleep dream log: the form is 📝 Main (Dream, Woke up on) and 🗂️ Other (Tags, Notes); no more What happened, Kind, Woke up feeling or photos',
       '@2026-11-20 10:20 🌙 Lists › Sleep dream log (personal): log last night’s dream; it shows in that morning’s journal under 💭 What dream did I have last night?',
       '@2026-11-20 10:00 🗓️ Schedule › Day view: every block opens (ideal early morning, night owl, current schedule too) with its ☑️ sub-activities to tick, and each block lists its sub-activities',

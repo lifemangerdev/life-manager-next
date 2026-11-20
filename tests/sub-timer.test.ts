@@ -41,3 +41,16 @@ it('📝 What are you working on? offers schedule sub-activities too; picking on
   expect(setKey.mock.calls.find(([k]) => k === 'ttRun')?.[1]).toMatchObject({ task: 'Night routine › Toothbrushing', todoId: 'schi:2', cat: 'Health' });
   await act(async () => { root.unmount(); });
 });
+
+it('▶ on a sub-activity in 🦉 night owl’s Activities view too', async () => {
+  rows.scho = [{ id: 9, title: 'Late gym', from: '20:00', to: '21:00', rec: 'Daily', cat: 'Health', sub: [{ t: 'Stretch' }] }];
+  setKey.mockClear();
+  localStorage.setItem('lifemgr-sched-day', 'owl'); localStorage.setItem('lifemgr-schi-mode', 'list'); localStorage.setItem('lifemgr-view-scho', 'list');
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
+  const play = el.querySelector('button[aria-label="Start timer for Stretch"]') as HTMLElement;
+  expect(play).toBeTruthy();
+  await act(async () => { play.click(); await new Promise((r) => setTimeout(r, 50)); });
+  expect(setKey.mock.calls.find(([k]) => k === 'ttRun')?.[1]).toMatchObject({ task: 'Late gym › Stretch', todoId: 'scho:9' });
+});
