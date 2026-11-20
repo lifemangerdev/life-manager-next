@@ -915,6 +915,13 @@ export function Expenses() {
           if (el.cat.value && el.cat.value !== auto) return;
           const work = el.share?.value === 'Work';
           const cats = work ? (list(BIZ_CATS_KEY).length ? list(BIZ_CATS_KEY) : DEFAULT_BIZ_CATS.map(([n]) => ({ name: n, subs: [] }))) : list(FIN_CATS_KEY);
+          // 🍲 a dish from Diet › Dishes: its category is Diet
+          const dish = !work && nm ? list('dish').find((d: any) => String(d.name || '').trim().toLowerCase() === nm) : null;
+          if (dish) {
+            const diet = String(cats.find((c: any) => /^diet$/i.test(String(c.name || '').trim()))?.name || 'Diet');
+            if (diet !== el.cat.value) { el.cat.dataset.auto = diet; setSplitValue(el.cat, diet); }
+            return;
+          }
           const past = list('exp').filter((e: any) => (e.share === 'Work') === work).slice().sort((x: any, y: any) => String(y.date || '').localeCompare(String(x.date || '')));
           const g = guessCategory(el.desc.value, cats, past);
           if (g && g !== el.cat.value) { el.cat.dataset.auto = g; setSplitValue(el.cat, g); }
