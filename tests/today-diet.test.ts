@@ -19,16 +19,13 @@ it('Diet › Today shows today’s meals, in meal order, and only today’s (not
   await act(async () => { root.render(h(Diet)); });
   const box = el.querySelector('.today-diet')!;
   expect(box).toBeTruthy();
-  const rows = [...box.children].map((r) => {
-    const food = r.querySelector('dd')!.cloneNode(true) as HTMLElement;
-    food.querySelectorAll('.diet-completed').forEach((label) => label.remove());
-    return [r.querySelector('dt')!.textContent, food.textContent?.replace(/\s+/g, '')];
-  });
-  expect(rows[0]).toEqual(['Early morning', '—']);
-  // 🏋️ pre-workout, between early morning and breakfast
-  expect(rows[1]).toEqual(['Pre-workout meal', '—']);
-  expect(rows.find(([label]) => label === 'Breakfast')).toEqual(['Breakfast', 'PohaandTea']);
+  // 🍽️ only the meals planned today, in meal order, each a card of its dishes
+  const rows = [...box.querySelectorAll('.td-meal')].map((r) => [r.querySelector('.td-meal-n')!.textContent, [...r.querySelectorAll('.td-name')].map((x) => x.textContent).join('+')]);
+  expect(rows.find(([label]) => label === 'Breakfast')).toEqual(['Breakfast', 'Poha+Tea']);
   expect(rows.find(([label]) => label === 'Dinner')).toEqual(['Dinner', 'Dal']);
+  expect(rows.some(([label]) => label === 'Early morning')).toBe(false); // nothing planned: left out
+  expect(rows.map(([l]) => l).indexOf('Breakfast')).toBeLessThan(rows.map(([l]) => l).indexOf('Dinner'));
+  expect(el.querySelector('.td-skip')?.textContent).toContain('Early morning');
   expect(box.textContent).not.toContain('Not today');
   store.S = { ...store.S, mealPlan: {} };
   await act(async () => { root.render(h(Diet)); });

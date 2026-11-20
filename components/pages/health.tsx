@@ -339,26 +339,53 @@ export function TodaysDiet() {
       ...Object.fromEntries(DISH_FIGS.map((key) => [key, +dish?.[key] || (macros as any)?.[key] || 0])),
     });
   };
+  // 🍽️ only the meals planned today, each a card of its dishes to tick; how much of the day's plan is eaten, at the top
+  const MEAL_IC: Record<string, string> = { early: '🌅', pre: '🏋️', post: '💪', breakfast: '🍳', lunch: '🍛', mid: '☕', dinner: '🍽️', night: '🌙' };
+  const planned = MEAL_SLOTS.filter(([k]) => planLines(eatToday[k]).length);
+  // what's to eat: dishes joined by AND each count; ones joined by OR are choices, done when any one is eaten
+  const units = (k: string, l: string) => {
+    const names = planLines(eatToday[k]), joins = planJoins(eatToday[k]), out: boolean[] = [];
+    names.forEach((n: string, i: number) => { const d = logged(l, n).length > 0; if (i && joins[i - 1] === 'OR') out[out.length - 1] = out[out.length - 1] || d; else out.push(d); });
+    return out;
+  };
+  const all = planned.flatMap(([k, l]) => units(k, l));
+  const eaten = all.filter(Boolean).length;
+  const skipped = MEAL_SLOTS.filter(([k]) => !planLines(eatToday[k]).length).map(([, l]) => l);
   return (
     <Card title={`🍽️ Today’s diet · ${DAY_NAMES[todayName()]}`}>
-      {MEAL_SLOTS.some(([k]) => eatToday[k]) ? (
-        <dl className="today-diet">
-          {MEAL_SLOTS.map(([k, l]) => (
-            <div key={k}>
-              <dt>{l}</dt>
-              <dd>{planLines(eatToday[k]).length ? planLines(eatToday[k]).map((n: string, i: number) => {
-                const matches = logged(l, n), done = matches.length > 0;
-                const manual = matches.some((m: any) => m.planSlot !== k || !same(m.planDish, n));
-                return <span key={`${n}-${i}`}>
-                  {i ? <b className="mp-join-label"> {planJoins(eatToday[k])[i - 1]?.toLowerCase()} </b> : null}
-                  <span className="withpic">{dishPic(n) ? <AttImg att={dishPic(n)} alt="" className="logo" /> : null}{n}
-                    <label className="diet-completed"><input type="checkbox" className="done-ck" aria-label={`Completed ${n} for ${l}`} checked={done} disabled={readOnly || manual} title={manual ? 'Already recorded in Food logger' : undefined} onChange={(e) => complete(k, l, n, e.target.checked)} /> Completed?</label>
-                  </span>
-                </span>;
-              }) : <span className="mu">—</span>}</dd>
-            </div>
-          ))}
-        </dl>
+      {planned.length ? (
+        <>
+          <div className="td-prog" role="status" aria-label={`${eaten} of ${all.length} eaten`}>
+            <span className="td-prog-bar"><i style={{ width: `${all.length ? Math.round((eaten / all.length) * 100) : 0}%` }} /></span>
+            <b>{eaten} of {all.length}</b> <span className="mu">eaten{eaten === all.length && all.length ? ' 🎉' : ''}</span>
+          </div>
+          <div className="today-diet">
+            {planned.map(([k, l]) => {
+              const names = planLines(eatToday[k]), joins = planJoins(eatToday[k]);
+              const allHere = units(k, l).every(Boolean);
+              return (
+                <section key={k} className={'td-meal' + (allHere ? ' all' : '')}>
+                  <h4 className="td-meal-h"><span aria-hidden="true">{MEAL_IC[k] || '🍽️'}</span> <span className="td-meal-n">{l}</span>{allHere ? <span className="td-ok" title="All eaten">✓</span> : null}</h4>
+                  {names.map((n: string, i: number) => {
+                    const matches = logged(l, n), done = matches.length > 0;
+                    const manual = matches.some((m: any) => m.planSlot !== k || !same(m.planDish, n));
+                    return (
+                      <Fragment key={`${n}-${i}`}>
+                        {i ? <div className="td-join">{(joins[i - 1] || 'AND').toLowerCase()}</div> : null}
+                        <label className={'td-dish' + (done ? ' done' : '')} title={manual ? 'Already recorded in Food logger' : done ? 'Eaten: untick to undo' : 'Tick when eaten'}>
+                          <input type="checkbox" className="done-ck" aria-label={`Completed ${n} for ${l}`} checked={done} disabled={readOnly || manual} onChange={(e) => complete(k, l, n, e.target.checked)} />
+                          {dishPic(n) ? <AttImg att={dishPic(n)} alt="" className="td-pic" /> : <span className="td-pic none" aria-hidden="true">🍲</span>}
+                          <span className="td-name">{n}</span>
+                        </label>
+                      </Fragment>
+                    );
+                  })}
+                </section>
+              );
+            })}
+          </div>
+          {skipped.length ? <p className="mu td-skip">Not planned today: {skipped.join(', ')}</p> : null}
+        </>
       ) : <p className="mu" style={{ margin: 0 }}>Nothing planned for today yet. Add it in the Meal planner’s {DAY_NAMES[todayName()]} row.</p>}
     </Card>
   );

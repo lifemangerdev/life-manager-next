@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 11:45 🍽️ Diet › Today’s diet: a card per planned meal (with its icon), each dish a row to tick with its photo, how much of today is eaten at the top, and meals not planned listed under it (an OR choice counts once)',
       '@2026-11-20 11:20 ⏰ Schedule: a timer started on a schedule activity (▶, its page, or its reminder) now rings “time’s up” when the activity ends',
       '@2026-11-20 11:00 🗓️ Schedule › 📋 Activities: each sub-activity’s ▶ timer button is always shown (not only on hover), in 🦉 night owl too',
       '@2026-11-20 10:40 🌙 Sleep dream log: the form is 📝 Main (Dream, Woke up on) and 🗂️ Other (Tags, Notes); no more What happened, Kind, Woke up feeling or photos',
