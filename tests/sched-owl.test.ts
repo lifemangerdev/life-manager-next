@@ -55,3 +55,17 @@ it('⏱ Now shows in the 📋 Activities view of the ideal schedules', async () 
   await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /night owl/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(el.querySelector('.now-btn')).toBeTruthy();
 });
+
+it('📅 Today’s schedule follows the schedule that’s on: night owl’s activities when night owl is on', async () => {
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  store.S.prof = { schedOn: 'owl' };
+  localStorage.setItem('lifemgr-schi-mode', 'list'); localStorage.setItem('lifemgr-view-scho', 'list'); localStorage.setItem('lifemgr-view-schi', 'list');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
+  await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /Today’s schedule/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  expect(el.textContent).toContain('Late breakfast');
+  expect(el.textContent).not.toContain('Wake up');
+  await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /night owl/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  expect(el.querySelector('button.owl-copy')).toBeNull(); // 📋 Copy from early morning: not while night owl is on
+  store.S.prof = {};
+});

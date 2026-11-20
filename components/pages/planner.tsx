@@ -2480,9 +2480,9 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
 
 /** A preview for late starts; the recurring ideal remains the baseline. */
 /** ⏰ One activity's time on Today's / Tomorrow's schedule: start, end and duration, just for that day. */
-function DayTimeCell({ r, date }: { r: any; date: string }) {
+function DayTimeCell({ r, date, k = 'schi' }: { r: any; date: string; k?: 'schi' | 'scho' }) {
   const { list, patch } = useStore();
-  const raw = list('schi').find((x: any) => x.id === r.id) || r;
+  const raw = list(k).find((x: any) => x.id === r.id) || r;
   const v = onDay(raw, date);
   // what you're typing stays here, and is saved (and the list re-ordered) only when you leave these boxes or press Enter,
   // so a half-typed time doesn't move the activity away while you type
@@ -2494,7 +2494,7 @@ function DayTimeCell({ r, date }: { r: any; date: string }) {
     if (!draft) return;
     setDraft(null);
     if (!ok(draft.from) || !ok(draft.to) || (draft.from === (v.from || '') && draft.to === (v.to || ''))) return;
-    patch('schi', raw.id, { times: withDayTimes(raw, date, draft.from, draft.to, today()) });
+    patch(k, raw.id, { times: withDayTimes(raw, date, draft.from, draft.to, today()) });
   };
   const keys = (e: React.KeyboardEvent) => { if (e.key === 'Enter') { e.preventDefault(); save(); (e.target as HTMLElement).blur(); } else if (e.key === 'Escape') setDraft(null); };
   return (
@@ -2505,7 +2505,7 @@ function DayTimeCell({ r, date }: { r: any; date: string }) {
       <input type="time" aria-label={`${raw.title}: end`} value={shown.to} onChange={(e) => setDraft({ from: shown.from, to: e.target.value })} />
       <label className="daytime-dur"><input type="number" min={0} step={5} aria-label={`${raw.title}: duration in minutes`} value={dur ?? ''} disabled={!shown.from} onChange={(e) => { if (shown.from && e.target.value !== '') setDraft({ from: shown.from, to: endAfter(shown.from, +e.target.value) }); }} /> min</label>
       {draft ? <small className="mu">Enter to save</small> : null}
-      {!draft && changedOn(raw, date) ? <button type="button" className="fclear" title={`Back to the ideal time, ${fmtTime(raw.from || '')}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}`} onClick={() => patch('schi', raw.id, { times: withDayTimes(raw, date, raw.from || '', raw.to || '', today()) })}>↺ Ideal</button> : null}
+      {!draft && changedOn(raw, date) ? <button type="button" className="fclear" title={`Back to the ideal time, ${fmtTime(raw.from || '')}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}`} onClick={() => patch(k, raw.id, { times: withDayTimes(raw, date, raw.from || '', raw.to || '', today()) })}>↺ Ideal</button> : null}
     </span>
   );
 }
@@ -2551,7 +2551,7 @@ function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose }: { k?: 
         {fixed ? null : <section><h3>⏰ Time</h3><p style={{ margin: 0 }}>{raw.from ? `${fmtTime(raw.from)}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}` : 'Anytime'}{raw.from && raw.to ? <span className="mu"> · {fmtSpan(spanMins(raw.from, raw.to))}</span> : null}</p></section>}
         {fixed ? <section>
           <h3>⏰ {isToday ? 'Today' : 'Tomorrow'}’s time</h3>
-          <DayTimeCell r={r} date={date} />
+          <DayTimeCell k={k === 'scho' ? 'scho' : 'schi'} r={r} date={date} />
           <p className="mu" style={{ fontSize: 12, margin: '6px 0 0' }}>Changes only {label}: your ideal schedule keeps its own time.</p>
         </section> : null}
         <div className="actday-acts">
@@ -2562,7 +2562,7 @@ function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose }: { k?: 
             </>
           ) : null}
           <button type="button" className={'fclear' + (on ? ' set' : '')} onClick={() => (on ? stopTimer(run, add, setKey) : startTimerFor(raw.title, raw.cat || 'Other', schLink(k, raw), run, add, setKey, schPlanMins(r)))}>{on ? '⏹ Stop timer' : '▶ Start timer'}</button>
-          {fixed ? <button type="button" className="fclear" title={`Off ${label}’s schedule only (it stays in the ideal schedule)`} onClick={() => { patch('schi', raw.id, { skip: withSkip(raw, date, true, today()) }); onClose(); }}>🗑️ Remove from {label}</button> : null}
+          {fixed ? <button type="button" className="fclear" title={`Off ${label}’s schedule only (it stays in the ideal schedule)`} onClick={() => { patch(k, raw.id, { skip: withSkip(raw, date, true, today()) }); onClose(); }}>🗑️ Remove from {label}</button> : null}
         </div>
         {subs.length ? (
           <section>
@@ -2575,7 +2575,7 @@ function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose }: { k?: 
         {fixed ? <section>
           <h3>📝 {isToday ? 'Today' : 'Tomorrow'}’s description</h3>
           <textarea key={`desc-${raw.id}-${date}`} className="actday-desc" rows={3} defaultValue={dayDesc(raw, date)} placeholder={`What this is about ${label}, e.g. read chapter 4, call Ravi first…`} aria-label={`${isToday ? 'Today' : 'Tomorrow'}’s description`}
-            onBlur={(e) => { if (e.target.value.trim() !== dayDesc(raw, date)) patch('schi', raw.id, { dayNote: withDayDesc(raw, date, e.target.value, today()), edited: new Date().toISOString() }); }} />
+            onBlur={(e) => { if (e.target.value.trim() !== dayDesc(raw, date)) patch(k, raw.id, { dayNote: withDayDesc(raw, date, e.target.value, today()), edited: new Date().toISOString() }); }} />
           <p className="mu" style={{ fontSize: 12, margin: '4px 0 0' }}>Saved for {label} only; it shows on the activity in the Day view.</p>
         </section> : null}
         {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl> : null}
@@ -2905,7 +2905,7 @@ export function ScheduleIdeal() {
   const past = usePastDay('schi', dv.date);
   const sunMarks = useSunMarks(which === 'ideal' ? dv.date || today() : date);
   // the day starts at your Wake up (else the first activity from 4 AM), so it isn't pushed to the end of the list
-  const orderOn = (d: string) => dayStartOf(list('schi').filter((r: any) => occursOn(r, d)).map((r: any) => onDay(r, d)), '04:00');
+  const orderOn = (d: string, k: 'schi' | 'scho' = 'schi') => dayStartOf(list(k).filter((r: any) => occursOn(r, d)).map((r: any) => onDay(r, d)), '04:00');
   // ✨ the ideal list: its own (ideal) times, never a day's changed ones; on All, every activity counts
   const idealOrder = dayStartOf(list('schi').filter((r: any) => !dv.date || occursOn(r, dv.date)), '04:00');
   // list (table / gallery, with repeat tabs) or the 24-hour day view; remembered in this browser
@@ -2947,38 +2947,40 @@ export function ScheduleIdeal() {
     const bizName = bizs.find((b: any) => String(b.id) === biz)?.name;
     const sideCols = biz === '*' ? [] : biz ? ['cat'] : ['wcat'];
     if (which === 'today' || which === 'tomorrow') {
+      // 📅 the day's activities come from the schedule that's on (⚙️ Settings: ✨ early morning or 🦉 night owl)
+      const tk = activeSched(S.prof), tTick = tk === 'scho' ? schTickO : schTick;
       // 📅 that day: the ideal activities on it, each with that day's own start, end and duration
-      const onIt = list('schi').filter((r: any) => mine(r) && occursOn(r, date) && !skippedOn(r, date)).map((r: any) => onDay(r, date));
+      const onIt = list(tk).filter((r: any) => mine(r) && occursOn(r, date) && !skippedOn(r, date)).map((r: any) => onDay(r, date));
       // 🗑️ removed from this day only: listed so they can come back
-      const removed = list('schi').filter((r: any) => mine(r) && occursOn(r, date) && skippedOn(r, date));
-      const skip = (rs: any[], on: boolean) => rs.forEach((r: any) => { const now = list('schi').find((x: any) => x.id === r.id) || r; patch('schi', now.id, { skip: withSkip(now, date, on, today()) }); });
-      const moved = onIt.filter((r: any) => changedOn(list('schi').find((x: any) => x.id === r.id), date)).length;
+      const removed = list(tk).filter((r: any) => mine(r) && occursOn(r, date) && skippedOn(r, date));
+      const skip = (rs: any[], on: boolean) => rs.forEach((r: any) => { const now = list(tk).find((x: any) => x.id === r.id) || r; patch(tk, now.id, { skip: withSkip(now, date, on, today()) }); });
+      const moved = onIt.filter((r: any) => changedOn(list(tk).find((x: any) => x.id === r.id), date)).length;
       const label = which === 'today' ? 'today' : 'tomorrow';
       return (
         <>
           {dayTabs}
           {modeTog}
-          <Hint>{`The same activities as your ideal schedule (early morning), for ${label} (${fmtDate(date)}). Change a start time, end time or duration here, or ✕ remove an activity, and only ${label} changes; your ideal schedule and Activity list stay as they are. Add or rename activities in ✨ Ideal schedule (early morning).`}</Hint>
+          <Hint>{`The same activities as your ideal schedule (${tk === 'scho' ? 'night owl' : 'early morning'}), for ${label} (${fmtDate(date)}). Change a start time, end time or duration here, or ✕ remove an activity, and only ${label} changes; your ideal schedule and Activity list stay as they are. Add or rename activities in ${tk === 'scho' ? '🦉 Ideal schedule (night owl)' : '✨ Ideal schedule (early morning)'}.`}</Hint>
           <div style={{ margin: '0 0 10px', display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
             <FoldAllSubs rows={onIt} />
             {removed.length ? <span className="day-removed">🗑️ Removed from {label}: {removed.map((r: any) => <button key={r.id} type="button" className="fclear" title={`Put “${r.title}” back in ${label}’s schedule`} onClick={() => skip([r], false)}>↺ {r.title}</button>)}</span> : null}
             {/* 📋 the whole day back to the ideal schedule (its times, and the activities removed for this day): you can change it again after */}
             <button type="button" className="fclear" disabled={!moved && !removed.length} title={moved || removed.length ? `Every activity at its ideal time again, and the ${removed.length} removed one${removed.length === 1 ? '' : 's'} back, for ${label} only` : `${label[0].toUpperCase()}${label.slice(1)}’s schedule is already the same as the ideal schedule`}
-              onClick={() => list('schi').forEach((r: any) => { if (mine(r) && occursOn(r, date) && (changedOn(r, date) || skippedOn(r, date))) patch('schi', r.id, { times: withDayTimes(r, date, r.from || '', r.to || '', today()), skip: withSkip(r, date, false, today()) }); })}>📋 Make same as ideal schedule{moved + removed.length ? ` (${moved + removed.length} change${moved + removed.length === 1 ? '' : 's'})` : ''}</button>
+              onClick={() => list(tk).forEach((r: any) => { if (mine(r) && occursOn(r, date) && (changedOn(r, date) || skippedOn(r, date))) patch(tk, r.id, { times: withDayTimes(r, date, r.from || '', r.to || '', today()), skip: withSkip(r, date, false, today()) }); })}>📋 Make same as ideal schedule{moved + removed.length ? ` (${moved + removed.length} change${moved + removed.length === 1 ? '' : 's'})` : ''}</button>
           </div>
           <p className="mu" style={{ margin: '0 0 10px' }}>⏱️ Total time {label}: <b style={{ color: 'var(--tx)' }}>{totalOf(onIt) || '0 min (0 hr)'}</b> across {onIt.length} activit{onIt.length === 1 ? 'y' : 'ies'}</p>
           {mode === 'day' ? null : <TimeBlocks date={date} label={label} />}
           {/* 🕒 that day on a 24-hour grid, with its to-dos, goals and calendar events for time blocking */}
-          {mode === 'day' ? <><SunLine day={date} onSettings={() => navTo('set', 'x')} /><DayTimeline k="schi" only={biz === '*' ? undefined : mine} fixed={date} /></> : <Crud
+          {mode === 'day' ? <><SunLine day={date} onSettings={() => navTo('set', 'x')} /><DayTimeline k={tk} only={biz === '*' ? undefined : mine} fixed={date} /></> : <Crud
             key={`${biz}-${which}`}
-            k="schi"
+            k={tk}
             timeMarks={sunMarks}
-            asOf={{ view: (r: any) => onDay(r, date), save: (r: any, changes: Record<string, any>) => patch('schi', r.id, changes) }}
-            timeOrder={{ field: 'from', start: orderOn(date) }}
-            doneTick={which === 'today' ? schTick : undefined}
+            asOf={{ view: (r: any) => onDay(r, date), save: (r: any, changes: Record<string, any>) => patch(tk, r.id, changes) }}
+            timeOrder={{ field: 'from', start: orderOn(date, tk) }}
+            doneTick={which === 'today' ? tTick : undefined}
             lockTicks={which !== 'today'}
             // the list view: the sentence, then that day's start, end and duration to change (the table has them as a column)
-            line={(r: any) => <><SchLine r={r} /><span className="daytime-line"><DayTimeCell r={r} date={date} /></span></>}
+            line={(r: any) => <><SchLine r={r} /><span className="daytime-line"><DayTimeCell k={tk} r={r} date={date} /></span></>}
             freeze
             noAdd
             hideCols={['rec', 'days', 'start', 'from', 'to', ...sideCols]}
@@ -2988,7 +2990,7 @@ export function ScheduleIdeal() {
             filter={(r) => mine(r) && occursOn(r, date) && !skippedOn(r, date)}
             // ✕ takes it off this day only; it stays in the ideal schedule and the Activity list
             delAs={{ label: `Remove from ${label}’s schedule (stays in the ideal schedule)`, run: (rs) => skip(rs, true) }}
-            extra={[{ l: which === 'today' ? 'Today’s time' : 'Tomorrow’s time', ic: '⏰', after: 'title', cell: (x: any) => <DayTimeCell r={x} date={date} /> }, DURATION_COL[1]]}
+            extra={[{ l: which === 'today' ? 'Today’s time' : 'Tomorrow’s time', ic: '⏰', after: 'title', cell: (x: any) => <DayTimeCell k={tk} r={x} date={date} /> }, DURATION_COL[1]]}
           />}
         </>
       );
@@ -3073,7 +3075,7 @@ export function ScheduleIdeal() {
             {/* ⏱ Now: to the current time in the Activities list too (the Day view has its own) */}
             {mode === 'list' ? <NowBtn /> : null}
           </span>
-          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}><CopyToOwl /><button type="button" className="fclear" onClick={() => printSchedule(list, 'scho', 'Ideal schedule (night owl)', false)}>🖨️ Print night-owl schedule</button></span>
+          <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>{activeSched(S.prof) === 'scho' ? null : <CopyToOwl />}<button type="button" className="fclear" onClick={() => printSchedule(list, 'scho', 'Ideal schedule (night owl)', false)}>🖨️ Print night-owl schedule</button></span>
         </div>
         {mode === 'day' ? <><SunLine day={today()} onSettings={() => navTo('set', 'x')} /><DayTimeline k="scho" only={biz === '*' ? undefined : mine} /></> : <>
         {dvO.tabs}

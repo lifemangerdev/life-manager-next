@@ -33,6 +33,6 @@ it('Schedule is one page: Ideal, Today’s and Tomorrow’s schedule tabs; Curre
   const src = readFileSync('components/pages/planner.tsx', 'utf8');
   expect(src).toContain("[['both', '✨ Ideal schedule (all)'], ['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule'], ['set', '⚙️ Settings']]");
   expect(src).not.toContain('Shifted day');
-  expect(src).toContain('<DayTimeCell r={x} date={date} />');
+  expect(src).toContain('<DayTimeCell k={tk} r={x} date={date} />');
   expect(src).toContain("export const activeSched = (prof?: any): 'schi' | 'scho' => (prof?.schedOn === 'owl' ? 'scho' : 'schi');"); // never the retired Current schedule
 });
