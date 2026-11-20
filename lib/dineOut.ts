@@ -1,6 +1,6 @@
 /**
  * 🍽️ An expense under Diet › Dine out is also a meal you ate: its Food logger entry, with the same date and time, what
- * you had (the expense's name, or its dishes), the meal of the day from the time, and Outside.
+ * you had (the expense's name, or its dishes), the meal of the day from the time, Outside, and who made it (its brand, else who was paid).
  */
 import { MEAL_SLOTS } from './meals';
 
@@ -22,5 +22,7 @@ export function dineOutMeal(r: any, now = new Date()) {
   return {
     id: now.getTime() + 1, date: r.date || now.toISOString().slice(0, 10), meal: mealAtTime(time || `${now.getHours()}:${now.getMinutes()}`),
     ...(time ? { time } : {}), food: [food], source: 'Outside', fromExp: r.id, created: now.toISOString(),
+    // 👨‍🍳 made by: the expense's brand (who made it), else who was paid (the restaurant)
+    ...(String(r.brand || r.merch || '').trim() ? { madeBy: String(r.brand || r.merch).trim() } : {}),
   };
 }

@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 15:15 🥗 Food logger: 👨‍🍳 Made by whom: a contact or an organization (restaurant, brand), or a new one; a Dine out expense fills it from its brand, else who was paid',
       '@2026-11-20 15:00 🏦 Banks: 🗄️ archive an account (it moves to a folded Archived section; 📤 brings it back), and each card highlights its 🎯 purpose',
       '@2026-11-20 14:45 🏦 Finance › Banks opens in ▦ Gallery view first (the view you pick is still remembered)',
       '@2026-11-20 14:40 🗓️ Schedule: activities and sub-activities are ticked only in the Yesterday and Today tabs (and 📅 Today’s schedule); the ideal list itself (All, Tomorrow, weekend…) shows them without ticking',
