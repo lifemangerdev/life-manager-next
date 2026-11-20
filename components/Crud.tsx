@@ -2264,6 +2264,7 @@ export function Crud({
   underName,
   titlePrefix,
   stampFilters,
+  onNarrow,
   picOf,
   editInName,
   exportable,
@@ -2404,6 +2405,8 @@ export function Crud({
   titlePrefix?: (row: any) => ReactNode;
   /** the filters also offer 🆕 Added on and ✏️ Edited on, each a from – to date range */
   stampFilters?: boolean;
+  /** 🔎 told how the search and filters narrow a list (null when none is on), e.g. so tab counts above match */
+  onNarrow?: (narrow: ((rows: any[]) => any[]) | null) => void;
   picOf?: (row: any) => any; // for a list without a photo of its own: a picture to show by each row's name (e.g. an expense's budget item's photo)
   doneTick?: { get: (row: any) => boolean; set: (row: any, done: boolean) => void; missed?: (row: any) => boolean; setMissed?: (row: any, missed: boolean) => void };
   ownView?: OwnView | OwnView[];
@@ -2841,6 +2844,13 @@ export function Crud({
   };
   // 📌 pin / unpin a row: it stays at the top of the list
   const pinBtn = (r: any) => (pinnable && !readOnly ? <button type="button" className={'x pin-btn' + (isPinned(r) ? ' on' : '')} title={isPinned(r) ? 'Unpin (back to its usual place)' : 'Pin to top'} aria-label={`${isPinned(r) ? 'Unpin' : 'Pin'} ${nameOf(r) || 'row'}`} aria-pressed={isPinned(r)} onClick={() => patch(k, r.id, pinPatch(r))}>📌</button> : null);
+  // 🔎 the search and filters, for counts outside the list (e.g. 🗂️ All words (n))
+  const narrowSig = JSON.stringify(flt);
+  useEffect(() => {
+    if (!onNarrow) return;
+    onNarrow(filterCount(flt) ? (rs: any[]) => applyFilters(c.f, rs, flt, list, !!c.done, nameF) : null);
+  }, [narrowSig]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => () => onNarrow?.(null), []); // eslint-disable-line react-hooks/exhaustive-deps
   const sortedRows = applyFilters(c.f, base, flt, list, !!c.done, nameF).sort((a, b) => (pinnable ? (isPinned(b) ? 1 : 0) - (isPinned(a) ? 1 : 0) : 0) || cmpRows(a, b));
   // parent → children tree (each level in the current sort order); a child whose parent is filtered out shows at the top level
   const depth = new Map<any, number>();

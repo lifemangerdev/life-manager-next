@@ -78,19 +78,23 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, 
   // allFirst: the All tab comes first and is the one that opens
   // opened from the sidebar search: All, so the item shows whatever its status
   const [tab, setTab] = useState(tabs && !allFirst && !findingIn(k) ? tabs[0][0] : '');
-  const count = (s: string) => rows.filter((r: any) => r.status === s).length;
+  // 🔎 a search (or filter) on: the tab counts are of what it finds
+  const [narrow, setNarrow] = useState<((rs: any[]) => any[]) | null>(null);
+  const onNarrow = (f: ((rs: any[]) => any[]) | null) => setNarrow(() => f);
+  const counted = narrow ? narrow(rows) : rows;
+  const count = (s: string) => counted.filter((r: any) => r.status === s).length;
   // `flagTab` is a box to be ticked (a field) or a test (e.g. a video of a minute or less)
   const flagged = (r: any) => !!flagTab && (typeof flagTab[0] === 'function' ? flagTab[0](r) : !!r[flagTab[0]]);
-  const all = <button className={tab === '' ? 'on' : ''} onClick={() => setTab('')}>{allFirst ? `🗂️ All ${label.toLowerCase()}` : 'All'} ({rows.length})</button>;
+  const all = <button className={tab === '' ? 'on' : ''} onClick={() => setTab('')}>{allFirst ? `🗂️ All ${label.toLowerCase()}` : 'All'} ({counted.length.toLocaleString('en-IN')})</button>;
   const main = tabs ? (
     <>
       <div className="sub">
         {allFirst ? all : null}
         {tabs.map(([s, l]) => (
-          <button key={s} className={tab === s ? 'on' : ''} onClick={() => setTab(s)}>{l} ({count(s)})</button>
+          <button key={s} className={tab === s ? 'on' : ''} onClick={() => setTab(s)}>{l} ({count(s).toLocaleString('en-IN')})</button>
         ))}
         {/* `flagTab` [field, label]: a tab of the rows with that box ticked, whatever their status (e.g. ⭐ Frequently visited) */}
-        {flagTab ? <button className={tab === FLAG ? 'on' : ''} onClick={() => setTab(FLAG)}>{flagTab[1]} ({rows.filter(flagged).length})</button> : null}
+        {flagTab ? <button className={tab === FLAG ? 'on' : ''} onClick={() => setTab(FLAG)}>{flagTab[1]} ({counted.filter(flagged).length.toLocaleString('en-IN')})</button> : null}
         {allFirst ? null : all}
       </div>
       {/* keyed by tab so the add form starts on that tab's status */}
@@ -122,6 +126,7 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, 
         photoInTitle={photoInTitle}
         ownView={ownView}
         stampFilters={stampFilters}
+        onNarrow={onNarrow}
       />
       {archivable ? <ArchivedFold n={shelved} id={k}><Crud reorderable={reorderable} cardTop={cardTop} galleryHide={galleryHide} k={k} stampFilters={stampFilters} empty="" editable confirmDelete={label.toLowerCase().replace(/s$/, '')} filter={(r) => !!r.arch} bulk={archBulk(true)} rowAct={archOne(true)} extra={extra} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} customSorts={customSorts} tableHide={tableHide} editInName={editInName} copyNames={copyNames} filtersExtra={filtersExtra} titleSuffix={titleSuffix} freeze={freeze} photoInTitle={photoInTitle} /></ArchivedFold> : null}
     </>
