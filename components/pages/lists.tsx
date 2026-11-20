@@ -3761,7 +3761,7 @@ export function Dreams() {
   return (
     <>
       <Hint>Log last night’s dream when you wake: it shows in that morning’s journal, under 💭 What dream did I have last night?</Hint>
-      <Crud k="dream" editable freeze photoInTitle confirmDelete="dream" defaults={{ date: today() }} empty="No dreams logged yet: ＋ add last night’s." />
+      <Crud k="dream" editable freeze confirmDelete="dream" defaults={{ date: today() }} empty="No dreams logged yet: ＋ add last night’s." />
     </>
   );
 }

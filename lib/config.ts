@@ -1605,11 +1605,13 @@ export const C: Record<string, Collection> = {
     sections: [['😊 How I feel', ['date', 'time', 'mood', 'feel', 'energy']], ['🔍 Why', ['why', 'plc', 'with']], ['🗂️ Other', ['photo', 'notes']]] },
   // 🌊 Lists › Feelings, mood & urges › Urges: an urge you felt (alcohol, TV…), how strong, and whether you gave in. No reminders.
   // 🌙 Lists › Sleep dream log (personal): last night's dreams, shown in that morning's journal (💭 What dream did I have last night?)
-  dream: { f: [f('date', 'Woke up on', '📅', 'date'), f('title', 'Dream', '💭', 'text', { wide: true, ph: 'In a few words, e.g. Flying over the sea' }),
-    f('desc', 'What happened', '📝', 'text', { para: true, opt: true, ph: 'What you remember of it' }),
-    f('kind', 'Kind', '🌙', 'select', { o: ['😊 Pleasant', '😐 Neutral', '😟 Bad dream', '😱 Nightmare', '🌀 Lucid', '🔁 Recurring'], none: '—', opt: true, filter: true }),
-    f('wake', 'Woke up feeling', '🌅', 'text', { opt: true, noCol: true, ph: 'e.g. rested, anxious' }),
-    f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('photo', 'Picture', '🖼️', 'file', { img: true, opt: true })], sort: 'date', noScope: true },
+  // (What happened, Kind and Woke up feeling are no longer asked; what was saved stays)
+  dream: { f: [f('title', 'Dream', '💭', 'text', { wide: true, para: true, ph: 'What you dreamt, e.g. Flying over the sea' }), f('date', 'Woke up on', '📅', 'date'),
+    f('desc', 'What happened', '📝', 'text', { opt: true, hide: true, noCol: true, noShow: true }),
+    f('kind', 'Kind', '🌙', 'text', { opt: true, hide: true, noCol: true, noShow: true }),
+    f('wake', 'Woke up feeling', '🌅', 'text', { opt: true, hide: true, noCol: true, noShow: true }),
+    f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date', noScope: true,
+    sections: [['📝 Main', ['title', 'date']], ['🗂️ Other', ['tags', 'notes']]] },
   urge: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕘', 'time', { opt: true }), TOD_F('time'),
     f('what', 'Urge', '🌊', 'combo', { o: URGES, from: [['urge', 'what']], filter: true, ph: 'e.g. Alcohol, Watch TV' }),
     f('strength', 'How strong', '🔥', 'select', { o: ['1 Mild', '2', '3 Strong', '4', '5 Overwhelming'], none: '—', opt: true, filter: true }),

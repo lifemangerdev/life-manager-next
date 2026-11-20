@@ -3548,7 +3548,7 @@ const FELT_H = /how i felt/i, SPENT_H = /how i spent my day/i, DREAM_H = /what d
 export function addDreams(html: string, date: string, dreams: any[]) {
   const rows = dreams.filter((d: any) => d.date === date);
   if (!rows.length) return html;
-  const body = `<ul class="jr-dreams">${rows.map((d: any) => `<li><b>${esc(d.title || 'A dream')}</b>${d.kind ? ` <span class="mu">(${esc(d.kind)})</span>` : ''}${d.desc ? ` — ${esc(d.desc)}` : ''}${d.wake ? ` <span class="mu">· woke up ${esc(d.wake)}</span>` : ''}</li>`).join('')}</ul>`;
+  const body = `<ul class="jr-dreams">${rows.map((d: any) => `<li><b>${esc(d.title || 'A dream')}</b>${d.kind ? ` <span class="mu">(${esc(d.kind)})</span>` : ''}${d.desc ? ` — ${esc(d.desc)}` : ''}${d.wake ? ` <span class="mu">· woke up ${esc(d.wake)}</span>` : ''}${d.notes ? ` <span class="mu">· ${esc(d.notes)}</span>` : ''}</li>`).join('')}</ul>`;
   return fillSection(html, DREAM_H, body);
 }
 /** Has the entry a section headed like this (from the journal template)? */
