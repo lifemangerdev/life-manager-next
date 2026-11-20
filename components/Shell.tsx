@@ -1,6 +1,7 @@
 'use client';
 import { ComponentType, FormEvent, useDeferredValue, lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { FONTS, NAV, Scope, THEMES } from '@/lib/config';
+import { INNER_TABS } from '@/lib/innerTabs';
 import { parseRoute, parseRouteScope, routePath } from '@/lib/slug';
 import { PhotoZoom } from './PhotoZoom';
 
@@ -279,10 +280,11 @@ function NavSearch({ go, mini, expand }: { go: (tab: string, sub: string) => voi
   const deferred = useDeferredValue(q);
   const words = deferred.trim().toLowerCase().split(/\s+/).filter(Boolean);
   // page tabs inside a page can be opened directly from this search too
-  const innerTabDefs = [['lists', 'cloth', 'Skin care', 'skin-care'], ['lists', 'cloth', 'Hair care', 'hair-care'], ['lists', 'ven', 'Vendors', 'vendors'], ['lists', 'ven', 'Leads', 'leads'], ['lists', 'ven', 'Customers', 'customers']] as const;
-  const innerTabs = innerTabDefs.flatMap(([section, page, name, slug]) => {
+  // (lib/innerTabs: e.g. "food log" → Diet › Food logger, opened on that tab)
+  const innerTabs = INNER_TABS.flatMap(([section, page, name, slug]) => {
     const n = NAV.find((x) => x.k === section), s = n?.subs.find((x) => x.k === page);
-    return n && s ? [{ n, s, name, target: `${s.k}#${slug}`, label: `${n.t} › ${s.t} › ${name}` }] : [];
+    if (!n || !s || (scope !== 'all' && ((n.scope && n.scope !== scope) || (s.scope && s.scope !== scope)))) return [];
+    return [{ n, s, name, target: `${s.k}#${slug}`, label: `${n.subs.length > 1 ? `${n.t} › ${s.t}` : n.t} › ${name}` }];
   });
   // every page as "Section › Tab", plus the searchable tabs inside selected pages
   const pageHits = NAV.filter((n) => !readOnly || !WORK_HIDDEN_TABS.includes(n.k)).filter((n) => scope === 'all' || !n.scope || n.scope === scope).flatMap((n) => n.subs.filter((s) => scope === 'all' || !s.scope || s.scope === scope).map((s) => ({ n, s, name: s.t, target: s.k, label: n.subs.length > 1 ? `${n.t} › ${s.t}` : n.t })));

@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 17:00 🔎 Sidebar search finds tabs inside pages too, and opens them directly: e.g. “food log” → Diet › Food logger, “sleep” → Physical › Sleep, “urges”, “meal planner”, “app usage”, “buy today”…',
       '@2026-11-20 16:45 🏢 Work › Business: each business’s page has a 📝 Business plan tab: summary, problem, solution, customers, unique value, competition, revenue, marketing, operations, team, finances, milestones and risks',
       '@2026-11-20 16:25 🤝 Debt: 📆 Due is a date now (🎯 Due / deadline); the short / long term pick is gone, and a debt due more than a year away counts as long term',
       '@2026-11-20 16:15 🤝 Debt: ⚖️ Good or bad debt? is asked for money you owe (required), and the Overview splits what you owe into 👍 good and 👎 bad',
