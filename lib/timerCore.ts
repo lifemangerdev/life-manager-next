@@ -37,9 +37,25 @@ export function startTimerForHabit(h: any, run: any, add: (k: string, row: any) 
 }
 
 /** Start the timer on any activity (e.g. a schedule's), optionally linked (`todoId`); a running timer is stopped and saved first. */
-export function startTimerFor(task: string, cat: string, todoId: string, run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
+// `plan` (minutes): when it rings ⏰ time's up (a schedule activity's: until it ends)
+export function startTimerFor(task: string, cat: string, todoId: string, run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void, plan = 0) {
   if (run) add('tt', entryFor(run));
-  setKey(RUN_KEY, { task: String(task || '').trim() || 'Untitled', todoId, cat: cat || 'Other', work: '', start: new Date().toISOString() });
+  setKey(RUN_KEY, { task: String(task || '').trim() || 'Untitled', todoId, cat: cat || 'Other', work: '', ...(plan > 0 ? { plan } : {}), start: new Date().toISOString() });
+}
+
+/**
+ * ⏰ A schedule activity's timer rings when the activity ends: started during it, the minutes left until its end time;
+ * started before or after it, its whole length. 0 when it has no end time.
+ */
+export function schPlanMins(r: any, now = new Date()): number {
+  const m = (t: any) => { const x = /^(\d{1,2}):(\d{2})/.exec(String(t || '')); return x ? +x[1] * 60 + +x[2] : -1; };
+  const s = m(r?.from), e = m(r?.to);
+  if (e < 0) return 0;
+  const n = now.getHours() * 60 + now.getMinutes();
+  const dur = s >= 0 ? (e - s + 1440) % 1440 : 0;
+  const left = (e - n + 1440) % 1440;
+  if (!dur) return left;
+  return left > 0 && left <= dur ? left : dur;
 }
 
 /** A course's value in a timer's / entry's link (`todoId`), like a habit's. */

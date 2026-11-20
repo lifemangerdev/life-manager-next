@@ -1,7 +1,7 @@
 'use client';
 import { startsWithAction } from '@/lib/sentence';
 import { delegationLabel, delegationCounts } from '@/lib/activityList';
-import { scheduleTimerMatches } from '@/lib/timerCore';
+import { scheduleTimerMatches, schPlanMins } from '@/lib/timerCore';
 import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
 import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
@@ -1741,7 +1741,7 @@ function SchPlay({ r }: { r: any }) {
   const link = hab ? habLink(hab) : schLink(list('sch').some((x: any) => x.id === r.id) ? 'sch' : 'schi', r);
   const on = run && String(run.todoId || '') === link;
   if (on) return <span className="mu" style={{ fontSize: 12 }} title="The timer is running on this activity">⏺ Running</span>;
-  const start = () => { if (hab) startTimerForHabit(hab, run, add, setKey); else startTimerFor(task, cat, link, run, add, setKey); nav('timer', 'x'); };
+  const start = () => { if (hab) startTimerForHabit(hab, run, add, setKey); else startTimerFor(task, cat, link, run, add, setKey, schPlanMins(r)); nav('timer', 'x'); };
   return <button type="button" className="ttplay" title={`Start the timer on “${task}”`} aria-label={`Start the timer on ${task}`} onClick={start}>▶</button>;
 }
 
@@ -2369,7 +2369,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
     return kk === 'todo' ? id : kk === 'hab' ? habLink({ id }) : `${kk}:${id}`;
   };
   const timerFor = (g: { x: any; plan?: { id: string; kind: string; title: string } }) => {
-    if (!g.plan) return startTimerFor(g.x.title, g.x.cat || 'Other', linkOf(g), run, addRow, setKey);
+    if (!g.plan) return startTimerFor(g.x.title, g.x.cat || 'Other', linkOf(g), run, addRow, setKey, schPlanMins(g.x));
     const i = g.plan.id.indexOf('-'), kk = g.plan.id.slice(0, i), id = g.plan.id.slice(i + 1);
     const row = list(kk).find((y: any) => String(y.id) === id);
     if (kk === 'todo' && row) return startTimerForTodo(row, run, addRow, setKey);
@@ -2542,7 +2542,7 @@ function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose }: { k?: 
               <button type="button" className={'fclear' + (raw.missed ? ' set' : '')} aria-pressed={!!raw.missed} onClick={() => patch(k, raw.id, { missed: !raw.missed, done: false, edited: new Date().toISOString() })}>✕ {raw.missed ? 'Missed' : 'Mark missed'}</button>
             </>
           ) : null}
-          <button type="button" className={'fclear' + (on ? ' set' : '')} onClick={() => (on ? stopTimer(run, add, setKey) : startTimerFor(raw.title, raw.cat || 'Other', schLink(k, raw), run, add, setKey))}>{on ? '⏹ Stop timer' : '▶ Start timer'}</button>
+          <button type="button" className={'fclear' + (on ? ' set' : '')} onClick={() => (on ? stopTimer(run, add, setKey) : startTimerFor(raw.title, raw.cat || 'Other', schLink(k, raw), run, add, setKey, schPlanMins(r)))}>{on ? '⏹ Stop timer' : '▶ Start timer'}</button>
           {fixed ? <button type="button" className="fclear" title={`Off ${label}’s schedule only (it stays in the ideal schedule)`} onClick={() => { patch('schi', raw.id, { skip: withSkip(raw, date, true, today()) }); onClose(); }}>🗑️ Remove from {label}</button> : null}
         </div>
         {subs.length ? (

@@ -5,6 +5,7 @@ import { useActivityFill } from '../activityFill';
 import { createPortal } from 'react-dom';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 import { useStore } from '@/lib/store';
+import { onDay } from '@/lib/schedDay';
 import { daysAgo, fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { Chips, Crud, Hint, SearchPick, setFieldValue } from '../Crud';
@@ -16,7 +17,7 @@ import { activeHabits, isNoHabit } from './planner';
 import { withIcon } from '@/lib/chartIcons';
 import { isSleepEntry } from '@/lib/sleep';
 
-import { entryFor, between, RUN_KEY, fmtDur, minsOf, startTimerForTodo, habLink, startTimerForHabit, startTimerFor, crsLink, startTimerForCourse, schLink, schSubLink, stopTimer } from '@/lib/timerCore';
+import { entryFor, between, RUN_KEY, fmtDur, minsOf, startTimerForTodo, habLink, startTimerForHabit, startTimerFor, crsLink, startTimerForCourse, schLink, schSubLink, schPlanMins, stopTimer } from '@/lib/timerCore';
 export { entryFor, between, RUN_KEY, fmtDur, minsOf, startTimerForTodo, habLink, startTimerForHabit, startTimerFor, crsLink, startTimerForCourse, schLink, schSubLink, stopTimer } from '@/lib/timerCore';
 /** What a timer can be linked to: Todo tasks (open ones unless `all`), active habits, courses (not completed unless `all`)
  * and schedule activities (current and ideal), as { id, text, cat }. */
@@ -411,8 +412,13 @@ export function Running({ compact, onOpen }: { compact?: boolean; onOpen?: () =>
       cat: selectedTodo?.cat || String(fd.get('cat') || 'Other'),
       work: inWork || cat === 'Work' ? String(fd.get('work') || '') : '',
       wcat: inWork ? String(fd.get('wcat') || selectedTodo?.wcat || '') : '',
-      // a planned duration (minutes): an alarm rings when it's over (Reminders)
-      ...(+(fd.get('plan') || 0) > 0 ? { plan: +(fd.get('plan') || 0) } : {}),
+      // a planned duration (minutes): an alarm rings when it's over (Reminders); a schedule activity's, when it ends
+      ...(+(fd.get('plan') || 0) > 0 ? { plan: +(fd.get('plan') || 0) } : (() => {
+        if (!selectedTodo?.sch || selectedTodo.of) return {};
+        const row = list(selectedTodo.sch).find((r: any) => schLink(selectedTodo.sch!, r) === selectedTodo.id);
+        const m = row ? schPlanMins(onDay(row, ld(new Date()))) : 0;
+        return m > 0 ? { plan: m } : {};
+      })()),
       // 🔖 its tags, kept on the entry it saves
       ...(() => { const tags = [...new Set(fd.getAll('tags').flatMap((v) => String(v).split(',')).map((x) => x.trim().replace(/^#/, '')).filter(Boolean))]; return tags.length ? { tags } : {}; })(),
       start: new Date().toISOString(),

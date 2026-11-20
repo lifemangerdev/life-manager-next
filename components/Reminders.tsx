@@ -1,5 +1,5 @@
 'use client';
-import { isSchSubRun } from '@/lib/timerCore';
+import { isSchSubRun, schPlanMins } from '@/lib/timerCore';
 import { breathSession } from '@/lib/breath';
 import { dndOn } from '@/lib/dnd';
 import { useContext, useEffect, useRef, useState } from 'react';
@@ -301,7 +301,7 @@ export function Reminders() {
     const [k, x] = p.src || ['', null];
     if (k === 'hab' && x) return startTimerForHabit(x, run, add, setKey);
     if (k === 'todo' && x) return startTimerForTodo(x, run, add, setKey);
-    if ((k === 'sch' || k === 'schi') && x) return startTimerFor(p.name, x.cat || 'Other', schLink(k, x), run, add, setKey);
+    if ((k === 'sch' || k === 'schi') && x) return startTimerFor(p.name, x.cat || 'Other', schLink(k, x), run, add, setKey, schPlanMins(x));
     startTimerFor(p.name, x?.cat || 'Other', '', run, add, setKey);
   };
   // a time entry ends where it was planned to (its duration is already logged); extending moves its end and rings again then
