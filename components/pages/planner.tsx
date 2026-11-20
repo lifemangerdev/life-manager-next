@@ -1694,13 +1694,20 @@ export function NowNext({ onOpen, right }: { onOpen: () => void; right?: ReactNo
     const [h, m] = x.t.split(':').map(Number), at = new Date(); at.setHours(h, m - lead, 0, 0);
     return !dndOn(p, at);
   };
+  // 🔔 after Up next: whether its reminder will ring, with 🗣️ the voice too (Settings › Reminders › Speak), or 🔕 not
+  const bell = (x: { t: string }) => {
+    const speaks = (S.prof || {}).remSpeak !== 'off';
+    return rings(x)
+      ? <span className="nn-bell" title={speaks ? 'Its reminder will ring: beep and voice' : 'Its reminder will ring: beep only (voice is off in Settings › Reminders)'} aria-label={speaks ? 'Reminder: beep and voice' : 'Reminder: beep only'}>🔔{speaks ? '🗣️' : ''} </span>
+      : <span className="nn-bell off" title="No reminder will ring for it (reminders off, not this schedule, or do not disturb)" aria-label="No reminder">🔕 </span>;
+  };
   return (
     // the top strip: Now / Up next (opens the schedule), and on the right whatever the app puts there (the timer, the time)
     <div ref={ref} className="nownext-bar">
     <button className="nownext" onClick={onOpen} title={`Open ${scheduleName}`}>
       <span><b>🗓️ {scheduleName}:</b></span>
       <span><b>▶ {tr('Now')}:</b> {now.length ? now.map((x) => `${x.i} ${x.n} (${span(x)})`).join(', ') : <span className="mu">{tr('Nothing scheduled')}</span>}</span>
-      <span><b>⏭ {tr('Up next')}:</b> {next ? <>{rings(next) ? <span title="A reminder will ring for it" aria-label="Reminder set">🔔 </span> : null}{`${next.i} ${next.n} · ${span(next)}`}</> : <span className="mu">{tr('Nothing more today')}</span>}</span>
+      <span><b>⏭ {tr('Up next')}:</b> {next ? <>{bell(next)}{`${next.i} ${next.n} · ${span(next)}`}</> : <span className="mu">{tr('Nothing more today')}</span>}</span>
       <span aria-hidden="true">→</span>
     </button>
     {right ? <div className="nownext-right">{right}</div> : null}

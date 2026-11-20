@@ -4,20 +4,22 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-const now = new Date();
-const later = (m: number) => { const d = new Date(now.getTime() + m * 60000); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-const store: any = { S: { prof: {} }, list: (k: string) => (k === 'schi' ? [{ id: 1, title: 'Gym', from: later(40), to: later(100), rec: 'Daily' }] : []) };
-vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+const later = new Date(Date.now() + 60 * 60000), hm = `${String(later.getHours()).padStart(2, '0')}:${String(later.getMinutes()).padStart(2, '0')}`;
+const S: any = { prof: {} };
+const data: Record<string, any[]> = { schi: [{ id: 1, title: 'Read', from: hm, rec: 'Daily' }] };
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => ({ S, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' }) }));
 
-it('🔔 shows in front of Up next when a reminder will ring for it', async () => {
-  if (now.getHours() >= 22) return; // the activity would fall tomorrow
+it('🔔 after Up next: beep and voice, beep only, or 🔕', async () => {
+  if (later.getDate() !== new Date().getDate()) return; // past midnight: nothing more today
   const { NowNext } = await import('@/components/pages/planner');
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
-  await act(async () => { root.render(h(NowNext, { onOpen() {} })); });
-  expect(el.textContent).toMatch(/Up next:\s*🔔/);
-  // with the schedule's reminders off, no bell
-  store.S = { prof: { remSchi: 'off' } };
-  await act(async () => { root.render(h(NowNext, { onOpen() {} })); });
-  expect(el.textContent).not.toContain('🔔');
+  await act(async () => { root.render(h(NowNext, { onOpen: () => {} })); });
+  expect(el.querySelector('.nn-bell')?.textContent?.trim()).toBe('🔔🗣️');
+  S.prof = { remSpeak: 'off' };
+  await act(async () => { root.render(h(NowNext, { onOpen: () => {}, key: 2 } as any)); });
+  expect(el.querySelector('.nn-bell')?.textContent?.trim()).toBe('🔔');
+  S.prof = { reminders: 'off' };
+  await act(async () => { root.render(h(NowNext, { onOpen: () => {}, key: 3 } as any)); });
+  expect(el.querySelector('.nn-bell.off')?.textContent?.trim()).toBe('🔕');
 });
