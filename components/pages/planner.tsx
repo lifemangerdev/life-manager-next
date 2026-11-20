@@ -3543,7 +3543,14 @@ export function addHabits(html: string, date: string, habs: any[]) {
   h.after(sum, ul);
   return box.innerHTML;
 }
-const FELT_H = /how i felt/i, SPENT_H = /how i spent my day/i;
+const FELT_H = /how i felt/i, SPENT_H = /how i spent my day/i, DREAM_H = /what dream did i have/i;
+/** 💭 What dream did I have last night?: that morning's dreams from Lists › Sleep dream log, in the template's own section (what you typed there stays when none is logged). */
+export function addDreams(html: string, date: string, dreams: any[]) {
+  const rows = dreams.filter((d: any) => d.date === date);
+  if (!rows.length) return html;
+  const body = `<ul class="jr-dreams">${rows.map((d: any) => `<li><b>${esc(d.title || 'A dream')}</b>${d.kind ? ` <span class="mu">(${esc(d.kind)})</span>` : ''}${d.desc ? ` — ${esc(d.desc)}` : ''}${d.wake ? ` <span class="mu">· woke up ${esc(d.wake)}</span>` : ''}</li>`).join('')}</ul>`;
+  return fillSection(html, DREAM_H, body);
+}
 /** Has the entry a section headed like this (from the journal template)? */
 export const hasSection = (html: string, re: RegExp) => { if (!html) return false; const box = inertBox(); box.innerHTML = html; return !!findSectionHead(box, re); };
 /** The section after `re`'s heading: its empty template lines removed, then `body` put first. */
@@ -4143,7 +4150,7 @@ function JournalEntries() {
                 </span>
               </div>
               <JournalPhotos r={r} />
-              <div className="rt journal-content" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addMet(addSpent(addMoods(addHabits(markMissed(cleanHtml(r.html), r.date), r.date, list('hab')), r.date, list('mood')), r.date, list('tt')), r.date, list('con'), list('plc')) : plainToHtml(r.text), r.date, list('todo'), list('goal'))) }} />
+              <div className="rt journal-content" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(r.html ? addMet(addSpent(addMoods(addHabits(addDreams(markMissed(cleanHtml(r.html), r.date), r.date, list('dream')), r.date, list('hab')), r.date, list('mood')), r.date, list('tt')), r.date, list('con'), list('plc')) : plainToHtml(r.text), r.date, list('todo'), list('goal'))) }} />
               <WhatIAte date={r.date} />
               {hasSection(r.html, FELT_H) ? null : <DayMoods date={r.date} />}{hasSection(r.html, SPENT_H) ? null : <DaySpent date={r.date} />}
               {hasSection(r.html, MET_H) ? null : <FirstMet date={r.date} />}
@@ -4169,7 +4176,7 @@ function JournalEntries() {
           <button type="button" className="fclear" style={{ float: 'right' }} onClick={() => printEntry(view)}>🖨️ Print</button>
           <DayRating value={+view.rate || 0} onChange={(v) => patch('jr', view.id, { rate: v || undefined })} />
           <JournalPhotos r={view} />
-          <div className="rt journal-content" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addMet(addSpent(addMoods(addHabits(markMissed(cleanHtml(view.html), view.date), view.date, list('hab')), view.date, list('mood')), view.date, list('tt')), view.date, list('con'), list('plc')) : plainToHtml(view.text), view.date, list('todo'), list('goal'))) }} />
+          <div className="rt journal-content" dangerouslySetInnerHTML={{ __html: linkHtml(journalDueTasks(view.html ? addMet(addSpent(addMoods(addHabits(addDreams(markMissed(cleanHtml(view.html), view.date), view.date, list('dream')), view.date, list('hab')), view.date, list('mood')), view.date, list('tt')), view.date, list('con'), list('plc')) : plainToHtml(view.text), view.date, list('todo'), list('goal'))) }} />
           <WhatIAte date={view.date} />
           {hasSection(view.html, FELT_H) ? null : <DayMoods date={view.date} />}{hasSection(view.html, SPENT_H) ? null : <DaySpent date={view.date} />}
           {hasSection(view.html, MET_H) ? null : <FirstMet date={view.date} />}

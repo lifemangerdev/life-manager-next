@@ -1604,6 +1604,12 @@ export const C: Record<string, Collection> = {
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'date', asc: false,
     sections: [['😊 How I feel', ['date', 'time', 'mood', 'feel', 'energy']], ['🔍 Why', ['why', 'plc', 'with']], ['🗂️ Other', ['photo', 'notes']]] },
   // 🌊 Lists › Feelings, mood & urges › Urges: an urge you felt (alcohol, TV…), how strong, and whether you gave in. No reminders.
+  // 🌙 Lists › Sleep dream log (personal): last night's dreams, shown in that morning's journal (💭 What dream did I have last night?)
+  dream: { f: [f('date', 'Woke up on', '📅', 'date'), f('title', 'Dream', '💭', 'text', { wide: true, ph: 'In a few words, e.g. Flying over the sea' }),
+    f('desc', 'What happened', '📝', 'text', { para: true, opt: true, ph: 'What you remember of it' }),
+    f('kind', 'Kind', '🌙', 'select', { o: ['😊 Pleasant', '😐 Neutral', '😟 Bad dream', '😱 Nightmare', '🌀 Lucid', '🔁 Recurring'], none: '—', opt: true, filter: true }),
+    f('wake', 'Woke up feeling', '🌅', 'text', { opt: true, noCol: true, ph: 'e.g. rested, anxious' }),
+    f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('photo', 'Picture', '🖼️', 'file', { img: true, opt: true })], sort: 'date', noScope: true },
   urge: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕘', 'time', { opt: true }), TOD_F('time'),
     f('what', 'Urge', '🌊', 'combo', { o: URGES, from: [['urge', 'what']], filter: true, ph: 'e.g. Alcohol, Watch TV' }),
     f('strength', 'How strong', '🔥', 'select', { o: ['1 Mild', '2', '3 Strong', '4', '5 Overwhelming'], none: '—', opt: true, filter: true }),
@@ -1781,7 +1787,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Time Tracker' }], hrAfter: true }, // (📱 App usage is a tab inside it)
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'dream', t: 'Sleep dream log', hideIn: 'work' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
     { k: 'skin', t: 'Skin care', g: 'Belongings', hideIn: 'work' }, { k: 'cloth', t: 'Grooming', g: 'Belongings', hideIn: 'work' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings', hideIn: 'work' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   // 📍 Places (was Lists › Places) and, at work, 🏢 Organization (also in Lists) have their own place under Archive

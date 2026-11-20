@@ -246,6 +246,7 @@ export function ListsOverview() {
         <HomeCard cover bare={noInfo} go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
         {shownHere('weak') ? <HomeCard cover bare={noInfo} go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} /> : null}
         <HomeCard cover bare={noInfo} go="lists:act" icon="🧩" title="Activity list" rows={[['Activities', acts.filter((a) => a.uses.some((u) => u.main)).length], ['Sub-activities', acts.filter((a) => a.uses.some((u) => !u.main)).length], ['With a photo', acts.filter((a) => a.photo).length]]} />
+        {shownHere('dream') ? <HomeCard cover bare={noInfo} go="lists:dream" icon="🌙" title="Sleep dream log" rows={[['Dreams', list('dream').length], ['Last', list('dream').map((d: any) => String(d.date || '')).sort().pop() || '—']]} /> : null}
         {shownHere('mood') ? <HomeCard cover bare={noInfo} go="lists:mood" icon="😊" title="Feelings, mood & urges" rows={[['Today', todayMood ? todayMood.mood : '—'], ['Days logged', moodDays], ['Logs', moods.length], ['🌊 Urges today', list('urge').filter((u: any) => u.date === today()).length]]} /> : null}
         {shownHere('comp') ? <HomeCard cover bare={noInfo} go="lists:comp" icon="⚔️" title="Competitors" rows={[['Competitors', scoped('comp').length], ['High threat', scoped('comp').filter((c: any) => c.threat === 'High').length]]} /> : null}
         {shownHere('role') ? <HomeCard cover bare={noInfo} go="lists:role" icon="🧑‍💼" title="Roles (designations)" rows={[['Roles', roles.length], ['People with a role', list('con').filter((c: any) => !c.arch && ([] as any[]).concat(c.desig || c.role || []).filter(Boolean).length).length]]} /> : null}
@@ -3755,6 +3756,16 @@ function FavSingers() {
  * 💎 Lists › Values: what you stand for, and what each of your businesses and jobs does: a tab for 👤 Personal, each 🏢
  * business and 💼 job (🗂️ All shows them together). The Personal / Work switch decides which tabs show.
  */
+/** 🌙 Lists › Sleep dream log: what you dreamt, by the morning you woke; each shows in that day's journal. */
+export function Dreams() {
+  return (
+    <>
+      <Hint>Log last night’s dream when you wake: it shows in that morning’s journal, under 💭 What dream did I have last night?</Hint>
+      <Crud k="dream" editable freeze photoInTitle confirmDelete="dream" defaults={{ date: today() }} empty="No dreams logged yet: ＋ add last night’s." />
+    </>
+  );
+}
+
 export function Values() {
   const { list } = useStore();
   const scope = useScope();

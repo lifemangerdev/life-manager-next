@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 10:20 🌙 Lists › Sleep dream log (personal): log last night’s dream; it shows in that morning’s journal under 💭 What dream did I have last night?',
       '@2026-11-20 10:00 🗓️ Schedule › Day view: every block opens (ideal early morning, night owl, current schedule too) with its ☑️ sub-activities to tick, and each block lists its sub-activities',
       '@2026-11-19 14:35 📚 Study › Overview: each card shows its page’s cover photo (your own, else the page’s built-in cover)',
       '@2026-11-19 14:20 🎯 Habits: 💭 Why is required when adding or editing a habit',
