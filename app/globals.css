@@ -1364,3 +1364,6 @@ label.td-dish{flex-direction:row;align-items:center;color:var(--tx);font-size:14
 .where-name{flex:1 1 10em;min-width:0;overflow-wrap:anywhere}
 .where-gap{font-size:12px;padding:2px 0 6px 32px}
 .where-addr{font-size:12px;padding-left:32px}
+
+/* a field kept in the list view with ℹ️ details hidden (e.g. a word's 🎓 Subjects) */
+.lines.noinfo .line-m.line-keep{display:inline-flex!important}
