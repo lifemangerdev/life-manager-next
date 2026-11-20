@@ -1341,3 +1341,4 @@ div.today-diet{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(10
 .td-skip{font-size:12.5px;margin:10px 0 0}
 label.td-dish{flex-direction:row;align-items:center;color:var(--tx);font-size:14.5px;margin:0;font-weight:400}.card:has(>div.today-diet){width:auto}
 .nn-bell.off{opacity:.6}
+.nn-why{font-size:11px;color:var(--mu);margin-right:4px}

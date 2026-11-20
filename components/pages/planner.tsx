@@ -1656,13 +1656,15 @@ export const remOn = (prof: any, k: RemKind) => {
 
 export function scheduleItems(list: (k: string) => any[], prof?: any) {
   const t = today();
-  const it: { t: string; e?: string; i: string; n: string; c?: string }[] = [];
-  list(activeSched(prof)).filter((x) => !skippedOn(x, t)).map((x) => onDay(x, t)).forEach((x) => {
-    if (occursOn(x, t)) it.push({ t: x.from || '', e: x.to || '', i: x.isHab ? '🎯' : '🗓️', n: x.title, c: x.cat });
+  // `k`: which list it's from, so its reminder is judged by that list's own switch
+  const it: { t: string; e?: string; i: string; n: string; c?: string; k: string }[] = [];
+  const sk = activeSched(prof);
+  list(sk).filter((x) => !skippedOn(x, t)).map((x) => onDay(x, t)).forEach((x) => {
+    if (occursOn(x, t)) it.push({ t: x.from || '', e: x.to || '', i: x.isHab ? '🎯' : '🗓️', n: x.title, c: x.cat, k: sk });
   });
-  list('ev').filter((e) => e.date === t).forEach((e) => it.push({ t: e.time || '', i: '📅', n: e.title, c: 'Event' }));
-  list('mt').filter((m) => m.date === t).forEach((m) => it.push({ t: m.time || '', i: '💼', n: m.title, c: 'Meeting' }));
-  list('todo').filter((x) => todoOpen(x) && x.due === t).forEach((x) => it.push({ t: x.dueT || '', i: '✅', n: x.text, c: 'Todo' }));
+  list('ev').filter((e) => e.date === t).forEach((e) => it.push({ t: e.time || '', i: '📅', n: e.title, c: 'Event', k: 'ev' }));
+  list('mt').filter((m) => m.date === t).forEach((m) => it.push({ t: m.time || '', i: '💼', n: m.title, c: 'Meeting', k: 'mt' }));
+  list('todo').filter((x) => todoOpen(x) && x.due === t).forEach((x) => it.push({ t: x.dueT || '', i: '✅', n: x.text, c: 'Todo', k: 'todo' }));
   return it.sort((a, b) => (a.t || '99:99').localeCompare(b.t || '99:99'));
 }
 
@@ -1688,18 +1690,26 @@ export function NowNext({ onOpen, right }: { onOpen: () => void; right?: ReactNo
   const active = activeSched(S.prof);
   const scheduleName = active === 'scho' ? tr('Night owl schedule') : tr('Today’s schedule');
   // 🔔 up next rings a reminder: reminders are on for this schedule, and its time isn't in do-not-disturb hours
-  const rings = (x: { t: string }) => {
+  // why it won't ring ('' when it will), in a few words: each kind by its own switch in Settings › Reminders
+  const whyNot = (x: { t: string; k: string }) => {
     const p = S.prof || {}, lead = p.remLead === undefined || p.remLead === '' || Number.isNaN(+p.remLead) ? 2 : +p.remLead;
-    if (p.reminders === 'off' || !remOn(p, active)) return false;
+    if (p.reminders === 'off') return tr('reminders off');
+    if (x.k === 'mt') return tr('meetings don’t ring');
+    if (x.k === 'todo' && !remOn(p, 'todo')) return tr('to-do reminders off');
+    if ((x.k === 'schi' || x.k === 'scho') && !remOn(p, x.k)) return tr('schedule reminders off');
     const [h, m] = x.t.split(':').map(Number), at = new Date(); at.setHours(h, m - lead, 0, 0);
-    return !dndOn(p, at);
+    if (p.dnd === 'on') return tr('do not disturb');
+    if (dndOn(p, at)) return `${tr('quiet hours')} ${fmtTime(p.dndFrom)}–${fmtTime(p.dndTo)}`;
+    return '';
   };
+  const rings = (x: { t: string; k: string }) => !whyNot(x);
   // 🔔 after Up next: whether its reminder will ring, with 🗣️ the voice too (Settings › Reminders › Speak), or 🔕 not
-  const bell = (x: { t: string }) => {
+  const bell = (x: { t: string; k: string }) => {
     const speaks = (S.prof || {}).remSpeak !== 'off';
-    return rings(x)
+    const why = whyNot(x);
+    return !why
       ? <span className="nn-bell" title={speaks ? 'Its reminder will ring: beep and voice' : 'Its reminder will ring: beep only (voice is off in Settings › Reminders)'} aria-label={speaks ? 'Reminder: beep and voice' : 'Reminder: beep only'}>🔔{speaks ? '🗣️' : ''} </span>
-      : <span className="nn-bell off" title="No reminder will ring for it (reminders off, not this schedule, or do not disturb)" aria-label="No reminder">🔕 </span>;
+      : <span className="nn-bell off" title={`No reminder will ring for it: ${why} (Settings › Reminders)`} aria-label={`No reminder: ${why}`}>🔕 <small className="nn-why">{why}</small> </span>;
   };
   return (
     // the top strip: Now / Up next (opens the schedule), and on the right whatever the app puts there (the timer, the time)
