@@ -13,14 +13,14 @@ import { hcAvailability, hcConnect, hcNative, hcOn, hcOpenSettings, hcSync, useH
  * height and sleep go to their own places in Physical.
  */
 const n = (v: number) => Math.round(v).toLocaleString('en-IN');
-export function HealthConnectTab() {
+/** ❤️ connect / sync / permissions: in Physical › Health Connect and in ⚙️ Settings */
+export function HealthConnectCard() {
   const { S, list, add, patch, setKey } = useStore();
   const p = S.prof || {};
   const on = hcOn(p), native = hcNative();
   const { status, last } = useHcStatus();
   const [avail, setAvail] = useState('');
   const [busy, setBusy] = useState(false);
-  const [mode, setMode] = useChartMode('hc-week');
   useEffect(() => { if (native) hcAvailability().then(setAvail); }, [native]);
   const sync = (full = false) => hcSync(list, add, patch, full);
   const connect = async () => {
@@ -29,20 +29,8 @@ export function HealthConnectTab() {
       if (await hcConnect()) { setKey('prof', { ...p, hc: 'on' }); await sync(true); }
     } catch (e: any) { alert(`Couldn’t connect to Health Connect: ${e?.message || e}`); } finally { setBusy(false); }
   };
-
-  const days = list('hday').slice().sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)));
-  const steps = stepsByDay(list('stp'));
-  const t = today();
-  const latest = days[0];
-  const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() - i); return ld(d); }).reverse();
-  const label = (d: string) => (d === t ? 'Today' : new Date(d + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' }));
-  const byDate = Object.fromEntries(days.map((r: any) => [r.date, r]));
-  const series = (f: (d: string) => number) => Object.fromEntries(week.map((d) => [label(d), f(d)]).filter(([, v]) => +v > 0));
-  const stepWeek = series((d) => steps[d] || 0), calWeek = series((d) => +byDate[d]?.acal || 0), exWeek = series((d) => +byDate[d]?.exMin || 0);
   const msg = status === 'syncing' ? '🔄 Syncing…' : status === 'denied' ? '⚠️ No access yet: tap 🔐 Permissions and allow the data you want here.' : status.startsWith('error:') ? `⚠️ ${status.slice(6)}` : status.startsWith('ok:') ? `✓ Synced${last ? ` ${new Date(last).toLocaleString('en-IN', { dateStyle: 'medium', timeStyle: 'short' })}` : ''} · ${status.slice(3)} change${status.slice(3) === '1' ? '' : 's'}` : '';
-
   return (
-    <>
       <Card title="❤️ Health Connect (Google Fit)">
         {!native ? (
           <p className="mu" style={{ margin: 0 }}>Connect in the <b>Android app</b> (this same tab there). What it reads shows here on every device.{on ? ' It’s connected on your phone.' : ''}</p>
@@ -62,8 +50,29 @@ export function HealthConnectTab() {
           </div>
         )}
         {native && on && msg ? <p className="mu" style={{ margin: '8px 0 0', fontSize: 13 }} role="status">{msg}</p> : null}
-        <Hint>Using Google Fit? In the Fit app: Profile › ⚙️ Settings › <b>Sync Fit with Health Connect</b>. The app reads when it opens and every 30 minutes; 👟 steps, ⚖️ weight, 📏 height and 😴 sleep go to their own places in Physical, the rest below.</Hint>
+        <Hint>Using Google Fit? Let Fit share into Health Connect: on Android 14 and newer, open the phone’s <b>Settings › Security &amp; privacy › Privacy › Health Connect › App permissions › Fit</b> and allow all (the Fit app has no “Sync” switch there any more); on Android 13 and older, in the Fit app: Profile › ⚙️ Settings › <b>Sync Fit with Health Connect</b> (or Manage connected apps › Health Connect). The app reads when it opens and every 30 minutes; 👟 steps, ⚖️ weight, 📏 height and 😴 sleep go to their own places in Physical, the rest in 🩺 Daily health.</Hint>
       </Card>
+  );
+}
+
+export function HealthConnectTab() {
+  const { S, list } = useStore();
+  const on = hcOn(S.prof || {});
+  const [mode, setMode] = useChartMode('hc-week');
+
+  const days = list('hday').slice().sort((a: any, b: any) => String(b.date).localeCompare(String(a.date)));
+  const steps = stepsByDay(list('stp'));
+  const t = today();
+  const latest = days[0];
+  const week = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() - i); return ld(d); }).reverse();
+  const label = (d: string) => (d === t ? 'Today' : new Date(d + 'T12:00').toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric' }));
+  const byDate = Object.fromEntries(days.map((r: any) => [r.date, r]));
+  const series = (f: (d: string) => number) => Object.fromEntries(week.map((d) => [label(d), f(d)]).filter(([, v]) => +v > 0));
+  const stepWeek = series((d) => steps[d] || 0), calWeek = series((d) => +byDate[d]?.acal || 0), exWeek = series((d) => +byDate[d]?.exMin || 0);
+
+  return (
+    <>
+      <HealthConnectCard />
       {latest || Object.keys(stepWeek).length ? (
         <>
           <Stats>

@@ -1233,7 +1233,7 @@ export const C: Record<string, Collection> = {
     // which of the Template tab's templates its 📄 Details sheet starts from (blank: the ⭐ default one)
     f('tpl', 'Template', '📄', 'ref', { ref: 'wtpl', rl: (r) => r.name, none: '— Default template', opt: true, noCol: true, noShow: true }), f('photo', 'Cover photo', '🖼️', 'file', { coverText: true, img: true, opt: true }), f('sa', 'Sanskrit', '🕉️', 'text', { opt: true, noShow: true, ph: 'Filled in for you when left empty' }), f('hi', 'Hindi', '🇮🇳', 'text', { opt: true, noShow: true, ph: 'Filled in for you when left empty' }), f('meaning', 'Meaning', '📖', 'text', { para: true, opt: true, ph: 'What it means — Shift + Enter for a new line' }), f('pos', 'Part of speech', '🧩', 'select', { o: ['Noun', 'Verb', 'Adjective', 'Adverb', 'Phrase / Idiom', 'Other'], none: '—' }), f('ex', 'Example', '✏️', 'text', { opt: true, ph: 'Use it in a sentence' }), LANG_F({ addHide: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, ph: 'e.g. economics, exam', filter: true }), f('found', 'Where I found it', '📍', 'links', { opt: true, ph: 'Search your books, courses, movies, music, videos…', links: LEARNING_RESOURCES }),
     // what was typed there before it linked to Learning resources (kept, not shown)
-    f('src', 'Where I found it (old)', '📍', 'text', { hide: true }), f('date', 'Date learned', '📅', 'date', { addHide: true }), f('status', 'Status', '🔖', 'select', { o: ['Not started', 'Learning', 'Mastered'], addHide: true, inline: true })], sort: 'word', asc: true, unique: 'word',
+    f('src', 'Where I found it (old)', '📍', 'text', { hide: true }), f('date', 'Date learned', '📅', 'date', { addHide: true }), f('status', 'Status', '🔖', 'select', { o: ['Not started', 'Learning', 'Mastered'], addHide: true, inline: true })], sort: 'word', asc: true, unique: 'word', noScope: true,
     // the add / edit form in two boxes: the word itself, and the rest (🖼️ More photos last)
     sections: [
       ['📝 Main', ['word', 'parent', 'meaning', 'ex', 'photo']],
@@ -1760,6 +1760,7 @@ C.todo.addDefs = (l) => { const t = workEndTime(l); return t ? { dueT: t, to: t 
 C.goal.subsHideWhen = ['kind', ['Todo']];
 // 🎓 a word's subjects stay in the list view even with ℹ️ details hidden
 C.word.keepInfo = ['subj'];
+// 🔤 Words are one list for every mode (👤 Personal, 💼 Work, 🗂️ All), like an encyclopedia: noScope above
 // 🏢 Which business / job is required whenever a row is Work (or Both): wherever that picker shows for 👥 Related to
 Object.values(C).forEach((c) => c.f.forEach((f) => {
   if (f.n === 'biz' && f.showWhen?.[0] === 'share' && !f.needWhen) { const vals = f.showWhen[1]; f.needWhen = (fd) => vals.includes(String(fd.get('share') || '')); }
