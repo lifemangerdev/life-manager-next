@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 17:55 📓 Journal › 🫂 Whom I met today?: “Deepak (Designer) ~ met in person” / “~ met online”: their designation in brackets (else their relation)',
       '@2026-11-20 17:40 🗓️ Schedule: 📅 Today’s and 🌅 Tomorrow’s schedule follow the schedule that’s on (🦉 night owl’s activities when it’s on), and 📋 Copy from early morning hides while night owl is on',
       '@2026-11-20 17:20 🍴 Food logger: ✏️ bulk edit the ticked meals (date, meal, time, homemade or outside, made by), and a 🔢 quantity (×) for each dish picked: calories, macros and cost count it',
       '@2026-11-20 17:00 🔎 Sidebar search finds tabs inside pages too, and opens them directly: e.g. “food log” → Diet › Food logger, “sleep” → Physical › Sleep, “urges”, “meal planner”, “app usage”, “buy today”…',

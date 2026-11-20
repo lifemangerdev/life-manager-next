@@ -77,8 +77,8 @@ it('🫂 the template’s Whom I met today? lists the contacts first met that da
   const cons = [{ id: 1, name: 'Asha', met: today(), rel: ['Friend'], metAt: 7 }, { id: 2, name: 'Raj', metOnline: today() }, { id: 3, name: 'Old', met: daysAgo(9) }];
   const box = document.createElement('div'); box.innerHTML = addMet(html, today(), cons, [{ id: 7, title: 'Cafe' }]);
   const t = box.querySelector('h3')!.nextElementSibling!.textContent!;
-  expect(t).toContain('Asha (Friend) · 👋 first met in person · 📍 Cafe');
-  expect(t).toContain('Raj · 🌐 first met online');
+  expect(t).toContain('Asha (Friend) ~ met in person · 📍 Cafe');
+  expect(t).toContain('Raj ~ met online');
   expect(t).not.toContain('Old');
   const box2 = document.createElement('div'); box2.innerHTML = addMet(html, '2020-01-01', cons, []);
   expect(box2.textContent).toContain('No one new');
@@ -106,4 +106,13 @@ it('⏱️ Time Tracker is one page in the sidebar; 📱 App usage is a tab in i
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(TimeTracker)); });
   expect([...el.querySelectorAll('.sub button')].map((b) => b.textContent)).toContain('📱 App usage');
+});
+
+it('🫂 Whom I met today: "Name (designation) ~ met in person / online"', async () => {
+  const { addMet } = await import('@/components/pages/planner');
+  const html = '<h3>🫂 Whom I met today?</h3><p><br></p>';
+  const out = addMet(html, '2026-11-20', [{ id: 1, name: 'Deepak', desig: ['Designer'], rel: ['Friend'], met: '2026-11-20' }, { id: 2, name: 'Satya Kumari', metOnline: '2026-11-20' }], []);
+  const txt = out.replace(/<[^>]+>/g, '');
+  expect(txt).toContain('Deepak (Designer) ~ met in person');
+  expect(txt).toContain('Satya Kumari ~ met online');
 });

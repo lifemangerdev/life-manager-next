@@ -3621,9 +3621,12 @@ export function addMet(html: string, date: string, cons: any[], places: any[]) {
   const person = cons.filter((c: any) => c.met === date), online = cons.filter((c: any) => c.metOnline === date && c.met !== date);
   const placeOf = (id: any) => (id ? String(places.find((p: any) => String(p.id) === String(id))?.title || '') : '');
   const relOf = (c: any) => [...new Set([...[].concat(c.rel || []), ...[].concat(c.prel || [])].map((v: any) => String(v || '').trim()).filter(Boolean))].join(', ');
-  const li = (c: any, how: string) => `<li><b>${esc(c.name || 'Someone')}</b>${relOf(c) ? ` <span class="mu">(${esc(relOf(c))})</span>` : ''}${how}${placeOf(c.metAt) ? ` <span class="mu">· 📍 ${esc(placeOf(c.metAt))}</span>` : ''}</li>`;
+  // "Deepak (Designer) ~ met in person": their designation(s), else their relation to you, in brackets
+  const desigOf = (c: any) => [...new Set(([] as any[]).concat(c.desig || c.role || []).map((v: any) => String(v || '').trim()).filter(Boolean))].join(', ');
+  const tagOf = (c: any) => desigOf(c) || relOf(c);
+  const li = (c: any, how: string) => `<li><b>${esc(c.name || 'Someone')}</b>${tagOf(c) ? ` <span class="mu">(${esc(tagOf(c))})</span>` : ''} ~ ${how}${placeOf(c.metAt) ? ` <span class="mu">· 📍 ${esc(placeOf(c.metAt))}</span>` : ''}</li>`;
   const body = person.length || online.length
-    ? `<ul class="jr-met">${person.map((c: any) => li(c, ' <span class="mu">· 👋 first met in person</span>')).join('')}${online.map((c: any) => li(c, ' <span class="mu">· 🌐 first met online</span>')).join('')}</ul>`
+    ? `<ul class="jr-met">${person.map((c: any) => li(c, 'met in person')).join('')}${online.map((c: any) => li(c, 'met online')).join('')}</ul>`
     : '<p class="jr-missed">No one new in your Contacts that day (set their “First met” date).</p>';
   return fillSection(html, MET_H, body);
 }
