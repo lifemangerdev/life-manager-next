@@ -2470,7 +2470,7 @@ function DebtOverview({ debts }: { debts: any[] }) {
               <b style={{ color: red ? 'var(--rd)' : undefined }}>{money(+d.bal || 0)}</b>
             </div>
             <span className="debt-ov-bar" title={`${pct}% paid back`}><i style={{ width: `${pct}%` }} /></span>
-            <small className="mu">{pct}% paid back{o ? ` of ${money(o)}` : ''}{+d.pay ? ` · ${money(+d.pay)} ${String(d.payType || 'Monthly').toLowerCase()}` : ''}</small>
+            <small className="mu">{pct}% paid back{o ? ` of ${money(o)}` : ''}{+d.pay ? ` · ${money(+d.pay)} ${String(d.payType || 'Monthly').toLowerCase()}` : ''}{d.due ? <> · <span className={d.due < today() ? 'debt-late' : undefined}>🎯 {d.due < today() ? 'was due' : 'due'} {fmtDate(d.due)}</span></> : null}</small>
           </div>
         );
       }) : <p className="mu" style={{ margin: 0 }}>{empty}</p>}

@@ -872,7 +872,9 @@ export const C: Record<string, Collection> = {
       f('direction', 'Direction', '↔️', 'text', { hide: true }),
       f('name', 'Debt name', '💳', 'text', { opt: true, ph: 'Optional: it takes the contact’s name if left blank' }),
       f('con', 'Contact', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No contact', opt: true }),
-      f('date', 'Date', '📅', 'date', { opt: true }),
+      // 📅 when the money was first taken (or lent), and 🎯 by when it's to be paid back
+      f('date', 'First taken on', '📅', 'date', { opt: true }),
+      f('due', 'Due / deadline', '🎯', 'date', { opt: true, blank: true }),
       f('orig', 'Amount', '💰', 'number', { m: true, ph: 'The full amount, at the start' }),
       // worked out: the amount less what's been paid back (Towards debt on expenses, Repays a loan on money in)
       f('bal', 'Balance', '🧾', 'number', { m: true, derive: (r) => r.bal }),
