@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 20:35 🏔️ Vision and Goals: a goal set to Type Todo now moves to the ✅ Todo tab (with its date, area, why and notes) instead of staying in 🏔️ Goals',
       '@2026-11-20 20:10 🎯 Habits: a 🧱 Problem it tackles field when adding or editing (pick from Lists › Problems); the problem lists the habit back under Related habits',
       '@2026-11-20 19:50 🧱 Lists › Problems: what’s going wrong, in life or work, in 🔴 Active and 🕰️ Past tabs (solved or let go); a No habit (a habit to stop) is a problem kind too',
       '@2026-11-20 18:25 ⭐ Vision and Goals › ⚠️ Overdue: star the one overdue goal or to-do to clear first (one in each mode: All, Personal, Work), apart from 📅 Today’s star',

@@ -1,4 +1,5 @@
 'use client';
+import { moveTodoGoals } from '@/lib/goalTodo';
 import { Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { overdueSinceText } from '@/lib/resources';
 import { bizIds, C, delegName, jobLabel, onSide, rowScope, Side, sideDefaults, timeOfDay, wcatIcon, wcatValues, inBiz } from '@/lib/config';
@@ -486,6 +487,12 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
 export function Goals() {
   const { list, patch } = useStore();
   const goalApi = useRef<{ edit: (row: any) => void; duplicate: (row: any) => void } | null>(null);
+  const { setKey } = useStore();
+  // 🏷️ a goal set to Type ✅ Todo becomes a to-do (in the ✅ Todo tab), so it's not in 🏔️ Goals too
+  useEffect(() => {
+    const moved = moveTodoGoals(list('goal'), list('todo'));
+    if (moved) { setKey('todo', moved.todo); setKey('goal', moved.goal); }
+  }, [list, setKey]);
   const all = list('goal');
   const tasksFor = (g: any) => list('todo').filter((t: any) => String(t.goal) === String(g.id));
   const t0 = today();
