@@ -2448,6 +2448,52 @@ export function Categories() {
 }
 
 export const Debt = () => <SideTabs page={DebtSide} />;
+/** 🗺️ Debt › Overview: what you owe and are owed, the net, instalments, how much is paid back, and each debt's progress. */
+function DebtOverview({ debts }: { debts: any[] }) {
+  const { list } = useStore();
+  const cons = list('con');
+  const owed = debts.filter((r: any) => !r.direction || r.direction === 'Owed'), lent = debts.filter((r: any) => r.direction === 'Lent');
+  const bal = (rs: any[]) => sumOf(rs, 'bal'), orig = (rs: any[]) => sumOf(rs, 'orig');
+  const monthly = (rs: any[]) => rs.reduce((t: number, d: any) => { const a = +d.pay || 0; return t + (d.payType === 'Quarterly' ? a / 3 : d.payType === 'Yearly' ? a / 12 : d.payType === 'One-time' ? 0 : a); }, 0);
+  const open = (rs: any[]) => rs.filter((d: any) => +d.bal > 0).sort((a: any, b: any) => +b.bal - +a.bal);
+  const first = open(owed).filter((d: any) => +d.rate > 0).sort((a: any, b: any) => +b.rate - +a.rate)[0];
+  const net = bal(lent) - bal(owed);
+  const card = (title: string, rs: any[], empty: string, red?: boolean) => (
+    <Card title={`${title} · ${money(bal(rs))}`}>
+      {open(rs).length ? open(rs).map((d: any) => {
+        const o = +d.orig || +d.bal || 0, paid = Math.max(0, o - (+d.bal || 0)), pct = o ? Math.min(100, Math.round((paid / o) * 100)) : 0;
+        const who = cons.find((c: any) => String(c.id) === String(d.con));
+        return (
+          <div key={d.id} className="debt-ov-row">
+            <div className="debt-ov-top">
+              <span className="withpic">{who?.photo ? <AttImg att={who.photo} alt="" className="logo" /> : null}<b>{d.name || who?.name || 'Debt'}</b>{+d.rate ? <small className="mu"> · {d.rate}% p.a.</small> : null}</span>
+              <b style={{ color: red ? 'var(--rd)' : undefined }}>{money(+d.bal || 0)}</b>
+            </div>
+            <span className="debt-ov-bar" title={`${pct}% paid back`}><i style={{ width: `${pct}%` }} /></span>
+            <small className="mu">{pct}% paid back{o ? ` of ${money(o)}` : ''}{+d.pay ? ` · ${money(+d.pay)} ${String(d.payType || 'Monthly').toLowerCase()}` : ''}</small>
+          </div>
+        );
+      }) : <p className="mu" style={{ margin: 0 }}>{empty}</p>}
+    </Card>
+  );
+  return (
+    <>
+      <Stats>
+        <Stat l="💸 You owe" v={money(bal(owed))} c="var(--rd)" />
+        <Stat l="🤝 Owed to you" v={money(bal(lent))} />
+        <Stat l="⚖️ Net" v={money(net)} c={net >= 0 ? 'var(--ac)' : 'var(--rd)'} />
+        <Stat l="🗓️ Instalments a month" v={money(monthly(owed))} />
+        <Stat l="✅ Paid back so far" v={money(Math.max(0, orig(owed) - bal(owed)))} />
+      </Stats>
+      {first ? <p className="debt-ov-tip">💡 Pay <b>{first.name || 'this debt'}</b> first: it has the highest interest ({first.rate}% p.a.).</p> : null}
+      <div className="debt-ov">
+        {card('💸 You owe', owed, 'Nothing owed 🎉', true)}
+        {card('🤝 Owed to you', lent, 'Nobody owes you money.')}
+      </div>
+    </>
+  );
+}
+
 function DebtSide({ side }: { side: Side }) {
   const { list } = useStore();
   const [tab, setTab] = useState<'Owed' | 'Lent'>('Owed');
@@ -2471,6 +2517,7 @@ function DebtSide({ side }: { side: Side }) {
   return (
     <Tabbed
       label="🤝 Debts"
+      before={[['🗺️ Overview', <DebtOverview key="ov" debts={debts} />]]}
       analytics={
         <>
           <Stats>
