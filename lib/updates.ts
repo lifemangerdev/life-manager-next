@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 12:20 🔔 Reminders follow the schedule that’s on (⚙️ Schedule › Settings: 🌅 early bird or 🦉 night owl), and “Hey …” listening pauses while a reminder rings and speaks, so its beep and voice aren’t muted',
       '@2026-11-20 12:00 💰 Finance › Money In: 🔖 Tags, to add and filter by (as on Money Out)',
       '@2026-11-20 11:45 🍽️ Diet › Today’s diet: a card per planned meal (with its icon), each dish a row to tick with its photo, how much of today is eaten at the top, and meals not planned listed under it (an OR choice counts once)',
       '@2026-11-20 11:20 ⏰ Schedule: a timer started on a schedule activity (▶, its page, or its reminder) now rings “time’s up” when the activity ends',

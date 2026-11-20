@@ -59,3 +59,14 @@ export function speechRecognizer(): any {
   if (isNative()) return NativeRecognizer;
   return (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition || null;
 }
+
+/**
+ * 🎙️ The mic held off (a reminder ringing / speaking): "Hey …" listening stops, and starts again once released.
+ * Phones quiet other sounds while their mic listens, so a reminder's sound and voice would be lost otherwise.
+ */
+let held = false;
+export const micHeld = () => held;
+export function holdMic(on: boolean) {
+  held = on;
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('lifemgr-mic-hold', { detail: on }));
+}

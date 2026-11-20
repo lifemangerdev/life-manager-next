@@ -10,7 +10,7 @@ import type { AskAction } from '@/lib/askwrite';
 import { MiniMarkdown } from './MiniMarkdown';
 import { AttImg } from './Crud';
 import { askPhotos } from '@/lib/askPhotos';
-import { speechRecognizer } from '@/lib/speech';
+import { micHeld, speechRecognizer } from '@/lib/speech';
 import { speak, stopSpeaking } from '@/lib/speak';
 import { speakableAnswer } from '@/lib/askSpeak';
 import { findPage, navTarget } from '@/lib/voiceNav';
@@ -124,7 +124,7 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
     let r: any = null, off = false;
     const stop = () => { try { r?.abort(); } catch {} r = null; setWaking(false); };
     const start = () => {
-      if (off || r || document.hidden || listeningRef.current) return;
+      if (off || r || document.hidden || listeningRef.current || micHeld()) return;
       r = new SR();
       r.lang = voiceLangRef.current;
       r.continuous = true;
@@ -148,9 +148,12 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
     };
     wakeStart.current = start; wakeStop.current = stop;
     const vis = () => (document.hidden ? stop() : start());
+    // 🔔 a reminder ringing holds the mic: stop listening until it's done
+    const hold = (e: Event) => ((e as CustomEvent<boolean>).detail ? stop() : setTimeout(start, 600));
     document.addEventListener('visibilitychange', vis);
+    window.addEventListener('lifemgr-mic-hold', hold);
     start();
-    return () => { off = true; document.removeEventListener('visibilitychange', vis); stop(); wakeStart.current = null; wakeStop.current = null; };
+    return () => { off = true; document.removeEventListener('visibilitychange', vis); window.removeEventListener('lifemgr-mic-hold', hold); stop(); wakeStart.current = null; wakeStop.current = null; };
   }, [wakeOn, voiceLang]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { end.current?.scrollIntoView({ behavior: 'smooth', block: 'end' }); }, [msgs, busy]);
 

@@ -1636,19 +1636,22 @@ export function Calendar() {
 
 /** Which schedule is in use: the ideal one when "Ideal schedule on?" is ticked (Ideal Schedule page), else the current one. */
 // 🗓️ one schedule now (the old Current schedule is retired): reminders and Now / Next follow it, with today's own times
-export const activeSched = (_prof?: any): 'sch' | 'schi' => 'schi';
+// ⚙️ Schedule › Settings › Which schedule is on: 🦉 night owl, else ✨ early morning
+export const activeSched = (prof?: any): 'schi' | 'scho' => (prof?.schedOn === 'owl' ? 'scho' : 'schi');
 /**
  * 🔔 Which reminders are on (Settings › Reminders): each of the two schedules, habits, and to-dos & goals. Until a schedule's
  * switch is set, only the schedule in use reminds (the ideal one when "Ideal schedule on?" is ticked, else the current one).
  */
-export type RemKind = 'sch' | 'schi' | 'hab' | 'todo';
-export const REM_KEYS: Record<RemKind, string> = { sch: 'remSch', schi: 'remSchi', hab: 'remHab', todo: 'remTodo' };
+export type RemKind = 'sch' | 'schi' | 'scho' | 'hab' | 'todo';
+// (the 🗓️ schedule switch, remSchi, is for whichever ideal schedule is on)
+export const REM_KEYS: Record<RemKind, string> = { sch: 'remSch', schi: 'remSchi', scho: 'remSchi', hab: 'remHab', todo: 'remTodo' };
 export const remOn = (prof: any, k: RemKind) => {
   const v = prof?.[REM_KEYS[k]];
   if (k === 'sch') return false; // the retired Current schedule never rings
-  if (v === 'on') return true;
   if (v === 'off') return false;
-  return k === 'schi' ? activeSched(prof) === k : true;
+  // only the schedule that's on (⚙️ Schedule › Settings) reminds
+  if (k === 'schi' || k === 'scho') return activeSched(prof) === k;
+  return true;
 };
 
 export function scheduleItems(list: (k: string) => any[], prof?: any) {
@@ -1683,7 +1686,7 @@ export function NowNext({ onOpen, right }: { onOpen: () => void; right?: ReactNo
   const next = items.find((x) => x.t && x.t > t);
   const span = (x: { t: string; e?: string }) => fmtTime(x.t) + (x.e ? ` – ${fmtTime(x.e)}` : '');
   const active = activeSched(S.prof);
-  const scheduleName = active === 'schi' ? tr('Today’s schedule') : tr('Current schedule');
+  const scheduleName = active === 'scho' ? tr('Night owl schedule') : tr('Today’s schedule');
   // 🔔 up next rings a reminder: reminders are on for this schedule, and its time isn't in do-not-disturb hours
   const rings = (x: { t: string }) => {
     const p = S.prof || {}, lead = p.remLead === undefined || p.remLead === '' || Number.isNaN(+p.remLead) ? 2 : +p.remLead;

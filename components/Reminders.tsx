@@ -1,12 +1,13 @@
 'use client';
 import { isSchSubRun, schPlanMins } from '@/lib/timerCore';
+import { holdMic } from '@/lib/speech';
 import { breathSession } from '@/lib/breath';
 import { dndOn } from '@/lib/dnd';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { fmtTime, ld } from '@/lib/util';
 import { NavCtx } from '@/lib/navigation';
-import { habArchived, habDueOn, occursOn, remOn } from './pages/planner';
+import { activeSched, habArchived, habDueOn, occursOn, remOn } from './pages/planner';
 import { onDay, skippedOn } from '@/lib/schedDay';
 import { ALARM_SOUND_NAMES, C, rowScope } from '@/lib/config';
 import { schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer } from './pages/timer';
@@ -192,8 +193,9 @@ export function Reminders() {
       };
       // 📅 today's schedule (the ideal activities on today, at today's own times, without the ones removed for today), and habits
       // each one on or off in Settings › Reminders
-      ([['sch', 'title', 'sched', 'week'], ['schi', 'title', 'sched', 'ideal'], ['hab', 'name', 'habits', 'x']] as const).filter(([k]) => remOn(profRef.current, k)).forEach(([k, nf, tab, sub]) =>
-        listRef.current(k).filter((x: any) => !(k === 'schi' && skippedOn(x, day))).map((x: any) => (k === 'schi' ? onDay(x, day) : x)).forEach((x: any) => {
+      // 🗓️ the ideal schedule that's on (✨ early morning or 🦉 night owl, ⚙️ Schedule › Settings)
+      ([['sch', 'title', 'sched', 'week'], [activeSched(profRef.current), 'title', 'sched', 'ideal'], ['hab', 'name', 'habits', 'x']] as ['sch' | 'schi' | 'scho' | 'hab', string, string, string][]).filter(([k]) => remOn(profRef.current, k)).forEach(([k, nf, tab, sub]) =>
+        listRef.current(k).filter((x: any) => !((k === 'schi' || k === 'scho') && skippedOn(x, day))).map((x: any) => (k === 'schi' || k === 'scho' ? onDay(x, day) : x)).forEach((x: any) => {
           if (!x.from || !x[nf] || !(k === 'hab' ? habDueOn(x, day, listRef.current('hab')) : occursOn(x, day))) return;
           if (k === 'hab' && habArchived(x, listRef.current('hab'))) return; // paused
           soon(x.from, x[nf], x.to, tab, sub, k === 'hab' ? profRef.current.alarmSoundHab || undefined : soundId(x.sound), rowScope(C[k], x) === 'work', [k, x]); // 🎯 habits: one sound for all (Settings)
@@ -268,6 +270,8 @@ export function Reminders() {
     const again = setInterval(say, 9000);
     return () => { clearTimeout(first); clearInterval(again); stopSpeaking(); duckRing(false); };
   }, [speaking, said]);
+  // 🎙️ "Hey …" listening steps aside while it rings and speaks (a phone mutes other sounds while its mic listens)
+  useEffect(() => { if (!ringing) return; holdMic(true); return () => holdMic(false); }, [ringing]);
   useEffect(() => {
     if (!ringing) return;
     startRing(ringSound(pops, prof), prof.alarmVol ?? 100);
@@ -301,7 +305,7 @@ export function Reminders() {
     const [k, x] = p.src || ['', null];
     if (k === 'hab' && x) return startTimerForHabit(x, run, add, setKey);
     if (k === 'todo' && x) return startTimerForTodo(x, run, add, setKey);
-    if ((k === 'sch' || k === 'schi') && x) return startTimerFor(p.name, x.cat || 'Other', schLink(k, x), run, add, setKey, schPlanMins(x));
+    if ((k === 'sch' || k === 'schi' || k === 'scho') && x) return startTimerFor(p.name, x.cat || 'Other', schLink(k, x), run, add, setKey, schPlanMins(x));
     startTimerFor(p.name, x?.cat || 'Other', '', run, add, setKey);
   };
   // a time entry ends where it was planned to (its duration is already logged); extending moves its end and rings again then
