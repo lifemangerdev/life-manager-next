@@ -304,6 +304,7 @@ function TaskForm({ t, p, people, comments, me, canEdit, onClose, onSave, onDele
   const [note, setNote] = useState('');
   // 📄 a task opens as a page to read; ✏️ Edit (top right) turns it into the form. A new one starts as the form.
   const [editing, setEditing] = useState(!t.id);
+  const [notesOpen, setNotesOpen] = useState<string | null>(null);
   const save = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const fd = new FormData(e.currentTarget);
@@ -326,8 +327,14 @@ function TaskForm({ t, p, people, comments, me, canEdit, onClose, onSave, onDele
             <div><dt>👤 Assigned to</dt><dd>{t.assignee ? nameOf(t.assignee) : 'No one yet'}</dd></div>
             <div><dt>📅 Due</dt><dd className={DUE_CLASS(t.due_on || null, t.status === 'done').trim() ? `pb-due${DUE_CLASS(t.due_on || null, t.status === 'done')}` : ''}>{t.due_on ? fmtDate(t.due_on) : '—'}</dd></div>
           </dl>
-          <h4>📝 Details</h4>
-          {t.notes ? <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.notes}</p> : <p className="mu">No details yet{canEdit ? ': ✏️ Edit to add them.' : '.'}</p>}
+          <h4>🗒️ Notes{canEdit && notesOpen === null ? <button type="button" className="fclear" style={{ marginLeft: 8 }} onClick={() => setNotesOpen(t.notes || '')}>{t.notes ? '✏️ Edit notes' : '＋ Add notes'}</button> : null}</h4>
+          {notesOpen !== null ? (
+            // 🗒️ notes added or changed right here, without opening the whole form
+            <form className="prj-notes-edit" onSubmit={(e) => { e.preventDefault(); onSave({ id: t.id, notes: notesOpen }); setNotesOpen(null); }}>
+              <textarea aria-label="Notes" rows={5} autoFocus value={notesOpen} onChange={(e) => setNotesOpen(e.target.value)} placeholder="What to do, links, acceptance criteria…" style={{ width: '100%' }} />
+              <div className="modal-act"><button type="button" className="btn ghost" onClick={() => setNotesOpen(null)}>Cancel</button><button className="btn">Save notes</button></div>
+            </form>
+          ) : t.notes ? <p style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{t.notes}</p> : <p className="mu">No notes yet{canEdit ? ': ＋ Add notes.' : '.'}</p>}
           {t.updated_by && t.updated_by !== 'someone' ? <p className="mu" style={{ fontSize: 12 }}>Last changed by {who(t.updated_by)}{t.created_by ? ` · added by ${who(t.created_by)}` : ''}</p> : null}
           {!canEdit ? <p className="mu" style={{ fontSize: 12 }}>👀 You can view this project and comment; an editor or the owner changes tasks.</p> : null}
         </>
@@ -339,7 +346,7 @@ function TaskForm({ t, p, people, comments, me, canEdit, onClose, onSave, onDele
           <label>🚩 Priority<select name="priority" defaultValue={t.priority || 'Medium'}>{PRIORITIES.map((x) => <option key={x} value={x}>{PRI_IC[x]} {x}</option>)}</select></label>
           <label>👤 Assigned to<select name="assignee" defaultValue={t.assignee || ''}><option value="">— No one yet</option>{t.assignee && !people.some((m) => m.email === t.assignee) ? <option value={t.assignee}>👤 Someone</option> : null}{people.map((m) => <option key={m.email} value={m.email}>{nameOf(m.email)}</option>)}</select></label>
           <label>📅 Due<input type="date" name="due_on" defaultValue={t.due_on || ''} /></label>
-          <label className="fnotes">📝 Details<textarea name="notes" rows={4} defaultValue={t.notes || ''} placeholder="What to do, links, acceptance criteria…" /></label>
+          <label className="fnotes">🗒️ Notes<textarea name="notes" rows={4} defaultValue={t.notes || ''} placeholder="What to do, links, acceptance criteria…" /></label>
         </fieldset>
         {t.id && t.updated_by && t.updated_by !== 'someone' ? <p className="mu" style={{ margin: 0, fontSize: 12, flexBasis: '100%' }}>Last changed by {who(t.updated_by)}{t.created_by ? ` · added by ${who(t.created_by)}` : ''}</p> : null}
         {canEdit ? (
