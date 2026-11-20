@@ -875,6 +875,8 @@ export const C: Record<string, Collection> = {
       // 📅 when the money was first taken (or lent), and 🎯 by when it's to be paid back
       f('date', 'First taken on', '📅', 'date', { opt: true }),
       f('due', 'Due / deadline', '🎯', 'date', { opt: true, blank: true }),
+      // 👍 good debt (it builds something: a home, an education, a business) or 👎 bad debt (for spending); asked for what you owe
+      f('gb', 'Good or bad debt?', '⚖️', 'select', { o: ['👍 Good debt', '👎 Bad debt'], none: '—', must: true, filter: true, hideWhen: ['direction', ['Lent']] }),
       f('orig', 'Amount', '💰', 'number', { m: true, ph: 'The full amount, at the start' }),
       // worked out: the amount less what's been paid back (Towards debt on expenses, Repays a loan on money in)
       f('bal', 'Balance', '🧾', 'number', { m: true, derive: (r) => r.bal }),

@@ -6,8 +6,8 @@ import { expect, it, vi } from 'vitest';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const rows: Record<string, any[]> = {
   debt: [
-    { id: 1, name: 'Car loan', direction: 'Owed', orig: 100000, bal: 60000, rate: 9, pay: 5000, payType: 'Monthly', share: 'Personal' },
-    { id: 2, name: 'Card', direction: 'Owed', orig: 20000, bal: 20000, rate: 36, share: 'Personal', due: '2020-01-01' },
+    { id: 1, name: 'Car loan', gb: '👍 Good debt', direction: 'Owed', orig: 100000, bal: 60000, rate: 9, pay: 5000, payType: 'Monthly', share: 'Personal' },
+    { id: 2, name: 'Card', gb: '👎 Bad debt', direction: 'Owed', orig: 20000, bal: 20000, rate: 36, share: 'Personal', due: '2020-01-01' },
     { id: 3, name: 'Ravi', direction: 'Lent', orig: 5000, bal: 3000, share: 'Personal' },
   ],
 };
@@ -32,4 +32,6 @@ it('🗺️ Debt › Overview: owed, owed to you, net, first to pay, and each de
   const { C } = await import('@/lib/config');
   expect(C.debt.f.find((f) => f.n === 'date')!.l).toBe('First taken on');
   expect(C.debt.f.find((f) => f.n === 'due')).toMatchObject({ l: 'Due / deadline', t: 'date' });
+  expect(C.debt.f.find((f) => f.n === 'gb')).toMatchObject({ must: true, hideWhen: ['direction', ['Lent']] });
+  expect(txt).toContain('👎 Bad debt');
 });

@@ -2466,7 +2466,7 @@ function DebtOverview({ debts }: { debts: any[] }) {
         return (
           <div key={d.id} className="debt-ov-row">
             <div className="debt-ov-top">
-              <span className="withpic">{who?.photo ? <AttImg att={who.photo} alt="" className="logo" /> : null}<b>{d.name || who?.name || 'Debt'}</b>{+d.rate ? <small className="mu"> · {d.rate}% p.a.</small> : null}</span>
+              <span className="withpic">{who?.photo ? <AttImg att={who.photo} alt="" className="logo" /> : null}<b>{d.name || who?.name || 'Debt'}</b>{+d.rate ? <small className="mu"> · {d.rate}% p.a.</small> : null}{d.gb ? <small className={'tag debt-gb' + (/bad/i.test(d.gb) ? ' bad' : '')}>{d.gb}</small> : null}</span>
               <b style={{ color: red ? 'var(--rd)' : undefined }}>{money(+d.bal || 0)}</b>
             </div>
             <span className="debt-ov-bar" title={`${pct}% paid back`}><i style={{ width: `${pct}%` }} /></span>
@@ -2484,6 +2484,7 @@ function DebtOverview({ debts }: { debts: any[] }) {
         <Stat l="⚖️ Net" v={money(net)} c={net >= 0 ? 'var(--ac)' : 'var(--rd)'} />
         <Stat l="🗓️ Instalments a month" v={money(monthly(owed))} />
         <Stat l="✅ Paid back so far" v={money(Math.max(0, orig(owed) - bal(owed)))} />
+        {owed.some((d: any) => d.gb) ? <><Stat l="👍 Good debt" v={money(bal(owed.filter((d: any) => /good/i.test(String(d.gb || '')))))} /><Stat l="👎 Bad debt" v={money(bal(owed.filter((d: any) => /bad/i.test(String(d.gb || '')))))} c="var(--rd)" /></> : null}
       </Stats>
       {first ? <p className="debt-ov-tip">💡 Pay <b>{first.name || 'this debt'}</b> first: it has the highest interest ({first.rate}% p.a.).</p> : null}
       <div className="debt-ov">
