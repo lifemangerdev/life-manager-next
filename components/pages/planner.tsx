@@ -2437,14 +2437,16 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
               return (
                 <div
                   key={g.x.id + '-' + i}
-                  className={'dayv-card' + (fixed ? ' dayv-open' : '') + (h < 40 ? ' tight' : '')}
+                  className={'dayv-card dayv-open' + (h < 40 ? ' tight' : '')}
                   style={{ ...pos, borderLeftColor: c, background: `color-mix(in srgb, ${c} 16%, var(--sf))` }}
-                  {...(fixed ? { role: 'button', tabIndex: 0, onClick: () => setActPage(g.x.id), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActPage(g.x.id); } } } : {})}
-                  title={`${fixed ? '📄 Open · ' : ''}${g.x.title} · ${fmtTime(g.x.from)}${g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''} · ${fmtSpan(spanMins(g.x.from, g.x.to))}${g.x.cat ? ' · ' + g.x.cat : ''}`}
+                  role="button" tabIndex={0} onClick={() => setActPage(g.x.id)} onKeyDown={(e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setActPage(g.x.id); } }}
+                  title={`📄 Open · ${g.x.title} · ${fmtTime(g.x.from)}${g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''} · ${fmtSpan(spanMins(g.x.from, g.x.to))}${g.x.cat ? ' · ' + g.x.cat : ''}`}
                 >
                   {ttBtn(g)}<b className="withpic">{g.x.photo ? <AttImg att={g.x.photo} alt="" className="logo" /> : null}{g.x.title}</b>
                   <small>{timeOfDay(g.x.from).split(' ')[0]} {fmtTime(g.x.from)}{g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''}{g.x.cat ? ' · ' + prodLabel(cats, g.x.cat) : ''}</small>
                   {dayDesc(g.x, day) ? <small className="dayv-desc">📝 {dayDesc(g.x, day)}</small> : null}
+                  {/* ☑️ its sub-activities, as far as the block's height shows them (open it for all, to tick) */}
+                  {checkItems(g.x.sub).length && h >= 56 ? <ul className="dayv-subs">{checkItems(g.x.sub).map((x, j) => <li key={j} className={x.d ? 'done' : x.x ? 'miss' : ''}>{x.d ? '✓' : x.x ? '✕' : '☐'} {x.t}</li>)}</ul> : null}
                 </div>
               );
             })}
@@ -2452,7 +2454,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
         </div>
       </div>
       {adding ? <DayAdd day={day} at={adding.at} edit={adding.edit} mins={step} onClose={() => setAdding(null)} /> : null}
-      {actPage != null && fixed ? <ActivityDayPage id={actPage} date={day} onClose={() => setActPage(null)} /> : null}
+      {actPage != null ? <ActivityDayPage k={k as 'sch' | 'schi' | 'scho'} id={actPage} date={day} fixed={!!fixed} onClose={() => setActPage(null)} /> : null}
     </div>
   );
 }
@@ -2505,15 +2507,18 @@ export const withDayDesc = (r: any, date: string, text: string, todayIs: string)
  * change, its sub-activities to tick (today), its own ✓ / ✕, the timer, and ✕ remove from that day. Only that day changes:
  * the ideal schedule and Activity list stay as they are.
  */
-function ActivityDayPage({ id, date, onClose }: { id: any; date: string; onClose: () => void }) {
+// `fixed` (📅 Today's / 🌅 Tomorrow's schedule): that day's own time, description and removal; otherwise (an ideal or the
+// current schedule's Day view) the activity as it is, with its sub-activities to tick when the day shown is today
+function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose }: { k?: 'sch' | 'schi' | 'scho'; id: any; date: string; fixed?: boolean; onClose: () => void }) {
   const { S, list, patch, add, setKey } = useStore();
-  const raw = list('schi').find((x: any) => String(x.id) === String(id));
+  const raw = list(k).find((x: any) => String(x.id) === String(id));
   useEffect(() => { if (!raw) onClose(); }, [raw, onClose]);
   if (!raw) return null;
   const r = onDay(raw, date), isToday = date === today(), cats = list(PROD_CATS_KEY);
-  const run = S[RUN_KEY], on = !!run && String(run.todoId || '') === schLink('schi', raw);
+  const run = S[RUN_KEY], on = !!run && String(run.todoId || '') === schLink(k, raw);
   const subs = checkItems(raw.sub);
-  const label = isToday ? 'today' : 'tomorrow';
+  const label = isToday ? 'today' : fixed ? 'tomorrow' : fmtDate(date);
+  const listName = k === 'sch' ? 'Current schedule' : k === 'scho' ? '🦉 Ideal schedule (night owl)' : '✨ Ideal schedule (early morning)';
   const facts: [string, ReactNode][] = ([
     ['🧩 Category', raw.cat ? prodLabel(cats, raw.cat) : null],
     ['✨ Ideal time', raw.from ? `${fmtTime(raw.from)}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}` : null],
@@ -2522,37 +2527,38 @@ function ActivityDayPage({ id, date, onClose }: { id: any; date: string; onClose
   ] as [string, ReactNode][]).filter(([, v]) => v);
   return (
     <FullView title={<span className="withpic">{raw.photo ? <AttImg att={raw.photo} alt="" className="logo" /> : null}{raw.title || 'Activity'}</span>}
-      meta={<span className="mu">{fmtDate(date)} · {label}’s schedule</span>} onClose={onClose}>
+      meta={<span className="mu">{fmtDate(date)} · {fixed ? `${label}’s schedule` : listName}</span>} onClose={onClose}>
       <div className="actday">
-        <section>
+        {fixed ? null : <section><h3>⏰ Time</h3><p style={{ margin: 0 }}>{raw.from ? `${fmtTime(raw.from)}${raw.to ? ` – ${fmtTime(raw.to)}` : ''}` : 'Anytime'}{raw.from && raw.to ? <span className="mu"> · {fmtSpan(spanMins(raw.from, raw.to))}</span> : null}</p></section>}
+        {fixed ? <section>
           <h3>⏰ {isToday ? 'Today' : 'Tomorrow'}’s time</h3>
           <DayTimeCell r={r} date={date} />
           <p className="mu" style={{ fontSize: 12, margin: '6px 0 0' }}>Changes only {label}: your ideal schedule keeps its own time.</p>
-        </section>
+        </section> : null}
         <div className="actday-acts">
           {isToday ? (
             <>
-              <button type="button" className={'fclear' + (raw.done ? ' set' : '')} aria-pressed={!!raw.done} onClick={() => patch('schi', raw.id, { done: !raw.done, missed: false, edited: new Date().toISOString() })}>{raw.done ? '✓ Done' : '☐ Mark done'}</button>
-              <button type="button" className={'fclear' + (raw.missed ? ' set' : '')} aria-pressed={!!raw.missed} onClick={() => patch('schi', raw.id, { missed: !raw.missed, done: false, edited: new Date().toISOString() })}>✕ {raw.missed ? 'Missed' : 'Mark missed'}</button>
+              <button type="button" className={'fclear' + (raw.done ? ' set' : '')} aria-pressed={!!raw.done} onClick={() => patch(k, raw.id, { done: !raw.done, missed: false, edited: new Date().toISOString() })}>{raw.done ? '✓ Done' : '☐ Mark done'}</button>
+              <button type="button" className={'fclear' + (raw.missed ? ' set' : '')} aria-pressed={!!raw.missed} onClick={() => patch(k, raw.id, { missed: !raw.missed, done: false, edited: new Date().toISOString() })}>✕ {raw.missed ? 'Missed' : 'Mark missed'}</button>
             </>
           ) : null}
-          <button type="button" className={'fclear' + (on ? ' set' : '')} onClick={() => (on ? stopTimer(run, add, setKey) : startTimerFor(raw.title, raw.cat || 'Other', schLink('schi', raw), run, add, setKey))}>{on ? '⏹ Stop timer' : '▶ Start timer'}</button>
-          <button type="button" className="fclear" title={`Off ${label}’s schedule only (it stays in the ideal schedule)`} onClick={() => { patch('schi', raw.id, { skip: withSkip(raw, date, true, today()) }); onClose(); }}>🗑️ Remove from {label}</button>
+          <button type="button" className={'fclear' + (on ? ' set' : '')} onClick={() => (on ? stopTimer(run, add, setKey) : startTimerFor(raw.title, raw.cat || 'Other', schLink(k, raw), run, add, setKey))}>{on ? '⏹ Stop timer' : '▶ Start timer'}</button>
+          {fixed ? <button type="button" className="fclear" title={`Off ${label}’s schedule only (it stays in the ideal schedule)`} onClick={() => { patch('schi', raw.id, { skip: withSkip(raw, date, true, today()) }); onClose(); }}>🗑️ Remove from {label}</button> : null}
         </div>
         {subs.length ? (
           <section>
             <h3>☑️ Sub-activities <span className="mu">({subs.filter((x) => x.d).length} of {subs.length}{isToday ? ' done' : ''})</span></h3>
             {/* ticks are today's (a new day starts them unticked); tomorrow's show what's to do */}
-            <ChecklistView v={raw.sub} onSet={isToday ? (items) => patch('schi', raw.id, { sub: items, edited: new Date().toISOString() }) : undefined} reset miss row={raw} />
-            {isToday ? null : <p className="mu" style={{ fontSize: 12 }}>Tick them tomorrow, on Today’s schedule.</p>}
+            <ChecklistView v={raw.sub} onSet={isToday ? (items) => patch(k, raw.id, { sub: items, edited: new Date().toISOString() }) : undefined} reset miss row={raw} />
+            {isToday ? null : <p className="mu" style={{ fontSize: 12 }}>{fixed ? 'Tick them tomorrow, on Today’s schedule.' : 'Ticked on the day itself (open it on today).'}</p>}
           </section>
         ) : null}
-        <section>
+        {fixed ? <section>
           <h3>📝 {isToday ? 'Today' : 'Tomorrow'}’s description</h3>
           <textarea key={`desc-${raw.id}-${date}`} className="actday-desc" rows={3} defaultValue={dayDesc(raw, date)} placeholder={`What this is about ${label}, e.g. read chapter 4, call Ravi first…`} aria-label={`${isToday ? 'Today' : 'Tomorrow'}’s description`}
             onBlur={(e) => { if (e.target.value.trim() !== dayDesc(raw, date)) patch('schi', raw.id, { dayNote: withDayDesc(raw, date, e.target.value, today()), edited: new Date().toISOString() }); }} />
           <p className="mu" style={{ fontSize: 12, margin: '4px 0 0' }}>Saved for {label} only; it shows on the activity in the Day view.</p>
-        </section>
+        </section> : null}
         {facts.length ? <dl className="kv">{facts.map(([l, v]) => <div key={l}><dt>{l}</dt><dd>{v}</dd></div>)}</dl> : null}
         {raw.notes ? <section><h3>🗒️ Notes</h3><p style={{ whiteSpace: 'pre-wrap' }}>{String(raw.notes)}</p></section> : null}
       </div>
