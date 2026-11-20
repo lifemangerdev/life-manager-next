@@ -1253,7 +1253,7 @@ function CopyBankDetails({ b }: { b: any }) {
 }
 
 export function Banks() {
-  const { list, add } = useStore();
+  const { list, add, patch } = useStore();
   const r = list('bank');
   // 📒 an account opened as its own page: its ledger
   const [openBank, setOpenBank] = useState<any>(null);
@@ -1269,13 +1269,22 @@ export function Banks() {
   const usedBy = (b: any) => [...new Set([...bizIds(b), ...list('biz').filter((x: any) => String(x.bank) === String(b.id)).map((x: any) => String(x.id))])];
   const bankBiz = list('biz').filter((x: any) => !['Closed', 'Sold'].includes(x.status) && r.some((b: any) => b.share !== 'Personal' && usedBy(b).includes(String(x.id))));
   // a tab's accounts: '*' all, a business's id, or (none) the personal ones
+  // 🗄️ archived accounts (closed, no longer used) leave the list for a folded Archived section; 📤 brings one back
+  const archBtn = (b: any) => <button type="button" className="x" title={b.arch ? 'Unarchive' : 'Archive'} aria-label={`${b.arch ? 'Unarchive' : 'Archive'} ${b.bank || 'account'}`} onClick={(e) => { e.stopPropagation(); patch('bank', b.id, { arch: !b.arch, edited: new Date().toISOString() }); }}>{b.arch ? '📤' : '🗄️'}</button>;
+  const inTab = (biz?: string) => (b: any) => (biz === '*' ? true : biz ? usedBy(b).includes(biz) : (b.share ? b.share !== 'Work' : !usedBy(b).length));
   const bankList = (biz?: string) => (
         <>
           <Hint>Account numbers show only the last 4 digits — click one to show it. Balances count toward your net worth, and keep up as you go: money in to an account adds to it, an expense paid from one takes from it (editing or deleting either puts it right).</Hint>
+          {bankCrud(biz, false)}
+          <ArchivedFold n={r.filter((b: any) => b.arch && inTab(biz)(b)).length} id="bank">{bankCrud(biz, true)}</ArchivedFold>
+        </>
+  );
+  const bankCrud = (biz: string | undefined, archived: boolean) => (
           <Crud
-            key={biz || 'personal'}
+            key={(biz || 'personal') + (archived ? '-arch' : '')}
             k="bank"
-            filter={biz === '*' ? undefined : biz ? (b) => usedBy(b).includes(biz) : (b) => (b.share ? b.share !== 'Work' : !usedBy(b).length)}
+            filter={(b) => !!b.arch === archived && inTab(biz)(b)}
+            rowAct={archBtn}
             defaults={biz && biz !== '*' ? { share: 'Work', biz: [biz] } : { share: 'Personal' }}
             empty="No bank accounts added yet."
             editable
@@ -1284,15 +1293,15 @@ export function Banks() {
             confirmDelete="bank account"
             fieldTotals={{ bal: (shown) => money(sumOf(shown, 'bal')) }}
             onOpen={(b) => setOpenBank(b.id)}
-            // 💳 on each card the balance is the first thing you see, big (the table keeps its Balance column and total)
-            cardTop={(b) => <BankBalance b={b} />}
-            galleryHide={['bal']}
+            // 💳 on each card the balance is the first thing you see, big (the table keeps its Balance column and total),
+            // with 🎯 what the account is for highlighted above it
+            cardTop={(b) => <>{String(b.purpose || '').trim() ? <span className="bank-purpose">🎯 {String(b.purpose).trim()}</span> : null}<BankBalance b={b} /></>}
+            galleryHide={['bal', 'purpose']}
             // the businesses that use this account (picked here, or in Work › Business)
             extra={[{ l: 'Business', ic: '🏢', cell: (b) => { const bs = list('biz').filter((x: any) => usedBy(b).includes(String(x.id))); return bs.length ? bs.map((x: any) => <span key={x.id} className="tag">🏢 {x.name}</span>) : null; } },
               { l: 'Copy details', ic: '📋', cell: (b) => <CopyBankDetails b={b} /> },
               { l: 'Ledger', ic: '📒', cell: (b) => { const n = bankTxns(list, b.id).length; return <button type="button" className="fclear" onClick={() => setOpenBank(b.id)}>📒 {n ? `${n} entr${n === 1 ? 'y' : 'ies'}` : 'Ledger'}</button>; } }]}
           />
-        </>
   );
   const sv = sumOf(r, 'bal', (x) => x.atype === 'Savings' || x.atype === 'Salary');
   return (

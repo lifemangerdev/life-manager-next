@@ -2555,7 +2555,7 @@ function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose }: { k?: 
           <p className="mu" style={{ fontSize: 12, margin: '6px 0 0' }}>Changes only {label}: your ideal schedule keeps its own time.</p>
         </section> : null}
         <div className="actday-acts">
-          {isToday ? (
+          {isToday && fixed ? (
             <>
               <button type="button" className={'fclear' + (raw.done ? ' set' : '')} aria-pressed={!!raw.done} onClick={() => patch(k, raw.id, { done: !raw.done, missed: false, edited: new Date().toISOString() })}>{raw.done ? '✓ Done' : '☐ Mark done'}</button>
               <button type="button" className={'fclear' + (raw.missed ? ' set' : '')} aria-pressed={!!raw.missed} onClick={() => patch(k, raw.id, { missed: !raw.missed, done: false, edited: new Date().toISOString() })}>✕ {raw.missed ? 'Missed' : 'Mark missed'}</button>
@@ -2568,8 +2568,8 @@ function ActivityDayPage({ k = 'schi', id, date, fixed = true, onClose }: { k?: 
           <section>
             <h3>☑️ Sub-activities <span className="mu">({subs.filter((x) => x.d).length} of {subs.length}{isToday ? ' done' : ''})</span></h3>
             {/* ticks are today's (a new day starts them unticked); tomorrow's show what's to do */}
-            <ChecklistView v={raw.sub} onSet={isToday ? (items) => patch(k, raw.id, { sub: items, edited: new Date().toISOString() }) : undefined} reset miss row={raw} />
-            {isToday ? null : <p className="mu" style={{ fontSize: 12 }}>{fixed ? 'Tick them tomorrow, on Today’s schedule.' : 'Ticked on the day itself (open it on today).'}</p>}
+            <ChecklistView v={raw.sub} onSet={isToday && fixed ? (items) => patch(k, raw.id, { sub: items, edited: new Date().toISOString() }) : undefined} reset miss row={raw} />
+            {isToday && fixed ? null : <p className="mu" style={{ fontSize: 12 }}>{fixed ? 'Tick them tomorrow, on Today’s schedule.' : 'Tick them on 📅 Today’s schedule, or in the Today / Yesterday tab.'}</p>}
           </section>
         ) : null}
         {fixed ? <section>
@@ -2976,6 +2976,7 @@ export function ScheduleIdeal() {
             asOf={{ view: (r: any) => onDay(r, date), save: (r: any, changes: Record<string, any>) => patch('schi', r.id, changes) }}
             timeOrder={{ field: 'from', start: orderOn(date) }}
             doneTick={which === 'today' ? schTick : undefined}
+            lockTicks={which !== 'today'}
             // the list view: the sentence, then that day's start, end and duration to change (the table has them as a column)
             line={(r: any) => <><SchLine r={r} /><span className="daytime-line"><DayTimeCell r={r} date={date} /></span></>}
             freeze
@@ -3026,7 +3027,9 @@ export function ScheduleIdeal() {
           asOf={past.asOf}
           // the day starts at your Wake up (else the first activity from 4 AM)
           timeOrder={{ field: 'from', start: idealOrder }}
-          doneTick={past.doneTick || schTick}
+          // ✓ ticking only in the Yesterday and Today tabs (the ideal list itself isn't a day)
+          doneTick={dv.view === 'yesterday' ? past.doneTick : dv.view === 'today' ? schTick : undefined}
+          lockTicks={dv.view !== 'yesterday' && dv.view !== 'today'}
           line={schLine}
           freeze
           // ✏️ next to the name, in the column that stays put, so it's there however wide the table gets
@@ -3083,7 +3086,8 @@ export function ScheduleIdeal() {
           asOf={pastO.asOf}
           timeOrder={{ field: 'from', start: owlOrder }}
           nowLine={dvO.view === 'today' || !dvO.view ? 'from' : undefined}
-          doneTick={pastO.doneTick || schTickO}
+          doneTick={dvO.view === 'yesterday' ? pastO.doneTick : dvO.view === 'today' ? schTickO : undefined}
+          lockTicks={dvO.view !== 'yesterday' && dvO.view !== 'today'}
           line={schLine}
           freeze
           editInName

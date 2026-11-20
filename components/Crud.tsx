@@ -1969,6 +1969,8 @@ export function FoldAllBar({ keys }: { keys: string[] }) {
 
 /** Which list a cell belongs to (e.g. 'sch' or 'schi'), for what needs it: a sub-activity's timer links to its activity. */
 const ListKeyCtx = createContext('');
+/** 🔒 Ticks locked (a schedule's ideal list, not Yesterday / Today): sub-activities show but can't be ticked; their ▶ stays. */
+const LockTicksCtx = createContext(false);
 
 /** ▶ a sub-activity's timer: named "Activity › Sub-activity", linked to its schedule activity (so it counts towards it). */
 function SubTimer({ r, x }: { r: any; x: { t: string; c?: string } }) {
@@ -1985,7 +1987,9 @@ function SubTimer({ r, x }: { r: any; x: { t: string; c?: string } }) {
 }
 
 /** `fold` (e.g. a schedule activity's id): the list, and each item's sub-items, can be collapsed (▸) and opened again (▾), remembered in this browser. */
-export function ChecklistView({ v, onSet, reset, miss, fold, row }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean; miss?: boolean; fold?: string; row?: any }) {
+export function ChecklistView({ v, onSet: setIt, reset, miss, fold, row }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean; miss?: boolean; fold?: string; row?: any }) {
+  const locked = useContext(LockTicksCtx);
+  const onSet = locked ? undefined : setIt;
   const { list } = useStore();
   const items = checkItems(v);
   const folds = useFolded(fold);
@@ -2022,7 +2026,7 @@ export function ChecklistView({ v, onSet, reset, miss, fold, row }: { v: any; on
             <button type="button" className={'chk-cyc' + (x.d ? ' on' : x.x ? ' miss' : '')} title={x.d ? 'Done, click to mark missed' : x.x ? 'Missed, click to clear' : 'Click to mark done'} aria-label={`${x.t}: ${x.d ? 'done' : x.x ? 'missed' : 'not done'}`} onClick={(e) => { e.preventDefault(); onSet(x.d ? missItem(items, i, true) : x.x ? missItem(items, i, false) : tick(items, i, true)); }}>{x.d ? '✓' : x.x ? '✕' : ''}</button>
           ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />}{fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}<span className="chk-t"><LinkText text={fromBudget(x, buds).t} /></span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.n ? <span className="mu chk-note" title={x.n} tabIndex={0} aria-label={`Notes: ${x.n}`}>🗒️</span> : null}{x.c && x.c !== row?.cat ? <span className="tag chk-cat-t" title="Category">{prodIcon(list(PROD_CATS_KEY), x.c) || '🧩'} {x.c}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
           {/* right on the list only ticking and ▶ timing: its photo, who it's delegated to and the rest change in its activity's edit pop-up */}
-          {onSet && row && x.t ? <span className="chk-tools"><SubTimer r={row} x={fromBudget(x, buds)} /></span> : null}
+          {(onSet || (locked && setIt)) && row && x.t ? <span className="chk-tools"><SubTimer r={row} x={fromBudget(x, buds)} /></span> : null}
           {/* 🔗 several linked items (e.g. Hair oil: the oil, a comb, a towel…) on a line of their own under the name */}
           {budIdsOf(x).length > 1 && x.own ? <span className="chk-links">{budIdsOf(x).map((id) => { const r = buds.find((y: any) => String(y.id) === id); return r ? <span key={id} className="tag withpic chk-bud" title="Budget item">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : '💰 '}{r.name}</span> : null; })}</span> : null}
         </li>
@@ -2152,7 +2156,7 @@ const MOBILE_LIST_FIRST = ['tt'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
 // lists whose gallery starts with ℹ️ Info off (just photo and name) until you switch it
 const NOINFO_FIRST = ['val'];
-const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val'];
+const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank'];
 
 /* ---------- Sorting ---------- */
 
@@ -2252,6 +2256,7 @@ export function Crud({
   timeMarks,
   timeOrder,
   reorderable,
+  lockTicks,
   subRows,
   parentField,
   inheritFromParent,
@@ -2337,6 +2342,7 @@ export function Crud({
   timeMarks?: { field: string; marks: { key: string; at: string; label: string; cls?: string }[] };
   /** rows can be dragged into your own order (saved as `ord`), used while sorted by Default order */
   reorderable?: boolean;
+  lockTicks?: boolean; // 🔒 sub-items show but can't be ticked (e.g. a schedule's ideal list outside Yesterday / Today)
   subRows?: (row: any) => ReactNode; // shown under a row: indented in the list and table views, inside its card in Cards (a gallery's own card shows its own)
   /** a field holding the id of another row of this list: rows show indented under that parent (sub-tasks, sub-habits) */
   parentField?: string;
@@ -3173,7 +3179,7 @@ export function Crud({
     setFlt({ ...flt, __q: '' });
   };
   return (
-    <ListKeyCtx.Provider value={k}>
+    <ListKeyCtx.Provider value={k}><LockTicksCtx.Provider value={!!lockTicks}>
       <div className="lbar">
         {noAdd ? null : <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => openAdd()}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>}
         {hasFilters ? <input type="search" className="lsearch" title="Shortcut: S" placeholder={quickAdd ? `🔎 ${t('Search…')} (or type new ones to add, comma-separated)` : `🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => setFlt({ ...flt, __q: e.target.value })} aria-label="Search"
@@ -3405,7 +3411,7 @@ export function Crud({
           </div>
         </div>
       ) : null}
-    </ListKeyCtx.Provider>
+    </LockTicksCtx.Provider></ListKeyCtx.Provider>
   );
 }
 
