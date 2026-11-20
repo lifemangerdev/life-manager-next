@@ -59,6 +59,8 @@ export async function toGoogleSheets(s: Sheet) {
 // the lists on screen, each giving its rows as they're shown (filters, sort, ticks)
 const sheets = new Set<() => Sheet>();
 export const registerSheet = (get: () => Sheet) => { sheets.add(get); return () => { sheets.delete(get); }; };
+/** the lists on screen now, as their rows are shown (empty ones left out) */
+export const listSheets = (): Sheet[] => [...sheets].map((get) => get()).filter((s) => s.rows.length);
 
 /** The page's spreadsheets: its lists, else any tables drawn on it (e.g. a custom page). Empty ones are left out. */
 export function pageSheets(root: HTMLElement, title: string): Sheet[] {

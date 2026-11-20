@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-21 00:45 ⬇️ Places: every tab (Overview, Everything, Places, Sectors, Office buildings, Roads, Hotels…) has its own Export: Excel, PDF, CSV or Google Sheets, of what the tab shows with its filters',
       '@2026-11-21 00:20 🔎 Words (and other lists with status tabs): while you search or filter, the tab counts (🗂️ All words, Learning…) are of what it finds',
       '@2026-11-21 00:05 🔤 Words: opens in A → Z order (Name A → Z) by default',
       '@2026-11-20 23:50 ❤️ Health Connect is in ⚙️ Settings too (connect, sync, permissions), with how to let Google Fit share on Android 14+ (where Fit has no Sync switch)',

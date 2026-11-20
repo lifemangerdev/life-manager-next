@@ -3,7 +3,8 @@ import { stockAs, stockText } from '@/lib/budstock';
 import { FormEvent, Fragment, ReactNode, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { sharedMap } from '@/lib/gmap';
 import { buildRows, keyOf, matchField, nameFieldOf, rowsFromPaste, sheetCsvUrl } from '@/lib/importRows';
-import { loadXlsx } from '@/lib/export';
+import { loadXlsx, registerSheet, type Sheet } from '@/lib/export';
+import { ListExport } from '../ListExport';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
 import { bizIds, BIZ_NATURES, C, Field, PROB_STATUS, isCustOrg, isLeadOrg, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
@@ -2373,6 +2374,19 @@ function DistBar({ dist }: { dist: ReturnType<typeof usePlaceDistances> }) {
 }
 
 /** 🗂️ Every place of every kind in one table: kind, name, sector / locality, road and distance; filter by kind, search, nearest first. */
+/** 🗂️ places of every kind as a spreadsheet: kind, name, sector, road, city, address, location, distance, direction, notes */
+export function placesSheet(rows: any[], list: (k: string) => any[], dist?: { on: boolean; here?: any; get: (r: any) => any }): Sheet {
+  const sect = (r: any) => ([] as any[]).concat(r.sect ?? []).map((id) => { const x = list('sect').find((y: any) => String(y.id) === String(id)); return x ? sectLabel(x) : ''; }).filter(Boolean).join(', ');
+  const road = (r: any) => (r.road ? list('road').find((x: any) => String(x.id) === String(r.road))?.name || '' : '');
+  return {
+    name: 'Everything',
+    head: ['Kind', 'Name', 'Sector / locality', 'Road', 'City', 'State', 'Country', 'Address', 'Location', 'Distance', 'Direction', 'Notes'],
+    rows: rows.map((r) => {
+      const d = dist?.on ? dist.get(r) : undefined;
+      return [r.__kind || '', r.__name || String(r.title || r.name || ''), sect(r), road(r), r.city || '', r.state || '', r.country || '', r.addr || '', r.loc || '', d ? fmtDist(d) : '', dist?.here && d?.to ? compass(dist.here, d.to) : '', String(r.notes || '').replace(/<[^>]+>/g, ' ').trim()];
+    }),
+  };
+}
 function AllPlaces({ rows, kinds, dist, onOpen, onPage }: { rows: any[]; kinds: [string, string, string][]; dist: ReturnType<typeof usePlaceDistances>; onOpen: (r: any) => void; onPage?: (r: any) => void }) {
   const { list } = useStore();
   const [only, setOnly] = useState<string>('');
@@ -2386,6 +2400,10 @@ function AllPlaces({ rows, kinds, dist, onOpen, onPage }: { rows: any[]; kinds: 
   const m = (r: any) => { const d = dist.get(r); return d ? d.m : Infinity; };
   // 📌 pinned ones (pinned in their own tab) first
   shown.sort((a, b) => { const x = m(a), y = m(b); return (isPinned(b) ? 1 : 0) - (isPinned(a) ? 1 : 0) || (order === 'asc' ? x - y : order === 'desc' ? (x === Infinity || y === Infinity ? x - y : y - x) : 0) || a.__name.localeCompare(b.__name); });
+  // ⬇️ Export (this tab's and the page's): the places shown, with what the table has and more
+  const sheetRef = useRef<() => Sheet>(() => ({ name: '', head: [], rows: [] }));
+  sheetRef.current = () => placesSheet(shown, list, dist);
+  useEffect(() => registerSheet(() => sheetRef.current()), []);
   return (
     <>
       <div className="lbar" style={{ gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
@@ -2559,7 +2577,10 @@ export function Places() {
   const TAB_NAMES: Record<string, string> = { plc: 'places', sect: 'sectors / localities', bldg: 'office buildings', road: 'roads', soc: 'residentials', hotel: 'hotels', pg: 'co-living spaces / PGs', school: 'schools', mall: 'malls', metro: 'metro stations', chowk: 'chowks', cowork: 'co-working spaces', room: 'rooms' };
   // 📊 each tab's analytics, of the rows its filters show
   const anView = { label: 'Analytics', ic: '📊', render: (rows: any[]) => <PlacesAnalytics k={tab} rows={rows} dist={tab === 'room' ? undefined : dist} noun={TAB_NAMES[tab] || 'places'} /> };
-  const importBar = tab === 'ov' || (tab === 'plc' && plcView === 'all') ? null : <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} /></div>;
+  // ⬇️ Export each tab (Excel, PDF, CSV, Google Sheets): Overview gives every place of every kind
+  const TAB_TITLES: Record<string, string> = { ov: 'Overview', plc: plcView === 'all' ? 'Everything' : 'Places', sect: sectSub ? 'Sub-localities' : 'Sector - Locality', bldg: 'Office buildings', road: 'Roads', soc: 'Residentials', hotel: 'Hotels', pg: 'Co-living - PG', school: 'Schools', mall: 'Malls', metro: 'Metro stations', chowk: 'Chowks', cowork: 'Co-working', room: 'Rooms' };
+  const exportBtn = <ListExport key={`x-${tab}-${plcView}-${sectSub}`} title={`Places - ${TAB_TITLES[tab] || 'Places'}`} sheet={tab === 'ov' ? () => placesSheet(allRows, list, dist) : undefined} />;
+  const importBar = <div className="lbar" style={{ justifyContent: 'flex-end', gap: 6, margin: '0 0 6px' }}>{tab === 'ov' || (tab === 'plc' && plcView === 'all') ? null : <PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} />}{exportBtn}</div>;
   const tabOn = (k: string) => (k === 'subsect' ? tab === 'sect' && sectSub : k === 'sect' ? tab === 'sect' && !sectSub : tab === k);
   const tabs = (<>{pages}{distBar}
     <div className="sub" role="tablist" aria-label="Places">

@@ -3,6 +3,9 @@ import { renderToString } from 'react-dom/server';
 import { expect, it, vi } from 'vitest';
 import { today } from '@/lib/util';
 
+// noon, so the stays below (from midnight to 01:30) are over, whenever the test runs
+vi.useFakeTimers({ toFake: ['Date'] });
+vi.setSystemTime(new Date(new Date().setHours(12, 0, 0, 0)));
 const t = today(), at = (hm: string) => new Date(`${t}T${hm}:00`).getTime();
 const rows: Record<string, any[]> = {
   stay: [{ id: 1, from: at('00:00'), to: at('00:40'), lat: 28.5, lon: 77.3 }, { id: 2, from: at('01:00'), to: at('01:30'), lat: 28.6, lon: 77.4, name: 'City Mall', named: true }],

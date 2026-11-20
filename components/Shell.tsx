@@ -794,7 +794,7 @@ function AppShell() {
             ])}
           </div>
         ) : null}
-        <div ref={pageBody}>
+        <div ref={pageBody} className="page-body">
           <Suspense fallback={<p className="mu" role="status">Loading…</p>}>
             <Page key={pageKey} />
           </Suspense>
