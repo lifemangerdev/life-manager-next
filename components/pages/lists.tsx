@@ -27,7 +27,7 @@ import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, 
 import { budgetOf } from './finance';
 import { useBizAreas } from '../useBizAreas';
 import { syncBackLinks } from '@/lib/backlinks';
-import { syncIdLinks } from '@/lib/idLinks';
+import { idsIn } from '@/lib/idLinks';
 import { regionOfPlace } from '@/lib/geo';
 import { hasWorkRole, Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerFor, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
@@ -3761,12 +3761,14 @@ function FavSingers() {
 /** 🧱 Lists › Problems: 🔴 Active ones, and 🕰️ Past ones (✅ Solved / 🕊️ Let go). A 🚫 No habit (a habit to stop) is a problem too. */
 export const isActiveProb = (r: any) => !r.status || r.status === PROB_STATUS[0];
 export function Problems() {
-  const { list, patch } = useStore();
-  const sync = (b: any, r: any) => syncIdLinks(list, patch, 'prob', 'hab', 'hab', 'prob', b, r);
+  const { list } = useStore();
+  // 🎯 the habits that tackle it: linked from a habit's 🧱 Problem it tackles
+  const habsOf = (r: any) => list('hab').filter((h: any) => !h.arch && idsIn(h.prob).includes(String(r.id)));
+  const habCol = { l: 'Habits', ic: '🎯', cell: (r: any) => habsOf(r).map((h: any) => h.name).join(', ') || '—' };
   const all = useScopedList()('prob');
   const act = all.filter(isActiveProb).length;
   const tab = (active: boolean) => (
-    <Crud k="prob" editable confirmDelete="problem" onAdded={(r) => sync(null, r)} onEdited={(b, r) => sync(b, r)} onDeleted={(r) => sync(r, null)} filter={(r: any) => isActiveProb(r) === active}
+    <Crud k="prob" editable confirmDelete="problem" extra={[habCol]} filter={(r: any) => isActiveProb(r) === active}
       defaults={active ? { status: PROB_STATUS[0], since: today() } : { status: PROB_STATUS[1], end: today() }}
       addLabel={active ? 'Add problem' : 'Add past problem'}
       empty={active ? 'No active problems: ＋ add one (a 🚫 No habit, a habit to stop, counts too).' : 'No past problems yet: when one is solved or let go, set its 🚦 Status and it moves here.'} />

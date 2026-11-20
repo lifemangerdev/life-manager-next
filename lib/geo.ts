@@ -46,6 +46,13 @@ async function places(path: string, body: any, mask: string) {
 const search = async (q: string) => regionOf((await places('searchText', { textQuery: q, maxResultCount: 1, languageCode: 'en' }, 'places.addressComponents'))?.addressComponents);
 const reverse = async (lat: number, lon: number) => regionOf((await places('searchNearby', { maxResultCount: 1, languageCode: 'en', locationRestriction: { circle: { center: { latitude: lat, longitude: lon }, radius: 200 } } }, 'places.addressComponents'))?.addressComponents);
 
+/** 📍 What's at these coordinates (the nearest place Google knows, within 100 m): its name and address, or null. */
+export async function nameAt(lat: number, lon: number): Promise<{ name: string; addr: string } | null> {
+  try {
+    const p = await places('searchNearby', { maxResultCount: 1, rankPreference: 'DISTANCE', languageCode: 'en', locationRestriction: { circle: { center: { latitude: lat, longitude: lon }, radius: 100 } } }, 'places.displayName,places.formattedAddress');
+    return p ? { name: String(p.displayName?.text || ''), addr: String(p.formattedAddress || '') } : null;
+  } catch { return null; }
+}
 /** 📌 A typed address's coordinates, from Google's Places search. */
 export async function googleCoords(q: string): Promise<{ lat: number; lon: number } | null> {
   try { const l = (await places('searchText', { textQuery: q, maxResultCount: 1 }, 'places.location'))?.location; return l && typeof l.latitude === 'number' ? { lat: l.latitude, lon: l.longitude } : null; } catch { return null; }

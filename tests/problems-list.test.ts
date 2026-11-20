@@ -7,7 +7,7 @@ it('🧱 Problems: a Lists page with Active and Past, a 🚫 No habit kind, and 
   expect(NAV.find((n) => n.k === 'lists')!.subs.find((s) => s.k === 'prob')).toMatchObject({ t: 'Problems' });
   expect(PROB_KINDS[0]).toMatch(/No habit/);
   const names = C.prob.f.map((f) => f.n);
-  expect(names).toEqual(expect.arrayContaining(['title', 'kind', 'status', 'end', 'share', 'hab']));
+  expect(names).toEqual(expect.arrayContaining(['title', 'kind', 'status', 'end', 'share']));
   expect(C.prob.f.find((f) => f.n === 'end')!.showWhen).toEqual(['status', PROB_STATUS.slice(1)]);
   expect(isActiveProb({ status: '🔴 Active' })).toBe(true);
   expect(isActiveProb({})).toBe(true);

@@ -1,5 +1,4 @@
 'use client';
-import { syncIdLinks } from '@/lib/idLinks';
 import { startsWithAction } from '@/lib/sentence';
 import { delegationLabel, delegationCounts } from '@/lib/activityList';
 import { scheduleTimerMatches, schPlanMins } from '@/lib/timerCore';
@@ -1381,9 +1380,9 @@ export function Habits() {
             // added on a tab, it repeats as that tab says (All: daily)
             defaults={{ rec: recTab === 'All' ? 'Daily' : recTab }}
             onChange={actFill.onChange}
-            onAdded={(r) => { syncIdLinks(list, patch, 'hab', 'prob', 'prob', 'hab', null, r); link.fromHab(r); habToAlbum(r); budgetsFollow(r); actFill.onAdded(r); }}
-            onEdited={(b, r) => { syncIdLinks(list, patch, 'hab', 'prob', 'prob', 'hab', b, r); link.fromHab(r); habToAlbum(r); budgetsFollow(r); }}
-            onDeleted={(r) => { syncIdLinks(list, patch, 'hab', 'prob', 'prob', 'hab', r, null); link.habGone(r); budgetsUnlink(r); }}
+            onAdded={(r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); actFill.onAdded(r); }}
+            onEdited={(_, r) => { link.fromHab(r); habToAlbum(r); budgetsFollow(r); }}
+            onDeleted={(r) => { link.habGone(r); budgetsUnlink(r); }}
             prepEdit={prepHab}
             parentField="parent"
             // a sub-habit is added with ↳＋ Sub-habit on its main habit, not by picking one in the form

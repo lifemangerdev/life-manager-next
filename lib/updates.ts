@@ -15,6 +15,8 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 21:40 📍 Location history (Android app, Settings): notes where you stay 5+ minutes; Places › Analytics shows each day on a Google map, in order, with time in each place and the last 7 days',
+      '@2026-11-20 21:40 🧱 Problems: habits are linked from the habit form (🧱 Problem it tackles: search one or add a new one); the problem form no longer asks for habits and its list shows them',
       '@2026-11-20 20:35 🏔️ Vision and Goals: a goal set to Type Todo now moves to the ✅ Todo tab (with its date, area, why and notes) instead of staying in 🏔️ Goals',
       '@2026-11-20 20:10 🎯 Habits: a 🧱 Problem it tackles field when adding or editing (pick from Lists › Problems); the problem lists the habit back under Related habits',
       '@2026-11-20 19:50 🧱 Lists › Problems: what’s going wrong, in life or work, in 🔴 Active and 🕰️ Past tabs (solved or let go); a No habit (a habit to stop) is a problem kind too',

@@ -1186,8 +1186,8 @@ export const C: Record<string, Collection> = {
     // 🔗 habit stacking: done right after / before another habit, or an activity of your Ideal or Current schedule
     ...(['after', 'before'] as const).map((n) => f(n, n === 'after' ? 'After' : 'Before', n === 'after' ? '⏮️' : '⏭️', 'combo', { opt: true, noCol: true, from: [['hab', 'name', '🎯 Habit'], ['schi', 'title', '✨ Ideal schedule'], ['sch', 'title', '🗓️ Current schedule']], logoFrom: ['hab', 'name', 'photo'], ph: n === 'after' ? 'Right after… e.g. Brushing teeth' : 'Right before… e.g. Breakfast' })),
     f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—' }), { ...WORK_F, l: 'Which business or job', opt: true }, WCAT_F, f('isSch', 'Also in current schedule?', '🗓️', 'checkbox'), f('arch', 'Archived', '🗄️', 'checkbox', { addHide: true }),
-    // 🧱 the problems this habit is for (a problem's 🎯 Related habits list it back)
-    f('prob', 'Problem it tackles', '🧱', 'ref', { ref: 'prob', many: true, rl: (r) => r.title, opt: true, noCol: true, search: true })],
+    // 🧱 the problems this habit is for: searched (or a new one added) here; each problem lists its habits
+    f('prob', 'Problem it tackles', '🧱', 'ref', { ref: 'prob', many: true, rl: (r) => r.title, opt: true, noCol: true, search: true, addNew: 'problem', addNewWith: { status: '🔴 Active', since: '', share: 'Personal' } })],
     // the add / edit form in four boxes: what it is, more about it, when, and the rest
     sections: [
       ['📝 Main', ['name', 'isBud', 'cost', 'ideal', 'share', 'biz', 'why', 'prob']],
@@ -1637,9 +1637,8 @@ export const C: Record<string, Collection> = {
     ...SIDE_F(),
     f('cause', 'Why it happens', '🔍', 'text', { opt: true, para: true, noCol: true, ph: 'Triggers, causes, e.g. phone in bed' }),
     f('plan', 'What I’m doing about it', '🛠️', 'text', { opt: true, para: true, noCol: true, ph: 'e.g. Phone charges outside the bedroom' }),
-    f('hab', 'Related habits', '🎯', 'ref', { ref: 'hab', many: true, rl: (r) => r.name, opt: true, noCol: true, search: true }),
     f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'since',
-    sections: [['📝 Main', ['title', 'kind', 'status', 'sev', 'since', 'end']], ['👥 Personal or work', ['share', 'biz']], ['🛠️ Dealing with it', ['cause', 'plan', 'hab']], ['🗂️ Other', ['tags', 'notes']]] },
+    sections: [['📝 Main', ['title', 'kind', 'status', 'sev', 'since', 'end']], ['👥 Personal or work', ['share', 'biz']], ['🛠️ Dealing with it', ['cause', 'plan']], ['🗂️ Other', ['tags', 'notes']]] },
   urge: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕘', 'time', { opt: true }), TOD_F('time'),
     f('what', 'Urge', '🌊', 'combo', { o: URGES, from: [['urge', 'what']], filter: true, ph: 'e.g. Alcohol, Watch TV' }),
     f('strength', 'How strong', '🔥', 'select', { o: ['1 Mild', '2', '3 Strong', '4', '5 Overwhelming'], none: '—', opt: true, filter: true }),

@@ -10,7 +10,8 @@ const config: CapacitorConfig = {
   appName: 'Life Manager',
   webDir: 'out',
   server: { url: APP_URL, cleartext: false, errorPath: 'offline.html' },
-  android: { allowMixedContent: false },
+  // useLegacyBridge: location updates keep coming after 5 minutes in the background (📍 Location history)
+  android: { allowMixedContent: false, useLegacyBridge: true },
 };
 
 export default config;

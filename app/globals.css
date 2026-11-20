@@ -1354,3 +1354,13 @@ label.td-dish{flex-direction:row;align-items:center;color:var(--tx);font-size:14
 .debt-gb{margin-left:6px;font-size:11px}.debt-gb.bad{color:var(--rd);border-color:color-mix(in srgb,var(--rd) 45%,var(--bd))}
 .bizplan{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:12px}.bizplan>p{grid-column:1/-1}.bizplan-sec{margin:0}.bizplan-sec h4{margin:0 0 6px;font-size:14px}.bizplan-sec textarea{width:100%;box-sizing:border-box;resize:vertical;min-height:70px}.bizplan-sec.filled{border-color:color-mix(in srgb,var(--ac) 45%,var(--bd))}
 .chip-qty{display:inline-flex;align-items:center;gap:1px;margin-left:4px;font-size:12px;color:var(--mu)}.chip-qty input{width:44px;padding:1px 3px;font-size:12px;margin:0;min-height:0;height:22px}
+/* 📍 Places › Analytics › Where I spent my day */
+.where-map{height:min(50vh,380px);margin:10px 0}
+.where-list{list-style:none;margin:0;padding:0}
+.where-list li{padding:6px 0;border-bottom:1px solid var(--line,rgba(127,127,127,.2))}
+.where-row{display:flex;flex-wrap:wrap;align-items:center;gap:4px 10px}
+.where-n{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:#1a73e8;color:#fff;font-size:12px;font-weight:600}
+.where-t{font-variant-numeric:tabular-nums;min-width:9.5em}
+.where-name{flex:1 1 10em;min-width:0;overflow-wrap:anywhere}
+.where-gap{font-size:12px;padding:2px 0 6px 32px}
+.where-addr{font-size:12px;padding-left:32px}

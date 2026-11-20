@@ -1,4 +1,5 @@
 'use client';
+import { locStatus } from '../LocationTracker';
 import { ChangeEvent, FormEvent, Fragment, useContext, useEffect, useRef, useState } from 'react';
 import { SUB_SEP } from '@/lib/categories';
 import { COUNTRY_CODES, CURRENCIES, Field, FONTS, LANGUAGES, MONTH_NAMES, REL_CATS_KEY, relPath, relSideOf, THEMES } from '@/lib/config';
@@ -782,6 +783,17 @@ export function Settings() {
           </Card>
           <DefaultLocation />
           <Card title="📲 Home-screen shortcuts"><WidgetLinks /></Card>
+          <Card title="📍 Location history">
+            <label className="row" style={{ gap: 8, alignItems: 'center' }}>
+              <input type="checkbox" checked={p.locTrack === 'on'} onChange={(e) => setKey('prof', { ...p, locTrack: e.target.checked ? 'on' : 'off' })} />
+              Note where I spend my day (Android app)
+            </label>
+            <p className="mu" style={{ marginBottom: 0, fontSize: 13 }}>
+              The Android app follows your location, also in the background (Android shows a “Life Manager” notification while it does), and keeps each spot where you stay 5+ minutes.
+              Each day shows on a Google map in 📍 Places › 📊 Analytics, named after your Lists › Places when you’re at one. Allow location “all the time” or “while using the app” when Android asks;
+              keep the app open in the background (don’t swipe it away) so it keeps noting. Only stays are kept, in your own data.{locStatus() === 'denied' ? ' ⚠️ Location permission was denied: allow it in Android Settings › Apps › Life Manager › Permissions.' : ''}
+            </p>
+          </Card>
           <Card title="🗺️ Google Maps">
             <form onSubmit={saveLook}>
               <label>

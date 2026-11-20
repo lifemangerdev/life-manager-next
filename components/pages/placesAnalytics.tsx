@@ -2,6 +2,7 @@
 import { C, Field, sectLabel } from '@/lib/config';
 import { compass, COMPASS_IC, type Dist, fmtDist } from '@/lib/distance';
 import { useStore } from '@/lib/store';
+import { WhereMyDay } from '../WhereMyDay';
 import { money } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, useChartMode } from '../ui';
 
@@ -21,7 +22,11 @@ const many = (v: any): any[] => ([] as any[]).concat(v ?? []).filter((x) => x !=
  * they are from you, and a chart for each thing you can sort them by (city, sector, type, status, developer, tags…).
  * `rows` are the ones the list shows now, so its filters apply here too. `kinds`: the Everything view's place kinds.
  */
-export function PlacesAnalytics({ k, rows, dist, noun, kinds }: { k: string; rows: any[]; dist?: Distances; noun: string; kinds?: [string, string, string][] }) {
+export function PlacesAnalytics(props: { k: string; rows: any[]; dist?: Distances; noun: string; kinds?: [string, string, string][] }) {
+  // 📍 where you spent each day (Location history), above your places' own charts
+  return <>{props.k === 'all' || props.k === 'plc' ? <WhereMyDay /> : null}<PlacesCharts {...props} /></>;
+}
+function PlacesCharts({ k, rows, dist, noun, kinds }: { k: string; rows: any[]; dist?: Distances; noun: string; kinds?: [string, string, string][] }) {
   const { list } = useStore();
   const [mode, setMode] = useChartMode(`places-${k}`);
   if (!rows.length) return <Empty>No {noun} to analyse yet{kinds ? '' : ' (or none match the filters)'}.</Empty>;
