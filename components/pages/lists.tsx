@@ -6,7 +6,7 @@ import { buildRows, keyOf, matchField, nameFieldOf, rowsFromPaste, sheetCsvUrl }
 import { loadXlsx } from '@/lib/export';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, BIZ_NATURES, C, Field, isCustOrg, isLeadOrg, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, BIZ_NATURES, C, Field, PROB_STATUS, isCustOrg, isLeadOrg, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { activities } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -246,6 +246,7 @@ export function ListsOverview() {
         <HomeCard cover bare={noInfo} go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
         {shownHere('weak') ? <HomeCard cover bare={noInfo} go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} /> : null}
         <HomeCard cover bare={noInfo} go="lists:act" icon="🧩" title="Activity list" rows={[['Activities', acts.filter((a) => a.uses.some((u) => u.main)).length], ['Sub-activities', acts.filter((a) => a.uses.some((u) => !u.main)).length], ['With a photo', acts.filter((a) => a.photo).length]]} />
+        <HomeCard cover bare={noInfo} go="lists:prob" icon="🧱" title="Problems" rows={[['Active', list('prob').filter(isActiveProb).length], ['Past', list('prob').filter((r: any) => !isActiveProb(r)).length]]} />
         {shownHere('dream') ? <HomeCard cover bare={noInfo} go="lists:dream" icon="🌙" title="Sleep dream log" rows={[['Dreams', list('dream').length], ['Last', list('dream').map((d: any) => String(d.date || '')).sort().pop() || '—']]} /> : null}
         {shownHere('mood') ? <HomeCard cover bare={noInfo} go="lists:mood" icon="😊" title="Feelings, mood & urges" rows={[['Today', todayMood ? todayMood.mood : '—'], ['Days logged', moodDays], ['Logs', moods.length], ['🌊 Urges today', list('urge').filter((u: any) => u.date === today()).length]]} /> : null}
         {shownHere('comp') ? <HomeCard cover bare={noInfo} go="lists:comp" icon="⚔️" title="Competitors" rows={[['Competitors', scoped('comp').length], ['High threat', scoped('comp').filter((c: any) => c.threat === 'High').length]]} /> : null}
@@ -3756,6 +3757,25 @@ function FavSingers() {
  * 💎 Lists › Values: what you stand for, and what each of your businesses and jobs does: a tab for 👤 Personal, each 🏢
  * business and 💼 job (🗂️ All shows them together). The Personal / Work switch decides which tabs show.
  */
+/** 🧱 Lists › Problems: 🔴 Active ones, and 🕰️ Past ones (✅ Solved / 🕊️ Let go). A 🚫 No habit (a habit to stop) is a problem too. */
+export const isActiveProb = (r: any) => !r.status || r.status === PROB_STATUS[0];
+export function Problems() {
+  const all = useScopedList()('prob');
+  const act = all.filter(isActiveProb).length;
+  const tab = (active: boolean) => (
+    <Crud k="prob" editable confirmDelete="problem" filter={(r: any) => isActiveProb(r) === active}
+      defaults={active ? { status: PROB_STATUS[0], since: today() } : { status: PROB_STATUS[1], end: today() }}
+      addLabel={active ? 'Add problem' : 'Add past problem'}
+      empty={active ? 'No active problems: ＋ add one (a 🚫 No habit, a habit to stop, counts too).' : 'No past problems yet: when one is solved or let go, set its 🚦 Status and it moves here.'} />
+  );
+  return (
+    <>
+      <Hint>{`🔴 ${act} active · 🕰️ ${all.length - act} past. `}What’s going wrong, in life or work. A 🚫 No habit (a habit you want to stop) is a problem too. When one is ✅ solved or 🕊️ let go, change its 🚦 Status and it moves to 🕰️ Past.</Hint>
+      <Tabbed label="🔴 Active" main={tab(true)} more={[['🕰️ Past', tab(false)]]} />
+    </>
+  );
+}
+
 /** 🌙 Lists › Sleep dream log: what you dreamt, by the morning you woke; each shows in that day's journal. */
 export function Dreams() {
   return (

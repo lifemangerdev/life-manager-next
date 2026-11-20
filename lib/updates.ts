@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 19:50 🧱 Lists › Problems: what’s going wrong, in life or work, in 🔴 Active and 🕰️ Past tabs (solved or let go); a No habit (a habit to stop) is a problem kind too',
       '@2026-11-20 18:25 ⭐ Vision and Goals › ⚠️ Overdue: star the one overdue goal or to-do to clear first (one in each mode: All, Personal, Work), apart from 📅 Today’s star',
       '@2026-11-20 18:10 🗓️ Schedule opens on 📅 Today’s schedule in the 🕒 Day view each time (other tabs and views stay picked only while you’re on the page)',
       '@2026-11-20 17:55 📓 Journal › 🫂 Whom I met today?: “Deepak (Designer) ~ met in person” / “~ met online”: their designation in brackets (else their relation)',
