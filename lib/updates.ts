@@ -15,6 +15,9 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 13:45 🔔 Settings › Reminders: the 📅 Today’s schedule switch turns on again (it follows the schedule that’s on)',
+      '@2026-11-20 13:40 🧾 Money Out: ⚖️ Need or want? must be picked to save a personal expense',
+      '@2026-11-20 13:40 🔕 Settings › Reminders: the daily quiet hours are gone (only the Do not disturb switch is left); hours set before no longer silence anything',
       '@2026-11-20 13:20 🔕 Top strip: when Up next won’t ring, it says why (quiet hours, reminders off…); events and to-dos are judged by their own reminder switch, not the schedule’s',
       '@2026-11-20 13:00 🧾 Money Out: an expense named after one of your dishes (Diet › Dishes) gets the 🍽️ Diet category on its own (unless you picked one)',
       '@2026-11-20 12:40 🔔 Top strip: after ⏭ Up next, 🔔🗣️ when its reminder will ring with beep and voice, 🔔 beep only, 🔕 when it won’t ring',

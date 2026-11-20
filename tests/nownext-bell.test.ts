@@ -22,8 +22,8 @@ it('🔔 after Up next: beep and voice, beep only, or 🔕', async () => {
   S.prof = { reminders: 'off' };
   await act(async () => { root.render(h(NowNext, { onOpen: () => {}, key: 3 } as any)); });
   expect(el.querySelector('.nn-bell.off')?.textContent?.trim()).toBe('🔕 reminders off');
-  // quiet hours (not the Do not disturb switch) say so, with the hours
+  // quiet hours are gone: hours saved before don't stop it
   S.prof = { dndFrom: '00:00', dndTo: '23:59' };
   await act(async () => { root.render(h(NowNext, { onOpen: () => {}, key: 4 } as any)); });
-  expect(el.querySelector('.nn-why')?.textContent).toMatch(/^quiet hours /);
+  expect(el.querySelector('.nn-bell')?.textContent?.trim()).toBe('🔔🗣️');
 });

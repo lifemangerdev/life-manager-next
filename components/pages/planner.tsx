@@ -1698,8 +1698,7 @@ export function NowNext({ onOpen, right }: { onOpen: () => void; right?: ReactNo
     if (x.k === 'todo' && !remOn(p, 'todo')) return tr('to-do reminders off');
     if ((x.k === 'schi' || x.k === 'scho') && !remOn(p, x.k)) return tr('schedule reminders off');
     const [h, m] = x.t.split(':').map(Number), at = new Date(); at.setHours(h, m - lead, 0, 0);
-    if (p.dnd === 'on') return tr('do not disturb');
-    if (dndOn(p, at)) return `${tr('quiet hours')} ${fmtTime(p.dndFrom)}–${fmtTime(p.dndTo)}`;
+    if (dndOn(p, at)) return tr('do not disturb');
     return '';
   };
   const rings = (x: { t: string; k: string }) => !whyNot(x);

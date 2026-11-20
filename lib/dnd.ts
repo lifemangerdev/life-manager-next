@@ -1,7 +1,6 @@
-/** Do not disturb (Settings › Reminders): on until turned off, or during daily quiet hours, which can run past midnight. */
-export function dndOn(prof: any, now = new Date()) {
-  if (prof?.dnd === 'on') return true;
-  return inHours(prof?.dndFrom, prof?.dndTo, now);
+/** Do not disturb (Settings › Reminders): on until turned off. (Daily quiet hours are gone; hours saved before are ignored.) */
+export function dndOn(prof: any, _now = new Date()) {
+  return prof?.dnd === 'on';
 }
 
 /** Whether a time falls in daily hours, which can run past midnight. */

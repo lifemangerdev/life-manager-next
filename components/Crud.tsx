@@ -993,7 +993,7 @@ function SelectBox({ f, cur }: { f: Field; cur?: any }) {
     return <PickField key={alt ? `alt-${dep}` : 'main'} boxRef={ref} name={f.n} label={f.l} none={f.none || 'Select…'} opts={pickOpts} initial={String(cur ?? f.default ?? first)} />;
   }
   return (
-    <select ref={ref} name={f.n} defaultValue={cur ?? f.default ?? (f.none ? '' : undefined)} key={alt ? `alt-${dep}` : 'main'}>
+    <select ref={ref} name={f.n} defaultValue={cur ?? f.default ?? (f.none ? '' : undefined)} key={alt ? `alt-${dep}` : 'main'} required={!!f.must} data-must={f.must ? '1' : undefined}>
       {f.none ? <option value="">{f.none}</option> : null}
       {known ? null : <option value={cur}>{cur}</option>}
       {opts.map((o: any) =>
@@ -2683,6 +2683,8 @@ export function Crud({
       const hide = other || isHiddenBy(f, matches);
       if (!wrap) return;
       wrap.hidden = hide;
+      // a must-pick that's hidden (e.g. Need or want? on a Work expense) doesn't stop the save
+      wrap.querySelectorAll('[data-must]').forEach((x: any) => { x.required = !hide; });
       if (hide) wrap.querySelectorAll('input, select, textarea').forEach((x: any) => { if (x.type !== 'checkbox' && x.value) { x.value = ''; if (x.type === 'hidden') x.dispatchEvent(new Event('input')); } });
     });
   };

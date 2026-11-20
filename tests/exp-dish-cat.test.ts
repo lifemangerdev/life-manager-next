@@ -27,3 +27,18 @@ it('🍲 an expense named after a dish gets the Diet category', async () => {
   expect(cat.value).toMatch(/^Diet/);
   await act(async () => { root.unmount(); });
 });
+
+it('⚖️ Need or want? must be picked for a personal expense (not for a Work one, where it’s hidden)', async () => {
+  const { Expenses } = await import('@/components/pages/finance');
+  const el = document.createElement('div'); document.body.append(el);
+  const root = createRoot(el);
+  await act(async () => { root.render(h(Expenses)); });
+  await act(async () => { ([...el.querySelectorAll('button')].find((b) => /^＋/.test(b.textContent || '')) as HTMLElement).click(); });
+  const form = [...el.querySelectorAll('form')].find((f) => f.querySelector('[name="nw"]')) as HTMLFormElement;
+  const nw = form.querySelector('[name="nw"]') as HTMLSelectElement;
+  expect(nw.required).toBe(true);
+  const share = form.querySelector('[name="share"]') as HTMLSelectElement;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(share, 'Work'); share.dispatchEvent(new Event('change', { bubbles: true })); await new Promise((r) => setTimeout(r, 10)); });
+  expect(nw.required).toBe(false);
+  await act(async () => { root.unmount(); });
+});

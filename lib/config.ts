@@ -20,6 +20,7 @@ export type Field = {
   opt?: boolean; // not required
   askFirst?: boolean; // on the form, at the very top (it keeps its place in tables and lists)
   todOf?: string[]; // 'multi' Time of day: filled in from the first of these time fields that's set, as they change (still yours to change)
+  must?: boolean; // 'select': must be picked to save (while it shows), not just marked *
   sameAs?: [string, string]; // [a tick box, another field]: while it's ticked, this box takes that field's value and can't be changed (e.g. End time "Same as start time")
   follow?: string; // takes that field's value as it changes (e.g. End time follows Due time) until it's changed by hand
   pills?: boolean; // 'select': its choices as big buttons in a row (e.g. the mood faces), not a dropdown
@@ -672,7 +673,7 @@ export const C: Record<string, Collection> = {
       f('split', 'How to split', '➗', 'select', { o: ['Equally', 'My share is a set amount', 'I pay all'], showWhen: ['share', ['Group']], noCol: true }),
       f('mine', 'My share', '💵', 'number', { m: true, opt: true, showWhen: ['split', ['My share is a set amount']], noCol: true }),
       f('payer', 'Who paid?', '💳', 'select', { o: ['I paid', 'Someone else paid'], showWhen: ['share', ['Group']], noCol: true }),
-      f('nw', 'Need or want?', '⚖️', 'select', { o: ['Need', 'Want'], none: '—', hideWhen: ['share', ['Work']] }),
+      f('nw', 'Need or want?', '⚖️', 'select', { o: ['Need', 'Want'], none: '—', must: true, hideWhen: ['share', ['Work']] }),
       f('bud', 'Budget', '🎯', 'ref', { ref: 'bud', rl: (r) => r.name || r.cat, none: 'No budget', hide: true }),
       // who it was paid to: a vendor / shop or a contact, in one box (a contact's name links the expense to them, for their ledger)
       f('debt', 'Towards debt', '🤝', 'ref', { ref: 'debt', rl: (r) => r.name, linkIf: (r) => !r.direction || r.direction === 'Owed', none: '— (not a repayment)', opt: true, addNew: 'debt', addNewWith: { direction: 'Owed' }, noCol: true }),

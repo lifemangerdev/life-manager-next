@@ -12,16 +12,10 @@ const at = (t: string) => new Date(`2026-11-01T${t}:00`);
 beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(at('10:00')); localStorage.clear(); });
 afterEach(() => { vi.useRealTimers(); });
 
-it('is on when switched on, and during quiet hours, even past midnight', () => {
+it('is on only when switched on (daily quiet hours are gone; saved ones are ignored)', () => {
   expect(dndOn({ dnd: 'on' })).toBe(true);
   expect(dndOn({ dnd: 'off' })).toBe(false);
-  expect(dndOn({ dndFrom: '22:00' })).toBe(false);
-  const night = { dndFrom: '22:00', dndTo: '07:00' };
-  expect(dndOn(night, at('23:00'))).toBe(true);
-  expect(dndOn(night, at('06:59'))).toBe(true);
-  expect(dndOn(night, at('07:00'))).toBe(false);
-  expect(dndOn({ dndFrom: '09:00', dndTo: '17:00' }, at('10:00'))).toBe(true);
-  expect(dndOn({ dndFrom: '09:00', dndTo: '17:00' }, at('17:00'))).toBe(false);
+  expect(dndOn({ dndFrom: '22:00', dndTo: '07:00' }, at('23:00'))).toBe(false);
 });
 
 const show = async (prof: any, run?: any) => {

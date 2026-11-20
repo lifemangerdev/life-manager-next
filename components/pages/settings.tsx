@@ -25,7 +25,7 @@ import { firstName, speak, testCloudVoice, withName, listVoices, setVoicePrefs, 
 import { WidgetLinks } from '../WidgetInstall';
 import { BusinessProfiles } from '../BusinessProfile';
 import { useScope } from '@/lib/scope';
-import { remOn, REM_KEYS } from './planner';
+import { activeSched, remOn, REM_KEYS, type RemKind } from './planner';
 import { APP_LANGS } from '@/lib/i18n';
 
 const TIME_ZONES = (() => {
@@ -930,7 +930,8 @@ export function Settings() {
         {/* 🔔 each kind on or off */}
         {p.reminders !== 'off' ? (
           <div className="rem-kinds" role="group" aria-label="Which reminders">
-            {([['schi', '📅 Today’s schedule'], ['hab', '🔁 Habits'], ['todo', '✅ To-dos & goals']] as const).map(([k, l]) => (
+            {/* 📅 the schedule switch is for the schedule that's on (✨ early morning or 🦉 night owl) */}
+            {([[activeSched(p), activeSched(p) === 'scho' ? '📅 Today’s schedule (🦉 night owl)' : '📅 Today’s schedule'], ['hab', '🔁 Habits'], ['todo', '✅ To-dos & goals']] as [RemKind, string][]).map(([k, l]) => (
               <label key={k} className="toggle">
                 <input type="checkbox" role="switch" checked={remOn(p, k)} onChange={(e) => setKey('prof', { ...p, [REM_KEYS[k]]: e.target.checked ? 'on' : 'off' })} />
                 <span className="sw" aria-hidden="true" />
@@ -948,13 +949,6 @@ export function Settings() {
             <small className="mu">No reminder pop-ups, sounds or notifications until you turn this off, and anything that comes due meanwhile is skipped. The timer still rings.</small>
           </span>
         </label>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
-          🌙 Also every day from
-          <input type="time" aria-label="Do not disturb from" style={{ width: 'auto' }} value={p.dndFrom || ''} onChange={(e) => setKey('prof', { ...p, dndFrom: e.target.value })} />
-          to
-          <input type="time" aria-label="Do not disturb to" style={{ width: 'auto' }} value={p.dndTo || ''} onChange={(e) => setKey('prof', { ...p, dndTo: e.target.value })} />
-          {p.dndFrom || p.dndTo ? <button type="button" className="fclear" onClick={() => setKey('prof', { ...p, dndFrom: '', dndTo: '' })}>Clear</button> : null}
-        </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
           ⏱️ Remind me
           <input type="number" min="0" max="120" style={{ width: 80 }} defaultValue={p.remLead ?? 2} key={p.remLead ?? 2}
