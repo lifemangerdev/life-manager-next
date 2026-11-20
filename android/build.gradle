@@ -27,3 +27,11 @@ allprojects {
 task clean(type: Delete) {
     delete rootProject.buildDir
 }
+
+// ❤️ Health Connect's client 1.1.0 needs compileSdk 36 and a newer Android Gradle plugin; 1.1.0-beta01 (the last for SDK 35)
+// works with this project's SDK 35 (same API)
+subprojects {
+    configurations.configureEach {
+        resolutionStrategy.force 'androidx.health.connect:connect-client:1.1.0-beta01'
+    }
+}

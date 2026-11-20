@@ -13,6 +13,7 @@ dependencies {
     implementation project(':capacitor-community-speech-recognition')
     implementation project(':capacitor-community-text-to-speech')
     implementation project(':capacitor-local-notifications')
+    implementation project(':kiwi-health-capacitor-health-connect')
 
 }
 

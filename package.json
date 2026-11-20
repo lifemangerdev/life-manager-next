@@ -24,6 +24,7 @@
     "@capacitor/core": "^7.6.9",
     "@capacitor/local-notifications": "^7.0.7",
     "@imgly/background-removal": "1.7.0",
+    "@kiwi-health/capacitor-health-connect": "^0.0.43",
     "@supabase/supabase-js": "^2.118.0",
     "@zip.js/zip.js": "2.23.0",
     "compromise": "^14.19.0",

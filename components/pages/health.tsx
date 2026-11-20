@@ -13,6 +13,8 @@ import { dishCost, dishMacros, foodsOf, mealCost, mealQty, newDishes, planJoins,
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
 import { isSleepEntry, sleepReport } from '@/lib/sleep';
+import { stepsByDay } from '@/lib/healthConnect';
+import { HealthConnectTab } from '../HealthConnectTab';
 
 // Common diet types; Eggetarian and Jain are widely used in India
 const DIET_TYPES = [
@@ -1032,7 +1034,7 @@ function MuscleHeatmap() {
 
 /** 🏃 Physical: the workout plan and the body log, a tab each. */
 export function Physical() {
-  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />], ['🏋️ Equipment', <FitnessEquipment key="equipment" />], ['💪 Muscles', <Muscles key="muscles" />], ['🔥 Muscle balance', <MuscleHeatmap key="heat" />], ['🏋️ Exercises', <AllExercises key="exer" />], ['😴 Sleep', <SleepTab key="sleep" />]]} />;
+  return <Tabbed label="🏋️ Workout plan" main={<Workout />} more={[['⚖️ Physical logger', <PhysicalLogger key="log" />], ['🏋️ Equipment', <FitnessEquipment key="equipment" />], ['💪 Muscles', <Muscles key="muscles" />], ['🔥 Muscle balance', <MuscleHeatmap key="heat" />], ['🏋️ Exercises', <AllExercises key="exer" />], ['😴 Sleep', <SleepTab key="sleep" />], ['❤️ Health Connect', <HealthConnectTab key="hc" />]]} />;
 }
 
 /** 🏋️ Physical › Equipment: budget items filed under Physical Fitness › Fitness Equipment. */
@@ -1320,7 +1322,8 @@ function Steps() {
   const goal = +S.stepGoal || 10000;
   const t = today();
   const by: Record<string, number> = {};
-  list('stp').forEach((r: any) => { if (r.date) by[r.date] = (by[r.date] || 0) + (+r.steps || 0); });
+  // a day with Health Connect's count uses it, else the steps you logged
+  Object.assign(by, stepsByDay(list('stp')));
   const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(); d.setHours(12); d.setDate(d.getDate() - i); return ld(d); });
   const logged = days.filter((d) => by[d]);
   const avg = logged.length ? logged.reduce((a, d) => a + by[d], 0) / logged.length : 0;

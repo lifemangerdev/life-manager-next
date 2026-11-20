@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-20 23:00 ❤️ Physical › Health Connect (Android app, new APK): connect Google Fit (through Health Connect) to read steps, distance, calories, heart rate, blood oxygen, blood pressure, body fat, exercise, sleep, weight and height; new 🩺 Daily health list for what Physical didn’t have',
       '@2026-11-20 22:10 🔤 Words: the list view shows each word’s 🎓 Subjects, also with details hidden',
       '@2026-11-20 21:55 🤝 Projects: each task has 🗒️ Notes (was Details): ＋ Add notes or ✏️ Edit notes right on the task page, without opening the whole form',
       '@2026-11-20 21:40 📍 Location history (Android app, Settings): notes where you stay 5+ minutes; Places › Analytics shows each day on a Google map, in order, with time in each place and the last 7 days',

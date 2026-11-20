@@ -16,6 +16,7 @@ export const INNER_TABS: [string, string, string, string][] = [
   ['health', 'x', 'Muscles', 'muscles'],
   ['health', 'x', 'Muscle balance', 'muscle-balance'],
   ['health', 'x', 'Exercises', 'exercises'],
+  ['health', 'x', 'Health Connect', 'health-connect'],
   ['health', 'x', 'Sleep', 'sleep'],
   ['rel', 'contacts', 'Attendance', 'attendance'],
   ['rel', 'contacts', 'Vendor People', 'vendor-people'],
