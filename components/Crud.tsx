@@ -2155,7 +2155,7 @@ function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
 }
 
 // lists whose rows get a picture found by name when saved without one (not people or documents)
-const AUTO_PIC = ['goal', 'word', 'bud', 'todo', 'hab', 'sch', 'schi', 'bag', 'plc', 'sw', 'ven', 'biz', 'crs', 'bk', 'mv', 'dcm', 'mus', 'video', 'pod', 'blog', 'sav'];
+const AUTO_PIC = ['goal', 'word', 'bud', 'todo', 'hab', 'sch', 'schi', 'scho', 'bag', 'plc', 'sw', 'ven', 'biz', 'crs', 'bk', 'mv', 'dcm', 'mus', 'video', 'pod', 'blog', 'sav'];
 
 // what one row is called, for "+ Add …" and the delete confirmation on lists that don't pass `confirmDelete`
 const NOUNS: Record<string, string> = {
@@ -2165,7 +2165,9 @@ const NOUNS: Record<string, string> = {
 };
 
 // lists that open in the List view until another view is picked
-const LIST_FIRST = ['word', 'sch', 'schi', 'todo', 'idea'];
+const LIST_FIRST = ['word', 'sch', 'schi', 'scho', 'todo', 'idea'];
+// 🦉 the night-owl ideal schedule looks and is set up as the early-morning one: its view, ℹ️ info and sort are the same
+const PREFS_OF: Record<string, string> = { scho: 'schi' };
 // 📱 on a phone / in the app these open as a ¶ List rather than ▦ Gallery (e.g. ⏱️ time entries)
 const MOBILE_LIST_FIRST = ['tt'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
@@ -2562,7 +2564,8 @@ export function Crud({
   const otherSide = scope === 'all' || scopeLocked() ? 0 : bothSides.length - base.length;
   const nowRow = (r: any) => (asOf ? list(k).find((x: any) => x.id === r.id) || r : r);
   // table or gallery, remembered per list in this browser; lists with their own cards start as a gallery
-  const viewKey = `lifemgr-view-${k}`;
+  const pk = PREFS_OF[k] || k;
+  const viewKey = `lifemgr-view-${pk}`;
   // `only`: this list is always shown its own way, whatever view was last picked
   // own views are 'own', 'own1', 'own2'… in the order given
   // 🗂️ Group by (every list): its rows as a card per value of any field that groups (a dropdown, chips, tags, a link, a tick box)
@@ -2574,7 +2577,7 @@ export function Crud({
   // 📱 on a phone / in the app, ▦ Gallery is the first view (a list's own first view, e.g. a board, still comes first);
   // the view picked there is remembered apart from the computer's
   const mobileRef = useRef(false);
-  const activeViewKey = () => (mobileRef.current ? `lifemgr-view-m-${k}` : viewKey);
+  const activeViewKey = () => (mobileRef.current ? `lifemgr-view-m-${pk}` : viewKey);
   useEffect(() => {
     mobileRef.current = onMobile();
     try {
@@ -2585,8 +2588,8 @@ export function Crud({
   }, [viewKey]); // eslint-disable-line react-hooks/exhaustive-deps
   // ℹ️ gallery info on / off: off shows each card as just its photo and name (remembered per list in this browser)
   const [noInfo, setNoInfoState] = useState(false);
-  useEffect(() => { let v: string | null = null; try { v = localStorage.getItem(`lifemgr-noinfo-${k}`); } catch {} setNoInfoState(v === null ? NOINFO_FIRST.includes(k) : v === '1'); }, [k]);
-  const setNoInfo = (v: boolean) => { setNoInfoState(v); try { localStorage.setItem(`lifemgr-noinfo-${k}`, v ? '1' : '0'); } catch {} };
+  useEffect(() => { let v: string | null = null; try { v = localStorage.getItem(`lifemgr-noinfo-${pk}`); } catch {} setNoInfoState(v === null ? NOINFO_FIRST.includes(pk) : v === '1'); }, [pk]);
+  const setNoInfo = (v: boolean) => { setNoInfoState(v); try { localStorage.setItem(`lifemgr-noinfo-${pk}`, v ? '1' : '0'); } catch {} };
   const onlyOwn = owns.findIndex((o) => o.only);
   const view = onlyOwn >= 0 ? ownKey(onlyOwn) : savedView;
   const shownOwn = owns.find((_, i) => ownKey(i) === view);
@@ -2720,7 +2723,7 @@ export function Crud({
   ];
   // sort order, remembered per list like the view
   // a list with its own default sort (c.defSort, e.g. Words A → Z) starts on it; the choice remembered before that is set aside
-  const sortKey = `lifemgr-sort-${k}${c.defSort ? `-${c.defSort}` : ''}`;
+  const sortKey = `lifemgr-sort-${PREFS_OF[k] || k}${c.defSort ? `-${c.defSort}` : ''}`;
   const [sortBy, setSortState] = useState(c.defSort || 'default');
   useEffect(() => {
     try { const v = localStorage.getItem(sortKey); if (v && sorts.some(([s]) => s === v)) setSortState(v); } catch {}
@@ -2743,7 +2746,7 @@ export function Crud({
     if (asOf) return asOf.save(r, { [f.n]: v });
     const after = { ...r, [f.n]: v, edited: new Date().toISOString() };
     patch(k, r.id, after);
-    if ((k === 'sch' || k === 'schi') && f.n === 'sub') {
+    if ((k === 'sch' || k === 'schi' || k === 'scho') && f.n === 'sub') {
       const before = checkItems(r.sub);
       const completed = checkItems(v).some((x, i) => x.d && !before[i]?.d && scheduleTimerMatches(S[RUN_KEY], k, r, x.t));
       if (completed) stopTimer(S[RUN_KEY], add, setKey);
