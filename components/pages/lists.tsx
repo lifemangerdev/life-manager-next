@@ -7,7 +7,7 @@ import { loadXlsx, registerSheet, type Sheet } from '@/lib/export';
 import { ListExport } from '../ListExport';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, BIZ_NATURES, C, Field, PROB_STATUS, isCustOrg, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, BIZ_NATURES, C, Field, FEAT_STATUS, PROB_STATUS, isCustOrg, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { activities } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -255,6 +255,7 @@ export function ListsOverview() {
         <HomeCard cover bare={noInfo} go="lists:prob" icon="🧱" title="Problems" rows={[['Active', list('prob').filter(isActiveProb).length], ['Past', list('prob').filter((r: any) => !isActiveProb(r)).length]]} />
         {shownHere('dream') ? <HomeCard cover bare={noInfo} go="lists:dream" icon="🌙" title="Sleep dream log" rows={[['Dreams', list('dream').length], ['Last', list('dream').map((d: any) => String(d.date || '')).sort().pop() || '—']]} /> : null}
         {shownHere('mood') ? <HomeCard cover bare={noInfo} go="lists:mood" icon="😊" title="Feelings, mood & urges" rows={[['Today', todayMood ? todayMood.mood : '—'], ['Days logged', moodDays], ['Logs', moods.length], ['🌊 Urges today', list('urge').filter((u: any) => u.date === today()).length]]} /> : null}
+        {shownHere('feat') ? <HomeCard cover bare={noInfo} go="lists:feat" icon="✨" title="Features" rows={[['Features', scoped('feat').length], ['In progress', scoped('feat').filter((r: any) => r.status === 'In progress').length], ['Released', scoped('feat').filter((r: any) => r.status === 'Released').length]]} /> : null}
         {shownHere('comp') ? <HomeCard cover bare={noInfo} go="lists:comp" icon="⚔️" title="Competitors" rows={[['Competitors', scoped('comp').length], ['High threat', scoped('comp').filter((c: any) => c.threat === 'High').length]]} /> : null}
         {shownHere('role') ? <HomeCard cover bare={noInfo} go="lists:role" icon="🧑‍💼" title="Roles (designations)" rows={[['Roles', roles.length], ['People with a role', list('con').filter((c: any) => !c.arch && ([] as any[]).concat(c.desig || c.role || []).filter(Boolean).length).length]]} /> : null}
         {shownHere('skin') ? <HomeCard cover bare={noInfo} go="lists:skin" icon="🧴" title="Skin care" rows={[[ 'Face packs', skinCareCount('face')], ['Hair packs', skinCareCount('hair')]]} /> : null}
@@ -2941,6 +2942,21 @@ export function Education() {
     list('edu').filter((e: any) => !list('plc').some((p: any) => String(p.fromEdu || '') === String(e.id))).forEach(toPlace);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return <Crud k="edu" empty="No institutes yet — add your schools, colleges and universities." editable confirmDelete="institute" photoInTitle onAdded={(r) => { sync(null, r); toPlace(r); }} onEdited={(b, r) => { sync(b, r); toPlace(r); }} onDeleted={(r) => { sync(r, null); fromPlace(r); }} fieldTotals={{ name: (rows) => `${rows.length} institute${rows.length === 1 ? '' : 's'}` }} />;
+}
+const FEAT_IC: Record<string, string> = { Idea: '💡', Planned: '📋', 'In progress': '🛠️', Testing: '🧪', Released: '🚀', 'On hold': '⏸️', Dropped: '🗑️' };
+const FEAT_TABS = FEAT_STATUS.map((s) => [s, `${FEAT_IC[s]} ${s}`] as [string, string]);
+/** ✨ Lists › Features (work): each product's / business's features, from 💡 idea to 🚀 released, by status */
+export function Features() {
+  const { patch } = useStore();
+  // a feature is always work (its 🏢 business, if picked, is which one)
+  const featWork = (r: any) => patch('feat', r.id, { side: 'Professional' });
+  return (
+  <>
+    <Hint>The features of your products and businesses: what each does and why, how important and how big it is, and where it stands, from idea to release. Only in 💼 Work (and All).</Hint>
+    <StatusList k="feat" label="Features" allFirst statuses={FEAT_STATUS} tabs={FEAT_TABS} sortFields={['prio', 'effort']} empty="No features yet: add one, e.g. the next thing your customers keep asking for."
+      afterSave={(r) => { if (r.side !== 'Professional') featWork(r); }} />
+  </>
+  );
 }
 export const Ideas = () => <StatusList k="idea" label="Ideas" statuses={['New', 'Exploring', 'In progress', 'Done']} empty="No ideas yet — jot one down." />;
 

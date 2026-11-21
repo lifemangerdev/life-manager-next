@@ -243,6 +243,8 @@ export const todoOpen = (r: any) => (r.status ? r.status !== 'Completed' : !r.do
 /** 🏭 The usual business natures (Lists › Business natures starts with these, and any you add). */
 export const BIZ_NATURES = ['Manufacturer', 'Wholesaler / Distributor', 'Retailer', 'Service provider', 'Trader', 'E-commerce', 'Real estate developer', 'Consultant / Agency', 'Freelancer', 'Government', 'Non-profit', 'Other'];
 /** 🎯 An organization's lead status: not a lead, not contacted, not reachable, interested (hot / warm / cold), customer, not interested. */
+/** ✨ a feature, from idea to release */
+export const FEAT_STATUS = ['Idea', 'Planned', 'In progress', 'Testing', 'Released', 'On hold', 'Dropped'];
 export const LEAD_STATUS = ['Not a lead', 'Not contacted', 'Not reachable', { g: 'Interested lead', self: true, o: ['Hot lead', 'Warm lead', 'Cold lead'] }, 'Customer', 'Not interested'];
 const LEAD_IC: Record<string, string> = { 'Not a lead': '⚪', 'Not contacted': '📭', 'Not reachable': '📵', 'Interested lead': '🙋', 'Hot lead': '🔥', 'Warm lead': '🌤️', 'Cold lead': '🧊', Customer: '🛒', 'Not interested': '🚫' };
 export const leadIc = (v: string) => LEAD_IC[String(v || '').split(' › ').pop() || ''] || '';
@@ -1654,6 +1656,29 @@ export const C: Record<string, Collection> = {
     sections: [['🌊 The urge', ['date', 'time', 'what', 'strength', 'outcome']], ['🔍 Why', ['why', 'mood', 'plc']], ['🗂️ Other', ['notes']]] },
   // ⚔️ Lists › Competitors (Work mode): the businesses you compete with, what they offer and charge, how strong they are,
   // and how you compare (strengths, weaknesses, your edge), for competitive analysis
+  // ✨ Lists › Features (work): the features of your products / businesses, from idea to release
+  feat: { f: [f('title', 'Feature', '✨', 'text', { wide: true, ph: 'e.g. Dark mode, Export to Excel, UPI payments' }),
+    f('biz', 'Product / business', '🏢', 'ref', { ref: 'biz', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true }),
+    f('mod', 'Module / area', '🧩', 'combo', { opt: true, filter: true, from: [['feat', 'mod']], ph: 'e.g. Billing, Onboarding, Reports' }),
+    f('ftype', 'Type', '🏷️', 'select', { o: ['New feature', 'Improvement', 'Bug fix', 'Integration', 'Design / UX'], none: '—', opt: true, filter: true }),
+    f('status', 'Status', '🔖', 'select', { o: FEAT_STATUS, filter: true }),
+    f('prio', 'Priority', '🚦', 'select', { o: ['Must have', 'Should have', 'Nice to have'], ranked: true, none: '—', opt: true, filter: true }),
+    f('effort', 'Effort', '🏋️', 'select', { o: ['Small', 'Medium', 'Large', 'Extra large'], ranked: true, none: '—', opt: true, filter: true }),
+    f('req', 'Requested by', '🙋', 'text', { opt: true, ph: 'Customers, the team, you…' }),
+    f('why', 'Why / value to users', '🎯', 'text', { para: true, opt: true, ph: 'The problem it solves, who it helps' }),
+    f('target', 'Target date', '📅', 'date', { opt: true }),
+    f('rel', 'Released on', '🚀', 'date', { opt: true, showWhen: ['status', ['Released']] }),
+    f('ver', 'Version', '🔢', 'text', { opt: true, ph: 'e.g. v2.3' }),
+    f('spec', 'Spec / link', '🔗', 'url', { opt: true }),
+    f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }),
+    // always work: shown in 💼 Work (and All), never in 👤 Personal
+    f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }),
+    f('notes', 'Notes', '🗒️')],
+    sections: [
+      ['📝 Main', ['title', 'biz', 'mod', 'ftype', 'status', 'prio', 'effort']],
+      ['🎯 Why & when', ['req', 'why', 'target', 'rel', 'ver', 'spec']],
+      ['🗂️ Other', ['tags', 'notes']],
+    ] },
   comp: { f: [f('name', 'Competitor', '⚔️', 'text', { ph: 'e.g. Zomato, a rival studio down the road' }),
     f('logo', 'Logo', '🖼️', 'file', { img: true, opt: true }),
     f('biz', 'Competes with', '🏢', 'ref', { ref: 'biz', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true }),
@@ -1825,7 +1850,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Time Tracker' }], hrAfter: true }, // (📱 App usage is a tab inside it)
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'dream', t: 'Sleep dream log', hideIn: 'work' }, { k: 'prob', t: 'Problems' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'dream', t: 'Sleep dream log', hideIn: 'work' }, { k: 'prob', t: 'Problems' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'feat', t: 'Features', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
     { k: 'skin', t: 'Skin care', g: 'Belongings', hideIn: 'work' }, { k: 'cloth', t: 'Grooming', g: 'Belongings', hideIn: 'work' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings', hideIn: 'work' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   // 📍 Places (was Lists › Places) and, at work, 🏢 Organization (also in Lists) have their own place under Archive

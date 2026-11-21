@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-21 02:35 ✨ Lists › Features (in 💼 Work): your products’ and businesses’ features, with module, type, priority, effort, why, target date and version, in tabs from 💡 Idea to 🚀 Released',
       '@2026-11-21 02:10 🟢 Co-working spaces: Operational status can be Coming soon (not open yet)',
       '@2026-11-21 01:55 🎯 Organization › Leads: in ▦ Gallery each card shows its lead status as a coloured chip (🔥 Hot lead, 🌤️ Warm, 🧊 Cold, 📭 Not contacted…)',
       '@2026-11-21 01:35 💬 Places: add comments to any place (places, sectors, office buildings, roads, residentials, hotels, malls…): a 💬 Comments column in each tab opens its page at them; ✏️ edit or ✕ delete each',
