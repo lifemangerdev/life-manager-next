@@ -200,8 +200,8 @@ function VendorPlaces({ id }: { id: any }) {
   );
 }
 
-/** 💬 A contact's (or organization's) comments: dated notes about them, newest first; ✏️ edit or ✕ delete each. */
-function Comments({ k, id, name }: { k: 'con' | 'ven'; id: any; name: string }) {
+/** 💬 A contact's, organization's or place's comments: dated notes about them, newest first; ✏️ edit or ✕ delete each. */
+export function Comments({ k, id, name }: { k: string; id: any; name: string }) {
   const { list, patch } = useStore();
   const row = list(k).find((r: any) => String(r.id) === String(id));
   const [text, setText] = useState('');
