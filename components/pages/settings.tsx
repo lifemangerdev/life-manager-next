@@ -1,6 +1,7 @@
 'use client';
 import { locStatus } from '../LocationTracker';
 import { HealthConnectCard } from '../HealthConnectTab';
+import { MeditationDndCard } from '../MeditationDnd';
 import { ChangeEvent, FormEvent, Fragment, useContext, useEffect, useRef, useState } from 'react';
 import { SUB_SEP } from '@/lib/categories';
 import { COUNTRY_CODES, CURRENCIES, Field, FONTS, LANGUAGES, MONTH_NAMES, REL_CATS_KEY, relPath, relSideOf, THEMES } from '@/lib/config';
@@ -785,6 +786,7 @@ export function Settings() {
           <DefaultLocation />
           <Card title="📲 Home-screen shortcuts"><WidgetLinks /></Card>
           <HealthConnectCard />
+          <Card title="🔕 Do Not Disturb while meditating"><MeditationDndCard /></Card>
           <Card title="📍 Location history">
             <label className="row" style={{ gap: 8, alignItems: 'center' }}>
               <input type="checkbox" checked={p.locTrack === 'on'} onChange={(e) => setKey('prof', { ...p, locTrack: e.target.checked ? 'on' : 'off' })} />

@@ -9,6 +9,7 @@ import { onDay } from '@/lib/schedDay';
 import { daysAgo, fmtDate, fmtTime, ld, today, weekPos } from '@/lib/util';
 import { Card, ChartModeToggle, Empty, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
 import { Chips, Crud, Hint, SearchPick, setFieldValue } from '../Crud';
+import { MeditationDndNudge } from '../MeditationDnd';
 import { BELL, breathAt, BREATH, breathSession, medLeft, MedStep, OM, roundSecs, SILENT } from '@/lib/breath';
 import { useUsage } from '@/lib/usage';
 import { C, jobLabel, wcatIcon, wcatValues } from '@/lib/config';
@@ -345,11 +346,14 @@ function Meditations() {
     try { if (run?.med && localStorage.getItem(MED_HERE) === run.start) stopTimer(run, add, setKey); } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   return (
+    <>
     <div className="tt-med">
       {run ? null : <label>⏱️ For how long? (min)<input type="number" min="1" inputMode="numeric" placeholder="Optional" value={mins} onChange={(e) => setMins(e.target.value)} /></label>}
       {(Object.keys(MEDS) as MedKind[]).map((k) => <button key={k} type="button" className="fclear" title={MEDS[k].tip} onClick={() => open(k)}>{MEDS[k].ic} {MEDS[k].title}{endOf(run) ? ' until the timer ends' : ''}</button>)}
       {on ? <BreathView kind={on} endAt={endOf(run)} onEnd={endOwn} onClose={() => { endOwn(); setOn(null); }} /> : null}
     </div>
+    <MeditationDndNudge />
+    </>
   );
 }
 

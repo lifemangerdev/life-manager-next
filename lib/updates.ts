@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-21 03:05 🔕 Android app: Do Not Disturb turns on while you meditate (🧘 Breath, Om or Silent, or a meditation timer) and off when it ends; allow it once in ⚙️ Settings › 🔕 Do Not Disturb (needs the new app)',
       '@2026-11-21 02:35 ✨ Lists › Features (in 💼 Work): your products’ and businesses’ features, with module, type, priority, effort, why, target date and version, in tabs from 💡 Idea to 🚀 Released',
       '@2026-11-21 02:10 🟢 Co-working spaces: Operational status can be Coming soon (not open yet)',
       '@2026-11-21 01:55 🎯 Organization › Leads: in ▦ Gallery each card shows its lead status as a coloured chip (🔥 Hot lead, 🌤️ Warm, 🧊 Cold, 📭 Not contacted…)',

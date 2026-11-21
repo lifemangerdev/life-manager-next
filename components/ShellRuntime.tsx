@@ -4,11 +4,12 @@ import { DailyTicksReset, JournalDailyScheduler, NowNext, ProductivityAlbumBackf
 import { NativeAlarms } from './NativeAlarms';
 import { LocationTracker } from './LocationTracker';
 import { HealthSync } from './HealthSync';
+import { MeditationDnd } from './MeditationDnd';
 import { Reminders } from './Reminders';
 import { QuickCapture } from './QuickCapture';
 import { useStore } from '@/lib/store';
 export function ShellRuntime({ go }: { go: (tab: string, sub: string) => void }) {
-  return <><JournalDailyScheduler /><DailyTicksReset /><ProductivityAlbumBackfill /><Reminders /><NativeAlarms /><LocationTracker /><HealthSync /><QuickCapture go={go} /></>;
+  return <><JournalDailyScheduler /><DailyTicksReset /><ProductivityAlbumBackfill /><Reminders /><NativeAlarms /><LocationTracker /><HealthSync /><MeditationDnd /><QuickCapture go={go} /></>;
 }
 export function ScheduleStrip({ go, right }: { go: (tab: string, sub: string) => void; right: ReactNode }) {
   const { S } = useStore();
