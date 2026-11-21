@@ -7,7 +7,7 @@ import { loadXlsx, registerSheet, type Sheet } from '@/lib/export';
 import { ListExport } from '../ListExport';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, BIZ_NATURES, C, Field, PROB_STATUS, isCustOrg, isLeadOrg, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, BIZ_NATURES, C, Field, PROB_STATUS, isCustOrg, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { activities } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -2064,6 +2064,13 @@ export function useAutoSectLoc() {
 }
 
 /** 📍 Any place's own page: its photo, every filled-in detail, how far and which way it is, and its sector (opens that page). */
+/** 🎯 an organization's lead status as a chip: 🔥 Hot lead, 🧊 Cold lead, 🛒 Customer… */
+export function LeadChip({ v }: { v: any }) {
+  const st = String(leadStatus(v) || '').split(' › ').pop() || '';
+  if (!st) return null;
+  return <span className={'tag lead-chip lead-' + st.toLowerCase().replace(/\s+/g, '-')}>{`${leadIc(st)} ${st}`.trim()}</span>;
+}
+
 export function PlacePage({ k, r, dist, onClose, onEdit, onOpenSect }: { k: string; r: any; dist: ReturnType<typeof usePlaceDistances>; onClose: () => void; onEdit: () => void; onOpenSect: (s: any) => void }) {
   const { list } = useStore();
   const shown = (f: Field): ReactNode => {
@@ -3311,6 +3318,9 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
             onAdded={(v) => { swVendor(v); if (v.bldg) sectFromBldg(v); else autoSect('ven', v); }}
             onEdited={(_, v) => { swVendor(v); if (v.bldg) sectFromBldg(v); else autoSect('ven', v); }}
             onOpen={open}
+            // 🎯 Leads: the lead status as a coloured chip at the top of each card (not a line among the details)
+            cardTop={role === 'Lead' ? (v) => <LeadChip v={v} /> : undefined}
+            galleryHide={role === 'Lead' ? ['lstat'] : undefined}
             // 🏢 in Lead (company) / Customer (company): the company's building after its name, "Acme (Tower B)"
             titleSuffix={role ? (v) => { const b = list('bldg').find((x: any) => String(x.id) === String(v.bldg)); return b?.name ? <span className="mu" style={{ fontWeight: 400 }}> ({b.name})</span> : null; } : undefined}
             // a card per main category, or per budget item they sell; ⭐ preferred vendors come first

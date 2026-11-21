@@ -1367,3 +1367,11 @@ label.td-dish{flex-direction:row;align-items:center;color:var(--tx);font-size:14
 
 /* a field kept in the list view with ℹ️ details hidden (e.g. a word's 🎓 Subjects) */
 .lines.noinfo .line-m.line-keep{display:inline-flex!important}
+
+/* 🎯 lead status chip on Leads gallery cards */
+.lead-chip{display:inline-block;margin:0 0 6px;font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px;align-self:flex-start;width:fit-content}
+.lead-hot-lead{background:#fde2dd;color:#a3260f;border-color:#f4ad9f}.lead-warm-lead{background:#fdf0d5;color:#8a5a0f;border-color:#f1cf8c}.lead-cold-lead{background:#dde9fb;color:#1d4f91;border-color:#a9c6f0}
+.lead-interested-lead{background:#efe3fb;color:#5b2a91;border-color:#cdb0ef}.lead-customer{background:#e1f3df;color:#1d6b2c;border-color:#a8d9a3}
+.lead-not-contacted,.lead-not-reachable,.lead-not-a-lead{background:#eef0f3;color:#4a5361;border-color:#d3d8df}.lead-not-interested{background:#f3e6e6;color:#7a3434;border-color:#ddbcbc}
+:root[data-theme="dark"] .lead-hot-lead{background:#4a2420;color:#f9c2b6}:root[data-theme="dark"] .lead-warm-lead{background:#47361c;color:#f6d9a0}:root[data-theme="dark"] .lead-cold-lead{background:#1f3048;color:#bcd5f7}:root[data-theme="dark"] .lead-interested-lead{background:#352449;color:#dcc6f7}:root[data-theme="dark"] .lead-customer{background:#233d26;color:#bfe8bb}:root[data-theme="dark"] .lead-not-contacted,:root[data-theme="dark"] .lead-not-reachable,:root[data-theme="dark"] .lead-not-a-lead{background:#2c3138;color:#c4cad3}:root[data-theme="dark"] .lead-not-interested{background:#3d2626;color:#eabcbc}
+@media(prefers-color-scheme:dark){:root[data-theme="auto"] .lead-hot-lead{background:#4a2420;color:#f9c2b6}:root[data-theme="auto"] .lead-warm-lead{background:#47361c;color:#f6d9a0}:root[data-theme="auto"] .lead-cold-lead{background:#1f3048;color:#bcd5f7}:root[data-theme="auto"] .lead-interested-lead{background:#352449;color:#dcc6f7}:root[data-theme="auto"] .lead-customer{background:#233d26;color:#bfe8bb}:root[data-theme="auto"] .lead-not-contacted,:root[data-theme="auto"] .lead-not-reachable,:root[data-theme="auto"] .lead-not-a-lead{background:#2c3138;color:#c4cad3}:root[data-theme="auto"] .lead-not-interested{background:#3d2626;color:#eabcbc}}
