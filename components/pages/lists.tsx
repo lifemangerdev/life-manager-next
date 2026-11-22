@@ -647,7 +647,7 @@ export function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void;
     const { printRich } = await import('@/lib/print');
     const esc = (v: any) => String(v ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as any)[c]);
     const tr = [w.sa, w.hi].filter(Boolean).join(', ');
-    const rows = (parentName ? `<tr><th style="width:170px">Sub-word of</th><td>${esc(parentName)}</td></tr>` : '') + C.word.f.filter((f) => !['word', 'pos', 'lang', 'status'].includes(f.n) && f.t !== 'file' && !f.derive && !f.noShow && String([].concat(w[f.n] ?? '').join(', ')).trim())
+    const rows = (parentName ? `<tr><th style="width:170px">Sub-word of</th><td>${esc(parentName)}</td></tr>` : '') + C.word.f.filter((f) => !['word', 'pos', 'lang', 'status'].includes(f.n) && f.n !== 'tpl' && f.t !== 'file' && !f.derive && !f.noShow && String([].concat(w[f.n] ?? '').join(', ')).trim())
       .map((f) => `<tr><th style="width:170px">${esc(f.l)}</th><td style="white-space:pre-line">${esc(f.t === 'links' ? linkedItems(f, w[f.n], list).map((x) => `${x.label} — ${x.name}`).join(', ') : [].concat(w[f.n]).join(', '))}</td></tr>`).join('');
     const sheet = ed.current ? cleanHtml(ed.current.innerHTML) : '';
     printRich(`${w.word}${tr ? ` (${tr})` : ''}`, [w.pos, w.lang, w.status].filter(Boolean).join(' · '), `${rows ? `<table>${rows}</table>` : ''}${sheet ? `<h2>📄 Details</h2>${sheet}` : ''}`);
@@ -661,7 +661,7 @@ export function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void;
       <dl className="kv wsheet-kv">
         {w.parent && parentName ? <div><dt>↳ Sub-word of</dt><dd>{parentName}</dd></div> : null}
         {assignedTemplate?.name ? <div><dt>📄 Template</dt><dd>{assignedTemplate.name}</dd></div> : null}
-        {C.word.f.filter((f) => f.t !== 'file' && !f.derive && !f.noShow && (WORD_INLINE.includes(f.t || 'text') || String([].concat(w[f.n] ?? '').join(', ')).trim())).map((f) => (
+        {C.word.f.filter((f) => f.n !== 'tpl' && f.t !== 'file' && !f.derive && !f.noShow && (WORD_INLINE.includes(f.t || 'text') || String([].concat(w[f.n] ?? '').join(', ')).trim())).map((f) => (
           <div key={f.n} className={f.para || f.n === 'notes' ? 'wide' : undefined}>
             <dt>{f.ic} {f.l}</dt>
             <dd style={f.para || f.n === 'notes' ? { whiteSpace: 'pre-line' } : undefined}>
