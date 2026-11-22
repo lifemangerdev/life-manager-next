@@ -617,8 +617,10 @@ function WordProp({ f, w }: { f: Field; w: any }) {
 export function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void; onOpen: (r: any) => void }) {
   const { S, patch, list } = useStore();
   const parentName = w.parent ? list('word').find((x: any) => String(x.id) === String(w.parent))?.word || '' : '';
+  const templates = list('wtpl');
+  const assignedTemplate = templates.find((t: any) => String(t.id) === String(w.tpl));
   // the template ↺ Start from template uses: the word's own, else the default
-  const [pickTpl, setPickTpl] = useState(() => String((list('wtpl').find((t: any) => String(t.id) === String(w.tpl)) || list('wtpl').find((t: any) => t.def) || list('wtpl')[0])?.id ?? ''));
+  const [pickTpl, setPickTpl] = useState(() => String((assignedTemplate || templates.find((t: any) => t.def) || templates[0])?.id ?? ''));
   const ed = useRef<HTMLDivElement | null>(null);
   // 📑 the sheet's headings, as an index at the top (click one to jump to it); kept up to date as you write
   const [heads, setHeads] = useState<{ text: string; lvl: number }[]>([]);
@@ -658,6 +660,7 @@ export function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void;
       {/* the word's own details: ✏️ click one to change it right here (saved as you leave it); the sheet below is for writing about it */}
       <dl className="kv wsheet-kv">
         {w.parent && parentName ? <div><dt>↳ Sub-word of</dt><dd>{parentName}</dd></div> : null}
+        {assignedTemplate?.name ? <div><dt>📄 Template</dt><dd>{assignedTemplate.name}</dd></div> : null}
         {C.word.f.filter((f) => f.t !== 'file' && !f.derive && !f.noShow && (WORD_INLINE.includes(f.t || 'text') || String([].concat(w[f.n] ?? '').join(', ')).trim())).map((f) => (
           <div key={f.n} className={f.para || f.n === 'notes' ? 'wide' : undefined}>
             <dt>{f.ic} {f.l}</dt>
@@ -688,9 +691,9 @@ export function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void;
       <div className="modal-act">
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { patch('word', w.id, { arch: !w.arch, edited: new Date().toISOString() }); onClose(); }}>{w.arch ? '📤 Unarchive' : '🗄️ Archive'}</button>
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} title="Replace what's here with a fresh copy of the template" onClick={() => { if (ed.current) { ed.current.innerHTML = wordSheet(w, wordTplFor(list, S.wordTemplate, w, pickTpl)); readHeads(); changed(); } }}>↺ Start from template</button>
-        {list('wtpl').length > 1 ? (
+        {templates.length > 1 ? (
           <select value={pickTpl} onChange={(e) => setPickTpl(e.target.value)} title="The template ↺ Start from template uses" style={{ width: 'auto' }}>
-            {list('wtpl').map((t: any) => <option key={t.id} value={String(t.id)}>{t.def ? '⭐ ' : ''}{t.name}</option>)}
+            {templates.map((t: any) => <option key={t.id} value={String(t.id)}>{t.def ? '⭐ ' : ''}{t.name}</option>)}
           </select>
         ) : null}
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={print}>🖨️ Print</button>
