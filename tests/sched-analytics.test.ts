@@ -27,12 +27,12 @@ it('📊 Schedule › Analytics follows the schedule tab picked: each ideal, all
   expect(text()).toContain('🗓️ Activities');
   expect(text()).toMatch(/Planned a day \(average\)9 h/);
   expect(text()).toContain('🌗 Hours by time of day');
-  await pick(el, '.sched-which button', /assisted/);
+  await pick(el, '.sched-which button', /\(assisted\)/);
   expect(text()).toMatch(/Planned a day \(average\)2 h/);
   expect(text()).toContain('Deep work');
   await pick(el, '.sched-which button', /\(all\)/);
   expect(text()).toContain('Hours a day by category, in each ideal schedule');
-  expect([...el.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Category', '🌅 Early morning', '🦉 Night owl', '✨ Assisted']);
+  expect([...el.querySelectorAll('thead th')].map((t) => t.textContent)).toEqual(['Category', '🌅 Early morning', '🦉 Night owl', '✨ Assisted', '💪 Self-dependent']);
   await pick(el, '.sched-which button', /Today/);
   expect(text()).toContain('Planned that day');
   expect(text()).toContain('Changed for that day');
@@ -49,7 +49,7 @@ it('📊 Analytics is a view after 📋 Activities and 🕒 Day, on every schedu
   await pick(el, '[aria-label="Schedule view"] button', /Analytics/);
   expect(el.textContent).toMatch(/Planned a day \(average\)0\.5 h/);
   expect(el.textContent).toContain('Late breakfast');
-  for (const [tab, re] of [[/early morning/, /Planned a day \(average\)9 h/], [/assisted/, /Planned a day \(average\)2 h/], [/Today’s/, /Planned that day/], [/Tomorrow’s/, /Planned that day/]] as const) {
+  for (const [tab, re] of [[/early morning/, /Planned a day \(average\)9 h/], [/\(assisted\)/, /Planned a day \(average\)2 h/], [/Today’s/, /Planned that day/], [/Tomorrow’s/, /Planned that day/]] as const) {
     await pick(el, '.sched-which button', tab);
     expect(views()).toEqual(['📋 Activities', '🕒 Day', '📊 Analytics']);
     expect(el.querySelector('[aria-label="Schedule view"] button[aria-pressed=true]')?.textContent).toBe('📊 Analytics');

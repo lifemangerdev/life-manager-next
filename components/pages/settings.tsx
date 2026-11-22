@@ -947,7 +947,7 @@ export function Settings() {
         {p.reminders !== 'off' ? (
           <div className="rem-kinds" role="group" aria-label="Which reminders">
             {/* 📅 the schedule switch is for the schedule that's on (✨ early morning or 🦉 night owl) */}
-            {([[activeSched(p), activeSched(p) === 'scho' ? '📅 Today’s schedule (🦉 night owl)' : activeSched(p) === 'scha' ? '📅 Today’s schedule (✨ assisted)' : '📅 Today’s schedule'], ['hab', '🔁 Habits'], ['todo', '✅ To-dos & goals']] as [RemKind, string][]).map(([k, l]) => (
+            {([[activeSched(p), activeSched(p) === 'scho' ? '📅 Today’s schedule (🦉 night owl)' : activeSched(p) === 'scha' ? '📅 Today’s schedule (✨ assisted)' : activeSched(p) === 'schs' ? '📅 Today’s schedule (💪 self-dependent)' : '📅 Today’s schedule'], ['hab', '🔁 Habits'], ['todo', '✅ To-dos & goals']] as [RemKind, string][]).map(([k, l]) => (
               <label key={k} className="toggle">
                 <input type="checkbox" role="switch" checked={remOn(p, k)} onChange={(e) => setKey('prof', { ...p, [REM_KEYS[k]]: e.target.checked ? 'on' : 'off' })} />
                 <span className="sw" aria-hidden="true" />
