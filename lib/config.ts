@@ -138,7 +138,7 @@ const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box', 'bot
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
   adh: ['docImage', 'docPdf'], pan: ['docImage', 'docPdf'], vid: ['docImage', 'docPdf'], bcert: ['docImage', 'docPdf'], dlc: ['docImage', 'docPdf'], psp: ['docImage', 'docPdf'], msh: ['docImage', 'docPdf'],
-  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr', 'cal', 'pro', 'carb', 'fat', 'fib', 'season', 'notes'], hab: ['share'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], scho: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['tags', 'idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw', 'inBag'], exp: ['tags', 'brand', 'merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
+  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr', 'cal', 'pro', 'carb', 'fat', 'fib', 'season', 'notes'], hab: ['share'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], scho: ['uses', 'why'], scha: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['tags', 'idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw', 'inBag'], exp: ['tags', 'brand', 'merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen'],
   video: ['prio', 'tags'], ven: ['web', 'phone', 'email', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['docImage', 'docPdf', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
@@ -1811,6 +1811,9 @@ C.bud.f.find((x) => x.n === 'varOf')!.pull!.lock = BUD_VAR_LOCK;
 // 🦉 Ideal schedule (night owl): a second ideal day, for when you keep late hours; the same fields as the (early morning)
 // one, its own activities (its Same steps as points within it; Track it as a habit isn't asked here)
 C.scho = { ...C.schi, f: C.schi.f.map((x) => (x.n === 'stepsOf' ? { ...x, ref: 'scho' } : x.n === 'isHab' ? { ...x, hide: true, noCol: true, noShow: true } : x)), sections: C.schi.sections!.map(([t, ns]) => [t, ns.filter((n) => n !== 'isHab')] as [string, string[]]) };
+// ✨ Ideal schedule (assisted): a third ideal day, for days when someone helps (a helper, cook, driver, assistant): the same
+// fields, its own activities
+C.scha = { ...C.schi, f: C.schi.f.map((x) => (x.n === 'stepsOf' ? { ...x, ref: 'scha' } : x.n === 'isHab' ? { ...x, hide: true, noCol: true, noShow: true } : x)), sections: C.schi.sections!.map(([t, ns]) => [t, ns.filter((n) => n !== 'isHab')] as [string, string[]]) };
 
 C.nm = {
   f: C.con.f.filter((x) => !['followEvery', 'followOn', 'edu', 'side', 'arch', 'rel', 'prel', 'close', 'fatherOf', 'motherOf', 'childOf', 'sibOf', 'spouse', 'metOnline', 'met', 'metAt', 'via', 'last', 'biz', 'bizRel', 'addr', 'isVen', 'isLead', 'isCust', 'custOf'].includes(x.n)).flatMap((x) =>

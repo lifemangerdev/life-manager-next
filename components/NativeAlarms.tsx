@@ -48,7 +48,7 @@ export function upcomingAlarms(list: (k: string) => any[], S: any, now = new Dat
     for (let n = 0; n <= DAYS_AHEAD; n++) {
       const d = new Date(now); d.setDate(d.getDate() + n);
       const day = ld(d);
-      (['sch', activeSched(prof)] as ('sch' | 'schi' | 'scho')[]).filter((k) => remOn(prof, k)).forEach((k) => list(k).filter((x: any) => !(k !== 'sch' && skippedOn(x, day))).map((x: any) => (k !== 'sch' ? onDay(x, day) : x)).forEach((x: any) => { if (x.from && x.title && occursOn(x, day)) put(day, x.from, x.to, x.title, ['sched', k === 'schi' ? 'ideal' : 'week']); }));
+      (['sch', activeSched(prof)] as ('sch' | 'schi' | 'scho' | 'scha')[]).filter((k) => remOn(prof, k)).forEach((k) => list(k).filter((x: any) => !(k !== 'sch' && skippedOn(x, day))).map((x: any) => (k !== 'sch' ? onDay(x, day) : x)).forEach((x: any) => { if (x.from && x.title && occursOn(x, day)) put(day, x.from, x.to, x.title, ['sched', k === 'schi' ? 'ideal' : 'week']); }));
       if (remOn(prof, 'hab')) list('hab').forEach((x: any) => { if (x.from && x.name && habDueOn(x, day, list('hab')) && !habArchived(x, list('hab'))) put(day, x.from, x.to, x.name, ['habits', 'x']); });
       if (remOn(prof, 'todo')) list('todo').forEach((x: any) => { const t = x.from || x.dueT; if (x.due === day && t && x.text && x.status !== 'Completed') put(day, t, x.from ? x.dueT || x.to : undefined, x.text, ['todo', 'x']); });
       list('ev').forEach((x: any) => { if (x.date === day && x.time && x.title) put(day, x.time, undefined, x.title, ['cal', 'x']); });

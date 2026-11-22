@@ -31,8 +31,8 @@ it('Schedule is one page: Ideal, Today’s and Tomorrow’s schedule tabs; Curre
   expect(parseRoute('/schedule/current-schedule')).toEqual({ tab: 'sched', sub: 'ideal' });
   expect(parseRoute('/schedule/ideal-schedule')).toEqual({ tab: 'sched', sub: 'ideal' });
   const src = readFileSync('components/pages/planner.tsx', 'utf8');
-  expect(src).toContain("[['both', '✨ Ideal schedule (all)'], ['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule'], ['set', '⚙️ Settings']]");
+  expect(src).toContain("[['both', '✨ Ideal schedule (all)'], ['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['assist', '✨ Ideal schedule (assisted)'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule'], ['set', '⚙️ Settings']]");
   expect(src).not.toContain('Shifted day');
   expect(src).toContain('<DayTimeCell k={tk} r={x} date={date} />');
-  expect(src).toContain("export const activeSched = (prof?: any): 'schi' | 'scho' => (prof?.schedOn === 'owl' ? 'scho' : 'schi');"); // never the retired Current schedule
+  expect(src).toContain("export const activeSched = (prof?: any): 'schi' | 'scho' | 'scha' => (prof?.schedOn === 'owl' ? 'scho' : prof?.schedOn === 'assist' ? 'scha' : 'schi');"); // never the retired Current schedule
 });
