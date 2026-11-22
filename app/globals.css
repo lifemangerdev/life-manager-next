@@ -1377,3 +1377,7 @@ label.td-dish{flex-direction:row;align-items:center;color:var(--tx);font-size:14
 @media(prefers-color-scheme:dark){:root[data-theme="auto"] .lead-hot-lead{background:#4a2420;color:#f9c2b6}:root[data-theme="auto"] .lead-warm-lead{background:#47361c;color:#f6d9a0}:root[data-theme="auto"] .lead-cold-lead{background:#1f3048;color:#bcd5f7}:root[data-theme="auto"] .lead-interested-lead{background:#352449;color:#dcc6f7}:root[data-theme="auto"] .lead-customer{background:#233d26;color:#bfe8bb}:root[data-theme="auto"] .lead-not-contacted,:root[data-theme="auto"] .lead-not-reachable,:root[data-theme="auto"] .lead-not-a-lead{background:#2c3138;color:#c4cad3}:root[data-theme="auto"] .lead-not-interested{background:#3d2626;color:#eabcbc}}
 /* 📱 schedule list view on a phone: a row's ✏️ ⧉ ✕ show once it's tapped */
 @media (max-width:700px),(hover:none){.lines.tapacts .line:not(.acts-on) .ract{display:none}.lines.tapacts .line{cursor:pointer}.lines.tapacts .line.acts-on{background:var(--acs)}}
+/* ↻ pull to refresh (Android app / home-screen app) */
+.ptr{position:fixed;top:0;left:50%;z-index:9999;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--sf);color:var(--tx);border:1px solid var(--bd);box-shadow:0 4px 14px rgba(0,0,0,.15);font-size:13px;pointer-events:none;white-space:nowrap}
+.ptr-ic{display:inline-block;font-size:18px;line-height:1;color:var(--ac)}.ptr.busy .ptr-ic{animation:ptr-spin .8s linear infinite}
+@keyframes ptr-spin{to{transform:rotate(360deg)}}

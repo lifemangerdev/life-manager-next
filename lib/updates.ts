@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-22 13:15 ↻ Android app (and the home-screen app): pull down at the top of any page to refresh',
       '@2026-11-22 12:45 📱 Schedule (list view, on a phone): an activity’s ✏️ edit, ⧉ duplicate and ✕ delete buttons show only once you tap it (tap again to hide)',
       '@2026-11-22 12:10 ✨ Schedule: Ideal schedule (assisted) is now Ideal schedule (early morning) (assisted); new tab Ideal schedule (early morning) (self-dependent), for days with no help; and ✏️ bulk edit in the ideal schedules: tick activities, then set a field (category, start, end, repeat…) on all of them',
       '@2026-11-22 11:20 📊 Schedule: every tab has 📊 Analytics, after 📋 Activities and 🕒 Day: hours by category and time of day, planned vs free, longest, delegatable, done today; Today’s / Tomorrow’s show that day (and what changed), ✨ Ideal (all) compares the ideal days',
