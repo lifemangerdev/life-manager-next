@@ -30,7 +30,7 @@ import { BulkTodo } from '../BulkTodo';
 import { takeFindInList, AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder, onMobile } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { dayBlocks, fmtDur, habLink, minsOf, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer, TimeDay, totalMins } from './timer';
-import { NavCtx } from './home';
+import { HomeCard, NavCtx } from './home';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 import { SunLine, useSunMarks } from '../Weather';
 import { dayStartOf, scheduleDayMinute } from '@/lib/shiftSchedule';
@@ -1873,6 +1873,11 @@ function SchedAnalytics({ k, date, label, mine = () => true }: { k: 'schi' | 'sc
   const moved = date ? all.filter((r: any) => occursOn(r, date) && changedOn(r, date)).length : 0;
   const removed = date ? all.filter((r: any) => occursOn(r, date) && skippedOn(r, date)).length : 0;
   const longest = rows.reduce((a: any, x: any) => (!a || hoursOf(x) > hoursOf(a) ? x : a), null);
+  // 👆 a slice clicked: its activities, listed under the charts
+  const [picked, setPicked] = useState<{ by: 'cat' | 'tod' | 'deleg'; v: string } | null>(null);
+  const keyOf = (by: 'cat' | 'tod' | 'deleg', x: any) => (by === 'cat' ? prodLabel(list(PROD_CATS_KEY), x.cat || 'Other') : by === 'tod' ? timeOfDay(x.from) || 'No time' : delegationLabel(!!x.delegatable));
+  const inSlice = picked ? rows.filter((x: any) => keyOf(picked.by, x) === picked.v).sort((a: any, b: any) => String(a.from || '99').localeCompare(String(b.from || '99'))) : [];
+  const BY_L = { cat: '🧩 Category', tod: '🌗 Time of day', deleg: '🤝 Delegatable' };
   if (!rows.length) return <Empty>{date ? `Nothing in ${label} yet.` : `No activities in ${label} yet: add some to see its analytics.`}</Empty>;
   return (
     <>
@@ -1888,11 +1893,50 @@ function SchedAnalytics({ k, date, label, mine = () => true }: { k: 'schi' | 'sc
         <ChartModeToggle mode={mode} setMode={setMode} />
       </div>
       <div className="pie-grid">
-        <Pie mode={mode} title={`🧩 Hours by category${date ? '' : ' (a day)'}`} data={catPie} fmt={fmtH} />
-        <Pie mode={mode} title="🌗 Hours by time of day" data={round(tod)} fmt={fmtH} />
-        <Pie mode={mode} title="🤝 Delegatable vs non-delegatable — activities" data={deleg} />
+        <Pie mode={mode} title={`🧩 Hours by category${date ? '' : ' (a day)'}`} data={catPie} fmt={fmtH} onPick={(v) => setPicked({ by: 'cat', v })} />
+        <Pie mode={mode} title="🌗 Hours by time of day" data={round(tod)} fmt={fmtH} onPick={(v) => setPicked({ by: 'tod', v })} />
+        <Pie mode={mode} title="🤝 Delegatable vs non-delegatable — activities" data={deleg} onPick={(v) => setPicked({ by: 'deleg', v })} />
       </div>
+      {picked ? (
+        <Card title={`${BY_L[picked.by]}: ${picked.v}`}>
+          <div className="lbar" style={{ justifyContent: 'space-between', margin: '0 0 6px' }}>
+            <span className="mu" style={{ fontSize: 13 }}>{inSlice.length ? `${inSlice.length} activit${inSlice.length === 1 ? 'y' : 'ies'} · ${fmtH(inSlice.reduce((a: number, x: any) => a + hoursOf(x), 0))}${date ? '' : ' a day'}` : ''}</span>
+            <button type="button" className="fclear" onClick={() => setPicked(null)}>✕ Close</button>
+          </div>
+          {inSlice.length ? (
+            <ul className="sched-slice">{inSlice.map((x: any) => (
+              <li key={x.id}>{x.photo ? <AttImg att={x.photo} alt="" className="logo" /> : null}<b>{x.title || '—'}</b>
+                <span className="mu">{x.from ? ` · ${fmtTime(x.from)}${x.to ? ` – ${fmtTime(x.to)}` : ''}` : ''}{hoursOf(x) ? ` · ${fmtH(hoursOf(x))}` : ''}{date || perWeek(x) >= 7 ? '' : ` · ${fmtH(spanMins(x.from, x.to) / 60)} on its days`}</span></li>
+            ))}</ul>
+          ) : <p className="mu" style={{ margin: 0 }}>{picked.v === '⬜ Unscheduled' ? 'Time with no activity planned.' : 'No activities here.'}</p>}
+        </Card>
+      ) : null}
     </>
+  );
+}
+
+/** 🗺️ Schedule › Overview: a card for each schedule tab (like Lists › Overview); a card opens its tab */
+function SchedOverview({ mine = () => true, open }: { mine?: (r: any) => boolean; open: (w: any) => void }) {
+  const { S, list } = useStore();
+  const on = activeSched(S.prof);
+  const ideal = (k: 'schi' | 'scho' | 'scha' | 'schs') => list(k).filter((r: any) => !r.off && mine(r));
+  const perDay = (rs: any[]) => fmtH(rs.reduce((a: number, x: any) => a + weeklyHours(x) / 7, 0));
+  const day = (d: string) => list(on).filter((r: any) => !r.off && mine(r) && occursOn(r, d) && !skippedOn(r, d)).map((r: any) => onDay(r, d));
+  const t = today(), tm = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return ld(d); })();
+  const todays = day(t), tomorrows = day(tm);
+  const hrs = (rs: any[]) => fmtH(rs.reduce((a: number, x: any) => a + spanMins(x.from, x.to) / 60, 0));
+  const key = (r: any) => String(r.title || '').trim().toLowerCase();
+  const allNames = new Set((['schi', 'scho', 'scha', 'schs'] as const).flatMap((k) => ideal(k).map(key)).filter(Boolean));
+  const done = todays.filter((r: any) => r.done).length;
+  const IDEALS: ['ideal' | 'owl' | 'assist' | 'self', 'schi' | 'scho' | 'scha' | 'schs', string][] = [['ideal', 'schi', '🌅'], ['owl', 'scho', '🦉'], ['assist', 'scha', '🤝'], ['self', 'schs', '💪']];
+  return (
+    <div className="hg">
+      <HomeCard onOpen={() => open('today')} icon="📅" title="Today’s schedule" rows={[['Activities', todays.length], ['Planned', hrs(todays)], ['Done', `${done} of ${todays.length}`]]} />
+      <HomeCard onOpen={() => open('tomorrow')} icon="🌅" title="Tomorrow’s schedule" rows={[['Activities', tomorrows.length], ['Planned', hrs(tomorrows)]]} />
+      <HomeCard onOpen={() => open('both')} icon="✨" title="Ideal schedule (all)" rows={[['Activities (once each)', allNames.size], ['Ideal days', 4]]} />
+      {IDEALS.map(([w, k, ic]) => <HomeCard key={k} onOpen={() => open(w)} icon={ic} title={IDEAL_NAME[k].replace(/^\S+\s/, '')} rows={[['Activities', ideal(k).length], ['Planned a day', perDay(ideal(k))], ['On', on === k ? '✓ Today follows it' : '—']]} />)}
+      <HomeCard onOpen={() => open('set')} icon="⚙️" title="Settings" rows={[['Schedule that’s on', IDEAL_NAME[on].replace(/^\S+\s/, '')]]} />
+    </div>
   );
 }
 
@@ -2995,12 +3039,12 @@ export function ScheduleIdeal() {
   const sideOf = (r: any) => (bizIds(r).length ? (r.share === 'Both' ? 'Both' : 'Work') : r.share || 'Personal');
   const ideal = useIdealLink();
   // ✨ Ideal schedule (every activity, with its repeat tabs) · 📅 Today's · 🌅 Tomorrow's: remembered in this browser
-  const [which, setWhichState] = useState<'both' | 'ideal' | 'owl' | 'assist' | 'self' | 'today' | 'tomorrow' | 'set'>('today');
+  const [which, setWhichState] = useState<'ov' | 'both' | 'ideal' | 'owl' | 'assist' | 'self' | 'today' | 'tomorrow' | 'set'>('today');
   // the tab picked here (it opens on 📅 Today's: see below)
   useEffect(() => {
-    try { const w = localStorage.getItem('lifemgr-sched-day'); if (w === 'both' || w === 'ideal' || w === 'owl' || w === 'assist' || w === 'self' || w === 'today' || w === 'tomorrow' || w === 'set') setWhichState(w); } catch {}
+    try { const w = localStorage.getItem('lifemgr-sched-day'); if (w === 'ov' || w === 'both' || w === 'ideal' || w === 'owl' || w === 'assist' || w === 'self' || w === 'today' || w === 'tomorrow' || w === 'set') setWhichState(w); } catch {}
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const setWhich = (w: 'both' | 'ideal' | 'owl' | 'assist' | 'self' | 'today' | 'tomorrow' | 'set') => { setWhichState(w); try { localStorage.setItem('lifemgr-sched-day', w); } catch {} };
+  const setWhich = (w: 'ov' | 'both' | 'ideal' | 'owl' | 'assist' | 'self' | 'today' | 'tomorrow' | 'set') => { setWhichState(w); try { localStorage.setItem('lifemgr-sched-day', w); } catch {} };
   const tomorrow = (() => { const d = new Date(); d.setDate(d.getDate() + 1); return ld(d); })();
   const date = which === 'tomorrow' ? tomorrow : today();
   const dv = useScheduleDays('schi', '');
@@ -3030,7 +3074,7 @@ export function ScheduleIdeal() {
   const bizs = list('biz').filter((b: any) => !b.status || b.status === 'Active');
   const dayTabs = (
     <div className="sub sched-which" role="tablist" aria-label="Which schedule">
-      {([['both', '✨ Ideal schedule (all)'], ['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['assist', '✨ Ideal schedule (early morning) (assisted)'], ['self', '✨ Ideal schedule (early morning) (self-dependent)'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule'], ['set', '⚙️ Settings']] as const).map(([w, l]) => (
+      {([['ov', '🗺️ Overview'], ['both', '✨ Ideal schedule (all)'], ['ideal', '✨ Ideal schedule (early morning)'], ['owl', '🦉 Ideal schedule (night owl)'], ['assist', '✨ Ideal schedule (early morning) (assisted)'], ['self', '✨ Ideal schedule (early morning) (self-dependent)'], ['today', '📅 Today’s schedule'], ['tomorrow', '🌅 Tomorrow’s schedule'], ['set', '⚙️ Settings']] as const).map(([w, l]) => (
         <button key={w} type="button" role="tab" aria-selected={which === w} className={which === w ? 'on' : ''} onClick={() => setWhich(w)} title={w === 'set' ? 'Which schedule is on' : w === 'both' ? 'Every activity with its early-morning and night-owl times, side by side' : w === 'ideal' ? 'Every activity, at its ideal time (an early-morning day)' : w === 'owl' ? 'Your ideal day as a night owl: its own activities and times' : w === 'assist' ? 'Your ideal early-morning day when someone helps you (a helper, cook, driver, assistant): its own activities and times' : w === 'self' ? 'Your ideal early-morning day when you do everything yourself (no help): its own activities and times' : fmtDate(w === 'today' ? today() : tomorrow)}>{l}</button>
       ))}
     </div>
@@ -3107,6 +3151,7 @@ export function ScheduleIdeal() {
     if (which === 'owl') return owlBody(biz, mine, bizName, sideCols);
     if (which === 'assist') return owlBody(biz, mine, bizName, sideCols, 'scha');
     if (which === 'self') return owlBody(biz, mine, bizName, sideCols, 'schs');
+    if (which === 'ov') return <>{dayTabs}<SchedOverview mine={mine} open={setWhich} /></>;
     if (which === 'both') return <>{dayTabs}<IdealBothTimes mine={mine} /></>;
     if (which === 'set') return <>{dayTabs}<ScheduleSettings /></>;
     const inTab = dv.rows.filter(mine);
@@ -3241,7 +3286,7 @@ export function ScheduleIdeal() {
       // 📊 the same schedule tabs here, each with its own analytics
       analytics={<>{dayTabs}{(() => {
         const tk = activeSched(S.prof);
-        if (which === 'both') return <IdealsCompare />;
+        if (which === 'both' || which === 'ov') return <IdealsCompare />;
         if (which === 'today' || which === 'tomorrow') return <><SchedAnalytics k={tk} date={date} label={which === 'today' ? 'today’s schedule' : 'tomorrow’s schedule'} />{which === 'today' ? <ScheduleCompletion k={tk} /> : null}</>;
         const k = which === 'owl' ? 'scho' : which === 'assist' ? 'scha' : which === 'self' ? 'schs' : which === 'set' ? tk : 'schi';
         return <>{which === 'set' ? <p className="mu" style={{ margin: '0 0 8px' }}>The schedule that’s on: {IDEAL_NAME[k]}</p> : null}<SchedAnalytics k={k} label={IDEAL_NAME[k]} /><ScheduleCompletion k={k} /></>;

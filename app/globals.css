@@ -1381,3 +1381,5 @@ label.td-dish{flex-direction:row;align-items:center;color:var(--tx);font-size:14
 .ptr{position:fixed;top:0;left:50%;z-index:9999;display:flex;align-items:center;gap:8px;padding:8px 14px;border-radius:999px;background:var(--sf);color:var(--tx);border:1px solid var(--bd);box-shadow:0 4px 14px rgba(0,0,0,.15);font-size:13px;pointer-events:none;white-space:nowrap}
 .ptr-ic{display:inline-block;font-size:18px;line-height:1;color:var(--ac)}.ptr.busy .ptr-ic{animation:ptr-spin .8s linear infinite}
 @keyframes ptr-spin{to{transform:rotate(360deg)}}
+/* 👆 schedule analytics: the activities of a clicked slice */
+.sched-slice{list-style:none;margin:0;padding:0;display:grid;gap:4px}.sched-slice li{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:4px 0;border-bottom:1px solid var(--bd)}.sched-slice li:last-child{border-bottom:0}.sched-slice .logo{width:22px;height:22px;border-radius:5px}

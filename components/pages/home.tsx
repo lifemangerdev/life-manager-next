@@ -21,7 +21,7 @@ export { NavCtx } from '@/lib/navigation';
  * Overview card; with `go` the whole card opens that page, without it the card is static (its rows can hold their own buttons).
  * A row with no value (`[label]`) is a divider heading.
  */
-export function HomeCard({ go, icon, title, rows, cover, bare, defCover }: { go?: string; icon: string; title: string; rows: ([string, ReactNode] | [string])[]; cover?: boolean; bare?: boolean; defCover?: boolean }) {
+export function HomeCard({ go, icon, title, rows, cover, bare, defCover, onOpen }: { go?: string; icon: string; title: string; rows: ([string, ReactNode] | [string])[]; cover?: boolean; bare?: boolean; defCover?: boolean; onOpen?: () => void }) {
   const nav = useContext(NavCtx);
   // 🖼️ with `cover`: the page's own cover photo (set on that page) across the top of the card
   const { S } = useStore();
@@ -36,6 +36,8 @@ export function HomeCard({ go, icon, title, rows, cover, bare, defCover }: { go?
         : <div className="row" key={i}><span className="mu">{r[0]}</span><b>{r[1]}</b></div>))}
     </>
   );
+  // `onOpen`: a card that opens something on its own page (e.g. a tab there), not another page
+  if (onOpen) return <button className="hc" onClick={onOpen}>{body}</button>;
   if (!go) return <div className="hc static">{body}</div>;
   const [t, s] = go.split(':');
   return <button className="hc" onClick={() => nav(t, s)}>{body}</button>;

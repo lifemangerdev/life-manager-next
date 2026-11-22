@@ -20,7 +20,7 @@ it('🦉 Ideal schedule (night owl): its own tab and list, beside ✨ Ideal sche
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
   const tabs = [...el.querySelectorAll('.sched-which button')].map((b) => b.textContent);
-  expect(tabs.slice(0, 3)).toEqual(['✨ Ideal schedule (all)', '✨ Ideal schedule (early morning)', '🦉 Ideal schedule (night owl)']);
+  expect(tabs.slice(1, 4)).toEqual(['✨ Ideal schedule (all)', '✨ Ideal schedule (early morning)', '🦉 Ideal schedule (night owl)']);
   expect(el.textContent).toContain('Late breakfast');
   expect(el.textContent).not.toContain('Wake up');
   await act(async () => { ([...el.querySelectorAll('.sched-which button')].find((b) => /early morning/.test(b.textContent || '')) as HTMLButtonElement).click(); });
