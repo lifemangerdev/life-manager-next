@@ -3098,6 +3098,10 @@ export function Crud({
     }
     // 🔗 Link with only fills the name: it isn't kept on the row
     c.f.filter((f) => f.setsName).forEach((f) => { delete row[f.n]; });
+    if (k === 'word' && row.tpl && String(row.tpl) !== String(edit?.tpl ?? '') && (!row.status || row.status === 'Not started')) {
+      row.status = 'Learning';
+    }
+
     if (edit) {
       const after = { ...edit, ...row, edited: new Date().toISOString() };
       patch(k, edit.id, after);
