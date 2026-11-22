@@ -6,7 +6,7 @@ import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
 import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
 import { BulkSet } from '../BulkSet';
-import { bizIds, C, MOODS, PROB_KINDS, PROB_STATUS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle, delegIds } from '@/lib/config';
+import { bizIds, C, MOODS, PROB_STATUS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle, delegIds } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
@@ -975,7 +975,7 @@ export function Habits() {
     const linked = list('prob').filter((p: any) => String(p.fromHab) === String(h.id));
     if (!h.isProb) { linked.forEach((p: any) => patch('prob', p.id, { fromHab: '' })); return; }
     const now = new Date().toISOString();
-    if (!linked.length) add('prob', { id: Date.now() + 5, title: h.name, kind: PROB_KINDS[0], status: PROB_STATUS[0], since: today(), share: h.share || 'Personal', ...(h.biz ? { biz: h.biz } : {}), fromHab: h.id, created: now });
+    if (!linked.length) add('prob', { id: Date.now() + 5, title: h.name, ...(h.cat ? { area: h.cat } : {}), status: PROB_STATUS[0], since: today(), share: h.share || 'Personal', ...(h.biz ? { biz: h.biz } : {}), fromHab: h.id, created: now });
     else linked.forEach((p: any) => { if (p.title !== h.name) patch('prob', p.id, { title: h.name, edited: now }); });
   };
   const problemUnlink = (h: any) => list('prob').filter((p: any) => String(p.fromHab) === String(h.id)).forEach((p: any) => patch('prob', p.id, { fromHab: '' }));

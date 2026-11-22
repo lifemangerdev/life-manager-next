@@ -8,7 +8,7 @@ it('🧱 a habit asks “Is it a problem also?” (not which problem it tackles)
   expect(C.hab.sections![0][1]).toContain('isProb');
   expect(C.prob.f.find((x) => x.n === 'fromHab')).toMatchObject({ hide: true });
   const src = readFileSync('components/pages/planner.tsx', 'utf8');
-  expect(src).toContain("add('prob', { id: Date.now() + 5, title: h.name, kind: PROB_KINDS[0], status: PROB_STATUS[0]");
+  expect(src).toContain("add('prob', { id: Date.now() + 5, title: h.name, ...(h.cat ? { area: h.cat } : {}), status: PROB_STATUS[0]");
   expect(src).toMatch(/onAdded=\{\(r\) => \{[^}]*problemFollow\(r\)/);
   expect(src).toMatch(/onEdited=\{\(_, r\) => \{[^}]*problemFollow\(r\)/);
 });

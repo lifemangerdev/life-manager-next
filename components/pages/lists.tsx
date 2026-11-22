@@ -3768,7 +3768,7 @@ function FavSingers() {
  * 💎 Lists › Values: what you stand for, and what each of your businesses and jobs does: a tab for 👤 Personal, each 🏢
  * business and 💼 job (🗂️ All shows them together). The Personal / Work switch decides which tabs show.
  */
-/** 🧱 Lists › Problems: 🔴 Active ones, and 🕰️ Past ones (✅ Solved / 🕊️ Let go). A 🚫 No habit (a habit to stop) is a problem too. */
+/** 🧱 Lists › Problems: 🔴 Active ones, and 🕰️ Past ones (✅ Solved). A 🚫 No habit (a habit to stop) is a problem too. */
 export const isActiveProb = (r: any) => !r.status || r.status === PROB_STATUS[0];
 export function Problems() {
   const { list } = useStore();
@@ -3777,14 +3777,14 @@ export function Problems() {
   const all = useScopedList()('prob');
   const act = all.filter(isActiveProb).length;
   const tab = (active: boolean) => (
-    <Crud k="prob" editable confirmDelete="problem" extra={[habCol]} filter={(r: any) => isActiveProb(r) === active}
+    <Crud k="prob" editable photoInTitle confirmDelete="problem" extra={[habCol]} filter={(r: any) => isActiveProb(r) === active}
       defaults={active ? { status: PROB_STATUS[0], since: today() } : { status: PROB_STATUS[1], end: today() }}
       addLabel={active ? 'Add problem' : 'Add past problem'}
-      empty={active ? 'No active problems: ＋ add one (a 🚫 No habit, a habit to stop, counts too).' : 'No past problems yet: when one is solved or let go, set its 🚦 Status and it moves here.'} />
+      empty={active ? 'No active problems: ＋ add one (a 🚫 No habit, a habit to stop, counts too).' : 'No past problems yet: when one is solved, set its 🚦 Status and it moves here.'} />
   );
   return (
     <>
-      <Hint>{`🔴 ${act} active · 🕰️ ${all.length - act} past. `}What’s going wrong, in life or work. A 🚫 No habit (a habit you want to stop) is a problem too. When one is ✅ solved or 🕊️ let go, change its 🚦 Status and it moves to 🕰️ Past.</Hint>
+      <Hint>{`🔴 ${act} active · 🕰️ ${all.length - act} past. `}What’s going wrong, in life or work. A 🚫 No habit (a habit you want to stop) is a problem too. When one is ✅ solved, change its 🚦 Status and it moves to 🕰️ Past.</Hint>
       <Tabbed label="🔴 Active" main={tab(true)} more={[['🕰️ Past', tab(false)]]} />
     </>
   );

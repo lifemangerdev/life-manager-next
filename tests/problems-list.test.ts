@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import { expect, it } from 'vitest';
-import { C, NAV, PROB_KINDS, PROB_STATUS } from '@/lib/config';
+import { C, NAV, PROB_STATUS } from '@/lib/config';
 import { isActiveProb } from '@/components/pages/lists';
 
-it('🧱 Problems: a Lists page with Active and Past, a 🚫 No habit kind, and Personal / Work', () => {
+it('🧱 Problems: a Lists page with Active and Past, a life area, a photo, and Personal / Work', () => {
   expect(NAV.find((n) => n.k === 'lists')!.subs.find((s) => s.k === 'prob')).toMatchObject({ t: 'Problems' });
-  expect(PROB_KINDS[0]).toMatch(/No habit/);
+  expect(PROB_STATUS).toEqual(['🔴 Active', '✅ Solved']);
   const names = C.prob.f.map((f) => f.n);
-  expect(names).toEqual(expect.arrayContaining(['title', 'kind', 'status', 'end', 'share']));
+  expect(names).toEqual(expect.arrayContaining(['title', 'area', 'photo', 'status', 'end', 'share']));
+  expect(C.prob.sections![0][1]).toEqual(['title', 'area', 'status', 'sev', 'since', 'end']);
+  expect(C.prob.f.find((f) => f.n === 'area')).toMatchObject({ l: 'Life area', t: 'select' });
+  expect(C.prob.f.find((f) => f.n === 'kind')).toMatchObject({ noShow: true });
+  expect(C.prob.f.find((f) => f.n === 'photo')).toMatchObject({ t: 'file', img: true });
   expect(C.prob.f.find((f) => f.n === 'end')!.showWhen).toEqual(['status', PROB_STATUS.slice(1)]);
   expect(isActiveProb({ status: '🔴 Active' })).toBe(true);
   expect(isActiveProb({})).toBe(true);

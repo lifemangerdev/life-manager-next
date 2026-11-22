@@ -269,7 +269,7 @@ export const BIZ_F = f('biz', 'For business', '🏢', 'ref', { ref: 'biz', rl: (
 /** Asked first on a list with All / Personal / Work tabs. */
 /** 🧱 Problems: kinds (a 🚫 No habit is a habit to stop) and status (the first is active; the rest are past) */
 export const PROB_KINDS = ['🚫 No habit (a habit to stop)', '❤️ Health', '🧠 Mind', '💰 Money', '👥 Relationships', '💼 Work', '🏠 Home', '📚 Study', '🧩 Other'];
-export const PROB_STATUS = ['🔴 Active', '✅ Solved', '🕊️ Let go'];
+export const PROB_STATUS = ['🔴 Active', '✅ Solved'];
 const SIDE_F = (): Field[] => [f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }), { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] }];
 
 /** My part of a group expense (equal split: total ÷ (people + me); a set amount; or all of it when I pay all); the whole amount when personal. */
@@ -1630,21 +1630,24 @@ export const C: Record<string, Collection> = {
     f('wake', 'Woke up feeling', '🌅', 'text', { opt: true, hide: true, noCol: true, noShow: true }),
     f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date', noScope: true,
     sections: [['📝 Main', ['title', 'date']], ['🗂️ Other', ['tags', 'notes']]] },
-  // 🧱 Lists › Problems: what's going wrong in life or work, active or past (solved / let go). A "no habit" (a habit to
+  // 🧱 Lists › Problems: what's going wrong in life or work, active or past (solved). A "no habit" (a habit to
   // stop, e.g. masturbation, smoking) is a problem too: kind 🚫 No habit
   prob: { f: [f('title', 'Problem', '🧱', 'text', { wide: true, para: true, ph: 'What’s wrong, e.g. I can’t stop scrolling at night' }),
-    f('kind', 'Kind', '🗂️', 'combo', { o: PROB_KINDS, from: [['prob', 'kind']], filter: true, ph: 'e.g. 🚫 No habit, 💰 Money' }),
+    // 🧩 the life area it's in (was 🗂️ Kind: what was saved there stays, not asked)
+    f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', filter: true }),
+    f('kind', 'Kind', '🗂️', 'text', { hide: true, noCol: true, noShow: true, opt: true }),
+    f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),
     f('status', 'Status', '🚦', 'select', { o: PROB_STATUS, filter: true, inline: true }),
     f('sev', 'How bad', '🚨', 'select', { o: ['Low', 'Medium', 'High', 'Critical'], none: '—', opt: true, filter: true, inline: true, ranked: true }),
     f('since', 'Since', '📅', 'date', { blank: true, opt: true }),
-    f('end', 'Solved / let go on', '🏁', 'date', { blank: true, opt: true, showWhen: ['status', PROB_STATUS.slice(1)] }),
+    f('end', 'Solved on', '🏁', 'date', { blank: true, opt: true, showWhen: ['status', PROB_STATUS.slice(1)] }),
     ...SIDE_F(),
     f('cause', 'Why it happens', '🔍', 'text', { opt: true, para: true, noCol: true, ph: 'Triggers, causes, e.g. phone in bed' }),
     f('plan', 'What I’m doing about it', '🛠️', 'text', { opt: true, para: true, noCol: true, ph: 'e.g. Phone charges outside the bedroom' }),
     // 🎯 the habit it was made from (a habit ticked "Is it a problem also?"), not asked in the form
     f('fromHab', 'From habit', '🎯', 'text', { hide: true, noCol: true, noShow: true, opt: true }),
     f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'since',
-    sections: [['📝 Main', ['title', 'kind', 'status', 'sev', 'since', 'end']], ['👥 Personal or work', ['share', 'biz']], ['🛠️ Dealing with it', ['cause', 'plan']], ['🗂️ Other', ['tags', 'notes']]] },
+    sections: [['📝 Main', ['title', 'area', 'status', 'sev', 'since', 'end']], ['👥 Personal or work', ['share', 'biz']], ['🛠️ Dealing with it', ['cause', 'plan']], ['🗂️ Other', ['photo', 'tags', 'notes']]] },
   urge: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕘', 'time', { opt: true }), TOD_F('time'),
     f('what', 'Urge', '🌊', 'combo', { o: URGES, from: [['urge', 'what']], filter: true, ph: 'e.g. Alcohol, Watch TV' }),
     f('strength', 'How strong', '🔥', 'select', { o: ['1 Mild', '2', '3 Strong', '4', '5 Overwhelming'], none: '—', opt: true, filter: true }),

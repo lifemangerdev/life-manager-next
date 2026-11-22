@@ -6,11 +6,12 @@ import { LocationTracker } from './LocationTracker';
 import { HealthSync } from './HealthSync';
 import { MeditationDnd } from './MeditationDnd';
 import { PullRefresh } from './PullRefresh';
+import { LiveTimerNotice } from './LiveTimerNotice';
 import { Reminders } from './Reminders';
 import { QuickCapture } from './QuickCapture';
 import { useStore } from '@/lib/store';
 export function ShellRuntime({ go }: { go: (tab: string, sub: string) => void }) {
-  return <><JournalDailyScheduler /><DailyTicksReset /><ProductivityAlbumBackfill /><Reminders /><NativeAlarms /><LocationTracker /><HealthSync /><MeditationDnd /><PullRefresh /><QuickCapture go={go} /></>;
+  return <><JournalDailyScheduler /><DailyTicksReset /><ProductivityAlbumBackfill /><Reminders /><NativeAlarms /><LocationTracker /><HealthSync /><MeditationDnd /><PullRefresh /><LiveTimerNotice /><QuickCapture go={go} /></>;
 }
 export function ScheduleStrip({ go, right }: { go: (tab: string, sub: string) => void; right: ReactNode }) {
   const { S } = useStore();

@@ -787,6 +787,13 @@ export function Settings() {
           <Card title="📲 Home-screen shortcuts"><WidgetLinks /></Card>
           <HealthConnectCard />
           <Card title="🔕 Do Not Disturb while meditating"><MeditationDndCard /></Card>
+          <Card title="⏱️ Timer in the notification bar">
+            <label className="row" style={{ gap: 8, alignItems: 'center' }}>
+              <input type="checkbox" checked={p.liveTimer !== 'off'} onChange={(e) => setKey('prof', { ...p, liveTimer: e.target.checked ? 'on' : 'off' })} />
+              Show the running timer as a live notification (Android app)
+            </label>
+            <p className="mu" style={{ marginBottom: 0, fontSize: 13 }}>While a ⏱️ timer runs, the phone’s notification bar shows its task and a live clock: the time left when it has a planned length, else the time so far. Tap it to open the app; it goes when the timer stops.</p>
+          </Card>
           <Card title="📍 Location history">
             <label className="row" style={{ gap: 8, alignItems: 'center' }}>
               <input type="checkbox" checked={p.locTrack === 'on'} onChange={(e) => setKey('prof', { ...p, locTrack: e.target.checked ? 'on' : 'off' })} />

@@ -25,6 +25,7 @@ public class MainActivity extends BridgeActivity {
     public void onCreate(Bundle savedInstanceState) {
         registerPlugin(SpeakAlarms.class);
         registerPlugin(Dnd.class);
+        registerPlugin(LiveTimer.class);
         super.onCreate(savedInstanceState);
         // ◀ Back goes to the previous screen of the app (page, tab, opened item); on the first one the app goes to the
         // background (kept as it was) instead of closing
