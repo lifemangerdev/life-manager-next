@@ -32,7 +32,10 @@ it('Overview, two by two: weather | overdue, today’s tasks and goals, Buy ASAP
   const cols = [...el.querySelector('.ov-grid')!.children];
   expect(cols.length).toBe(2);
   const cells = [...el.querySelectorAll('.ov-grid .ov-cell')].sort((a, b) => +(a as HTMLElement).style.order - +(b as HTMLElement).style.order);
-  expect(cells.length).toBe(6);
+  expect(cells.length).toBe(8);
+  // 7 · 8: today's grooming | active problems
+  expect(cells[6].textContent).toContain('Today’s grooming');
+  expect(cells[7].textContent).toContain('Active problems');
   const right = cells[1], left = cells[2];
   expect(right.textContent).toContain('⚠️ OVERDUE');
   expect(cells[3].textContent).toContain('🔁 Habit tracker');

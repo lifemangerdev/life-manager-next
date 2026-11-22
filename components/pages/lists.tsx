@@ -3566,6 +3566,53 @@ function GroomingToday() {
   );
 }
 
+/** 👕 🏠 Overview: today's grooming plan from 📋 Lists › Grooming (today's colours and what's linked for them, accessories) */
+export function GroomingTodayPanel({ onOpen }: { onOpen: () => void }) {
+  const { S } = useStore();
+  const top = todayOutfit(S.clothing), low = todayOutfit(S.clothingBottom || {}), foot = todayOutfit(S.clothingFoot || {});
+  const links: Record<string, string[]> = S[CLOTH_LINKS] || {};
+  const wears = TODAY_WEAR.filter(([k]) => wearOn(S).some(([w]) => w === k)).map(([k, l]) => {
+    const here = clothCell(k, `${top.day}:${top.col}`);
+    const key = links[here]?.length || links[bottomCell(here)]?.length || links[footCell(here)]?.length ? here : clothCell(k, `${top.day}:def`);
+    return { k, l, ids: [...(links[key] || []), ...(links[bottomCell(key)] || []), ...(links[footCell(key)] || [])] };
+  }).filter((w) => w.ids.length);
+  const acc = links[ACC_CELL] || [];
+  const colours: [string, string][] = ([['👕', top.pick], ['👖', low.pick], ['👟', foot.pick]] as [string, string][]).filter(([, v]) => v);
+  return (
+    <section className="card ov-sec" aria-label="Today’s grooming plan">
+      <div className="ov-h"><h3>👕 Today’s grooming<span className="mu"> · {top.day}</span></h3><button type="button" className="fclear" onClick={onOpen}>Open →</button></div>
+      {colours.length ? <div className="ov-groom-c">{colours.map(([ic, v]) => <span key={ic} className="cloth-low">{ic} <Swatches text={v} />{v}</span>)}</div> : null}
+      {wears.map((w) => <div key={w.k || 'casual'} className="ov-wo"><div className="hdiv ov-div" role="separator"><span>{w.l}</span></div><div className="cloth-part"><OutfitItems ids={w.ids} /></div></div>)}
+      {acc.length ? <div className="ov-wo"><div className="hdiv ov-div" role="separator"><span>🎒 Accessories</span></div><div className="cloth-part"><OutfitItems ids={acc} /></div></div> : null}
+      {!colours.length && !wears.length && !acc.length ? <p className="mu">No grooming plan for today yet: set colours and link clothes in 📋 Lists › Grooming.</p> : null}
+    </section>
+  );
+}
+
+/** 🧱 🏠 Overview: the 🔴 active problems from 📋 Lists › Problems, worst first */
+export function ActiveProblemsPanel({ onOpen }: { onOpen: () => void }) {
+  const list = useScopedList();
+  const SEV = ['Critical', 'High', 'Medium', 'Low'];
+  const sevIc: Record<string, string> = { Critical: '🟥', High: '🔴', Medium: '🟠', Low: '🟢' };
+  const rows = list('prob').filter(isActiveProb).sort((a: any, b: any) => (SEV.indexOf(a.sev) + 1 || 9) - (SEV.indexOf(b.sev) + 1 || 9) || String(a.since || '').localeCompare(String(b.since || '')));
+  return (
+    <section className="card ov-sec" aria-label="Active problems">
+      <div className="ov-h"><h3>🧱 Active problems{rows.length ? <span className="mu"> · {rows.length}</span> : null}</h3><button type="button" className="fclear" onClick={onOpen}>Open →</button></div>
+      {rows.length ? (
+        <ul className="ov-list">{rows.slice(0, 8).map((r: any) => (
+          <li key={r.id} className="ov-row ov-sched-row">
+            {r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : null}
+            <span className="ov-sched-t">{r.title || 'Problem'}</span>
+            {r.sev ? <small className="mu">{sevIc[r.sev] || ''} {r.sev}</small> : null}
+            {r.since ? <small className="mu">since {fmtDate(r.since)}</small> : null}
+          </li>
+        ))}</ul>
+      ) : <p className="mu">No active problems. 🎉</p>}
+      {rows.length > 8 ? <p className="mu" style={{ margin: '6px 0 0', fontSize: 13 }}>…and {rows.length - 8} more</p> : null}
+    </section>
+  );
+}
+
 /** ⚙️ Grooming › Settings: which kinds of wear to use (the others leave Wear, Accessories and Today; what was linked is kept). */
 function GroomingSettings() {
   const { S, setKey } = useStore();
@@ -3776,8 +3823,11 @@ export function Problems() {
   const habCol = { l: 'Habit', ic: '🎯', cell: (r: any) => list('hab').find((h: any) => String(h.id) === String(r.fromHab))?.name || '—' };
   const all = useScopedList()('prob');
   const act = all.filter(isActiveProb).length;
+  // 🧩 its life area as a chip at the top of each gallery card
+  const areaF = C.prob.f.find((f) => f.n === 'area');
+  const areaChip = (r: any) => (r.area ? <span className="tag prob-area">{`${areaF?.vic?.(list, r.area) || '🧩'} ${r.area}`}</span> : null);
   const tab = (active: boolean) => (
-    <Crud k="prob" editable photoInTitle confirmDelete="problem" extra={[habCol]} filter={(r: any) => isActiveProb(r) === active}
+    <Crud k="prob" editable photoInTitle confirmDelete="problem" extra={[habCol]} cardTop={areaChip} galleryHide={['area']} filter={(r: any) => isActiveProb(r) === active}
       defaults={active ? { status: PROB_STATUS[0], since: today() } : { status: PROB_STATUS[1], end: today() }}
       addLabel={active ? 'Add problem' : 'Add past problem'}
       empty={active ? 'No active problems: ＋ add one (a 🚫 No habit, a habit to stop, counts too).' : 'No past problems yet: when one is solved, set its 🚦 Status and it moves here.'} />

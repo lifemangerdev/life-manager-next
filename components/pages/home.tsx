@@ -11,6 +11,7 @@ import { DefaultCover, MOVED_COVERS } from '../PageCover';
 import { GoalsOverview } from './goals';
 import { TodayHabitsPanel, TodaySchedulePanel } from './planner';
 import { TodaysDiet, TodayWorkoutPanel } from './health';
+import { ActiveProblemsPanel, GroomingTodayPanel } from './lists';
 import { ld, today, fmtDate } from '@/lib/util';
 import { dayItems } from './planner';
 
@@ -177,11 +178,13 @@ export function Home() {
         <div className="ov-cell" style={{ order: 1 }}><Weather onSettings={() => nav('set', 'x')} /></div>
         <div className="ov-cell" style={{ order: 3 }}><TodaySchedulePanel onOpen={() => nav('sched', 'ideal')} /></div>
         <div className="ov-cell ov-diet" style={{ order: 5 }} onClick={(e) => { if (!(e.target as HTMLElement).closest('a, button')) nav('diet', 'x'); }}><TodaysDiet /></div>
+        <div className="ov-cell" style={{ order: 7 }}><GroomingTodayPanel onOpen={() => nav('lists', 'cloth')} /></div>
       </div>
       <div className="ov-col">
         <div className="ov-cell ov-today-r" style={{ order: 2 }}><GoalsOverview today open={(level) => nav(level === 'todo' ? 'todo' : 'goals', 'x')} /></div>
         <div className="ov-cell" style={{ order: 4 }}><TodayHabitsPanel onOpen={() => nav('habits', 'x')} /></div>
         <div className="ov-cell" style={{ order: 6 }}><TodayWorkoutPanel onOpen={() => nav('health', 'x')} /></div>
+        <div className="ov-cell" style={{ order: 8 }}><ActiveProblemsPanel onOpen={() => nav('lists', 'prob')} /></div>
       </div>
     </div>
     {lifeDay >= 0 ? (
