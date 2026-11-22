@@ -1929,14 +1929,23 @@ function SchedOverview({ mine = () => true, open }: { mine?: (r: any) => boolean
   const allNames = new Set((['schi', 'scho', 'scha', 'schs'] as const).flatMap((k) => ideal(k).map(key)).filter(Boolean));
   const done = todays.filter((r: any) => r.done).length;
   const IDEALS: ['ideal' | 'owl' | 'assist' | 'self', 'schi' | 'scho' | 'scha' | 'schs', string][] = [['ideal', 'schi', '🌅'], ['owl', 'scho', '🦉'], ['assist', 'scha', '🤝'], ['self', 'schs', '💪']];
+  // ℹ️ info on / off: each card's numbers, or just its title (remembered in this browser), as in Lists › Overview
+  const [noInfo, setNoInfoState] = useState(false);
+  useEffect(() => { try { setNoInfoState(localStorage.getItem('lifemgr-noinfo-schedov') === '1'); } catch {} }, []);
+  const setNoInfo = (v: boolean) => { setNoInfoState(v); try { localStorage.setItem('lifemgr-noinfo-schedov', v ? '1' : '0'); } catch {} };
   return (
-    <div className="hg">
-      <HomeCard onOpen={() => open('today')} icon="📅" title="Today’s schedule" rows={[['Activities', todays.length], ['Planned', hrs(todays)], ['Done', `${done} of ${todays.length}`]]} />
-      <HomeCard onOpen={() => open('tomorrow')} icon="🌅" title="Tomorrow’s schedule" rows={[['Activities', tomorrows.length], ['Planned', hrs(tomorrows)]]} />
-      <HomeCard onOpen={() => open('both')} icon="✨" title="Ideal schedule (all)" rows={[['Activities (once each)', allNames.size], ['Ideal days', 4]]} />
-      {IDEALS.map(([w, k, ic]) => <HomeCard key={k} onOpen={() => open(w)} icon={ic} title={IDEAL_NAME[k].replace(/^\S+\s/, '')} rows={[['Activities', ideal(k).length], ['Planned a day', perDay(ideal(k))], ['On', on === k ? '✓ Today follows it' : '—']]} />)}
-      <HomeCard onOpen={() => open('set')} icon="⚙️" title="Settings" rows={[['Schedule that’s on', IDEAL_NAME[on].replace(/^\S+\s/, '')]]} />
+    <>
+    <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 8px' }}>
+      <button type="button" className={'fclear info-tog' + (noInfo ? '' : ' set')} aria-pressed={!noInfo} onClick={() => setNoInfo(!noInfo)}>{noInfo ? 'ℹ️ Info off' : 'ℹ️ Info on'}</button>
     </div>
+    <div className="hg">
+      <HomeCard bare={noInfo} onOpen={() => open('today')} icon="📅" title="Today’s schedule" rows={[['Activities', todays.length], ['Planned', hrs(todays)], ['Done', `${done} of ${todays.length}`]]} />
+      <HomeCard bare={noInfo} onOpen={() => open('tomorrow')} icon="🌅" title="Tomorrow’s schedule" rows={[['Activities', tomorrows.length], ['Planned', hrs(tomorrows)]]} />
+      <HomeCard bare={noInfo} onOpen={() => open('both')} icon="✨" title="Ideal schedule (all)" rows={[['Activities (once each)', allNames.size], ['Ideal days', 4]]} />
+      {IDEALS.map(([w, k, ic]) => <HomeCard key={k} bare={noInfo} onOpen={() => open(w)} icon={ic} title={IDEAL_NAME[k].replace(/^\S+\s/, '')} rows={[['Activities', ideal(k).length], ['Planned a day', perDay(ideal(k))], ['On', on === k ? '✓ Today follows it' : '—']]} />)}
+      <HomeCard bare={noInfo} onOpen={() => open('set')} icon="⚙️" title="Settings" rows={[['Schedule that’s on', IDEAL_NAME[on].replace(/^\S+\s/, '')]]} />
+    </div>
+    </>
   );
 }
 

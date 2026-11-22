@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-22 14:10 ℹ️ Schedule › Overview: Info on / off, as in Lists › Overview (off shows just each card’s title)',
       '@2026-11-22 13:50 🗺️ Schedule › Overview: a card for each schedule (Today’s, Tomorrow’s, each ideal day, Settings) with its numbers, tap one to open it; 📊 Analytics: tap a slice to see its activities',
       '@2026-11-22 13:15 ↻ Android app (and the home-screen app): pull down at the top of any page to refresh',
       '@2026-11-22 12:45 📱 Schedule (list view, on a phone): an activity’s ✏️ edit, ⧉ duplicate and ✕ delete buttons show only once you tap it (tap again to hide)',

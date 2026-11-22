@@ -46,3 +46,19 @@ it('👆 Schedule analytics: a slice clicked lists its activities', async () => 
   await pick(el, 'button', /✕ Close/);
   expect(el.querySelector('.sched-slice')).toBeNull();
 });
+
+it('ℹ️ Schedule › Overview has Info on / off: off shows just each card’s title, and it’s remembered', async () => {
+  history.replaceState(null, '', '/'); document.body.innerHTML = '';
+  localStorage.setItem('lifemgr-sched-day', 'ov'); localStorage.removeItem('lifemgr-noinfo-schedov');
+  const { ScheduleIdeal } = await import('@/components/pages/planner');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(ScheduleIdeal)); });
+  const tog = () => el.querySelector('.info-tog') as HTMLButtonElement;
+  expect(tog().textContent).toBe('ℹ️ Info on');
+  expect(el.querySelectorAll('.hg .hc .row').length).toBeGreaterThan(0);
+  await act(async () => { tog().click(); });
+  expect(tog().textContent).toBe('ℹ️ Info off');
+  expect(el.querySelectorAll('.hg .hc .row').length).toBe(0);
+  expect(el.querySelectorAll('.hg .hc h3').length).toBe(8);
+  expect(localStorage.getItem('lifemgr-noinfo-schedov')).toBe('1');
+});
