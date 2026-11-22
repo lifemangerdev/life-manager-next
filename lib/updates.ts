@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-22 16:05 🗑️ The “Deleted … Undo · Deleted items” bar is gone from the top of the pages: restore what you deleted from ⚙️ Settings › Deleted items (↶ Undo in the page header still undoes the last change)',
       '@2026-11-22 15:40 🏠 Overview: 👕 today’s grooming plan (colours and what’s linked, from Lists › Grooming) and 🧱 active problems, worst first; 🧱 Problems gallery shows each one’s 🧩 life area as a chip',
       '@2026-11-22 15:05 🧱 Problems: add a 🖼️ photo; 🧩 Life area instead of 🗂️ Kind; 🕊️ Let go is no longer a status (only 🔴 Active and ✅ Solved)',
       '@2026-11-22 14:40 ⏱️ Android app: the running timer shows as a live notification, with its task and a ticking clock (time left, or time so far); tap it to open the app (needs the new app)',

@@ -2,6 +2,7 @@
 import { locStatus } from '../LocationTracker';
 import { HealthConnectCard } from '../HealthConnectTab';
 import { MeditationDndCard } from '../MeditationDnd';
+import { Recovery } from '../Recovery';
 import { ChangeEvent, FormEvent, Fragment, useContext, useEffect, useRef, useState } from 'react';
 import { SUB_SEP } from '@/lib/categories';
 import { COUNTRY_CODES, CURRENCIES, Field, FONTS, LANGUAGES, MONTH_NAMES, REL_CATS_KEY, relPath, relSideOf, THEMES } from '@/lib/config';
@@ -1088,6 +1089,7 @@ export function Settings() {
         <p className="mu" style={{ marginBottom: 0 }}>With your date of birth in Profile, the Overview page counts the days and weeks you likely have left. The worldwide average is about 73 years.</p>
       </Card>
       <Backups onNote={setNote} />
+      <Card title="🗑️ Deleted items"><Recovery /></Card>
       <Card title="Data">
         <p className="mu" style={{ marginTop: 0 }}>
           Your data is saved to your account. Export a backup, or import one to replace what’s there. Backups from the earlier single-page

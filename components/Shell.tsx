@@ -9,7 +9,6 @@ const TAB_LINKS: Record<string, string> = { 'health:log': 'physical-logger' };
 import { setScope, useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
 import { ModalFocus } from './ModalFocus';
-import { Recovery } from './Recovery';
 import { searchData } from '@/lib/search';
 import { is12h } from '@/lib/util';
 import { t } from '@/lib/i18n';
@@ -764,7 +763,6 @@ function AppShell() {
           <span className={'context-badge ' + scope}>{scope === 'life' ? '👤 Personal' : scope === 'work' ? '💼 Work' : '🗂️ Personal + Work'}</span>
           {!readOnly ? <span role="status" aria-live="polite" title={syncedAt ? `Last saved ${new Date(syncedAt).toLocaleString()}` : undefined}>{saveError || (saveStatus === 'saving' ? 'Saving…' : '✓ Saved')}{saveError && retrySync ? <button type="button" className="fclear" onClick={() => { retrySync(); }}>Retry sync</button> : null}</span> : null}
         </div>
-        <Recovery />
         <Suspense fallback={<TimeAndTimer onTimer={() => go('timer', 'x')} />}><ScheduleStrip go={go} right={<TimeAndTimer onTimer={() => go('timer', 'x')} />} /></Suspense>
         {/* 📌 your note on every screen (Settings › Note on every screen), to keep what matters in sight */}
         {!readOnly && String(S.prof?.topNote || '').trim() ? <p className="top-note" role="note" ref={stickUnderStrip}><span aria-hidden="true">📌</span> <span>{String(S.prof.topNote).trim()}</span></p> : null}
