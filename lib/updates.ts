@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-22 11:20 📊 Schedule: every tab has 📊 Analytics, after 📋 Activities and 🕒 Day: hours by category and time of day, planned vs free, longest, delegatable, done today; Today’s / Tomorrow’s show that day (and what changed), ✨ Ideal (all) compares the ideal days',
       '@2026-11-22 10:30 ✨ Schedule › Ideal schedule (assisted): a third ideal day, for days when someone helps you (a helper, cook, driver, assistant), with its own activities; 📋 copy from early morning, set its times in ✨ Ideal schedule (all), and pick it in ⚙️ Settings for Today’s schedule to follow',
       '@2026-11-21 03:05 🔕 Android app: Do Not Disturb turns on while you meditate (🧘 Breath, Om or Silent, or a meditation timer) and off when it ends; allow it once in ⚙️ Settings › 🔕 Do Not Disturb (needs the new app)',
       '@2026-11-21 02:35 ✨ Lists › Features (in 💼 Work): your products’ and businesses’ features, with module, type, priority, effort, why, target date and version, in tabs from 💡 Idea to 🚀 Released',
