@@ -3081,6 +3081,7 @@ export function ScheduleIdeal() {
           {mode === 'day' ? <><SunLine day={date} onSettings={() => navTo('set', 'x')} /><DayTimeline k={tk} only={biz === '*' ? undefined : mine} fixed={date} /></> : <Crud
             key={`${biz}-${which}`}
             k={tk}
+            tapActs
             timeMarks={sunMarks}
             asOf={{ view: (r: any) => onDay(r, date), save: (r: any, changes: Record<string, any>) => patch(tk, r.id, changes) }}
             timeOrder={{ field: 'from', start: orderOn(date, tk) }}
@@ -3135,6 +3136,7 @@ export function ScheduleIdeal() {
         <Crud
           key={`${biz}-${dv.view}`}
           k="schi"
+          tapActs
           // ✏️ bulk edit: tick activities, then set one field on all of them (category, times, repeat, Related to…)
           bulk={(rows, clear) => <BulkSet k="schi" rows={rows} onDone={clear} />}
           timeMarks={sunMarks}
@@ -3201,6 +3203,7 @@ export function ScheduleIdeal() {
         <Crud
           key={`${k}-${biz}-${dvO_.view}`}
           k={k}
+          tapActs
           bulk={(rows, clear) => <BulkSet k={k} rows={rows} onDone={clear} />}
           timeMarks={sunMarks}
           asOf={pastO_.asOf}

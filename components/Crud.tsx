@@ -2289,6 +2289,7 @@ export function Crud({
   tableOrder,
   totalTiles,
   bulk,
+  tapActs,
   rowAct,
   pinnable,
   delAs,
@@ -2379,6 +2380,8 @@ export function Crud({
   childIcon?: string; // the add-a-child button shows this instead of ↳＋ (e.g. 🎨 for a budget variation), and the Duplicate pop-up offers it too
   /** more actions for the ticked rows, shown in the selection bar (e.g. contacts' bulk edit); `clear` unticks them */
   bulk?: (rows: any[], clear: () => void) => ReactNode;
+  /** 📱 in the list view on a phone: a row's ✏️ edit, ⧉ duplicate and ✕ delete buttons show only once the row is tapped */
+  tapActs?: boolean;
   /** one more button beside a row's ✏️ and ✕ */
   rowAct?: (r: any) => ReactNode;
   pinnable?: boolean; // 📌 Pin to top: pinned rows come first (in their usual order), whatever the sort
@@ -2965,6 +2968,8 @@ export function Crud({
     [...marks].sort((a, b) => b.at - a.at || b.min - a.min).forEach((m) => { if (m.at <= out.length) out.splice(Math.min(m.at, out.length), 0, mark(m)); });
     return out;
   };
+  // 📱 tapActs: the row tapped last, whose buttons show (list view, phone)
+  const [actsOn, setActsOn] = useState<string | null>(null);
   // ticked rows for bulk delete (only those still shown count)
   const pick = useSelection(rows.filter((r: any) => !isLinked(r)).map((r: any) => r.id));
   // ⬇️ Export (the page header): the ticked rows, or every row shown (filters and sort apply): fields in form order, then
@@ -3264,12 +3269,12 @@ export function Crud({
         shownOwn.render(rows, { edit: startEdit, remove: (r) => setPendingDel(r), add: (d) => openAdd(d), picked: (r) => pick.has(r.id), toggle: (r) => pick.toggle(r.id) })
       ) : view === 'list' && rows.length ? (
         // one line per row: the name (struck through when done), then the other filled-in fields in small type
-        <div className={'card lines' + (noInfo ? ' noinfo' : '')}>
+        <div className={'card lines' + (noInfo ? ' noinfo' : '') + (tapActs ? ' tapacts' : '')}>
           {withNow(paged.map((r: any, ri: number) => {
             const done = lineDone ? lineDone.get(r) : !!(c.done && r.done);
             return (
-              <Fragment key={r.id}>{pinDiv(ri)}<div className={'line' + (brk(ri) ? ' brk' : '') + (done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '')} style={ind(r) ? { paddingLeft: 16 + ind(r) * 30 } : undefined} {...dragProps(r)}
-                onClick={onOpen ? (e) => { if (!(e.target as HTMLElement).closest('button, a, input, select, label, textarea')) onOpen(r); } : undefined}>
+              <Fragment key={r.id}>{pinDiv(ri)}<div className={'line' + (brk(ri) ? ' brk' : '') + (done ? ' done' : '') + (onOpen ? ' open' : '') + (pick.has(r.id) ? ' picked' : '') + dragCls(r) + (ind(r) ? ' child' : '') + (tapActs && actsOn === String(r.id) ? ' acts-on' : '')} style={ind(r) ? { paddingLeft: 16 + ind(r) * 30 } : undefined} {...dragProps(r)}
+                onClick={onOpen || tapActs ? (e) => { if ((e.target as HTMLElement).closest('button, a, input, select, label, textarea')) return; if (tapActs) setActsOn((cur) => (cur === String(r.id) ? null : String(r.id))); onOpen?.(r); } : undefined}>
                 {handle}
                 {doneTick?.missed ? <ThreeTick t={doneTick} r={r} name={nameOf(r)} /> : doneTick
                   ? <input type="checkbox" className="selck done-ck" aria-label={`Completed: ${nameOf(r) || ''}`} title="Mark completed" checked={doneTick.get(r)} onChange={(e) => doneTick.set(r, e.target.checked)} />
