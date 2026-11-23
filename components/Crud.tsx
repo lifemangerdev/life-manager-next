@@ -22,7 +22,7 @@ import { appLang, t } from '@/lib/i18n';
 import { registerSheet, Sheet } from '@/lib/export';
 import { CopyBtn, Empty, LinkOut, MaskCell, SelAll, SelBar, useSelection, YNToggle } from './ui';
 import { GroupByView, groupsBy } from './crud/GroupedCards';
-import { activities, norm as actKey } from '@/lib/activityList';
+import { activities, actLists, norm as actKey } from '@/lib/activityList';
 import { FilterBar, type OwnView, UNASSIGNED, applyFilters, exportCell, filterCount, isHiddenBy, isUnassigned, orderColumns, valIn, refLabel, sortRows, totalLabel } from './crud/listTools';
 
 export * from './crud/GroupedCards';
@@ -1689,7 +1689,7 @@ function ChecklistInput({ name, initial, budLink, subCat }: { name: string; init
   const insert = (i: number, sub: boolean) => { const n = [...items]; n.splice(i + 1, 0, blank(sub)); setItems(n); setFocus(i + 1); };
   const [filled, setFilled] = useState('');
   // 🧩 Activity list (schedules and habits): what a sub-activity or sub-sub-activity can be linked to
-  const acts = subCat ? activities({ sch: list('sch'), schi: list('schi'), hab: list('hab') }) : [];
+  const acts = subCat ? activities(actLists(list)) : [];
   const linkAct = (i: number, key: string) => {
     const a = acts.find((y) => y.key === key), x = items[i];
     if (!a || !x) return;

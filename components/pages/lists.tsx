@@ -9,7 +9,7 @@ import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
 import { bizIds, BIZ_NATURES, C, Field, FEAT_STATUS, PROB_STATUS, isCustOrg, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
-import { activities } from '@/lib/activityList';
+import { activities, actLists } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { cm, fmtDate, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, MaskCell, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
@@ -218,7 +218,7 @@ export function ListsOverview() {
   const scope = useScope(), scoped = useScopedList();
   // only the cards whose tab the sidebar shows in this mode (e.g. 😊 Feelings, mood & urges is personal, 🧑‍💼 Roles is work)
   const shownHere = (k: string) => { const s = NAV.find((x) => x.k === 'lists')?.subs.find((x) => x.k === k); return !s || ((!s.scope || s.scope === scope) && s.hideIn !== scope); };
-  const acts = activities({ sch: scoped('sch'), schi: scoped('schi'), hab: scoped('hab') });
+  const acts = activities(actLists(scoped));
   const moods = list('mood'), todayMood = moods.filter((m: any) => m.date === today()).sort((a: any, b: any) => String(b.time || '').localeCompare(String(a.time || '')))[0];
   const moodDays = new Set(moods.map((m: any) => m.date)).size;
   const roles = scoped('role');

@@ -1,13 +1,13 @@
 'use client';
-import { FormEvent, useContext, useMemo, useState } from 'react';
+import { FormEvent, useContext, useState } from 'react';
 import { useStore } from '@/lib/store';
-import { activities, Activity, applyToSchedules, Change } from '@/lib/activityList';
+import { activities, Activity, actLists, applyToSchedules, Change } from '@/lib/activityList';
 import { Card, Empty, Popup, Stat, Stats, useScopedList } from '../ui';
 import { AttImg, CheckPhoto, copyAtt, fmtMinsShort, Hint } from '../Crud';
 import { NavCtx } from './home';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 
-const OPEN: Record<string, [string, string]> = { sch: ['sched', 'ideal'], schi: ['sched', 'ideal'], hab: ['habits', 'x'] };
+const OPEN: Record<string, [string, string]> = { sch: ['sched', 'ideal'], schi: ['sched', 'ideal'], scho: ['sched', 'ideal'], scha: ['sched', 'ideal'], schs: ['sched', 'ideal'], schos: ['sched', 'ideal'], hab: ['habits', 'x'] };
 
 /**
  * 🧩 Lists › Activity list: every activity and sub-activity of the Current and Ideal schedules and every habit and
@@ -18,16 +18,16 @@ export function ActivityList() {
   const scoped = useScopedList();
   const cats = S[PROD_CATS_KEY] || [];
   const nav = useContext(NavCtx);
-  const sch = scoped('sch'), schi = scoped('schi'), hab = scoped('hab');
-  const all = useMemo(() => activities({ sch, schi, hab }), [sch, schi, hab]);
+  const lists = actLists(scoped);
+  const all = activities(lists);
   const [q, setQ] = useState('');
   const [where, setWhere] = useState<'' | 'sch' | 'schi' | 'hab' | 'many'>('');
   const [level, setLevel] = useState<'' | 'main' | 'sub'>('');
   const [edit, setEdit] = useState<Activity | null>(null);
   const shown = all.filter((a) => (!q.trim() || a.name.toLowerCase().includes(q.trim().toLowerCase()))
-    && (!where || (where === 'many' ? a.uses.length > 1 : a.uses.some((u) => u.k === where)))
+    && (!where || (where === 'many' ? a.uses.length > 1 : a.uses.some((u) => (where === 'schi' ? u.k !== 'sch' && u.k !== 'hab' : u.k === where))))
     && (!level || a.uses.some((u) => u.main === (level === 'main'))));
-  const count = (k: string) => all.filter((a) => a.uses.some((u) => u.k === k)).length;
+  const count = (k: string) => all.filter((a) => a.uses.some((u) => (k === 'schi' ? u.k !== 'sch' && u.k !== 'hab' : u.k === k))).length;
 
   return (
     <>
@@ -82,7 +82,7 @@ export function ActivityList() {
           if (r) photos.set(`${u.k}|${r.id}`, await own(u.k, r));
         }
         const itemPhoto = !ch.photo ? null : ch.photo.url || String(ch.photo.id || '').startsWith('chk-') ? ch.photo : await copyAtt(ch.photo, `chk-${Date.now()}`);
-        const lists = applyToSchedules({ sch: list('sch'), schi: list('schi') }, edit.key, ch, (k, r) => photos.get(`${k}|${r.id}`) ?? r.photo, itemPhoto);
+        const lists = applyToSchedules(actLists(list), edit.key, ch, (k, r) => photos.get(`${k}|${r.id}`) ?? r.photo, itemPhoto);
         Object.entries(lists).forEach(([k, rows]) => setKey(k, rows));
         for (const u of edit.uses.filter((x) => x.k === 'hab')) {
           const h = list('hab').find((x: any) => String(x.id) === String(u.id));

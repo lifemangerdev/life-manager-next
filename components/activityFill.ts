@@ -1,6 +1,6 @@
 'use client';
 import { useStore } from '@/lib/store';
-import { activityNamed } from '@/lib/activityList';
+import { activityNamed, actLists } from '@/lib/activityList';
 import { copyAtt, setSplitValue } from './Crud';
 
 /**
@@ -11,7 +11,7 @@ import { copyAtt, setSplitValue } from './Crud';
  */
 export function useActivityFill(k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'hab' | 'tt', nameField: string) {
   const { list, patch } = useStore();
-  const find = (name: any) => activityNamed({ sch: list('sch'), schi: list('schi'), hab: list('hab') }, name);
+  const find = (name: any) => activityNamed(actLists(list), name);
   const onChange = (form: HTMLFormElement, name: string) => {
     if (name !== nameField) return;
     const box = form.elements.namedItem(nameField) as HTMLInputElement | null;

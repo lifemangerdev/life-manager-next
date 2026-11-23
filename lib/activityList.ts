@@ -3,7 +3,13 @@
  * 'Sub' items, and habits and sub-habits — each once, by name, with where it's used. Editing one here changes its
  * name, duration, photo and notes everywhere it's used (a sub-activity's notes are its `n`).
  */
-export type Use = { k: 'sch' | 'schi' | 'hab'; id: any; where: string; main: boolean };
+/** every schedule: 🗓️ Current, and the ideal ones (✨ early morning, 🦉 night owl, assisted, self-dependent, night owl self-dependent) */
+export const SCHED_KEYS = ['sch', 'schi', 'scho', 'scha', 'schs', 'schos'] as const;
+export type SchedKey = typeof SCHED_KEYS[number];
+export type Lists = Partial<Record<SchedKey | 'hab', any[]>>;
+/** The lists the Activity list reads, from the store. */
+export const actLists = (list: (k: string) => any[]): Lists => Object.fromEntries([...SCHED_KEYS, 'hab'].map((k) => [k, list(k)]));
+export type Use = { k: SchedKey | 'hab'; id: any; where: string; main: boolean };
 export type Activity = { key: string; name: string; photo: any; mins: number | null; notes: string; delegatable: boolean; uses: Use[]; cat?: string };
 /** notes: undefined leaves each place's own notes as they are */
 export type Change = { name: string; mins: number | null; photo: any; notes?: string; delegatable?: boolean; cat?: string }; // cat: its life area (category), everywhere; undefined leaves each as it is
@@ -13,10 +19,10 @@ const num = (v: any) => (v === '' || v == null || Number.isNaN(+v) || +v <= 0 ? 
 const toM = (t: any) => { const [h, m] = String(t || '').split(':').map(Number); return Number.isNaN(h) ? -1 : h * 60 + (m || 0); };
 /** A main activity's length: its minimum duration, else start to end. */
 const span = (r: any) => num(r.minDur) ?? (r.from && r.to && toM(r.from) >= 0 && toM(r.to) >= 0 ? ((toM(r.to) - toM(r.from) + 1440) % 1440) || null : null);
-const LABEL = { sch: ['🗓️', 'Current schedule'], schi: ['✨', 'Ideal schedule'], hab: ['🎯', 'Habit'] } as const;
+const LABEL = { sch: ['🗓️', 'Current schedule'], schi: ['✨', 'Ideal schedule (early morning)'], scho: ['🦉', 'Ideal schedule (night owl)'], scha: ['🤝', 'Ideal schedule (assisted)'], schs: ['💪', 'Ideal schedule (self-dependent)'], schos: ['🌙', 'Ideal schedule (night owl) (self-dependent)'], hab: ['🎯', 'Habit'] } as const;
 
 /** Every activity, sub-activity, habit and sub-habit, once each (by name), A–Z. */
-export function activities(lists: { sch?: any[]; schi?: any[]; hab?: any[] }): Activity[] {
+export function activities(lists: Lists): Activity[] {
   const by = new Map<string, Activity>();
   const put = (name: string, photo: any, mins: any, use: Use, notes?: any, cat?: any, delegatable?: boolean) => {
     const key = norm(name);
@@ -30,7 +36,7 @@ export function activities(lists: { sch?: any[]; schi?: any[]; hab?: any[] }): A
     if (!a.uses.some((u) => u.k === use.k && String(u.id) === String(use.id) && u.main === use.main)) a.uses.push(use);
     by.set(key, a);
   };
-  (['sch', 'schi'] as const).forEach((k) => (lists[k] || []).forEach((r) => {
+  SCHED_KEYS.forEach((k) => (lists[k] || []).forEach((r) => {
     if (r.arch) return;
     put(r.title, r.photo, span(r), { k, id: r.id, where: `${LABEL[k][0]} ${LABEL[k][1]}${r.from ? ` · ${r.from}` : ''}`, main: true }, r.notes, r.cat, r.delegatable);
     if (Array.isArray(r.sub)) r.sub.forEach((x: any) => { if (x && typeof x.t === 'string') put(x.t, x.p, x.m, { k, id: r.id, where: `${LABEL[k][0]} ${r.title || 'Untitled'}`, main: false }, x.n, x.c || r.cat, x.delegatable); });
@@ -49,17 +55,17 @@ export function activities(lists: { sch?: any[]; schi?: any[]; hab?: any[] }): A
  * photo (`rowPhoto(k, row)` gives an activity its own copy of the photo). Only the lists that changed come back.
  * Current schedule activities keep their start and end times (they have no separate duration).
  */
-export function applyToSchedules(lists: { sch?: any[]; schi?: any[] }, key: string, ch: Change, rowPhoto: (k: string, r: any) => any, itemPhoto: any) {
+export function applyToSchedules(lists: Lists, key: string, ch: Change, rowPhoto: (k: string, r: any) => any, itemPhoto: any) {
   const out: Record<string, any[]> = {};
   const now = new Date().toISOString();
-  (['sch', 'schi'] as const).forEach((k) => {
+  SCHED_KEYS.forEach((k) => {
     let hit = false;
     const rows = (lists[k] || []).map((r) => {
       const isIt = norm(r.title) === key, inSub = Array.isArray(r.sub) && r.sub.some((x: any) => norm(x?.t) === key);
       if (!isIt && !inSub) return r;
       hit = true;
       let row = { ...r, edited: now };
-      if (isIt) row = { ...row, ...(ch.delegatable !== undefined ? { delegatable: ch.delegatable } : {}), title: ch.name, photo: rowPhoto(k, r), ...(k === 'schi' ? { minDur: ch.mins ?? '' } : {}), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}) };
+      if (isIt) row = { ...row, ...(ch.delegatable !== undefined ? { delegatable: ch.delegatable } : {}), title: ch.name, photo: rowPhoto(k, r), ...(k !== 'sch' ? { minDur: ch.mins ?? '' } : {}), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}) };
       if (inSub) row.sub = r.sub.map((x: any) => {
         if (norm(x?.t) !== key) return x;
         const { p, m, ...rest } = x;
@@ -77,7 +83,7 @@ export function applyToSchedules(lists: { sch?: any[]; schi?: any[] }, key: stri
 }
 
 /** The Activity list's activity by this name (any case and spacing), or undefined. */
-export const activityNamed = (lists: { sch?: any[]; schi?: any[]; hab?: any[] }, name: any) => {
+export const activityNamed = (lists: Lists, name: any) => {
   const key = norm(name);
   return key ? activities(lists).find((a) => a.key === key) : undefined;
 };

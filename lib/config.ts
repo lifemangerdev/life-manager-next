@@ -5,7 +5,7 @@ import { MEAL_SLOTS } from './meals';
 import { isSealed } from './vault';
 import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon, SUB_SEP, uniqByName } from './categories';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from './countries';
-import { activities } from './activityList';
+import { activities, actLists } from './activityList';
 
 export type Field = {
   n: string; // key stored on the row
@@ -556,7 +556,7 @@ const PLACE_AT_OPTS = (l: (k: string) => any[]): [string, string][] => [...ROOM_
 const ROOM_F: Field = f('room', 'Room', '🛏️', 'ref', { ref: 'room', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, noCol: true, hide: true });
 // 🧩 an activity's name: pick one from Lists › Activity list (linked by name: its category, photo, notes and more come
 // with it), or type a new one to create it
-const ACT_NAMES = (l: (k: string) => any[]) => activities({ sch: l('sch'), schi: l('schi'), hab: l('hab') }).map((a) => a.name);
+const ACT_NAMES = (l: (k: string) => any[]) => activities(actLists(l)).map((a) => a.name);
 // 🥦 healthy or unhealthy: asked when adding a dish and when logging a meal (Food logger)
 const HEALTH_F = f('health', 'Healthy or unhealthy?', '🥦', 'select', { o: ['🟢 Healthy', '🔴 Unhealthy'], pills: true, filter: true });
 const SCH_F: Field[] = [f('title', 'Activity', '🗓️', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], create: 'activity', ph: 'Pick from your Activity list, or type a new one' }), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place', refExtra: ROOM_OPTS }), ROOM_F, SOUND_F, f('uses', 'Using', '🧰', 'links', { opt: true, links: [['sw', 'name', '💻 Software', 'photo'], ['bud', 'name', '💰 Budget', 'photo']], ph: 'Search your software and budget items' }), f('why', 'Why', '💭', 'text', { opt: true, ph: 'To… e.g. start the day early' }), f('sub', 'Sub', '☑️', 'checklist', { opt: true, reset: true, miss: true, budLink: true, subCat: true }), f('notes', 'Notes', '🗒️')];
