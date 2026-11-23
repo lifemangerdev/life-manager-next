@@ -19,7 +19,7 @@ it('✨ Features is a work-only Lists tab, with status tabs from Idea to Release
   const sub = NAV.find((x) => x.k === 'lists')!.subs.find((s) => s.k === 'feat');
   expect(sub).toMatchObject({ t: 'Features', scope: 'work' });
   expect(FEAT_STATUS).toEqual(['Idea', 'Planned', 'In progress', 'Testing', 'Released', 'On hold', 'Dropped']);
-  expect(C.feat.f.map((f) => f.n)).toEqual(expect.arrayContaining(['title', 'biz', 'mod', 'status', 'prio', 'effort', 'why', 'target', 'rel', 'ver']));
+  expect(C.feat.f.map((f) => f.n)).toEqual(expect.arrayContaining(['title', 'photo', 'biz', 'status', 'prio', 'effort', 'why', 'target', 'rel', 'ver']));
   expect(inScope(C.feat, rows.feat[1], 'life')).toBe(false);
   expect(inScope(C.feat, rows.feat[1], 'work')).toBe(true);
   const { Features } = await import('@/components/pages/lists');
@@ -28,4 +28,13 @@ it('✨ Features is a work-only Lists tab, with status tabs from Idea to Release
   expect(html).toMatch(/🗂️ All features \(3\)/);
   expect(html).toMatch(/🛠️ In progress \(1\)/);
   expect(html).toMatch(/🚀 Released \(1\)/);
+});
+
+it('✨ a feature has a cover photo, and no longer asks Module / area or Type', async () => {
+  const { C } = await import('@/lib/config');
+  const ns = C.feat.f.map((f) => f.n);
+  expect(ns).not.toContain('mod');
+  expect(ns).not.toContain('ftype');
+  expect(C.feat.f.find((f) => f.n === 'photo')).toMatchObject({ t: 'file', img: true, opt: true });
+  expect(C.feat.sections![0][1]).toEqual(['title', 'photo', 'biz', 'status', 'prio', 'effort']);
 });

@@ -1680,8 +1680,8 @@ export const C: Record<string, Collection> = {
   // ✨ Lists › Features (work): the features of your products / businesses, from idea to release
   feat: { f: [f('title', 'Feature', '✨', 'text', { wide: true, ph: 'e.g. Dark mode, Export to Excel, UPI payments' }),
     f('biz', 'Product / business', '🏢', 'ref', { ref: 'biz', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true }),
-    f('mod', 'Module / area', '🧩', 'combo', { opt: true, filter: true, from: [['feat', 'mod']], ph: 'e.g. Billing, Onboarding, Reports' }),
-    f('ftype', 'Type', '🏷️', 'select', { o: ['New feature', 'Improvement', 'Bug fix', 'Integration', 'Design / UX'], none: '—', opt: true, filter: true }),
+    // 🖼️ a cover photo for the feature (a screenshot or mock-up)
+    f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true }),
     f('status', 'Status', '🔖', 'select', { o: FEAT_STATUS, filter: true }),
     f('prio', 'Priority', '🚦', 'select', { o: ['Must have', 'Should have', 'Nice to have'], ranked: true, none: '—', opt: true, filter: true }),
     f('effort', 'Effort', '🏋️', 'select', { o: ['Small', 'Medium', 'Large', 'Extra large'], ranked: true, none: '—', opt: true, filter: true }),
@@ -1696,9 +1696,9 @@ export const C: Record<string, Collection> = {
     f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }),
     f('notes', 'Notes', '🗒️')],
     sections: [
-      ['📝 Main', ['title', 'biz', 'mod', 'ftype', 'status', 'prio', 'effort']],
+      ['📝 Main', ['title', 'photo', 'biz', 'status', 'prio', 'effort']],
       ['🎯 Why & when', ['req', 'why', 'target', 'rel', 'ver', 'spec']],
-      ['🗂️ Other', ['tags', 'notes']],
+      ['🗂️ Other', ['__pics', 'tags', 'notes']],
     ] },
   comp: { f: [f('name', 'Competitor', '⚔️', 'text', { ph: 'e.g. Zomato, a rival studio down the road' }),
     f('logo', 'Logo', '🖼️', 'file', { img: true, opt: true }),
