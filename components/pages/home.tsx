@@ -133,6 +133,9 @@ export function Scratchpad() {
   );
 }
 
+/** 🏠 Overview's panels that fold, with the title each shows when folded. */
+const OV_CELLS: [string, string][] = [['weather', '🌤️ Weather'], ['goals', '✅ Today’s tasks & goals'], ['sched', '📅 Today’s schedule'], ['habits', '🔁 Habit tracker'], ['diet', '🥗 Today’s diet plan'], ['workout', '🏋️ Today’s workout plan'], ['groom', '👕 Today’s grooming'], ['prob', '🧱 Active problems']];
+
 export function Home() {
   const { S, list } = useStore();
   const { photos: everyPhoto } = usePhotos();
@@ -166,6 +169,31 @@ export function Home() {
   const setView = (k: 'passed' | 'left', bars: boolean) => setLifeView((f) => { const n = { ...f, [k]: bars ? 'bars' : undefined }; try { localStorage.setItem('lifemgr-life-view', JSON.stringify(n)); } catch {} return n; });
   const viewPick = (k: 'passed' | 'left') => <LifeViewPick bars={lifeView[k] === 'bars'} onPick={(b) => setView(k, b)} />;
   const setFold = (k: 'passed' | 'left', v: boolean) => setLifeFold((f) => { const n = { ...f, [k]: v }; try { localStorage.setItem('lifemgr-life-fold', JSON.stringify(n)); } catch {} return n; });
+  // ▾ each of today's panels folds to a one-line title (remembered in this browser); ⊟ Collapse all / ⊞ Expand all does them and the life cards at once
+  const [ovFold, setOvFold] = useState<Record<string, boolean>>({});
+  useEffect(() => { try { setOvFold(JSON.parse(localStorage.getItem('lifemgr-ov-fold') || '{}') || {}); } catch {} }, []);
+  const saveOv = (n: Record<string, boolean>) => { try { localStorage.setItem('lifemgr-ov-fold', JSON.stringify(n)); } catch {} return n; };
+  const foldOv = (k: string, v: boolean) => setOvFold((f) => saveOv({ ...f, [k]: v }));
+  const anyOpen = OV_CELLS.some(([k]) => !ovFold[k]) || (lifeDay >= 0 && (!lifeFold.passed || !lifeFold.left));
+  const foldAllOv = (v: boolean) => {
+    setOvFold(saveOv(Object.fromEntries(OV_CELLS.map(([k]) => [k, v]))));
+    setLifeFold(() => { const n = { passed: v, left: v }; try { localStorage.setItem('lifemgr-life-fold', JSON.stringify(n)); } catch {} return n; });
+  };
+  const cell = (k: string, order: number, node: ReactNode, cls = '', onBody?: (e: React.MouseEvent) => void) => {
+    const label = OV_CELLS.find(([x]) => x === k)![1];
+    return (
+      <div className={'ov-cell' + cls} style={{ order }}>
+        {ovFold[k] ? (
+          <button type="button" className="life life-min ov-min" onClick={() => foldOv(k, false)} title="Show it" aria-expanded={false}>{label} <span className="life-tog" aria-hidden="true">▸</span></button>
+        ) : (
+          <div className="ov-wrap" onClick={onBody}>
+            <button type="button" className="life-x ov-x" onClick={(e) => { e.stopPropagation(); foldOv(k, true); }} title="Make this smaller" aria-label={`Collapse ${label}`} aria-expanded>▾</button>
+            {node}
+          </div>
+        )}
+      </div>
+    );
+  };
 
   return (
     <>
@@ -173,18 +201,23 @@ export function Home() {
     {/* 📅 today at a glance, two by two: weather | overdue, today's tasks and goals, Buy ASAP; today's schedule | habit tracker;
         today's diet plan | today's workout plan */}
     {/* two columns that don't share row heights, so a short card leaves no gap under it; on a phone one column, in order 1–6 */}
+    <div className="lbar ov-foldall" style={{ justifyContent: 'flex-end', margin: '0 0 8px' }}>
+      {anyOpen
+        ? <button type="button" className="fclear" onClick={() => foldAllOv(true)} title="Fold every panel to its title">⊟ Collapse all</button>
+        : <button type="button" className="fclear" onClick={() => foldAllOv(false)} title="Open every panel">⊞ Expand all</button>}
+    </div>
     <div className="ov-grid">
       <div className="ov-col">
-        <div className="ov-cell" style={{ order: 1 }}><Weather onSettings={() => nav('set', 'x')} /></div>
-        <div className="ov-cell" style={{ order: 3 }}><TodaySchedulePanel onOpen={() => nav('sched', 'ideal')} /></div>
-        <div className="ov-cell ov-diet" style={{ order: 5 }} onClick={(e) => { if (!(e.target as HTMLElement).closest('a, button')) nav('diet', 'x'); }}><TodaysDiet /></div>
-        <div className="ov-cell" style={{ order: 7 }}><GroomingTodayPanel onOpen={() => nav('lists', 'cloth')} /></div>
+        {cell('weather', 1, <Weather onSettings={() => nav('set', 'x')} />)}
+        {cell('sched', 3, <TodaySchedulePanel onOpen={() => nav('sched', 'ideal')} />)}
+        {cell('diet', 5, <TodaysDiet />, ' ov-diet', (e) => { if (!(e.target as HTMLElement).closest('a, button')) nav('diet', 'x'); })}
+        {cell('groom', 7, <GroomingTodayPanel onOpen={() => nav('lists', 'cloth')} />)}
       </div>
       <div className="ov-col">
-        <div className="ov-cell ov-today-r" style={{ order: 2 }}><GoalsOverview today open={(level) => nav(level === 'todo' ? 'todo' : 'goals', 'x')} /></div>
-        <div className="ov-cell" style={{ order: 4 }}><TodayHabitsPanel onOpen={() => nav('habits', 'x')} /></div>
-        <div className="ov-cell" style={{ order: 6 }}><TodayWorkoutPanel onOpen={() => nav('health', 'x')} /></div>
-        <div className="ov-cell" style={{ order: 8 }}><ActiveProblemsPanel onOpen={() => nav('lists', 'prob')} /></div>
+        {cell('goals', 2, <GoalsOverview today open={(level) => nav(level === 'todo' ? 'todo' : 'goals', 'x')} />, ' ov-today-r')}
+        {cell('habits', 4, <TodayHabitsPanel onOpen={() => nav('habits', 'x')} />)}
+        {cell('workout', 6, <TodayWorkoutPanel onOpen={() => nav('health', 'x')} />)}
+        {cell('prob', 8, <ActiveProblemsPanel onOpen={() => nav('lists', 'prob')} />)}
       </div>
     </div>
     {lifeDay >= 0 ? (
