@@ -11,6 +11,7 @@ import { bizCatList, bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues, placeTitle } 
 import { askHave, budHave, haveStock, stockAs, stockText } from '@/lib/budstock';
 import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodIcon, renameCat, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
+import { VendorCompare } from '../VendorCompare';
 import { moneyOut, OUT_ICON, OUT_KINDS, OUT_PAGE, OutKind, OutRow } from '@/lib/moneyout';
 import { NavCtx } from '@/lib/navigation';
 import { dineOutMeal } from '@/lib/dineOut';
@@ -367,6 +368,8 @@ export function BudgetItemPage({ b, onClose, onEdit }: { b: any; onClose: () => 
         <CostBreakdown b={b} />
         {b.notes ? <RichText text={b.notes} /> : null}
       </div>
+      {/* ⚖️ vendors' offers side by side: price, material, quantity… */}
+      <VendorCompare b={b} />
       <h3>🧾 Transactions ({shown.length})</h3>
       <div className="fbar">
         <input type="search" aria-label="Search budget transactions" placeholder="Search transactions…" value={query} onChange={(e) => setQuery(e.target.value)} />
