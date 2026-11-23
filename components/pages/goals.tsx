@@ -229,6 +229,43 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const shownTasks = byPrio.slice(0, taskLimit);
   const [openKids, setOpenKids] = useState<Set<string>>(new Set());
   const flipKids = (r: any) => setOpenKids((o) => { const n = new Set(o); if (n.has(String(r.id))) n.delete(String(r.id)); else n.add(String(r.id)); return n; });
+  // ▾ / ▸ each section folds by its title (remembered in this browser); ⊟ Collapse all / ⊞ Expand all does every section and sub-task list
+  const FOLD_KEY = compact ? 'lifemgr-goalsov-shut-today' : 'lifemgr-goalsov-shut';
+  const [shut, setShut] = useState<Set<string>>(new Set());
+  useEffect(() => { try { setShut(new Set(JSON.parse(localStorage.getItem(FOLD_KEY) || '[]'))); } catch {} }, [FOLD_KEY]);
+  const saveShut = (n: Set<string>) => { try { localStorage.setItem(FOLD_KEY, JSON.stringify([...n])); } catch {} return n; };
+  const flipSec = (key: string) => setShut((o) => { const n = new Set(o); if (n.has(key)) n.delete(key); else n.add(key); return saveShut(n); });
+  const SECS = ['today', 'overdue', 'tomorrow', 'vision', 'goals', 'todo', 'asap', 'arch'];
+  const allShut = SECS.every((k) => shut.has(k));
+  const foldAllSecs = (close: boolean) => {
+    setShut(saveShut(new Set(close ? SECS : [])));
+    setOpenKids(close ? new Set() : new Set(tasks.filter((r: any) => kidsOf(r).length).map((r: any) => String(r.id))));
+  };
+  const secCls = (key: string, cls = 'card ov-sec') => cls + (shut.has(key) ? ' ov-shut' : '');
+  const foldH = (key: string, name: string) => ({
+    className: 'ov-fold-h', role: 'button', tabIndex: 0, 'aria-expanded': !shut.has(key), title: shut.has(key) ? `Show ${name}` : `Hide ${name}`,
+    onClick: () => flipSec(key), onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flipSec(key); } },
+  });
+  // 🗄️ archive: off every list here (a task takes its sub-tasks with it), into 🗄️ Archived at the end; ↩️ brings it back
+  const now = () => new Date().toISOString();
+  const archiveTask = (r: any) => {
+    const kind = r.overviewGoal ? 'goal' : 'todo', row = r.overviewGoal || r;
+    const ids = new Set<string>([String(row.id)]);
+    let grew = true;
+    while (grew) { grew = false; list(kind).forEach((x: any) => { if (x.parent && ids.has(String(x.parent)) && !ids.has(String(x.id)) && !x.arch && x.status !== 'Completed') { ids.add(String(x.id)); grew = true; } }); }
+    list(kind).filter((x: any) => ids.has(String(x.id))).forEach((x: any) => patch(kind, x.id, { arch: true, ...(String(x.id) === String(row.id) ? {} : { archBy: String(row.id) }), edited: now() }));
+  };
+  const unarchive = (kind: 'todo' | 'goal' | 'bud', r: any) => {
+    patch(kind, r.id, { arch: false, edited: now() });
+    if (kind !== 'bud') list(kind).filter((x: any) => x.arch && String(x.archBy || '') === String(r.id)).forEach((x: any) => patch(kind, x.id, { arch: false, archBy: '', edited: now() }));
+  };
+  const archBtn = (onArch: () => void, name: string) => <button type="button" className="fclear ov-arch" title="Archive it (🗄️ Archived, at the end)" aria-label={`Archive ${name}`} onClick={(e) => { e.stopPropagation(); onArch(); }}>🗄️</button>;
+  // 🗄️ what's archived (a sub-task archived with its task goes back with it, so it isn't listed on its own)
+  const archived = [
+    ...list('goal').filter((g: any) => g.arch && !g.archBy && onSide(g, side) && matches(g)).map((g: any) => ['goal', g, g.kind === 'Todo' ? '✅ Task' : '🏔️ Goal', safeText(g.title)] as const),
+    ...list('todo').filter((r: any) => r.arch && !r.archBy && (side === '*' || [side, 'both'].includes(rowScope(C.todo, r))) && matches(r)).map((r: any) => ['todo', r, '✅ Task', String(r.text || '')] as const),
+    ...list('bud').filter((b: any) => b.arch && b.important && b.urgent && onSide(b, side) && matches(b)).map((b: any) => ['bud', b, '⚡ Buy ASAP', safeText(b.name)] as const),
+  ].sort((a, b) => String(b[1].edited || '').localeCompare(String(a[1].edited || '')));
   // 🧭 a row's area, 📍 its place and 🤝 who it's delegated to, as words (for its sentence and for sorting)
   const areaOf = (k: 'goal' | 'todo', r: any) => String((k === 'goal' ? (r.area ? prodLabel(list(PROD_CATS_KEY), r.area) : r.wcat || '') : todoCatLabel(list, r)) || '');
   const placeOf = (r: any) => {
@@ -288,6 +325,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
             </div>
             {noDue ? null : dueChip(sourceKind, sourceRow, r.text || 'task')}
             {chip(sourceKind, sourceRow, r.text || 'task')}
+            {archBtn(() => archiveTask(r), r.text || 'this task')}
           </div>
         </li>
         {open ? kids.map((x: any) => taskRow(x, depth + 1, next)) : null}
@@ -323,6 +361,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         </div>
         {noDue ? null : dueChip('goal', g, safeText(g.title) || 'goal')}
         {chip('goal', g, safeText(g.title) || 'goal')}
+        {archBtn(() => patch('goal', g.id, { arch: true, edited: now() }), safeText(g.title) || 'this goal')}
       </div>
     </li>
   );
@@ -337,6 +376,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         <small className="mu ov-row-category">{[price(b) ? money(price(b) * (+b.qty || 1)) : '', +b.qty > 1 ? `× ${b.qty}` : '', budHave(b) ? `📦 have ${budHave(b)} of ${budNeed(b)}` : ''].filter(Boolean).join(' · ')}</small>
         {dueChip('bud', b, safeText(b.name) || 'item')}
         <button type="button" className="fclear" title="Bought: mark it in stock (it leaves this list)" onClick={() => patch('bud', b.id, { ...stockAs(b, true), edited: new Date().toISOString() })}>🛒 Bought</button>
+        {archBtn(() => patch('bud', b.id, { arch: true, edited: now() }), safeText(b.name) || 'this item')}
       </div>
     </li>
   );
@@ -356,6 +396,9 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
       <div className="lbar" role="search" aria-label="Search Vision and Goals" style={{ gap: 8, marginBottom: 12 }}>
         <input type="search" aria-label="Search Vision and Goals" placeholder="Search vision, goals, tasks and Buy ASAP…" value={query} onChange={(e) => setQuery(e.target.value)} style={{ flex: 1, minWidth: 180 }} />
         {query ? <button type="button" className="fclear" onClick={() => setQuery('')}>Clear search</button> : null}
+        {allShut
+          ? <button type="button" className="fclear" onClick={() => foldAllSecs(false)} title="Open every section and sub-task list">⊞ Expand all</button>
+          : <button type="button" className="fclear" onClick={() => foldAllSecs(true)} title="Fold every section to its title">⊟ Collapse all</button>}
       </div>
       <div className="lbar ov-add">
         <button type="button" className="btn addbtn" onClick={() => goalApi.current?.add(sideDefaults(side))}>＋ Add</button>
@@ -397,14 +440,14 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           </Fragment>
         )) : rows.map(row));
         if (day === 'overdue' && !dayGoals.length && !dayTasks.length && !query.trim()) return (
-          <section key={day} className="card ov-sec" aria-label={aria}>
-            <div className="ov-h"><h3>{label} <span className="mu">(0)</span></h3></div>
+          <section key={day} className={secCls(day)} aria-label={aria}>
+            <div className="ov-h"><h3 {...foldH(day, aria)}>{label} <span className="mu">(0)</span></h3></div>
             <p className="mu">Nothing overdue 🎉</p>
           </section>
         );
         return (
-          <section key={day} className={'card ov-sec' + (day === 'overdue' && (dayGoals.length || dayTasks.length) ? ' ov-overdue' : '')} aria-label={aria}>
-            <div className="ov-h"><h3>{label} <span className="mu">({dayGoals.length + dayTasks.length})</span></h3>
+          <section key={day} className={secCls(day, 'card ov-sec' + (day === 'overdue' && (dayGoals.length || dayTasks.length) ? ' ov-overdue' : ''))} aria-label={aria}>
+            <div className="ov-h"><h3 {...foldH(day, aria)}>{label} <span className="mu">({dayGoals.length + dayTasks.length})</span></h3>
               {today0 ? <div className="ov-section-actions"><select className="ov-day-sort" aria-label={`Sort ${aria}`} value={sortBy} onChange={(e) => setDaySortBy(day, e.target.value)}>
                 <option value="mine">✋ My order (drag to arrange)</option>
                 <option value="place">📍 Place</option>
@@ -426,13 +469,13 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         );
       })}
       {compact ? taskEditor : <>
-      <section className="card ov-sec">
-        <div className="ov-h"><h3>🌟 Vision</h3><button type="button" className="fclear" onClick={() => open('vision')}>Open →</button></div>
+      <section className={secCls('vision')}>
+        <div className="ov-h"><h3 {...foldH('vision', 'Vision')}>🌟 Vision</h3><button type="button" className="fclear" onClick={() => open('vision')}>Open →</button></div>
         <StatementCard side={side} query={query} />
       </section>
-      <section className="card ov-sec">
+      <section className={secCls('goals')}>
         <div className="ov-h ov-goals-heading">
-          <h3>🏔️ Goals <span className="mu">({restGoals.length})</span></h3>
+          <h3 {...foldH('goals', 'Goals')}>🏔️ Goals <span className="mu">({restGoals.length})</span></h3>
           <div className="ov-section-actions">
             <select aria-label="Sort goals" value={goalSort} onChange={(e) => setGoalSort(e.target.value)}>
               <option value="mine">✋ My order (drag to arrange)</option>
@@ -462,8 +505,8 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         ) : <p className="mu">{query.trim() ? 'No goals match this search.' : goals.length ? 'Every open goal is in 📅 Today or ⚠️ Overdue above.' : 'No open goals.'}</p>}
         {more(restGoals.length, 'goals', 'goals')}
       </section>
-      <section className="card ov-sec">
-        <div className="ov-h"><h3>✅ Todo <span className="mu">({todoTasks.length})</span></h3><button type="button" className="fclear" onClick={() => open('todo')}>Open →</button></div>
+      <section className={secCls('todo')}>
+        <div className="ov-h"><h3 {...foldH('todo', 'Todo')}>✅ Todo <span className="mu">({todoTasks.length})</span></h3><button type="button" className="fclear" onClick={() => open('todo')}>Open →</button></div>
         {todoTasks.length ? (
           <ul className="ov-list">
             {shownTasks.map((r: any, i: number) => (
@@ -478,8 +521,8 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         {taskEditor}
       </section>
       </>}
-      <section className="card ov-sec">
-        <div className="ov-h"><h3>⚡ Buy ASAP <span className="mu">({asap.length})</span></h3><button type="button" className="fclear" onClick={() => nav('fin', 'budget#buy-asap')}>Open →</button></div>
+      <section className={secCls('asap')}>
+        <div className="ov-h"><h3 {...foldH('asap', 'Buy ASAP')}>⚡ Buy ASAP <span className="mu">({asap.length})</span></h3><button type="button" className="fclear" onClick={() => nav('fin', 'budget#buy-asap')}>Open →</button></div>
         {asap.length ? (
           <ul className="ov-list">
             {(allAsap ? asap : asap.slice(0, MAX)).map((b: any) => purchaseRow(b))}
@@ -487,6 +530,25 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         ) : <p className="mu">{query.trim() ? 'No urgent purchases match this search.' : <>Nothing to buy urgently 🎉 <small>(budget items marked Important and Urgent, and out of stock, show here)</small></>}</p>}
         {asap.length > MAX ? <button type="button" className="fclear ov-more" onClick={() => setAllAsap(!allAsap)}>{allAsap ? '− Show fewer' : `＋ Show ${asap.length - MAX} more items`}</button> : null}
       </section>
+      {/* 🗄️ Archived, last: to-dos, goals and Buy ASAP items put away; ↩️ brings one back (a task with its sub-tasks) */}
+      {compact ? null : (
+      <section className={secCls('arch', 'card ov-sec ov-archived')} aria-label="Archived">
+        <div className="ov-h"><h3 {...foldH('arch', 'Archived')}>🗄️ Archived <span className="mu">({archived.length})</span></h3></div>
+        {archived.length ? (
+          <ul className="ov-list">
+            {archived.map(([kind, r, what, name]) => (
+              <li key={`${kind}:${r.id}`} className="ov-row ov-arch-row">
+                <div className="ov-row-body ov-item-line">
+                  <span className="withpic">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : null}<span>{name || 'Untitled'}</span></span>
+                  <small className="mu">{what}{r.edited ? ` · archived ${fmtDate(String(r.edited).slice(0, 10))}` : ''}</small>
+                  <button type="button" className="fclear" aria-label={`Unarchive ${name || 'it'}`} onClick={() => unarchive(kind, r)}>↩️ Unarchive</button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="mu">{query.trim() ? 'Nothing archived matches this search.' : 'Nothing archived. 🗄️ on a to-do, goal or Buy ASAP item puts it here.'}</p>}
+      </section>
+      )}
     </div>
     </>
   );
