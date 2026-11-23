@@ -2173,7 +2173,9 @@ const MOBILE_LIST_FIRST = ['tt'];
 // lists that open as cards (photos / covers / posters) unless you've picked the table
 // lists whose gallery starts with ℹ️ Info off (just photo and name) until you switch it
 const NOINFO_FIRST = ['val'];
-const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank'];
+// a list that became a gallery first once more: the view picked before is forgotten once (its version here)
+const VIEW_RESET: Record<string, string> = { feat: 'gallery-1' };
+const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank', 'feat'];
 
 /* ---------- Sorting ---------- */
 
@@ -2589,6 +2591,10 @@ export function Crud({
   useEffect(() => {
     mobileRef.current = onMobile();
     try {
+      if (VIEW_RESET[pk] && localStorage.getItem(`lifemgr-viewreset-${pk}`) !== VIEW_RESET[pk]) {
+        localStorage.removeItem(viewKey); localStorage.removeItem(`lifemgr-view-m-${pk}`);
+        localStorage.setItem(`lifemgr-viewreset-${pk}`, VIEW_RESET[pk]);
+      }
       const v = localStorage.getItem(activeViewKey());
       if (v === 'table' || v === 'gallery' || v === 'list' || owns.some((_, i) => ownKey(i) === v)) setViewState(v);
       else if (mobileRef.current && firstOwn < 0) setViewState(MOBILE_LIST_FIRST.includes(k) ? 'list' : 'gallery');
