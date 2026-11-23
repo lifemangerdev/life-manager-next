@@ -1686,7 +1686,9 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
   const TWIN_KEYS = ['name', 'photo', 'sw', 'rec', 'use', 'useDays', 'days', 'ymon', 'mday', 'nw', 'kind', 'material', 'color', 'season', 'ideal', 'min', 'cur', 'merch'];
   // the minimum (cheapest) ~ ideal (best product) price, e.g. ₹349 ~ ₹429
   // the version picked at each price, where one is named
-  const versions = (r: any): [string, string, any][] => ([['🎯 Ideal', r.idealName, r.ideal], ['🛒 Current', r.curName, r.cur], ['🔻 Minimum', r.minName, r.min]] as [string, string, any][]).filter(([, n]) => String(n || '').trim());
+  // its name and 🔗 its link (a product page), either or both
+  const versions = (r: any): [string, string, any, string][] => ([['🎯 Ideal', r.idealName, r.ideal, r.idealUrl], ['🛒 Current', r.curName, r.cur, r.curUrl], ['🔻 Minimum', r.minName, r.min, r.minUrl]] as [string, string, any, string][]).filter(([, n, , u]) => String(n || '').trim() || String(u || '').trim());
+  const versionText = (n: string, u: string) => <>{String(n || '').trim() ? <LinkText text={n} /> : null}{String(u || '').trim() ? <>{String(n || '').trim() ? ' ' : null}<a href={String(u).trim()} target="_blank" rel="noopener noreferrer" title={String(u).trim()} onClick={(e) => e.stopPropagation()}>{String(n || '').trim() ? '🔗' : '🔗 Link'}</a></> : null}</>;
   const priceRange = (r: any) => [+r.min, +r.ideal].filter(Boolean).map(money).filter((v, i, a) => a.indexOf(v) === i).join(' ~ ');
   const twinRoot = (r: any) => String(r.twin && String(r.twin) !== String(r.id) ? r.twin : r.id);
   const twinsOf = (r: any) => list('bud').filter((x: any) => x.id !== r.id && (twinRoot(x) === twinRoot(r) || String(x.id) === twinRoot(r)));
@@ -1812,7 +1814,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
     const catList = b.share === 'Both' ? bothCats(list) : list(b.share === 'Work' ? BIZ_CATS_KEY : FIN_CATS_KEY);
     const when = `${b.rec || 'Monthly'}${b.rec === 'Weekly' && [].concat(b.days || []).length ? ` (${[].concat(b.days).map((d: string) => d.slice(0, 3)).join(', ')})` : ''}${budgetWhen(b)}`;
     const facts: [string, ReactNode][] = [
-      ...versions(b).map(([l, n, v]): [string, ReactNode] => [l, <><LinkText text={n} />{+v ? ` · ${money(v)}` : ''}</>]),
+      ...versions(b).map(([l, n, v, u]): [string, ReactNode] => [l, <>{versionText(n, u)}{+v ? ` · ${money(v)}` : ''}</>]),
       ...(priceRange(b) ? [['💰 Total price range', priceRange({ min: (+b.qty || 1) * +b.min, ideal: (+b.qty || 1) * +b.ideal })] as [string, ReactNode]] : []),
       ...(b.conId ? [['👤 Contact', list('con').find((c: any) => String(c.id) === String(b.conId))?.name || '—'] as [string, ReactNode]] : []),
       ...(b.plc ? [['📍 Place', placeTitle(list, b.plc) || '—'] as [string, ReactNode]] : []),
@@ -2050,7 +2052,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
         { l: 'Cost per use', ic: '♻️', after: 'use', cell: (r) => (costPerUse(r) ? fmAmt(costPerUse(r)) : null) },
         { l: 'Qty for work', ic: '💼', after: 'qty', cell: (r) => (r.share === 'Both' && +r.qtyWork ? r.qtyWork : null) },
         { l: 'Size', ic: '📐', after: 'qty', cell: (r) => sizeText(r) || null },
-        { l: 'Versions', ic: '🏷️', after: 'cur', cell: (r) => (versions(r).length ? versions(r).map(([l, n]) => <div key={l}>{l.split(' ')[0]} <LinkText text={n} /></div>) : null) },
+        { l: 'Versions', ic: '🏷️', after: 'cur', cell: (r) => (versions(r).length ? versions(r).map(([l, n, , u]) => <div key={l}>{l.split(' ')[0]} {versionText(n, u)}</div>) : null) },
         { l: 'Price range', ic: '💰', after: 'qty', cell: (r) => priceRange(r) || null, total: (rows) => priceRange({ min: rows.reduce((a: number, r: any) => a + (+r.min || 0), 0), ideal: rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0) }) },
         // when a weekly / monthly / quarterly / yearly budget falls
         { l: 'When', ic: '📅', after: 'rec', cell: (r) => (r.rec === 'Weekly' && [].concat(r.days || []).length ? [].concat(r.days).map((d: string) => d.slice(0, 3)).join(', ') : budgetWhen(r).replace(/^ \(|\)$/g, '') || null) },
