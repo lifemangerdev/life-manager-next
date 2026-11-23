@@ -174,9 +174,9 @@ export function Home() {
   useEffect(() => { try { setOvFold(JSON.parse(localStorage.getItem('lifemgr-ov-fold') || '{}') || {}); } catch {} }, []);
   const saveOv = (n: Record<string, boolean>) => { try { localStorage.setItem('lifemgr-ov-fold', JSON.stringify(n)); } catch {} return n; };
   const foldOv = (k: string, v: boolean) => setOvFold((f) => saveOv({ ...f, [k]: v }));
-  const anyOpen = OV_CELLS.some(([k]) => !ovFold[k]) || (lifeDay >= 0 && (!lifeFold.passed || !lifeFold.left));
+  const anyOpen = OV_CELLS.some(([k]) => !ovFold[k]) || !ovFold.day || (lifeDay >= 0 && (!lifeFold.passed || !lifeFold.left));
   const foldAllOv = (v: boolean) => {
-    setOvFold(saveOv(Object.fromEntries(OV_CELLS.map(([k]) => [k, v]))));
+    setOvFold(saveOv(Object.fromEntries([...OV_CELLS.map(([k]) => k), 'day'].map((k) => [k, v]))));
     setLifeFold(() => { const n = { passed: v, left: v }; try { localStorage.setItem('lifemgr-life-fold', JSON.stringify(n)); } catch {} return n; });
   };
   const cell = (k: string, order: number, node: ReactNode, cls = '', onBody?: (e: React.MouseEvent) => void) => {
@@ -220,6 +220,13 @@ export function Home() {
         {cell('prob', 8, <ActiveProblemsPanel onOpen={() => nav('lists', 'prob')} />)}
       </div>
     </div>
+    <Running compact onOpen={() => nav('timer', 'x')} />
+    {/* 🌅 The day: which day of your life, the years left and 📸 On this day, folded together (remembered) */}
+    <section className="ov-day" aria-label="The day">
+    <button type="button" className="life life-min ov-day-h" aria-expanded={!ovFold.day} onClick={() => foldOv('day', !ovFold.day)} title={ovFold.day ? 'Show the day' : 'Hide the day'}>
+      🌅 <b>The day</b>{ovFold.day && lifeDay >= 0 ? <span className="mu"> · Day {lifeDay.toLocaleString('en-IN')} of your life</span> : null} <span className="life-tog" aria-hidden="true">{ovFold.day ? '▸' : '▾'}</span>
+    </button>
+    {ovFold.day ? null : <>
     {lifeDay >= 0 ? (
       <>
       {lifeFold.passed ? (
@@ -284,8 +291,9 @@ export function Home() {
     ) : (
       <button className="mu" style={{ display: 'block', marginBottom: 14, background: 'none', border: 0, padding: 0, font: 'inherit', cursor: 'pointer', textAlign: 'left' }} onClick={() => nav('profile', 'x')}>🌱 Add your date of birth in Profile to see which day of your life today is</button>
     )}
-    <Running compact onOpen={() => nav('timer', 'x')} />
     <OnThisDay photos={photos} />
+    </>}
+    </section>
     {/* 🌟 your vision and mission statement (written in Goals) */}
     {S.mission?.vision || S.mission?.mission ? (
       <button type="button" className="card stmt show hstmt" onClick={() => nav('goals', 'x')} title="Open Goals">

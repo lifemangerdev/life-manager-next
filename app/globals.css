@@ -1389,3 +1389,6 @@ label.td-dish{flex-direction:row;align-items:center;color:var(--tx);font-size:14
 
 /* 🏔️ Vision and Goals › All: sections fold by their title; 🗄️ archive */
 .ov-fold-h{cursor:pointer;user-select:none}.ov-fold-h::before{content:'▾ ';color:var(--mu);font-size:.8em}.ov-shut .ov-fold-h::before{content:'▸ '}section.ov-shut>:not(.ov-h){display:none}section.ov-shut>.ov-h{margin-bottom:0}.ov-arch{padding:2px 6px}.ov-arch-row .ov-item-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+
+/* 🏠 Overview › 🌅 The day: the life cards and On this day, folded together */
+.ov-day>.ov-day-h b{color:var(--tx)}
