@@ -1823,6 +1823,8 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
       ...(sizeText(b) ? [['📐 Size', sizeText(b)] as [string, ReactNode]] : []),
       ...(b.baseUnit ? [['📏 Base unit', unitText(b.baseQty, b.baseUnit)] as [string, ReactNode]] : []),
       ...(b.buyUnit ? [['🛒 Purchase unit', buyUnitText(b)] as [string, ReactNode]] : []),
+      // 🧾 one purchase unit's price: purchase unit value × current price
+      ...(+b.buyQty && +b.cur ? [['🧾 Purchase price', <>{money(+b.buyQty * +b.cur)} <small className="mu">{+b.buyQty} × {money(+b.cur)}{b.buyUnit ? ` a ${b.buyUnit}` : ''}</small></>] as [string, ReactNode]] : []),
       ...(+b.qty > 1 || (b.share === 'Both' && +b.qtyWork) ? [['🔢 Qty', b.share === 'Both' && +b.qtyWork ? `👤 ${+b.qty || 0} + 💼 ${+b.qtyWork}` : b.qty] as [string, ReactNode]] : []),
       ...(variableLim(b, customersOf(b)) !== null ? [['👥 Per customer', money(budPrice(b) * (b.share === 'Both' && +b.qtyWork ? +b.qtyWork : +b.qty || 1))] as [string, ReactNode], ['👥 Active customers', customersOf(b)] as [string, ReactNode]] : []),
       ...(costPerUse(b) ? [[`♻️ Per use (${String(b.use).toLowerCase()})`, fmAmt(costPerUse(b))] as [string, ReactNode]] : []),
@@ -2045,7 +2047,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
         ['Total amount', <>{money(rows.reduce((a: number, r: any) => a + (+r.lim || 0), 0))}<small className="ftile-sub">{money(Math.round(rows.reduce((a: number, r: any) => a + monthlyCost(r), 0)))} per month</small></>],
       ]}
       tableHide={['important', 'urgent']}
-      tableOrder={['name', 'brands', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'buyQty', 'buyQtyWork', 'buyUnit', 'baseQty', 'baseUnit', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
+      tableOrder={['name', 'brands', 'merch', 'rec', 'use', 'Cost per use', 'qty', 'buyQty', 'buyQtyWork', 'buyUnit', 'Purchase price', 'baseQty', 'baseUnit', 'Qty for work', 'Price range', 'cur', 'lim', 'Cost breakdown', 'stock', 'ctype', 'cdir', 'nw', 'cat', 'area', 'work', 'kind', 'season', '*', 'notes', 'tags']}
       // the minimum and ideal prices show as one range (both are still asked in the form)
       hideCols={['ideal', 'min']}
       extra={[
@@ -2054,6 +2056,8 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
         { l: 'Cost per use', ic: '♻️', after: 'use', cell: (r) => (costPerUse(r) ? fmAmt(costPerUse(r)) : null) },
         { l: 'Qty for work', ic: '💼', after: 'qty', cell: (r) => (r.share === 'Both' && +r.qtyWork ? r.qtyWork : null) },
         { l: 'Size', ic: '📐', after: 'qty', cell: (r) => sizeText(r) || null },
+        // 🧾 one purchase unit's price: purchase unit value × current price (e.g. 100 × ₹1.65 = ₹165 a pack)
+        { l: 'Purchase price', ic: '🧾', after: 'buyUnit', cell: (r) => (+r.buyQty && +r.cur ? <>{money(+r.buyQty * +r.cur)} <small className="mu">{+r.buyQty} × {money(+r.cur)}{r.buyUnit ? ` a ${r.buyUnit}` : ''}</small></> : null) },
         { l: 'Versions', ic: '🏷️', after: 'cur', cell: (r) => (versions(r).length ? versions(r).map(([l, n, , u]) => <div key={l}>{l.split(' ')[0]} {versionText(n, u)}</div>) : null) },
         { l: 'Price range', ic: '💰', after: 'qty', cell: (r) => priceRange(r) || null, total: (rows) => priceRange({ min: rows.reduce((a: number, r: any) => a + (+r.min || 0), 0), ideal: rows.reduce((a: number, r: any) => a + (+r.ideal || 0), 0) }) },
         // when a weekly / monthly / quarterly / yearly budget falls
