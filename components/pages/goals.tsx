@@ -172,6 +172,8 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     return (goalSort === 'status' ? status || due : due || status) || (a.ord ?? 1e9) - (b.ord ?? 1e9);
   });
   const asap = list('bud').filter((b: any) => !b.arch && b.important && b.urgent && !b.stock && onSide(b, side) && matches(b));
+  // ⚡ Buy ASAP lists only the unscheduled ones: one with a date is a "Buy …" task on that day (📅 Today, ⚠️ Overdue, 🌅 Tomorrow or ✅ Todo)
+  const asapOpen = asap.filter((b: any) => !b.due);
   const openTasks = [
     ...list('todo').filter((r: any) => !r.arch && r.status !== 'Completed' && (side === '*' || [side, 'both'].includes(rowScope(C.todo, r)))),
     ...goalItems.filter((g: any) => g.kind === 'Todo').map((g: any) => ({
@@ -223,8 +225,9 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     if (!moved.length) return;
     placeManyIn(restGoals, moved, index).forEach((g: any, i: number) => { if (g.ord !== i) patch('goal', g.id, { ord: i, edited: new Date().toISOString() }); });
   });
-  // ✅ Todo: tasks only (⚡ Buy ASAP items have their own section), less those in 📅 Today / ⚠️ Overdue
-  const todoTasks = tasks.filter((r: any) => !r.overviewBudget && !inTodayOrOverdue(r.due));
+  // ✅ Todo: tasks, less those in 📅 Today / ⚠️ Overdue
+  // (a Buy ASAP item dated later than that is here too, as a "Buy …" task: ⚡ Buy ASAP lists only undated ones)
+  const todoTasks = tasks.filter((r: any) => !inTodayOrOverdue(r.due));
   const byPrio = todoTasks.filter((r: any) => !r.parent || !taskIds.has(String(r.parent))).sort((a: any, b: any) => prioOf(a) - prioOf(b));
   const shownTasks = byPrio.slice(0, taskLimit);
   const [openKids, setOpenKids] = useState<Set<string>>(new Set());
@@ -522,13 +525,13 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
       </section>
       </>}
       <section className={secCls('asap')}>
-        <div className="ov-h"><h3 {...foldH('asap', 'Buy ASAP')}>⚡ Buy ASAP <span className="mu">({asap.length})</span></h3><button type="button" className="fclear" onClick={() => nav('fin', 'budget#buy-asap')}>Open →</button></div>
-        {asap.length ? (
+        <div className="ov-h"><h3 {...foldH('asap', 'Buy ASAP')}>⚡ Buy ASAP <span className="mu">({asapOpen.length})</span></h3><button type="button" className="fclear" onClick={() => nav('fin', 'budget#buy-asap')}>Open →</button></div>
+        {asapOpen.length ? (
           <ul className="ov-list">
-            {(allAsap ? asap : asap.slice(0, MAX)).map((b: any) => purchaseRow(b))}
+            {(allAsap ? asapOpen : asapOpen.slice(0, MAX)).map((b: any) => purchaseRow(b))}
           </ul>
         ) : <p className="mu">{query.trim() ? 'No urgent purchases match this search.' : <>Nothing to buy urgently 🎉 <small>(budget items marked Important and Urgent, and out of stock, show here)</small></>}</p>}
-        {asap.length > MAX ? <button type="button" className="fclear ov-more" onClick={() => setAllAsap(!allAsap)}>{allAsap ? '− Show fewer' : `＋ Show ${asap.length - MAX} more items`}</button> : null}
+        {asapOpen.length > MAX ? <button type="button" className="fclear ov-more" onClick={() => setAllAsap(!allAsap)}>{allAsap ? '− Show fewer' : `＋ Show ${asapOpen.length - MAX} more items`}</button> : null}
       </section>
       {/* 🗄️ Archived, last: to-dos, goals and Buy ASAP items put away; ↩️ brings one back (a task with its sub-tasks) */}
       {compact ? null : (

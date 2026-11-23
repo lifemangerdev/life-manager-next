@@ -149,7 +149,9 @@ it('schedules Buy ASAP purchases without copying tasks and opens their budget ed
       due.dispatchEvent(new Event('change', { bubbles: true }));
     });
     expect(patch).toHaveBeenLastCalledWith('bud', 103, expect.objectContaining({ due: today() }));
-    await act(async () => ([...asap.querySelectorAll('button')].find((b) => b.textContent?.includes('Printer today')) as HTMLButtonElement).click());
+    // ⚡ Buy ASAP lists only undated items: a dated one is opened from its day
+    expect(asap.textContent).not.toContain('Printer today');
+    await act(async () => ([...section('TODAY').querySelectorAll('button')].find((b) => b.textContent?.includes('Printer today')) as HTMLButtonElement).click());
     expect(el.querySelector('[role="dialog"]')?.textContent).toContain('Printer today');
     expect((el.querySelector('.modal input[name="due"]') as HTMLInputElement)?.value).toBe(today());
   } finally {
