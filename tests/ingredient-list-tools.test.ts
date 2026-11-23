@@ -1,0 +1,51 @@
+// @vitest-environment jsdom
+import { createElement as h, act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { expect, it, vi } from 'vitest';
+
+(globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
+const g = 'Diet › Grocery';
+const data: Record<string, any[]> = {
+  bud: [
+    { id: 1, name: 'Paneer', cat: g, nPer: 100, nPro: 18, nCarb: 1.2, nFat: 21 },
+    { id: 2, name: 'Oats', cat: g, nPer: 100, nPro: 13, nCarb: 66, nFat: 7, nFib: 10 },
+    { id: 3, name: 'Almonds', cat: g, nPer: 10, nPro: 2.1, nFat: 5 },
+    { id: 4, name: 'Salt', cat: g },
+  ],
+  dish: [],
+};
+const patch = vi.fn((k: string, id: any, ch: any) => { Object.assign(data[k].find((x) => x.id === id), ch); });
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add: (k: string, r: any) => { (data[k] ||= []).push(r); }, del() {}, patch, setKey() {}, vault: 'off' };
+vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
+
+it('🧺 Ingredient list: 🔎 search and ↕️ sort by protein, carbs, fats, fiber (high to low, per 100) or A–Z', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.clear();
+  localStorage.setItem('tab', '');
+  const { Diet } = await import('@/components/pages/health');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Diet)); });
+  const tab = [...el.querySelectorAll('.sub button')].find((b) => /Ingredient list/.test(b.textContent || '')) as HTMLButtonElement;
+  await act(async () => { tab.click(); });
+  const names = () => [...el.querySelectorAll('.diet-ingredient-name')].map((x) => x.textContent);
+  const sel = el.querySelector('select[aria-label="Sort ingredients"]') as HTMLSelectElement;
+  const sort = async (v: string) => { await act(async () => { sel.value = v; sel.dispatchEvent(new Event('change', { bubbles: true })); }); };
+  await sort('nPro'); expect(names()).toEqual(['Almonds', 'Paneer', 'Oats', 'Salt']); // 21 g, 18 g, 13 g per 100
+  await sort('nCarb'); expect(names()[0]).toBe('Oats');
+  await sort('nFat'); expect(names()[0]).toBe('Almonds'); // 50 g per 100
+  await sort('nFib'); expect(names()[0]).toBe('Oats');
+  await sort('az'); expect(names()).toEqual(['Almonds', 'Oats', 'Paneer', 'Salt']);
+  const q = el.querySelector('input[aria-label="Search ingredients"]') as HTMLInputElement;
+  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(q, 'pan'); q.dispatchEvent(new Event('input', { bubbles: true })); });
+  expect(names()).toEqual(['Paneer']);
+  // 📄 Templates, and an ingredient's 📝 Notes start from the default one
+  await act(async () => { ([...el.querySelectorAll('[role=tab]')].find((b) => /Templates/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  expect(el.textContent).toContain('Ingredient templates');
+  expect(el.textContent).toContain('BENEFITS');
+  await act(async () => { ([...el.querySelectorAll('[role=tab]')].find((b) => /🧺 Ingredients/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  await act(async () => { (el.querySelector('button.diet-ingredient') as HTMLButtonElement).click(); });
+  expect(document.body.textContent).toContain('📝 Notes');
+  expect(document.querySelector('.ingr-notes .ed')!.innerHTML).toContain('SIDE EFFECTS');
+  await act(async () => { ([...document.querySelectorAll('.ingr-notes button')].find((b) => /Save notes/.test(b.textContent || '')) as HTMLButtonElement).click(); });
+  expect(data.bud[0].ingHtml).toContain('BENEFITS');
+});

@@ -2,8 +2,73 @@
 import { useState } from 'react';
 import { useStore } from '@/lib/store';
 import { dishMacros } from '@/lib/dishes';
-import { Empty, FullView } from './ui';
+import { Card, Empty, FullView } from './ui';
 import { AttImg } from './Crud';
+import { JournalTemplateEditor } from './pages/planner';
+
+/* ---------- 📄 Ingredient templates (like Words' templates): each ingredient's 📝 Notes start from one ---------- */
+const THREE = '<ol><li><br></li><li><br></li><li><br></li></ol>';
+export const ING_SECTIONS = ['BENEFITS', 'SIDE EFFECTS', 'HOW TO USE', 'HOW TO STORE', 'SUBSTITUTES', 'FACTS'];
+export const DEFAULT_ING_TEMPLATE = '<h3>About</h3><p><br></p>' + ING_SECTIONS.map((x) => `<h3>${x}</h3>${THREE}`).join('');
+/** The template an ingredient's notes start from: the one picked on it, else the ⭐ default, else the first (else the built-in). */
+export const ingTplFor = (list: (k: string) => any[], b: any, id?: string) => {
+  const ts = list('itpl');
+  const t = ts.find((x: any) => String(x.id) === String(id ?? b?.itpl ?? '')) || ts.find((x: any) => x.def) || ts[0];
+  return t?.html || DEFAULT_ING_TEMPLATE;
+};
+
+/** 📄 Diet › Ingredient list › Templates: several named templates (one ⭐ default) for ingredients' notes. */
+export function IngredientTemplates() {
+  const { list, add, patch, del: remove } = useStore();
+  const ts = list('itpl');
+  const [sel, setSel] = useState<string>(() => String((ts.find((x: any) => x.def) || ts[0])?.id ?? ''));
+  const cur = ts.find((x: any) => String(x.id) === sel) || ts[0];
+  const [ask, setAsk] = useState<null | 'new' | 'rename'>(null);
+  const [name, setName] = useState('');
+  const used = (t: any) => list('bud').filter((b: any) => String(b.itpl) === String(t.id)).length;
+  const create = () => {
+    const n = name.trim();
+    if (!n) return;
+    if (ask === 'rename' && cur) patch('itpl', cur.id, { name: n });
+    else { const id = Date.now(); add('itpl', { id, name: n, html: cur?.html || DEFAULT_ING_TEMPLATE, def: !ts.length, created: new Date().toISOString() }); setSel(String(id)); }
+    setAsk(null); setName('');
+  };
+  const makeDefault = (t: any) => ts.forEach((x: any) => { if (!!x.def !== (x.id === t.id)) patch('itpl', x.id, { def: x.id === t.id }); });
+  const del = (t: any) => {
+    remove('itpl', t.id);
+    list('bud').filter((b: any) => String(b.itpl) === String(t.id)).forEach((b: any) => patch('bud', b.id, { itpl: '' }));
+    const rest = ts.filter((x: any) => x.id !== t.id);
+    if (t.def && rest[0]) patch('itpl', rest[0].id, { def: true });
+    setSel(String(rest[0]?.id ?? ''));
+  };
+  return (
+    <Card title="📄 Ingredient templates">
+      <p className="mu" style={{ marginTop: 0, fontSize: 13 }}>An ingredient’s 📝 Notes (on its page) start from the template picked on it, else the ⭐ default. Add, remove or rename sections freely.</p>
+      <div className="sub" role="tablist" aria-label="Ingredient templates" style={{ flexWrap: 'wrap' }}>
+        {ts.map((t: any) => <button key={t.id} role="tab" aria-selected={cur?.id === t.id} className={cur?.id === t.id ? 'on' : ''} onClick={() => setSel(String(t.id))}>{t.def ? '⭐ ' : ''}{t.name} ({used(t)})</button>)}
+        <button type="button" onClick={() => { setAsk('new'); setName(''); }}>＋ New template</button>
+      </div>
+      {ask ? (
+        <div className="refadd" style={{ margin: '0 0 10px' }}>
+          <input autoFocus value={name} aria-label="Template name" placeholder={ask === 'new' ? 'New template’s name, e.g. Spice' : 'Template name'} onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); create(); } else if (e.key === 'Escape') setAsk(null); }} />
+          <button type="button" className="fclear" onClick={create}>{ask === 'new' ? 'Create' : 'Rename'}</button>
+          <button type="button" className="x" aria-label="Cancel" onClick={() => setAsk(null)}>✕</button>
+        </div>
+      ) : null}
+      {cur ? (
+        <>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 8 }}>
+            {cur.def ? <span className="tag">⭐ Default</span> : <button type="button" className="fclear" onClick={() => makeDefault(cur)}>⭐ Make default</button>}
+            <button type="button" className="fclear" onClick={() => { setAsk('rename'); setName(cur.name); }}>✏️ Rename</button>
+            {ts.length > 1 ? <button type="button" className="fclear" onClick={() => del(cur)}>✕ Delete</button> : null}
+          </div>
+          <JournalTemplateEditor key={cur.id} def={DEFAULT_ING_TEMPLATE} value={cur.html} onSave={(html) => patch('itpl', cur.id, { html, edited: new Date().toISOString() })} ph="Write this template…" />
+        </>
+      ) : <><p className="mu">The built-in template is used until you make your own:</p><JournalTemplateEditor key="builtin" def={DEFAULT_ING_TEMPLATE} value={DEFAULT_ING_TEMPLATE} onSave={(html) => add('itpl', { id: Date.now(), name: 'Ingredient', html: html || DEFAULT_ING_TEMPLATE, def: true, created: new Date().toISOString() })} ph="Write this template…" /></>}
+    </Card>
+  );
+}
 
 /** 🥗 an ingredient's nutrition fields (on its budget item): per so many base units */
 const MACROS: [string, string, string][] = [['nCal', '🔥 Calories', 'kcal'], ['nPro', '💪 Protein', 'g'], ['nCarb', '🍞 Carbs', 'g'], ['nFat', '🥑 Fats', 'g'], ['nFib', '🌾 Fiber', 'g']];
@@ -56,6 +121,21 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
         <div className="ingr-grid">
           {MACROS.map(([k, l, u]) => <label key={k}><span>{l}</span><span className="ingr-in">{box(k, '0', l)} <small className="mu">{u}</small></span></label>)}
         </div>
+      </div>
+      {/* 📝 its notes: a sheet that starts from its 📄 template (Ingredient list › Templates) */}
+      <div className="card ingr-notes">
+        <div className="lbar" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <h3 style={{ margin: 0 }}>📝 Notes</h3>
+          {list('itpl').length > 1 ? (
+            <select aria-label="Its template" value={String((list('itpl').find((t: any) => String(t.id) === String(b.itpl)) || list('itpl').find((t: any) => t.def) || list('itpl')[0])?.id ?? '')}
+              onChange={(e) => patch('bud', b.id, { itpl: e.target.value, edited: now() })} style={{ width: 'auto' }} title="The template its notes start from">
+              {list('itpl').map((t: any) => <option key={t.id} value={String(t.id)}>📄 {t.def ? '⭐ ' : ''}{t.name}</option>)}
+            </select>
+          ) : null}
+        </div>
+        <JournalTemplateEditor key={`${b.id}-${b.itpl || ''}`} def={ingTplFor(list, b)} value={b.ingHtml || ingTplFor(list, b)} ph="Notes about this ingredient…"
+          labels={['Save notes', 'Notes saved ✓', '↺ Start from template', 'Back to the template ✓']}
+          onSave={(html) => patch('bud', b.id, { ingHtml: html, edited: now() })} />
       </div>
       <div className="card">
         <div className="lbar" style={{ justifyContent: 'space-between', alignItems: 'center' }}>

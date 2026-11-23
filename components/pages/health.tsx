@@ -9,7 +9,7 @@ import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib
 import { MEAL_SLOTS, mealTimeFromTracker } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { BulkMeal } from '../BulkMeal';
-import { dishesWith, IngredientPage } from '../IngredientPage';
+import { dishesWith, IngredientPage, IngredientTemplates } from '../IngredientPage';
 import { dishCost, dishMacros, foodsOf, mealCost, mealQty, newDishes, planJoins, planLines, planText, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
@@ -99,15 +99,41 @@ function IngredientList() {
   const { list } = useStore();
   // 🧺 an ingredient opened as its page: its macro profile and the dishes made with it
   const [openId, setOpenId] = useState<any>(null);
+  // 🧺 the ingredients, or 📄 the templates their notes start from
+  const [tab, setTab] = useState<'list' | 'tpl'>('list');
+  const tabs = <div className="sub" role="tablist" aria-label="Ingredient list"><button role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>🧺 Ingredients</button><button role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button></div>;
   const groceries = list('bud').filter((item: any) => [item.cat, item.catWork].some((value) => {
     const parts = String(value || '').split(/[›>]/).map((part) => part.trim()).filter(Boolean);
     return parts.length > 1 && parts.at(-1)?.toLowerCase() === 'grocery';
   })).sort((a: any, b: any) => (+a.ord || 0) - (+b.ord || 0) || String(a.name || '').localeCompare(String(b.name || '')));
+  // 🔎 search by name; ↕️ sort by a macro (high to low, per 100 of its base unit, so they compare fairly) or A–Z
+  const [q, setQ] = useState('');
+  const [sortBy, setSortByState] = useState('');
+  useEffect(() => { try { setSortByState(localStorage.getItem('lifemgr-ingr-sort') || ''); } catch {} }, []);
+  const setSortBy = (v: string) => { setSortByState(v); try { localStorage.setItem('lifemgr-ingr-sort', v); } catch {} };
+  const per100 = (b: any, k: string) => (+b.nPer > 0 && +b[k] > 0 ? (+b[k] / +b.nPer) * 100 : -1);
+  const shown = groceries.filter((b: any) => !q.trim() || q.trim().toLowerCase().split(/\s+/).every((w) => String(b.name || '').toLowerCase().includes(w)))
+    .slice().sort((a: any, b: any) => (sortBy === 'az' ? String(a.name || '').localeCompare(String(b.name || '')) : sortBy ? per100(b, sortBy) - per100(a, sortBy) : 0));
+  if (tab === 'tpl') return <>{tabs}<IngredientTemplates /></>;
 
-  return <Card title="🧺 Grocery ingredients">
+  return <>{tabs}<Card title="🧺 Grocery ingredients">
+    {groceries.length ? (
+      <div className="lbar" style={{ gap: 8, margin: '0 0 10px', flexWrap: 'wrap' }}>
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Search ingredients…" aria-label="Search ingredients" style={{ flex: '1 1 200px' }} />
+        <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="Sort ingredients" style={{ width: 'auto' }}>
+          <option value="">↕️ My order</option>
+          <option value="nPro">💪 Protein (high to low)</option>
+          <option value="nCarb">🍞 Carbs (high to low)</option>
+          <option value="nFat">🥑 Fats (high to low)</option>
+          <option value="nFib">🌾 Dietary fiber (high to low)</option>
+          <option value="az">🔤 A–Z</option>
+        </select>
+      </div>
+    ) : null}
+    {groceries.length && !shown.length ? <Empty>No ingredients match “{q.trim()}”.</Empty> : null}
     {!groceries.length ? <Empty>No budget items are filed under a Grocery sub-category yet. Add or recategorize items in Budget.</Empty> : (
       <div className="diet-ingredients">
-        {groceries.map((item: any) => {
+        {shown.map((item: any) => {
           const quantity = +item.qty || 0, buyQty = +item.buyQty || 0, unit = String(item.buyUnit || '').trim();
           const amount = buyQty || unit ? `${quantity > 1 ? `${quantity} × ` : ''}${buyQty || ''}${unit ? ` ${unit}` : ''}`.trim() : quantity ? String(quantity) : '';
           const used = dishesWith(list('dish'), item.id).length;
@@ -115,13 +141,14 @@ function IngredientList() {
             {item.photo ? <AttImg att={item.photo} alt={item.name || 'Ingredient'} className="diet-ingredient-photo" /> : <span className="diet-ingredient-photo diet-ingredient-placeholder" aria-hidden="true">🧺</span>}
             <span className="diet-ingredient-name">{item.name || 'Untitled item'}</span>
             {amount ? <small className="mu">{amount}</small> : null}
+            {sortBy && sortBy !== 'az' ? <small className="mu">{per100(item, sortBy) >= 0 ? `${Math.round(per100(item, sortBy) * 10) / 10}${sortBy === 'nCal' ? ' kcal' : ' g'} / 100 ${item.baseUnit || 'g'}` : 'No figure yet'}</small> : null}
             {used ? <small className="mu">🍲 {used} dish{used === 1 ? '' : 'es'}</small> : null}
           </button>;
         })}
       </div>
     )}
     {openId != null ? <IngredientPage id={openId} onClose={() => setOpenId(null)} /> : null}
-  </Card>;
+  </Card></>;
 }
 
 const DISH_FIGS = ['cal', 'carb', 'pro', 'fib', 'fat'];
