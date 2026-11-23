@@ -27,7 +27,7 @@ import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
 import { AddPopup, ArchivedFold, Card, Popup, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { takeFindInList, AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder, onMobile } from '../Crud';
+import { takeFindInList, AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder, onMobile, fmtMinsShort } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { dayBlocks, fmtDur, habLink, minsOf, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer, TimeDay, totalMins } from './timer';
 import { HomeCard, NavCtx } from './home';
@@ -2625,7 +2625,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
                 <div key={g.x.id + '-' + i} className={`dayv-card dayv-plan dayv-${g.plan.kind}` + (h < 40 ? ' tight' : '')} style={pos} role="button" tabIndex={0}
                   onClick={() => editPlan(g.plan!.id)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); editPlan(g.plan!.id); } }} title={`✏️ Click to edit · ${g.plan.kind === 'todo' ? 'To-do' : g.plan.kind === 'goal' ? 'Goal' : g.plan.kind === 'hab' ? 'Habit' : 'Event'}: ${g.plan.title} · ${fmtTime(hhmm(g.s))} ~ ${fmtTime(hhmm(g.e))}`}>
                   {ttBtn(g)}<b>{g.plan.ic} {g.plan.title}</b>
-                  <small>{fmtTime(hhmm(g.s))} ~ {fmtTime(hhmm(g.e))} · {g.plan.kind === 'todo' ? 'To-do' : g.plan.kind === 'goal' ? 'Goal' : g.plan.kind === 'hab' ? 'Habit' : 'Event'}</small>
+                  <small>{fmtTime(hhmm(g.s))} ~ {fmtTime(hhmm(g.e))}{g.e > g.s ? ` (${fmtMinsShort(g.e - g.s)})` : ''} · {g.plan.kind === 'todo' ? 'To-do' : g.plan.kind === 'goal' ? 'Goal' : g.plan.kind === 'hab' ? 'Habit' : 'Event'}</small>
                 </div>
               );
               const c = colorOf(g.x.cat);
@@ -2638,7 +2638,7 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
                   title={`📄 Open · ${g.x.title} · ${fmtTime(g.x.from)}${g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''} · ${fmtSpan(spanMins(g.x.from, g.x.to))}${g.x.cat ? ' · ' + g.x.cat : ''}`}
                 >
                   {ttBtn(g)}<b className="withpic">{g.x.photo ? <AttImg att={g.x.photo} alt="" className="logo" /> : null}{g.x.title}</b>
-                  <small>{timeOfDay(g.x.from).split(' ')[0]} {fmtTime(g.x.from)}{g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''}{g.x.cat ? ' · ' + prodLabel(cats, g.x.cat) : ''}</small>
+                  <small>{timeOfDay(g.x.from).split(' ')[0]} {fmtTime(g.x.from)}{g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''}{g.x.to && spanMins(g.x.from, g.x.to) ? ` (${fmtMinsShort(spanMins(g.x.from, g.x.to))})` : ''}{g.x.cat ? ' · ' + prodLabel(cats, g.x.cat) : ''}</small>
                   {dayDesc(g.x, day) ? <small className="dayv-desc">📝 {dayDesc(g.x, day)}</small> : null}
                   {/* ☑️ its sub-activities, as far as the block's height shows them (open it for all, to tick) */}
                   {checkItems(g.x.sub).length && h >= 56 ? <ul className="dayv-subs">{checkItems(g.x.sub).map((x, j) => <li key={j} className={x.d ? 'done' : x.x ? 'miss' : ''}>{x.d ? '✓' : x.x ? '✕' : '☐'} {x.t}</li>)}</ul> : null}
