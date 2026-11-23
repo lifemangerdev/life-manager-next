@@ -189,7 +189,7 @@ export function FoodLogger() {
     if (pic) patch('meal', r.id, { photo: await copyAtt(pic, `meal-${r.id}-photo`) });
   };
   // each day apart; the macros are worked out for Today's totals, not shown on each meal
-  return <ListOrAnalytics list={<Crud k="meal" bulk={(rows, clear) => <BulkMeal rows={rows} onDone={clear} />} dayBreak="date" duplicable dupSameName dupReset={{ date: today(), time: (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })() }} hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={(r) => { toDishes(r); timeLater(r); }} onEdited={(_, r) => toDishes(r)} />} analytics={<FoodAnalytics />} />;
+  return <ListOrAnalytics list={<Crud k="meal" bulk={(rows, clear) => <BulkMeal rows={rows} onDone={clear} />} dayBreak="date" tableOrder={['*', 'time']} duplicable dupSameName dupReset={{ date: today(), time: (() => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; })() }} hideCols={['carb', 'pro', 'fib', 'fat']} empty="Log your first meal." editable confirmDelete="meal" extra={[costCol((m) => mealCost(m, list('dish'), list('bud')))]} onChange={fill} onAdded={(r) => { toDishes(r); timeLater(r); }} onEdited={(_, r) => toDishes(r)} />} analytics={<FoodAnalytics />} />;
 }
 
 /** 📊 Food logger analytics, for a period: totals, meal times, homemade vs outside, what you eat most, and calories day by day. */
