@@ -571,7 +571,7 @@ const DOC_FILES = (scan?: Field['scan']): Field[] => [
 /** 🏘️ A sector / locality as it's shown everywhere: "Sector 24 (Gurugram)" */
 export const sectLabel = (r: any) => `${r?.name || ''}${r?.city ? ` (${r.city})` : ''}`;
 /** 🌍 City, state and country of a place: typed, or filled from Google once its address / location is saved; suggested from every Places list */
-const PLACE_KS = ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'pg', 'school', 'mall', 'metro', 'chowk', 'cowork'];
+const PLACE_KS = ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'banq', 'pg', 'school', 'mall', 'metro', 'chowk', 'cowork'];
 const REGION = (n: 'city' | 'state' | 'country') => f(n, n === 'city' ? 'City' : n === 'state' ? 'State' : 'Country', n === 'city' ? '🏙️' : n === 'state' ? '🗺️' : '🌍', 'combo', { opt: true, filter: true, from: PLACE_KS.map((k) => [k, n] as [string, string]), ph: n === 'city' ? 'e.g. Gurugram' : n === 'state' ? 'e.g. Haryana' : 'e.g. India' });
 const PIN_F = () => f('pin', 'PIN code', '📮', 'text', { opt: true, filter: true, ph: 'e.g. 122002' });
 /** 💹 The economic class of a place's people / area */
@@ -1374,6 +1374,14 @@ export const C: Record<string, Collection> = {
     f('price', 'Price a night', '💰', 'number', { m: true, opt: true }), f('phone', 'Phone', '📞', 'text', { opt: true }), f('phoneWho', 'Contact name (for reference)', '👤', 'text', { opt: true, ph: 'Whose number, e.g. Ramesh, front desk' }), f('web', 'Website', '🔗', 'url', { opt: true }),
     ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
     sections: [['📝 Main', ['name', 'eclass', 'dev', 'pstat', 'stars', 'price', 'phone', 'phoneWho', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
+  // 🎉 Lists › Places › Banquet halls / resorts: for weddings, parties and events (or a getaway)
+  banq: { f: [f('name', 'Banquet hall / resort', '🎉', 'text', { ph: 'e.g. Kingdom of Dreams, Heritage Village Resort' }), ECON_F(),
+    f('kind', 'Type', '🏛️', 'select', { o: ['Banquet hall', 'Resort', 'Banquet hall & resort', 'Farmhouse / lawn'], none: '—', opt: true, filter: true }),
+    f('cap', 'Guests it holds', '👥', 'number', { opt: true, ph: 'e.g. 500' }), f('price', 'Price', '💰', 'number', { m: true, opt: true }),
+    f('priceFor', 'Price for', '🧾', 'select', { o: ['A plate', 'A day', 'A night', 'An event'], none: '—', opt: true }),
+    f('phone', 'Phone', '📞', 'text', { opt: true }), f('phoneWho', 'Contact name (for reference)', '👤', 'text', { opt: true, ph: 'Whose number, e.g. Ramesh, manager' }), f('web', 'Website', '🔗', 'url', { opt: true }),
+    ...WHERE_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
+    sections: [['📝 Main', ['name', 'eclass', 'kind', 'cap', 'price', 'priceFor', 'phone', 'phoneWho', 'web', ...WHERE]], ['🗂️ Other', ['photo', '__pics', 'tags', 'notes']]] },
   // 🛏️ Lists › Places › Co-living spaces / PG
   pg: { f: [f('name', 'Co-living space / PG', '🛏️', 'text', { ph: 'e.g. Stanza Living, Zolo, Sharma PG' }), ECON_F(),
     f('kind', 'Type', '🏠', 'select', { o: ['Co-living space', 'PG (paying guest)', 'Hostel'], none: '—', opt: true, filter: true }),
@@ -1483,7 +1491,7 @@ export const C: Record<string, Collection> = {
     ...WORK_HOURS_F(),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'city',
     sections: [['📝 Main', ['name', 'eclass', 'dev', 'pstat', 'photo', 'addr', 'city', 'state', 'country', 'pin', 'sect', 'road', 'orgs']], ['🕘 Working days & timings', WORK_HOURS], ['🗂️ Other', ['__pics', 'notes']]] },
-  plc: { f: [f('title', 'Place', '📍'), ECON_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search a place or paste a Google Maps link' }), REGION('city'), REGION('state'), REGION('country'), PIN_F(), f('carpet', 'Carpet size', '📏', 'text', { opt: true, ph: 'e.g. 850 sq ft', noCol: false }), f('super', 'Super size', '📐', 'text', { opt: true, ph: 'e.g. 1,100 sq ft' }), f('ptype', 'Place type', '🧭', 'select', { o: ['City', 'House', 'Co-study place', 'Beach', 'Mountain', 'Nature', 'Landmark', 'Restaurant / Cafe', 'Amusement / Water Park', 'Educational institute', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['Want to visit', 'Visited'] }), f('first', 'First time visited', '🛬', 'date', { blank: true }), f('lastv', 'Last time visited', '🔁', 'date', { blank: true }), f('freq', 'Visit frequently?', '⭐', 'checkbox', { filter: true }),
+  plc: { f: [f('title', 'Place', '📍'), ECON_F(), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('loc', 'Location', '📌', 'text', { opt: true, maps: true, ph: 'Search a place or paste a Google Maps link' }), REGION('city'), REGION('state'), REGION('country'), PIN_F(), f('carpet', 'Carpet size', '📏', 'text', { opt: true, ph: 'e.g. 850 sq ft', noCol: false }), f('super', 'Super size', '📐', 'text', { opt: true, ph: 'e.g. 1,100 sq ft' }), f('ptype', 'Place type', '🧭', 'select', { o: ['City', 'House', 'Co-study place', 'Beach', 'Mountain', 'Nature', 'Landmark', 'Restaurant / Cafe', 'Amusement / Water Park', 'Educational institute', 'Banquet hall / Resort', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['Want to visit', 'Visited'] }), f('first', 'First time visited', '🛬', 'date', { blank: true }), f('lastv', 'Last time visited', '🔁', 'date', { blank: true }), f('freq', 'Visit frequently?', '⭐', 'checkbox', { filter: true }),
     // 📦 the budget items kept here (e.g. Home office: Study table, Chair), like a bag's contents; each item's 📍 Related to place follows it
     f('items', 'What’s here', '📦', 'links', { opt: true, ph: 'Search your budget items, e.g. Study table, Chair', links: [['bud', 'name', '🎯 Budget item', 'photo']] }),
     f('notes', 'Notes', '🗒️')], sort: 'title', asc: true, unique: 'title', uniqueIn: 'city' },

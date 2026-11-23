@@ -1941,7 +1941,7 @@ export function DirectionMap({ rows, dist, nameOf, kindOf, iconOf, onOpen }: { r
  * 🏘️ A sector / locality's own page: its details, then everything in it — residentials, office buildings, co-living / PGs,
  * schools, hotels and malls (each opens in its own tab). Things in its sub-localities count too, marked with where they are.
  */
-const IN_SECT: [string, string, string][] = [['soc', '🏡', 'Residentials'], ['bldg', '🏢', 'Office buildings'], ['pg', '🛏️', 'Co-living spaces / PGs'], ['school', '🏫', 'Schools'], ['hotel', '🏨', 'Hotels'], ['mall', '🛍️', 'Malls'], ['metro', '🚇', 'Metro stations'], ['chowk', '🚦', 'Chowks / intersections'], ['cowork', '💻', 'Co-working spaces']];
+const IN_SECT: [string, string, string][] = [['soc', '🏡', 'Residentials'], ['bldg', '🏢', 'Office buildings'], ['pg', '🛏️', 'Co-living spaces / PGs'], ['school', '🏫', 'Schools'], ['hotel', '🏨', 'Hotels'], ['banq', '🎉', 'Banquet halls / resorts'], ['mall', '🛍️', 'Malls'], ['metro', '🚇', 'Metro stations'], ['chowk', '🚦', 'Chowks / intersections'], ['cowork', '💻', 'Co-working spaces']];
 export function SectorPage({ s, dist, onClose, onEdit, onOpenSect, onOpenItem }: { s: any; dist: ReturnType<typeof usePlaceDistances>; onClose: () => void; onEdit: () => void; onOpenSect: (x: any) => void; onOpenItem: (k: string, r: any) => void }) {
   const { list } = useStore();
   const sects = list('sect');
@@ -2442,7 +2442,7 @@ export function Places() {
     cell: (p) => { const t = timeAtPlace(list, p.id); return t.length ? <button type="button" className="fclear" onClick={() => setOpen(p)}>⏱️ {fmtDur(totalMins(t))}</button> : null; },
   }];
   // 📍 Places, 🏘️ Sector / Locality, 🏢 Office buildings (each in a sector)
-  const [tab, setTab] = useState<'ov' | 'plc' | 'sect' | 'bldg' | 'road' | 'soc' | 'hotel' | 'pg' | 'school' | 'mall' | 'metro' | 'chowk' | 'cowork' | 'room'>('plc');
+  const [tab, setTab] = useState<'ov' | 'plc' | 'sect' | 'bldg' | 'road' | 'soc' | 'hotel' | 'banq' | 'pg' | 'school' | 'mall' | 'metro' | 'chowk' | 'cowork' | 'room'>('plc');
   const [openRoom, setOpenRoom] = useState<any>(null);
   const socsIn = (s: any) => list('soc').filter((x: any) => String(x.sect) === String(s.id));
   const roadsIn = (s: any) => list('road').filter((r: any) => ([] as any[]).concat(r.sects || []).map(String).includes(String(s.id)));
@@ -2478,7 +2478,7 @@ export function Places() {
   const fillRegion = useFillRegion();
   const autoSectLoc = useAutoSectLoc();
   // 🗂️ everything that's a place, for the 📍 Places tab: places, office buildings, residentials, hotels, co-living / PG, schools, malls
-  const KINDS: [string, string, string][] = [['plc', '📍', 'Place'], ['bldg', '🏢', 'Office building'], ['soc', '🏡', 'Residential'], ['hotel', '🏨', 'Hotel'], ['pg', '🛏️', 'Co-living / PG'], ['school', '🏫', 'School'], ['mall', '🛍️', 'Mall'], ['metro', '🚇', 'Metro station'], ['chowk', '🚦', 'Chowk'], ['cowork', '💻', 'Co-working space']];
+  const KINDS: [string, string, string][] = [['plc', '📍', 'Place'], ['bldg', '🏢', 'Office building'], ['soc', '🏡', 'Residential'], ['hotel', '🏨', 'Hotel'], ['banq', '🎉', 'Banquet hall / resort'], ['pg', '🛏️', 'Co-living / PG'], ['school', '🏫', 'School'], ['mall', '🛍️', 'Mall'], ['metro', '🚇', 'Metro station'], ['chowk', '🚦', 'Chowk'], ['cowork', '💻', 'Co-working space']];
   const allRows = KINDS.flatMap(([k, ic, l]) => list(k).filter((r: any) => !r.arch).map((r: any) => ({ ...r, __k: k, __ic: ic, __kind: l, __name: String(r.title || r.name || '') })));
   const [plcView, setPlcViewState] = useState<'all' | 'plc'>('all');
   // 🏘️ a sector / locality opened as its own page
@@ -2516,7 +2516,7 @@ export function Places() {
   const toComments = () => setTimeout(() => document.querySelector('.con-comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 150);
   const commentCol: Extra = { l: 'Comments', ic: '💬', cell: (r) => { const n = ([] as any[]).concat(r.comments || []).length; return <button type="button" className="fclear" title="Comments about it" onClick={(e) => { e.stopPropagation(); if (tab === 'sect') setSectPage(r); else setPlacePage({ k: tab, r }); toComments(); }}>💬 {n || 'Add'}</button>; } };
   // 🧭 the compass view, for any Places list
-  const TAB_IC: Record<string, string> = { plc: '📍', sect: '🏘️', bldg: '🏢', road: '🛣️', soc: '🏡', hotel: '🏨', pg: '🛏️', school: '🏫', mall: '🛍️', metro: '🚇', chowk: '🚦', cowork: '💻', room: '🛏️' };
+  const TAB_IC: Record<string, string> = { plc: '📍', sect: '🏘️', bldg: '🏢', road: '🛣️', soc: '🏡', hotel: '🏨', banq: '🎉', pg: '🛏️', school: '🏫', mall: '🛍️', metro: '🚇', chowk: '🚦', cowork: '💻', room: '🛏️' };
   // a dot opens the place's page (a sector's own page), not the edit form
   const byDir = (nameOf: (r: any) => string) => ({ label: 'By direction', ic: '🧭', render: (rows: any[]) => <DirectionMap rows={rows} dist={dist} nameOf={nameOf} iconOf={() => TAB_IC[tab] || '📍'} onOpen={(r) => (tab === 'sect' ? setSectPage(r) : setPlacePage({ k: tab, r }))} /> });
   // 🗺️ the map view, for any Places list
@@ -2544,17 +2544,17 @@ export function Places() {
     {placePage ? (() => { const cur = list(placePage.k).find((x: any) => x.id === placePage.r.id) || placePage.r; return <PlacePage k={placePage.k} r={cur} dist={dist} onClose={() => setPlacePage(null)} onOpenSect={(x) => { setPlacePage(null); setSectPage(x); }} onEdit={() => { setPlacePage(null); if (curApi.current?.k === placePage.k && placePage.k === tab) curApi.current.edit(cur); else { findInList(placePage.k, String(cur.title || cur.name || '')); if (placePage.k === 'plc') setPlcView('plc'); setTab(placePage.k as any); } }} />; })() : null}
   </>);
   // 📥 Import into the open tab (not Everything, which is every tab at once)
-  const TAB_NAMES: Record<string, string> = { plc: 'places', sect: 'sectors / localities', bldg: 'office buildings', road: 'roads', soc: 'residentials', hotel: 'hotels', pg: 'co-living spaces / PGs', school: 'schools', mall: 'malls', metro: 'metro stations', chowk: 'chowks', cowork: 'co-working spaces', room: 'rooms' };
+  const TAB_NAMES: Record<string, string> = { plc: 'places', sect: 'sectors / localities', bldg: 'office buildings', road: 'roads', soc: 'residentials', hotel: 'hotels', banq: 'banquet halls / resorts', pg: 'co-living spaces / PGs', school: 'schools', mall: 'malls', metro: 'metro stations', chowk: 'chowks', cowork: 'co-working spaces', room: 'rooms' };
   // 📊 each tab's analytics, of the rows its filters show
   const anView = { label: 'Analytics', ic: '📊', render: (rows: any[]) => <PlacesAnalytics k={tab} rows={rows} dist={tab === 'room' ? undefined : dist} noun={TAB_NAMES[tab] || 'places'} /> };
   // ⬇️ Export each tab (Excel, PDF, CSV, Google Sheets): Overview gives every place of every kind
-  const TAB_TITLES: Record<string, string> = { ov: 'Overview', plc: plcView === 'all' ? 'Everything' : 'Places', sect: sectSub ? 'Sub-localities' : 'Sector - Locality', bldg: 'Office buildings', road: 'Roads', soc: 'Residentials', hotel: 'Hotels', pg: 'Co-living - PG', school: 'Schools', mall: 'Malls', metro: 'Metro stations', chowk: 'Chowks', cowork: 'Co-working', room: 'Rooms' };
+  const TAB_TITLES: Record<string, string> = { ov: 'Overview', plc: plcView === 'all' ? 'Everything' : 'Places', sect: sectSub ? 'Sub-localities' : 'Sector - Locality', bldg: 'Office buildings', road: 'Roads', soc: 'Residentials', hotel: 'Hotels', banq: 'Banquet halls - Resorts', pg: 'Co-living - PG', school: 'Schools', mall: 'Malls', metro: 'Metro stations', chowk: 'Chowks', cowork: 'Co-working', room: 'Rooms' };
   const exportBtn = <ListExport key={`x-${tab}-${plcView}-${sectSub}`} title={`Places - ${TAB_TITLES[tab] || 'Places'}`} sheet={tab === 'ov' ? () => placesSheet(allRows, list, dist) : undefined} />;
   const importBar = <div className="lbar" style={{ justifyContent: 'flex-end', gap: 6, margin: '0 0 6px' }}>{tab === 'ov' || (tab === 'plc' && plcView === 'all') ? null : <PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} />}{exportBtn}</div>;
   const tabOn = (k: string) => (k === 'subsect' ? tab === 'sect' && sectSub : k === 'sect' ? tab === 'sect' && !sectSub : tab === k);
   const tabs = (<>{pages}{distBar}
     <div className="sub" role="tablist" aria-label="Places">
-      {([['ov', '🗺️ Overview'], ['plc', `📍 Places (${list('plc').length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['subsect', `↳ Sub-localities (${list('sect').filter((x: any) => x.parent).length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['cowork', `💻 Co-working (${list('cowork').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
+      {([['ov', '🗺️ Overview'], ['plc', `📍 Places (${list('plc').length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['subsect', `↳ Sub-localities (${list('sect').filter((x: any) => x.parent).length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['banq', `🎉 Banquet halls / resorts (${list('banq').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['cowork', `💻 Co-working (${list('cowork').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
         <button key={k} role="tab" aria-selected={tabOn(k)} className={tabOn(k) ? 'on' : ''} onClick={() => { setSectSub(k === 'subsect'); setTab(k === 'subsect' ? 'sect' : k); }}>{l}</button>
       ))}
     </div>
@@ -2617,6 +2617,7 @@ export function Places() {
   // 🏨 Hotels, 🛏️ Co-living / PG, 🏫 Schools: each with where it is, and a By sector view
   const placeKind: Record<string, [string, string, string, string]> = {
     hotel: ['hotel', 'Add hotel', 'No hotels yet: add one, e.g. one you stayed at or plan to.', '🏨'],
+    banq: ['banquet hall / resort', 'Add banquet hall / resort', 'No banquet halls or resorts yet: add one, e.g. a venue for a wedding or party.', '🎉'],
     pg: ['co-living space / PG', 'Add co-living space / PG', 'No co-living spaces or PGs yet: add one.', '🛏️'],
     school: ['school', 'Add school', 'No schools yet: add one.', '🏫'],
     mall: ['mall', 'Add mall', 'No malls yet: add one, e.g. Ambience Mall.', '🛍️'],
@@ -4308,7 +4309,7 @@ export function RoomPage({ id, onClose, onEdit }: { id: any; onClose: () => void
 /** 🗺️ Lists › Places › Overview: a card for each kind of place (how many, with a photo, pinned, the newest), opening its tab. */
 const PLACE_OV: [string, string, string][] = [
   ['plc', '📍', 'Places'], ['sect', '🏘️', 'Sectors / localities'], ['bldg', '🏢', 'Office buildings'], ['road', '🛣️', 'Roads'], ['soc', '🏡', 'Residentials'],
-  ['hotel', '🏨', 'Hotels'], ['pg', '🛏️', 'Co-living / PG'], ['school', '🏫', 'Schools'], ['mall', '🛍️', 'Malls'], ['metro', '🚇', 'Metro stations'],
+  ['hotel', '🏨', 'Hotels'], ['banq', '🎉', 'Banquet halls / resorts'], ['pg', '🛏️', 'Co-living / PG'], ['school', '🏫', 'Schools'], ['mall', '🛍️', 'Malls'], ['metro', '🚇', 'Metro stations'],
   ['chowk', '🚦', 'Chowks'], ['cowork', '💻', 'Co-working'], ['room', '🛏️', 'Rooms'],
 ];
 function PlacesOverview({ open }: { open: (k: string) => void }) {

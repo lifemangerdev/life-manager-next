@@ -142,7 +142,7 @@ function VendorContacts({ venId, name }: { venId: any; name: string }) {
 /** 📍 Each kind of place, for an organization's places tables. */
 const PLACE_KINDS: Record<string, [string, string]> = {
   plc: ['📍', 'Place'], sect: ['🏘️', 'Sector / locality'], road: ['🛣️', 'Road'], bldg: ['🏢', 'Office building'], soc: ['🏡', 'Residential'],
-  hotel: ['🏨', 'Hotel'], pg: ['🛏️', 'Co-living / PG'], school: ['🏫', 'School'], mall: ['🛍️', 'Mall'], metro: ['🚇', 'Metro station'],
+  hotel: ['🏨', 'Hotel'], banq: ['🎉', 'Banquet hall / resort'], pg: ['🛏️', 'Co-living / PG'], school: ['🏫', 'School'], mall: ['🛍️', 'Mall'], metro: ['🚇', 'Metro station'],
   chowk: ['🚦', 'Chowk'], cowork: ['💻', 'Co-working space'], room: ['🛏️', 'Room'],
 };
 
