@@ -2483,6 +2483,10 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
   const [picked, setDay] = useState(today());
   const day = fixed || picked;
   const box = useRef<HTMLDivElement>(null);
+  // ☑️ each block's sub-activities shown or not (its checkbox; shown unless unticked), remembered in this browser
+  const [subsOff, setSubsOff] = useState<Record<string, boolean>>({});
+  useEffect(() => { try { setSubsOff(JSON.parse(localStorage.getItem('lifemgr-dayv-subs') || '{}') || {}); } catch {} }, []);
+  const flipSubs = (id: any, show: boolean) => setSubsOff((o) => { const n = { ...o }; if (show) delete n[String(id)]; else n[String(id)] = true; try { localStorage.setItem('lifemgr-dayv-subs', JSON.stringify(n)); } catch {} return n; });
   const cats = raw(PROD_CATS_KEY);
   // ⏱️ the grid step, and which of to-dos / goals / events show: remembered in this browser
   const [step, setStepState] = useState(60);
@@ -2641,7 +2645,12 @@ function DayTimeline({ k, only, fixed }: { k: string; only?: (r: any) => boolean
                   <small>{timeOfDay(g.x.from).split(' ')[0]} {fmtTime(g.x.from)}{g.x.to ? ' ~ ' + fmtTime(g.x.to) : ''}{g.x.to && spanMins(g.x.from, g.x.to) ? ` (${fmtMinsShort(spanMins(g.x.from, g.x.to))})` : ''}{g.x.cat ? ' · ' + prodLabel(cats, g.x.cat) : ''}</small>
                   {dayDesc(g.x, day) ? <small className="dayv-desc">📝 {dayDesc(g.x, day)}</small> : null}
                   {/* ☑️ its sub-activities, as far as the block's height shows them (open it for all, to tick) */}
-                  {checkItems(g.x.sub).length && h >= 56 ? <ul className="dayv-subs">{checkItems(g.x.sub).map((x, j) => <li key={j} className={x.d ? 'done' : x.x ? 'miss' : ''}>{x.d ? '✓' : x.x ? '✕' : '☐'} {x.t}</li>)}</ul> : null}
+                  {checkItems(g.x.sub).length && h >= 56 ? (
+                    <label className="dayv-subtog" onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()} title={subsOff[String(g.x.id)] ? 'Show its sub-activities in this block' : 'Hide its sub-activities in this block'}>
+                      <input type="checkbox" checked={!subsOff[String(g.x.id)]} onChange={(e) => flipSubs(g.x.id, e.target.checked)} aria-label={`Show the sub-activities of ${g.x.title || 'this activity'}`} /> ☑️ Sub-activities ({checkItems(g.x.sub).length})
+                    </label>
+                  ) : null}
+                  {checkItems(g.x.sub).length && !subsOff[String(g.x.id)] && h >= 56 ? <ul className="dayv-subs">{checkItems(g.x.sub).map((x, j) => <li key={j} className={x.d ? 'done' : x.x ? 'miss' : ''}>{x.d ? '✓' : x.x ? '✕' : '☐'} {x.t}</li>)}</ul> : null}
                 </div>
               );
             })}
