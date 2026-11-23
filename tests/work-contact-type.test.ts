@@ -34,9 +34,9 @@ it('always asks for a work contact type and requires an answer before saving', a
   add.mockClear();
   await act(async () => { form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
   expect(add).not.toHaveBeenCalled();
-  expect(el.textContent).toContain('Professional relationship is needed.');
+  expect(el.textContent).toContain('Professional Relationship is needed.');
   expect(form.querySelector('[data-f="prel"]')).toBeNull();
-  expect(relationships.closest('[data-f]')?.textContent).toContain('Professional relationship');
+  expect(relationships.closest('[data-f]')?.textContent).toContain('Professional Relationship');
   for (const role of ['Vendor', 'Team', 'Broker']) {
     const input = relationships.querySelector('input:not([type="hidden"])') as HTMLInputElement;
     await act(async () => {
