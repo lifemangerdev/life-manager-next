@@ -1,6 +1,6 @@
 'use client';
 import { startsWithAction } from '@/lib/sentence';
-import { delegationLabel, delegationCounts } from '@/lib/activityList';
+import { delegationLabel, delegationCounts, norm as actNorm } from '@/lib/activityList';
 import { scheduleTimerMatches, schPlanMins } from '@/lib/timerCore';
 import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
 import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
@@ -2141,6 +2141,40 @@ function useSameSteps(k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos') {
   };
 }
 
+/** The ideal schedules (each tab with its own list). */
+const IDEAL_KEYS = ['schi', 'scho', 'scha', 'schs', 'schos'] as const;
+// what a linked activity shares across the schedule tabs (its start and end times are each tab's own)
+const SYNCED = ['title', 'cat', 'notes', 'delegatable'] as const;
+const stepsKey = (sub: any) => JSON.stringify(checkItems(sub).map(({ d: _d, x: _x, ...y }) => y));
+
+/**
+ * 🔗 An activity edited in one schedule tab: the same activity (same name) in every other ideal schedule takes its new
+ * name, photo, category, notes, delegatability and sub-activities. Only what changed is passed on; each keeps its own
+ * times and ticks.
+ */
+export function useSyncLinked() {
+  const { list, patch } = useStore();
+  return async (k: string, before: any, r: any) => {
+    const key = actNorm(before?.title);
+    if (!key) return;
+    const ch: Record<string, any> = {};
+    SYNCED.forEach((f) => { if ((before[f] ?? '') !== (r[f] ?? '')) ch[f] = r[f] ?? ''; });
+    const photoChanged = (before.photo?.id || before.photo?.url || '') !== (r.photo?.id || r.photo?.url || '');
+    const stepsChanged = stepsKey(before.sub) !== stepsKey(r.sub);
+    if (!Object.keys(ch).length && !photoChanged && !stepsChanged) return;
+    const now = new Date().toISOString();
+    for (const o of IDEAL_KEYS) {
+      if (o === k) continue;
+      for (const x of list(o).filter((x: any) => actNorm(x.title) === key)) {
+        const own = new Map(checkItems(x.sub).map((y) => [y.t, y]));
+        const sub = stepsChanged ? checkItems(r.sub).map(({ d: _d, x: _x, ...y }) => { const m = own.get(y.t); return { ...y, ...(m?.d ? { d: true } : {}), ...(m?.x ? { x: 1 as const } : {}) }; }) : undefined;
+        const photo = photoChanged ? (r.photo ? await copyAtt(r.photo, `${o}-${x.id}-photo`, x.photo) : null) : undefined;
+        patch(o, x.id, { ...ch, ...(sub ? { sub } : {}), ...(photo !== undefined ? { photo } : {}), edited: now });
+      }
+    }
+  };
+}
+
 /** ✓ A schedule activity's own tick: its own, apart from its sub-activities (ticking one doesn't tick or clear the others). */
 export const schDone = (r: any) => !!r.done;
 function useSchTick(k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos') {
@@ -3055,6 +3089,7 @@ export function ScheduleIdeal() {
   // 💼 linked to a business or job: work (or both, when it says Both), never on 👤 Personal alone, whatever Related to says
   const sideOf = (r: any) => (bizIds(r).length ? (r.share === 'Both' ? 'Both' : 'Work') : r.share || 'Personal');
   const ideal = useIdealLink();
+  const syncLinked = useSyncLinked();
   // ✨ Ideal schedule (every activity, with its repeat tabs) · 📅 Today's · 🌅 Tomorrow's: remembered in this browser
   const [which, setWhichState] = useState<'ov' | 'both' | 'ideal' | 'owl' | 'assist' | 'self' | 'owlself' | 'today' | 'tomorrow' | 'set'>('today');
   // the tab picked here (it opens on 📅 Today's: see below)
@@ -3176,7 +3211,7 @@ export function ScheduleIdeal() {
     return (
       <>
         {dayTabs}
-        <Hint>Your schedule as you’d like it on an early-morning day, every activity at its ideal time. Today’s and Tomorrow’s schedule start from it, and you can change a day’s times there without changing this. Keep late hours some days? Plan that day in 🦉 Ideal schedule (night owl).</Hint>
+        <Hint>Your schedule as you’d like it on an early-morning day, every activity at its ideal time. Today’s and Tomorrow’s schedule start from it, and you can change a day’s times there without changing this. Keep late hours some days? Plan that day in 🦉 Ideal schedule (night owl). 🔗 An activity in several ideal schedules is the same activity: edit its name, photo, category, notes or sub-activities in one and the others follow (each keeps its own times).</Hint>
         <div className="lbar" style={{ justifyContent: 'space-between', marginBottom: 8 }}>
           <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
             <div className="vtog" role="group" aria-label="Schedule view">
@@ -3228,7 +3263,7 @@ export function ScheduleIdeal() {
           prepEdit={ideal.prepIdeal}
           onChange={actFill.onChange}
           onAdded={(r) => { workIfBiz(r); sameSteps(r); idealToAlbum(r); ideal.idealHabit(r); actFill.onAdded(r); }}
-          onEdited={(_, r) => { workIfBiz(r); sameSteps(r); ideal.idealEdited(r); idealToAlbum(r); ideal.idealHabit(r); }}
+          onEdited={(b, r) => { workIfBiz(r); sameSteps(r); ideal.idealEdited(r); idealToAlbum(r); ideal.idealHabit(r); syncLinked('schi', b, r); }}
           onDeleted={ideal.idealGone}
         />
         </>}
@@ -3289,7 +3324,7 @@ export function ScheduleIdeal() {
           extra={DURATION_COL}
           onChange={actFillO_.onChange}
           onAdded={(r) => { workIfBiz(r, k); sameStepsO_(r); actFillO_.onAdded(r); }}
-          onEdited={(_, r) => { workIfBiz(r, k); sameStepsO_(r); }}
+          onEdited={(b, r) => { workIfBiz(r, k); sameStepsO_(r); syncLinked(k, b, r); }}
         />
         </>}
       </>
