@@ -170,6 +170,12 @@ export function FoodLogger() {
       setFieldValue(box, auto[n]);
     });
     form.dataset.dishFigs = JSON.stringify(auto);
+    // 🥦 healthy or unhealthy from the picked dishes (any unhealthy one makes the meal unhealthy); one you've picked stays
+    const hs = dishes.map((d: any) => d.health).filter(Boolean);
+    const want = hs.includes('🔴 Unhealthy') ? '🔴 Unhealthy' : hs.length && hs.length === dishes.length ? '🟢 Healthy' : '';
+    const radios = [...form.querySelectorAll<HTMLInputElement>('input[type=radio][name=health]')];
+    const now = radios.find((x) => x.checked)?.value || '';
+    if (want && (!now || now === form.dataset.autoHealth) && now !== want) { radios.find((x) => x.value === want)?.click(); form.dataset.autoHealth = want; }
   };
   // a dish only takes the meal's figures when it's the only one in it
   const toDishes = (r: any) => { const foods = foodsOf(r); addDishes(foods, foods.length === 1 ? r : {}); takePhoto(r); };
