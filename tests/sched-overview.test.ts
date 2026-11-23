@@ -59,6 +59,6 @@ it('ℹ️ Schedule › Overview has Info on / off: off shows just each card’s
   await act(async () => { tog().click(); });
   expect(tog().textContent).toBe('ℹ️ Info off');
   expect(el.querySelectorAll('.hg .hc .row').length).toBe(0);
-  expect(el.querySelectorAll('.hg .hc h3').length).toBe(8);
+  expect(el.querySelectorAll('.hg .hc h3').length).toBe(9);
   expect(localStorage.getItem('lifemgr-noinfo-schedov')).toBe('1');
 });

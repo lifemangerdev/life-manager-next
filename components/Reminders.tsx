@@ -194,8 +194,8 @@ export function Reminders() {
       // 📅 today's schedule (the ideal activities on today, at today's own times, without the ones removed for today), and habits
       // each one on or off in Settings › Reminders
       // 🗓️ the ideal schedule that's on (✨ early morning or 🦉 night owl, ⚙️ Schedule › Settings)
-      ([['sch', 'title', 'sched', 'week'], [activeSched(profRef.current), 'title', 'sched', 'ideal'], ['hab', 'name', 'habits', 'x']] as ['sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'hab', string, string, string][]).filter(([k]) => remOn(profRef.current, k)).forEach(([k, nf, tab, sub]) =>
-        listRef.current(k).filter((x: any) => !((k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs') && skippedOn(x, day))).map((x: any) => (k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' ? onDay(x, day) : x)).forEach((x: any) => {
+      ([['sch', 'title', 'sched', 'week'], [activeSched(profRef.current), 'title', 'sched', 'ideal'], ['hab', 'name', 'habits', 'x']] as ['sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos' | 'hab', string, string, string][]).filter(([k]) => remOn(profRef.current, k)).forEach(([k, nf, tab, sub]) =>
+        listRef.current(k).filter((x: any) => !((k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' || k === 'schos') && skippedOn(x, day))).map((x: any) => (k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' || k === 'schos' ? onDay(x, day) : x)).forEach((x: any) => {
           if (!x.from || !x[nf] || !(k === 'hab' ? habDueOn(x, day, listRef.current('hab')) : occursOn(x, day))) return;
           if (k === 'hab' && habArchived(x, listRef.current('hab'))) return; // paused
           soon(x.from, x[nf], x.to, tab, sub, k === 'hab' ? profRef.current.alarmSoundHab || undefined : soundId(x.sound), rowScope(C[k], x) === 'work', [k, x]); // 🎯 habits: one sound for all (Settings)
@@ -305,7 +305,7 @@ export function Reminders() {
     const [k, x] = p.src || ['', null];
     if (k === 'hab' && x) return startTimerForHabit(x, run, add, setKey);
     if (k === 'todo' && x) return startTimerForTodo(x, run, add, setKey);
-    if ((k === 'sch' || k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs') && x) return startTimerFor(p.name, x.cat || 'Other', schLink(k, x), run, add, setKey, schPlanMins(x));
+    if ((k === 'sch' || k === 'schi' || k === 'scho' || k === 'scha' || k === 'schs' || k === 'schos') && x) return startTimerFor(p.name, x.cat || 'Other', schLink(k, x), run, add, setKey, schPlanMins(x));
     startTimerFor(p.name, x?.cat || 'Other', '', run, add, setKey);
   };
   // a time entry ends where it was planned to (its duration is already logged); extending moves its end and rings again then
