@@ -13,12 +13,18 @@ export function useActivityFill(k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | '
   const { list, patch } = useStore();
   const find = (name: any) => activityNamed(actLists(list), name);
   const onChange = (form: HTMLFormElement, name: string) => {
+    const cat = form.elements.namedItem('cat') as HTMLInputElement | HTMLSelectElement | null;
+    // a category you pick yourself stays (the box starts on its first choice, so that alone isn't "picked")
+    if (name === 'cat') { if (cat && cat.value !== form.dataset.catAuto) form.dataset.catTouched = '1'; return; }
     if (name !== nameField) return;
     const box = form.elements.namedItem(nameField) as HTMLInputElement | null;
     const a = find(box?.value);
-    if (!a?.cat) return;
-    const cat = form.elements.namedItem('cat') as HTMLInputElement | HTMLSelectElement | null;
-    if (!cat || cat.value) return;
+    if (!a) return;
+    // 🗒️ its notes, when none are typed yet
+    const notes = form.elements.namedItem('notes') as HTMLInputElement | HTMLTextAreaElement | null;
+    if (a.notes && notes && !notes.value.trim() && k !== 'tt') { notes.value = a.notes; notes.dispatchEvent(new Event('input', { bubbles: true })); }
+    if (!a.cat || !cat || form.dataset.catTouched === '1' || cat.value === a.cat) return;
+    form.dataset.catAuto = a.cat;
     if (cat instanceof HTMLSelectElement) {
       if (![...cat.options].some((o) => o.value === a.cat)) return;
       cat.value = a.cat;
@@ -29,7 +35,7 @@ export function useActivityFill(k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | '
     const a = find(r[nameField]);
     if (!a) return;
     const ch: any = {};
-    if (!r.cat && a.cat) ch.cat = a.cat;
+    if (a.cat && r.cat !== a.cat && !r.cat) ch.cat = a.cat;
     // 🔗 linked to an Activity list activity: its delegatability, notes and duration come too (schedules only)
     if (k !== 'tt' && k !== 'hab') {
       if (a.delegatable && !r.delegatable) ch.delegatable = true;

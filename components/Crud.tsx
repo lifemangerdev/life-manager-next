@@ -2418,6 +2418,9 @@ export function Crud({
   extra?: { l: string; ic?: string; cell: (row: any) => ReactNode; total?: (rows: any[]) => ReactNode; after?: string }[]; // after: show right after this field instead of at the end // total: shown under the table heading, over the rows on screen
 }) {
   const { S, add, del, patch, list, readOnly, transaction, setKey } = useStore();
+  // the latest lists, for work that finishes later (e.g. a photo found online)
+  const listNow = useRef(list);
+  listNow.current = list;
   const linkedIds = new Set(additionalRows.map((r: any) => r.id));
   const isLinked = (r: any) => linkedIds.has(r.id);
   if (readOnly) { editable = false; noAdd = true; duplicable = false; bulk = undefined; reorderable = false; doneTick = undefined; rowAct = undefined; }
@@ -2507,7 +2510,9 @@ export function Crud({
     const hint = String(r.cat || r.vcat || r.ptype || r.btype || '').split('›').pop()!.trim()
       || String(r.meaning || '').split('\n')[0].replace(/[^\p{L}\p{N} ]+/gu, ' ').split(/\s+/).filter((w) => w.length > 2).slice(0, 4).join(' ');
     import('@/lib/autoimage').then(({ findImage }) => findImage(name, hint, k === 'word')).then((url) => {
-      if (url) patch(k, r.id, { [pf.n]: { id: `${k}-${r.id}-${pf.n}`, name: `${name} (auto)`, type: 'link', url, auto: true } });
+      // a photo it got meanwhile (e.g. from its Activity list activity) stays
+      const now = listNow.current(k).find((x: any) => String(x.id) === String(r.id));
+      if (url && !now?.[pf.n]) patch(k, r.id, { [pf.n]: { id: `${k}-${r.id}-${pf.n}`, name: `${name} (auto)`, type: 'link', url, auto: true } });
     }).catch(() => {});
   };
   const quoted = (r: any) => (nameOf(r) ? `“${nameOf(r)}”` : `this ${noun}`);
