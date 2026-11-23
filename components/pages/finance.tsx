@@ -365,6 +365,8 @@ export function BudgetItemPage({ b, onClose, onEdit }: { b: any; onClose: () => 
       <div className="card">
         <h3>📦 Item details</h3>
         <p>{[b.area, b.wcat, b.kind, b.nw, stockText(b)].filter(Boolean).join(' · ')}</p>
+        {/* 🧾 one purchase unit's price: its value × the current price */}
+        {+b.cur ? <p style={{ margin: '0 0 8px' }}>🛒 Current price: <b>{money(+b.cur)}</b>{b.baseUnit ? ` / ${b.baseUnit}` : ''}{+b.buyQty ? <> · 🧾 Purchase price: <b>{money(+b.buyQty * +b.cur)}</b> <span className="mu">({+b.buyQty} × {money(+b.cur)}{b.buyUnit ? ` a ${b.buyUnit}` : ''})</span></> : null}</p> : null}
         <CostBreakdown b={b} />
         {b.notes ? <RichText text={b.notes} /> : null}
       </div>

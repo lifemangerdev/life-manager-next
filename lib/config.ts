@@ -840,6 +840,8 @@ export const C: Record<string, Collection> = {
       f('minBrand', 'Minimum version brands', '🏷️', 'chips', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Boat', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'] }), f('curBrand', 'Current version brands', '🏷️', 'chips', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Sony', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'] }), f('idealBrand', 'Ideal version brands', '🏷️', 'chips', { opt: true, noCol: true, noShow: true, quiet: true, ph: 'e.g. Bose', from: [['ven', 'name', '🏪 Vendor'], ['bud', 'brands'], ['exp', 'brand']], logoFrom: ['ven', 'name', 'logo'] }),
       f('curName', 'Current version name', '🏷️', 'text', { opt: true, noCol: true, noShow: true, ph: 'Name and / or link, e.g. Sony WH-CH720N' }), f('curUrl', 'Current version link', '🔗', 'url', { opt: true, noCol: true, noShow: true, ph: 'https://… (a product page)' }), f('cur', 'Current price (buying at / ready to pay)', '🛒', 'number', { m: true, opt: true }),
       f('lim', 'Total amount', '💵', 'number', { m: true, hide: true, mul: ['qty', 'cur'], mulAvg: ['min', 'ideal'] }),
+      // 🧾 what one purchase unit costs: its value × the current price (e.g. a pack of 100 spoons at ₹1.65 each = ₹165)
+      f('buyPrice', 'Purchase price', '🧾', 'number', { m: true, opt: true, noCol: true, mul: ['buyQty', 'cur'], hideWhen: ['kind', ['Service']], ph: 'Purchase unit value × current price' }),
       // 📦 how many you have; in stock only when it covers the qty (lib/budstock: the budget page works `stock` out from it)
       f('have', 'In stock (qty)', '📦', 'number', { opt: true, ph: 'How many you have now, e.g. 2' }),
       f('stock', 'In stock?', '📦', 'checkbox', { yn: ['In stock', 'Out of stock'], tick: true, hide: true }),
@@ -874,7 +876,7 @@ export const C: Record<string, Collection> = {
       ['📝 Main', ['varOf', 'share', 'biz', 'photo', 'name', 'relOf', 'important', 'urgent', 'due', 'tags',
         '§ 🏷️ Categories', 'cat', 'catWork', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
-        '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'gross', 'tare', 'wt', 'wtU', 'vol', 'netVol', 'volU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', '§ 🥗 Nutrition', 'nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib']],
+        '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'gross', 'tare', 'wt', 'wtU', 'vol', 'netVol', 'volU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', 'buyPrice', '§ 🥗 Nutrition', 'nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib']],
       ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork', 'minName', 'minBrand', 'minUrl', 'min', 'curName', 'curBrand', 'curUrl', 'cur', 'idealName', 'idealBrand', 'idealUrl', 'ideal', 'lim']],
       ['🏭 Fixed asset', ['asset', 'aDate', 'aCost', 'aLife', 'aSalvage', 'aMethod', 'aRate', 'aTag', 'aWarranty', 'aCond', 'aDisposed', 'aSale']],
       ['🗂️ Others', ['__pics', 'notes', 'isHab', 'twin', 'plc', 'room', 'sw', 'have', 'stock', 'docs', 'inBag', 'isBag', 'bagKept', 'inside', 'arch']],
