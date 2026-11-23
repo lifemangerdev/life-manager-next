@@ -35,6 +35,18 @@ function PhotoPicker({ onPick, onClose }: { onPick: (p: any) => void; onClose: (
 
 /** A page that moved keeps the cover set at its old place: Quotes was Lists › Quotes, Places was Lists › Places… */
 export const MOVED_COVERS: Record<string, string> = { 'study:qt': 'lists:qt', 'places:x': 'lists:plc', 'org:x': 'lists:ven' };
+/**
+ * 🖼️ A page whose tabs each have their own cover (e.g. Places › Hotels): the page tells the cover which tab is open, and
+ * that tab's cover is kept as "<page>><tab>". `main` is the tab that keeps the page's own cover.
+ */
+const coverTabs: Record<string, string> = {};
+export function useCoverTab(page: string, tab: string, main: string) {
+  useEffect(() => {
+    coverTabs[page] = tab === main ? '' : tab;
+    window.dispatchEvent(new CustomEvent('cover:tab', { detail: page }));
+  }, [page, tab, main]);
+  useEffect(() => () => { delete coverTabs[page]; window.dispatchEvent(new CustomEvent('cover:tab', { detail: page })); }, [page]);
+}
 export const COVERS_KEY = 'covers'; // { [page key]: { id, name, type } | { id, url } | false (hidden) }
 
 /** "fin:exp" → "Finance › Expenses" (just "Diet" for a one-page section). */
@@ -128,8 +140,17 @@ export function DefaultCover({ page }: { page: string }) {
  * A cover across the top of every page: a built-in one that suits the page, or your own photo. Hovering shows
  * Change / Link / Default / Hide; a hidden cover leaves small links to bring it back.
  */
-export function PageCover({ page }: { page: string }) {
+export function PageCover({ page: base }: { page: string }) {
   const { S, setKey } = useStore();
+  // the open tab's own cover, on a page whose tabs each have one
+  const [tab, setTab] = useState(() => coverTabs[base] || '');
+  useEffect(() => {
+    const on = (e: Event) => { if ((e as CustomEvent<string>).detail === base) setTab(coverTabs[base] || ''); };
+    window.addEventListener('cover:tab', on);
+    setTab(coverTabs[base] || '');
+    return () => window.removeEventListener('cover:tab', on);
+  }, [base]);
+  const page = tab ? `${base}>${tab}` : base;
   const file = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState('');
   const covers = S[COVERS_KEY] || {};

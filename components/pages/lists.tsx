@@ -1791,6 +1791,7 @@ function AddManySectors() {
 }
 
 import { BulkSet } from '../BulkSet';
+import { useCoverTab } from '../PageCover';
 export { BulkSet };
 
 /**
@@ -2485,6 +2486,8 @@ export function Places() {
   const [sectPage, setSectPage] = useState<any>(null);
   // ↳ the Sub-localities tab: the Sector / Locality list showing only those inside another (any depth)
   const [sectSub, setSectSub] = useState(false);
+  // 🖼️ each tab has its own cover (📍 Places keeps the page's)
+  useCoverTab('places:x', tab === 'sect' && sectSub ? 'subsect' : tab, 'plc');
   const sectApi = useRef<{ edit: (r: any) => void } | null>(null);
   // 📍 any other place opened as its own page (from By direction)
   const [placePage, setPlacePage] = useState<{ k: string; r: any } | null>(null);
