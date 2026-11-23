@@ -132,14 +132,15 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const t0 = today();
   // ⭐ at most one starred in 📅 Today: starring another moves it there, starring it again clears it
   const starKey = S[TODAY_STAR_KEY]?.date === t0 ? String(S[TODAY_STAR_KEY].key || '') : '';
-  // ⭐ and one in ⚠️ Overdue, in each mode
+  // ⭐ and one in ⚠️ Overdue, the same in every mode (👤 Personal, 💼 Work, 🗂️ All); kept as `one` (a star set
+  // when each mode had its own still shows: this mode's, else 👤 Personal's or 💼 Work's)
   const ovStars: Record<string, string> = S[OVERDUE_STAR_KEY] || {};
-  const ovStar = String(ovStars[String(side)] || '');
+  const ovStar = String(('one' in ovStars ? ovStars.one : ovStars[String(side)] || ovStars.life || ovStars.work || ovStars['*']) || '');
   const starred = (where: '' | 'today' | 'overdue', key: string) => (where === 'today' ? starKey === key : where === 'overdue' ? ovStar === key : false);
   const starBtn = (key: string, name: string, where: 'today' | 'overdue' = 'today') => {
     const on = starred(where, key);
     return <button type="button" className={'ov-star' + (on ? ' on' : '')} aria-pressed={on} title={on ? 'Remove the star' : where === 'overdue' ? 'Star it: the one overdue thing to clear first' : 'Star it: your one most important thing today'} aria-label={on ? `Remove the star from ${name}` : `Star ${name}`}
-      onClick={(e) => { e.stopPropagation(); if (where === 'overdue') setKey(OVERDUE_STAR_KEY, { ...ovStars, [String(side)]: on ? '' : key }); else setKey(TODAY_STAR_KEY, on ? null : { date: t0, key }); }}>{on ? '⭐' : '☆'}</button>;
+      onClick={(e) => { e.stopPropagation(); if (where === 'overdue') setKey(OVERDUE_STAR_KEY, { one: on ? '' : key }); else setKey(TODAY_STAR_KEY, on ? null : { date: t0, key }); }}>{on ? '⭐' : '☆'}</button>;
   };
   const tomorrow = new Date(t0 + 'T12:00');
   tomorrow.setDate(tomorrow.getDate() + 1);

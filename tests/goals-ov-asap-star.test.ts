@@ -26,7 +26,7 @@ it('⭐ a Buy ASAP item in 📅 Today / ⚠️ Overdue can take that section’s
   await act(async () => { (el.querySelector('[aria-label="Star Buy Milk"]') as HTMLButtonElement).click(); });
   expect(store.S[TODAY_STAR_KEY]).toEqual({ date: today(), key: 'b:2' });
   await act(async () => { (el.querySelector('[aria-label="Star Buy Ink"]') as HTMLButtonElement).click(); });
-  expect(store.S[OVERDUE_STAR_KEY]['*']).toBe('b:4');
+  expect(store.S[OVERDUE_STAR_KEY].one).toBe('b:4');
   // still one per section: starring a task in Today moves Today's star
   await draw();
   await act(async () => { (el.querySelector('[aria-label="Star Call mom"]') as HTMLButtonElement).click(); });

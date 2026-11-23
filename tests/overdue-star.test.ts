@@ -14,7 +14,7 @@ const data: Record<string, any[]> = {
 const store: any = { S, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey: (k: string, v: any) => { S[k] = v; }, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('⭐ one star in ⚠️ Overdue (per mode): starring another moves it', async () => {
+it('⭐ one star in ⚠️ Overdue (the same in every mode): starring another moves it', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { GoalsOverview, OVERDUE_STAR_KEY } = await import('@/components/pages/goals');
   const el = document.createElement('div'); document.body.append(el);
@@ -32,4 +32,14 @@ it('⭐ one star in ⚠️ Overdue (per mode): starring another moves it', async
   await draw();
   expect(S[OVERDUE_STAR_KEY][mode]).toBe('t:2');
   expect(sec().querySelectorAll('.ov-star.on').length).toBe(1);
+});
+
+it('⭐ a star set in 👤 Personal mode (before it was one for every mode) shows in 🗂️ All mode too', async () => {
+  S.overdueStar = { life: 't:2' };
+  const { GoalsOverview } = await import('@/components/pages/goals');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(GoalsOverview, { open: () => {} } as any)); });
+  const on = el.querySelectorAll('section[aria-label=Overdue] .ov-star.on');
+  expect(on.length).toBe(1);
+  expect(on[0].getAttribute('aria-label')).toBe('Remove the star from Call the bank');
 });
