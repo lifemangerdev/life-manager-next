@@ -207,6 +207,14 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   // ↳ a sub-task goes under its task (▸ / ▾ shows or hides them), not in the list on its own
   const taskIds = new Set(tasks.map((r: any) => String(r.id)));
   const kidsOf = (r: any) => tasks.filter((x: any) => String(x.parent ?? '') === String(r.id));
+  // which dated section a task is in (📅 Today, ⚠️ Overdue, 🌅 Tomorrow), or '' for none
+  const secOf = (d: any) => { const v = String(d || ''); return !v ? '' : v === t0 ? 'today' : v < t0 ? 'overdue' : v === t1 ? 'tomorrow' : ''; };
+  // ↳ its sub-tasks shown under it (▸ / ▾): those with no date of their own or due in the same section; one due in
+  // another section is listed there instead, so nothing shows twice
+  const kidsUnder = (r: any) => kidsOf(r).filter((x: any) => !secOf(x.due) || secOf(x.due) === secOf(r.due));
+  const taskById = new Map(tasks.map((r: any) => [String(r.id), r]));
+  // a sub-task that's under its task in this section isn't listed on its own as well
+  const underParentIn = (r: any) => { const p = r.parent ? taskById.get(String(r.parent)) : null; return !!p && secOf(p.due) === secOf(r.due); };
   // already in 📅 Today or ⚠️ Overdue (due today or before): not listed again in 🏔️ Goals / ✅ Todo below
   const inTodayOrOverdue = (d: any) => !!d && String(d) <= t0;
   const restGoals = goals.filter((g: any) => !inTodayOrOverdue(g.by));
@@ -264,7 +272,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     const sourceGoal = r.overviewGoal;
     const sourceKind = sourceGoal ? 'goal' : 'todo';
     const sourceRow = sourceGoal || r;
-    const next = new Set(seen).add(String(r.id)), kids = dated ? [] : kidsOf(r), open = !!query.trim() || openKids.has(String(r.id));
+    const next = new Set(seen).add(String(r.id)), kids = kidsUnder(r), open = !!query.trim() || openKids.has(String(r.id));
     return (
       <Fragment key={r.id}>
         <li className={'ov-row' + (depth ? ' ov-sub' : '') + (starred(star, `t:${r.id}`) ? ' ov-starred' : '')} style={depth ? { paddingLeft: 4 + depth * 24 } : undefined} onClick={rowOpen(() => sourceGoal ? goalApi.current?.edit(sourceGoal) : editTask(r))}>
@@ -379,7 +387,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         };
         const arrange = (rs: any[], kind: 'g' | 't') => (!today0 ? rs : sortBy === 'mine' ? inDayOrder(rs, kind, day) : sortRows(rs, kind));
         const dayGoals = arrange(goals.filter((g: any) => on(String(g.by || ''))), 'g');
-        const dayTasks = arrange(tasks.filter((r: any) => on(String(r.due || ''))), 't');
+        const dayTasks = arrange(tasks.filter((r: any) => on(String(r.due || '')) && !underParentIn(r)), 't');
         if (today0) daySorted.current = { ...daySorted.current, [`${day}-g`]: dayGoals, [`${day}-t`]: dayTasks };
         // ✋ in 📅 Today each row can be dragged into place (within goals, within tasks)
         const drag = (group: string, rows: any[], pre: string, row: (r: any) => ReactNode) => (today0 && !query.trim() && sortBy === 'mine' ? rows.map((r: any, i: number) => (
