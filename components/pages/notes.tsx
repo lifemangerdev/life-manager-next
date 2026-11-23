@@ -7,8 +7,8 @@ import { VoiceClip, VoicePlayer, VoiceRecorder } from '../VoiceNotes';
 import { SheetEditor, SheetPreview } from '../SheetEditor';
 import { blankSheet, cellName, evaluate, showValue, toCSV } from '@/lib/sheet';
 import { AddPopup, CopyBtn, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
-import { bizIds, inBiz, jobLabel } from '@/lib/config';
-import { createdIso, fmtStamp, Stamps } from '../Crud';
+import { BIZ_F, bizIds, Field, inBiz, jobLabel } from '@/lib/config';
+import { createdIso, fmtStamp, RefMany, Stamps } from '../Crud';
 import { takeFindInList } from '../Crud';
 import { cleanHtml, makeChecklist, runTool, tabIndent, tickChecklistAt, toggleChecklistItem, TOOLBAR } from './planner';
 import { printRich } from '@/lib/print';
@@ -21,6 +21,10 @@ const plain = (html: string) => {
 // a deleted note's recordings go with it
 const BLOCKS = ['P', 'DIV', 'H1', 'H2', 'H3', 'H4', 'BLOCKQUOTE', 'UL', 'OL', 'LI'];
 /** A note as plain text to paste anywhere: its title, then its words with their lines kept and • for list items. */
+/** 🏢 Which job or business a note is for: 🗂️ all of them, a business, or a job */
+const NOTE_BIZ_F: Field = { ...BIZ_F, l: 'Which job or business', many: true, search: true, opt: true, ph: 'Search your businesses and jobs',
+  refExtra: (l) => [['*', '🗂️ All businesses & jobs'], ...l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string])] };
+
 export function noteText(n: any) {
   // 📊 a sheet: its cells' values, as CSV (copy, search)
   if (n?.kind === 'sheet') return [String(n?.title || '').trim(), toCSV(n.sheet || blankSheet())].filter(Boolean).join('\n\n');
@@ -106,15 +110,8 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
       {(share === 'Work' || share === 'Both') && (list('biz').length || list('wk').length) ? (
         <div style={{ fontSize: 12, color: 'var(--mu)' }}>
           🏢 Which job or business (optional)
-          <div className="ms">
-            <label><input type="checkbox" name="biz" value="*" defaultChecked={note ? bizIds(note).includes('*') : false} /> 🗂️ All businesses &amp; jobs</label>
-            {list('biz').map((b: any) => (
-              <label key={b.id}><input type="checkbox" name="biz" value={String(b.id)} defaultChecked={note ? bizIds(note).includes(String(b.id)) : tabBiz(which) === String(b.id)} /> {b.name}</label>
-            ))}
-            {list('wk').map((j: any) => (
-              <label key={j.id}><input type="checkbox" name="biz" value={`wk:${j.id}`} defaultChecked={note ? bizIds(note).includes(`wk:${j.id}`) : tabBiz(which) === `wk:${j.id}`} /> {jobLabel(j)}</label>
-            ))}
-          </div>
+          {/* 🔎 a dropdown to search and pick (several), like the other forms */}
+          <RefMany f={NOTE_BIZ_F} initial={note ? bizIds(note).map(String) : tabBiz(which) ? [String(tabBiz(which))] : []} />
         </div>
       ) : null}
       <label style={{ flexBasis: '100%', gridColumn: '1 / -1' }}>📝 Title<input name="title" defaultValue={note?.title || ''} placeholder="Note title" autoFocus={!note} /></label>

@@ -39,6 +39,8 @@ it('an idea asks personal or work, which work, then the area for each', async ()
   expect(await pick('Personal')).toEqual([true, false, true]);
   expect(await pick('Work')).toEqual([false, true, false]);
   expect(await pick('Both')).toEqual([false, false, false]);
+  // 🔎 a dropdown: its choices show once it's opened
+  await act(async () => { (box('biz').querySelector('input[type=search]') as HTMLInputElement).focus(); });
   expect(box('biz').textContent).toContain('Acme');
   expect(box('biz').textContent).toContain('Globex');
   expect(rowScope(C.idea, { share: 'Work' })).toBe('work');

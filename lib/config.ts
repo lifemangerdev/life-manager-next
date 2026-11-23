@@ -1132,7 +1132,7 @@ export const C: Record<string, Collection> = {
       f('kind', 'Type', '🏷️', 'select', { o: ['Todo', 'Goal', 'Unassigned'], none: 'Unassigned', opt: false, filter: true }),
       // like a budget: personal, work, or both; a work one says which of your businesses or jobs ("wk:<id>" for a job)
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
-      { ...BIZ_F, l: 'Which job or business', many: true, noCol: false, filter: true, none: '—', showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
+      { ...BIZ_F, l: 'Which job or business', many: true, search: true, ph: 'Search your businesses and jobs', noCol: false, filter: true, none: '—', showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
       f('parent', 'Part of', '↳', 'ref', { ref: 'goal', rl: (r) => `🏔️ ${r.title}`, none: '— (on its own)', opt: true, noCol: true, noShow: true }),
       f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true }),
       RELATED_F,
@@ -1734,7 +1734,7 @@ export const C: Record<string, Collection> = {
     ] },
   idea: { f: [
     f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
-    { ...BIZ_F, l: 'Which job or business', many: true, noCol: false, filter: true, none: '—', showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
+    { ...BIZ_F, l: 'Which job or business', many: true, search: true, ph: 'Search your businesses and jobs', noCol: false, filter: true, none: '—', showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
     f('area', 'Life area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),
     { ...WCAT_F, showWhen: ['share', ['Work', 'Both']] as [string, string[]] },
     f('date', 'Date', '📅', 'date'), f('title', 'Idea', '💡'), f('itype', 'Type', '🏷️', 'select', { o: ['Business', 'App / Software', 'Project', 'Content', 'Personal', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['New', 'Exploring', 'In progress', 'Done', 'Dropped'] }), f('notes', 'Notes', '🗒️')], sort: 'date' },
