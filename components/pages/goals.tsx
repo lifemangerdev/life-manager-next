@@ -307,7 +307,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const cover = (r: any) => (r?.photo ? <AttImg att={r.photo} alt="" className="ov-cover" /> : null);
   // `noDue`: in 📅 Today the deadline box is left out (it's today)
   const taskRow = (r: any, depth: number, seen: Set<string>, dated = false, noDue = false, star: '' | 'today' | 'overdue' = noDue ? 'today' : ''): ReactNode => {
-    if (r.overviewBudget) return purchaseRow(r.overviewBudget, true);
+    if (r.overviewBudget) return purchaseRow(r.overviewBudget, true, star);
     if (seen.has(String(r.id))) return null;
     const sourceGoal = r.overviewGoal;
     const sourceKind = sourceGoal ? 'goal' : 'todo';
@@ -369,9 +369,11 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     </li>
   );
   // `scheduled`: in 📅 Today / ⚠️ Overdue / 🌅 Tomorrow it reads as a task, "Buy …"
-  const purchaseRow = (b: any, scheduled = false) => (
-    <li key={`budget:${b.id}`} className="ov-row ov-goal-row" onClick={rowOpen(() => budgetApi.current?.edit(b))}>
+  // `star`: in 📅 Today / ⚠️ Overdue it can take that section's one ⭐ (shared with its goals and tasks)
+  const purchaseRow = (b: any, scheduled = false, star: '' | 'today' | 'overdue' = '') => (
+    <li key={`budget:${b.id}`} className={'ov-row ov-goal-row' + (starred(star, `b:${b.id}`) ? ' ov-starred' : '')} onClick={rowOpen(() => budgetApi.current?.edit(b))}>
       <div className="ov-row-body ov-item-line">
+        {star ? starBtn(`b:${b.id}`, `Buy ${safeText(b.name) || 'item'}`, star) : null}
         <button type="button" className="ov-t ov-open withpic" title="Edit this budget item">
           {b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : <span aria-hidden="true">⚡ </span>}
           {scheduled && !/^buy\b/i.test(safeText(b.name)) ? 'Buy ' : ''}{safeText(b.name) || 'Untitled item'}
