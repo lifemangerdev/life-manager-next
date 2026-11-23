@@ -1395,3 +1395,6 @@ label.td-dish{flex-direction:row;align-items:center;color:var(--tx);font-size:14
 
 /* ⚖️ Budget item › Vendor comparison */
 .vcmp-t input{min-width:90px;width:100%;padding:4px 6px}.vcmp-t td{vertical-align:top}.vcmp-t td:first-child input{min-width:150px}.vcmp-best td{background:color-mix(in srgb,var(--gn,#1f9d55) 10%,transparent)}.vcmp-pick td:first-child{box-shadow:inset 3px 0 0 var(--ac)}.vcmp-tag{display:block;font-size:11px;margin-top:2px}.vcmp-pu{white-space:nowrap}.vcmp-more{display:block}
+
+/* 🧺 Diet › Ingredient list: each opens its page */
+button.diet-ingredient{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}button.diet-ingredient:hover{border-color:var(--ac)}.ingr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.ingr-grid label{display:flex;flex-direction:column;gap:4px;font-size:13px}.ingr-in{display:inline-flex;align-items:center;gap:4px}.ingr-in input{width:90px}.ingr-per{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px}.ingr-per input{width:80px}

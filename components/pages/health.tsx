@@ -9,6 +9,7 @@ import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib
 import { MEAL_SLOTS, mealTimeFromTracker } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { BulkMeal } from '../BulkMeal';
+import { dishesWith, IngredientPage } from '../IngredientPage';
 import { dishCost, dishMacros, foodsOf, mealCost, mealQty, newDishes, planJoins, planLines, planText, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
@@ -96,6 +97,8 @@ export function Diet() {
 /** 🧺 Diet › Ingredient list: budget items filed under a Grocery sub-category. */
 function IngredientList() {
   const { list } = useStore();
+  // 🧺 an ingredient opened as its page: its macro profile and the dishes made with it
+  const [openId, setOpenId] = useState<any>(null);
   const groceries = list('bud').filter((item: any) => [item.cat, item.catWork].some((value) => {
     const parts = String(value || '').split(/[›>]/).map((part) => part.trim()).filter(Boolean);
     return parts.length > 1 && parts.at(-1)?.toLowerCase() === 'grocery';
@@ -107,14 +110,17 @@ function IngredientList() {
         {groceries.map((item: any) => {
           const quantity = +item.qty || 0, buyQty = +item.buyQty || 0, unit = String(item.buyUnit || '').trim();
           const amount = buyQty || unit ? `${quantity > 1 ? `${quantity} × ` : ''}${buyQty || ''}${unit ? ` ${unit}` : ''}`.trim() : quantity ? String(quantity) : '';
-          return <div className="diet-ingredient" key={item.id}>
+          const used = dishesWith(list('dish'), item.id).length;
+          return <button type="button" className="diet-ingredient" key={item.id} onClick={() => setOpenId(item.id)} title={`Open ${item.name || 'this ingredient'}: its macro profile and the dishes made with it`}>
             {item.photo ? <AttImg att={item.photo} alt={item.name || 'Ingredient'} className="diet-ingredient-photo" /> : <span className="diet-ingredient-photo diet-ingredient-placeholder" aria-hidden="true">🧺</span>}
             <span className="diet-ingredient-name">{item.name || 'Untitled item'}</span>
             {amount ? <small className="mu">{amount}</small> : null}
-          </div>;
+            {used ? <small className="mu">🍲 {used} dish{used === 1 ? '' : 'es'}</small> : null}
+          </button>;
         })}
       </div>
     )}
+    {openId != null ? <IngredientPage id={openId} onClose={() => setOpenId(null)} /> : null}
   </Card>;
 }
 
