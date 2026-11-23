@@ -22,7 +22,7 @@ it('🤝 a vendor has a status: Active (working with us), Backup (can work with)
 it('💻 a co-working space’s form: Main, Location, Contact info (linked contacts), Others; every field has a place', () => {
   const s = C.cowork.sections!;
   expect(s.map(([t]) => t)).toEqual(['📝 Main', '📍 Location', '👥 Contact info', '💰 Pricing', '🕘 Working days & timings', '🗂️ Others']);
-  expect(s[0][1]).toEqual(['name', 'brand', 'opStat', 'email', 'phone', 'phoneWho']);
+  expect(s[0][1]).toEqual(['name', 'status', 'brand', 'opStat', 'email', 'phone', 'phoneWho']);
   expect(s[1][1].slice(0, 5)).toEqual(['addr', 'sect', 'city', 'state', 'pin']);
   expect(s[2][1]).toEqual(['founder', 'salesMgr', 'commMgr', 'facMgr']);
   for (const n of s[2][1]) expect(C.cowork.f.find((f) => f.n === n)).toMatchObject({ t: 'ref', ref: 'con', addNew: 'contact' });

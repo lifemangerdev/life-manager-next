@@ -12,7 +12,7 @@ it('🟢 a co-working space asks its operational status, in Main, after the bran
   const { flatOptions, Crud } = await import('@/components/Crud');
   const f = C.cowork.f.find((x) => x.n === 'opStat')!;
   expect(flatOptions(f.o!).map((o) => o.v)).toEqual(['Coming soon', 'Operational', 'Operational › Seats available', 'Operational › Center filled', 'Temporarily closed', 'Permanently closed']);
-  expect(C.cowork.sections![0][1].slice(0, 3)).toEqual(['name', 'brand', 'opStat']);
+  expect(C.cowork.sections![0][1].slice(0, 4)).toEqual(['name', 'status', 'brand', 'opStat']);
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Crud, { k: 'cowork' })); });

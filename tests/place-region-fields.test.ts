@@ -10,7 +10,7 @@ it('every kind of place asks city, state, country and PIN code (once each)', () 
 });
 
 it('the sector / locality form: Main (name, address, sub-locality of), Location info (city, PIN, state, country, borders with), Other (tags, notes, photo)', () => {
-  expect(C.sect.sections).toEqual([['📝 Main', ['name', 'eclass', 'loc', 'parent', 'kids']], ['📍 Location info', ['city', 'pin', 'state', 'country', 'borders']], ['🗂️ Other', ['tags', 'notes', 'photo', '__pics']]]);
+  expect(C.sect.sections).toEqual([['📝 Main', ['name', 'eclass', 'status', 'loc', 'parent', 'kids']], ['📍 Location info', ['city', 'pin', 'state', 'country', 'borders']], ['🗂️ Other', ['tags', 'notes', 'photo', '__pics']]]);
   expect(C.sect.f.find((f) => f.n === 'loc')).toMatchObject({ l: 'Address', maps: true });
   expect(C.sect.f.find((f) => f.n === 'parent')!.l).toBe('Sub-locality of');
   expect(C.sect.f.find((f) => f.n === 'borders')!.l).toBe('Borders with');
