@@ -34,8 +34,25 @@ it('⚖️ a budget item’s vendor comparison: per-unit price, 🏆 the lowest,
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => /Add vendor/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   await draw();
   expect(data.bud[0].cmp).toHaveLength(3);
-  const price = [...el.querySelectorAll('tbody tr')][2].querySelector('input[aria-label^="Price"]') as HTMLInputElement;
+  // (✅ Choose set the current price, so the item's 🛒 Current version is a row now too) the new row is last
+  const price = [...el.querySelectorAll('tbody tr')].pop()!.querySelector('input[aria-label^="Price"]') as HTMLInputElement;
   price.value = '5000';
   await act(async () => { price.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
   expect(data.bud[0].cmp[2].price).toBe('5000');
+});
+
+it('⚖️ the item’s own versions (brands + price) are rows of the comparison too', async () => {
+  const { VendorCompare } = await import('@/components/VendorCompare');
+  data.bud.push({ id: 6, name: 'Paper container (350 ml)', baseUnit: 'piece', curBrand: ['Restrokart'], cur: 6.67, curUrl: 'https://restrokart.com/x', min: 5, minBrand: ['Local'], cmp: [{ id: 1, ven: 'Amazon', qty: 50, price: 400 }] });
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(VendorCompare, { b: data.bud[1] })); });
+  const rows = [...el.querySelectorAll('tbody tr')].map((r) => r.textContent || '');
+  expect(rows[0]).toContain('Restrokart');
+  expect(rows[0]).toContain('🛒 Current version');
+  expect(rows[0]).toContain('₹6.67');
+  expect(rows[1]).toContain('Local');
+  expect(rows[2]).toContain('₹8'); // Amazon: 400 ÷ 50
+  expect(el.querySelector('tbody tr.vcmp-best')!.textContent).toContain('Local');
+  // the version rows aren't removed or chosen here
+  expect(el.querySelectorAll('tbody tr')[0].querySelector('button.x')).toBeNull();
 });
