@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { createElement as h, act } from 'react';
 import { createRoot } from 'react-dom/client';
-import { expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const data: Record<string, any[]> = {
@@ -24,4 +24,11 @@ it('📄 Docs: a document with a file has 👁️ Preview, ⬇️ Download and �
   expect(document.querySelector('.fullv .vtog')).toBeNull();
   // one without a file has none
   expect(document.querySelectorAll('[aria-label="Share No file yet"]').length).toBe(0);
+});
+
+describe('doc card buttons show on hover', () => {
+  it('hides .doc-acts until the card is hovered or focused (pointer devices only)', async () => {
+    const css = (await import('node:fs')).readFileSync('app/globals.css', 'utf8');
+    expect(css).toMatch(/@media\(hover:hover\)\{\.doc-acts\{opacity:0[^}]*\}\.doc-cardx:hover \.doc-acts,\.doc-cardx:focus-within \.doc-acts\{opacity:1\}\}/);
+  });
 });
