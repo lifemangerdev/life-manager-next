@@ -5,7 +5,7 @@ import { dailyProtein, latestBodyWeight } from '@/lib/dietProtein';
 import { dishMacros } from '@/lib/dishes';
 import { Card, Empty, FullView } from './ui';
 import { AttImg } from './Crud';
-import { JournalTemplateEditor } from './pages/planner';
+import { cleanHtml, JournalTemplateEditor } from './pages/planner';
 
 /* ---------- 📄 Ingredient templates (like Words' templates): each ingredient's 📝 Notes start from one ---------- */
 const THREE = '<ol><li><br></li><li><br></li><li><br></li></ol>';
@@ -90,6 +90,7 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
   const { S, list, patch } = useStore();
   const b = list('bud').find((x: any) => String(x.id) === String(id));
   const [adding, setAdding] = useState('');
+  const [editing, setEditing] = useState(false);
   if (!b) return null;
   const unit = String(b.baseUnit || 'g');
   const goals = S.macros || {};
@@ -123,11 +124,13 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
   );
   return (
     <FullView title={<span className="withpic">{b.photo ? <AttImg att={b.photo} alt="" className="logo" /> : '🧺'} {b.name || 'Ingredient'}</span>}
-      meta={<span className="mu">🧺 Ingredient · {using.length} dish{using.length === 1 ? '' : 'es'}</span>} onClose={onClose}>
+      meta={<span className="mu">🧺 Ingredient · {using.length} dish{using.length === 1 ? '' : 'es'}</span>} onClose={onClose} onEdit={editing ? undefined : () => setEditing(true)}>
+      {editing && <button type="button" className="fclear" onClick={() => setEditing(false)}>Done editing</button>}
       <div className="card ingr-macros">
         <h3>🥗 Macro profile</h3>
         <p className="mu" style={{ margin: '0 0 8px', fontSize: 13 }}>What it has per so many {unit}. Dishes made with it work out their macros from this.</p>
-        <label className="ingr-per">Per {box('nPer', '100', `Nutrition per (${unit})`)} {unit}</label>
+        {editing ? <label className="ingr-per">Per {box('nPer', '100', `Nutrition per (${unit})`)} {unit}</label>
+          : <p className="ingr-per">{Number(b.nPer) > 0 ? `Per ${b.nPer} ${unit}` : 'Nutrition amount not set'}</p>}
         <div className="ingr-grid">
           {MACROS.map(([k, l, u]) => {
             const value = b[k];
@@ -135,11 +138,12 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
             const percent = Number(b.nPer) > 0 && value != null && value !== '' && Number(value) >= 0 && Number.isFinite(Number(value)) && target > 0
               ? percentFormat.format(Number(value) / target)
               : null;
-            return <label key={k}>
+            return <div className="ingr-field" key={k}>
               <span>{l}</span>
-              <span className="ingr-in">{box(k, '0', l)} <small className="mu">{u}</small></span>
+              {editing ? <span className="ingr-in">{box(k, '0', l)} <small className="mu">{u}</small></span>
+                : <strong>{value == null || value === '' ? '—' : `${value} ${u}`}</strong>}
               <small className="mu">{percent ? `${percent} of daily target` : '— of daily target'}</small>
-            </label>;
+            </div>;
           })}
         </div>
       </div>
@@ -147,42 +151,44 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
       <div className="card ingr-notes">
         <div className="lbar" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ margin: 0 }}>📝 Notes</h3>
-          {list('itpl').length > 1 ? (
+          {editing && list('itpl').length > 1 ? (
             <select aria-label="Its template" value={String((list('itpl').find((t: any) => String(t.id) === String(b.itpl)) || list('itpl').find((t: any) => t.def) || list('itpl')[0])?.id ?? '')}
               onChange={(e) => patch('bud', b.id, { itpl: e.target.value, edited: now() })} style={{ width: 'auto' }} title="The template its notes start from">
               {list('itpl').map((t: any) => <option key={t.id} value={String(t.id)}>📄 {t.def ? '⭐ ' : ''}{t.name}</option>)}
             </select>
           ) : null}
         </div>
-        <JournalTemplateEditor key={`${b.id}-${b.itpl || ''}`} def={ingTplFor(list, b)} value={b.ingHtml || ingTplFor(list, b)} ph="Notes about this ingredient…"
+        {editing ? <JournalTemplateEditor key={`${b.id}-${b.itpl || ''}`} def={ingTplFor(list, b)} value={b.ingHtml || ingTplFor(list, b)} ph="Notes about this ingredient…"
           labels={['Save notes', 'Notes saved ✓', '↺ Start from template', 'Back to the template ✓']}
           onSave={(html) => patch('bud', b.id, { ingHtml: html, edited: now() })} />
+          : <div className="rt journal-content" dangerouslySetInnerHTML={{ __html: cleanHtml(b.ingHtml || ingTplFor(list, b)) }} />}
       </div>
       <div className="card">
         <div className="lbar" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
           <h3 style={{ margin: 0 }}>🍲 Dishes made with it <span className="mu">({using.length})</span></h3>
-          <select aria-label="Add it to a dish" value={adding} onChange={(e) => addTo(e.target.value)}>
+          {editing && <select aria-label="Add it to a dish" value={adding} onChange={(e) => addTo(e.target.value)}>
             <option value="">＋ Add to a dish…</option>
             {dishes.filter((d: any) => !linkOf(d, b.id)).sort((a: any, z: any) => String(a.name || '').localeCompare(String(z.name || ''))).map((d: any) => <option key={d.id} value={String(d.id)}>{d.name || 'Untitled dish'}</option>)}
-          </select>
+          </select>}
         </div>
         {using.length ? (
           <div className="tw"><table>
-            <thead><tr><th>Dish</th><th>Amount used</th><th>Adds</th><th aria-label="Remove" /></tr></thead>
+            <thead><tr><th>Dish</th><th>Amount used</th><th>Adds</th>{editing && <th aria-label="Remove" />}</tr></thead>
             <tbody>{using.map((d: any) => {
               const a = adds(d);
+              const amount = amountIn(d, b.id);
               return (
                 <tr key={d.id}>
                   <td><span className="withpic">{d.photo ? <AttImg att={d.photo} alt="" className="logo" /> : '🍲'} {d.name || 'Untitled dish'}</span></td>
-                  <td><span className="ingr-in"><input key={`${d.id}-${amountIn(d, b.id)}`} type="text" inputMode="decimal" defaultValue={amountIn(d, b.id)} placeholder="Amount" aria-label={`Amount of ${b.name} in ${d.name}`}
-                    onBlur={(e) => { if (e.target.value.trim() !== amountIn(d, b.id)) setAmount(d, e.target.value.trim()); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /> <small className="mu">{unit}</small></span></td>
+                  <td>{editing ? <span className="ingr-in"><input key={`${d.id}-${amount}`} type="text" inputMode="decimal" defaultValue={amountIn(d, b.id)} placeholder="Amount" aria-label={`Amount of ${b.name} in ${d.name}`}
+                    onBlur={(e) => { if (e.target.value.trim() !== amountIn(d, b.id)) setAmount(d, e.target.value.trim()); }} onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }} /> <small className="mu">{unit}</small></span> : amount ? `${amount} ${unit}` : '—'}</td>
                   <td className="mu" style={{ fontSize: 13 }}>{a ? MACROS.filter(([k]) => +b[k] > 0).map(([k, l, u]) => `${l.split(' ')[0]} ${(a as any)[DISH_OF[k]]}${u === 'g' ? ' g' : ''}`).join(' · ') : '—'}</td>
-                  <td><button type="button" className="x" title="Take it out of this dish" aria-label={`Take ${b.name} out of ${d.name}`} onClick={() => takeOut(d)}>✕</button></td>
+                  {editing && <td><button type="button" className="x" title="Take it out of this dish" aria-label={`Take ${b.name} out of ${d.name}`} onClick={() => takeOut(d)}>✕</button></td>}
                 </tr>
               );
             })}</tbody>
           </table></div>
-        ) : <Empty>No dishes use it yet: ＋ Add to a dish, or pick it in a dish’s 🧺 Ingredients.</Empty>}
+        ) : <Empty>No dishes use this ingredient yet.</Empty>}
       </div>
     </FullView>
   );
