@@ -182,6 +182,7 @@ function IngredientList() {
                 <span className="diet-ingredient-heading">
                   <span>{item.name || 'Untitled item'}</span>
                   {amount ? <small className="mu">{amount}</small> : null}
+                  <small className="mu">Base unit: {String(item.baseUnit || '').trim() || '—'}</small>
                   {used ? <small className="mu">🍲 {used} dish{used === 1 ? '' : 'es'}</small> : null}
                 </span>
               </span>
