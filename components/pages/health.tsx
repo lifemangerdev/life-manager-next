@@ -511,6 +511,7 @@ const plannerMacroFigure = new Intl.NumberFormat(undefined, { maximumFractionDig
 export function MealPlanner() {
   const { S, setKey } = useStore();
   const { list } = useStore();
+  const [showInfo, setShowInfo] = useState(true);
   const [cellClipboard, setCellClipboard] = useState<string | null>(null);
   const [dragSource, setDragSource] = useState<{ day: string; slot: string; index: number } | null>(null);
   const plan = S.mealPlan || {};
@@ -522,6 +523,9 @@ export function MealPlanner() {
   const dishFor = (n: string) => dishes.find((x: any) => same(x.name, n));
   return (
     <>
+    <button type="button" className="fclear" aria-label="Meal Planner macro info" aria-pressed={showInfo} onClick={() => setShowInfo((visible) => !visible)}>
+      Info {showInfo ? 'on' : 'off'}
+    </button>
     <div className="tw mealplan">
       <table>
         <thead><tr><th aria-label="Day" />{MEAL_SLOTS.map(([k, l]) => <th key={k}>{l}</th>)}</tr></thead>
@@ -531,7 +535,7 @@ export function MealPlanner() {
               <th scope="row">{d}</th>
               {MEAL_SLOTS.map(([k, l]) => {
                 const current = plan[d]?.[k] || '', planned = planLines(current), joins = planJoins(current);
-                const profile = planned.length ? planSlotMacros(planned.map(dishFor), joins, budgetItems) : [];
+                const profile = showInfo && planned.length ? planSlotMacros(planned.map(dishFor), joins, budgetItems) : [];
                 return <td key={k} tabIndex={0} onClick={(e) => { if (!(e.target instanceof HTMLElement && e.target.closest('button,input,select'))) e.currentTarget.focus(); }} onKeyDown={(e) => {
                   const mod = e.ctrlKey || e.metaKey;
                   if (!mod || e.altKey) return;
