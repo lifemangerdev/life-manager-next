@@ -5,6 +5,7 @@ import { dailyProtein, latestBodyWeight, dailyTargetShare } from '@/lib/dietProt
 import { UNITS } from '@/lib/config';
 import { dishMacros } from '@/lib/dishes';
 import { Card, Empty, FullView } from './ui';
+import { IngredientServingMacros } from './IngredientServingMacros';
 import { AttImg } from './Crud';
 import { cleanHtml, JournalTemplateEditor } from './pages/planner';
 
@@ -182,6 +183,8 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
         </div> : <dl className="kv">
           {SERVING_FIELDS.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{b[key] == null || b[key] === '' ? '—' : b[key]}</dd></div>)}
         </dl>}
+        <IngredientServingMacros baseUnit={baseUnit} basis={b.nPer} servingSize={b.servingSizeG} maxServing={b.maxServingG}
+          nutrients={MACROS.map(([key, label, unit]) => ({ key, label, unit, value: b[key] }))} />
       </Card>
       {/* 📝 its notes: a sheet that starts from its 📄 template (Ingredient list › Templates) */}
       <div className="card ingr-notes">
