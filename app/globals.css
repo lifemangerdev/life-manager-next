@@ -1404,3 +1404,16 @@ button.diet-ingredient{font:inherit;color:inherit;text-align:left;cursor:pointer
 /* 📌 a calendar event's chip opens its page */
 button.cchip.cchip-open{width:100%;min-width:0;min-height:0;margin:2px 0 0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;font:inherit;font-size:11px;color:var(--tx);text-align:left;cursor:pointer}button.cchip.cchip-open:hover{text-decoration:underline}
 .ev-page .ev-status{margin:0 0 12px}
+/* 📄 an opened document type: cards, not a table */
+.doc-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(230px,100%),1fr));gap:14px;margin-top:10px}
+.doc-cardx{display:flex;flex-direction:column;min-width:0;border:1px solid var(--bd);border-radius:14px;background:var(--sf);overflow:hidden}
+.doc-thumb{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;height:150px;width:100%;margin:0;padding:8px;border:0;border-bottom:1px solid var(--bd);border-radius:0;background:var(--bg);cursor:pointer;color:var(--mu)}
+.doc-thumb img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
+.doc-thumb-ic{font-size:44px;line-height:1}
+.doc-thumb-name{font-size:12px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.doc-body{display:flex;flex-direction:column;gap:4px;padding:10px 12px 6px;min-width:0;flex:1}
+.doc-name{font-size:15px;overflow-wrap:anywhere}
+.doc-no{font-family:ui-monospace,monospace;font-size:13px}
+.doc-sub{font-size:12px;overflow-wrap:anywhere}
+.doc-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.doc-tags .tag{margin:0;font-size:11px}.doc-tags .tag.warn{background:color-mix(in srgb,var(--am) 18%,var(--sf))}
+.doc-acts{display:flex;justify-content:flex-end;gap:2px;padding:4px 8px 8px}

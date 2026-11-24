@@ -22,7 +22,7 @@ it('🪪 Docs is one page divided into Government docs and Other docs', async ()
   expect(aadhaar.textContent).toContain('1 saved');
   expect((el.querySelector('[aria-label="Open Voter ID"]') as HTMLElement).textContent).toContain('Not added yet');
   await act(async () => { aadhaar.click(); });
-  expect(document.querySelectorAll('table, .card, .lrow').length).toBeGreaterThan(0);
+  expect(document.querySelectorAll('.doc-cardx').length).toBeGreaterThan(0);
 });
 
 it('🏛️ government docs are separate for Personal and Work', async () => {

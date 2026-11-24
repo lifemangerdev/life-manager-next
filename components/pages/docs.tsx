@@ -1,10 +1,11 @@
 'use client';
 import { ComponentType, ReactNode, useState } from 'react';
 import { DOC_LINKS, inBiz, onSide, Side, sideDefaults, tabBiz } from '@/lib/config';
-import { FullView, Tabbed } from '../ui';
+import { FullView, MaskCell, Tabbed } from '../ui';
 import { useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
-import { AttQuickActs, Crud } from '../Crud';
+import { fmtDate, maskLast4 } from '@/lib/util';
+import { AttImg, AttQuickActs, Crud } from '../Crud';
 import { PassportPhotos } from './photos';
 
 // `id`: when one collection has two sections (💼 work government docs are custom documents ticked 🏛️ Government)
@@ -63,6 +64,59 @@ export const budgetFromDoc = (k: string, r: any, id: number) => {
   return { id, name: docTitle(k, r), share: r.share || 'Personal', biz: [].concat(r.biz ?? []), rec: 'One-time', qty: '1', kind: 'Service', nw: 'Need', docs: [`${k}:${r.id}`], madeByDoc: true, created: new Date().toISOString(), ...(cost ? { ideal: cost, lim: cost } : {}) };
 };
 
+/** ⌛ how a document's expiry reads: expired, soon (within 90 days) or the date. */
+const expiryOf = (r: any): { t: string; cls: string } | null => {
+  const d = r.expd || r.valid;
+  if (!d) return null;
+  const days = Math.round((new Date(String(d)).getTime() - new Date(new Date().toDateString()).getTime()) / 864e5);
+  if (isNaN(days)) return null;
+  return days < 0 ? { t: `⌛ Expired ${fmtDate(String(d))}`, cls: 'tag bad' } : days <= 90 ? { t: `⌛ Expires in ${days} d`, cls: 'tag warn' } : { t: `⌛ Valid till ${fmtDate(String(d))}`, cls: 'tag' };
+};
+
+/**
+ * 📄 An opened document type, as cards (no table): the file's picture (a photo, or a 📄 PDF / 📎 file tile), the name, the
+ * number (hidden but the last 4, tap to show), who issued it, ⌛ expiry and 🖨️ / 🪪 ready, with 👁️ ⬇️ 📤 ✏️ always there.
+ */
+function DocCards({ k, rows, act, inBudget }: { k: string; rows: any[]; act: { edit: (r: any) => void; remove: (r: any) => void }; inBudget: (r: any) => boolean }) {
+  if (!rows.length) return null;
+  return (
+    <div className="doc-cards">
+      {rows.map((r) => {
+        const file = r.docPdf || r.docImage || r.att;
+        const isPdf = file?.type === 'application/pdf';
+        const img = r.docImage || (file && !isPdf && !file.url && String(file.type || '').startsWith('image/') ? file : null);
+        const exp = expiryOf(r), name = docTitle(k, r);
+        const sub = [r.qual, r.board, r.year, r.kind, r.cls].filter(Boolean).join(' · ');
+        return (
+          <article key={r.id} className="doc-cardx">
+            <button type="button" className="doc-thumb" onClick={() => act.edit(r)} aria-label={`Edit ${name}`}>
+              {img ? <AttImg att={img} alt="" /> : <span className="doc-thumb-ic" aria-hidden>{file ? (isPdf ? '📄' : file.url ? '🔗' : '📎') : '＋'}</span>}
+              {file && isPdf ? <small className="doc-thumb-name">{file.name || 'PDF'}</small> : !file ? <small className="doc-thumb-name">No file yet</small> : null}
+            </button>
+            <div className="doc-body">
+              <b className="doc-name">{name}</b>
+              {r.no && name !== String(r.no) ? <span className="doc-no"><MaskCell value={String(r.no)} hidden={maskLast4(r.no)} /></span> : null}
+              {sub ? <span className="mu doc-sub">{sub}</span> : null}
+              {r.by ? <span className="mu doc-sub">🏛️ {String(r.by)}</span> : null}
+              <span className="doc-tags">
+                {exp ? <span className={exp.cls}>{exp.t}</span> : null}
+                {r.copy ? <span className="tag">🖨️ Copy ready</span> : null}
+                {r.orig ? <span className="tag">🪪 Original ready</span> : null}
+                {inBudget(r) ? <span className="tag">🎯 In budget</span> : null}
+              </span>
+            </div>
+            <div className="doc-acts">
+              <AttQuickActs att={file} name={name} />
+              <button type="button" className="x" title={`Edit ${name}`} aria-label={`Edit ${name}`} onClick={() => act.edit(r)}>✏️</button>
+              <button type="button" className="x" title={`Delete ${name}`} aria-label={`Delete ${name}`} onClick={() => act.remove(r)}>🗑️</button>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  );
+}
+
 export function Docs() {
   const { list } = useStore();
   // 🗂️ All → 👤 Personal → 💼 Work (all of it) → 🏢 each business, then each job
@@ -120,7 +174,7 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
   const unlink = (k: string, r: any) => linkedBud(k, r).forEach((b: any) => patch('bud', b.id, { docs: ([] as string[]).concat(b.docs || []).filter((x) => x !== `${k}:${r.id}`) }));
   // opens ticked when it's in the budget, with what it costs there
   const prep = (k: string) => (r: any) => { const b = linkedBud(k, r)[0]; return { ...r, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '' }; };
-  const body = (d: DocSection) => (d.page ? <d.page /> : <Crud key={`${side}-${biz || ''}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && onlyOf(d)(r) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' || WORK_DOC_TYPES.some(([id]) => id === d.id) ? 'work' : side), ...(biz ? { biz: [biz] } : {}), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} rowAct={(r) => <AttQuickActs att={r.docPdf || r.docImage || r.att} name={docTitle(d.k, r)} />} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />);
+  const body = (d: DocSection) => (d.page ? <d.page /> : <Crud key={`${side}-${biz || ''}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && onlyOf(d)(r) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' || WORK_DOC_TYPES.some(([id]) => id === d.id) ? 'work' : side), ...(biz ? { biz: [biz] } : {}), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} ownView={{ label: 'Cards', ic: '🪪', only: true, render: (rows, act) => <DocCards k={d.k} rows={rows} act={act} inBudget={(r) => linkedBud(d.k, r).length > 0} /> }} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />);
   return (
     <>
       <div className="lbar" role="search" aria-label="Search documents" style={{ gap: 8, marginBottom: 12 }}>

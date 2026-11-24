@@ -18,6 +18,10 @@ it('📄 Docs: a document with a file has 👁️ Preview, ⬇️ Download and �
   await act(async () => { createRoot(el).render(h(DocsSide, { side: 'work' })); });
   await act(async () => { (el.querySelector('[aria-label="Open GST Certificate"]') as HTMLButtonElement).click(); });
   for (const a of ['Preview', 'Download', 'Share']) expect(document.querySelectorAll(`[aria-label="${a} GST Certificate"]`).length, a).toBeGreaterThan(0);
+  // 🪪 cards, not a table (no view switch)
+  expect(document.querySelector('.fullv table')).toBeNull();
+  expect(document.querySelectorAll('.doc-cardx').length).toBe(2);
+  expect(document.querySelector('.fullv .vtog')).toBeNull();
   // one without a file has none
   expect(document.querySelectorAll('[aria-label="Share No file yet"]').length).toBe(0);
 });
