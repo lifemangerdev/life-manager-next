@@ -35,7 +35,7 @@ export type Field = {
   copy?: boolean; // shown with a copy to clipboard button
   reset?: boolean; // 'checklist': offers ↺ Reset, which unticks every item
   miss?: boolean; // 'checklist': each item can be marked ✕ missed
-  blank?: boolean; // date field that starts empty
+  blank?: boolean; // date field that starts empty; a 'number' left empty is saved empty, not 0 (an ingredient's macros: unknown isn't zero)
   mask?: 1 | 2; // 1 = show last 4, 2 = hide completely
   up?: boolean; // store upper-case
   p?: string; // input pattern
@@ -843,10 +843,10 @@ export const C: Record<string, Collection> = {
       // related to both: what's bought for work can come in a different size
       f('buyQtyWork', 'Purchase unit value for work', '💼', 'number', { opt: true, ph: 'Leave empty if the same', showWhen: ['share', ['Both']], hideWhen: ['kind', ['Service']] }),
       // 🥗 a food item's nutrition (from its pack), per so many base units (100 g, 1 piece…): a dish's macros are worked out from these
-      f('nPer', 'Nutrition per (base units)', '🥗', 'number', { opt: true, ph: 'e.g. 100 (per 100 g), or 1 (per piece)', showWhen: ['cat', [FOOD_CAT]] }),
-      f('nCal', 'Calories', '🔥', 'number', { opt: true, showWhen: ['cat', [FOOD_CAT]] }), f('nPro', 'Protein (g)', '💪', 'number', { opt: true, showWhen: ['cat', [FOOD_CAT]] }),
-      f('nCarb', 'Carbs (g)', '🍞', 'number', { opt: true, showWhen: ['cat', [FOOD_CAT]] }), f('nFat', 'Fats (g)', '🥑', 'number', { opt: true, showWhen: ['cat', [FOOD_CAT]] }),
-      f('nFib', 'Fiber (g)', '🌾', 'number', { opt: true, showWhen: ['cat', [FOOD_CAT]] }),
+      f('nPer', 'Nutrition per (base units)', '🥗', 'number', { opt: true, blank: true, ph: 'e.g. 100 (per 100 g), or 1 (per piece)', showWhen: ['cat', [FOOD_CAT]] }),
+      f('nCal', 'Calories', '🔥', 'number', { opt: true, blank: true, showWhen: ['cat', [FOOD_CAT]] }), f('nPro', 'Protein (g)', '💪', 'number', { opt: true, blank: true, showWhen: ['cat', [FOOD_CAT]] }),
+      f('nCarb', 'Carbs (g)', '🍞', 'number', { opt: true, blank: true, showWhen: ['cat', [FOOD_CAT]] }), f('nFat', 'Fats (g)', '🥑', 'number', { opt: true, blank: true, showWhen: ['cat', [FOOD_CAT]] }),
+      f('nFib', 'Fiber (g)', '🌾', 'number', { opt: true, blank: true, showWhen: ['cat', [FOOD_CAT]] }),
       // an item for Both can need a different number on each side: Qty is the personal one, and the total covers both
       f('qtyWork', 'Qty for work', '💼', 'number', { opt: true, noCol: true, showWhen: ['share', ['Both']] }),
       f('arch', 'Archived', '🗄️', 'checkbox', { opt: true, noCol: true, noShow: true, mini: true }),

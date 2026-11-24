@@ -5,6 +5,13 @@ import { upgrade } from '@/lib/upgrade';
 const twice = (raw: any) => upgrade(JSON.parse(JSON.stringify(upgrade(JSON.parse(JSON.stringify(raw))))));
 
 describe('upgrade', () => {
+  it('empties ingredient macros the form saved as 0, once, keeping set values, a typed \'0\' and a 0 typed later', () => {
+    const { bud, macroBlank } = upgrade({ bud: [{ id: 1, nPer: 100, nCal: 0, nPro: '0', nCarb: 12, nFat: 0, nFib: 0 }, { id: 2, name: 'Bag' }] });
+    expect(bud[0]).toMatchObject({ nPer: 100, nCal: '', nPro: '0', nCarb: 12, nFat: '', nFib: '' });
+    expect(bud[1]).toEqual({ id: 2, name: 'Bag' });
+    expect(upgrade({ macroBlank, bud: [{ id: 1, nFat: 0 }] }).bud[0].nFat).toBe(0);
+  });
+
   it('sorts logins into Work and Personal, keeping a set value', () => {
     const { pw } = upgrade({ pw: [{ id: 1, pcat: 'Work' }, { id: 2, brand: 'biz:9' }, { id: 3, brand: 'wk:4' }, { id: 4, pcat: 'Social' }, { id: 5, pcat: 'Work', share: 'Both' }] });
     expect(pw.map((r: any) => r.share)).toEqual(['Work', 'Work', 'Work', 'Personal', 'Both']);

@@ -3128,7 +3128,7 @@ export function Crud({
       else if (f.t === 'multi' || f.t === 'chips' || f.t === 'links' || (f.t === 'ref' && f.many)) row[f.n] = fd.getAll(f.n).map(String).filter(Boolean);
       else if (f.t === 'tags') row[f.n] = [...new Set(fd.getAll(f.n).flatMap((v) => String(v).split(',')).map((x) => x.trim().replace(/^#/, '')).filter(Boolean))];
       else if (f.t === 'checkbox') row[f.n] = !!fd.get(f.n);
-      else if (f.t === 'number') row[f.n] = +(fd.get(f.n) as string) || 0;
+      else if (f.t === 'number') row[f.n] = f.blank && !String(fd.get(f.n) ?? '').trim() ? '' : +(fd.get(f.n) as string) || 0;
       else if (f.t === 'checklist') { try { row[f.n] = JSON.parse(String(fd.get(f.n) || '[]')); } catch { row[f.n] = []; } }
       else {
         let v = String(fd.get(f.n) ?? '');
@@ -3143,7 +3143,7 @@ export function Crud({
     // save what was picked before it was hidden (a professional contact keeping its old personal relation)
     c.f.forEach((f) => {
       if (!(f.showWhen || f.hideWhen) || f.t === 'file' || f.derive) return;
-      if ((form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null)?.hidden) row[f.n] = ['multi', 'chips', 'tags', 'links'].includes(f.t || '') || f.many ? [] : f.t === 'checkbox' ? false : f.t === 'number' ? 0 : '';
+      if ((form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null)?.hidden) row[f.n] = ['multi', 'chips', 'tags', 'links'].includes(f.t || '') || f.many ? [] : f.t === 'checkbox' ? false : f.t === 'number' && !f.blank ? 0 : '';
     });
     // locked fields of a linked row come from it, photos as this row's own copy
     for (const f of c.f.filter((f) => f.pull && row[f.n])) {

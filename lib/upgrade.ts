@@ -130,6 +130,13 @@ export function upgrade(raw: any) {
   // Software's Downloaded became one tick per platform on 2026-10-30: one already downloaded starts ticked on each of its platforms
   if (Array.isArray(raw.sw) && raw.sw.some((s: any) => s.stock && s.dlm === undefined && s.dld === undefined))
     raw.sw = raw.sw.map((s: any) => (s.stock && s.dlm === undefined && s.dld === undefined ? { ...s, dlm: [].concat(s.plat || []).includes('Mobile application' as never), dld: [].concat(s.plat || []).includes('Desktop application' as never) } : s));
+  // the Budget form saved an ingredient's empty macros as the number 0 (until 2026-11-24): those become empty, once
+  // (a 0 typed on the ingredient page is saved as the text '0' and stays)
+  if (!raw.macroBlank) {
+    const N = ['nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib'];
+    if (Array.isArray(raw.bud)) raw.bud = raw.bud.map((b: any) => (N.some((k) => b[k] === 0) ? { ...b, ...Object.fromEntries(N.filter((k) => b[k] === 0).map((k) => [k, ''])) } : b));
+    raw.macroBlank = true;
+  }
   REPEAT_KEYS.forEach((k) => { if (Array.isArray(raw[k])) raw[k] = withRepeat(raw[k]); });
   // workout plan / log: the old shared "sets × reps / duration" text becomes separate sets, reps and duration (or notes)
   ['wp', 'wl'].forEach((k) => {

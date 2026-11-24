@@ -199,8 +199,9 @@ function IngredientList() {
                   <strong>Per (macros)</strong> <small className="mu">{!baseUnit ? 'Base unit not set' : Number(item.nPer) > 0 ? `${item.nPer} ${baseUnit}` : 'Nutrition amount not set'}</small>
                   <span className="diet-ingredient-macros">
                     {INGREDIENT_MACROS.map(([field, label, unit]) => {
-                      const value = baseUnit && Number(item.nPer) > 0 ? macroValue(item, field) : null;
-                      const proteinShare = field === 'nPro' && value !== null ? dailyTargetShare(value, proteinGoal) : null;
+                      // a saved value always shows (0 too), even before its base unit / amount is set
+                      const value = macroValue(item, field);
+                      const proteinShare = field === 'nPro' && value !== null && Number(item.nPer) > 0 ? dailyTargetShare(value, proteinGoal) : null;
                       return <span className="diet-ingredient-macro" key={field}>
                         <span className="mu">{label}</span>
                         <strong>{value === null ? '—' : `${value} ${unit}`}
