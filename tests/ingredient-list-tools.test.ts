@@ -63,3 +63,20 @@ it('✅ Tried? shows only with Info on', async () => {
   expect(el.querySelectorAll('.diet-ingredient-tried').length).toBe(0);
   el.remove();
 });
+
+it('📏 Base unit is a dropdown: the usual units, and Other… to type a new one', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.clear();
+  const { Diet } = await import('@/components/pages/health');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Diet)); });
+  const tab = [...el.querySelectorAll('.sub button')].find((b) => /Ingredient list/.test(b.textContent || '')) as HTMLButtonElement;
+  await act(async () => { tab.click(); });
+  await act(async () => { (el.querySelector('[aria-label="Edit base unit for Salt"]') as HTMLButtonElement).click(); });
+  const sel = el.querySelector('select[name="baseUnit"]') as HTMLSelectElement;
+  expect([...sel.options].map((o) => o.value)).toEqual(expect.arrayContaining(['', 'g', 'ml', 'piece', '__other']));
+  sel.value = 'g';
+  await act(async () => { (el.querySelector('.diet-ingredient-unit button[type="submit"]') as HTMLButtonElement).click(); });
+  expect(data.bud.find((b) => b.name === 'Salt')!.baseUnit).toBe('g');
+  el.remove();
+});

@@ -1,5 +1,5 @@
 'use client';
-import { Fragment, FormEvent, useContext, useEffect, useRef, useId, useState } from 'react';
+import { Fragment, FormEvent, useContext, useEffect, useRef, useState } from 'react';
 import { NavCtx } from '@/lib/navigation';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
@@ -10,7 +10,7 @@ import { dailyProtein, latestBodyWeight, dailyTargetShare } from '@/lib/dietProt
 import { MEAL_SLOTS, mealTimeFromTracker } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { BulkMeal } from '../BulkMeal';
-import { dishesWith, IngredientPage, IngredientTemplates } from '../IngredientPage';
+import { BaseUnitPick, dishesWith, IngredientPage, IngredientTemplates } from '../IngredientPage';
 import { dishCost, dishMacros, foodsOf, mealCost, mealQty, newDishes, planJoins, planLines, planSlotMacros, planText, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
@@ -137,7 +137,6 @@ function IngredientList() {
   // 🧺 the ingredients, or 📄 the templates their notes start from
   const [tab, setTab] = useState<'list' | 'tpl'>('list');
   const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
-  const unitOptionsId = useId();
   const [showInfo, setShowInfo] = useState(true);
   const tabs = <div className="sub" role="tablist" aria-label="Ingredient list"><button role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>🧺 Ingredients</button><button role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button></div>;
   const groceries = list('bud').filter((item: any) => [item.cat, item.catWork].some((value) => {
@@ -178,7 +177,6 @@ function IngredientList() {
     {groceries.length && !shown.length ? <Empty>No ingredients match “{q.trim()}”.</Empty> : null}
     {!groceries.length ? <Empty>No budget items are filed under a Grocery sub-category yet. Add or recategorize items in Budget.</Empty> : (
       <div className="diet-ingredients">
-        <datalist id={unitOptionsId}>{unitOptions.map((unit) => <option key={unit} value={unit} />)}</datalist>
         {shown.map((item: any) => {
           const quantity = +item.qty || 0, buyQty = +item.buyQty || 0, unit = String(item.buyUnit || '').trim();
           const amount = buyQty || unit ? `${quantity > 1 ? `${quantity} × ` : ''}${buyQty || ''}${unit ? ` ${unit}` : ''}`.trim() : quantity ? String(quantity) : '';
@@ -228,7 +226,7 @@ function IngredientList() {
                   setEditingUnitId(null);
                 }}>
                   <label>Base unit
-                    <input autoFocus name="baseUnit" list={unitOptionsId} defaultValue={baseUnit} aria-label={`Base unit for ${item.name || 'this ingredient'}`} />
+                    <BaseUnitPick autoFocus value={baseUnit} options={unitOptions} label={`Base unit for ${item.name || 'this ingredient'}`} />
                   </label>
                   <button type="submit" className="fclear">Save</button>
                   <button type="button" className="fclear" onClick={() => setEditingUnitId(null)}>Cancel</button>

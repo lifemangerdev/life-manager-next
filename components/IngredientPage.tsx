@@ -1,5 +1,5 @@
 'use client';
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { useStore } from '@/lib/store';
 import { dailyProtein, latestBodyWeight, dailyTargetShare } from '@/lib/dietProtein';
 import { UNITS } from '@/lib/config';
@@ -77,6 +77,22 @@ export function IngredientTemplates() {
 const MACROS: [string, string, string][] = [['nCal', '🔥 Calories', 'kcal'], ['nPro', '💪 Protein', 'g'], ['nCarb', '🍞 Carbs', 'g'], ['nFat', '🥑 Fats', 'g'], ['nFib', '🌾 Fiber', 'g']];
 const DISH_OF: Record<string, string> = { nCal: 'cal', nPro: 'pro', nCarb: 'carb', nFat: 'fat', nFib: 'fib' };
 
+const OTHER = '__other';
+/** 📏 a Base unit dropdown (the usual units and those already used), with ✏️ Other… to type a new one */
+export function BaseUnitPick({ value, options, onPick, name = 'baseUnit', label, autoFocus }: { value: string; options: string[]; onPick?: (unit: string) => void; name?: string; label?: string; autoFocus?: boolean }) {
+  const [typing, setTyping] = useState(false);
+  const all = value && !options.includes(value) ? [...options, value] : options;
+  if (typing) return <input autoFocus name={name} defaultValue="" placeholder="New unit, e.g. tbsp" aria-label={label || 'Base unit'}
+    onBlur={(e) => { const u = e.currentTarget.value.trim(); if (u) onPick?.(u); else setTyping(false); }}
+    onKeyDown={(e) => { if (e.key === 'Escape') setTyping(false); else if (e.key === 'Enter' && onPick) { e.preventDefault(); e.currentTarget.blur(); } }} />;
+  return <select key={value} name={name} defaultValue={value} autoFocus={autoFocus} aria-label={label || 'Base unit'} style={{ width: 'auto' }}
+    onChange={(e) => { const u = e.currentTarget.value; if (u === OTHER) setTyping(true); else onPick?.(u); }}>
+    <option value="">— Not set</option>
+    {all.map((u) => <option key={u} value={u}>{u}</option>)}
+    <option value={OTHER}>✏️ Other…</option>
+  </select>;
+}
+
 /** A dish's ingredient link to this budget item ("bud:<id>@<amount>"), and its amount. */
 const linkOf = (dish: any, id: any) => ([].concat(dish?.ingr || []) as string[]).find((s) => String(s).split('@')[0] === `bud:${id}`);
 const amountIn = (dish: any, id: any) => { const l = linkOf(dish, id); return l && l.includes('@') ? l.split('@')[1] : ''; };
@@ -93,7 +109,6 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
   const b = budgetItems.find((x: any) => String(x.id) === String(id));
   const [adding, setAdding] = useState('');
   const [editing, setEditing] = useState(false);
-  const unitOptionsId = useId();
   if (!b) return null;
   const baseUnit = String(b.baseUnit ?? '').trim();
   const unit = baseUnit || 'g';
@@ -136,11 +151,8 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
         <h3>🥗 Macro profile</h3>
         {editing ? <>
           <label className="ingr-per">Base unit
-            <input key={baseUnit} name="baseUnit" list={unitOptionsId} defaultValue={baseUnit}
-              onBlur={(event) => setMacro('baseUnit', event.currentTarget.value.trim())}
-              onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+            <BaseUnitPick value={baseUnit} options={unitOptions} onPick={(u) => setMacro('baseUnit', u)} />
           </label>
-          <datalist id={unitOptionsId}>{unitOptions.map((option) => <option key={option} value={option} />)}</datalist>
         </> : <p className="mu">Base unit: {baseUnit || '—'}</p>}
         <p className="mu" style={{ margin: '0 0 8px', fontSize: 13 }}>What it has per so many {unit}. Dishes made with it work out their macros from this.</p>
         {editing ? <label className="ingr-per">Per {box('nPer', '100', `Nutrition per (${unit})`)} {unit}</label>
