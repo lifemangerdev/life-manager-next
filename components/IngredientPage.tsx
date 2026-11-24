@@ -72,6 +72,10 @@ export function IngredientTemplates() {
 }
 
 /** 🥗 an ingredient's nutrition fields (on its budget item): per so many base units */
+const SERVING_FIELDS = [
+  ['servingSizeG', 'Serving size (g)'],
+  ['maxServingG', 'Max serving (g)'],
+] as const;
 const MACROS: [string, string, string][] = [['nCal', '🔥 Calories', 'kcal'], ['nPro', '💪 Protein', 'g'], ['nCarb', '🍞 Carbs', 'g'], ['nFat', '🥑 Fats', 'g'], ['nFib', '🌾 Fiber', 'g']];
 const DISH_OF: Record<string, string> = { nCal: 'cal', nPro: 'pro', nCarb: 'carb', nFat: 'fat', nFib: 'fib' };
 
@@ -149,6 +153,22 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
           })}
         </div>
       </div>
+      <Card title="Serving">
+        {editing ? <div className="ingr-grid">
+          {SERVING_FIELDS.map(([key, label]) => (
+            <label className="ingr-field" key={key}>{label}
+              <input key={`${key}-${b[key] ?? ''}`} name={key} type="number" min={0} step="any" defaultValue={b[key] ?? ''}
+                onBlur={({ currentTarget }) => {
+                  if (currentTarget.validity.valid) setMacro(key, currentTarget.value);
+                  else currentTarget.value = String(b[key] ?? '');
+                }}
+                onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+            </label>
+          ))}
+        </div> : <dl className="kv">
+          {SERVING_FIELDS.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{b[key] == null || b[key] === '' ? '—' : b[key]}</dd></div>)}
+        </dl>}
+      </Card>
       {/* 📝 its notes: a sheet that starts from its 📄 template (Ingredient list › Templates) */}
       <div className="card ingr-notes">
         <div className="lbar" style={{ justifyContent: 'space-between', alignItems: 'center' }}>
