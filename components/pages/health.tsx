@@ -174,7 +174,7 @@ function IngredientList() {
           const quantity = +item.qty || 0, buyQty = +item.buyQty || 0, unit = String(item.buyUnit || '').trim();
           const amount = buyQty || unit ? `${quantity > 1 ? `${quantity} × ` : ''}${buyQty || ''}${unit ? ` ${unit}` : ''}`.trim() : quantity ? String(quantity) : '';
           const used = dishesWith(list('dish'), item.id).length;
-          const baseUnit = item.baseUnit || 'g';
+          const baseUnit = String(item.baseUnit ?? '').trim();
           return <div className="diet-ingredient-entry" key={item.id}>
             <button type="button" className={showInfo ? 'diet-ingredient diet-ingredient-with-nutrition' : 'diet-ingredient'} onClick={() => setOpenId(item.id)} title={`Open ${item.name || 'this ingredient'}: its macro profile and the dishes made with it`}>
               {item.photo ? <AttImg att={item.photo} alt={item.name || 'Ingredient'} className="diet-ingredient-photo" /> : <span className="diet-ingredient-photo diet-ingredient-placeholder" aria-hidden="true">🧺</span>}
@@ -182,17 +182,17 @@ function IngredientList() {
                 <span className="diet-ingredient-heading">
                   <span>{item.name || 'Untitled item'}</span>
                   {amount ? <small className="mu">{amount}</small> : null}
-                  <small className="mu">Base unit: {String(item.baseUnit || '').trim() || '—'}</small>
+                  <small className="mu">Base unit: {baseUnit || '—'}</small>
                   {used ? <small className="mu">🍲 {used} dish{used === 1 ? '' : 'es'}</small> : null}
                 </span>
               </span>
               {showInfo && (
                 <span className="diet-ingredient-nutrition">
-                  <strong>Per (macros)</strong> <small className="mu">100 {baseUnit}</small>
+                  <strong>Per (macros)</strong> <small className="mu">{baseUnit ? `100 ${baseUnit}` : 'Base unit not set'}</small>
                   <span className="diet-ingredient-macros">
                     {INGREDIENT_MACROS.map(([field, label, unit]) => {
                       const saved = item[field];
-                      const value = +item.nPer > 0 && saved != null && saved !== '' ? (+saved / +item.nPer) * 100 : NaN;
+                      const value = baseUnit && +item.nPer > 0 && saved != null && saved !== '' ? (+saved / +item.nPer) * 100 : NaN;
                       const proteinShare = field === 'nPro' ? dailyTargetShare(value, proteinGoal) : null;
                       return <span className="diet-ingredient-macro" key={field}>
                         <span className="mu">{label}</span>
