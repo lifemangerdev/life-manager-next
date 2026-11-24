@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const one = (name: string) => [{ id: 1, name, title: name }];
-const data: Record<string, any[]> = { plc: one('Home'), sect: [...one('Sector 24'), { id: 2, name: 'DLF Phase 3', parent: 1 }, { id: 3, name: 'U Block', parent: 2 }], bldg: one('Tower B'), road: one('MG Road'), soc: one('Belvedere'), hotel: one('Oberoi'), banq: one('Heritage Village'), pg: one('Stanza'), school: one('DPS'), mall: one('Ambience'), metro: one('MG Road'), chowk: one('IFFCO Chowk'), cowork: one('WeWork Cyber Hub'), room: one('1RK'), plog: [{ id: 1, date: '2026-11-24', place: 'Home' }] };
+const data: Record<string, any[]> = { plc: [...one('Home'), { id: 2, name: 'Turf 24', title: 'Turf 24', ptype: 'Sports area' }], sect: [...one('Sector 24'), { id: 2, name: 'DLF Phase 3', parent: 1 }, { id: 3, name: 'U Block', parent: 2 }], bldg: one('Tower B'), road: one('MG Road'), soc: one('Belvedere'), hotel: one('Oberoi'), banq: one('Heritage Village'), pg: one('Stanza'), school: one('DPS'), mall: one('Ambience'), metro: one('MG Road'), chowk: one('IFFCO Chowk'), cowork: one('WeWork Cyber Hub'), room: one('1RK'), plog: [{ id: 1, date: '2026-11-24', place: 'Home' }] };
 const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
