@@ -584,8 +584,8 @@ export const sectLabel = (r: any) => `${r?.name || ''}${r?.city ? ` (${r.city})`
 export const VISIT_STATUS = ['Want to visit', 'Visited', 'NA'];
 // 📒 Place logger: why you went somewhere (past answers are suggested too)
 export const PLOG_WHY = ['Work', 'Meeting', 'Shopping', 'Eating out', 'Leisure', 'Visiting someone', 'Errand', 'Health', 'Workout', 'Study', 'Travel', 'Event'];
-/** 📒 Every Places tab a visit can be to: [list, its name field, label]. */
-export const PLOG_KINDS: [string, string, string][] = [['plc', 'title', '📍 Place'], ['bldg', 'name', '🏢 Office building'], ['soc', 'name', '🏡 Residential'], ['hotel', 'name', '🏨 Hotel'], ['banq', 'name', '🎉 Banquet hall / resort'], ['pg', 'name', '🛏️ Co-living / PG'], ['school', 'name', '🏫 School'], ['mall', 'name', '🛍️ Mall'], ['metro', 'name', '🚇 Metro station'], ['chowk', 'name', '🚦 Chowk'], ['cowork', 'name', '💻 Co-working space'], ['sect', 'name', '🏘️ Sector / locality']];
+/** 📒 Every Places tab a visit can be to, and organizations / vendors with a physical space: [list, its name field, label]. */
+export const PLOG_KINDS: [string, string, string][] = [['plc', 'title', '📍 Place'], ['bldg', 'name', '🏢 Office building'], ['soc', 'name', '🏡 Residential'], ['hotel', 'name', '🏨 Hotel'], ['banq', 'name', '🎉 Banquet hall / resort'], ['pg', 'name', '🛏️ Co-living / PG'], ['school', 'name', '🏫 School'], ['mall', 'name', '🛍️ Mall'], ['metro', 'name', '🚇 Metro station'], ['chowk', 'name', '🚦 Chowk'], ['cowork', 'name', '💻 Co-working space'], ['sect', 'name', '🏘️ Sector / locality'], ['ven', 'name', '🏪 Organization / vendor']];
 const PLOG_FROM: [string, string, string][] = [...PLOG_KINDS, ['plog', 'place', '📒 Logged before']];
 const PLACE_KS = ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'banq', 'pg', 'school', 'mall', 'metro', 'chowk', 'cowork'];
 const REGION = (n: 'city' | 'state' | 'country') => f(n, n === 'city' ? 'City' : n === 'state' ? 'State' : 'Country', n === 'city' ? '🏙️' : n === 'state' ? '🗺️' : '🌍', 'combo', { opt: true, filter: true, from: PLACE_KS.map((k) => [k, n] as [string, string]), ph: n === 'city' ? 'e.g. Gurugram' : n === 'state' ? 'e.g. Haryana' : 'e.g. India' });

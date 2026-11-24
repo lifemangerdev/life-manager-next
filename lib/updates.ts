@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-24 13:10 📒 Place logger › 📍 Place: pick an organization / vendor (🏪) too, for one with a physical space; logging a visit ticks its 🏢 Office visited? and sets Visited on',
       '@2026-11-24 12:45 💰 Money In › 👤 Received from: pick an organization / vendor (🏪) as well as a contact; it shows in By received from, the bank ledger and the organization’s own ledger',
       '@2026-11-24 12:30 📒 Places › Place logger: log each visit (date, time, place, why you went, with whom, time and money spent, Personal or Work, photo), like the Food logger: day by day, ⧉ duplicate, ✏️ bulk edit and 📊 Analytics (where you go most, why, by weekday, new places). A place from any Places tab is marked Visited (📍 Places also get first / last visit); a new name joins 📍 Places',
       '@2026-11-22 16:05 🗑️ The “Deleted … Undo · Deleted items” bar is gone from the top of the pages: restore what you deleted from ⚙️ Settings › Deleted items (↶ Undo in the page header still undoes the last change)',

@@ -22,6 +22,15 @@ it('📍 a visit finds its place in any tab and marks it Visited, moving first /
   expect(visitPatch('mall', data.mall[0], '2026-11-24')).toEqual({});
 });
 
+it('🏪 a visit can be to an organization / vendor: its Office visited? is ticked, Visited on the latest visit', () => {
+  expect(C.plog.f.find((x) => x.n === 'place')!.from!.map(([k]) => k)).toContain('ven');
+  const data: Record<string, any[]> = { ven: [{ id: 3, name: 'Acme Pvt Ltd' }] };
+  const list = (k: string) => data[k] || [];
+  expect(placeOf(list, 'acme pvt ltd')).toMatchObject({ k: 'ven', r: { id: 3 } });
+  expect(visitPatch('ven', data.ven[0], '2026-11-24')).toEqual({ offVis: 'on', offVisOn: '2026-11-24' });
+  expect(visitPatch('ven', { offVis: 'on', offVisOn: '2026-11-30' }, '2026-11-24')).toEqual({});
+});
+
 it('📊 analytics count visits, days, places, new places, time and money in the period', () => {
   const visits = [
     { date: '2026-10-01', place: 'Cyber Hub' },

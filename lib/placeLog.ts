@@ -16,10 +16,16 @@ export function placeOf(list: (k: string) => any[], name: any): { k: string; r: 
 
 /**
  * What a visit changes on its place: it's Visited, and its first / last visit take the visit's date when it's earlier /
- * later than theirs. (Only 📍 Places rows keep first / last visit; the other tabs just take Visited.) {} when nothing changes.
+ * later than theirs. (Only 📍 Places rows keep first / last visit; the other tabs just take Visited.) An organization / vendor
+ * takes 🏢 Office visited? ticked and its Visited on the latest visit. {} when nothing changes.
  */
 export function visitPatch(k: string, r: any, date: string): Record<string, any> {
   const out: Record<string, any> = {};
+  if (k === 'ven') {
+    if (r.offVis !== 'on') out.offVis = 'on';
+    if (date && (!r.offVisOn || date > r.offVisOn)) out.offVisOn = date;
+    return out;
+  }
   if (r.status !== 'Visited') out.status = 'Visited';
   if (k === 'plc' && date) {
     if (!r.first || date < r.first) out.first = date;
