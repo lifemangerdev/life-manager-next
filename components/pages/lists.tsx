@@ -2935,7 +2935,7 @@ export function Features() {
         {owners.map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={owner === id} className={owner === id ? 'on' : ''} onClick={() => setOwner(id)}>{l} ({feats.filter(ofOwner(id)).length.toLocaleString('en-IN')})</button>)}
       </div>
     ) : null}
-    <StatusList key={owner} only={owner ? ofOwner(owner) : undefined} addDefaults={owner && owner !== NONE ? { biz: [owner] } : undefined} k="feat" label="Features" allFirst reorderable statuses={FEAT_STATUS} tabs={FEAT_TABS} sortFields={['prio', 'effort']} empty="No features yet: add one, e.g. the next thing your customers keep asking for."
+    <StatusList key={owner} only={owner ? ofOwner(owner) : undefined} addDefaults={owner && owner !== NONE ? { biz: [owner] } : undefined} k="feat" label="Features" allFirst reorderable bulkMore={(ticked) => <BulkSet k="feat" rows={ticked} />} statuses={FEAT_STATUS} tabs={FEAT_TABS} sortFields={['prio', 'effort']} empty="No features yet: add one, e.g. the next thing your customers keep asking for."
       afterSave={(r) => { if (r.side !== 'Professional') featWork(r); }} />
   </>
   );
