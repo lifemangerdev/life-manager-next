@@ -103,11 +103,11 @@ export function DietGoals() {
           <label>🔥 Daily calorie goal<input type="number" name="g" defaultValue={goal} /></label>
           <label>👟 Daily step goal<input type="number" name="stepGoal" min={0} step={500} defaultValue={S.stepGoal || 10000} /></label>
           <label>💧 Daily water target (litres)<input type="number" name="waterGoal" min={0.5} max={10} step={0.25} defaultValue={(+S.waterGoal || WATER_GOAL) / 1000} /></label>
+          <label>💪 Protein per kg of body weight (g/kg)
+            <input name="proteinPerKg" type="number" min={0} step="any" value={draftRate} onChange={(e) => setDraftRate(e.target.value)} />
+          </label>
           <fieldset className="macro-goals">
             <legend>🧮 Daily macros (grams)</legend>
-            <label>💪 Protein per kg of body weight (g/kg)
-              <input type="number" min={0} step="any" value={draftRate} onChange={(e) => setDraftRate(e.target.value)} />
-            </label>
             {MACROS.map(([, l, i, g]) => (
               g === 'mPro' && Number(draftRate) > 0
                 ? <div key={g}>{i} Daily protein <output>{weight ? `${dailyProtein(Number(draftRate), weight, 0)} g/day (${weight} kg × ${draftRate} g/kg)` : 'Log your weight to calculate'}</output></div>
