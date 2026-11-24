@@ -32,7 +32,7 @@ it('🏛️ government docs are separate for Personal and Work', async () => {
   const work = await render('work');
   expect(work.map((b) => b.querySelector('h2')?.textContent)).toEqual(['🏛️ Government docs (1)', '💼 Business docs (0)', '📁 Other docs (1)']);
   expect(work[0].textContent).toContain('Business Government Docs✅ 1 saved'); expect(work[0].textContent).not.toContain('Aadhaar');
-  expect(work[1].textContent).toContain('My Documents✅ 1 saved');
+  expect(work[2].textContent).toContain('My Documents✅ 1 saved');
   const life = await render('life');
   expect(life[0].textContent).toContain('Aadhaar'); expect(life[0].textContent).not.toContain('Business Government Docs');
   expect(life[1].textContent).toContain('My Documents✅ 1 saved');
