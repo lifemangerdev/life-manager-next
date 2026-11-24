@@ -138,6 +138,8 @@ function IngredientList() {
   const [tab, setTab] = useState<'list' | 'tpl'>('list');
   const [showInfo, setShowInfo] = useState(true);
   const cardsRef = useRef<HTMLDivElement>(null);
+  const brandsNow = (b: any): string[] => [...new Set(([] as any[]).concat(b.curBrand ?? []).map((x) => String(x ?? '').trim()).filter(Boolean))];
+  const vendorLogo = (n: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === n.toLowerCase() && v.logo)?.logo;
   const tabs = <div className="sub" role="tablist" aria-label="Ingredient list"><button role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>🧺 Ingredients</button><button role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button></div>;
   const groceries = list('bud').filter((item: any) => [item.cat, item.catWork].some((value) => {
     const parts = String(value || '').split(/[›>]/).map((part) => part.trim()).filter(Boolean);
@@ -175,8 +177,8 @@ function IngredientList() {
         {/* ⬇️ the ingredients shown (search and sort as set): rows for Excel / CSV / Google Sheets, the cards with photos for PDF / PNG */}
         <ListExport title="Ingredient list" root={() => cardsRef.current} image sheet={() => ({
           name: 'Ingredients',
-          head: ['Name', 'Category', 'Base unit', 'Nutrition per', 'Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fats (g)', 'Fiber (g)', 'Stock', 'Have', 'Need', 'Tried', 'Dishes'],
-          rows: shown.map((b: any) => [b.name || '', b.cat || b.catWork || '', String(b.baseUnit ?? '').trim(), +b.nPer > 0 ? +b.nPer : '',
+          head: ['Name', 'Current brand', 'Category', 'Base unit', 'Nutrition per', 'Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fats (g)', 'Fiber (g)', 'Stock', 'Have', 'Need', 'Tried', 'Dishes'],
+          rows: shown.map((b: any) => [b.name || '', brandsNow(b).join(', '), b.cat || b.catWork || '', String(b.baseUnit ?? '').trim(), +b.nPer > 0 ? +b.nPer : '',
             ...INGREDIENT_MACROS.map(([k]) => macroValue(b, k) ?? ''), b.stock ? 'In stock' : 'Out of stock', budHave(b), budNeed(b),
             b.ingredientTried ? 'Yes' : 'No', dishesWith(list('dish'), b.id).map((d: any) => d.name).join(', ')]),
         })} />
@@ -199,6 +201,11 @@ function IngredientList() {
                   {amount ? <small className="mu">{amount}</small> : null}
                   {used ? <small className="mu">🍲 {used} dish{used === 1 ? '' : 'es'}</small> : null}
                 </span>
+                {/* 🏷️ the brand it's bought in now (its Budget item's Current version brands), with the vendor's logo when there is one */}
+                {brandsNow(item).length ? <span className="diet-ingredient-brand">{brandsNow(item).map((n) => {
+                  const logo = vendorLogo(n);
+                  return <small key={n} className="tag">{logo ? <AttImg att={logo} alt="" className="diet-ingredient-logo" /> : '🏷️'} {n}</small>;
+                })}</span> : null}
               </span>
               {showInfo && (
                 <span className="diet-ingredient-nutrition">

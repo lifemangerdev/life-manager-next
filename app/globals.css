@@ -1435,6 +1435,7 @@ button.cchip.cchip-open{width:100%;min-width:0;min-height:0;margin:2px 0 0;paddi
 .diet-ingredient-entry:hover,.diet-ingredient-entry:focus-within{border-color:var(--ac)}
 .diet-ingredient-entry>.diet-ingredient{flex:1;border:0;background:none}
 .diet-ingredient-entry>.diet-ingredient-actions{margin:0 9px 9px}
+.diet-ingredient-brand{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;font-weight:400}.diet-ingredient-brand .tag{display:inline-flex;align-items:center;gap:4px}.diet-ingredient-logo{width:16px;height:16px;border-radius:4px;object-fit:contain}
 .diet-ingredient-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
 .diet-ingredient-nutrition{grid-column:1/-1;min-width:0;border-top:1px solid var(--bd);padding-top:8px;font-size:.8rem}
 .diet-ingredient-macros{display:grid;gap:4px;margin-top:6px;overflow-x:auto}
