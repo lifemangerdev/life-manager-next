@@ -223,14 +223,17 @@ function IngredientList() {
                   setEditingUnitId(null);
                 }}>
                   <label>Base unit
-                    <input name="baseUnit" list={unitOptionsId} defaultValue={baseUnit} aria-label={`Base unit for ${item.name || 'this ingredient'}`} />
+                    <input autoFocus name="baseUnit" list={unitOptionsId} defaultValue={baseUnit} aria-label={`Base unit for ${item.name || 'this ingredient'}`} />
                   </label>
                   <button type="submit" className="fclear">Save</button>
                   <button type="button" className="fclear" onClick={() => setEditingUnitId(null)}>Cancel</button>
                 </form>
-              ) : <button type="button" className="lk" aria-label={`Change base unit for ${item.name || 'this ingredient'}`} onClick={() => setEditingUnitId(String(item.id))}>
-                Base unit: {baseUnit || '—'}
-              </button>}
+              ) : <>
+                <span className="mu">Base unit: {baseUnit || '—'}</span>
+                <button type="button" className="fclear" aria-label={`Edit base unit for ${item.name || 'this ingredient'}`} onClick={() => setEditingUnitId(String(item.id))}>
+                  Edit base unit
+                </button>
+              </>}
             </div>
           </div>;
         })}
