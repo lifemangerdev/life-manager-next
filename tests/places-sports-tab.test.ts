@@ -44,7 +44,7 @@ it('🏟️ adding a sports area: Main (name, photo), Location, Other (more phot
   expect(boxes.map((b) => b.querySelector('legend')!.textContent)).toEqual(['Main', 'Location', 'Other']);
   const fieldsIn = (b: HTMLElement) => [...b.querySelectorAll('[data-f]')].filter((x) => !(x as HTMLElement).hidden).map((x) => x.getAttribute('data-f'));
   expect(fieldsIn(boxes[0]).slice(0, 2)).toEqual(['title', 'photo']);
-  expect(fieldsIn(boxes[1])).toEqual(['loc']);
+  expect(fieldsIn(boxes[1])).toEqual(['loc', 'city', 'state', 'country', 'pin']);
   expect(fieldsIn(boxes[2]).slice(0, 2)).toEqual(['pics', 'notes']);
   expect(boxes[2].textContent).toContain('More photos');
   for (const n of ['carpet', 'super', 'items', 'eclass']) expect((document.querySelector(`[data-f="${n}"]`) as HTMLElement).hidden, n).toBe(true);
