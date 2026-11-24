@@ -30,9 +30,10 @@ it('🏛️ government docs are separate for Personal and Work', async () => {
   const { DocsSide } = await import('@/components/pages/docs');
   const render = async (side: string) => { const el = document.createElement('div'); document.body.append(el); await act(async () => { createRoot(el).render(h(DocsSide, { side } as any)); }); return [...el.querySelectorAll('.dgrp-box')]; };
   const work = await render('work');
-  expect(work.map((b) => b.querySelector('h2')?.textContent)).toEqual(['🏛️ Government docs (1)', '💼 Business docs (0)', '📁 Other docs (1)']);
-  expect(work[0].textContent).toContain('Business Government Docs✅ 1 saved'); expect(work[0].textContent).not.toContain('Aadhaar');
-  expect(work[2].textContent).toContain('My Documents✅ 1 saved');
+  // 💼 work mode has no 🏛️ Government docs: the one ticked Government is in My Documents
+  expect(work.map((b) => b.querySelector('h2')?.textContent)).toEqual(['💼 Business docs (0)', '📁 Other docs (2)']);
+  expect(work.map((b) => b.textContent).join(' ')).not.toContain('Aadhaar');
+  expect(work[1].textContent).toContain('My Documents✅ 2 saved');
   const life = await render('life');
   expect(life[0].textContent).toContain('Aadhaar'); expect(life[0].textContent).not.toContain('Business Government Docs');
   expect(life[1].textContent).toContain('My Documents✅ 1 saved');
