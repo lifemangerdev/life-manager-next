@@ -1138,7 +1138,8 @@ export function RefMany({ f, initial }: { f: Field; initial: string[] }) {
     ...refExtras(f, list).map(([v, l]) => [v, l] as [string, ReactNode]),
     ...list(f.ref!).filter((r: any) => !own(r)).map((r: any) => [String(r.id), <span key={r.id} className="withpic">{f.rimg && r[f.rimg] ? <AttImg att={r[f.rimg]} alt="" className="logo" /> : null}{f.rl ? f.rl(r) : r.id}</span>] as [string, ReactNode]),
   ];
-  if (!opts.length) return <span className="mu">{f.none || 'Nothing to pick yet'}</span>;
+  // nothing to pick yet: a search box that can ＋ create one (`addNew`), else a note
+  if (!opts.length && !(f.search && f.addNew)) return <span className="mu">{f.none || 'Nothing to pick yet'}</span>;
   if (f.search) return <RefManySearch f={f} opts={opts} sel={sel} setSel={setSel} />;
   return (
     <div className="ms">
