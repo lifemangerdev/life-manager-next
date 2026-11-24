@@ -11,7 +11,7 @@ import { MEAL_SLOTS, mealTimeFromTracker } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { BulkMeal } from '../BulkMeal';
 import { BaseUnitPick, dishesWith, IngredientPage, IngredientTemplates } from '../IngredientPage';
-import { dishCost, dishMacros, foodsOf, mealCost, mealQty, newDishes, planJoins, planLines, planSlotMacros, planText, renameInPlan } from '@/lib/dishes';
+import { DISH_INGR_CAT, dishCost, dishMacros, foodsOf, ingrFromDish, newIngrFromDish, mealCost, mealQty, newDishes, planJoins, planLines, planSlotMacros, planText, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
 import { isSleepEntry, sleepReport } from '@/lib/sleep';
@@ -404,8 +404,28 @@ export function Dishes() {
     });
     form.dataset.ingrFigs = JSON.stringify(auto);
   };
-  const { S, list, patch, setKey } = useStore();
+  const { S, list, add, patch, setKey } = useStore();
   const same = (a: any, b: any) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+  // 🧺 "Is it an ingredient also?": ticked, the dish gets (or keeps) an ingredient in the Ingredient list (one with its name
+  // already there is linked, not doubled) that follows its name, photo and macros; unticked or deleted, they're unlinked (both kept)
+  const ingredientFollow = async (d: any, newPhoto = true) => {
+    const now = new Date().toISOString();
+    let linked = list('bud').filter((b: any) => String(b.fromDish) === String(d.id));
+    if (!d.isIngr) { linked.forEach((b: any) => patch('bud', b.id, { fromDish: '', edited: now })); return; }
+    if (!linked.length) {
+      const twin = list('bud').find((b: any) => !b.arch && !b.fromDish && same(b.name, d.name) && /grocer/i.test(String(b.cat || '')));
+      if (!twin) {
+        const id = Date.now() + 6;
+        add('bud', { ...newIngrFromDish(d, id, now), photo: await copyAtt(d.photo, `bud-${id}-photo`) });
+        return;
+      }
+      linked = [twin];
+    }
+    for (const b of linked) {
+      patch('bud', b.id, { ...ingrFromDish(d, b), fromDish: d.id, cat: b.cat || DISH_INGR_CAT, ...(d.photo && (newPhoto || !b.photo) ? { photo: await copyAtt(d.photo, `bud-${b.id}-photo`, b.photo) } : {}), edited: now });
+    }
+  };
+  const ingredientUnlink = (d: any) => list('bud').filter((b: any) => String(b.fromDish) === String(d.id)).forEach((b: any) => patch('bud', b.id, { fromDish: '' }));
   const [openId, setOpenId] = useState<string | null>(null);
   const [showDishMacros, setShowDishMacros] = useState(false);
   const crudApi = useRef<any>(null);
@@ -423,7 +443,8 @@ export function Dishes() {
           {showDishMacros ? '🙈 Hide macros on cards' : '🧮 Show macros on cards'}
         </button>
       </div>
-      <Crud k="dish" onChange={fillDishMacros} empty="No dishes yet: add one, or log or plan a meal." editable confirmDelete="dish" galleryHide={showDishMacros ? [] : ['cal', 'pro', 'carb', 'fat', 'fib']} extra={[costCol((d) => dishCost(d, list('bud')))]} onOpen={(d) => setOpenId(String(d.id))} controller={(api) => { crudApi.current = api; }} onEdited={(before, r) => {
+      <Crud k="dish" onChange={fillDishMacros} empty="No dishes yet: add one, or log or plan a meal." editable confirmDelete="dish" galleryHide={showDishMacros ? [] : ['cal', 'pro', 'carb', 'fat', 'fib']} extra={[costCol((d) => dishCost(d, list('bud')))]} onOpen={(d) => setOpenId(String(d.id))} controller={(api) => { crudApi.current = api; }} onAdded={(r) => { if (r.isIngr) ingredientFollow(r); }} onDeleted={ingredientUnlink} onEdited={(before, r) => {
+        if (r.isIngr || before.isIngr) ingredientFollow(r, !before.isIngr || JSON.stringify(before.photo ?? null) !== JSON.stringify(r.photo ?? null));
         if (same(before.name, r.name)) return;
         list('meal').filter((m: any) => foodsOf(m).some((x) => same(x, before.name))).forEach((m: any) => patch('meal', m.id, { food: foodsOf(m).map((x) => (same(x, before.name) ? r.name : x)) }));
         if (S.mealPlan) setKey('mealPlan', renameInPlan(S.mealPlan, before.name, r.name));

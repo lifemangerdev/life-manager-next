@@ -126,3 +126,19 @@ export function planSlotMacros(dishes: any[], joins: string[], buds: any[]) {
     return { key, label, unit, min, max };
   });
 }
+
+/** 🧺 A dish that's an ingredient also (e.g. homemade paneer): its ingredient in the Ingredient list (a budget item under
+ * Diet › Grocery) counts per 1 serving, so the dish's macros carry over as they are. */
+export const DISH_INGR_CAT = 'Diet › Grocery';
+const DISH_TO_INGR = [['cal', 'nCal'], ['pro', 'nPro'], ['carb', 'nCarb'], ['fat', 'nFat'], ['fib', 'nFib']] as const;
+/** Whether an ingredient counts per 1 serving, so a dish's macros fit it as they are. */
+export const perServing = (b: any) => String(b?.baseUnit ?? '').trim().toLowerCase() === 'serving' && +b?.nPer === 1;
+/** What a dish's ingredient takes from it: its name, and its macros when the ingredient counts per serving (an empty or 0 figure stays empty). */
+export const ingrFromDish = (d: any, b?: any) => ({
+  name: d.name,
+  ...(!b || perServing(b) ? { baseUnit: 'serving', nPer: 1, ...Object.fromEntries(DISH_TO_INGR.map(([from, to]) => [to, +d[from] > 0 ? +d[from] : ''])) } : {}),
+});
+/** A new ingredient made from a dish. */
+export const newIngrFromDish = (d: any, id: number, now: string) => ({
+  id, ...ingrFromDish(d), cat: DISH_INGR_CAT, share: 'Personal', kind: 'Goods', nw: 'Need', rec: 'One-time', qty: '1', fromDish: d.id, created: now,
+});
