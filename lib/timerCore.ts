@@ -75,6 +75,9 @@ export const schSubLink = (k: 'sch' | 'schi' | 'scho' | 'scha' | 'schs' | 'schos
 /** ☑️ A timer (or time entry) for a sub-activity of a schedule activity: no "time's up" alarm for it. */
 export const isSchSubRun = (run: any) => !!run && (/^sch[io]?sub:/.test(String(run.todoId || '')) || (/^sch[io]?:/.test(String(run.todoId || '')) && String(run.task || '').includes(' › ')));
 
+/** ⏰ a timer started for a schedule activity (or one of its sub-activities): its end is the activity's, so no "time's up" rings */
+export const isSchRun = (run: any) => !!run && /^sch(i|o|a|s|os)?(sub)?:/.test(String(run.todoId || ''));
+
 /** Stop the running timer and save its entry. */
 export function stopTimer(run: any, add: (k: string, row: any) => void, setKey: (k: string, value: any) => void) {
   if (run) add('tt', entryFor(run));

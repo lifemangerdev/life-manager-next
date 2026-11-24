@@ -1,5 +1,5 @@
 'use client';
-import { isSchSubRun } from '@/lib/timerCore';
+import { isSchRun } from '@/lib/timerCore';
 import { useEffect, useRef, useState } from 'react';
 import { onDay, skippedOn } from '@/lib/schedDay';
 import { Capacitor, registerPlugin } from '@capacitor/core';
@@ -56,7 +56,7 @@ export function upcomingAlarms(list: (k: string) => any[], S: any, now = new Dat
   }
   // the running timer's planned time is over (rings even with reminders off, like an alarm you set yourself)
   const run = S.ttRun;
-  if (run && +run.plan > 0 && !isSchSubRun(run)) { // ☑️ not for a schedule sub-activity
+  if (run && +run.plan > 0 && !isSchRun(run)) { // 🗓️ not for a schedule activity (or sub-activity): no time's up from its duration
     const when = new Date(run.start).getTime() + +run.plan * 60000;
     if (when > now.getTime()) out.set(`up|${run.start}|${run.plan}`, { key: `up|${run.start}|${run.plan}`, at: when, title: `⏱️ Time's up: ${run.task || 'Timer'}`, body: 'The time you planned for it is over.', name: `Time's up: ${run.task || 'Timer'}`, start: when, go: ['timer', 'x'], say: withName(spokenFor({ name: run.task || 'Timer', up: true }, 0, fmtTime), firstName(S.me)) });
   }

@@ -1,5 +1,5 @@
 'use client';
-import { isSchSubRun, schPlanMins } from '@/lib/timerCore';
+import { isSchRun, isSchSubRun, schPlanMins } from '@/lib/timerCore';
 import { holdMic } from '@/lib/speech';
 import { breathSession } from '@/lib/breath';
 import { dndOn } from '@/lib/dnd';
@@ -227,9 +227,9 @@ export function Reminders() {
           due.set(key, { key, name: x.task || 'Time entry', from: '', tab: 'timer', sub: 'x', up: true, tt: x.id });
         }
       });
-      // the running timer's planned duration is over
+      // the running timer's planned duration is over (not for a schedule activity's timer: no time's up from its duration)
       const run = runRef.current;
-      if (run && !breathSession.on && !isSchSubRun(run) && +run.plan > 0 && now.getTime() - new Date(run.start).getTime() >= +run.plan * 60000) {
+      if (run && !breathSession.on && !isSchRun(run) && +run.plan > 0 && now.getTime() - new Date(run.start).getTime() >= +run.plan * 60000) {
         // keyed by the planned length too, so extending it rings again when the extra time is up
         const key = `up|${run.start}|${run.plan}`;
         due.set(key, { key, name: run.task || 'Timer', from: '', tab: 'timer', sub: 'x', up: true });
