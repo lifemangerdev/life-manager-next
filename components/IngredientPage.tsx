@@ -138,11 +138,15 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
             const percent = Number(b.nPer) > 0 && value != null && value !== '' && Number(value) >= 0 && Number.isFinite(Number(value)) && target > 0
               ? percentFormat.format(Number(value) / target)
               : null;
+            const proteinShare = k === 'nPro' && percent ? <small className="mu">({percent} of daily protein target)</small> : null;
             return <div className="ingr-field" key={k}>
               <span>{l}</span>
-              {editing ? <span className="ingr-in">{box(k, '0', l)} <small className="mu">{u}</small></span>
-                : <strong>{value == null || value === '' ? '—' : `${value} ${u}`}</strong>}
-              <small className="mu">{percent ? `${percent} of daily target` : '— of daily target'}</small>
+              <span className="ingr-value">
+                {editing ? <span className="ingr-in">{box(k, '0', l)} <small className="mu">{u}</small></span>
+                  : <strong>{value == null || value === '' ? '—' : `${value} ${u}`}</strong>}
+                {proteinShare}
+              </span>
+              {k !== 'nPro' && <small className="mu">{percent ? `${percent} of daily target` : '— of daily target'}</small>}
             </div>;
           })}
         </div>

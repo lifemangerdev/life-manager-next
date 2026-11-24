@@ -1424,3 +1424,5 @@ button.cchip.cchip-open{width:100%;min-width:0;min-height:0;margin:2px 0 0;paddi
 .diet-ingredient-nutrition{grid-column:1/-1;min-width:0;border-top:1px solid var(--bd);padding-top:8px;font-size:.8rem}
 .diet-ingredient-macros{display:grid;gap:4px;margin-top:6px;overflow-x:auto}
 .diet-ingredient-macro{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:4px 7px;border:1px solid var(--bd);border-radius:7px;white-space:nowrap;font-variant-numeric:tabular-nums}
+
+.ingr-value{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 6px}
