@@ -188,7 +188,7 @@ function IngredientList() {
               </span>
               {showInfo && (
                 <span className="diet-ingredient-nutrition">
-                  <strong>Per 100 {baseUnit}</strong>
+                  <strong>Per (macros)</strong> <small className="mu">100 {baseUnit}</small>
                   <span className="diet-ingredient-macros">
                     {INGREDIENT_MACROS.map(([field, label, unit]) => {
                       const saved = item[field];
