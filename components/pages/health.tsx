@@ -101,6 +101,7 @@ function IngredientList() {
   const [openId, setOpenId] = useState<any>(null);
   // 🧺 the ingredients, or 📄 the templates their notes start from
   const [tab, setTab] = useState<'list' | 'tpl'>('list');
+  const [showInfo, setShowInfo] = useState(true);
   const tabs = <div className="sub" role="tablist" aria-label="Ingredient list"><button role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>🧺 Ingredients</button><button role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button></div>;
   const groceries = list('bud').filter((item: any) => [item.cat, item.catWork].some((value) => {
     const parts = String(value || '').split(/[›>]/).map((part) => part.trim()).filter(Boolean);
@@ -128,6 +129,9 @@ function IngredientList() {
           <option value="nFib">🌾 Dietary fiber (high to low)</option>
           <option value="az">🔤 A–Z</option>
         </select>
+        <button type="button" className="fclear" aria-label="Ingredient nutrition info" aria-pressed={showInfo} onClick={() => setShowInfo((visible) => !visible)}>
+          Info {showInfo ? 'on' : 'off'}
+        </button>
       </div>
     ) : null}
     {groceries.length && !shown.length ? <Empty>No ingredients match “{q.trim()}”.</Empty> : null}
@@ -137,12 +141,26 @@ function IngredientList() {
           const quantity = +item.qty || 0, buyQty = +item.buyQty || 0, unit = String(item.buyUnit || '').trim();
           const amount = buyQty || unit ? `${quantity > 1 ? `${quantity} × ` : ''}${buyQty || ''}${unit ? ` ${unit}` : ''}`.trim() : quantity ? String(quantity) : '';
           const used = dishesWith(list('dish'), item.id).length;
+          const baseUnit = item.baseUnit || 'g';
           return <button type="button" className="diet-ingredient" key={item.id} onClick={() => setOpenId(item.id)} title={`Open ${item.name || 'this ingredient'}: its macro profile and the dishes made with it`}>
             {item.photo ? <AttImg att={item.photo} alt={item.name || 'Ingredient'} className="diet-ingredient-photo" /> : <span className="diet-ingredient-photo diet-ingredient-placeholder" aria-hidden="true">🧺</span>}
-            <span className="diet-ingredient-name">{item.name || 'Untitled item'}</span>
-            {amount ? <small className="mu">{amount}</small> : null}
-            {sortBy && sortBy !== 'az' ? <small className="mu">{per100(item, sortBy) >= 0 ? `${Math.round(per100(item, sortBy) * 10) / 10}${sortBy === 'nCal' ? ' kcal' : ' g'} / 100 ${item.baseUnit || 'g'}` : 'No figure yet'}</small> : null}
-            {used ? <small className="mu">🍲 {used} dish{used === 1 ? '' : 'es'}</small> : null}
+            <div className="diet-ingredient-name">
+              <div className="diet-ingredient-heading">
+                <span>{item.name || 'Untitled item'}</span>
+                {amount ? <small className="mu">{amount}</small> : null}
+                {used ? <small className="mu">🍲 {used} dish{used === 1 ? '' : 'es'}</small> : null}
+              </div>
+              {showInfo && (
+                <div className="diet-ingredient-nutrition">
+                  <strong>Per 100 {baseUnit}</strong>
+                  {INGREDIENT_MACROS.map(([field, label, unit]) => {
+                    const saved = item[field];
+                    const value = +item.nPer > 0 && saved != null && saved !== '' ? (+saved / +item.nPer) * 100 : NaN;
+                    return <span key={field}>{label} {Number.isFinite(value) ? `${Math.round(value * 10) / 10} ${unit}` : '—'}</span>;
+                  })}
+                </div>
+              )}
+            </div>
           </button>;
         })}
       </div>
@@ -150,6 +168,11 @@ function IngredientList() {
     {openId != null ? <IngredientPage id={openId} onClose={() => setOpenId(null)} /> : null}
   </Card></>;
 }
+
+const INGREDIENT_MACROS = [
+  ['nCal', 'Calories', 'kcal'], ['nPro', 'Protein', 'g'], ['nCarb', 'Carbs', 'g'],
+  ['nFat', 'Fats', 'g'], ['nFib', 'Fiber', 'g'],
+];
 
 const DISH_FIGS = ['cal', 'carb', 'pro', 'fib', 'fat'];
 /** Adds any names not in the Dishes list yet. */
@@ -1425,6 +1448,16 @@ export function PhysicalLogger() {
   return (
     <Tabbed
       label="Physical Logger"
+      more={[['⚖️ Weight & waist', (
+        <div className="plog">
+          <section>
+            <h3>⚖️ Weight &amp; waist <span className="mu">· once a week</span></h3>
+            <p className={'plog-due' + (weightDue ? ' due' : '')}>{weightDue ? '⏰ Weigh yourself for this week' : `✓ Logged this week (${fmtDate(w.date)})`}</p>
+            <Crud k="wt" empty="No weight logged yet." editable confirmDelete="weight" addLabel="Log weight" extra={[{ l: 'Change', ic: '↕️', cell: delta, after: 'w' }, { l: 'Waist-to-height', ic: '📏', cell: whtrCell, after: 'wa' }]} />
+            <p className="mu" style={{ fontSize: 12, margin: '6px 0 0' }}>Waist-to-height ratio = waist ÷ height, both in cm, using the height you had logged then. Measure your waist at the navel, relaxed. Under 0.5 is the usual healthy cut-off.</p>
+          </section>
+        </div>
+      )]]}
       main={
         <>
           {analytics}
@@ -1433,12 +1466,6 @@ export function PhysicalLogger() {
               <h3>📏 Height <span className="mu">· once a year</span></h3>
               <p className={'plog-due' + (heightDue ? ' due' : '')}>{heightDue ? `⏰ Measure your height for ${t.slice(0, 4)}` : `✓ Logged for ${t.slice(0, 4)} (${fmtDate(h.date)})`}</p>
               <Crud k="ht" empty="No height logged yet." editable confirmDelete="height" addLabel="Log height" defaults={h ? { h: String(h.h) } : undefined} />
-            </section>
-            <section>
-              <h3>⚖️ Weight &amp; waist <span className="mu">· once a week</span></h3>
-              <p className={'plog-due' + (weightDue ? ' due' : '')}>{weightDue ? '⏰ Weigh yourself for this week' : `✓ Logged this week (${fmtDate(w.date)})`}</p>
-              <Crud k="wt" empty="No weight logged yet." editable confirmDelete="weight" addLabel="Log weight" extra={[{ l: 'Change', ic: '↕️', cell: delta, after: 'w' }, { l: 'Waist-to-height', ic: '📏', cell: whtrCell, after: 'wa' }]} />
-              <p className="mu" style={{ fontSize: 12, margin: '6px 0 0' }}>Waist-to-height ratio = waist ÷ height, both in cm, using the height you had logged then. Measure your waist at the navel, relaxed. Under 0.5 is the usual healthy cut-off.</p>
             </section>
           </div>
           <Steps />

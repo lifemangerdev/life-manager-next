@@ -1418,3 +1418,7 @@ button.cchip.cchip-open{width:100%;min-width:0;min-height:0;margin:2px 0 0;paddi
 .doc-tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}.doc-tags .tag{margin:0;font-size:11px}.doc-tags .tag.warn{background:color-mix(in srgb,var(--am) 18%,var(--sf))}
 .doc-acts{display:flex;justify-content:flex-end;gap:2px;padding:4px 8px 8px}
 @media(hover:hover){.doc-acts{opacity:0;transition:opacity .15s}.doc-cardx:hover .doc-acts,.doc-cardx:focus-within .doc-acts{opacity:1}}
+
+.diet-ingredient-heading,.diet-ingredient-nutrition{display:flex;flex-wrap:wrap;gap:4px 8px}
+.diet-ingredient-nutrition{margin-top:4px;font-size:.8rem;font-weight:400}
+.diet-ingredient-nutrition strong{width:100%}
