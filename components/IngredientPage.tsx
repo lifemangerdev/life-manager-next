@@ -155,7 +155,7 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
             return <div className="ingr-field" key={k}>
               <span>{l}</span>
               <span className="ingr-value">
-                {editing ? <span className="ingr-in">{box(k, '0', l)} <small className="mu">{u}</small></span>
+                {editing ? <span className="ingr-in">{box(k, '', l)} <small className="mu">{u}</small></span>
                   : <strong>{value == null || value === '' ? '—' : `${value} ${u}`}</strong>}
                 {proteinShare && <small className="mu">({proteinShare} of daily protein target)</small>}
               </span>
