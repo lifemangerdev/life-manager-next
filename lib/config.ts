@@ -550,6 +550,15 @@ export const placeTitle = (l: (k: string) => any[], v: any): string => {
 const ROOM_OPTS = (l: (k: string) => any[]): [string, string][] => l('room').map((r: any) => [`room:${r.id}`, `🛏️ ${r.name || 'Room'}${l('plc').find((p: any) => String(p.id) === String(r.plc))?.title ? ` · ${l('plc').find((p: any) => String(p.id) === String(r.plc)).title}` : ''}`]);
 // 🏘️ your sectors / localities (Lists › Places), offered in a to-do's or goal's 📍 Place at as "sect:<id>"
 const SECT_OPTS = (l: (k: string) => any[]): [string, string][] => l('sect').filter((x: any) => x.name).map((x: any) => [`sect:${x.id}`, `🏘️ ${x.name}`]);
+/** 🏪 Money In › Received from can be an organization / vendor too: saved as `ven:<id>` beside the contacts. */
+export const VEN_FROM_OPTS = (l: (k: string) => any[]): [string, string][] => l('ven').filter((v: any) => !v.arch && v.name).map((v: any) => [`ven:${v.id}`, `🏪 ${v.name}`]);
+/** Who money in came from, by name: the contact, or the organization / vendor (`ven:<id>`); '' when no one is set. */
+export const receivedFromName = (l: (k: string) => any[], v: any): string => {
+  const s = String(v ?? '');
+  if (!s) return '';
+  if (s.startsWith('ven:')) return l('ven').find((x: any) => String(x.id) === s.slice(4))?.name || '';
+  return l('con').find((x: any) => String(x.id) === s)?.name || '';
+};
 const PLACE_AT_OPTS = (l: (k: string) => any[]): [string, string][] => [...ROOM_OPTS(l), ...SECT_OPTS(l)];
 // 🛏️ which room of your places it was for (Places › Rooms), from before rooms were offered in the place pick
 // not asked any more: rooms are picked in the 📍 Place field (as "room:<id>"); rows linked before keep theirs
@@ -728,7 +737,7 @@ export const C: Record<string, Collection> = {
     f('from', 'From', '📤', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), refExtra: [['cash', '💵 Cash in hand']], none: '— Pick where it came from', filter: true }),
     f('to', 'To', '📥', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), refExtra: [['cash', '💵 Cash in hand']], none: '— Pick where it went', filter: true }),
     f('notes', 'Notes', '🗒️', 'text', { opt: true, ph: 'e.g. ATM withdrawal, moved to savings' })], sort: 'date' },
-  inc: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date', { yesterday: true }), f('type', 'Type', '🧩', 'select', { o: ['Bank loan', 'Earning', 'Freely', 'Investor (equity)', 'Refund'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('acct', 'Accounting head', '📒', 'select', { o: INC_HEADS, none: ACCT_PH, opt: true, filter: true, workOnly: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', opt: true, filter: true, hideWhen: ['pay', ['Cash']] }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => [r.name, contactPhoneLabel(r)].filter(Boolean).join(' '), rimg: 'photo', search: true, none: 'No one', addNew: 'contact' }), f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this money in' }),
+  inc: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date', { yesterday: true }), f('type', 'Type', '🧩', 'select', { o: ['Bank loan', 'Earning', 'Freely', 'Investor (equity)', 'Refund'] }), f('amt', 'Amount', '💵', 'number', { m: true }), f('acct', 'Accounting head', '📒', 'select', { o: INC_HEADS, none: ACCT_PH, opt: true, filter: true, workOnly: true }), f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }), f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', opt: true, filter: true, hideWhen: ['pay', ['Cash']] }), f('con', 'Received from', '👤', 'ref', { ref: 'con', rl: (r) => [r.name, contactPhoneLabel(r)].filter(Boolean).join(' '), rimg: 'photo', search: true, none: 'No one', addNew: 'contact', refExtra: VEN_FROM_OPTS }), f('notes', 'Notes / description', '🗒️', 'text', { opt: true, ph: 'Add details about this money in' }),
     // 🔖 your own tags, as on Money Out (e.g. bonus, side gig)
     f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'e.g. bonus, side gig' }),
     // money you'll have to pay back (a loan): ticked, it's added to Finance › Debts as money you owe

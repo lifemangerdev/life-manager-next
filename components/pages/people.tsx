@@ -247,7 +247,7 @@ export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: ()
   const same = (v: any) => String(v || '').trim().toLowerCase() === String(contact.name || '').trim().toLowerCase();
   const mine = (r: any) => (vendor ? same(r.merch) || same(r.brand) : String(r.con) === String(contact.id));
   const rows = [
-    ...(vendor ? [] : list('inc')).filter(mine).map((r: any) => ({ id: 'i' + r.id, date: r.date, what: r.type || 'Money in', pay: r.pay, amt: +r.amt || 0 })),
+    ...list('inc').filter((r: any) => (vendor ? String(r.con) === `ven:${contact.id}` : mine(r))).map((r: any) => ({ id: 'i' + r.id, date: r.date, what: r.type || 'Money in', pay: r.pay, amt: +r.amt || 0 })),
     ...list('exp').filter(mine).map((r: any) => ({ id: 'e' + r.id, date: r.date, what: r.desc || r.cat || 'Expense', pay: r.pay, amt: -(+r.amt || 0) })),
   ].sort((a, b) => String(a.date).localeCompare(String(b.date)) || a.id.localeCompare(b.id));
   let bal = 0;

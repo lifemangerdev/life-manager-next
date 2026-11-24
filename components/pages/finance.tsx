@@ -7,7 +7,7 @@ import { expHead } from '@/lib/accounts';
 import { applyBankDeltas, bankDeltas, holderMove } from '@/lib/bankflow';
 import { CASH, transferCash, transferDeltas } from '@/lib/transfers';
 import { TxCurve } from '../TxCurve';
-import { bizCatList, bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues, placeTitle } from '@/lib/config';
+import { bizCatList, bothCats, BUD_VAR_LOCK, wcatIcon, wcatValues, placeTitle, receivedFromName } from '@/lib/config';
 import { askHave, budHave, haveStock, stockAs, stockText } from '@/lib/budstock';
 import { catCovers, catIcon, catLabel, catTxn, expenseCatValue, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodIcon, renameCat, renameFinUses, SUB_SEP, syncTwin, topCat } from '@/lib/categories';
 import { ComponentType, Fragment, ReactNode, useContext, useEffect, useState } from 'react';
@@ -1026,7 +1026,7 @@ function MoneyInAnalytics({ side }: { side: Side }) {
       <div className="an-grid">
         <Breakdown mode={chart} title="🧩 By type" rows={groupSum(rows, (r) => topCat(typeOf(r)))} total={total} />
         <Breakdown mode={chart} title="🏦 By bank account" rows={groupSum(rows, (r) => bankLabel(r))} total={total} />
-        <Breakdown mode={chart} title="👤 By received from" rows={groupSum(rows, (r) => r.receivedFrom || every('con').find((c: any) => String(c.id) === String(r.con))?.name || 'No one set')} total={total} />
+        <Breakdown mode={chart} title="👤 By received from" rows={groupSum(rows, (r) => r.receivedFrom || receivedFromName(every, r.con) || 'No one set')} total={total} />
         <Breakdown mode={chart} title="💳 By payment method" rows={groupSum(rows, (r) => payLabel(r.pay))} total={total} />
       </div>
     </>
@@ -1051,11 +1051,11 @@ function IncomeSide({ side }: { side: Side }) {
   const owe = (r: any, before?: any) => {
     const d = debtFor(r);
     if (!r.owe) { if (d) patch('debt', d.id, { inc: null }); return; } // unticked: the debt stays, just unlinked
-    const who = r.con ? list('con').find((c: any) => String(c.id) === String(r.con))?.name : '';
+    const who = receivedFromName(list, r.con);
     const name = `${who ? `Owed to ${who}` : r.type ? `Owed (${String(r.type).replace(' › ', ' ')})` : 'Money I owe'}${r.date ? ` · ${r.date}` : ''}`;
     // already a debt: a changed amount moves its balance by the difference (repayments made since are kept)
-    if (d) patch('debt', d.id, { orig: Math.max(0, (+d.orig || +d.bal || 0) + (+r.amt || 0) - (before?.owe ? +before.amt || 0 : 0)), con: r.con || '', share: r.share || 'Personal', biz: bizIds(r), name, edited: new Date().toISOString() });
-    else add('debt', { id: Date.now() + 1, direction: 'Owed', name, con: r.con || '', share: r.share || 'Personal', biz: bizIds(r), orig: +r.amt || 0, bal: +r.amt || 0, rate: 0, pay: '', payType: 'One-time', inc: r.id, created: new Date().toISOString() });
+    if (d) patch('debt', d.id, { orig: Math.max(0, (+d.orig || +d.bal || 0) + (+r.amt || 0) - (before?.owe ? +before.amt || 0 : 0)), con: String(r.con || '').startsWith('ven:') ? '' : r.con || '', share: r.share || 'Personal', biz: bizIds(r), name, edited: new Date().toISOString() });
+    else add('debt', { id: Date.now() + 1, direction: 'Owed', name, con: String(r.con || '').startsWith('ven:') ? '' : r.con || '', share: r.share || 'Personal', biz: bizIds(r), orig: +r.amt || 0, bal: +r.amt || 0, rate: 0, pay: '', payType: 'One-time', inc: r.id, created: new Date().toISOString() });
   };
   return (
     <Tabbed label="💰 Money In" analytics={<MoneyInAnalytics side={side} />} main={
@@ -1352,7 +1352,7 @@ export function bankTxns(list: (k: string) => any[], bankId: any): BankTxn[] {
   const mine = (r: any) => String(r.bank ?? '') === String(bankId) && r.pay !== 'Cash';
   const cons = list('con'), conName = (id: any) => (id ? cons.find((c: any) => String(c.id) === String(id))?.name || '' : '');
   const out: BankTxn[] = [
-    ...list('inc').filter((r: any) => mine(r) && +r.amt).map((r: any): BankTxn => ({ key: `inc:${r.id}`, date: String(r.date || ''), what: r.notes || r.type || 'Money in', who: conName(r.con), amt: +r.amt, dir: 'in', kind: r.type === 'Refund' ? '↩️ Refund received' : `💰 ${r.type || 'Money in'}` })),
+    ...list('inc').filter((r: any) => mine(r) && +r.amt).map((r: any): BankTxn => ({ key: `inc:${r.id}`, date: String(r.date || ''), what: r.notes || r.type || 'Money in', who: receivedFromName(list, r.con), amt: +r.amt, dir: 'in', kind: r.type === 'Refund' ? '↩️ Refund received' : `💰 ${r.type || 'Money in'}` })),
     ...list('exp').filter((r: any) => mine(r) && r.payer !== 'Someone else paid' && +r.amt).map((r: any): BankTxn => ({ key: `exp:${r.id}`, date: String(r.date || ''), what: r.desc || r.cat || 'Expense', who: String(r.merch || ''), amt: +r.amt, dir: 'out', kind: '🧾 Expense' })),
     ...list('rfd').filter((r: any) => mine(r) && +r.amt).map((r: any): BankTxn => ({ key: `rfd:${r.id}`, date: String(r.date || ''), what: r.notes || 'Refund', who: conName(r.con), amt: +r.amt, dir: 'out', kind: '↩️ Refund given' })),
   ];

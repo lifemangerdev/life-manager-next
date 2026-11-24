@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { C } from '@/lib/config';
+import { C, VEN_FROM_OPTS } from '@/lib/config';
 import { incomeBulkChanges, INCOME_CLEAR } from '@/lib/bulkIncome';
 import { useStore } from '@/lib/store';
 import { SearchPick } from './Crud';
@@ -38,7 +38,7 @@ export function BulkIncome({ rows, onDone }: { rows: any[]; onDone: (pairs: [any
         {select('type', '🧩 Type', choices('type'))}
         {select('pay', '💳 Payment method', choices('pay'))}
         {values.pay !== 'Cash' ? select('bank', '🏦 Bank account', list('bank').map((b: any) => [String(b.id), `${b.bank || 'Bank'}${b.acc ? ' ••' + String(b.acc).slice(-4) : ''}`]), true) : <p className="mu">Cash entries have no bank account.</p>}
-        <label>👤 Received from<SearchPick label="👤 Received from" none="Don’t change" value={values.con || ''} onPick={(value) => set('con', value)} opts={[{ v: INCOME_CLEAR, l: 'Clear' }, ...list('con').map((c: any) => ({ v: String(c.id), l: c.name || 'Contact' }))]} /></label>
+        <label>👤 Received from<SearchPick label="👤 Received from" none="Don’t change" value={values.con || ''} onPick={(value) => set('con', value)} opts={[{ v: INCOME_CLEAR, l: 'Clear' }, ...list('con').map((c: any) => ({ v: String(c.id), l: c.name || 'Contact' })), ...VEN_FROM_OPTS(list).map(([v, l]) => ({ v, l }))]} /></label>
       </div>
       <div className="modal-act">
         <button type="button" className="fclear" onClick={close}>Cancel</button>
