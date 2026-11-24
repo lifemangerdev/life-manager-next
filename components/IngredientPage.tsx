@@ -5,7 +5,7 @@ import { dailyProtein, latestBodyWeight, dailyTargetShare } from '@/lib/dietProt
 import { UNITS } from '@/lib/config';
 import { dishMacros } from '@/lib/dishes';
 import { Card, Empty, FullView } from './ui';
-import { IngredientServingMacros } from './IngredientServingMacros';
+import { IngredientServingMacros, SERVING_FIELDS, servingAmount } from './IngredientServingMacros';
 import { AttImg } from './Crud';
 import { cleanHtml, JournalTemplateEditor } from './pages/planner';
 
@@ -74,10 +74,6 @@ export function IngredientTemplates() {
 }
 
 /** 🥗 an ingredient's nutrition fields (on its budget item): per so many base units */
-const SERVING_FIELDS = [
-  ['servingSizeG', 'Serving size (g)'],
-  ['maxServingG', 'Max serving (g)'],
-] as const;
 const MACROS: [string, string, string][] = [['nCal', '🔥 Calories', 'kcal'], ['nPro', '💪 Protein', 'g'], ['nCarb', '🍞 Carbs', 'g'], ['nFat', '🥑 Fats', 'g'], ['nFib', '🌾 Fiber', 'g']];
 const DISH_OF: Record<string, string> = { nCal: 'cal', nPro: 'pro', nCarb: 'carb', nFat: 'fat', nFib: 'fib' };
 
@@ -169,21 +165,32 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
         </div>
       </div>
       <Card title="Serving">
-        {editing ? <div className="ingr-grid">
-          {SERVING_FIELDS.map(([key, label]) => (
-            <label className="ingr-field" key={key}>{label}
-              <input key={`${key}-${b[key] ?? ''}`} name={key} type="number" min={0} step="any" defaultValue={b[key] ?? ''}
+        {editing && baseUnit ? <div className="ingr-grid">
+          {SERVING_FIELDS.map(([key, legacy, label]) => {
+            const amount = servingAmount(b[key], b[legacy], baseUnit);
+            return <label className="ingr-field" key={key}>{label} ({baseUnit})
+              <input key={`${key}-${baseUnit}-${amount}`} name={key} type="number" min={0} step="any" defaultValue={amount ?? ''}
                 onBlur={({ currentTarget }) => {
-                  if (currentTarget.validity.valid) setMacro(key, currentTarget.value);
-                  else currentTarget.value = String(b[key] ?? '');
+                  if (!currentTarget.validity.valid) {
+                    currentTarget.value = String(amount ?? '');
+                  } else if (currentTarget.value !== String(amount ?? '')) {
+                    const next = currentTarget.value === '' ? null : Number(currentTarget.value);
+                    patch('bud', b.id, { [key]: { amount: next, unit: baseUnit }, edited: now() });
+                  }
                 }}
                 onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
-            </label>
-          ))}
+            </label>;
+          })}
         </div> : <dl className="kv">
-          {SERVING_FIELDS.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{b[key] == null || b[key] === '' ? '—' : b[key]}</dd></div>)}
+          {SERVING_FIELDS.map(([key, legacy, label]) => <div key={key}>
+            <dt>{label}{baseUnit ? ` (${baseUnit})` : ''}</dt>
+            <dd>{servingAmount(b[key], b[legacy], baseUnit) ?? '—'}</dd>
+          </div>)}
         </dl>}
-        <IngredientServingMacros baseUnit={baseUnit} basis={b.nPer} servingSize={b.servingSizeG} maxServing={b.maxServingG}
+        {!baseUnit && <p className="mu">Set a Base unit to enter serving sizes.</p>}
+        <IngredientServingMacros baseUnit={baseUnit} basis={b.nPer}
+          servingSize={servingAmount(b.servingSize, b.servingSizeG, baseUnit)}
+          maxServing={servingAmount(b.maxServing, b.maxServingG, baseUnit)}
           nutrients={MACROS.map(([key, label, unit]) => ({ key, label, unit, value: b[key] }))} />
       </Card>
       {/* 📝 its notes: a sheet that starts from its 📄 template (Ingredient list › Templates) */}

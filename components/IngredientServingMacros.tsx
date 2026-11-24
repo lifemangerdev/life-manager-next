@@ -11,6 +11,22 @@ function numberOrNull(input: unknown) {
   return Number.isFinite(value) && value >= 0 ? value : null;
 }
 
+export const SERVING_FIELDS = [
+  ['servingSize', 'servingSizeG', 'Serving size'],
+  ['maxServing', 'maxServingG', 'Max serving'],
+] as const;
+
+export function servingAmount(saved: { amount: unknown; unit: string } | undefined, legacyGrams: unknown, baseUnit: string) {
+  const to = baseUnit.trim().toLowerCase();
+  if (!to) return null;
+  const from = saved ? String(saved.unit ?? '').trim().toLowerCase() : 'g';
+  const amount = numberOrNull(saved ? saved.amount : legacyGrams);
+  if (amount === null || from === to) return amount;
+  return Object.hasOwn(gramsPerUnit, from) && Object.hasOwn(gramsPerUnit, to)
+    ? Number((amount * gramsPerUnit[from] / gramsPerUnit[to]).toPrecision(12))
+    : null;
+}
+
 export function IngredientServingMacros({ baseUnit, basis, servingSize, maxServing, nutrients }: {
   baseUnit: string;
   basis: unknown;
@@ -22,13 +38,12 @@ export function IngredientServingMacros({ baseUnit, basis, servingSize, maxServi
   const max = numberOrNull(maxServing);
   if (serving === null && max === null) return null;
 
-  const factor = gramsPerUnit[baseUnit.trim().toLowerCase()] || 0;
-  const basisGrams = (numberOrNull(basis) || 0) * factor;
-  if (!basisGrams) return <p className="mu">Set the nutrition amount and a weight-based Base unit (g, kg, or mg) to calculate serving macros.</p>;
+  const reference = numberOrNull(basis);
+  if (!baseUnit || !reference) return <p className="mu">Set the nutrition amount and Base unit to calculate serving macros.</p>;
 
-  const column = (label: string, amount: number | null) => amount === null ? label : `${label} (${figure.format(amount)} g)`;
+  const column = (label: string, amount: number | null) => amount === null ? label : `${label} (${amount} ${baseUnit})`;
   const display = (value: number | null, amount: number | null, unit: string) =>
-    value === null || amount === null ? '—' : `${figure.format(value * amount / basisGrams)} ${unit}`;
+    value === null || amount === null ? '—' : `${figure.format(value * amount / reference)} ${unit}`;
 
   return (
     <div className="tw">
