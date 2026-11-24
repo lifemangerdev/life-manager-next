@@ -10,7 +10,14 @@ import { PassportPhotos } from './photos';
 // `id`: when one collection has two sections (💼 work government docs are custom documents ticked 🏛️ Government)
 type DocSection = { k: string; id?: string; t: string; i: string; empty: string; page?: ComponentType; only?: (r: any) => boolean; defaults?: Record<string, any> };
 /** 💼 A work custom document ticked 🏛️ Government (GST, company PAN, licences…): it sits with the government docs. */
-const workGov = (r: any) => !!r.gov && onSide(r, 'work');
+// 💼 the business's own document sections: each a custom document of its 🗂️ Type, for work
+export const WORK_DOC_TYPES: [string, string, string][] = [
+  ['wgst', 'GST Certificate', '🧾'], ['wnoc', 'NOC', '📝'], ['wrent', 'Rent / Lease Agreement', '🏠'],
+  ['welec', 'Electricity Bill', '💡'], ['wwifi', 'Wi-Fi Bill', '📶'], ['wreg', 'Company Registration Doc', '🏢'],
+];
+const WORK_TYPE_NAMES = WORK_DOC_TYPES.map(([, t]) => t);
+const workTyped = (r: any) => WORK_TYPE_NAMES.includes(r.dtype) && onSide(r, 'work');
+const workGov = (r: any) => !!r.gov && onSide(r, 'work') && !workTyped(r);
 
 // All document types live on one page, divided into 🏛️ Government docs and 📁 Other docs
 const DOC_GROUPS: { g: string; i: string; items: DocSection[] }[] = [
@@ -27,9 +34,13 @@ const DOC_GROUPS: { g: string; i: string; items: DocSection[] }[] = [
     ],
   },
   {
+    g: 'Business docs', i: '💼',
+    items: WORK_DOC_TYPES.map(([id, t, i]) => ({ k: 'cdoc', id, t, i, empty: `No ${t} added yet.`, only: (r: any) => r.dtype === t && onSide(r, 'work'), defaults: { dtype: t, title: t } })),
+  },
+  {
     g: 'Other docs', i: '📁',
     items: [
-      { k: 'cdoc', t: 'My Documents', i: '📄', empty: 'No custom documents yet — add insurance policies, agreements, warranties, certificates…', only: (r) => !workGov(r) },
+      { k: 'cdoc', t: 'My Documents', i: '📄', empty: 'No custom documents yet — add insurance policies, agreements, warranties, certificates…', only: (r) => !workGov(r) && !workTyped(r) },
       { k: 'msh', t: 'Formal Education Marksheets', i: '🎓', empty: 'No formal education marksheets added.' },
       { k: 'ppp', t: 'Passport-size Photos', i: '🖼️', empty: '', page: PassportPhotos },
     ],
@@ -58,7 +69,7 @@ export function Docs() {
 
 // 🏛️ Government docs are separate for 👤 personal (Aadhaar, PAN…, always your own) and 💼 work (business government docs);
 // only custom documents can be for work
-const WORK_DOCS = ['cdoc', 'wgov'];
+const WORK_DOCS = ['cdoc', 'wgov', ...WORK_DOC_TYPES.map(([id]) => id)];
 
 export function DocsSide({ side }: { side: Side }) {
   // 💼 Work, by tab or by the top switch, shows only what can be for work
@@ -71,7 +82,7 @@ export function DocsSide({ side }: { side: Side }) {
     const text = [d.t, r?.title, r?.no, r?.qual, r?.board, r?.year, r?.by, r?.notes, ...(r?.tags || []), r?.docImage?.name, r?.docPdf?.name, r?.att?.name].filter(Boolean).join(' ').toLocaleLowerCase();
     return words.every((word) => text.includes(word));
   };
-  const groups = DOC_GROUPS.map((g) => ({ ...g, items: g.items.filter((d) => (workOnly ? WORK_DOCS.includes(d.id || d.k) : !(side === 'life' || scope === 'life') || d.id !== 'wgov')) })).filter((g) => g.items.length);
+  const groups = DOC_GROUPS.map((g) => ({ ...g, items: g.items.filter((d) => (workOnly ? WORK_DOCS.includes(d.id || d.k) : !(side === 'life' || scope === 'life') || !(d.id === 'wgov' || WORK_DOC_TYPES.some(([id]) => id === d.id)))) })).filter((g) => g.items.length);
   const sided = (k: string) => WORK_DOCS.includes(k);
   const { list, patch, add, del } = useStore();
   const inSide = (k: string, r: any) => (!sided(k) || onSide(r, side)) && (scope === 'all' || !sided(k) || onSide(r, scope === 'work' ? 'work' : 'life'));
@@ -100,7 +111,7 @@ export function DocsSide({ side }: { side: Side }) {
   const unlink = (k: string, r: any) => linkedBud(k, r).forEach((b: any) => patch('bud', b.id, { docs: ([] as string[]).concat(b.docs || []).filter((x) => x !== `${k}:${r.id}`) }));
   // opens ticked when it's in the budget, with what it costs there
   const prep = (k: string) => (r: any) => { const b = linkedBud(k, r)[0]; return { ...r, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '' }; };
-  const body = (d: DocSection) => (d.page ? <d.page /> : <Crud key={`${side}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && (!d.only || d.only(r)) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' ? 'work' : side), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />);
+  const body = (d: DocSection) => (d.page ? <d.page /> : <Crud key={`${side}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && (!d.only || d.only(r)) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' || WORK_DOC_TYPES.some(([id]) => id === d.id) ? 'work' : side), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />);
   return (
     <>
       <div className="lbar" role="search" aria-label="Search documents" style={{ gap: 8, marginBottom: 12 }}>
