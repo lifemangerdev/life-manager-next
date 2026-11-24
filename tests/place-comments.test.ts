@@ -44,5 +44,5 @@ it('💬 a sector’s page has comments, and every Places tab a 💬 Comments co
   expect(document.body.textContent).toContain('💬 Comments');
   await done();
   const src = readFileSync('components/pages/lists.tsx', 'utf8');
-  expect(src.match(/extra=\{\[distCol, dirCol, commentCol/g)?.length).toBe(6);
+  expect(src.match(/extra=\{\[distCol, dirCol, commentCol/g)?.length).toBe(7); // 🏟️ Sports too
 });

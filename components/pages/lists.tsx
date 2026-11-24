@@ -2447,7 +2447,9 @@ export function Places() {
   }];
   // 📍 Places, 🏘️ Sector / Locality, 🏢 Office buildings (each in a sector)
   // 📒 Place logger opens straight from the sidebar search (?tab=place-logger)
-  const [tab, setTab] = useState<'ov' | 'plog' | 'plc' | 'sect' | 'bldg' | 'road' | 'soc' | 'hotel' | 'banq' | 'pg' | 'school' | 'mall' | 'metro' | 'chowk' | 'cowork' | 'room'>(() => (tabInUrl('tab') === 'place-logger' ? 'plog' : 'plc'));
+  const [tab, setTab] = useState<'ov' | 'plog' | 'plc' | 'sect' | 'bldg' | 'road' | 'soc' | 'hotel' | 'banq' | 'pg' | 'school' | 'mall' | 'metro' | 'chowk' | 'cowork' | 'room' | 'sport'>(() => (tabInUrl('tab') === 'place-logger' ? 'plog' : 'plc'));
+  // 🏟️ the Sports tab is the Places list's Sports areas: anything keyed by list uses 'plc'
+  const tk = tab === 'sport' ? 'plc' : tab;
   const [openRoom, setOpenRoom] = useState<any>(null);
   const socsIn = (s: any) => list('soc').filter((x: any) => String(x.sect) === String(s.id));
   const roadsIn = (s: any) => list('road').filter((r: any) => ([] as any[]).concat(r.sects || []).map(String).includes(String(s.id)));
@@ -2503,8 +2505,8 @@ export function Places() {
   useEffect(() => { try { if (localStorage.getItem('lifemgr-places-view') === 'plc') setPlcViewState('plc'); } catch {} }, []);
   const setPlcView = (v: 'all' | 'plc') => { setPlcViewState(v); try { localStorage.setItem('lifemgr-places-view', v); } catch {} };
   // 📄 a place opened from a sector's page (another tab's) is worked out too, so its page can say how far it is
-  const dist = usePlaceDistances([...(tab === 'plc' && plcView === 'all' ? allRows : list(tab)), ...(placePage ? [placePage.r] : [])], String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim(), S.weatherLoc, S.prof?.defLoc);
-  const distCol: Extra = { l: 'Distance', ic: '📏', after: tab === 'plc' ? 'title' : tab === 'bldg' ? 'addr' : 'name', cell: (r) => {
+  const dist = usePlaceDistances([...(tab === 'plc' && plcView === 'all' ? allRows : list(tk)), ...(placePage ? [placePage.r] : [])], String(S.prof?.gmapsKey || process.env.NEXT_PUBLIC_GOOGLE_MAPS_KEY || '').trim(), S.weatherLoc, S.prof?.defLoc);
+  const distCol: Extra = { l: 'Distance', ic: '📏', after: tk === 'plc' ? 'title' : tab === 'bldg' ? 'addr' : 'name', cell: (r) => {
     if (!dist.on) return null;
     if (!dist.has(r)) return <span className="mu" title="Add its Google Maps location (or address) to see how far it is">—</span>;
     const d = dist.get(r);
@@ -2514,7 +2516,7 @@ export function Places() {
   } };
   // 🧭 which way it is from you (from its coordinates)
   const dirOf = (r: any) => { const d = dist.get(r); return dist.here && d?.to ? compass(dist.here, d.to) : ''; };
-  const dirCol: Extra = { l: 'Direction', ic: '🧭', after: tab === 'plc' ? 'title' : tab === 'bldg' ? 'addr' : 'name', cell: (r) => {
+  const dirCol: Extra = { l: 'Direction', ic: '🧭', after: tk === 'plc' ? 'title' : tab === 'bldg' ? 'addr' : 'name', cell: (r) => {
     if (!dist.on || !dist.has(r)) return null;
     const d = dirOf(r);
     return d ? <span title={`${d} of where you are`}>{COMPASS_IC[d]} {d}</span> : dist.get(r) === undefined ? <span className="mu">…</span> : null;
@@ -2551,17 +2553,17 @@ export function Places() {
     {placePage ? (() => { const cur = list(placePage.k).find((x: any) => x.id === placePage.r.id) || placePage.r; return <PlacePage k={placePage.k} r={cur} dist={dist} onClose={() => setPlacePage(null)} onOpenSect={(x) => { setPlacePage(null); setSectPage(x); }} onEdit={() => { setPlacePage(null); if (curApi.current?.k === placePage.k && placePage.k === tab) curApi.current.edit(cur); else { findInList(placePage.k, String(cur.title || cur.name || '')); if (placePage.k === 'plc') setPlcView('plc'); setTab(placePage.k as any); } }} />; })() : null}
   </>);
   // 📥 Import into the open tab (not Everything, which is every tab at once)
-  const TAB_NAMES: Record<string, string> = { plc: 'places', sect: 'sectors / localities', bldg: 'office buildings', road: 'roads', soc: 'residentials', hotel: 'hotels', banq: 'banquet halls / resorts', pg: 'co-living spaces / PGs', school: 'schools', mall: 'malls', metro: 'metro stations', chowk: 'chowks', cowork: 'co-working spaces', room: 'rooms' };
+  const TAB_NAMES: Record<string, string> = { plc: 'places', sport: 'sports areas', sect: 'sectors / localities', bldg: 'office buildings', road: 'roads', soc: 'residentials', hotel: 'hotels', banq: 'banquet halls / resorts', pg: 'co-living spaces / PGs', school: 'schools', mall: 'malls', metro: 'metro stations', chowk: 'chowks', cowork: 'co-working spaces', room: 'rooms' };
   // 📊 each tab's analytics, of the rows its filters show
-  const anView = { label: 'Analytics', ic: '📊', render: (rows: any[]) => <PlacesAnalytics k={tab} rows={rows} dist={tab === 'room' ? undefined : dist} noun={TAB_NAMES[tab] || 'places'} /> };
+  const anView = { label: 'Analytics', ic: '📊', render: (rows: any[]) => <PlacesAnalytics k={tk} rows={rows} dist={tab === 'room' ? undefined : dist} noun={TAB_NAMES[tab] || 'places'} /> };
   // ⬇️ Export each tab (Excel, PDF, CSV, Google Sheets): Overview gives every place of every kind
-  const TAB_TITLES: Record<string, string> = { ov: 'Overview', plc: plcView === 'all' ? 'Everything' : 'Places', sect: sectSub ? 'Sub-localities' : 'Sector - Locality', bldg: 'Office buildings', road: 'Roads', soc: 'Residentials', hotel: 'Hotels', banq: 'Banquet halls - Resorts', pg: 'Co-living - PG', school: 'Schools', mall: 'Malls', metro: 'Metro stations', chowk: 'Chowks', cowork: 'Co-working', room: 'Rooms' };
+  const TAB_TITLES: Record<string, string> = { ov: 'Overview', sport: 'Sports', plc: plcView === 'all' ? 'Everything' : 'Places', sect: sectSub ? 'Sub-localities' : 'Sector - Locality', bldg: 'Office buildings', road: 'Roads', soc: 'Residentials', hotel: 'Hotels', banq: 'Banquet halls - Resorts', pg: 'Co-living - PG', school: 'Schools', mall: 'Malls', metro: 'Metro stations', chowk: 'Chowks', cowork: 'Co-working', room: 'Rooms' };
   const exportBtn = <ListExport key={`x-${tab}-${plcView}-${sectSub}`} title={`Places - ${TAB_TITLES[tab] || 'Places'}`} sheet={tab === 'ov' ? () => placesSheet(allRows, list, dist) : undefined} />;
-  const importBar = <div className="lbar" style={{ justifyContent: 'flex-end', gap: 6, margin: '0 0 6px' }}>{tab === 'ov' || tab === 'plog' || (tab === 'plc' && plcView === 'all') ? null : <PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} />}{exportBtn}</div>;
+  const importBar = <div className="lbar" style={{ justifyContent: 'flex-end', gap: 6, margin: '0 0 6px' }}>{tab === 'ov' || tab === 'plog' || tab === 'sport' || (tab === 'plc' && plcView === 'all') ? null : <PlacesImport key={tab} k={tab} label={TAB_NAMES[tab] || 'places'} />}{exportBtn}</div>;
   const tabOn = (k: string) => (k === 'subsect' ? tab === 'sect' && sectSub : k === 'sect' ? tab === 'sect' && !sectSub : tab === k);
   const tabs = (<>{pages}{distBar}
     <div className="sub" role="tablist" aria-label="Places">
-      {([['ov', '🗺️ Overview'], ['plog', `📒 Place logger (${list('plog').length})`], ['plc', `📍 Places (${list('plc').length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['subsect', `↳ Sub-localities (${list('sect').filter((x: any) => x.parent).length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['banq', `🎉 Banquet halls / resorts (${list('banq').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['cowork', `💻 Co-working (${list('cowork').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
+      {([['ov', '🗺️ Overview'], ['plog', `📒 Place logger (${list('plog').length})`], ['plc', `📍 Places (${list('plc').length})`], ['sport', `🏟️ Sports (${list('plc').filter(isSportsArea).length})`], ['sect', `🏘️ Sector / Locality (${list('sect').length})`], ['subsect', `↳ Sub-localities (${list('sect').filter((x: any) => x.parent).length})`], ['bldg', `🏢 Office buildings (${list('bldg').length})`], ['road', `🛣️ Roads (${list('road').length})`], ['soc', `🏡 Residentials (${list('soc').length})`], ['hotel', `🏨 Hotels (${list('hotel').length})`], ['banq', `🎉 Banquet halls / resorts (${list('banq').length})`], ['pg', `🛏️ Co-living / PG (${list('pg').length})`], ['school', `🏫 Schools (${list('school').length})`], ['mall', `🛍️ Malls (${list('mall').length})`], ['metro', `🚇 Metro stations (${list('metro').length})`], ['chowk', `🚦 Chowks (${list('chowk').length})`], ['cowork', `💻 Co-working (${list('cowork').length})`], ['room', `🛏️ Rooms (${list('room').length})`]] as const).map(([k, l]) => (
         <button key={k} role="tab" aria-selected={tabOn(k)} className={tabOn(k) ? 'on' : ''} onClick={() => { setSectSub(k === 'subsect'); setTab(k === 'subsect' ? 'sect' : k); }}>{l}</button>
       ))}
     </div>
@@ -2669,6 +2671,15 @@ export function Places() {
       <button type="button" className={plcView === 'plc' ? 'on' : ''} aria-pressed={plcView === 'plc'} onClick={() => setPlcView('plc')}>📍 Places list ({list('plc').length})</button>
     </div>
   );
+  // 🏟️ Sports: the places whose Place type is Sports area; one added here gets that type
+  if (tab === 'sport') return (<>{tabs}
+    <StatusList key="sport" k="plc" freeze pinnable filtersExtra={nearFilters} only={(r) => isSportsArea(r) && nearOk(r)} addDefaults={{ ptype: SPORTS_AREA }} editInName copyNames ownView={[byDir((r) => r.title || ''), byMap((r) => r.title || ''), anView]} tableHide={['notes']} bulkMore={(ticked) => <BulkSet k="plc" rows={ticked} />} customSorts={distSorts} label="Sports areas" statuses={['Want to visit', 'Visited']} empty="No sports areas yet: add one, e.g. a cricket ground, turf or swimming pool." tabs={[['Visited', '✅ Visited'], ['Want to visit', '🎯 Want to visit']]} flagTab={['freq', '⭐ Frequently visited']} allFirst extra={[distCol, dirCol, commentCol, ...extra]} afterSave={locate} onOpen={setOpen} />
+    {open ? (
+      <Popup title={<>📍 {open.title} · Time spent here</>} onClose={() => setOpen(null)}>
+        <TimeSpent rows={timeAtPlace(list, open.id)} empty={`No time logged at ${open.title} yet. In the Time Tracker, pick it as the Place on an entry.`} />
+      </Popup>
+    ) : null}
+  </>);
   if (plcView === 'all') return (<>{tabs}{viewPick}<ListOrAnalytics list={<AllPlaces rows={allRows.filter(nearOk)} kinds={KINDS} dist={dist} onOpen={openIn} onPage={(r) => setPlacePage({ k: r.__k, r })} />} analytics={<PlacesAnalytics k="all" rows={allRows.filter(nearOk)} dist={dist} noun="places" kinds={KINDS} />} /></>);
   return (
     <>
@@ -2683,6 +2694,9 @@ export function Places() {
     </>
   );
 }
+/** 🏟️ A place that's a sports area (Places › 🏟️ Sports lists them). */
+export const SPORTS_AREA = 'Sports area';
+export const isSportsArea = (r: any) => !r?.arch && String(r?.ptype || '') === SPORTS_AREA;
 /** Lists › Areas: your 👤 personal areas and 💼 business areas: the categories tasks, habits, schedules, time, quotes and budgets are filed under. */
 // Life Areas opens as a gallery: a view picked back when it was a Settings card (same list) is forgotten once
 if (typeof window !== 'undefined') {

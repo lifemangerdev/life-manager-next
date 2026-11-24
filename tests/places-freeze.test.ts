@@ -17,7 +17,7 @@ it('every Places table keeps its name column (and tick box) fixed when scrolling
   await act(async () => { createRoot(el).render(h(Places)); });
   // 🗺️ Overview is cards, not a table
   const tabs = ([...el.querySelectorAll('[role="tab"]')] as HTMLButtonElement[]).filter((t) => t.textContent !== '🗺️ Overview');
-  expect(tabs.length).toBe(16);
+  expect(tabs.length).toBe(17); // 🏟️ Sports too
   for (const t of tabs) {
     await act(async () => { t.click(); });
     const table = el.querySelector('table');
