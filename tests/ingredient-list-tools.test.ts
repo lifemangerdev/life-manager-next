@@ -49,3 +49,17 @@ it('🧺 Ingredient list: 🔎 search and ↕️ sort by protein, carbs, fats, f
   await act(async () => { ([...document.querySelectorAll('.ingr-notes button')].find((b) => /Save notes/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(data.bud[0].ingHtml).toContain('BENEFITS');
 });
+
+it('✅ Tried? shows only with Info on', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.clear();
+  const { Diet } = await import('@/components/pages/health');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Diet)); });
+  const tab = [...el.querySelectorAll('.sub button')].find((b) => /Ingredient list/.test(b.textContent || '')) as HTMLButtonElement;
+  await act(async () => { tab.click(); });
+  expect(el.querySelectorAll('.diet-ingredient-tried').length).toBe(4);
+  await act(async () => { (el.querySelector('[aria-label="Ingredient nutrition info"]') as HTMLButtonElement).click(); });
+  expect(el.querySelectorAll('.diet-ingredient-tried').length).toBe(0);
+  el.remove();
+});

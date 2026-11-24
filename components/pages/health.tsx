@@ -214,11 +214,12 @@ function IngredientList() {
               )}
             </button>
             <div className="diet-ingredient-actions">
-              <label className="diet-ingredient-tried">
-                <input type="checkbox" checked={item.ingredientTried === true} aria-label={`Tried ${item.name || 'this ingredient'}?`}
-                  onChange={(event) => patch('bud', item.id, { ingredientTried: event.target.checked })} />
-                Tried?
-              </label>
+              {/* ✅ Tried? only with Info on */}
+              {showInfo && <label className="diet-ingredient-tried">
+                  <input type="checkbox" checked={item.ingredientTried === true} aria-label={`Tried ${item.name || 'this ingredient'}?`}
+                    onChange={(event) => patch('bud', item.id, { ingredientTried: event.target.checked })} />
+                  Tried?
+                </label>}
               {editingUnitId === String(item.id) ? (
                 <form className="diet-ingredient-unit" onSubmit={(event) => {
                   event.preventDefault();
