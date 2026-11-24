@@ -21,7 +21,7 @@ it('✨ Features: a tab for each business and job (All first), showing just its 
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { C } = await import('@/lib/config');
   const bizF = C.feat.f.find((x) => x.n === 'biz')!;
-  expect(bizF.refExtra!((k: string) => data[k] || []).map(([v]) => v)).toContain('wk:5');
+  expect((bizF.refExtra as (l: (k: string) => any[]) => [string, string][])((k: string) => data[k] || []).map(([v]) => v)).toContain('wk:5');
   const { Features } = await import('@/components/pages/lists');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Features)); });

@@ -18,7 +18,7 @@ export function BulkSet({ k, rows, onDone }: { k: string; rows: any[]; onDone?: 
   const choices: [string, string][] | null = !f ? null
     : f.t === 'select' || f.t === 'multi' ? flatOptions(f.opts ? f.opts(list) : f.o || []).map((o) => [o.v, o.l])
     // a row can't be part of itself, so a ticked row isn't offered as the parent
-    : f.t === 'ref' ? list(f.ref!).filter((r: any) => !(f.n === 'parent' && f.ref === k && rows.some((x) => String(x.id) === String(r.id)))).map((r: any) => [String(r.id), String(f.rl ? f.rl(r) : r.name || r.title || r.id)] as [string, string]).concat(f.refExtra ? f.refExtra(list) : []) // (and its extra choices, e.g. 💼 jobs beside businesses)
+    : f.t === 'ref' ? list(f.ref!).filter((r: any) => !(f.n === 'parent' && f.ref === k && rows.some((x) => String(x.id) === String(r.id)))).map((r: any) => [String(r.id), String(f.rl ? f.rl(r) : r.name || r.title || r.id)] as [string, string]).concat(typeof f.refExtra === "function" ? f.refExtra(list) : f.refExtra || []) // (and its extra choices, e.g. 💼 jobs beside businesses)
     : f.t === 'checkbox' ? [['1', 'Yes'], ['', 'No']] : null;
   // 💡 a typed field (brand / operator, city, lines, tags…): what's already used, offered as you type (a new one can be typed)
   const suggest: string[] = !f || choices ? [] : [...new Set([
