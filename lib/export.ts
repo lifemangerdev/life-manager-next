@@ -106,7 +106,8 @@ async function drawn(piece: HTMLElement, title: string) {
     const imgs = [...stage.querySelectorAll('img')];
     imgs.forEach((i) => i.removeAttribute('loading'));
     await Promise.all(imgs.map((i) => i.decode().catch(() => {})));
-    return await toCanvas(stage, { pixelRatio: 2, backgroundColor: '#ffffff', skipFonts: true, imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' });
+    // the stage sits off screen (left: -20000px); drawn as it is, that offset is copied into the picture, which comes out blank
+    return await toCanvas(stage, { pixelRatio: 2, backgroundColor: '#ffffff', skipFonts: true, style: { position: 'static', left: '0', top: '0' }, imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==' });
   } finally { stage.remove(); }
 }
 
