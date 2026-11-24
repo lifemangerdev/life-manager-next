@@ -19,7 +19,7 @@ it('✨ Features is a work-only Lists tab, with status tabs from Idea to Release
   const sub = NAV.find((x) => x.k === 'lists')!.subs.find((s) => s.k === 'feat');
   expect(sub).toMatchObject({ t: 'Features', scope: 'work' });
   expect(FEAT_STATUS).toEqual(['Idea', 'Planned', 'In progress', 'Testing', 'Released', 'On hold', 'Dropped']);
-  expect(C.feat.f.map((f) => f.n)).toEqual(expect.arrayContaining(['title', 'photo', 'biz', 'status', 'prio', 'effort', 'why', 'target', 'rel', 'ver']));
+  expect(C.feat.f.map((f) => f.n)).toEqual(expect.arrayContaining(['title', 'desc', 'photo', 'biz', 'status', 'prio', 'effort', 'why', 'target', 'rel', 'ver']));
   expect(inScope(C.feat, rows.feat[1], 'life')).toBe(false);
   expect(inScope(C.feat, rows.feat[1], 'work')).toBe(true);
   const { Features } = await import('@/components/pages/lists');
