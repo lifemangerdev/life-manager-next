@@ -261,22 +261,27 @@ export function Reminders() {
   // 🗣️ your voice, speed and pitch, for everything read out loud
   useEffect(() => { setVoicePrefs({ voice: prof.ttsVoice, rate: prof.ttsRate, pitch: prof.ttsPitch }); }, [prof.ttsVoice, prof.ttsRate, prof.ttsPitch]);
   const speaking = ringing && prof.remSpeak !== 'off';
+  // 🗣️ the voice didn't work (no voice, blocked, a background tab): the sound rings instead
+  const [voiceFailed, setVoiceFailed] = useState(false);
+  useEffect(() => { if (!ringing) setVoiceFailed(false); }, [ringing]);
   useEffect(() => unlockSpeech(), []);
   useEffect(() => {
     if (!speaking) return;
-    // the alarm goes silent while it speaks, and back on after
-    const say = async () => { duckRing(true); try { await speak(said); } finally { duckRing(false); } };
+    // the alarm (when it rings) goes silent while it speaks, and back on after
+    const say = async () => { duckRing(true); let ok = false; try { ok = await speak(said); } finally { duckRing(false); } if (!ok) setVoiceFailed(true); };
     const first = setTimeout(say, 1200);
     const again = setInterval(say, 9000);
     return () => { clearTimeout(first); clearInterval(again); stopSpeaking(); duckRing(false); };
   }, [speaking, said]);
   // 🎙️ "Hey …" listening steps aside while it rings and speaks (a phone mutes other sounds while its mic listens)
   useEffect(() => { if (!ringing) return; holdMic(true); return () => holdMic(false); }, [ringing]);
+  // 🔊 a reminder that's read out rings its sound only when the voice doesn't work; a timer's time's up always rings
+  const sounding = ringing && (timeUp || !speaking || voiceFailed);
   useEffect(() => {
-    if (!ringing) return;
+    if (!sounding) return;
     startRing(ringSound(pops, prof), prof.alarmVol ?? 100);
     return stopRing;
-  }, [ringing, timeUp]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [sounding, timeUp]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // 🗂️ closed in another tab (the 'storage' event fires in every tab but the one that wrote it): closed here too
   useEffect(() => {

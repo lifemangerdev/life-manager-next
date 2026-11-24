@@ -104,9 +104,12 @@ export async function stopSpeaking() {
   } catch { /* nothing to stop */ }
 }
 
-/** Says it once, and finishes when it's been said; any speaking already going on is cut short. Fails quietly where there's no voice. */
-export async function speak(text: string): Promise<void> {
-  if (!text.trim()) return;
+/**
+ * Says it once, and finishes when it's been said; any speaking already going on is cut short. Resolves true when the voice
+ * spoke, false where there's no voice or it didn't start (blocked, an error, a background tab), so a reminder can ring instead.
+ */
+export async function speak(text: string): Promise<boolean> {
+  if (!text.trim()) return false;
   // never waits longer than it could take to say (in case the end isn't reported)
   const most = new Promise<void>((r) => setTimeout(r, 1500 + text.length * 90));
   try {
@@ -118,14 +121,14 @@ export async function speak(text: string): Promise<void> {
       if (prefs.voice) { try { const { voices } = await TextToSpeech.getSupportedVoices(); const i = voices.findIndex((v) => (v.voiceURI || v.name) === prefs.voice); if (i >= 0) { voice = i; vlang = voices[i].lang; } } catch {} }
       const say = (lang?: string) => TextToSpeech.speak({ text, ...(lang ? { lang } : {}), ...(voice !== undefined ? { voice } : {}), rate: prefs.rate, pitch: prefs.pitch, volume: 1, category: 'playback' });
       await Promise.race([say(vlang || 'en-IN').catch(() => say()), most]);
-      return;
+      return true;
     }
     // 🔊 through the page (casting / Bluetooth), else the browser's voice if that fails
     if (cloudKey) {
-      try { await playClip(await cloudClip(text), most); return; } catch { /* the browser's own voice below */ }
+      try { await playClip(await cloudClip(text), most); return true; } catch { /* the browser's own voice below */ }
     }
     const s = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
-    if (!s) return;
+    if (!s) return false;
     s.cancel();
     // (some browsers drop what's said straight after cancelling)
     await new Promise((r) => setTimeout(r, 80));
@@ -134,8 +137,15 @@ export async function speak(text: string): Promise<void> {
     const picked = prefs.voice ? s.getVoices().find((v) => (v.voiceURI || v.name) === prefs.voice) : undefined;
     if (picked) { u.voice = picked; u.lang = picked.lang; }
     u.rate = prefs.rate; u.pitch = prefs.pitch;
-    const done = new Promise<void>((r) => { u.onend = () => r(); u.onerror = () => r(); });
+    // it counts as working once it starts; an error, or no start within a few seconds (blocked, or a background tab), doesn't
+    let ended = false;
+    const done = new Promise<void>((r) => { u.addEventListener('end', () => { ended = true; r(); }); u.addEventListener('error', () => r()); });
+    const started = new Promise<boolean>((r) => { u.addEventListener('start', () => r(true)); u.addEventListener('error', () => r(false)); u.addEventListener('end', () => r(true)); setTimeout(() => r(false), START_WAIT); });
     s.speak(u);
+    if (!(await started) && !ended) { s.cancel(); return false; }
     await Promise.race([done, most]);
-  } catch { /* no voice here */ }
+    return true;
+  } catch { return false; /* no voice here */ }
 }
+/** How long the browser's voice may take to start before it counts as not working. */
+const START_WAIT = 3000;
