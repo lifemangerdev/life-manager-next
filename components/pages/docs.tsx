@@ -4,7 +4,7 @@ import { DOC_LINKS, inBiz, onSide, Side, sideDefaults, tabBiz } from '@/lib/conf
 import { FullView, Tabbed } from '../ui';
 import { useScope } from '@/lib/scope';
 import { useStore } from '@/lib/store';
-import { Crud } from '../Crud';
+import { AttQuickActs, Crud } from '../Crud';
 import { PassportPhotos } from './photos';
 
 // `id`: when one collection has two sections (💼 work government docs are custom documents ticked 🏛️ Government)
@@ -120,7 +120,7 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
   const unlink = (k: string, r: any) => linkedBud(k, r).forEach((b: any) => patch('bud', b.id, { docs: ([] as string[]).concat(b.docs || []).filter((x) => x !== `${k}:${r.id}`) }));
   // opens ticked when it's in the budget, with what it costs there
   const prep = (k: string) => (r: any) => { const b = linkedBud(k, r)[0]; return { ...r, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '' }; };
-  const body = (d: DocSection) => (d.page ? <d.page /> : <Crud key={`${side}-${biz || ''}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && onlyOf(d)(r) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' || WORK_DOC_TYPES.some(([id]) => id === d.id) ? 'work' : side), ...(biz ? { biz: [biz] } : {}), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />);
+  const body = (d: DocSection) => (d.page ? <d.page /> : <Crud key={`${side}-${biz || ''}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && onlyOf(d)(r) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' || WORK_DOC_TYPES.some(([id]) => id === d.id) ? 'work' : side), ...(biz ? { biz: [biz] } : {}), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} rowAct={(r) => <AttQuickActs att={r.docPdf || r.docImage || r.att} name={docTitle(d.k, r)} />} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />);
   return (
     <>
       <div className="lbar" role="search" aria-label="Search documents" style={{ gap: 8, marginBottom: 12 }}>

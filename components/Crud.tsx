@@ -339,6 +339,54 @@ function AttActions({ att }: { att: any }) {
   );
 }
 
+/**
+ * 👁️ ⬇️ 📤 A row's file, as icon buttons (shown on hover with the row's other actions): preview it, download it, or share
+ * it (the phone's / browser's share sheet with the file itself; a link is shared as its address). Without sharing, it downloads.
+ */
+export function AttQuickActs({ att, name }: { att: any; name?: string }) {
+  const [src, setSrc] = useState('');
+  useEffect(() => {
+    if (!src) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setSrc('');
+    window.addEventListener('keydown', onKey);
+    return () => { window.removeEventListener('keydown', onKey); URL.revokeObjectURL(src); };
+  }, [src]);
+  if (!att) return null;
+  const label = name || att.name || 'document';
+  const isPdf = att.type === 'application/pdf';
+  const share = async () => {
+    try {
+      if (att.url) { if (navigator.share) await navigator.share({ title: label, url: att.url }); else await navigator.clipboard?.writeText(att.url); return; }
+      const a = await attDB.get(att.id);
+      if (!a) return;
+      const blob = await (await fetch(a.data)).blob();
+      const file = new File([blob], att.name || (isPdf ? 'document.pdf' : 'photo.jpg'), { type: blob.type || att.type || '' });
+      if (navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file], title: label });
+      else await downloadAtt(att);
+    } catch (err: any) { if (err?.name !== 'AbortError') console.warn('share failed', err); }
+  };
+  return (
+    <>
+      <button type="button" className="x" title={`Preview ${label}`} aria-label={`Preview ${label}`} onClick={async (e) => { e.stopPropagation(); if (att.url) openAtt(att); else setSrc(await attBlobUrl(att)); }}>👁️</button>
+      {att.url ? null : <button type="button" className="x" title={`Download ${label}`} aria-label={`Download ${label}`} onClick={(e) => { e.stopPropagation(); void downloadAtt(att); }}>⬇️</button>}
+      <button type="button" className="x" title={`Share ${label}`} aria-label={`Share ${label}`} onClick={(e) => { e.stopPropagation(); void share(); }}>📤</button>
+      {src ? (
+        <div className="modal-bg top" onClick={(e) => { e.stopPropagation(); setSrc(''); }}>
+          <div className="modal wide att-prev" role="dialog" aria-modal="true" aria-label={label} onClick={(e) => e.stopPropagation()}>
+            <div className="att-prev-hd">
+              <h3>{label}</h3>
+              <button type="button" className="lk" onClick={() => downloadAtt(att)}>⬇️ Download</button>
+              <button type="button" className="lk" onClick={() => void share()}>📤 Share</button>
+              <button type="button" className="lk" aria-label="Close" onClick={() => setSrc('')}>✕</button>
+            </div>
+            {isPdf ? <iframe src={src} title={label} /> : <img src={src} alt={label} />}
+          </div>
+        </div>
+      ) : null}
+    </>
+  );
+}
+
 const isRequired = (f: Field) => ['text', 'number', 'password'].includes(f.t || 'text') && f.n !== 'notes' && f.n !== 'det' && !f.opt;
 // a field needed only when it shows (e.g. 🏢 which business, for Work) is marked required
 const fieldMark = (f: Field) => f.needWhen ? (f.showWhen ? <span className="field-mark required" title="Required">*</span> : null) : (f.opt || f.n === 'notes' || f.n === 'det')
