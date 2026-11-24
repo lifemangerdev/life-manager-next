@@ -2919,7 +2919,7 @@ export function Features() {
   return (
   <>
     <Hint>The features of your products and businesses: what each does and why, how important and how big it is, and where it stands, from idea to release. Only in 💼 Work (and All).</Hint>
-    <StatusList k="feat" label="Features" allFirst statuses={FEAT_STATUS} tabs={FEAT_TABS} sortFields={['prio', 'effort']} empty="No features yet: add one, e.g. the next thing your customers keep asking for."
+    <StatusList k="feat" label="Features" allFirst reorderable statuses={FEAT_STATUS} tabs={FEAT_TABS} sortFields={['prio', 'effort']} empty="No features yet: add one, e.g. the next thing your customers keep asking for."
       afterSave={(r) => { if (r.side !== 'Professional') featWork(r); }} />
   </>
   );

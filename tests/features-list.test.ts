@@ -25,6 +25,8 @@ it('✨ Features is a work-only Lists tab, with status tabs from Idea to Release
   const { Features } = await import('@/components/pages/lists');
   const html = renderToString(h(Features)).replace(/<!-- -->/g, '');
   expect(html).toContain('Dark mode');
+  // ⠿ rearranged by dragging
+  expect(html).toContain('draggable');
   expect(html).toMatch(/🗂️ All features \(3\)/);
   expect(html).toMatch(/🛠️ In progress \(1\)/);
   expect(html).toMatch(/🚀 Released \(1\)/);
