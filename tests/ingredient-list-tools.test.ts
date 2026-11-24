@@ -97,3 +97,26 @@ it('📦 each card shows its stock, and a tap asks how many you have', async () 
   expect(stock('Oats')).not.toBeNull();
   el.remove();
 });
+
+it('⬇️ Export: the ingredients shown as rows (Excel / CSV / Google Sheets), and the cards with photos for PDF / PNG', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.clear();
+  const xl = await import('@/lib/export');
+  const sheets: any[] = [];
+  vi.spyOn(xl, 'toCSV').mockImplementation((s: any) => { sheets.push(s); });
+  const { Diet } = await import('@/components/pages/health');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Diet)); });
+  const tab = [...el.querySelectorAll('.sub button')].find((b) => /Ingredient list/.test(b.textContent || '')) as HTMLButtonElement;
+  await act(async () => { tab.click(); });
+  const menu = el.querySelector('details.xport')!;
+  expect([...menu.querySelectorAll('button')].map((b) => b.textContent)).toEqual(expect.arrayContaining(['📗 Excel (.xlsx)', '📕 PDF', '🖼️ PNG image', '📊 Google Sheets']));
+  await act(async () => { ([...menu.querySelectorAll('button')].find((b) => b.textContent === '📄 CSV') as HTMLButtonElement).click(); await new Promise((r) => setTimeout(r, 60)); });
+  expect(sheets[0].head.slice(0, 6)).toEqual(['Name', 'Category', 'Base unit', 'Nutrition per', 'Calories (kcal)', 'Protein (g)']);
+  expect(sheets[0].rows.find((r: any[]) => r[0] === 'Oats')).toEqual(expect.arrayContaining(['Oats', 'Diet › Grocery', 100, 13, 66]));
+  const { printableCopy } = await import('@/lib/print');
+  const copy = printableCopy(el.querySelector('.diet-ingredients') as HTMLElement);
+  expect(copy.querySelectorAll('.diet-ingredient').length).toBe(4);
+  expect(copy.textContent).toContain('In stock');
+  el.remove();
+});

@@ -16,7 +16,8 @@ import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
 import { isSleepEntry, sleepReport } from '@/lib/sleep';
 import { stepsByDay } from '@/lib/healthConnect';
-import { askHave, stockText } from '@/lib/budstock';
+import { askHave, budHave, budNeed, stockText } from '@/lib/budstock';
+import { ListExport } from '../ListExport';
 import { HealthConnectTab } from '../HealthConnectTab';
 
 // Common diet types; Eggetarian and Jain are widely used in India
@@ -136,6 +137,7 @@ function IngredientList() {
   // 🧺 the ingredients, or 📄 the templates their notes start from
   const [tab, setTab] = useState<'list' | 'tpl'>('list');
   const [showInfo, setShowInfo] = useState(true);
+  const cardsRef = useRef<HTMLDivElement>(null);
   const tabs = <div className="sub" role="tablist" aria-label="Ingredient list"><button role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>🧺 Ingredients</button><button role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button></div>;
   const groceries = list('bud').filter((item: any) => [item.cat, item.catWork].some((value) => {
     const parts = String(value || '').split(/[›>]/).map((part) => part.trim()).filter(Boolean);
@@ -170,18 +172,26 @@ function IngredientList() {
         <button type="button" className="fclear" aria-label="Ingredient nutrition info" aria-pressed={showInfo} onClick={() => setShowInfo((visible) => !visible)}>
           Info {showInfo ? 'on' : 'off'}
         </button>
+        {/* ⬇️ the ingredients shown (search and sort as set): rows for Excel / CSV / Google Sheets, the cards with photos for PDF / PNG */}
+        <ListExport title="Ingredient list" root={() => cardsRef.current} image sheet={() => ({
+          name: 'Ingredients',
+          head: ['Name', 'Category', 'Base unit', 'Nutrition per', 'Calories (kcal)', 'Protein (g)', 'Carbs (g)', 'Fats (g)', 'Fiber (g)', 'Stock', 'Have', 'Need', 'Tried', 'Dishes'],
+          rows: shown.map((b: any) => [b.name || '', b.cat || b.catWork || '', String(b.baseUnit ?? '').trim(), +b.nPer > 0 ? +b.nPer : '',
+            ...INGREDIENT_MACROS.map(([k]) => macroValue(b, k) ?? ''), b.stock ? 'In stock' : 'Out of stock', budHave(b), budNeed(b),
+            b.ingredientTried ? 'Yes' : 'No', dishesWith(list('dish'), b.id).map((d: any) => d.name).join(', ')]),
+        })} />
       </div>
     ) : null}
     {groceries.length && !shown.length ? <Empty>No ingredients match “{q.trim()}”.</Empty> : null}
     {!groceries.length ? <Empty>No budget items are filed under a Grocery sub-category yet. Add or recategorize items in Budget.</Empty> : (
-      <div className="diet-ingredients">
+      <div className="diet-ingredients" ref={cardsRef}>
         {shown.map((item: any) => {
           const quantity = +item.qty || 0, buyQty = +item.buyQty || 0, unit = String(item.buyUnit || '').trim();
           const amount = buyQty || unit ? `${quantity > 1 ? `${quantity} × ` : ''}${buyQty || ''}${unit ? ` ${unit}` : ''}`.trim() : quantity ? String(quantity) : '';
           const used = dishesWith(list('dish'), item.id).length;
           const baseUnit = String(item.baseUnit ?? '').trim();
           return <div className="diet-ingredient-entry" key={item.id}>
-            <button type="button" className={showInfo ? 'diet-ingredient diet-ingredient-with-nutrition' : 'diet-ingredient'} onClick={() => setOpenId(item.id)} title={`Open ${item.name || 'this ingredient'}: its macro profile and the dishes made with it`}>
+            <button type="button" className={showInfo ? 'diet-ingredient diet-ingredient-with-nutrition xkeep' : 'diet-ingredient xkeep'} onClick={() => setOpenId(item.id)} title={`Open ${item.name || 'this ingredient'}: its macro profile and the dishes made with it`}>
               {item.photo ? <AttImg att={item.photo} alt={item.name || 'Ingredient'} className="diet-ingredient-photo" /> : <span className="diet-ingredient-photo diet-ingredient-placeholder" aria-hidden="true">🧺</span>}
               <span className="diet-ingredient-name">
                 <span className="diet-ingredient-heading">
@@ -211,7 +221,7 @@ function IngredientList() {
             </button>
             {/* 📦 its stock (as on its Budget card: tap to say how many you have); ✅ Tried? only with Info on (the Base unit is changed on the ingredient's page) */}
             <div className="diet-ingredient-actions">
-              <button type="button" className={'fclear bc-stock' + (item.stock ? ' in' : ' out')} title="How many you have: tap to change"
+              <button type="button" className={'fclear bc-stock xkeep' + (item.stock ? ' in' : ' out')} title="How many you have: tap to change"
                 aria-label={`Stock of ${item.name || 'this ingredient'}: ${item.stock ? 'in stock' : 'out of stock'}, ${stockText(item)}`}
                 onClick={() => { const ch = askHave(item); if (ch) patch('bud', item.id, { ...ch, edited: new Date().toISOString() }); }}>
                 {item.stock ? '🟢 In stock' : '🔴 Out of stock'} · {stockText(item)}

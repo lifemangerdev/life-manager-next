@@ -57,7 +57,8 @@ export function printableCopy(root: HTMLElement) {
   c.querySelectorAll('.chk-print').forEach((p) => { p.parentElement?.querySelectorAll(':scope > .chk-view:not(.chk-print)').forEach((x) => x.remove()); p.removeAttribute('hidden'); });
   // a tab bar is a div.sub; a sub-activity (li.sub) stays
   c.querySelectorAll('.lbar, .fbar, div.sub, .vtog, .msubs, .modal-bg, .hint, details, select, form, .selcol, .ract, .cact, .selck, .selbar, .nowrow, .unasg, .share-c, .voice-rec, audio, .voice-clip, [role="tablist"]').forEach((x) => x.remove());
-  // a clickable tag still reads as a tag, a section heading as a heading; other buttons go
+  // a clickable tag still reads as a tag, a section heading as a heading, a card drawn as a button (`xkeep`) as the card; other buttons go
+  c.querySelectorAll('button.xkeep').forEach((b) => { const d = document.createElement('div'); d.className = b.className; d.append(...b.childNodes); b.replaceWith(d); });
   c.querySelectorAll('button').forEach((b) => {
     if (b.classList.contains('chk-cyc')) { const s = document.createElement('span'); s.className = 'chk-mark'; s.textContent = b.classList.contains('on') ? '✓' : b.classList.contains('miss') ? '✕' : '☐'; b.replaceWith(s); }
     else if (b.classList.contains('tag') || b.classList.contains('done-h')) { const s = document.createElement('span'); s.className = b.className; s.textContent = b.textContent; b.replaceWith(s); } else b.remove();
