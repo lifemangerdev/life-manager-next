@@ -128,7 +128,7 @@ export function Diet() {
 
 /** 🧺 Diet › Ingredient list: budget items filed under a Grocery sub-category. */
 function IngredientList() {
-  const { S, list } = useStore();
+  const { S, list, patch } = useStore();
   const proteinGoal = dailyProtein(Number(S.macros?.proteinPerKg), latestBodyWeight(list('wt')), Number(S.macros?.mPro));
   // 🧺 an ingredient opened as its page: its macro profile and the dishes made with it
   const [openId, setOpenId] = useState<any>(null);
@@ -175,34 +175,41 @@ function IngredientList() {
           const amount = buyQty || unit ? `${quantity > 1 ? `${quantity} × ` : ''}${buyQty || ''}${unit ? ` ${unit}` : ''}`.trim() : quantity ? String(quantity) : '';
           const used = dishesWith(list('dish'), item.id).length;
           const baseUnit = item.baseUnit || 'g';
-          return <button type="button" className={showInfo ? 'diet-ingredient diet-ingredient-with-nutrition' : 'diet-ingredient'} key={item.id} onClick={() => setOpenId(item.id)} title={`Open ${item.name || 'this ingredient'}: its macro profile and the dishes made with it`}>
-            {item.photo ? <AttImg att={item.photo} alt={item.name || 'Ingredient'} className="diet-ingredient-photo" /> : <span className="diet-ingredient-photo diet-ingredient-placeholder" aria-hidden="true">🧺</span>}
-            <span className="diet-ingredient-name">
-              <span className="diet-ingredient-heading">
-                <span>{item.name || 'Untitled item'}</span>
-                {amount ? <small className="mu">{amount}</small> : null}
-                {used ? <small className="mu">🍲 {used} dish{used === 1 ? '' : 'es'}</small> : null}
-              </span>
-            </span>
-            {showInfo && (
-              <span className="diet-ingredient-nutrition">
-                <strong>Per 100 {baseUnit}</strong>
-                <span className="diet-ingredient-macros">
-                  {INGREDIENT_MACROS.map(([field, label, unit]) => {
-                    const saved = item[field];
-                    const value = +item.nPer > 0 && saved != null && saved !== '' ? (+saved / +item.nPer) * 100 : NaN;
-                    const proteinShare = field === 'nPro' ? dailyTargetShare(value, proteinGoal) : null;
-                    return <span className="diet-ingredient-macro" key={field}>
-                      <span className="mu">{label}</span>
-                      <strong>{Number.isFinite(value) ? `${Math.round(value * 10) / 10} ${unit}` : '—'}
-                        {proteinShare && <> <small className="mu">({proteinShare} of daily protein target)</small></>}
-                      </strong>
-                    </span>;
-                  })}
+          return <div className="diet-ingredient-entry" key={item.id}>
+            <button type="button" className={showInfo ? 'diet-ingredient diet-ingredient-with-nutrition' : 'diet-ingredient'} onClick={() => setOpenId(item.id)} title={`Open ${item.name || 'this ingredient'}: its macro profile and the dishes made with it`}>
+              {item.photo ? <AttImg att={item.photo} alt={item.name || 'Ingredient'} className="diet-ingredient-photo" /> : <span className="diet-ingredient-photo diet-ingredient-placeholder" aria-hidden="true">🧺</span>}
+              <span className="diet-ingredient-name">
+                <span className="diet-ingredient-heading">
+                  <span>{item.name || 'Untitled item'}</span>
+                  {amount ? <small className="mu">{amount}</small> : null}
+                  {used ? <small className="mu">🍲 {used} dish{used === 1 ? '' : 'es'}</small> : null}
                 </span>
               </span>
-            )}
-          </button>;
+              {showInfo && (
+                <span className="diet-ingredient-nutrition">
+                  <strong>Per 100 {baseUnit}</strong>
+                  <span className="diet-ingredient-macros">
+                    {INGREDIENT_MACROS.map(([field, label, unit]) => {
+                      const saved = item[field];
+                      const value = +item.nPer > 0 && saved != null && saved !== '' ? (+saved / +item.nPer) * 100 : NaN;
+                      const proteinShare = field === 'nPro' ? dailyTargetShare(value, proteinGoal) : null;
+                      return <span className="diet-ingredient-macro" key={field}>
+                        <span className="mu">{label}</span>
+                        <strong>{Number.isFinite(value) ? `${Math.round(value * 10) / 10} ${unit}` : '—'}
+                          {proteinShare && <> <small className="mu">({proteinShare} of daily protein target)</small></>}
+                        </strong>
+                      </span>;
+                    })}
+                  </span>
+                </span>
+              )}
+            </button>
+            <label className="diet-ingredient-tried">
+              <input type="checkbox" checked={item.ingredientTried === true} aria-label={`Tried ${item.name || 'this ingredient'}?`}
+                onChange={(event) => patch('bud', item.id, { ingredientTried: event.target.checked })} />
+              Tried?
+            </label>
+          </div>;
         })}
       </div>
     )}
