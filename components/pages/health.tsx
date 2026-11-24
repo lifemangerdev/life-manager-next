@@ -1,11 +1,11 @@
 'use client';
-import { Fragment, FormEvent, useContext, useEffect, useRef, useState } from 'react';
+import { Fragment, FormEvent, useContext, useEffect, useRef, useId, useState } from 'react';
 import { NavCtx } from '@/lib/navigation';
 import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
-import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
+import { EXER_NOTES, fmtWater, MUSCLES, UNITS, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
 import { dailyProtein, latestBodyWeight, dailyTargetShare } from '@/lib/dietProtein';
 import { MEAL_SLOTS, mealTimeFromTracker } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
@@ -129,11 +129,15 @@ export function Diet() {
 /** 🧺 Diet › Ingredient list: budget items filed under a Grocery sub-category. */
 function IngredientList() {
   const { S, list, patch } = useStore();
+  const unitOptions = [...new Set([...UNITS, ...list('bud').flatMap((item: any) =>
+    [item.baseUnit, item.buyUnit].map((unit) => String(unit ?? '').trim()).filter(Boolean))])];
   const proteinGoal = dailyProtein(Number(S.macros?.proteinPerKg), latestBodyWeight(list('wt')), Number(S.macros?.mPro));
   // 🧺 an ingredient opened as its page: its macro profile and the dishes made with it
   const [openId, setOpenId] = useState<any>(null);
   // 🧺 the ingredients, or 📄 the templates their notes start from
   const [tab, setTab] = useState<'list' | 'tpl'>('list');
+  const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
+  const unitOptionsId = useId();
   const [showInfo, setShowInfo] = useState(true);
   const tabs = <div className="sub" role="tablist" aria-label="Ingredient list"><button role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>🧺 Ingredients</button><button role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button></div>;
   const groceries = list('bud').filter((item: any) => [item.cat, item.catWork].some((value) => {
@@ -170,6 +174,7 @@ function IngredientList() {
     {groceries.length && !shown.length ? <Empty>No ingredients match “{q.trim()}”.</Empty> : null}
     {!groceries.length ? <Empty>No budget items are filed under a Grocery sub-category yet. Add or recategorize items in Budget.</Empty> : (
       <div className="diet-ingredients">
+        <datalist id={unitOptionsId}>{unitOptions.map((unit) => <option key={unit} value={unit} />)}</datalist>
         {shown.map((item: any) => {
           const quantity = +item.qty || 0, buyQty = +item.buyQty || 0, unit = String(item.buyUnit || '').trim();
           const amount = buyQty || unit ? `${quantity > 1 ? `${quantity} × ` : ''}${buyQty || ''}${unit ? ` ${unit}` : ''}`.trim() : quantity ? String(quantity) : '';
@@ -182,7 +187,6 @@ function IngredientList() {
                 <span className="diet-ingredient-heading">
                   <span>{item.name || 'Untitled item'}</span>
                   {amount ? <small className="mu">{amount}</small> : null}
-                  <small className="mu">Base unit: {baseUnit || '—'}</small>
                   {used ? <small className="mu">🍲 {used} dish{used === 1 ? '' : 'es'}</small> : null}
                 </span>
               </span>
@@ -205,11 +209,29 @@ function IngredientList() {
                 </span>
               )}
             </button>
-            <label className="diet-ingredient-tried">
-              <input type="checkbox" checked={item.ingredientTried === true} aria-label={`Tried ${item.name || 'this ingredient'}?`}
-                onChange={(event) => patch('bud', item.id, { ingredientTried: event.target.checked })} />
-              Tried?
-            </label>
+            <div className="diet-ingredient-actions">
+              <label className="diet-ingredient-tried">
+                <input type="checkbox" checked={item.ingredientTried === true} aria-label={`Tried ${item.name || 'this ingredient'}?`}
+                  onChange={(event) => patch('bud', item.id, { ingredientTried: event.target.checked })} />
+                Tried?
+              </label>
+              {editingUnitId === String(item.id) ? (
+                <form className="diet-ingredient-unit" onSubmit={(event) => {
+                  event.preventDefault();
+                  const nextUnit = String(new FormData(event.currentTarget).get('baseUnit') ?? '').trim();
+                  if (nextUnit !== baseUnit) patch('bud', item.id, { baseUnit: nextUnit, edited: new Date().toISOString() });
+                  setEditingUnitId(null);
+                }}>
+                  <label>Base unit
+                    <input name="baseUnit" list={unitOptionsId} defaultValue={baseUnit} aria-label={`Base unit for ${item.name || 'this ingredient'}`} />
+                  </label>
+                  <button type="submit" className="fclear">Save</button>
+                  <button type="button" className="fclear" onClick={() => setEditingUnitId(null)}>Cancel</button>
+                </form>
+              ) : <button type="button" className="lk" aria-label={`Change base unit for ${item.name || 'this ingredient'}`} onClick={() => setEditingUnitId(String(item.id))}>
+                Base unit: {baseUnit || '—'}
+              </button>}
+            </div>
           </div>;
         })}
       </div>
