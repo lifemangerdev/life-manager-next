@@ -64,7 +64,7 @@ it('✅ Tried? shows only with Info on', async () => {
   el.remove();
 });
 
-it('📏 Base unit is a dropdown: the usual units, and Other… to type a new one', async () => {
+it('📏 the cards have no Edit base unit (it is changed on the ingredient page)', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   localStorage.clear();
   const { Diet } = await import('@/components/pages/health');
@@ -72,11 +72,28 @@ it('📏 Base unit is a dropdown: the usual units, and Other… to type a new on
   await act(async () => { createRoot(el).render(h(Diet)); });
   const tab = [...el.querySelectorAll('.sub button')].find((b) => /Ingredient list/.test(b.textContent || '')) as HTMLButtonElement;
   await act(async () => { tab.click(); });
-  await act(async () => { (el.querySelector('[aria-label="Edit base unit for Salt"]') as HTMLButtonElement).click(); });
-  const sel = el.querySelector('select[name="baseUnit"]') as HTMLSelectElement;
-  expect([...sel.options].map((o) => o.value)).toEqual(expect.arrayContaining(['', 'g', 'ml', 'piece', '__other']));
-  sel.value = 'g';
-  await act(async () => { (el.querySelector('.diet-ingredient-unit button[type="submit"]') as HTMLButtonElement).click(); });
-  expect(data.bud.find((b) => b.name === 'Salt')!.baseUnit).toBe('g');
+  expect(el.querySelector('[aria-label^="Edit base unit"]')).toBeNull();
+  expect(el.textContent).not.toContain('Edit base unit');
+  el.remove();
+});
+
+it('📦 each card shows its stock, and a tap asks how many you have', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.clear();
+  Object.assign(data.bud.find((b) => b.name === 'Oats')!, { qty: '2', have: 2, stock: true });
+  const { Diet } = await import('@/components/pages/health');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Diet)); });
+  const tab = [...el.querySelectorAll('.sub button')].find((b) => /Ingredient list/.test(b.textContent || '')) as HTMLButtonElement;
+  await act(async () => { tab.click(); });
+  const stock = (n: string) => el.querySelector(`[aria-label^="Stock of ${n}:"]`) as HTMLButtonElement;
+  expect(stock('Oats').textContent).toBe('🟢 In stock · 2 / 2');
+  expect(stock('Salt').textContent).toBe('🔴 Out of stock · 0 / 1');
+  window.prompt = () => '1';
+  await act(async () => { stock('Salt').click(); });
+  expect(data.bud.find((b) => b.name === 'Salt')).toMatchObject({ have: 1, stock: true });
+  // shown with Info off too
+  await act(async () => { (el.querySelector('[aria-label="Ingredient nutrition info"]') as HTMLButtonElement).click(); });
+  expect(stock('Oats')).not.toBeNull();
   el.remove();
 });

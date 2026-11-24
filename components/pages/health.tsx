@@ -5,17 +5,18 @@ import { attDB, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/
 import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekStartOf } from '@/lib/util';
 import { Bar, Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
-import { EXER_NOTES, fmtWater, MUSCLES, UNITS, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
+import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
 import { dailyProtein, latestBodyWeight, dailyTargetShare } from '@/lib/dietProtein';
 import { MEAL_SLOTS, mealTimeFromTracker } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { BulkMeal } from '../BulkMeal';
-import { BaseUnitPick, dishesWith, IngredientPage, IngredientTemplates } from '../IngredientPage';
+import { dishesWith, IngredientPage, IngredientTemplates } from '../IngredientPage';
 import { DISH_INGR_CAT, dishCost, dishMacros, foodsOf, ingrFromDish, newIngrFromDish, mealCost, mealQty, newDishes, planJoins, planLines, planSlotMacros, planText, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
 import { isSleepEntry, sleepReport } from '@/lib/sleep';
 import { stepsByDay } from '@/lib/healthConnect';
+import { askHave, stockText } from '@/lib/budstock';
 import { HealthConnectTab } from '../HealthConnectTab';
 
 // Common diet types; Eggetarian and Jain are widely used in India
@@ -129,14 +130,11 @@ export function Diet() {
 /** 🧺 Diet › Ingredient list: budget items filed under a Grocery sub-category. */
 function IngredientList() {
   const { S, list, patch } = useStore();
-  const unitOptions = [...new Set([...UNITS, ...list('bud').flatMap((item: any) =>
-    [item.baseUnit, item.buyUnit].map((unit) => String(unit ?? '').trim()).filter(Boolean))])];
   const proteinGoal = dailyProtein(Number(S.macros?.proteinPerKg), latestBodyWeight(list('wt')), Number(S.macros?.mPro));
   // 🧺 an ingredient opened as its page: its macro profile and the dishes made with it
   const [openId, setOpenId] = useState<any>(null);
   // 🧺 the ingredients, or 📄 the templates their notes start from
   const [tab, setTab] = useState<'list' | 'tpl'>('list');
-  const [editingUnitId, setEditingUnitId] = useState<string | null>(null);
   const [showInfo, setShowInfo] = useState(true);
   const tabs = <div className="sub" role="tablist" aria-label="Ingredient list"><button role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>🧺 Ingredients</button><button role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button></div>;
   const groceries = list('bud').filter((item: any) => [item.cat, item.catWork].some((value) => {
@@ -211,32 +209,18 @@ function IngredientList() {
                 </span>
               )}
             </button>
+            {/* 📦 its stock (as on its Budget card: tap to say how many you have); ✅ Tried? only with Info on (the Base unit is changed on the ingredient's page) */}
             <div className="diet-ingredient-actions">
-              {/* ✅ Tried? only with Info on */}
+              <button type="button" className={'fclear bc-stock' + (item.stock ? ' in' : ' out')} title="How many you have: tap to change"
+                aria-label={`Stock of ${item.name || 'this ingredient'}: ${item.stock ? 'in stock' : 'out of stock'}, ${stockText(item)}`}
+                onClick={() => { const ch = askHave(item); if (ch) patch('bud', item.id, { ...ch, edited: new Date().toISOString() }); }}>
+                {item.stock ? '🟢 In stock' : '🔴 Out of stock'} · {stockText(item)}
+              </button>
               {showInfo && <label className="diet-ingredient-tried">
-                  <input type="checkbox" checked={item.ingredientTried === true} aria-label={`Tried ${item.name || 'this ingredient'}?`}
-                    onChange={(event) => patch('bud', item.id, { ingredientTried: event.target.checked })} />
-                  Tried?
-                </label>}
-              {editingUnitId === String(item.id) ? (
-                <form className="diet-ingredient-unit" onSubmit={(event) => {
-                  event.preventDefault();
-                  const nextUnit = String(new FormData(event.currentTarget).get('baseUnit') ?? '').trim();
-                  if (nextUnit !== baseUnit) patch('bud', item.id, { baseUnit: nextUnit, edited: new Date().toISOString() });
-                  setEditingUnitId(null);
-                }}>
-                  <label>Base unit
-                    <BaseUnitPick autoFocus value={baseUnit} options={unitOptions} label={`Base unit for ${item.name || 'this ingredient'}`} />
-                  </label>
-                  <button type="submit" className="fclear">Save</button>
-                  <button type="button" className="fclear" onClick={() => setEditingUnitId(null)}>Cancel</button>
-                </form>
-              ) : <>
-                <span className="mu">Base unit: {baseUnit || '—'}</span>
-                <button type="button" className="fclear" aria-label={`Edit base unit for ${item.name || 'this ingredient'}`} onClick={() => setEditingUnitId(String(item.id))}>
-                  Edit base unit
-                </button>
-              </>}
+                <input type="checkbox" checked={item.ingredientTried === true} aria-label={`Tried ${item.name || 'this ingredient'}?`}
+                  onChange={(event) => patch('bud', item.id, { ingredientTried: event.target.checked })} />
+                Tried?
+              </label>}
             </div>
           </div>;
         })}
