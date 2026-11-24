@@ -2339,6 +2339,7 @@ export function Crud({
   childLabel,
   childIcon,
   tableHide,
+  sections,
   tableHideExtras,
   tableOrder,
   totalTiles,
@@ -2446,6 +2447,8 @@ export function Crud({
   asOf?: { view: (r: any) => any; save: (r: any, changes: Record<string, any>) => void };
   /** columns left out of the table view only (still in the form, filters, list and gallery) */
   tableHide?: string[];
+  /** 🗂️ the form's boxes here, instead of the list's own `sections` (e.g. Places › 🏟️ Sports) */
+  sections?: [string, string[]][];
   tableHideExtras?: string[];
   totalTiles?: (rows: any[]) => [string, ReactNode][]; // the totals above cards and lists, instead of one per field
   tableOrder?: string[]; // the table's columns in order: field names and extra columns' labels; '*' is where any others go
@@ -3188,7 +3191,7 @@ export function Crud({
   // a field with `sec` starts a section of the form (e.g. 🌐 Social media), headed above it
   // a new row's optional questions wait under "More details" (not ones another answer brings up, or those asked first)
   const isMore = (f: Field) => !!(f.opt || f.n === 'notes') && !f.showWhen && !f.hideWhen && !f.hide && !f.derive && f.t !== 'checklist' && !ASK_FIRST[k]?.includes(f.n);
-  const formSections = scope === 'work' ? c.workSections || c.sections : c.sections;
+  const formSections = sections || (scope === 'work' ? c.workSections || c.sections : c.sections);
   const moreCount = c.f.filter(isMore).length;
   const withSec = (f: Field, el: ReactNode) => {
     const body = f.sec && el ? <Fragment key={'sec-' + f.n}><div className="fsec">{f.sec}</div>{el}</Fragment> : el;
