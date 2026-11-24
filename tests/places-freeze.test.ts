@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const one = (name: string) => [{ id: 1, name, title: name }];
-const data: Record<string, any[]> = { plc: one('Home'), sect: [...one('Sector 24'), { id: 2, name: 'DLF Phase 3', parent: 1 }, { id: 3, name: 'U Block', parent: 2 }], bldg: one('Tower B'), road: one('MG Road'), soc: one('Belvedere'), hotel: one('Oberoi'), banq: one('Heritage Village'), pg: one('Stanza'), school: one('DPS'), mall: one('Ambience'), metro: one('MG Road'), chowk: one('IFFCO Chowk'), cowork: one('WeWork Cyber Hub'), room: one('1RK') };
+const data: Record<string, any[]> = { plc: one('Home'), sect: [...one('Sector 24'), { id: 2, name: 'DLF Phase 3', parent: 1 }, { id: 3, name: 'U Block', parent: 2 }], bldg: one('Tower B'), road: one('MG Road'), soc: one('Belvedere'), hotel: one('Oberoi'), banq: one('Heritage Village'), pg: one('Stanza'), school: one('DPS'), mall: one('Ambience'), metro: one('MG Road'), chowk: one('IFFCO Chowk'), cowork: one('WeWork Cyber Hub'), room: one('1RK'), plog: [{ id: 1, date: '2026-11-24', place: 'Home' }] };
 const store: any = { S: { prof: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
@@ -17,7 +17,7 @@ it('every Places table keeps its name column (and tick box) fixed when scrolling
   await act(async () => { createRoot(el).render(h(Places)); });
   // 🗺️ Overview is cards, not a table
   const tabs = ([...el.querySelectorAll('[role="tab"]')] as HTMLButtonElement[]).filter((t) => t.textContent !== '🗺️ Overview');
-  expect(tabs.length).toBe(15);
+  expect(tabs.length).toBe(16);
   for (const t of tabs) {
     await act(async () => { t.click(); });
     const table = el.querySelector('table');

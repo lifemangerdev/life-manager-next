@@ -12,7 +12,7 @@ it('🔎 tabs inside pages are searchable and open directly (e.g. Diet › Food 
   for (const [sec, page, name, slug] of INNER_TABS) {
     expect(slugify(name), name).toBe(slug); // the address the tab answers to
     expect(NAV.find((n) => n.k === sec)?.subs.some((s) => s.k === page), `${sec}:${page}`).toBe(true);
-    expect(src.includes(` ${name}', <`) || src.includes(` ${name}'`), name).toBe(true); // still a tab in the code
+    expect(src.includes(` ${name}', <`) || src.includes(` ${name}'`) || src.includes(` ${name} (`), name).toBe(true); // still a tab in the code
   }
   expect(readFileSync('components/Shell.tsx', 'utf8')).toContain('INNER_TABS.flatMap');
 });

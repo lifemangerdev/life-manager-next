@@ -15,6 +15,7 @@ export const UPDATES: Update[] = [
   {
     date: '2026-11-16', title: 'Rooms, ratings and a calmer journal', areas: ['Journal', 'Places', 'Time', 'Settings', 'Notes', 'Goals'],
     items: [
+      '@2026-11-24 12:30 📒 Places › Place logger: log each visit (date, time, place, why you went, with whom, time and money spent, Personal or Work, photo), like the Food logger: day by day, ⧉ duplicate, ✏️ bulk edit and 📊 Analytics (where you go most, why, by weekday, new places). A place from any Places tab is marked Visited (📍 Places also get first / last visit); a new name joins 📍 Places',
       '@2026-11-22 16:05 🗑️ The “Deleted … Undo · Deleted items” bar is gone from the top of the pages: restore what you deleted from ⚙️ Settings › Deleted items (↶ Undo in the page header still undoes the last change)',
       '@2026-11-22 15:40 🏠 Overview: 👕 today’s grooming plan (colours and what’s linked, from Lists › Grooming) and 🧱 active problems, worst first; 🧱 Problems gallery shows each one’s 🧩 life area as a chip',
       '@2026-11-22 15:05 🧱 Problems: add a 🖼️ photo; 🧩 Life area instead of 🗂️ Kind; 🕊️ Let go is no longer a status (only 🔴 Active and ✅ Solved)',

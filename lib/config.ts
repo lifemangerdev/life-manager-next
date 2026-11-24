@@ -573,6 +573,11 @@ export const sectLabel = (r: any) => `${r?.name || ''}${r?.city ? ` (${r.city})`
 /** 🌍 City, state and country of a place: typed, or filled from Google once its address / location is saved; suggested from every Places list */
 /** 🧭 Visit status of a place, in every Places tab */
 export const VISIT_STATUS = ['Want to visit', 'Visited', 'NA'];
+// 📒 Place logger: why you went somewhere (past answers are suggested too)
+export const PLOG_WHY = ['Work', 'Meeting', 'Shopping', 'Eating out', 'Leisure', 'Visiting someone', 'Errand', 'Health', 'Workout', 'Study', 'Travel', 'Event'];
+/** 📒 Every Places tab a visit can be to: [list, its name field, label]. */
+export const PLOG_KINDS: [string, string, string][] = [['plc', 'title', '📍 Place'], ['bldg', 'name', '🏢 Office building'], ['soc', 'name', '🏡 Residential'], ['hotel', 'name', '🏨 Hotel'], ['banq', 'name', '🎉 Banquet hall / resort'], ['pg', 'name', '🛏️ Co-living / PG'], ['school', 'name', '🏫 School'], ['mall', 'name', '🛍️ Mall'], ['metro', 'name', '🚇 Metro station'], ['chowk', 'name', '🚦 Chowk'], ['cowork', 'name', '💻 Co-working space'], ['sect', 'name', '🏘️ Sector / locality']];
+const PLOG_FROM: [string, string, string][] = [...PLOG_KINDS, ['plog', 'place', '📒 Logged before']];
 const PLACE_KS = ['plc', 'sect', 'road', 'bldg', 'soc', 'hotel', 'banq', 'pg', 'school', 'mall', 'metro', 'chowk', 'cowork'];
 const REGION = (n: 'city' | 'state' | 'country') => f(n, n === 'city' ? 'City' : n === 'state' ? 'State' : 'Country', n === 'city' ? '🏙️' : n === 'state' ? '🗺️' : '🌍', 'combo', { opt: true, filter: true, from: PLACE_KS.map((k) => [k, n] as [string, string]), ph: n === 'city' ? 'e.g. Gurugram' : n === 'state' ? 'e.g. Haryana' : 'e.g. India' });
 const PIN_F = () => f('pin', 'PIN code', '📮', 'text', { opt: true, filter: true, ph: 'e.g. 122002' });
@@ -1499,6 +1504,16 @@ export const C: Record<string, Collection> = {
     // 📦 the budget items kept here (e.g. Home office: Study table, Chair), like a bag's contents; each item's 📍 Related to place follows it
     f('items', 'What’s here', '📦', 'links', { opt: true, ph: 'Search your budget items, e.g. Study table, Chair', links: [['bud', 'name', '🎯 Budget item', 'photo']] }),
     f('notes', 'Notes', '🗒️')], sort: 'title', asc: true, unique: 'title', uniqueIn: 'city' },
+  // 📒 Places › Place logger: each time you go somewhere (like the Food logger, a meal at a time). The place is picked from
+  // any Places tab, or typed: a new name joins 📍 Places as Visited, and a 📍 Places row's first / last visit follow the log.
+  plog: { f: [f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
+    f('place', 'Place', '📍', 'combo', { from: PLOG_FROM, ph: 'Search your places or type a new one' }),
+    f('why', 'Why you went', '🎯', 'combo', { opt: true, filter: true, o: PLOG_WHY, from: [['plog', 'why']], ph: 'e.g. Meeting, Shopping, Eating out' }),
+    f('with', 'With', '👥', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts you were with' }),
+    f('dur', 'Time spent', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 90', fmt: fmtMins }),
+    f('spent', 'Money spent', '💵', 'number', { m: true, opt: true }),
+    f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work'], filter: true }), { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']] },
+    f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date', name: 'place' },
   shop: { f: [f('item', 'Item', '🛍️'), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('price', 'Price', '💲', 'number', { m: true, opt: true }), f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL), f('store', 'Store', '🏬', 'text', { opt: true })], done: true, sort: 'item', asc: true },
   sw: { f: [
       // personal, a business's (its own tab), or both
