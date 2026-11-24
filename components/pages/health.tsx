@@ -144,14 +144,18 @@ function IngredientList() {
     const parts = String(value || '').split(/[›>]/).map((part) => part.trim()).filter(Boolean);
     return parts.length > 1 && parts.at(-1)?.toLowerCase() === 'grocery';
   })).sort((a: any, b: any) => (+a.ord || 0) - (+b.ord || 0) || String(a.name || '').localeCompare(String(b.name || '')));
-  // 🔎 search by name; ↕️ sort by a macro (high to low, per 100 of its base unit, so they compare fairly) or A–Z
+  // Sort by the saved amounts displayed on the cards.
   const [q, setQ] = useState('');
   const [sortBy, setSortByState] = useState('');
   useEffect(() => { try { setSortByState(localStorage.getItem('lifemgr-ingr-sort') || ''); } catch {} }, []);
   const setSortBy = (v: string) => { setSortByState(v); try { localStorage.setItem('lifemgr-ingr-sort', v); } catch {} };
-  const per100 = (b: any, k: string) => (+b.nPer > 0 && +b[k] > 0 ? (+b[k] / +b.nPer) * 100 : -1);
+  const macroValue = (item: any, field: string) => {
+    const saved = item[field];
+    const value = saved == null || String(saved).trim() === '' ? NaN : Number(saved);
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  };
   const shown = groceries.filter((b: any) => !q.trim() || q.trim().toLowerCase().split(/\s+/).every((w) => String(b.name || '').toLowerCase().includes(w)))
-    .slice().sort((a: any, b: any) => (sortBy === 'az' ? String(a.name || '').localeCompare(String(b.name || '')) : sortBy ? per100(b, sortBy) - per100(a, sortBy) : 0));
+    .slice().sort((a: any, b: any) => (sortBy === 'az' ? String(a.name || '').localeCompare(String(b.name || '')) : sortBy ? (macroValue(b, sortBy) ?? -1) - (macroValue(a, sortBy) ?? -1) : 0));
   if (tab === 'tpl') return <>{tabs}<IngredientTemplates /></>;
 
   return <>{tabs}<Card title="🧺 Grocery ingredients">
@@ -195,12 +199,11 @@ function IngredientList() {
                   <strong>Per (macros)</strong> <small className="mu">{!baseUnit ? 'Base unit not set' : Number(item.nPer) > 0 ? `${item.nPer} ${baseUnit}` : 'Nutrition amount not set'}</small>
                   <span className="diet-ingredient-macros">
                     {INGREDIENT_MACROS.map(([field, label, unit]) => {
-                      const saved = item[field];
-                      const value = baseUnit && Number(item.nPer) > 0 && saved != null && String(saved).trim() !== '' ? Number(saved) : NaN;
-                      const proteinShare = field === 'nPro' ? dailyTargetShare(value, proteinGoal) : null;
+                      const value = baseUnit && Number(item.nPer) > 0 ? macroValue(item, field) : null;
+                      const proteinShare = field === 'nPro' && value !== null ? dailyTargetShare(value, proteinGoal) : null;
                       return <span className="diet-ingredient-macro" key={field}>
                         <span className="mu">{label}</span>
-                        <strong>{Number.isFinite(value) ? `${value} ${unit}` : '—'}
+                        <strong>{value === null ? '—' : `${value} ${unit}`}
                           {proteinShare && <> <small className="mu">({proteinShare} of daily protein target)</small></>}
                         </strong>
                       </span>;
