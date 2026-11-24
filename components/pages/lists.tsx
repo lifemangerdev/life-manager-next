@@ -61,7 +61,7 @@ export function useNotMet() {
 }
 
 const FLAG = '__flag';
-function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, customSorts, tableHide, editInName, copyNames, filtersExtra, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows, stampFilters, pinnable, quickAdd, openInTable, reorderable, cardTop, galleryHide }: { cardTop?: (r: any) => ReactNode; galleryHide?: string[]; reorderable?: boolean; openInTable?: string; quickAdd?: boolean; pinnable?: boolean; stampFilters?: boolean; rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; customSorts?: React.ComponentProps<typeof Crud>['customSorts']; tableHide?: string[]; editInName?: boolean; copyNames?: boolean; filtersExtra?: ReactNode; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView'] }) {
+function StatusList({ addDefaults, k, label, statuses, empty, tabs, flagTab, only, allFirst, onChange, extra, person, afterSave, onOpen, sortFields, customSorts, tableHide, editInName, copyNames, filtersExtra, titleSuffix, freeze, parentField, childLabel, photoInTitle, ownView, archivable, charts, copyOf, bulkMore , rowAct, noAnalytics, subRows, stampFilters, pinnable, quickAdd, openInTable, reorderable, cardTop, galleryHide }: { cardTop?: (r: any) => ReactNode; galleryHide?: string[]; reorderable?: boolean; openInTable?: string; quickAdd?: boolean; pinnable?: boolean; stampFilters?: boolean; rowAct?: (r: any) => ReactNode; noAnalytics?: boolean; subRows?: (r: any) => ReactNode;  only?: (r: any) => boolean; flagTab?: [string | ((r: any) => boolean), string]; bulkMore?: (ticked: any[]) => ReactNode; archivable?: boolean; copyOf?: (r: any) => string; charts?: (rows: any[]) => ReactNode; k: string; label: string; statuses: string[]; empty: string; tabs?: [string, string][]; allFirst?: boolean; onChange?: (form: HTMLFormElement, name: string) => void; extra?: Extra[]; person?: [string, string]; afterSave?: (row: any, before?: any) => void; onOpen?: (row: any) => void; sortFields?: string[]; customSorts?: React.ComponentProps<typeof Crud>['customSorts']; tableHide?: string[]; editInName?: boolean; copyNames?: boolean; filtersExtra?: ReactNode; titleSuffix?: (row: any) => ReactNode; freeze?: boolean; parentField?: string; childLabel?: string; photoInTitle?: boolean; ownView?: React.ComponentProps<typeof Crud>['ownView']; addDefaults?: Record<string, any> }) {
   const notMet = useNotMet();
   const toPerson = person ? notMet(person[0], person[1]) : undefined;
   const onSaved = toPerson || afterSave ? (r: any, before?: any) => { toPerson?.(r); afterSave?.(r, before); } : undefined;
@@ -110,7 +110,7 @@ function StatusList({ k, label, statuses, empty, tabs, flagTab, only, allFirst, 
         bulk={archivable ? archBulk(false) : bulkMore ? (ticked) => bulkMore(ticked) : undefined}
         rowAct={archivable ? (r) => <>{rowAct?.(r)}{archOne(false)(r)}</> : rowAct}
         subRows={subRows}
-        defaults={tab === FLAG ? (typeof flagTab![0] === 'string' ? { [flagTab![0]]: 'on' } : undefined) : tab ? { status: tab } : undefined}
+        defaults={{ ...addDefaults, ...(tab === FLAG ? (typeof flagTab![0] === 'string' ? { [flagTab![0]]: 'on' } : {}) : tab ? { status: tab } : {}) }}
         editable
         confirmDelete={label.toLowerCase().replace(/s$/, '')}
         onChange={onChange}
@@ -2913,13 +2913,29 @@ const FEAT_IC: Record<string, string> = { Idea: '💡', Planned: '📋', 'In pro
 const FEAT_TABS = FEAT_STATUS.map((s) => [s, `${FEAT_IC[s]} ${s}`] as [string, string]);
 /** ✨ Lists › Features (work): each product's / business's features, from 💡 idea to 🚀 released, by status */
 export function Features() {
-  const { patch } = useStore();
+  const { patch, list } = useStore();
   // a feature is always work (its 🏢 business, if picked, is which one)
   const featWork = (r: any) => patch('feat', r.id, { side: 'Professional' });
+  // 🏢 a tab for each business and 💼 job (then ❔ none picked, when there are some): All first
+  const [owner, setOwner] = useState('');
+  const feats = list('feat');
+  const NONE = '-';
+  const owners: [string, string][] = [
+    ...list('biz').map((b: any) => [String(b.id), `🏢 ${b.name || 'Business'}`] as [string, string]),
+    ...list('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]),
+    ...(feats.some((r: any) => !bizIds(r).length) ? [[NONE, '❔ No business / job']] as [string, string][] : []),
+  ];
+  const ofOwner = (id: string) => (r: any) => (id === NONE ? !bizIds(r).length : inBiz(r, id));
   return (
   <>
     <Hint>The features of your products and businesses: what each does and why, how important and how big it is, and where it stands, from idea to release. Only in 💼 Work (and All).</Hint>
-    <StatusList k="feat" label="Features" allFirst reorderable statuses={FEAT_STATUS} tabs={FEAT_TABS} sortFields={['prio', 'effort']} empty="No features yet: add one, e.g. the next thing your customers keep asking for."
+    {owners.length ? (
+      <div className="sub feat-owners" role="tablist" aria-label="Features by business / job">
+        <button type="button" role="tab" aria-selected={owner === ''} className={owner === '' ? 'on' : ''} onClick={() => setOwner('')}>🗂️ All ({feats.length.toLocaleString('en-IN')})</button>
+        {owners.map(([id, l]) => <button key={id} type="button" role="tab" aria-selected={owner === id} className={owner === id ? 'on' : ''} onClick={() => setOwner(id)}>{l} ({feats.filter(ofOwner(id)).length.toLocaleString('en-IN')})</button>)}
+      </div>
+    ) : null}
+    <StatusList key={owner} only={owner ? ofOwner(owner) : undefined} addDefaults={owner && owner !== NONE ? { biz: [owner] } : undefined} k="feat" label="Features" allFirst reorderable statuses={FEAT_STATUS} tabs={FEAT_TABS} sortFields={['prio', 'effort']} empty="No features yet: add one, e.g. the next thing your customers keep asking for."
       afterSave={(r) => { if (r.side !== 'Professional') featWork(r); }} />
   </>
   );

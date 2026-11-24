@@ -1705,7 +1705,8 @@ export const C: Record<string, Collection> = {
   // and how you compare (strengths, weaknesses, your edge), for competitive analysis
   // ✨ Lists › Features (work): the features of your products / businesses, from idea to release
   feat: { f: [f('title', 'Feature', '✨', 'text', { wide: true, ph: 'e.g. Dark mode, Export to Excel, UPI payments' }),
-    f('biz', 'Product / business', '🏢', 'ref', { ref: 'biz', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true }),
+    // 🏢 a business, or 💼 a job (its product)
+    f('biz', 'Product / business / job', '🏢', 'ref', { ref: 'biz', many: true, search: true, rl: (r) => r.name, rimg: 'logo', opt: true, filter: true, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) }),
     // 🖼️ a cover photo for the feature (a screenshot or mock-up)
     f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true }),
     f('status', 'Status', '🔖', 'select', { o: FEAT_STATUS, filter: true }),
