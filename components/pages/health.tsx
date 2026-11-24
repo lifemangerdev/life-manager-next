@@ -192,15 +192,15 @@ function IngredientList() {
               </span>
               {showInfo && (
                 <span className="diet-ingredient-nutrition">
-                  <strong>Per (macros)</strong> <small className="mu">{baseUnit ? `100 ${baseUnit}` : 'Base unit not set'}</small>
+                  <strong>Per (macros)</strong> <small className="mu">{!baseUnit ? 'Base unit not set' : Number(item.nPer) > 0 ? `${item.nPer} ${baseUnit}` : 'Nutrition amount not set'}</small>
                   <span className="diet-ingredient-macros">
                     {INGREDIENT_MACROS.map(([field, label, unit]) => {
                       const saved = item[field];
-                      const value = baseUnit && +item.nPer > 0 && saved != null && saved !== '' ? (+saved / +item.nPer) * 100 : NaN;
+                      const value = baseUnit && Number(item.nPer) > 0 && saved != null && String(saved).trim() !== '' ? Number(saved) : NaN;
                       const proteinShare = field === 'nPro' ? dailyTargetShare(value, proteinGoal) : null;
                       return <span className="diet-ingredient-macro" key={field}>
                         <span className="mu">{label}</span>
-                        <strong>{Number.isFinite(value) ? `${Math.round(value * 10) / 10} ${unit}` : '—'}
+                        <strong>{Number.isFinite(value) ? `${value} ${unit}` : '—'}
                           {proteinShare && <> <small className="mu">({proteinShare} of daily protein target)</small></>}
                         </strong>
                       </span>;
