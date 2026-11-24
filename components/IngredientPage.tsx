@@ -1,7 +1,8 @@
 'use client';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useStore } from '@/lib/store';
 import { dailyProtein, latestBodyWeight, dailyTargetShare } from '@/lib/dietProtein';
+import { UNITS } from '@/lib/config';
 import { dishMacros } from '@/lib/dishes';
 import { Card, Empty, FullView } from './ui';
 import { AttImg } from './Crud';
@@ -91,11 +92,16 @@ export const dishesWith = (dishes: any[], id: any) => dishes.filter((d) => !!lin
  */
 export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }) {
   const { S, list, patch } = useStore();
-  const b = list('bud').find((x: any) => String(x.id) === String(id));
+  const budgetItems = list('bud');
+  const b = budgetItems.find((x: any) => String(x.id) === String(id));
   const [adding, setAdding] = useState('');
   const [editing, setEditing] = useState(false);
+  const unitOptionsId = useId();
   if (!b) return null;
-  const unit = String(b.baseUnit || 'g');
+  const baseUnit = String(b.baseUnit ?? '').trim();
+  const unit = baseUnit || 'g';
+  const unitOptions = [...new Set([...UNITS, ...budgetItems.flatMap((item: any) =>
+    [item.baseUnit, item.buyUnit].map((unit) => String(unit ?? '').trim()).filter(Boolean))])];
   const goals = S.macros || {};
   const targets: Record<string, number> = {
     nCal: +S.calGoal || 2000,
@@ -131,6 +137,14 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
       {editing && <button type="button" className="fclear" onClick={() => setEditing(false)}>Done editing</button>}
       <div className="card ingr-macros">
         <h3>🥗 Macro profile</h3>
+        {editing ? <>
+          <label className="ingr-per">Base unit
+            <input key={baseUnit} name="baseUnit" list={unitOptionsId} defaultValue={baseUnit}
+              onBlur={(event) => setMacro('baseUnit', event.currentTarget.value.trim())}
+              onKeyDown={(event) => { if (event.key === 'Enter') event.currentTarget.blur(); }} />
+          </label>
+          <datalist id={unitOptionsId}>{unitOptions.map((option) => <option key={option} value={option} />)}</datalist>
+        </> : <p className="mu">Base unit: {baseUnit || '—'}</p>}
         <p className="mu" style={{ margin: '0 0 8px', fontSize: 13 }}>What it has per so many {unit}. Dishes made with it work out their macros from this.</p>
         {editing ? <label className="ingr-per">Per {box('nPer', '100', `Nutrition per (${unit})`)} {unit}</label>
           : <p className="ingr-per">{Number(b.nPer) > 0 ? `Per ${b.nPer} ${unit}` : 'Nutrition amount not set'}</p>}
