@@ -1388,7 +1388,7 @@ label.td-dish{flex-direction:row;align-items:center;color:var(--tx);font-size:14
 .prob-area{display:inline-block;width:fit-content;margin:0 0 6px;font-size:12px;font-weight:600;border-radius:999px;padding:2px 10px}
 
 /* 🏔️ Vision and Goals › All: sections fold by their title; 🗄️ archive */
-.ov-fold-h{cursor:pointer;user-select:none}.ov-fold-h::before{content:'▾ ';color:var(--mu);font-size:.8em}.ov-shut .ov-fold-h::before{content:'▸ '}section.ov-shut>:not(.ov-h){display:none}section.ov-shut>.ov-h{margin-bottom:0}.ov-arch{padding:2px 6px}.ov-arch-row .ov-item-line{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.ov-fold-h{cursor:pointer;user-select:none}.ov-fold-h::before{content:'▾ ';color:var(--mu);font-size:.8em}.ov-shut .ov-fold-h::before{content:'▸ '}section.ov-shut>:not(.ov-h){display:none}section.ov-shut>.ov-h{margin-bottom:0}.ov-arch{padding:2px 6px}.goals-ov .ov-list li.ov-arch-row{grid-template-columns:minmax(0,1fr)}.ov-arch-row .ov-row-body.ov-item-line{display:flex;gap:6px 12px;align-items:center;flex-wrap:wrap}.ov-arch-row .ov-item-line>.withpic{flex:1 1 220px;min-width:0;overflow-wrap:anywhere;font-weight:600}.ov-arch-row .ov-item-line>small{flex:0 1 auto;white-space:nowrap}.ov-arch-row .ov-item-line>button{margin-left:auto;flex:none}
 
 /* 🏠 Overview › 🌅 The day: the life cards and On this day, folded together */
 .ov-day>.ov-day-h b{color:var(--tx)}
