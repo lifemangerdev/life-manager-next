@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { foodsOf, newDishes, planDishes, planLines, renameInPlan, seedDishes } from '@/lib/dishes';
+import { foodsOf, newDishes, planDishes, planLines, planSlotMacros, renameInPlan, seedDishes } from '@/lib/dishes';
 import { upgrade } from '@/lib/upgrade';
 
 describe('dishes', () => {
@@ -47,4 +47,15 @@ describe('Snack', () => {
     expect(out.meal.map((m: any) => m.meal)).toEqual(['Afternoon ~ Evening mid', 'Lunch']);
     expect(out.dish[0].mtype).toEqual(['Afternoon ~ Evening mid', 'Breakfast']);
   });
+});
+
+it('totals planned dish macros and shows ranges for OR alternatives', () => {
+  const profile = planSlotMacros(
+    [{ pro: 12 }, { pro: 18 }, { ingr: ['bud:1@50'], fat: 0 }],
+    ['OR', 'AND'],
+    [{ id: 1, nPer: 100, nPro: 20 }],
+  );
+  expect(profile.find(({ key }) => key === 'pro')).toMatchObject({ min: 22, max: 28 });
+  expect(profile.find(({ key }) => key === 'fat')).toMatchObject({ min: null, max: null });
+  expect(planSlotMacros([{ fat: 0 }], [], []).find(({ key }) => key === 'fat')).toMatchObject({ min: 0, max: 0 });
 });

@@ -11,7 +11,7 @@ import { MEAL_SLOTS, mealTimeFromTracker } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { BulkMeal } from '../BulkMeal';
 import { dishesWith, IngredientPage, IngredientTemplates } from '../IngredientPage';
-import { dishCost, dishMacros, foodsOf, mealCost, mealQty, newDishes, planJoins, planLines, planText, renameInPlan } from '@/lib/dishes';
+import { dishCost, dishMacros, foodsOf, mealCost, mealQty, newDishes, planJoins, planLines, planSlotMacros, planText, renameInPlan } from '@/lib/dishes';
 import { fmtDur, minsOf, RUN_KEY, startTimerFor } from './timer';
 import { PROD_CATS_KEY, prodCatNames } from '@/lib/categories';
 import { isSleepEntry, sleepReport } from '@/lib/sleep';
@@ -506,6 +506,8 @@ export function TodaysDiet() {
   );
 }
 
+const plannerMacroFigure = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+
 export function MealPlanner() {
   const { S, setKey } = useStore();
   const { list } = useStore();
@@ -516,6 +518,7 @@ export function MealPlanner() {
     if ((plan[day]?.[slot] || '') !== v) setKey('mealPlan', { ...plan, [day]: { ...plan[day], [slot]: v } });
   };
   const dishes = list('dish').filter((d: any) => String(d.name || '').trim()).sort((a: any, b: any) => String(a.name).localeCompare(String(b.name)));
+  const budgetItems = list('bud');
   const dishFor = (n: string) => dishes.find((x: any) => same(x.name, n));
   return (
     <>
@@ -528,6 +531,7 @@ export function MealPlanner() {
               <th scope="row">{d}</th>
               {MEAL_SLOTS.map(([k, l]) => {
                 const current = plan[d]?.[k] || '', planned = planLines(current), joins = planJoins(current);
+                const profile = planned.length ? planSlotMacros(planned.map(dishFor), joins, budgetItems) : [];
                 return <td key={k} tabIndex={0} onClick={(e) => { if (!(e.target instanceof HTMLElement && e.target.closest('button,input,select'))) e.currentTarget.focus(); }} onKeyDown={(e) => {
                   const mod = e.ctrlKey || e.metaKey;
                   if (!mod || e.altKey) return;
@@ -575,6 +579,12 @@ export function MealPlanner() {
                       </Fragment>;
                     })}
                   </div>
+                  {profile.length > 0 && <dl className="mp-slot-macros" aria-label={`${DAY_NAMES[d]} ${l} macros`}>
+                    {profile.map(({ key, label, unit, min, max }) => <div key={key}>
+                      <dt>{label}</dt>
+                      <dd>{min == null || max == null ? '—' : `${plannerMacroFigure.format(min)}${min === max ? '' : `–${plannerMacroFigure.format(max)}`} ${unit}`}</dd>
+                    </div>)}
+                  </dl>}
                   {/* ⧉ lunch and dinner: copy one from the other, that day */}
                   {(() => {
                     const other = k === 'dinner' ? 'lunch' : k === 'lunch' ? 'dinner' : '';

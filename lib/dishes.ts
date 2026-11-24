@@ -97,3 +97,32 @@ export function dishMacros(dish: any, buds: any[]): { cal: number; pro: number; 
   (Object.keys(out) as (keyof typeof out)[]).forEach((x) => { out[x] = Math.round(out[x] * 10) / 10; });
   return out;
 }
+
+const PLAN_MACROS = [
+  ['cal', 'Calories', 'kcal'], ['pro', 'Protein', 'g'], ['carb', 'Carbs', 'g'],
+  ['fat', 'Fat', 'g'], ['fib', 'Fiber', 'g'],
+] as const;
+
+/** Add AND groups, treating consecutive OR dishes as alternatives. */
+export function planSlotMacros(dishes: any[], joins: string[], buds: any[]) {
+  const groups: { saved: any; calculated: ReturnType<typeof dishMacros> }[][] = [];
+  dishes.forEach((saved, index) => {
+    if (index === 0 || joins[index - 1] !== 'OR') groups.push([]);
+    groups[groups.length - 1].push({ saved, calculated: saved ? dishMacros(saved, buds) : null });
+  });
+  return PLAN_MACROS.map(([key, label, unit]) => {
+    let min = 0, max = 0;
+    for (const group of groups) {
+      const alternatives = group.map(({ saved, calculated }) => {
+        const value = saved?.[key];
+        if (value != null && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0) return Number(value);
+        const fromIngredients = calculated?.[key];
+        return fromIngredients && fromIngredients > 0 ? fromIngredients : NaN;
+      });
+      if (!alternatives.every(Number.isFinite)) return { key, label, unit, min: null, max: null };
+      min += Math.min(...alternatives);
+      max += Math.max(...alternatives);
+    }
+    return { key, label, unit, min, max };
+  });
+}
