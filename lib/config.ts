@@ -1519,9 +1519,6 @@ export const C: Record<string, Collection> = {
     f('place', 'Place', '📍', 'combo', { from: PLOG_FROM, ph: 'Search your places or type a new one' }),
     f('why', 'Why you went', '🎯', 'combo', { opt: true, filter: true, o: PLOG_WHY, from: [['plog', 'why']], ph: 'e.g. Meeting, Shopping, Eating out' }),
     f('with', 'With', '👥', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts you were with' }),
-    f('dur', 'Time spent', '⏱️', 'number', { opt: true, ph: 'Minutes, e.g. 90', fmt: fmtMins }),
-    f('spent', 'Money spent', '💵', 'number', { m: true, opt: true }),
-    f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work'], filter: true }), { ...BIZ_F, l: 'Which business', showWhen: ['share', ['Work']] },
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date', name: 'place' },
   shop: { f: [f('item', 'Item', '🛍️'), f('qty', 'Qty', '🔢', 'number', { opt: true }), f('price', 'Price', '💲', 'number', { m: true, opt: true }), f('cat', 'Category', '🏷️', 'select', FIN_CAT_SEL), f('store', 'Store', '🏬', 'text', { opt: true })], done: true, sort: 'item', asc: true },
   sw: { f: [

@@ -3,9 +3,10 @@ import { C } from '@/lib/config';
 import { placeOf, visitPatch, visitStats } from '@/lib/placeLog';
 import { INNER_TABS } from '@/lib/innerTabs';
 
-it('📒 Place logger: a visit asks date, time, place (from any Places tab), why, with whom, and Personal or Work', () => {
+it('📒 Place logger: a visit asks date, time, place (from any Places tab), why and with whom; not side, time or money', () => {
   const ns = C.plog.f.map((x) => x.n);
-  expect(ns).toEqual(expect.arrayContaining(['date', 'time', 'place', 'why', 'with', 'dur', 'spent', 'share', 'biz', 'photo', 'notes']));
+  expect(ns).toEqual(expect.arrayContaining(['date', 'time', 'place', 'why', 'with', 'photo', 'notes']));
+  for (const n of ['dur', 'spent', 'share', 'biz']) expect(ns).not.toContain(n);
   const place = C.plog.f.find((x) => x.n === 'place')!;
   expect(place.from!.map(([k]) => k)).toEqual(expect.arrayContaining(['plc', 'bldg', 'mall', 'cowork']));
   expect(INNER_TABS).toContainEqual(['places', 'x', 'Place logger', 'place-logger']);
