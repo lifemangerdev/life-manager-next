@@ -1,6 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useStore } from '@/lib/store';
+import { dailyProtein, latestBodyWeight } from '@/lib/dietProtein';
 import { dishMacros } from '@/lib/dishes';
 import { Card, Empty, FullView } from './ui';
 import { AttImg } from './Crud';
@@ -72,6 +73,7 @@ export function IngredientTemplates() {
 
 /** 🥗 an ingredient's nutrition fields (on its budget item): per so many base units */
 const MACROS: [string, string, string][] = [['nCal', '🔥 Calories', 'kcal'], ['nPro', '💪 Protein', 'g'], ['nCarb', '🍞 Carbs', 'g'], ['nFat', '🥑 Fats', 'g'], ['nFib', '🌾 Fiber', 'g']];
+const percentFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
 const DISH_OF: Record<string, string> = { nCal: 'cal', nPro: 'pro', nCarb: 'carb', nFat: 'fat', nFib: 'fib' };
 
 /** A dish's ingredient link to this budget item ("bud:<id>@<amount>"), and its amount. */
@@ -85,11 +87,19 @@ export const dishesWith = (dishes: any[], id: any) => dishes.filter((d) => !!lin
  * with it, each with how much it uses (changed here too), what that adds, ✕ to take it out, and ＋ to add it to another.
  */
 export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }) {
-  const { list, patch } = useStore();
+  const { S, list, patch } = useStore();
   const b = list('bud').find((x: any) => String(x.id) === String(id));
   const [adding, setAdding] = useState('');
   if (!b) return null;
   const unit = String(b.baseUnit || 'g');
+  const goals = S.macros || {};
+  const targets: Record<string, number> = {
+    nCal: +S.calGoal || 2000,
+    nPro: dailyProtein(Number(goals.proteinPerKg), latestBodyWeight(list('wt')), Number(goals.mPro)),
+    nCarb: Number(goals.mCarb),
+    nFat: Number(goals.mFat),
+    nFib: Number(goals.mFib),
+  };
   const now = () => new Date().toISOString();
   const setMacro = (k: string, v: string) => { if (String(b[k] ?? '') !== v) patch('bud', b.id, { [k]: v, edited: now() }); };
   const dishes = list('dish');
@@ -119,7 +129,18 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
         <p className="mu" style={{ margin: '0 0 8px', fontSize: 13 }}>What it has per so many {unit}. Dishes made with it work out their macros from this.</p>
         <label className="ingr-per">Per {box('nPer', '100', `Nutrition per (${unit})`)} {unit}</label>
         <div className="ingr-grid">
-          {MACROS.map(([k, l, u]) => <label key={k}><span>{l}</span><span className="ingr-in">{box(k, '0', l)} <small className="mu">{u}</small></span></label>)}
+          {MACROS.map(([k, l, u]) => {
+            const value = b[k];
+            const target = targets[k];
+            const percent = Number(b.nPer) > 0 && value != null && value !== '' && Number(value) >= 0 && Number.isFinite(Number(value)) && target > 0
+              ? percentFormat.format(Number(value) / target)
+              : null;
+            return <label key={k}>
+              <span>{l}</span>
+              <span className="ingr-in">{box(k, '0', l)} <small className="mu">{u}</small></span>
+              <small className="mu">{percent ? `${percent} of daily target` : '— of daily target'}</small>
+            </label>;
+          })}
         </div>
       </div>
       {/* 📝 its notes: a sheet that starts from its 📄 template (Ingredient list › Templates) */}

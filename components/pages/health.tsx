@@ -6,6 +6,7 @@ import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekSta
 import { Bar, Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
 import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
+import { dailyProtein, latestBodyWeight } from '@/lib/dietProtein';
 import { MEAL_SLOTS, mealTimeFromTracker } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { BulkMeal } from '../BulkMeal';
@@ -27,25 +28,41 @@ const DIET_TYPES = [
 const MACROS: [string, string, string, string][] = [['carb', 'Carbs', '🍞', 'mCarb'], ['pro', 'Protein', '💪', 'mPro'], ['fib', 'Fiber', '🌾', 'mFib'], ['fat', 'Fats', '🥑', 'mFat']];
 
 export const splitList = (v: any) => [...new Set(String(v ?? '').split(',').map((x) => x.trim()).filter(Boolean))];
+const MEAL_COUNT_FIELDS = [
+  ['main', 'Number of main meals per day'],
+  ['mini', 'Number of mini/small meals per day'],
+] as const;
+
 /** Diet › Diet type: diet type, what to avoid, and daily goals, which today's meals are compared with. */
 export function DietGoals() {
-  const { S, setKey } = useStore();
+  const { S, list, setKey } = useStore();
+  const weight = latestBodyWeight(list('wt'));
   const [editing, setEditing] = useState(false);
   const goal = +S.calGoal || 2000;
   const macros = S.macros || {};
+  const mealCounts = S.mealCounts || {};
+  const rate = Number(macros.proteinPerKg) || 0;
+  const [draftRate, setDraftRate] = useState('');
+  const protein = dailyProtein(rate, weight, Number(macros.mPro));
   const allergens = [].concat(S.allergens || []), avoid = [].concat(S.avoidFoods || []);
   if (!editing) return (
     <>
       <dl className="kv">
         <div><dt>🥗 Diet type</dt><dd>{S.dtype || '—'}</dd></div>
+        {MEAL_COUNT_FIELDS.map(([key, label]) => <div key={key}><dt>{label}</dt><dd>{mealCounts[key] ?? '—'}</dd></div>)}
         <div><dt>⚠️ Allergic to</dt><dd>{allergens.join(', ') || '—'}</dd></div>
         <div><dt>🚫 Foods to avoid</dt><dd>{avoid.join(', ') || '—'}</dd></div>
         <div><dt>🔥 Daily calorie goal</dt><dd>{goal} kcal</dd></div>
         <div><dt>👟 Daily step goal</dt><dd>{S.stepGoal || 10000} steps</dd></div>
         <div><dt>💧 Daily water target</dt><dd>{fmtWater(+S.waterGoal || WATER_GOAL)}</dd></div>
-        {MACROS.map(([, l, i, g]) => <div key={g}><dt>{i} {l}</dt><dd>{macros[g] ? `${macros[g]} g` : '—'}</dd></div>)}
+        <div><dt>💪 Protein per kg of body weight</dt><dd>{rate > 0 ? `${rate} g/kg` : '—'}</dd></div>
+        {MACROS.map(([, l, i, g]) => (
+          <div key={g}><dt>{i} {g === 'mPro' ? 'Daily protein' : l}</dt>
+            <dd>{g === 'mPro' ? (protein ? `${protein} g` : rate > 0 && !weight ? 'Log your weight to calculate' : '—') : macros[g] ? `${macros[g]} g` : '—'}</dd>
+          </div>
+        ))}
       </dl>
-      <button type="button" className="btn" onClick={() => setEditing(true)}>✏️ Edit</button>
+      <button type="button" className="btn" onClick={() => { setDraftRate(rate > 0 ? String(rate) : ''); setEditing(true); }}>✏️ Edit</button>
     </>
   );
   return (
@@ -55,7 +72,12 @@ export function DietGoals() {
             const fd = new FormData(e.currentTarget);
             setKey('calGoal', +fd.get('g')! || 2000);
             setKey('dtype', String(fd.get('dtype') || ''));
-            setKey('macros', Object.fromEntries(MACROS.map(([, , , g]) => [g, +(fd.get(g) as string) || 0])));
+            setKey('mealCounts', Object.fromEntries(MEAL_COUNT_FIELDS.map(([key]) => {
+              const value = fd.get(key);
+              return [key, value === '' ? null : Number(value)];
+            })));
+            const dailyMacros = Object.fromEntries(MACROS.map(([, , , g]) => [g, Number(fd.get(g)) || 0]));
+            setKey('macros', { ...macros, ...dailyMacros, mPro: fd.has('mPro') ? dailyMacros.mPro : Number(macros.mPro) || 0, proteinPerKg: Number(draftRate) || 0 });
             setKey('stepGoal', +(fd.get('stepGoal') as string) || 10000);
             // 💧 asked in litres; kept in ml (the water logger works from it)
             setKey('waterGoal', Math.round((+(fd.get('waterGoal') as string) || WATER_GOAL / 1000) * 1000));
@@ -71,6 +93,11 @@ export function DietGoals() {
               {DIET_TYPES.map((d) => <option key={d}>{d}</option>)}
             </select>
           </label>
+          {MEAL_COUNT_FIELDS.map(([key, label]) => (
+            <label key={key}>{label}
+              <input name={key} type="number" min={0} step={1} defaultValue={mealCounts[key] ?? ''} />
+            </label>
+          ))}
           <label>⚠️ Allergic to<input name="allergens" defaultValue={[].concat(S.allergens || []).join(', ')} placeholder="e.g. Peanuts, Shellfish (separate with commas)" /></label>
           <label>🚫 Foods to avoid<input name="avoid" defaultValue={[].concat(S.avoidFoods || []).join(', ')} placeholder="e.g. Sugar, Deep-fried food" /></label>
           <label>🔥 Daily calorie goal<input type="number" name="g" defaultValue={goal} /></label>
@@ -78,8 +105,13 @@ export function DietGoals() {
           <label>💧 Daily water target (litres)<input type="number" name="waterGoal" min={0.5} max={10} step={0.25} defaultValue={(+S.waterGoal || WATER_GOAL) / 1000} /></label>
           <fieldset className="macro-goals">
             <legend>🧮 Daily macros (grams)</legend>
+            <label>💪 Protein per kg of body weight (g/kg)
+              <input type="number" min={0} step="any" value={draftRate} onChange={(e) => setDraftRate(e.target.value)} />
+            </label>
             {MACROS.map(([, l, i, g]) => (
-              <label key={g}>{i} {l}<input type="number" name={g} min={0} step="any" defaultValue={macros[g] || ''} placeholder="g / day" /></label>
+              g === 'mPro' && Number(draftRate) > 0
+                ? <div key={g}>{i} Daily protein <output>{weight ? `${dailyProtein(Number(draftRate), weight, 0)} g/day (${weight} kg × ${draftRate} g/kg)` : 'Log your weight to calculate'}</output></div>
+                : <label key={g}>{i} {g === 'mPro' ? 'Daily protein' : l}<input type="number" name={g} min={0} step="any" defaultValue={macros[g] || ''} placeholder="g / day" /></label>
             ))}
           </fieldset>
           <div className="modal-act">
@@ -142,25 +174,30 @@ function IngredientList() {
           const amount = buyQty || unit ? `${quantity > 1 ? `${quantity} × ` : ''}${buyQty || ''}${unit ? ` ${unit}` : ''}`.trim() : quantity ? String(quantity) : '';
           const used = dishesWith(list('dish'), item.id).length;
           const baseUnit = item.baseUnit || 'g';
-          return <button type="button" className="diet-ingredient" key={item.id} onClick={() => setOpenId(item.id)} title={`Open ${item.name || 'this ingredient'}: its macro profile and the dishes made with it`}>
+          return <button type="button" className={showInfo ? 'diet-ingredient diet-ingredient-with-nutrition' : 'diet-ingredient'} key={item.id} onClick={() => setOpenId(item.id)} title={`Open ${item.name || 'this ingredient'}: its macro profile and the dishes made with it`}>
             {item.photo ? <AttImg att={item.photo} alt={item.name || 'Ingredient'} className="diet-ingredient-photo" /> : <span className="diet-ingredient-photo diet-ingredient-placeholder" aria-hidden="true">🧺</span>}
-            <div className="diet-ingredient-name">
-              <div className="diet-ingredient-heading">
+            <span className="diet-ingredient-name">
+              <span className="diet-ingredient-heading">
                 <span>{item.name || 'Untitled item'}</span>
                 {amount ? <small className="mu">{amount}</small> : null}
                 {used ? <small className="mu">🍲 {used} dish{used === 1 ? '' : 'es'}</small> : null}
-              </div>
-              {showInfo && (
-                <div className="diet-ingredient-nutrition">
-                  <strong>Per 100 {baseUnit}</strong>
+              </span>
+            </span>
+            {showInfo && (
+              <span className="diet-ingredient-nutrition">
+                <strong>Per 100 {baseUnit}</strong>
+                <span className="diet-ingredient-macros">
                   {INGREDIENT_MACROS.map(([field, label, unit]) => {
                     const saved = item[field];
                     const value = +item.nPer > 0 && saved != null && saved !== '' ? (+saved / +item.nPer) * 100 : NaN;
-                    return <span key={field}>{label} {Number.isFinite(value) ? `${Math.round(value * 10) / 10} ${unit}` : '—'}</span>;
+                    return <span className="diet-ingredient-macro" key={field}>
+                      <span className="mu">{label}</span>
+                      <strong>{Number.isFinite(value) ? `${Math.round(value * 10) / 10} ${unit}` : '—'}</strong>
+                    </span>;
                   })}
-                </div>
-              )}
-            </div>
+                </span>
+              </span>
+            )}
           </button>;
         })}
       </div>
@@ -654,6 +691,7 @@ export function WaterLogger() {
 
 function DietToday() {
   const { S, list } = useStore();
+  const weight = latestBodyWeight(list('wt'));
   const goal = +S.calGoal || 2000;
   const t = today();
   const kcal = sumOf(list('meal'), 'cal', (r) => r.date === t);
@@ -666,7 +704,7 @@ function DietToday() {
         <WaterLine />
         <div className="macros">
           {MACROS.map(([n, l, i, g]) => {
-            const v = eaten(n), goalG = +macros[g] || 0;
+            const v = eaten(n), goalG = g === 'mPro' ? dailyProtein(Number(macros.proteinPerKg), weight, Number(macros.mPro)) : +macros[g] || 0;
             return (
               <div key={n} className="macro">
                 <div className="row"><span>{i} {l}</span><span className="mu">{Math.round(v * 10) / 10}{goalG ? ` / ${goalG}` : ''} g</span></div>
