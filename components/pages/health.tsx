@@ -137,9 +137,46 @@ function IngredientList() {
   // 🧺 the ingredients, or 📄 the templates their notes start from
   const [tab, setTab] = useState<'list' | 'tpl'>('list');
   const [showInfo, setShowInfo] = useState(true);
-  const cardsRef = useRef<HTMLDivElement>(null);
+  // what ⬇️ PDF / PNG draws: the table, list or cards on screen
+  const cardsRef = useRef<HTMLElement | null>(null);
+  const setBox = (el: HTMLElement | null) => { cardsRef.current = el; };
+  // ▦ Gallery (the cards), ☰ Table or ¶ List, remembered
+  const [view, setViewState] = useState<'gallery' | 'table' | 'list'>('gallery');
+  useEffect(() => { try { const v = localStorage.getItem('lifemgr-ingr-view'); if (v === 'table' || v === 'list') setViewState(v); } catch {} }, []);
+  const setView = (v: 'gallery' | 'table' | 'list') => { setViewState(v); try { localStorage.setItem('lifemgr-ingr-view', v); } catch {} };
   const brandsNow = (b: any): string[] => [...new Set(([] as any[]).concat(b.curBrand ?? []).map((x) => String(x ?? '').trim()).filter(Boolean))];
   const vendorLogo = (n: string) => list('ven').find((v: any) => String(v.name || '').trim().toLowerCase() === n.toLowerCase() && v.logo)?.logo;
+  // the pieces each view (▦ Gallery, ☰ Table, ¶ List) shows an ingredient with
+  const amountOf = (item: any) => {
+    const quantity = +item.qty || 0, buyQty = +item.buyQty || 0, unit = String(item.buyUnit || '').trim();
+    return buyQty || unit ? `${quantity > 1 ? `${quantity} × ` : ''}${buyQty || ''}${unit ? ` ${unit}` : ''}`.trim() : quantity ? String(quantity) : '';
+  };
+  const pic = (item: any, className = 'diet-ingredient-photo') => (item.photo ? <AttImg att={item.photo} alt={item.name || 'Ingredient'} className={className} />
+    : <span className={`${className} diet-ingredient-placeholder`} aria-hidden="true">🧺</span>);
+  // 🏷️ the brand it's bought in now (its Budget item's Current version brands), with the vendor's logo when there is one
+  const brandTags = (item: any) => (brandsNow(item).length ? <span className="diet-ingredient-brand">{brandsNow(item).map((n) => {
+    const logo = vendorLogo(n);
+    return <small key={n} className="tag">{logo ? <AttImg att={logo} alt="" className="diet-ingredient-logo" /> : '🏷️'} {n}</small>;
+  })}</span> : null);
+  // 📦 its stock (as on its Budget card: tap to say how many you have)
+  const stockBtn = (item: any) => (
+    <button type="button" className={'fclear bc-stock xkeep' + (item.stock ? ' in' : ' out')} title="How many you have: tap to change"
+      aria-label={`Stock of ${item.name || 'this ingredient'}: ${item.stock ? 'in stock' : 'out of stock'}, ${stockText(item)}`}
+      onClick={() => { const ch = askHave(item); if (ch) patch('bud', item.id, { ...ch, edited: new Date().toISOString() }); }}>
+      {item.stock ? '🟢 In stock' : '🔴 Out of stock'} · {stockText(item)}
+    </button>
+  );
+  // ✅ Tried? (shown with Info on)
+  const triedBox = (item: any) => (
+    <label className="diet-ingredient-tried">
+      <input type="checkbox" checked={item.ingredientTried === true} aria-label={`Tried ${item.name || 'this ingredient'}?`}
+        onChange={(event) => patch('bud', item.id, { ingredientTried: event.target.checked })} />
+      Tried?
+    </label>
+  );
+  const macroText = (item: any, field: string, unit: string) => { const v = macroValue(item, field); return v === null ? '—' : `${v} ${unit}`; };
+  const perText = (item: any) => { const bu = String(item.baseUnit ?? '').trim(); return !bu ? 'Base unit not set' : Number(item.nPer) > 0 ? `${item.nPer} ${bu}` : 'Nutrition amount not set'; };
+  const openBtn = (item: any) => <button type="button" className="diet-ingredient-open xkeep" onClick={() => setOpenId(item.id)} title={`Open ${item.name || 'this ingredient'}`}>{item.name || 'Untitled item'}</button>;
   const tabs = <div className="sub" role="tablist" aria-label="Ingredient list"><button role="tab" aria-selected={tab === 'list'} className={tab === 'list' ? 'on' : ''} onClick={() => setTab('list')}>🧺 Ingredients</button><button role="tab" aria-selected={tab === 'tpl'} className={tab === 'tpl' ? 'on' : ''} onClick={() => setTab('tpl')}>📄 Templates</button></div>;
   const groceries = list('bud').filter((item: any) => [item.cat, item.catWork].some((value) => {
     const parts = String(value || '').split(/[›>]/).map((part) => part.trim()).filter(Boolean);
@@ -171,6 +208,9 @@ function IngredientList() {
           <option value="nFib">🌾 Dietary fiber (high to low)</option>
           <option value="az">🔤 A–Z</option>
         </select>
+        <div className="vtog" role="group" aria-label="View">
+          {([['gallery', '▦', 'Gallery'], ['table', '☰', 'Table'], ['list', '¶', 'List']] as const).map(([v, i, l]) => <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{i} {l}</button>)}
+        </div>
         <button type="button" className="fclear" aria-label="Ingredient nutrition info" aria-pressed={showInfo} onClick={() => setShowInfo((visible) => !visible)}>
           Info {showInfo ? 'on' : 'off'}
         </button>
@@ -186,26 +226,48 @@ function IngredientList() {
     ) : null}
     {groceries.length && !shown.length ? <Empty>No ingredients match “{q.trim()}”.</Empty> : null}
     {!groceries.length ? <Empty>No budget items are filed under a Grocery sub-category yet. Add or recategorize items in Budget.</Empty> : (
-      <div className="diet-ingredients" ref={cardsRef}>
+      // ☰ Table: a row each, the macros as columns (with Info on)
+      view === 'table' ? <div className="tw diet-ingredient-table" ref={setBox}><table>
+        <thead><tr><th>Photo</th><th>Name</th><th>Current brand</th><th>Amount</th>
+          {showInfo ? <><th>Per</th>{INGREDIENT_MACROS.map(([k, l, u]) => <th key={k} style={{ textAlign: 'right' }}>{l} ({u})</th>)}</> : null}
+          <th>Stock</th>{showInfo ? <th>Tried?</th> : null}<th>Dishes</th></tr></thead>
+        <tbody>{shown.map((item: any) => <tr key={item.id}>
+          <td>{pic(item, 'diet-ingredient-thumb')}</td>
+          <td>{openBtn(item)}</td>
+          <td>{brandTags(item) || <span className="mu">—</span>}</td>
+          <td>{amountOf(item) || <span className="mu">—</span>}</td>
+          {showInfo ? <><td className="mu">{perText(item)}</td>{INGREDIENT_MACROS.map(([k, , u]) => <td key={k} style={{ textAlign: 'right' }}>{macroText(item, k, u)}</td>)}</> : null}
+          <td>{stockBtn(item)}</td>
+          {showInfo ? <td>{triedBox(item)}</td> : null}
+          <td>{dishesWith(list('dish'), item.id).length || <span className="mu">—</span>}</td>
+        </tr>)}</tbody>
+      </table></div>
+      // ¶ List: a line each, with its macros in a line under the name (with Info on)
+      : view === 'list' ? <div className="card lines diet-ingredient-lines" ref={setBox}>{shown.map((item: any) => <div className="line" key={item.id}>
+          {pic(item, 'line-pic')}
+          <div className="line-body">
+            <span className="line-t">{openBtn(item)} {amountOf(item) ? <small className="mu">{amountOf(item)}</small> : null}</span>
+            {brandTags(item)}
+            {showInfo ? <span className="line-m">{Number(item.nPer) > 0 && String(item.baseUnit ?? '').trim() ? `Per ${perText(item)}` : perText(item)} · {INGREDIENT_MACROS.map(([k, l, u]) => `${l} ${macroText(item, k, u)}`).join(' · ')}</span> : null}
+          </div>
+          <div className="diet-ingredient-actions">{stockBtn(item)}{showInfo && triedBox(item)}</div>
+        </div>)}</div>
+      // ▦ Gallery: the cards
+      :       <div className="diet-ingredients" ref={setBox}>
         {shown.map((item: any) => {
-          const quantity = +item.qty || 0, buyQty = +item.buyQty || 0, unit = String(item.buyUnit || '').trim();
-          const amount = buyQty || unit ? `${quantity > 1 ? `${quantity} × ` : ''}${buyQty || ''}${unit ? ` ${unit}` : ''}`.trim() : quantity ? String(quantity) : '';
+          const amount = amountOf(item);
           const used = dishesWith(list('dish'), item.id).length;
           const baseUnit = String(item.baseUnit ?? '').trim();
           return <div className="diet-ingredient-entry" key={item.id}>
             <button type="button" className={showInfo ? 'diet-ingredient diet-ingredient-with-nutrition xkeep' : 'diet-ingredient xkeep'} onClick={() => setOpenId(item.id)} title={`Open ${item.name || 'this ingredient'}: its macro profile and the dishes made with it`}>
-              {item.photo ? <AttImg att={item.photo} alt={item.name || 'Ingredient'} className="diet-ingredient-photo" /> : <span className="diet-ingredient-photo diet-ingredient-placeholder" aria-hidden="true">🧺</span>}
+              {pic(item)}
               <span className="diet-ingredient-name">
                 <span className="diet-ingredient-heading">
                   <span>{item.name || 'Untitled item'}</span>
                   {amount ? <small className="mu">{amount}</small> : null}
                   {used ? <small className="mu">🍲 {used} dish{used === 1 ? '' : 'es'}</small> : null}
                 </span>
-                {/* 🏷️ the brand it's bought in now (its Budget item's Current version brands), with the vendor's logo when there is one */}
-                {brandsNow(item).length ? <span className="diet-ingredient-brand">{brandsNow(item).map((n) => {
-                  const logo = vendorLogo(n);
-                  return <small key={n} className="tag">{logo ? <AttImg att={logo} alt="" className="diet-ingredient-logo" /> : '🏷️'} {n}</small>;
-                })}</span> : null}
+                {brandTags(item)}
               </span>
               {showInfo && (
                 <span className="diet-ingredient-nutrition">
@@ -228,16 +290,8 @@ function IngredientList() {
             </button>
             {/* 📦 its stock (as on its Budget card: tap to say how many you have); ✅ Tried? only with Info on (the Base unit is changed on the ingredient's page) */}
             <div className="diet-ingredient-actions">
-              <button type="button" className={'fclear bc-stock xkeep' + (item.stock ? ' in' : ' out')} title="How many you have: tap to change"
-                aria-label={`Stock of ${item.name || 'this ingredient'}: ${item.stock ? 'in stock' : 'out of stock'}, ${stockText(item)}`}
-                onClick={() => { const ch = askHave(item); if (ch) patch('bud', item.id, { ...ch, edited: new Date().toISOString() }); }}>
-                {item.stock ? '🟢 In stock' : '🔴 Out of stock'} · {stockText(item)}
-              </button>
-              {showInfo && <label className="diet-ingredient-tried">
-                <input type="checkbox" checked={item.ingredientTried === true} aria-label={`Tried ${item.name || 'this ingredient'}?`}
-                  onChange={(event) => patch('bud', item.id, { ingredientTried: event.target.checked })} />
-                Tried?
-              </label>}
+              {stockBtn(item)}
+              {showInfo && triedBox(item)}
             </div>
           </div>;
         })}

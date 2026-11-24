@@ -1425,7 +1425,7 @@ button.cchip.cchip-open{width:100%;min-width:0;min-height:0;margin:2px 0 0;paddi
 
 .diet-ingredients:has(.diet-ingredient-with-nutrition){grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
 .diet-ingredient-with-nutrition{display:grid;grid-template-columns:auto minmax(0,1fr);align-content:start}
-.diet-ingredient-tried{display:inline-flex;align-items:center;gap:6px;font-size:.8rem;white-space:nowrap;cursor:pointer}
+.diet-ingredient-tried{display:inline-flex;flex-direction:row;flex:none;min-width:0;align-items:center;gap:6px;font-size:.8rem;white-space:nowrap;cursor:pointer}
 .diet-ingredient-tried input{width:auto;margin:0;accent-color:var(--ac)}
 .diet-ingredient-actions,.diet-ingredient-unit{display:flex;align-items:center;flex-wrap:wrap;gap:6px 10px;min-width:0;font-size:.8rem}
 .diet-ingredient-with-nutrition>.diet-ingredient-actions{grid-column:1/-1}
@@ -1435,6 +1435,9 @@ button.cchip.cchip-open{width:100%;min-width:0;min-height:0;margin:2px 0 0;paddi
 .diet-ingredient-entry:hover,.diet-ingredient-entry:focus-within{border-color:var(--ac)}
 .diet-ingredient-entry>.diet-ingredient{flex:1;border:0;background:none}
 .diet-ingredient-entry>.diet-ingredient-actions{margin:0 9px 9px}
+.diet-ingredient-open{all:unset;cursor:pointer;font-weight:600;color:inherit;overflow-wrap:anywhere}.diet-ingredient-open:hover{color:var(--ac);text-decoration:underline}.diet-ingredient-open:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+.diet-ingredient-thumb{width:36px;height:36px;border-radius:8px;object-fit:cover;background:var(--acs);display:grid;place-items:center;font-size:18px}
+.diet-ingredient-table td{vertical-align:middle}.diet-ingredient-lines .line{cursor:default;align-items:center}.diet-ingredient-lines .line-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .diet-ingredient-brand{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;font-weight:400}.diet-ingredient-brand .tag{display:inline-flex;align-items:center;gap:4px}.diet-ingredient-logo{width:16px;height:16px;border-radius:4px;object-fit:contain}
 .diet-ingredient-heading{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
 .diet-ingredient-nutrition{grid-column:1/-1;min-width:0;border-top:1px solid var(--bd);padding-top:8px;font-size:.8rem}

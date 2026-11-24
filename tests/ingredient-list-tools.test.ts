@@ -136,3 +136,28 @@ it('🏷️ each card shows the brand it is bought in now (Current version brand
   expect(card('Salt').querySelector('.diet-ingredient-brand')).toBeNull();
   el.remove();
 });
+
+it('▦ ☰ ¶ Gallery, Table or List (remembered), each with its stock, brand and a way to open it', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.clear();
+  const { Diet } = await import('@/components/pages/health');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Diet)); });
+  const tab = [...el.querySelectorAll('.sub button')].find((b) => /Ingredient list/.test(b.textContent || '')) as HTMLButtonElement;
+  await act(async () => { tab.click(); });
+  const view = (l: string) => [...el.querySelectorAll('[aria-label="View"] button')].find((b) => b.textContent?.includes(l)) as HTMLButtonElement;
+  expect(el.querySelectorAll('.diet-ingredient-entry').length).toBe(4); // ▦ Gallery first
+  await act(async () => { view('Table').click(); });
+  const rows = [...el.querySelectorAll('.diet-ingredient-table tbody tr')];
+  expect(rows.length).toBe(4);
+  expect(el.querySelector('.diet-ingredient-table thead')!.textContent).toContain('Protein (g)');
+  expect(rows.find((r) => r.textContent?.includes('Oats'))!.textContent).toContain('Quaker');
+  expect(localStorage.getItem('lifemgr-ingr-view')).toBe('table');
+  await act(async () => { view('List').click(); });
+  const lines = [...el.querySelectorAll('.diet-ingredient-lines .line')];
+  expect(lines.length).toBe(4);
+  expect(lines[0].querySelector('[aria-label^="Stock of"]')).not.toBeNull();
+  await act(async () => { (lines[0].querySelector('.diet-ingredient-open') as HTMLButtonElement).click(); });
+  expect(document.body.textContent).toContain('📝 Notes');
+  el.remove();
+});
