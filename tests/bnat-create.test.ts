@@ -21,3 +21,21 @@ it('🏭 a vendor’s Business nature can create a new one in Lists › Business
   expect(added.find(([k]) => k === 'bnat')?.[1].name).toBe('Drone maker');
   expect(inp.value).toBe('Drone maker');
 });
+
+it('🏭 a vendor can have several business natures; a new one typed there is added to Lists › Business natures', async () => {
+  added.length = 0;
+  const { Chips } = await import('@/components/Crud');
+  const { C, naturesOf } = await import('@/lib/config');
+  const f = C.ven.f.find((x) => x.n === 'bnature')!;
+  expect(f.t).toBe('chips');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h('form', null, h(Chips, { f, k: 'ven', initial: ['Retailer'] }))); });
+  const inp = el.querySelector('.chips input:not([type=hidden])') as HTMLInputElement;
+  await act(async () => { inp.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(inp, 'Drone maker'); inp.dispatchEvent(new Event('input', { bubbles: true })); });
+  await act(async () => { inp.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  expect([...el.querySelectorAll('input[type=hidden][name=bnature]')].map((x) => (x as HTMLInputElement).value)).toEqual(['Retailer', 'Drone maker']);
+  expect(added.find(([k]) => k === 'bnat')?.[1].name).toBe('Drone maker');
+  // one saved before stays one
+  expect(naturesOf('Retailer')).toEqual(['Retailer']);
+  expect(naturesOf(['Retailer', ' Wholesaler ', ''])).toEqual(['Retailer', 'Wholesaler']);
+});

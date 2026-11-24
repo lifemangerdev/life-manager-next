@@ -7,7 +7,7 @@ import { loadXlsx, registerSheet, type Sheet } from '@/lib/export';
 import { ListExport } from '../ListExport';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, BIZ_NATURES, C, Field, FEAT_STATUS, PROB_STATUS, isCustOrg, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, BIZ_NATURES, C, Field, naturesOf, FEAT_STATUS, PROB_STATUS, isCustOrg, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { activities, actLists } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -3968,7 +3968,7 @@ function BusinessNaturePage({ r, onClose }: { r: any; onClose: () => void }) {
   const { list } = useStore();
   const nat = list('bnat').find((x: any) => String(x.id) === String(r.id)) || r;
   const key = (v: any) => String(v ?? '').trim().toLowerCase();
-  const mine = (v: any) => !v.arch && key(v.bnature) === key(nat.name);
+  const mine = (v: any) => !v.arch && naturesOf(v.bnature).some((n) => key(n) === key(nat.name));
   const orgs = list('ven').filter(mine);
   const groups: [string, string, (v: any) => boolean, Record<string, any>, string][] = [
     ['ven', '🏪 Vendors', (v) => !isLeadOrg(v) && !isCustOrg(v), {}, 'No vendors of this kind yet.'],
@@ -3986,7 +3986,7 @@ function BusinessNaturePage({ r, onClose }: { r: any; onClose: () => void }) {
         {groups.map(([k, l, ok]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l} ({orgs.filter(ok).length})</button>)}
       </div>
       <Crud key={`bnat-${nat.id}-${tab}`} k="ven" anySide editable confirmDelete="organization" addLabel={`Add ${g[1].split(' ')[1].replace(/s$/, '').toLowerCase()}`}
-        filter={(v) => mine(v) && g[2](v)} defaults={{ bnature: nat.name, ...g[3] }} empty={g[4]} />
+        filter={(v) => mine(v) && g[2](v)} defaults={{ bnature: [nat.name], ...g[3] }} empty={g[4]} />
     </FullView>
   );
 }
@@ -3999,13 +3999,13 @@ export function BusinessNatures() {
   useEffect(() => {
     const seen = new Set<string>([...(S[BNAT_SEEN_KEY] || []), ...items.map((r: any) => key(r.name))]);
     const fresh = new Map<string, string>();
-    [...BIZ_NATURES, ...orgs.map((v: any) => v.bnature), ...bizs.map((b: any) => b.bnature)].forEach((n0) => { const n = String(n0 ?? '').trim(); if (n && !seen.has(key(n)) && !fresh.has(key(n))) fresh.set(key(n), n); });
+    [...BIZ_NATURES, ...orgs.flatMap((v: any) => naturesOf(v.bnature)), ...bizs.map((b: any) => b.bnature)].forEach((n0) => { const n = String(n0 ?? '').trim(); if (n && !seen.has(key(n)) && !fresh.has(key(n))) fresh.set(key(n), n); });
     const now = Date.now(), at = new Date().toISOString();
     [...fresh.values()].forEach((n, i) => add('bnat', { id: now + i, name: n, created: at }));
     const all = [...new Set([...seen, ...fresh.keys()])];
     if (all.length !== (S[BNAT_SEEN_KEY] || []).length) setKey(BNAT_SEEN_KEY, all);
   }, [items, orgs, bizs]); // eslint-disable-line react-hooks/exhaustive-deps
-  const count = (r: any, rows: any[]) => rows.filter((x: any) => key(x.bnature) === key(r.name)).length;
+  const count = (r: any, rows: any[]) => rows.filter((x: any) => naturesOf(x.bnature).some((n) => key(n) === key(r.name))).length;
   // 🏭 a business nature opens as its page: its organizations as vendors, leads and customers
   const [open, setOpen] = useState<any>(null);
   return (

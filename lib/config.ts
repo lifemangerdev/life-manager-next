@@ -241,6 +241,8 @@ export const TODO_STATUS = ['Not started', 'In progress', 'Completed'];
 export const todoOpen = (r: any) => (r.status ? r.status !== 'Completed' : !r.done);
 
 /** Businesses that get their own tab in Expenses, Budget and Contacts: open ones (not Closed / Sold) not switched off in Settings › Business. */
+/** 🏭 An organization's business natures: it can have several (a list); one saved before stays one. */
+export const naturesOf = (v: any): string[] => [...new Set(([] as any[]).concat(v ?? []).map((x) => String(x ?? '').trim()).filter(Boolean))];
 /** 🏭 The usual business natures (Lists › Business natures starts with these, and any you add). */
 export const BIZ_NATURES = ['Manufacturer', 'Wholesaler / Distributor', 'Retailer', 'Service provider', 'Trader', 'E-commerce', 'Real estate developer', 'Consultant / Agency', 'Freelancer', 'Government', 'Non-profit', 'Other'];
 /** 🎯 An organization's lead status: not a lead, not contacted, not reachable, interested (hot / warm / cold), customer, not interested. */
@@ -1795,7 +1797,7 @@ export const C: Record<string, Collection> = {
       f('ig', 'Instagram', '📸', 'url', { opt: true, noCol: true, ph: 'https://instagram.com/…' }),
       f('xl', 'X (Twitter)', '𝕏', 'url', { opt: true, noCol: true, ph: 'https://x.com/…' }),
       f('li', 'LinkedIn', '💼', 'url', { opt: true, noCol: true, ph: 'https://linkedin.com/company/…' }),
-      f('bnature', 'Business nature', '🏭', 'combo', { opt: true, filter: true, o: BIZ_NATURES, from: [['bnat', 'name'], ['ven', 'bnature']], ph: 'e.g. Retailer, Manufacturer', create: 'business nature', createAs: [['bnat', '🏭 a new business nature (Lists › Business natures)']] }),
+      f('bnature', 'Business nature', '🏭', 'chips', { opt: true, filter: true, o: BIZ_NATURES, from: [['bnat', 'name'], ['ven', 'bnature']], ph: 'e.g. Retailer, Manufacturer (one or more)', create: 'business nature', createAs: [['bnat', '🏭 a new business nature (Lists › Business natures)']] }),
       f('pref', 'Preferred?', '⭐', 'checkbox', { filter: true }),
       // 🏢 been to its office (or shop) yourself, and when
       f('offVis', 'Office visited?', '🏢', 'checkbox', { filter: true }),

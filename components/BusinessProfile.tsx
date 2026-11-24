@@ -1,6 +1,6 @@
 'use client';
 import { FormEvent, useContext, useState } from 'react';
-import { C, inBiz } from '@/lib/config';
+import { C, inBiz, naturesOf } from '@/lib/config';
 import { regionOfPlace } from '@/lib/geo';
 import { savedStatement, statementOf } from '@/lib/statements';
 import { useStore } from '@/lib/store';
@@ -71,7 +71,7 @@ function BusinessProfile({ b }: { b: any }) {
   const [formKey, setFormKey] = useState(0);
   const [fullAddr, setFullAddr] = useState(String(b.fullAddr || ''));
   // 🏭 the same choices as an organization's business nature (and any typed before)
-  const natures = [...new Set([...list('bnat').map((x: any) => String(x.name || '').trim()), ...((C.ven.f.find((f) => f.n === 'bnature')?.o || []) as string[]), ...list('ven').map((x: any) => String(x.bnature || '').trim()), ...list('biz').map((x: any) => String(x.bnature || '').trim())].filter(Boolean))];
+  const natures = [...new Set([...list('bnat').map((x: any) => String(x.name || '').trim()), ...((C.ven.f.find((f) => f.n === 'bnature')?.o || []) as string[]), ...list('ven').flatMap((x: any) => naturesOf(x.bnature)), ...list('biz').map((x: any) => String(x.bnature || '').trim())].filter(Boolean))];
   const id = b.id, month = today().slice(0, 7);
   const cons = list('con').filter((c: any) => inBiz(c, id) && !c.arch);
   const rel = (c: any, r: string) => ([] as any[]).concat(c.bizRel || []).includes(r);

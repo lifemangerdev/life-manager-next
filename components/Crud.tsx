@@ -650,6 +650,7 @@ export const setChipValues = (form: HTMLFormElement, name: string, vals: string[
   form.querySelector(`[data-chips="${name}"]`)?.dispatchEvent(new CustomEvent('chips:set', { detail: vals }));
 
 export function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: string[]; hash?: boolean }) {
+  const { list: lst, add: addRow } = useStore();
   const fallback = f.default ? [f.default] : [];
   const [vals, setVals] = useState<string[]>(initial.length ? initial : fallback);
   const [q, setQ] = useState('');
@@ -669,6 +670,9 @@ export function Chips({ f, k, initial, hash }: { f: Field; k: string; initial: s
     if (hash) v = v.replace(/^#+/, '').trim();
     if (f.noCreate && !items.some((x) => x.v.trim().toLowerCase() === v.toLowerCase())) return;
     if (v && !vals.some((x) => x.toLowerCase() === v.toLowerCase())) setVals([...vals, v]);
+    // 🏭 a new business nature: kept in Lists › Business natures
+    if (v && f.createAs?.some(([as]) => as === 'bnat') && !lst('bnat').some((x: any) => String(x.name || '').trim().toLowerCase() === v.toLowerCase()))
+      addRow('bnat', { id: Date.now(), name: v, created: new Date().toISOString() });
     setQ('');
   };
   // a name not used yet offers "＋ Create" unless this field only allows configured choices

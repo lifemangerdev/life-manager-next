@@ -1,6 +1,6 @@
 'use client';
 import { useState } from 'react';
-import { bizIds, inBiz, isCustOrg, isLeadOrg, jobLabel, leadIc, leadStatus } from '@/lib/config';
+import { bizIds, inBiz, naturesOf, isCustOrg, isLeadOrg, jobLabel, leadIc, leadStatus } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { Crud } from './Crud';
 import { hasWorkRole } from './pages/people';
@@ -179,7 +179,7 @@ export function LeadAnalytics({ orgs, people, customers }: { orgs: any[]; people
       <div className="pie-grid">
         {orgs.length ? <Card><Pie title="🚦 Organizations by lead status" data={count(orgs, status)} /></Card> : null}
         <Card><Pie title="🆕 New leads by month" data={byMonth} mode="bar" /></Card>
-        {orgs.some((v: any) => v.bnature) ? <Card><Pie title="🏭 By business nature" data={count(orgs, (v) => String(v.bnature || '').trim())} mode="bar" /></Card> : null}
+        {orgs.some((v: any) => naturesOf(v.bnature).length) ? <Card><Pie title="🏭 By business nature" data={count(orgs.flatMap((v: any) => naturesOf(v.bnature).map((n) => ({ n }))), (x) => x.n)} mode="bar" /></Card> : null}
         {orgs.some((v: any) => v.city) ? <Card><Pie title="🏙️ By city" data={count(orgs, (v) => String(v.city || '').trim())} mode="bar" /></Card> : null}
       </div>
     </>
