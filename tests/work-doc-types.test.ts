@@ -15,14 +15,14 @@ const data: Record<string, any[]> = {
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('💼 Work docs: a section each for GST certificate, NOC, rent / lease agreement, electricity bill, Wi-Fi bill and company registration', async () => {
+it('💼 Work docs: a section each for GST certificate, NOC, rent / lease agreement, electricity bill, Wi-Fi bill company registration and trademark', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { DocsSide } = await import('@/components/pages/docs');
   const el = document.createElement('div'); document.body.append(el);
   const root = createRoot(el);
   await act(async () => { root.render(h(DocsSide, { side: 'work' })); });
   const card = (t: string) => el.querySelector(`[aria-label="Open ${t}"]`) as HTMLElement;
-  for (const t of ['GST Certificate', 'NOC', 'Rent / Lease Agreement', 'Electricity Bill', 'Wi-Fi Bill', 'Company Registration Doc']) expect(card(t), t).toBeTruthy();
+  for (const t of ['GST Certificate', 'NOC', 'Rent / Lease Agreement', 'Electricity Bill', 'Wi-Fi Bill', 'Company Registration Doc', 'Trademark Doc']) expect(card(t), t).toBeTruthy();
   expect(card('GST Certificate').textContent).toContain('1 saved');
   expect(card('Rent / Lease Agreement').textContent).toContain('1 saved');
   expect(card('NOC').textContent).toContain('Not added yet');
