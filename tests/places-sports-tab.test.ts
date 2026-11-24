@@ -30,3 +30,11 @@ it('🏟️ Places › Sports: the places that are a Sports area; one added ther
   const type = document.querySelector('[name=ptype]') as HTMLInputElement;
   expect(type.value).toBe('Sports area');
 });
+
+it('🏟️ a sports area is not asked its economic class', async () => {
+  const { C } = await import('@/lib/config');
+  expect(C.plc.f.find((f) => f.n === 'eclass')!.hideWhen).toEqual(['ptype', ['Sports area']]);
+  const add = [...document.querySelectorAll('[data-f="eclass"]')] as HTMLElement[];
+  expect(add.length).toBeGreaterThan(0);
+  expect(add.every((x) => x.hidden)).toBe(true); // the form opened from the Sports tab above
+});
