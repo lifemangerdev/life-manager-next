@@ -6,7 +6,7 @@ import { money, fmtDate, fmtMins, ld, sumOf, today, todayName, weekDays, weekSta
 import { Bar, Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { AttImg, chipValues, copyAtt, Crud, LinkText, SearchPick, setChipValues, setFieldValue, ThreeTick } from '../Crud';
 import { EXER_NOTES, fmtWater, MUSCLES, WATER_GOAL, WORKOUT_PHASES } from '@/lib/config';
-import { dailyProtein, latestBodyWeight } from '@/lib/dietProtein';
+import { dailyProtein, latestBodyWeight, dailyTargetShare } from '@/lib/dietProtein';
 import { MEAL_SLOTS, mealTimeFromTracker } from '@/lib/meals';
 import { COOL_DOWN, EVERY_DAY, fitnessCategory, muscleFamily, muscleHeat, onDay, repeatedExercises } from '@/lib/workout';
 import { BulkMeal } from '../BulkMeal';
@@ -128,7 +128,8 @@ export function Diet() {
 
 /** 🧺 Diet › Ingredient list: budget items filed under a Grocery sub-category. */
 function IngredientList() {
-  const { list } = useStore();
+  const { S, list } = useStore();
+  const proteinGoal = dailyProtein(Number(S.macros?.proteinPerKg), latestBodyWeight(list('wt')), Number(S.macros?.mPro));
   // 🧺 an ingredient opened as its page: its macro profile and the dishes made with it
   const [openId, setOpenId] = useState<any>(null);
   // 🧺 the ingredients, or 📄 the templates their notes start from
@@ -190,9 +191,12 @@ function IngredientList() {
                   {INGREDIENT_MACROS.map(([field, label, unit]) => {
                     const saved = item[field];
                     const value = +item.nPer > 0 && saved != null && saved !== '' ? (+saved / +item.nPer) * 100 : NaN;
+                    const proteinShare = field === 'nPro' ? dailyTargetShare(value, proteinGoal) : null;
                     return <span className="diet-ingredient-macro" key={field}>
                       <span className="mu">{label}</span>
-                      <strong>{Number.isFinite(value) ? `${Math.round(value * 10) / 10} ${unit}` : '—'}</strong>
+                      <strong>{Number.isFinite(value) ? `${Math.round(value * 10) / 10} ${unit}` : '—'}
+                        {proteinShare && <> <small className="mu">({proteinShare} of daily protein target)</small></>}
+                      </strong>
                     </span>;
                   })}
                 </span>

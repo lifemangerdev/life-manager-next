@@ -1,7 +1,7 @@
 'use client';
 import { useState } from 'react';
 import { useStore } from '@/lib/store';
-import { dailyProtein, latestBodyWeight } from '@/lib/dietProtein';
+import { dailyProtein, latestBodyWeight, dailyTargetShare } from '@/lib/dietProtein';
 import { dishMacros } from '@/lib/dishes';
 import { Card, Empty, FullView } from './ui';
 import { AttImg } from './Crud';
@@ -73,7 +73,6 @@ export function IngredientTemplates() {
 
 /** 🥗 an ingredient's nutrition fields (on its budget item): per so many base units */
 const MACROS: [string, string, string][] = [['nCal', '🔥 Calories', 'kcal'], ['nPro', '💪 Protein', 'g'], ['nCarb', '🍞 Carbs', 'g'], ['nFat', '🥑 Fats', 'g'], ['nFib', '🌾 Fiber', 'g']];
-const percentFormat = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 2 });
 const DISH_OF: Record<string, string> = { nCal: 'cal', nPro: 'pro', nCarb: 'carb', nFat: 'fat', nFib: 'fib' };
 
 /** A dish's ingredient link to this budget item ("bud:<id>@<amount>"), and its amount. */
@@ -134,17 +133,16 @@ export function IngredientPage({ id, onClose }: { id: any; onClose: () => void }
         <div className="ingr-grid">
           {MACROS.map(([k, l, u]) => {
             const value = b[k];
-            const target = targets[k];
-            const percent = Number(b.nPer) > 0 && value != null && value !== '' && Number(value) >= 0 && Number.isFinite(Number(value)) && target > 0
-              ? percentFormat.format(Number(value) / target)
+            const percent = Number(b.nPer) > 0 && value != null && value !== ''
+              ? dailyTargetShare(Number(value), targets[k])
               : null;
-            const proteinShare = k === 'nPro' && percent ? <small className="mu">({percent} of daily protein target)</small> : null;
+            const proteinShare = k === 'nPro' ? percent : null;
             return <div className="ingr-field" key={k}>
               <span>{l}</span>
               <span className="ingr-value">
                 {editing ? <span className="ingr-in">{box(k, '0', l)} <small className="mu">{u}</small></span>
                   : <strong>{value == null || value === '' ? '—' : `${value} ${u}`}</strong>}
-                {proteinShare}
+                {proteinShare && <small className="mu">({proteinShare} of daily protein target)</small>}
               </span>
               {k !== 'nPro' && <small className="mu">{percent ? `${percent} of daily target` : '— of daily target'}</small>}
             </div>;
