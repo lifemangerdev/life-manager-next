@@ -13,7 +13,7 @@ type DocSection = { k: string; id?: string; t: string; i: string; empty: string;
 // 💼 the business's own document sections: each a custom document of its 🗂️ Type, for work
 export const WORK_DOC_TYPES: [string, string, string][] = [
   ['wgst', 'GST Certificate', '🧾'], ['wnoc', 'NOC', '📝'], ['wrent', 'Rent / Lease Agreement', '🏠'],
-  ['welec', 'Electricity Bill', '💡'], ['wwifi', 'Wi-Fi Bill', '📶'], ['wreg', 'Company Registration Doc', '🏢'], ['wtm', 'Trademark Doc', '™️'],
+  ['welec', 'Electricity Bill', '💡'], ['wwifi', 'Wi-Fi Bill', '📶'], ['wreg', 'Company Registration Doc', '🏢'], ['wtm', 'Trademark Doc', '™️'], ['wpitch', 'Pitch Deck', '📊'],
 ];
 const WORK_TYPE_NAMES = WORK_DOC_TYPES.map(([, t]) => t);
 const workTyped = (r: any) => WORK_TYPE_NAMES.includes(r.dtype) && onSide(r, 'work');
