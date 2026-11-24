@@ -22,7 +22,7 @@ it('💼 Work docs: a section each for GST certificate, NOC, rent / lease agreem
   const root = createRoot(el);
   await act(async () => { root.render(h(DocsSide, { side: 'work' })); });
   const card = (t: string) => el.querySelector(`[aria-label="Open ${t}"]`) as HTMLElement;
-  for (const t of ['GST Certificate', 'NOC', 'Rent / Lease Agreement', 'Electricity Bill', 'Wi-Fi Bill', 'Company Registration Doc', 'Trademark Doc', 'Pitch Deck', 'Proforma Invoice']) expect(card(t), t).toBeTruthy();
+  for (const t of ['GST Certificate', 'NOC', 'Rent / Lease Agreement', 'Electricity Bill', 'Wi-Fi Bill', 'Company Registration Doc', 'Trademark Doc', 'Pitch Deck', 'Proforma Invoice', 'One-page Brochure']) expect(card(t), t).toBeTruthy();
   expect(card('GST Certificate').textContent).toContain('1 saved');
   expect(card('Rent / Lease Agreement').textContent).toContain('1 saved');
   expect(card('NOC').textContent).toContain('Not added yet');
