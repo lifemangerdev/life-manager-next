@@ -1765,6 +1765,9 @@ export const C: Record<string, Collection> = {
       f('li', 'LinkedIn', '💼', 'url', { opt: true, noCol: true, ph: 'https://linkedin.com/company/…' }),
       f('bnature', 'Business nature', '🏭', 'combo', { opt: true, filter: true, o: BIZ_NATURES, from: [['bnat', 'name'], ['ven', 'bnature']], ph: 'e.g. Retailer, Manufacturer', create: 'business nature', createAs: [['bnat', '🏭 a new business nature (Lists › Business natures)']] }),
       f('pref', 'Preferred?', '⭐', 'checkbox', { filter: true }),
+      // 🏢 been to its office (or shop) yourself, and when
+      f('offVis', 'Office visited?', '🏢', 'checkbox', { filter: true }),
+      f('offVisOn', 'Visited on', '📅', 'date', { blank: true, opt: true, showWhen: ['offVis', ['on']] }),
       // your own labels (wholesale, online, near home…): typed freely, past ones suggested, and a filter
       f('tags', 'Tags', '🔖', 'tags', { opt: true, filter: true, ph: 'Type a tag and press Enter, e.g. wholesale, online' }),
       f('web', 'Website', '🔗', 'url', { opt: true }), f('phone', 'Contact', '📞', 'text', { opt: true }), f('phone2', 'Secondary contact', '☎️', 'text', { opt: true, ph: 'Another phone number' }), f('email', 'Email', '✉️', 'email', { opt: true }),
@@ -1784,7 +1787,7 @@ export const C: Record<string, Collection> = {
     asc: true,
     // the add / edit form in two boxes: who they are, and the rest
     sections: [
-      ['📝 Main', ['name', 'logo', 'share', 'biz', 'wcat', 'vstatus', 'lstat', 'vcat', 'bnature', 'pref']],
+      ['📝 Main', ['name', 'logo', 'share', 'biz', 'wcat', 'vstatus', 'lstat', 'vcat', 'bnature', 'pref', 'offVis', 'offVisOn']],
       ['🌐 Social media', ['ig', 'xl', 'li']],
       ['🗂️ Other', ['addr', 'sect', 'bldg', 'web', 'phone', 'phone2', 'email', 'isSw', 'plat', 'tags', '__pics', 'notes', 'arch']],
     ],
