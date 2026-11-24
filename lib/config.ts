@@ -559,6 +559,9 @@ export const receivedFromName = (l: (k: string) => any[], v: any): string => {
   if (s.startsWith('ven:')) return l('ven').find((x: any) => String(x.id) === s.slice(4))?.name || '';
   return l('con').find((x: any) => String(x.id) === s)?.name || '';
 };
+// 🔖 a calendar event's status
+export const EV_STATUS = ['Scheduled', 'Done', 'Missed'];
+export const EV_STATUS_IC: Record<string, string> = { Scheduled: '🗓️', Done: '✅', Missed: '❌' };
 const PLACE_AT_OPTS = (l: (k: string) => any[]): [string, string][] => [...ROOM_OPTS(l), ...SECT_OPTS(l)];
 // 🛏️ which room of your places it was for (Places › Rooms), from before rooms were offered in the place pick
 // not asked any more: rooms are picked in the 📍 Place field (as "room:<id>"); rows linked before keep theirs
@@ -1197,7 +1200,9 @@ export const C: Record<string, Collection> = {
   // 👤 / 💼 what it's for: personal, or one of your businesses / jobs (so each mode's calendar shows its own)
   ev: { f: [f('share', 'It’s for', '👥', 'select', { o: ['Personal', 'Work'], filter: true }),
     { ...BIZ_F, l: 'Which business / job', many: true, showWhen: ['share', ['Work']], refExtra: (l) => l('wk').filter((j: any) => !j.end || j.end >= new Date().toISOString().slice(0, 10)).map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
-    f('title', 'Event', '📌'), f('date', 'Date', '📅', 'date'), f('time', 'Start time', '⏰', 'time'), f('end', 'End time', '🕔', 'time', { opt: true }), TOD_F('time')], sort: 'date', asc: true },
+    f('title', 'Event', '📌'), f('date', 'Date', '📅', 'date'), f('time', 'Start time', '⏰', 'time'), f('end', 'End time', '🕔', 'time', { opt: true }), TOD_F('time'),
+    // 🔖 still to come, or it happened (✅ Done) or didn't (❌ Missed); set on the event's page too
+    f('status', 'Status', '🔖', 'select', { o: EV_STATUS, inline: true, filter: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date', asc: true },
   // 👥 Related to (personal, a business's, or both) and ⏳ a duration, as the Ideal schedule has
   sch: { f: [IDEAL_F(['title'], false), ...SIDE_F(), ...SCH_F.slice(0, -2).flatMap((x) => (x.n === 'to' ? [x, MIN_DUR_F] : [x])), f('isHab', 'Also a habit?', '🎯', 'checkbox'), f('isTodo', 'Also a todo?', '✅', 'checkbox'), ...SCH_F.slice(-2)].flatMap(withSteps('sch')), sort: 'from', asc: true,
     // the add / edit form in four boxes: what it is, when, its sub-activities, and the rest

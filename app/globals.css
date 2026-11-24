@@ -1401,3 +1401,6 @@ button.diet-ingredient{font:inherit;color:inherit;text-align:left;cursor:pointer
 
 /* 🌙 Sleep dream log › Analytics */
 .dream-themes{display:flex;flex-wrap:wrap;gap:6px}.dream-themes .tag{cursor:pointer;border:1px solid var(--bd)}.dream-themes .tag.on{border-color:var(--ac);background:var(--acs)}.dream-themes b{margin-left:4px}.dream-theme-list{margin:10px 0 0;padding-left:18px;font-size:14px}
+/* 📌 a calendar event's chip opens its page */
+button.cchip.cchip-open{width:100%;min-width:0;min-height:0;margin:2px 0 0;padding:0;border:0;border-radius:0;background:none;box-shadow:none;font:inherit;font-size:11px;color:var(--tx);text-align:left;cursor:pointer}button.cchip.cchip-open:hover{text-decoration:underline}
+.ev-page .ev-status{margin:0 0 12px}
