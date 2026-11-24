@@ -1791,6 +1791,7 @@ function AddManySectors() {
 }
 
 import { BulkSet } from '../BulkSet';
+import { DreamAnalytics } from '../DreamAnalytics';
 import { useCoverTab } from '../PageCover';
 export { BulkSet };
 
@@ -3852,7 +3853,8 @@ export function Dreams() {
   return (
     <>
       <Hint>Log last night’s dream when you wake: it shows in that morning’s journal, under 💭 What dream did I have last night?</Hint>
-      <Crud k="dream" editable freeze confirmDelete="dream" defaults={{ date: today() }} empty="No dreams logged yet: ＋ add last night’s." />
+      {/* 📋 the log, or 📊 its analytics: how often, streaks, by month and weekday, tags, recurring themes, sleep */}
+      <ListOrAnalytics list={<Crud k="dream" editable freeze confirmDelete="dream" defaults={{ date: today() }} empty="No dreams logged yet: ＋ add last night’s." />} analytics={<DreamAnalytics />} />
     </>
   );
 }

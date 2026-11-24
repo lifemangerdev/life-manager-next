@@ -1398,3 +1398,6 @@ label.td-dish{flex-direction:row;align-items:center;color:var(--tx);font-size:14
 
 /* 🧺 Diet › Ingredient list: each opens its page */
 button.diet-ingredient{font:inherit;color:inherit;text-align:left;cursor:pointer;width:100%}button.diet-ingredient:hover{border-color:var(--ac)}.ingr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}.ingr-grid label{display:flex;flex-direction:column;gap:4px;font-size:13px}.ingr-in{display:inline-flex;align-items:center;gap:4px}.ingr-in input{width:90px}.ingr-per{display:inline-flex;align-items:center;gap:6px;margin:0 0 10px}.ingr-per input{width:80px}
+
+/* 🌙 Sleep dream log › Analytics */
+.dream-themes{display:flex;flex-wrap:wrap;gap:6px}.dream-themes .tag{cursor:pointer;border:1px solid var(--bd)}.dream-themes .tag.on{border-color:var(--ac);background:var(--acs)}.dream-themes b{margin-left:4px}.dream-theme-list{margin:10px 0 0;padding-left:18px;font-size:14px}
