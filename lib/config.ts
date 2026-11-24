@@ -539,7 +539,10 @@ const contactPhoneLabel = (r: any) => {
 const STEPS_F = (k: string) => f('stepsOf', 'Same steps as', '🔁', 'ref', { ref: k, rl: (r) => `${r.title || 'Untitled'}${r.from ? ` (${r.from})` : ''}`, none: '— (its own steps)', opt: true, noCol: true, search: true });
 const withSteps = (k: string) => (x: Field): Field[] => (x.n === 'sub' ? [STEPS_F(k), { ...x, hideWhen: ['stepsOf', ['*']] }] : [x]);
 /** A 📍 Place pick's name: the place's title, or for a room ("room:<id>") the room and the place it's in. */
+/** A row's places: a schedule activity can be at several (a list), other rows at one. */
+export const placesOf = (v: any): string[] => ([] as any[]).concat(v ?? []).map((x) => String(x ?? '')).filter(Boolean);
 export const placeTitle = (l: (k: string) => any[], v: any): string => {
+  if (Array.isArray(v)) return v.map((x) => placeTitle(l, x)).filter(Boolean).join(', ');
   const id = String(v ?? '');
   if (!id) return '';
   if (id.startsWith('sect:')) { const x = l('sect').find((y: any) => `sect:${y.id}` === id); return x ? `🏘️ ${x.name || 'Locality'}` : ''; }
@@ -571,7 +574,7 @@ const ROOM_F: Field = f('room', 'Room', '🛏️', 'ref', { ref: 'room', rl: (r)
 const ACT_NAMES = (l: (k: string) => any[]) => activities(actLists(l)).map((a) => a.name);
 // 🥦 healthy or unhealthy: asked when adding a dish and when logging a meal (Food logger)
 const HEALTH_F = f('health', 'Healthy or unhealthy?', '🥦', 'select', { o: ['🟢 Healthy', '🔴 Unhealthy'], pills: true, filter: true });
-const SCH_F: Field[] = [f('title', 'Activity', '🗓️', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], create: 'activity', ph: 'Pick from your Activity list, or type a new one' }), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Place', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, addNew: 'place', refExtra: ROOM_OPTS }), ROOM_F, SOUND_F, f('uses', 'Using', '🧰', 'links', { opt: true, links: [['sw', 'name', '💻 Software', 'photo'], ['bud', 'name', '💰 Budget', 'photo']], ph: 'Search your software and budget items' }), f('why', 'Why', '💭', 'text', { opt: true, ph: 'To… e.g. start the day early' }), f('sub', 'Sub', '☑️', 'checklist', { opt: true, reset: true, miss: true, budLink: true, subCat: true }), f('notes', 'Notes', '🗒️')];
+const SCH_F: Field[] = [f('title', 'Activity', '🗓️', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], create: 'activity', ph: 'Pick from your Activity list, or type a new one' }), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Places', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, many: true, addNew: 'place', refExtra: ROOM_OPTS }), ROOM_F, SOUND_F, f('uses', 'Using', '🧰', 'links', { opt: true, links: [['sw', 'name', '💻 Software', 'photo'], ['bud', 'name', '💰 Budget', 'photo']], ph: 'Search your software and budget items' }), f('why', 'Why', '💭', 'text', { opt: true, ph: 'To… e.g. start the day early' }), f('sub', 'Sub', '☑️', 'checklist', { opt: true, reset: true, miss: true, budLink: true, subCat: true }), f('notes', 'Notes', '🗒️')];
 
 const DOC_FILES = (scan?: Field['scan']): Field[] => [
   f('docImage', 'Photo / image', '🖼️', 'file', { opt: true, fileKind: 'image', scan }),

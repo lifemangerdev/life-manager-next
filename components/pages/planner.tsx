@@ -6,7 +6,7 @@ import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
 import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
 import { BulkSet } from '../BulkSet';
-import { bizIds, C, MOODS, PROB_STATUS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, EV_STATUS, EV_STATUS_IC, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle, delegIds } from '@/lib/config';
+import { bizIds, C, placesOf, MOODS, PROB_STATUS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, EV_STATUS, EV_STATUS_IC, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle, delegIds } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
@@ -867,14 +867,14 @@ function useTodoSchLink() {
   const fromTodo = (r: any) => {
     const s = list('sch').find((x: any) => String(x.todo) === String(r.id));
     if (!r.isSch) { if (s) patch('sch', s.id, { isTodo: false, todo: null }); return; }
-    const v = { title: r.text || 'Untitled task', rec: 'Once', start: r.due || today(), days: [], from: r.from || '', to: r.dueT || r.to || '', cat: r.cat || '', plc: r.plc || '', isTodo: true, todo: r.id };
+    const v = { title: r.text || 'Untitled task', rec: 'Once', start: r.due || today(), days: [], from: r.from || '', to: r.dueT || r.to || '', cat: r.cat || '', plc: s && (!r.plc || placesOf(s.plc).includes(String(r.plc))) && placesOf(s.plc).length ? placesOf(s.plc) : placesOf(r.plc), isTodo: true, todo: r.id };
     if (s) patch('sch', s.id, { ...v, edited: now() });
     else add('sch', { id: Date.now() + 1, notes: '', created: now(), ...v });
   };
   const fromSch = (r: any) => {
     const t = r.todo ? list('todo').find((x: any) => String(x.id) === String(r.todo)) : null;
     if (!r.isTodo) { if (t) patch('todo', t.id, { isSch: false }); if (r.todo) patch('sch', r.id, { todo: null }); return; }
-    const v = { text: r.title || 'Untitled', due: r.rec === 'Once' ? r.start || '' : t?.due || r.start || '', from: r.from || '', to: r.to || '', cat: r.cat || '', plc: r.plc || '', isSch: true };
+    const v = { text: r.title || 'Untitled', due: r.rec === 'Once' ? r.start || '' : t?.due || r.start || '', from: r.from || '', to: r.to || '', cat: r.cat || '', plc: placesOf(r.plc)[0] || '', isSch: true };
     if (t) { patch('todo', t.id, { ...v, edited: now() }); return; }
     const id = Date.now() + 2;
     add('todo', { id, status: 'Not started', created: now(), ...v });
