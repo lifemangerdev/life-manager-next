@@ -5,13 +5,14 @@ import { fmtDate, ld, today } from '@/lib/util';
 import { countBy, dreamDays, dreamsByMonth, dreamsByWeekday, dreamStreaks, dreamThemes, nightsWithDream } from '@/lib/dreams';
 import { nights, sleeps } from '@/lib/sleep';
 import { Card, ChartModeToggle, Empty, Pie, Stat, Stats, useChartMode } from './ui';
+import { DreamPatterns } from './DreamPatterns';
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const hrs = (m: number) => `${Math.floor(m / 60)}h ${String(Math.round(m % 60)).padStart(2, '0')}m`;
 
 /**
  * 📊 Lists › Sleep dream log › Analytics: how often you remember a dream (and streaks), dreams by month and weekday,
- * tags, 🔁 recurring themes (click one for its dreams) and, with sleep in the Time Tracker, how long you slept on
+ * tags, 🔁 recurring themes (click one for its dreams), 🧠 patterns found by AI and, with sleep in the Time Tracker, how long you slept on
  * mornings with a dream and without.
  */
 export function DreamAnalytics() {
@@ -85,6 +86,8 @@ export function DreamAnalytics() {
           </>
         ) : <p className="mu" style={{ margin: 0 }}>No word comes up in more than one dream yet.</p>}
       </Card>
+      {/* 🧠 Claude reads the dreams and finds their patterns */}
+      <DreamPatterns count={dreams.length} />
       {withD.length && without.length ? (
         <Card title="😴 Sleep and dreams (last 90 days, from the Time Tracker)">
           <Stats>
