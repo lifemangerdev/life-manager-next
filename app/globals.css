@@ -1462,3 +1462,4 @@ button.cchip.cchip-open{width:100%;min-width:0;min-height:0;margin:2px 0 0;paddi
 .lead-open small{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lead-name{font-weight:600;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .lead-name .logo{width:20px;height:20px}
+.ptags{display:grid;gap:4px;font-size:13px}

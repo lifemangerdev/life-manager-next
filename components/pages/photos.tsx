@@ -3,10 +3,10 @@ import { FormEvent, useCallback, useContext, useEffect, useRef, useState } from 
 import { fullPhoto, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, today } from '@/lib/util';
 import { AddPopup, Card, CopyBtn, Empty, Popup, SelBar, useSelection } from '../ui';
-import { isUrl } from '../Crud';
+import { Chips, isUrl } from '../Crud';
 import { NavCtx } from '@/lib/navigation';
 import { useScope } from '@/lib/scope';
-import { bizIds, jobLabel, inBiz } from '@/lib/config';
+import { bizIds, jobLabel, inBiz, type Field } from '@/lib/config';
 
 /** 👤 / 💼 which side a photo is on: Work (or a business's / job's), Both, else personal (older photos with nothing set). */
 export const photoSide = (x: any): 'life' | 'work' | 'both' => (x?.share === 'Both' ? 'both' : x?.share === 'Work' || bizIds(x).length ? 'work' : 'life');
@@ -14,6 +14,14 @@ export const photoSide = (x: any): 'life' | 'work' | 'both' => (x?.share === 'Bo
 export const photoInScope = (x: any, scope: string) => scope === 'all' || photoSide(x) === 'both' || photoSide(x) === scope;
 /** 📌 pinned photos first, then newest first. */
 const photoOrder = (a: any, b: any) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || String(b.date).localeCompare(String(a.date)) || b.id - a.id;
+
+/** 🏷️ A photo's tags read from its form: each picked tag (and any typed with commas), without a leading #. */
+const tagsFrom = (fd: FormData) => [...new Set(fd.getAll('tags').flatMap((v) => String(v).split(',')).map((t) => t.trim().replace(/^#+/, '')).filter(Boolean))];
+/** 🏷️ Tags box: as many as you like, picked from a searchable list of the tags already on your photos (and contacts' names), or typed new. */
+function TagPick({ tags, initial = [] }: { tags: string[]; initial?: string[] }) {
+  const f = { n: 'tags', l: 'Tags', t: 'chips', o: tags, oHint: '🏷️ Tag', from: [['con', 'name', '👤 Contact']], ph: 'Search or type a tag…', create: 'tag' } as unknown as Field;
+  return <Chips f={f} k="photoTags" initial={initial} />;
+}
 
 /** 📣 A post's platforms, status, date to post and link (once posted). */
 function SocialFields({ photo }: { photo?: any }) {
@@ -29,7 +37,7 @@ function SocialFields({ photo }: { photo?: any }) {
 }
 
 /** ✏️ A photo's details (date, caption, tags, Personal / Work, business or job), changed and then 💾 saved. */
-function PhotoEdit({ photo, onSave, social }: { photo: any; onSave: (ch: Record<string, any>) => Promise<void>; social?: boolean }) {
+function PhotoEdit({ photo, onSave, social, tags = [] }: { photo: any; onSave: (ch: Record<string, any>) => Promise<void>; social?: boolean; tags?: string[] }) {
   const [open, setOpen] = useState(false);
   const [msg, setMsg] = useState('');
   const [side, setSide] = useState<[string, string]>([photo.share || 'Personal', String(bizIds(photo)[0] || '')]);
@@ -40,7 +48,7 @@ function PhotoEdit({ photo, onSave, social }: { photo: any; onSave: (ch: Record<
     await onSave({
       date: String(fd.get('date') || photo.date),
       caption: String(fd.get('caption') || ''),
-      tags: [...new Set(String(fd.get('tags') || '').split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean))],
+      tags: tagsFrom(fd),
       share: side[0], biz: side[1] ? [side[1]] : [],
       ...(social ? { pstatus: String(fd.get('pstatus') || 'Idea'), platforms: fd.getAll('platforms').map(String), postOn: String(fd.get('postOn') || ''), postLink: String(fd.get('postLink') || '').trim() } : {}),
     });
@@ -50,7 +58,7 @@ function PhotoEdit({ photo, onSave, social }: { photo: any; onSave: (ch: Record<
     <form className="pedit" onSubmit={save}>
       <label>📅 Date<input type="date" name="date" defaultValue={photo.date} /></label>
       <label>💬 Caption<input name="caption" defaultValue={photo.caption || ''} /></label>
-      <label>🏷️ Tags<input name="tags" defaultValue={(photo.tags || []).join(', ')} placeholder="e.g. family, trip" /></label>
+      <div className="ptags" role="group" aria-label="Tags"><span>🏷️ Tags</span><TagPick tags={tags} initial={photo.tags || []} /></div>
       <PhotoSide share={side[0]} biz={side[1]} onChange={(a, b) => setSide([a, b])} />
       {social ? <SocialFields photo={photo} /> : null}
       <div className="modal-act" style={{ justifyContent: 'flex-start' }}>
@@ -375,6 +383,8 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
   const pool = fixedAlbum ? sided.filter((x) => x.album === fixedAlbum) : sided;
   const albums = [...new Set([...sided.map((x) => x.album), ...(scope === 'work' ? [] : S[ALBUMS_KEY] || [])])].sort();
   const tags = [...new Set(pool.flatMap((x) => x.tags || []))].sort();
+  // 🏷️ suggested when tagging: every tag on your photos
+  const allTags = [...new Set(photos.flatMap((x) => x.tags || []))].map(String).sort((a, b) => a.localeCompare(b));
   const list = pool
     .filter((x) => fixedAlbum || !album || x.album === album)
     .filter((x) => !tag || (x.tags || []).includes(tag))
@@ -396,7 +406,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       date: (fd.get('date') as string) || today(),
       album: fixedAlbum || String(fd.get('album') || '').trim() || 'General',
       caption: String(fd.get('caption') || ''),
-      tags: [...new Set(String(fd.get('tags') || '').split(',').map((t) => t.trim().replace(/^#/, '')).filter(Boolean))],
+      tags: tagsFrom(fd),
       // 👥 Personal / Work / Both, and a business or job
       ...(passport ? {} : { share: String(fd.get('share') || 'Personal'), ...(String(fd.get('biz') || '') ? { biz: [String(fd.get('biz'))] } : {}) }),
       ...(social ? { pstatus: String(fd.get('pstatus') || 'Idea'), platforms: fd.getAll('platforms').map(String), ...(String(fd.get('postOn') || '') ? { postOn: String(fd.get('postOn')) } : {}) } : {}),
@@ -466,7 +476,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
           <label>💬 {social ? 'Post copy / caption' : fixedAlbum ? 'Size / purpose' : 'Caption'}<input name="caption" placeholder={passport ? 'e.g. 35×45 mm, white background' : ''} /></label>
           {passport ? null : <PhotoSide names share={biz || social || scope === 'work' ? 'Work' : 'Personal'} biz={biz || ''} />}
           {social ? <SocialFields /> : null}
-          <label>🏷️ Tags<input name="tags" list="tagl" placeholder="e.g. family, trip — or a contact's name" autoComplete="off" /><datalist id="tagl">{tags.map((t) => <option key={t} value={t} />)}</datalist></label>
+          <div className="ptags" role="group" aria-label="Tags"><span>🏷️ Tags</span><TagPick tags={allTags} /></div>
           <button className="btn">Upload</button>
         </form>
         <div className="mu" style={{ fontSize: 12, marginTop: 8 }}>
@@ -562,7 +572,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
             ))}</p>
             {(cur.tags || []).length ? <p>{cur.tags.map((t: string) => <button key={t} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} onClick={() => { setTag(t); setOpen(null); }}>{cur.con ? '👤' : '#'} {t}</button>)}</p> : null}
             {fixedAlbum ? null : <AlbumMove key={cur.id} photo={cur} albums={albums} onMove={(album) => move(cur, album)} />}
-            {passport ? null : <PhotoEdit key={`edit-${cur.id}`} photo={cur} social={social} onSave={(ch) => savePhoto(cur, ch)} />}
+            {passport ? null : <PhotoEdit key={`edit-${cur.id}`} photo={cur} social={social} tags={allTags} onSave={(ch) => savePhoto(cur, ch)} />}
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} aria-pressed={!!cur.pinned} onClick={() => void savePhoto(cur, { pinned: cur.pinned ? undefined : Date.now() })}>{cur.pinned ? '📌 Unpin' : '📌 Pin to top'}</button>{' '}
             {onCover ? <><button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => onCover(cur)}>🖼️ Set as album cover</button>{' '}</> : null}
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} disabled={bgBusy} onClick={() => cutOut(cur)} title="Cut out the subject, on this device (the first time downloads a ~40 MB AI model)">✂️ {bgBusy ? 'Working…' : 'Remove background'}</button>{' '}
