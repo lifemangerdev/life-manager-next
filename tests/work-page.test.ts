@@ -13,7 +13,7 @@ const data: Record<string, any[]> = {
     { id: 4, name: 'Veg Supplier', share: 'Work', biz: ['7'] },
     { id: 5, name: 'Other Biz Vendor', share: 'Work', biz: ['8'] },
   ],
-  con: [{ id: 10, name: 'Chef Raju', side: 'Professional', biz: ['7'], bizRel: ['Team'] }, { id: 11, name: 'Mr Lead', side: 'Professional', biz: ['7'], bizRel: ['Lead'] }],
+  con: [{ id: 10, name: 'Chef Raju', side: 'Professional', biz: ['7'], bizRel: ['Team'] }, { id: 11, name: 'Mr Lead', side: 'Professional', biz: ['7'], bizRel: ['Lead'] }, { id: 12, name: 'Ms Customer', side: 'Professional', biz: ['7'], bizRel: ['Customer'] }],
 };
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
@@ -25,7 +25,7 @@ it('🏢 a business opens as a page: leads (hot / warm / cold), customers, vendo
   await act(async () => { createRoot(el).render(h(WorkPage, { bizKey: '7', title: '🏢 Owala Kitchen', onClose() {} })); });
   const page = () => document.body.textContent || '';
   const click = async (re: RegExp, sel = '[role=tab]') => { await act(async () => { ([...document.querySelectorAll(sel)].find((b) => re.test(b.textContent || '')) as HTMLButtonElement).click(); }); };
-  expect([...document.querySelectorAll('[aria-label="Business page"] [role=tab]')].map((b) => b.textContent)).toEqual(['🎯 Leads (3)', '🛒 Customers (1)', '🏪 Vendors (1)', '👥 Team (1)', '📝 Business plan (0/13)']);
+  expect([...document.querySelectorAll('[aria-label="Business page"] [role=tab]')].map((b) => b.textContent)).toEqual(['🎯 Leads (3)', '🛒 Customers (2)', '🏪 Vendors (1)', '👥 Team (1)', '📝 Business plan (0/13)']);
   // 🏢 Organizations and 👤 Contacts, each its own tab
   expect(page()).toContain('Cafe Hub'); expect(page()).toContain('Tea Point'); expect(page()).not.toContain('Mr Lead');
   await click(/👤 Contacts \(1\)/);
@@ -54,7 +54,11 @@ it('👥 Relationships › 🎯 Leads and 🛒 Customers: their own pages (Work)
   expect(el.textContent).toContain('Cafe Hub');
   expect(el.textContent).not.toContain('Big Corp');
   await act(async () => { root.render(h(RelCustomers)); });
-  expect(el.textContent).toContain('Big Corp');
+  // 🛒 Customers: 🏢 Organizations and 👤 Contacts tabs, as in Leads
+  expect([...el.querySelectorAll('[aria-label="Customer kind"] [role=tab]')].map((b) => b.textContent)).toEqual(['🏢 Organizations (1)', '👤 Contacts (1)']);
+  expect(el.textContent).toContain('Big Corp'); expect(el.textContent).not.toContain('Ms Customer');
+  await act(async () => { ([...el.querySelectorAll('[aria-label="Customer kind"] [role=tab]')][1] as HTMLButtonElement).click(); });
+  expect(el.textContent).toContain('Ms Customer'); expect(el.textContent).not.toContain('Big Corp');
 });
 
 it('📊 Leads analytics, for All and for each business / job; a lead contacts table leaves out the personal columns', async () => {

@@ -86,17 +86,23 @@ export function LeadsView({ bizKey }: { bizKey?: string }) {
   )} />;
 }
 
-/** 🛒 Customers (organizations and people): of one business / job (`bizKey`), or of all your work. */
+/** 🛒 Customers of one business / job (`bizKey`), or of all your work: 🏢 Organizations and 👤 Contacts, each its own tab (as in 🎯 Leads). */
 export function CustomersView({ bizKey }: { bizKey?: string }) {
   const { list } = useStore();
+  const [kind, setKind] = useState<'org' | 'con'>('org');
   const mine = useMine(bizKey);
   const custOrgs = list('ven').filter((v: any) => mine(v) && isCustOrg(v)), custPeople = list('con').filter((c: any) => mine(c) && hasWorkRole(c, 'Customer'));
   return (
     <>
-      {section('🏢 Organizations', custOrgs.length)}
-      <Crud key={`ven-cust-${bizKey}`} k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && isCustOrg(v)} defaults={orgNew(bizKey, { lstat: 'Customer' })} addLabel="Add customer" empty="No customer organizations yet." />
-      {section('👤 People', custPeople.length)}
-      <Crud key={`con-cust-${bizKey}`} k="con" anySide editable confirmDelete="contact" filter={(c) => mine(c) && hasWorkRole(c, 'Customer')} defaults={conNew(bizKey, 'Customer')} addLabel="Add customer" empty="No people as customers yet." />
+      <div className="sub" role="tablist" aria-label="Customer kind">
+        <button type="button" role="tab" aria-selected={kind === 'org'} className={kind === 'org' ? 'on' : ''} onClick={() => setKind('org')}>🏢 Organizations ({custOrgs.length})</button>
+        <button type="button" role="tab" aria-selected={kind === 'con'} className={kind === 'con' ? 'on' : ''} onClick={() => setKind('con')}>👤 Contacts ({custPeople.length})</button>
+      </div>
+      {kind === 'org' ? (
+        <Crud key={`ven-cust-${bizKey}`} k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && isCustOrg(v)} defaults={orgNew(bizKey, { lstat: 'Customer' })} addLabel="Add customer organization" empty="No customer organizations yet." />
+      ) : (
+        <Crud key={`con-cust-${bizKey}`} k="con" anySide editable confirmDelete="contact" filter={(c) => mine(c) && hasWorkRole(c, 'Customer')} defaults={conNew(bizKey, 'Customer')} addLabel="Add customer contact" empty="No contacts as customers yet." />
+      )}
     </>
   );
 }
@@ -107,7 +113,6 @@ const orgNew = (bizKey: string | undefined, extra: Record<string, any>) => ({ sh
 const conNew = (bizKey: string | undefined, rel: string) => ({ side: 'Professional', ...(bizKey ? { biz: [bizKey] } : {}), bizRel: [rel] });
 // 🎯 not in a lead contacts table: Personal or professional?, Professional relationship, Team status, Nickname, Personal relation, Closeness
 export const LEAD_CON_HIDE = ['side', 'bizRel', 'teamStatus', 'nick', 'rel', 'close'];
-const section = (h: string, n: number) => <h4 style={{ margin: '14px 0 6px' }}>{h} <span className="mu">({n})</span></h4>;
 
 /** Work › businesses and current jobs, for tabs: [key ("<id>" / "wk:<id>"), "🏢 name"]. */
 export function useWorkTabs(): [string, string][] {
