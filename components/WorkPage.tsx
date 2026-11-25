@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { bizIds, inBiz, naturesOf, isCustOrg, isLeadOrg, jobLabel, leadIc, leadStatus } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { Crud } from './Crud';
-import { hasWorkRole } from './pages/people';
+import { hasWorkRole, useContactPage } from './pages/people';
 import { Card, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed } from './ui';
 
 /*
@@ -59,6 +59,7 @@ export function LeadsView({ bizKey }: { bizKey?: string }) {
   const { list } = useStore();
   const [kind, setKind] = useState<'org' | 'con'>('org');
   const [heat, setHeat] = useState('');
+  const conPage = useContactPage();
   const mine = useMine(bizKey);
   const leadOrgs = list('ven').filter((v: any) => mine(v) && isLeadOrg(v)), leadPeople = list('con').filter((c: any) => mine(c) && hasWorkRole(c, 'Lead'));
   const isHeat = (v: any, h: string) => String(leadStatus(v)).endsWith(h);
@@ -78,10 +79,11 @@ export function LeadsView({ bizKey }: { bizKey?: string }) {
         <Crud key={`ven-lead-${bizKey}-${heat}`} k="ven" anySide editable confirmDelete="organization" ownView={[leadBoardView]} filter={(v) => mine(v) && isLeadOrg(v) && (!heat || isHeat(v, heat))}
           defaults={orgNew(bizKey, { lstat: heat ? `Interested lead › ${heat}` : 'Not contacted' })} addLabel="Add organization lead" empty={heat ? `No ${heat.toLowerCase()}s yet.` : 'No organizations as leads yet: ＋ add one that could become a customer.'} />
       </> : (
-        <Crud key={`con-lead-${bizKey}`} k="con" anySide editable confirmDelete="contact" ownView={[contactLeadBoardView]} filter={(c) => mine(c) && hasWorkRole(c, 'Lead')}
+        <Crud key={`con-lead-${bizKey}`} k="con" anySide editable confirmDelete="contact" {...conPage.props} ownView={[contactLeadBoardView]} filter={(c) => mine(c) && hasWorkRole(c, 'Lead')}
           // a lead's table: who they are as a lead, not their personal side (still in their form and page)
           tableHide={LEAD_CON_HIDE} defaults={conNew(bizKey, 'Lead')} addLabel="Add contact lead" empty="No contacts as leads yet: ＋ add a person who could become a customer." />
       )}
+      {conPage.page}
     </>
   )} />;
 }
@@ -90,6 +92,7 @@ export function LeadsView({ bizKey }: { bizKey?: string }) {
 export function CustomersView({ bizKey }: { bizKey?: string }) {
   const { list } = useStore();
   const [kind, setKind] = useState<'org' | 'con'>('org');
+  const conPage = useContactPage();
   const mine = useMine(bizKey);
   const custOrgs = list('ven').filter((v: any) => mine(v) && isCustOrg(v)), custPeople = list('con').filter((c: any) => mine(c) && hasWorkRole(c, 'Customer'));
   return (
@@ -101,8 +104,9 @@ export function CustomersView({ bizKey }: { bizKey?: string }) {
       {kind === 'org' ? (
         <Crud key={`ven-cust-${bizKey}`} k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && isCustOrg(v)} defaults={orgNew(bizKey, { lstat: 'Customer' })} addLabel="Add customer organization" empty="No customer organizations yet." />
       ) : (
-        <Crud key={`con-cust-${bizKey}`} k="con" anySide editable confirmDelete="contact" filter={(c) => mine(c) && hasWorkRole(c, 'Customer')} defaults={conNew(bizKey, 'Customer')} addLabel="Add customer contact" empty="No contacts as customers yet." />
+        <Crud key={`con-cust-${bizKey}`} k="con" anySide editable confirmDelete="contact" {...conPage.props} filter={(c) => mine(c) && hasWorkRole(c, 'Customer')} defaults={conNew(bizKey, 'Customer')} addLabel="Add customer contact" empty="No contacts as customers yet." />
       )}
+      {conPage.page}
     </>
   );
 }
@@ -127,6 +131,7 @@ export function useWorkTabs(): [string, string][] {
 export function WorkPage({ bizKey, title, photo, onClose }: { bizKey: string; title: string; photo?: React.ReactNode; onClose: () => void }) {
   const { list } = useStore();
   const [tab, setTab] = useState<Tab>('leads');
+  const conPage = useContactPage();
   const mine = (r: any) => inBiz(r, bizKey) && !r.arch;
   const orgs = list('ven').filter(mine), people = list('con').filter(mine);
   const leadOrgs = orgs.filter(isLeadOrg), custOrgs = orgs.filter(isCustOrg), venOrgs = orgs.filter((v: any) => !isLeadOrg(v) && !isCustOrg(v));
@@ -144,8 +149,9 @@ export function WorkPage({ bizKey, title, photo, onClose }: { bizKey: string; ti
       {tab === 'plan' ? <BizPlan bizKey={bizKey} /> : tab === 'leads' ? <LeadsView bizKey={bizKey} /> : tab === 'cust' ? <CustomersView bizKey={bizKey} /> : tab === 'ven' ? (
         <Crud key="ven-ven" k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && !isLeadOrg(v) && !isCustOrg(v)} defaults={orgNew(bizKey, { lstat: 'Not a lead' })} addLabel="Add vendor" empty="No vendors yet for this one." />
       ) : (
-        <Crud key="con-team" k="con" anySide editable confirmDelete="contact" filter={(c) => mine(c) && hasWorkRole(c, 'Team')} defaults={conNew(bizKey, 'Team')} addLabel="Add team member" empty="No team members yet." />
+        <Crud key="con-team" k="con" anySide editable confirmDelete="contact" {...conPage.props} filter={(c) => mine(c) && hasWorkRole(c, 'Team')} defaults={conNew(bizKey, 'Team')} addLabel="Add team member" empty="No team members yet." />
       )}
+      {conPage.page}
     </FullView>
   );
 }

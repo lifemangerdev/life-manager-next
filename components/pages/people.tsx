@@ -4,10 +4,10 @@ import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react
 import { VendorDirectory } from './lists';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
 import { photoToAlbum, useStore } from '@/lib/store';
-import { BIZ_CATS_KEY, bizIds, C, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz, delegIds } from '@/lib/config';
+import { BIZ_CATS_KEY, bizIds, C, type Field, inBiz, jobLabel, LANGUAGES, relCatOptions, tabBiz, delegIds } from '@/lib/config';
 import { cm, daysUntilAnnual, fmtDate, ld, money, today, ym } from '@/lib/util';
-import { Card, ChartModeToggle, Empty, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { GroupedCards, LinkText, AttImg, Avatar, Crud, Hint, isUrl, readFileField, setFieldValue, SearchPick } from '../Crud';
+import { Card, ChartModeToggle, Empty, FullView, ListOrAnalytics, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
+import { GroupedCards, LinkText, AttImg, Avatar, Crud, Hint, isUrl, readFileField, setFieldValue, SearchPick, RichText, fieldVal, exportCell, fieldApplies } from '../Crud';
 import { guessGender } from '@/lib/gender-guess';
 import { syncBackLinks } from '@/lib/backlinks';
 import { FOLLOW_EVERY, followDue } from '@/lib/today';
@@ -238,7 +238,7 @@ export function Comments({ k, id, name }: { k: string; id: any; name: string }) 
   );
 }
 
-export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: () => void; vendor?: boolean }) {
+export function Ledger({ contact, onClose, vendor, noComments }: { contact: any; onClose: () => void; vendor?: boolean; noComments?: boolean }) {
   const { list } = useStore();
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -332,10 +332,54 @@ export function Ledger({ contact, onClose, vendor }: { contact: any; onClose: ()
             <TimeSpent rows={timeWith(list, contact.name)} empty={`No time logged with ${contact.name} yet. In the Time Tracker, add them under “With” on an entry.`} />
           </>
         )}
-        <Comments k={vendor ? 'ven' : 'con'} id={contact.id} name={contact.name} />
+        {noComments ? null : <Comments k={vendor ? 'ven' : 'con'} id={contact.id} name={contact.name} />}
       </div>
     </div>
   );
+}
+
+/** 👤 A contact's own page (click a contact): photo, every filled-in detail, notes, 📒 ledger & time, and 💬 comments. */
+export function ContactPage({ contact, onClose, onEdit }: { contact: any; onClose: () => void; onEdit?: () => void }) {
+  const { list } = useStore();
+  const [ledger, setLedger] = useState(false);
+  const c = list('con').find((x: any) => String(x.id) === String(contact.id)) || contact;
+  const shown = (f: Field): ReactNode => {
+    if (f.t === 'checkbox') return fieldVal(f, c) ? (f.yn ? f.yn[0] : 'Yes') : null;
+    const v = exportCell(f, c, list);
+    if (v === '' || v === null || v === undefined) return null;
+    if (f.t === 'date') return fmtDate(String(v));
+    if (f.t === 'number' && f.m) return money(+v);
+    const t = String(v);
+    return isUrl(t) ? <LinkText text={t} /> : t;
+  };
+  const facts = C.con.f
+    .filter((f) => f !== C.con.f[0] && f.n !== 'notes' && !['file', 'password'].includes(f.t || '') && !f.hide && !f.mask && fieldApplies(f, c))
+    .map((f) => [f, shown(f)] as const)
+    .filter(([, v]) => v !== null);
+  const name = String(c.name || 'Contact');
+  return (
+    <FullView title={<span className="withpic">{c.photo ? <AttImg att={c.photo} alt="" className="logo" /> : null}{name}</span>} onClose={onClose} onEdit={onEdit}>
+      <div className="sect-page con-page">
+        {c.photo ? <AttImg att={c.photo} alt={name} className="sect-cover" /> : null}
+        <SocialLinks r={c} />
+        {facts.length ? <dl className="kv">{facts.map(([f, v]) => <div key={f.n}><dt>{f.ic} {f.l}</dt><dd>{v}</dd></div>)}</dl> : <p className="mu">No details yet: ✏️ Edit to add some.</p>}
+        {c.notes ? <section><h3>🗒️ Notes</h3><RichText text={String(c.notes)} /></section> : null}
+        <div><button type="button" className="fclear" onClick={() => setLedger(true)}>📒 Ledger & time together</button></div>
+        <Comments k="con" id={c.id} name={name} />
+      </div>
+      {ledger ? <Ledger contact={c} onClose={() => setLedger(false)} noComments /> : null}
+    </FullView>
+  );
+}
+
+/** A contacts list's click-to-open page: spread `props` on its Crud and render `page`. ✏️ Edit on the page opens the usual form. */
+export function useContactPage() {
+  const [open, setOpen] = useState<any>(null);
+  const api = useRef<{ edit: (r: any) => void } | null>(null);
+  return {
+    props: { onOpen: (c: any) => setOpen(c), openInTable: 'Open contact page', controller: (a: { edit: (r: any) => void }) => { api.current = a; } },
+    page: open ? <ContactPage contact={open} onClose={() => setOpen(null)} onEdit={() => { const c = open; setOpen(null); api.current?.edit(c); }} /> : null,
+  };
 }
 
 /** People you know of but haven't met — authors, directors, artists… — with what of theirs is in your lists. */
@@ -1212,6 +1256,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
   const scope = useScope();
   const { S, list, add, patch, del } = useStore();
   const [ledger, setLedger] = useState<any>(null);
+  const conPage = useContactPage();
   const [showArch, setShowArchState] = useState(false);
   useEffect(() => { try { setShowArchState(localStorage.getItem('lifemgr-con-arch') === '1'); } catch {} }, []);
   const setShowArch = (v: boolean) => { setShowArchState(v); try { localStorage.setItem('lifemgr-con-arch', v ? '1' : '0'); } catch {} };
@@ -1419,7 +1464,8 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
             }).catch(() => {}), 700);
           }
         }}
-        onOpen={(c) => setLedger(c)}
+        // 👤 click a contact: its own page (details, 💬 comments); ✏️ Edit there opens the form
+        {...conPage.props}
         bulk={(rows, clear) => (
           <>
             <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
@@ -1459,6 +1505,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
         ) : null;
       })()}
       {ledger && !archived ? <Ledger contact={ledger} onClose={() => setLedger(null)} /> : null}
+      {archived ? null : conPage.page}
     </>
   );
   const teamStatusTabs = (biz: string) => {
