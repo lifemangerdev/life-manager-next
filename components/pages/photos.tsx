@@ -3,7 +3,7 @@ import { FormEvent, useCallback, useContext, useEffect, useRef, useState } from 
 import { fullPhoto, photoDB, shrinkImage, useFullSrc, usePhotos, useStore } from '@/lib/store';
 import { fmtDate, today } from '@/lib/util';
 import { AddPopup, Card, CopyBtn, Empty, Popup, SelBar, useSelection } from '../ui';
-import { Chips, isUrl } from '../Crud';
+import { Chips, isUrl, LinkText } from '../Crud';
 import { NavCtx } from '@/lib/navigation';
 import { useScope } from '@/lib/scope';
 import { bizIds, jobLabel, inBiz, type Field } from '@/lib/config';
@@ -48,6 +48,7 @@ function PhotoEdit({ photo, onSave, social, tags = [] }: { photo: any; onSave: (
     await onSave({
       date: String(fd.get('date') || photo.date),
       caption: String(fd.get('caption') || ''),
+      notes: String(fd.get('notes') || '').trim(),
       tags: tagsFrom(fd),
       share: side[0], biz: side[1] ? [side[1]] : [],
       ...(social ? { pstatus: String(fd.get('pstatus') || 'Idea'), platforms: fd.getAll('platforms').map(String), postOn: String(fd.get('postOn') || ''), postLink: String(fd.get('postLink') || '').trim() } : {}),
@@ -59,6 +60,7 @@ function PhotoEdit({ photo, onSave, social, tags = [] }: { photo: any; onSave: (
     <form className="pedit" onSubmit={save} ref={(el) => { if (el && !el.dataset.shown) { el.dataset.shown = '1'; el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); } }}>
       <label>📅 Date<input type="date" name="date" defaultValue={photo.date} /></label>
       <label>💬 Caption<input name="caption" defaultValue={photo.caption || ''} /></label>
+      <label>🗒️ Notes<textarea name="notes" rows={3} defaultValue={photo.notes || ''} placeholder="Anything about this photo: who, where, the story…" /></label>
       <div className="ptags" role="group" aria-label="Tags"><span>🏷️ Tags</span><TagPick tags={tags} initial={photo.tags || []} /></div>
       <PhotoSide share={side[0]} biz={side[1]} onChange={(a, b) => setSide([a, b])} />
       {social ? <SocialFields photo={photo} /> : null}
@@ -304,6 +306,13 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
   const [q, setQ] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [open, setOpen] = useState<number | null>(null);
+  // 📋 the photo just copied (✓ on its tile for a moment)
+  const [copied, setCopied] = useState<number | null>(null);
+  const copyOne = async (x: any) => {
+    const how = await copyPhoto(x);
+    if (!how) { alert('Couldn’t copy this photo here. Try ⬇️ Download instead.'); return; }
+    setCopied(x.id); setTimeout(() => setCopied((c) => (c === x.id ? null : c)), 1500);
+  };
   const [show, setShow] = useState<number | null>(null); // ▶ the slideshow, from this photo (index in the list shown)
   const [msg, setMsg] = useState('');
   const [askDel, setAskDel] = useState(false);
@@ -390,7 +399,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
     .filter((x) => fixedAlbum || !album || x.album === album)
     .filter((x) => !tag || (x.tags || []).includes(tag))
     // 🔍 the search: caption, album, tags, file name, date, post text
-    .filter((x) => { const w = q.trim().toLowerCase(); if (!w) return true; const hay = [x.caption, x.album, ...(x.tags || []), x.name, x.date, x.date ? fmtDate(x.date) : '', x.pstatus].filter(Boolean).join(' ').toLowerCase(); return w.split(/\s+/).every((t) => hay.includes(t)); })
+    .filter((x) => { const w = q.trim().toLowerCase(); if (!w) return true; const hay = [x.caption, x.notes, x.album, ...(x.tags || []), x.name, x.date, x.date ? fmtDate(x.date) : '', x.pstatus].filter(Boolean).join(' ').toLowerCase(); return w.split(/\s+/).every((t) => hay.includes(t)); })
     .filter((x) => !social || !postSt || (x.pstatus || 'Idea') === postSt)
     .sort(photoOrder);
   const cur = open ? pool.find((x) => x.id === open) : null;
@@ -407,6 +416,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       date: (fd.get('date') as string) || today(),
       album: fixedAlbum || String(fd.get('album') || '').trim() || 'General',
       caption: String(fd.get('caption') || ''),
+      notes: String(fd.get('notes') || '').trim(),
       tags: tagsFrom(fd),
       // 👥 Personal / Work / Both, and a business or job
       ...(passport ? {} : { share: String(fd.get('share') || 'Personal'), ...(String(fd.get('biz') || '') ? { biz: [String(fd.get('biz'))] } : {}) }),
@@ -475,6 +485,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
             </label>
           )}
           <label>💬 {social ? 'Post copy / caption' : fixedAlbum ? 'Size / purpose' : 'Caption'}<input name="caption" placeholder={passport ? 'e.g. 35×45 mm, white background' : ''} /></label>
+          {passport ? null : <label>🗒️ Notes (optional)<textarea name="notes" rows={2} placeholder="Anything about this photo: who, where, the story…" /></label>}
           {passport ? null : <PhotoSide names share={biz || social || scope === 'work' ? 'Work' : 'Personal'} biz={biz || ''} />}
           {social ? <SocialFields /> : null}
           <div className="ptags" role="group" aria-label="Tags"><span>🏷️ Tags</span><TagPick tags={allTags} /></div>
@@ -503,7 +514,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       ) : null}
       {pool.length ? (
         <div className="lbar">
-          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Search photos: caption, album, tag, date…" aria-label="Search photos" style={{ flex: '1 1 200px', maxWidth: 340 }} />
+          <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔍 Search photos: caption, notes, album, tag, date…" aria-label="Search photos" style={{ flex: '1 1 200px', maxWidth: 340 }} />
           {tags.length ? <button type="button" className={'fclear' + (tag ? ' set' : '')} aria-expanded={filtersOpen} onClick={() => setFiltersOpen((open) => !open)}>🔎 Filter{tag ? ' (active)' : ''}</button> : null}
           <div style={{ flex: 1 }} />
           {list.length ? <button type="button" className="fclear slide-btn" onClick={() => setShow(0)} title="Play the photos shown, one after another">▶ Slideshow</button> : null}
@@ -544,6 +555,8 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
                     <img src={x.th || x.data || x.url} alt={x.caption} loading="lazy" decoding="async" referrerPolicy="no-referrer"
                       onLoad={(e) => { const im = e.currentTarget; if (im.naturalWidth && im.naturalHeight) { const r = im.naturalWidth / im.naturalHeight; if (Math.abs((ratios[x.id] || 0) - r) > 0.01) setRatios((m) => ({ ...m, [x.id]: r })); } }} />
                     {(() => { const u = photoUses(x, listOf)[0]; return u && u.ic !== '🖼️' ? <i className="puse" title={u.l} aria-label={u.l}>{u.ic}</i> : null; })()}
+                    {/* 📋 on hover: the photo itself, copied to paste anywhere */}
+                    <i role="button" tabIndex={0} className="pcopy" title="Copy photo" aria-label="Copy photo" onClick={(e) => { e.stopPropagation(); copyOne(x); }} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); copyOne(x); } }}>{copied === x.id ? '✓' : '📋'}</i>
                     {x.pinned ? <i className="ppin" title="Pinned to the top" aria-label="Pinned">📌</i> : null}
                     {social ? <i className="pstat" title={`${x.pstatus || 'Idea'}${x.postOn ? ` · ${fmtDate(x.postOn)}` : ''}`}>{POST_IC[x.pstatus || 'Idea']} {x.pstatus || 'Idea'}</i> : null}
                     {x.caption ? <span className="jg-cap">{x.caption}</span> : null}
@@ -567,6 +580,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
             <img src={curSrc} alt={cur.caption} referrerPolicy="no-referrer" />
             <p><b>{fmtDate(cur.date)}</b> · 📁 {cur.album}{cur.url ? <> · <a href={cur.url} target="_blank" rel="noopener noreferrer">🔗 Open link</a> <CopyBtn text={cur.url} /></> : null}</p>
             {cur.caption ? <p>{cur.caption}</p> : null}
+            {cur.notes ? <p className="pnotes">🗒️ <LinkText text={cur.notes} /></p> : null}
             <p className="puses">📍 <span className="mu">From / used in:</span> {photoUses(cur, listOf).map((u, i) => (
               u.go ? <button key={i} type="button" className="tag" style={{ cursor: 'pointer', border: 0 }} title={`Open ${u.l}`} onClick={() => { setOpen(null); nav(...u.go!); }}>{u.ic} {u.l}</button>
                 : <span key={i} className="tag">{u.ic} {u.l}</span>
@@ -578,6 +592,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
             {onCover ? <><button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => onCover(cur)}>🖼️ Set as album cover</button>{' '}</> : null}
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} disabled={bgBusy} onClick={() => cutOut(cur)} title="Cut out the subject, on this device (the first time downloads a ~40 MB AI model)">✂️ {bgBusy ? 'Working…' : 'Remove background'}</button>{' '}
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => void downloadPhoto(cur)}>⬇️ Download</button>{' '}
+            <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => void copyOne(cur)}>{copied === cur.id ? '✓ Copied' : '📋 Copy photo'}</button>{' '}
             <button className="btn" onClick={() => { setOpen(null); setBg(''); }}>Close</button>{' '}
             <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { const at = Math.max(0, list.findIndex((x) => x.id === cur.id)); setOpen(null); setShow(at); }}>▶ Slideshow from here</button>{' '}
             <button className="btn" style={{ background: 'var(--rd)' }} onClick={() => setAskDel(true)}>Delete</button>
@@ -616,6 +631,28 @@ function dayGroups(list: any[]): [string, any[]][] {
     if (last && last[0] === label) last[1].push(x); else out.push([label, [x]]);
   }
   return out;
+}
+
+/** 📋 Copies a photo (its full image) to the clipboard as a picture; a linked photo the site won't hand over is copied as its link. */
+export async function copyPhoto(p: any): Promise<'image' | 'link' | ''> {
+  const full = await fullPhoto(p);
+  const src = full?.data || full?.url || full?.th || p?.th || p?.url;
+  if (!src) return '';
+  // the clipboard takes PNG: drawn onto a canvas (handed over as a promise, so Safari keeps the click's permission)
+  const png = new Promise<Blob>((ok, no) => {
+    const im = new Image();
+    im.crossOrigin = 'anonymous';
+    im.onload = () => { const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext('2d')!.drawImage(im, 0, 0); c.toBlob((b) => (b ? ok(b) : no(new Error('no image'))), 'image/png'); };
+    im.onerror = () => no(new Error('no image'));
+    im.src = src;
+  });
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    return 'image';
+  } catch {
+    if (!src.startsWith('data:')) { try { await navigator.clipboard.writeText(src); return 'link'; } catch {} }
+    return '';
+  }
 }
 
 /** ⬇️ Saves a photo to this device: its full image (fetched if only the thumbnail is here), named after its caption and date. */
