@@ -1,4 +1,5 @@
 'use client';
+import { leadBoardView } from './LeadBoard';
 import { useState } from 'react';
 import { bizIds, inBiz, naturesOf, isCustOrg, isLeadOrg, jobLabel, leadIc, leadStatus } from '@/lib/config';
 import { useStore } from '@/lib/store';
@@ -73,7 +74,8 @@ export function LeadsView({ bizKey }: { bizKey?: string }) {
         <div className="sub" role="tablist" aria-label="Lead heat">
           {HEAT.map(([h, l]) => <button key={h || 'all'} type="button" role="tab" aria-selected={heat === h} className={heat === h ? 'on' : ''} onClick={() => setHeat(h)}>{l} ({h ? leadOrgs.filter((v: any) => isHeat(v, h)).length : leadOrgs.length})</button>)}
         </div>
-        <Crud key={`ven-lead-${bizKey}-${heat}`} k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && isLeadOrg(v) && (!heat || isHeat(v, heat))}
+        {/* 📋 Board: a column per lead status, drag a card to move it */}
+        <Crud key={`ven-lead-${bizKey}-${heat}`} k="ven" anySide editable confirmDelete="organization" ownView={[leadBoardView]} filter={(v) => mine(v) && isLeadOrg(v) && (!heat || isHeat(v, heat))}
           defaults={orgNew(bizKey, { lstat: heat ? `Interested lead › ${heat}` : 'Not contacted' })} addLabel="Add organization lead" empty={heat ? `No ${heat.toLowerCase()}s yet.` : 'No organizations as leads yet: ＋ add one that could become a customer.'} />
       </> : (
         <Crud key={`con-lead-${bizKey}`} k="con" anySide editable confirmDelete="contact" filter={(c) => mine(c) && hasWorkRole(c, 'Lead')}

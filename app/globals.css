@@ -1448,3 +1448,17 @@ button.cchip.cchip-open{width:100%;min-width:0;min-height:0;margin:2px 0 0;paddi
 
 /* 🧠 Dream log › AI patterns */
 .dream-ai h4{margin:14px 0 4px;font-size:14px}.dream-ai ul{margin:0;padding-left:20px}.dream-ai li{margin:3px 0}.dream-ai p{margin:0}.dream-ai-tags{display:flex;flex-wrap:wrap;gap:6px}
+
+/* 📋 Leads › Board: a column per lead status */
+.lead-board{display:flex;gap:12px;overflow-x:auto;align-items:flex-start;padding-bottom:8px}
+.lead-col{flex:0 0 270px;background:color-mix(in srgb,var(--bd) 35%,transparent);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:8px;min-height:80px;border:2px dashed transparent}
+.lead-col.over{border-color:var(--ac)}
+.lead-col header{display:flex;justify-content:space-between;align-items:center;padding:2px 4px;font-size:13px}
+.lead-n{font-size:12px;color:var(--mu);background:var(--sf);border-radius:999px;padding:0 8px}
+.lead-card{display:flex;gap:8px;align-items:flex-start;background:var(--sf);border:1px solid var(--bd);border-radius:12px;padding:9px 10px;cursor:grab}
+.lead-card.picked{border-color:var(--ac)}
+.lead-card input{width:auto;margin:3px 0 0}
+.lead-open{all:unset;cursor:pointer;display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.lead-open small{font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lead-name{font-weight:600;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
+.lead-name .logo{width:20px;height:20px}
