@@ -6,6 +6,7 @@ import { Crud, Hint } from '../Crud';
 import { inBiz, jobLabel } from '@/lib/config';
 import { useState } from 'react';
 import { WorkPage } from '../WorkPage';
+import { isBizRel } from './people';
 // 👥 Relationships › Leads / Customers (loaded with the Work pages)
 export { RelCustomers, RelLeads } from '../WorkPage';
 
@@ -88,12 +89,8 @@ export function Business() {
   // 🏢 a business opens as its page: leads, customers, vendors, team
   const [open, setOpen] = useState<any>(null);
   const r = list('biz');
-  const customersOf = (b: any) => list('con').filter((c: any) => {
-    const selected = ([] as string[]).concat(c.bizRel || []).filter((value) => ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'].includes(value));
-    if (selected.length) return selected.includes('Customer') && inBiz(c, b.id);
-    const workRole = [].concat(c.prel || []).concat([].concat(c.rel || [])).concat([].concat(c.bizRel || [])).map((v: any) => String(v).split(' › ')[0] === 'Customer' ? 'Customer' : String(v));
-    return (workRole.includes('Professional › Customer') || workRole.includes('Customer')) && inBiz(c, b.id) || c.isCust && String(c.custOf) === String(b.id);
-  });
+  // 🛒 the same test as Relationships › Customers
+  const customersOf = (b: any) => list('con').filter((c: any) => !c.arch && inBiz(c, b.id) && isBizRel(c, 'Customer'));
   const active = r.filter((b: any) => b.status === 'Active');
   return (
     <Tabbed

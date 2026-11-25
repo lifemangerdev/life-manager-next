@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { bizIds, inBiz, naturesOf, isCustOrg, isLeadOrg, jobLabel, leadIc, leadStatus } from '@/lib/config';
 import { useStore } from '@/lib/store';
 import { Crud } from './Crud';
-import { hasWorkRole, useContactPage } from './pages/people';
+import { hasWorkRole, isBizRel, useContactPage } from './pages/people';
 import { Card, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed } from './ui';
 
 /*
@@ -64,7 +64,7 @@ export function LeadsView({ bizKey }: { bizKey?: string }) {
   const leadOrgs = list('ven').filter((v: any) => mine(v) && isLeadOrg(v)), leadPeople = list('con').filter((c: any) => mine(c) && hasWorkRole(c, 'Lead'));
   const isHeat = (v: any, h: string) => String(leadStatus(v)).endsWith(h);
   // 📊 Analytics: these leads (all of your work's, or this business's / job's), next to their customers
-  const custOrgs = list('ven').filter((v: any) => mine(v) && isCustOrg(v)), custPeople = list('con').filter((c: any) => mine(c) && hasWorkRole(c, 'Customer'));
+  const custOrgs = list('ven').filter((v: any) => mine(v) && isCustOrg(v)), custPeople = list('con').filter((c: any) => mine(c) && isBizRel(c, 'Customer'));
   return <ListOrAnalytics analytics={<LeadAnalytics orgs={leadOrgs} people={leadPeople} customers={custOrgs.length + custPeople.length} />} list={(
     <>
       <div className="sub" role="tablist" aria-label="Lead kind">
@@ -94,7 +94,7 @@ export function CustomersView({ bizKey }: { bizKey?: string }) {
   const [kind, setKind] = useState<'org' | 'con'>('org');
   const conPage = useContactPage();
   const mine = useMine(bizKey);
-  const custOrgs = list('ven').filter((v: any) => mine(v) && isCustOrg(v)), custPeople = list('con').filter((c: any) => mine(c) && hasWorkRole(c, 'Customer'));
+  const custOrgs = list('ven').filter((v: any) => mine(v) && isCustOrg(v)), custPeople = list('con').filter((c: any) => mine(c) && isBizRel(c, 'Customer'));
   return (
     <>
       <div className="sub" role="tablist" aria-label="Customer kind">
@@ -104,7 +104,7 @@ export function CustomersView({ bizKey }: { bizKey?: string }) {
       {kind === 'org' ? (
         <Crud key={`ven-cust-${bizKey}`} k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && isCustOrg(v)} defaults={orgNew(bizKey, { lstat: 'Customer' })} addLabel="Add customer organization" empty="No customer organizations yet." />
       ) : (
-        <Crud key={`con-cust-${bizKey}`} k="con" anySide editable confirmDelete="contact" {...conPage.props} filter={(c) => mine(c) && hasWorkRole(c, 'Customer')} defaults={conNew(bizKey, 'Customer')} addLabel="Add customer contact" empty="No contacts as customers yet." />
+        <Crud key={`con-cust-${bizKey}`} k="con" anySide editable confirmDelete="contact" {...conPage.props} filter={(c) => mine(c) && isBizRel(c, 'Customer')} defaults={conNew(bizKey, 'Customer')} addLabel="Add customer contact" empty="No contacts as customers yet." />
       )}
       {conPage.page}
     </>
@@ -135,7 +135,7 @@ export function WorkPage({ bizKey, title, photo, onClose }: { bizKey: string; ti
   const mine = (r: any) => inBiz(r, bizKey) && !r.arch;
   const orgs = list('ven').filter(mine), people = list('con').filter(mine);
   const leadOrgs = orgs.filter(isLeadOrg), custOrgs = orgs.filter(isCustOrg), venOrgs = orgs.filter((v: any) => !isLeadOrg(v) && !isCustOrg(v));
-  const leadPeople = people.filter((c: any) => hasWorkRole(c, 'Lead')), custPeople = people.filter((c: any) => hasWorkRole(c, 'Customer')), team = people.filter((c: any) => hasWorkRole(c, 'Team'));
+  const leadPeople = people.filter((c: any) => hasWorkRole(c, 'Lead')), custPeople = people.filter((c: any) => isBizRel(c, 'Customer')), team = people.filter((c: any) => hasWorkRole(c, 'Team'));
   // 📝 a business (not a job) also has its plan
   const isBiz = list('biz').some((x: any) => String(x.id) === String(bizKey));
   const planDone = (() => { const p = list('biz').find((x: any) => String(x.id) === String(bizKey))?.plan || {}; return PLAN_SECTIONS.filter(([k]) => String(p[k] || '').trim()).length; })();

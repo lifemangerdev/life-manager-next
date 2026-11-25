@@ -8,6 +8,7 @@ import { fmtDate, money, today } from '@/lib/util';
 import { Card, CopyBtn, Empty, Stat, Stats } from './ui';
 import { AddressInput, AttImg } from './Crud';
 import { NavCtx } from './pages/home';
+import { hasWorkRole, isBizRel } from './pages/people';
 
 /*
  * 💼 Profile in Work mode: each of your businesses' profile instead of your own: who it is (tagline, industry, about,
@@ -74,9 +75,9 @@ function BusinessProfile({ b }: { b: any }) {
   const natures = [...new Set([...list('bnat').map((x: any) => String(x.name || '').trim()), ...((C.ven.f.find((f) => f.n === 'bnature')?.o || []) as string[]), ...list('ven').flatMap((x: any) => naturesOf(x.bnature)), ...list('biz').map((x: any) => String(x.bnature || '').trim())].filter(Boolean))];
   const id = b.id, month = today().slice(0, 7);
   const cons = list('con').filter((c: any) => inBiz(c, id) && !c.arch);
-  const rel = (c: any, r: string) => ([] as any[]).concat(c.bizRel || []).includes(r);
-  const team = cons.filter((c: any) => rel(c, 'Team') || c.teamStatus);
-  const customers = cons.filter((c: any) => rel(c, 'Customer'));
+  // the same tests as Relationships › Team and Customers
+  const team = cons.filter((c: any) => hasWorkRole(c, 'Team') || c.teamStatus);
+  const customers = cons.filter((c: any) => isBizRel(c, 'Customer'));
   const vendors = list('ven').filter((v: any) => inBiz(v, id) && !v.arch);
   const goals = list('goal').filter((g: any) => inBiz(g, id) && g.status !== 'Completed');
   const inMonth = (r: any) => String(r.date || '').startsWith(month) && inBiz(r, id);

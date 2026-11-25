@@ -1126,15 +1126,29 @@ function ShareContact({ c }: { c: any }) {
 }
 
 /** Whether a contact is a customer, someone on the team or a vendor: from their relations, or their own ticks. */
+const WORK_ROLES = ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'];
+/** The work roles a contact's relations name ("Professional › 🛒 Customer › Regular" → customer), lower case. */
+const roleWords = (c: any) => [...[].concat(c.prel || []), ...[].concat(c.rel || []), ...[].concat(c.bizRel || [])]
+  .map((v: any) => String(v || '').replace(/[🛒🏪👥💼]/gu, '').replace(/^.*Professional\s*›\s*/i, '').split('›')[0].trim().toLowerCase())
+  .filter((w) => w !== 'other' && WORK_ROLES.some((r) => r.toLowerCase() === w));
+/**
+ * Whether a contact is a lead / customer / team member… of your work. 💼 Professional Relationship decides when it's set;
+ * otherwise the roles its relations name; only with neither do the old marks count (Customer? / Lead? / Vendor? ticks, a team status).
+ */
+/** 💼 Professional Relationship includes this role (just that field: e.g. who's listed in Relationships › Customers). */
+export const isBizRel = (c: any, role: string) => ([] as string[]).concat(c.bizRel || []).flatMap((v) => String(v).split(/\s*,\s*/)).includes(role);
 export const hasWorkRole = (c: any, role: 'Lead' | 'Customer' | 'Team' | 'Vendor' | 'Operator' | 'Broker') => {
   const wanted = role.toLowerCase();
-  const selected = ([] as string[]).concat(c.bizRel || []).filter((value) => ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'].includes(value));
+  const selected = ([] as string[]).concat(c.bizRel || []).flatMap((v) => String(v).split(/\s*,\s*/)).filter((value) => WORK_ROLES.includes(value));
   if (selected.length) return selected.some((value) => value.toLowerCase() === wanted);
-  const values = [...[].concat(c.prel || []), ...[].concat(c.rel || []), ...[].concat(c.bizRel || [])];
-  if (wanted === 'lead' && c.isLead) return true;
-  if (wanted === 'vendor' && c.isVen) return true;
-  if (wanted === 'customer' && (c.isCust || (!!c.custOf && inBiz(c, c.custOf)))) return true;
-  return values.some((v: any) => String(v || '').replace(/[🛒🏪👥💼]/gu, '').replace(/^.*Professional\s*›\s*/i, '').split('›')[0].trim().toLowerCase() === wanted);
+  const words = roleWords(c);
+  if (words.length) return words.includes(wanted);
+  // someone with a team status is on the team, not a lead or customer left over from an old tick
+  if (c.teamStatus) return wanted === 'team';
+  if (wanted === 'lead') return !!c.isLead;
+  if (wanted === 'vendor') return !!c.isVen;
+  if (wanted === 'customer') return !!c.isCust || (!!c.custOf && inBiz(c, c.custOf));
+  return false;
 };
 
 /** The team grouped by designation (role), starred people first in each; ☆ / ⭐ stars someone right there. */
@@ -1406,7 +1420,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
   // a business's or a job's (wk:id) name, for its tab
   const tabName = (id: string) => (id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : list('biz').find((b: any) => String(b.id) === id)?.name || '');
   // whose contacts a tab shows, archived or not
-  const inConTab = (c: any, biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor' | 'Operator' | 'Broker', teamStatus?: TeamStatus) => inTeamStatus(c, teamStatus) && (biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || hasWorkRole(c, workRole));
+  const inConTab = (c: any, biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor' | 'Operator' | 'Broker', teamStatus?: TeamStatus) => inTeamStatus(c, teamStatus) && (biz === '*' || (biz ? inBiz(c, biz) : personal(c))) && (!workRole || (workRole === 'Customer' ? isBizRel(c, 'Customer') : hasWorkRole(c, workRole)));
   const conList = (biz?: string, workRole?: 'Lead' | 'Customer' | 'Team' | 'Vendor' | 'Operator' | 'Broker', archived?: boolean, teamStatus?: TeamStatus) => (
     <>
       {soon.length && !archived ? (
@@ -1439,7 +1453,7 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
           // 🎯 leads: also a 📋 Board, a column per lead status
           : [...(workRole === 'Lead' ? [contactLeadBoardView] : []), { label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }]}
         // a new contact starts as Not so close, speaking Hindi and English (still editable); in a business's tab it's that business's
-        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: scope === 'work' ? 'Professional' : 'Personal' }), ...(workRole ? { bizRel: workRole } : {}), ...(workRole === 'Lead' ? { isLead: 'on' } : workRole === 'Customer' ? { isCust: 'on' } : workRole === 'Vendor' ? { isVen: 'on' } : workRole === 'Team' ? { prel: ['Team'], teamStatus: teamStatus || 'Active' } : {}) }}
+        defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: scope === 'work' ? 'Professional' : 'Personal' }), ...(workRole ? { bizRel: workRole } : {}), ...(workRole === 'Vendor' ? { isVen: 'on' } : workRole === 'Team' ? { prel: ['Team'], teamStatus: teamStatus || 'Active' } : {}) }}
         editable
         confirmDelete="contact"
         prepEdit={(c) => { const b = budOfCon(c); return { ...c, bizRel: c.bizRel || ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Broker'].filter((role) => hasWorkRole(c, role as 'Lead' | 'Customer' | 'Vendor' | 'Team' | 'Operator' | 'Broker')) || '', inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '', budRec: b?.rec || 'Monthly' }; }}

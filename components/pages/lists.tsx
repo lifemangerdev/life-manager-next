@@ -31,7 +31,7 @@ import { budgetOf } from './finance';
 import { useBizAreas } from '../useBizAreas';
 import { syncBackLinks } from '@/lib/backlinks';
 import { regionOfPlace } from '@/lib/geo';
-import { Comments, hasWorkRole, Ledger } from './people';
+import { Comments, hasWorkRole, isBizRel, Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerFor, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
 import { inertBox } from '@/lib/links';
 import { cleanHtml, makeChecklist, runTool, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
@@ -264,7 +264,7 @@ export function ListsOverview() {
         {shownHere('cloth') ? <HomeCard cover bare={noInfo} go="lists:cloth" icon="🧴" title="Grooming" rows={[['Today', <span className="cloth-v"><Swatches text={todayOutfit(S.clothing).pick} />{todayOutfit(S.clothing).pick || '—'}</span>], ['Day', `${todayOutfit(S.clothing).day}, ${todayOutfit(S.clothing).wk <= 4 ? ['', '1st', '2nd', '3rd', '4th'][todayOutfit(S.clothing).wk] + ' week' : 'Default'}`]]} /> : null}
         <HomeCard cover bare={noInfo} go="lists:sw" icon="💻" title="Software" rows={[['Apps', n('sw')], ['Downloaded', `${inStock} / ${n('sw')}`], ['With a subscription', list('sw').filter((s: any) => list('bud').some((b: any) => String(b.sw) === String(s.id))).length]]} />
         {shownHere('bag') ? <HomeCard cover bare={noInfo} go="lists:bag" icon="👜" title="Bags (Storage)" rows={[['Bags', n('bag')], ['Items stored', list('bag').reduce((a: number, b: any) => a + [].concat(b.inside || []).length, 0)]]} /> : null}
-        <HomeCard cover bare={noInfo} go="lists:ven" icon="🏢" title="Organization" rows={[['Vendors', n('ven')], ['Leads', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Lead')).length], ['Customers', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Customer')).length]]} />
+        <HomeCard cover bare={noInfo} go="lists:ven" icon="🏢" title="Organization" rows={[['Vendors', n('ven')], ['Leads', list('con').filter((c: any) => !c.arch && hasWorkRole(c, 'Lead')).length], ['Customers', list('con').filter((c: any) => !c.arch && isBizRel(c, 'Customer')).length]]} />
       </div>
       <Card title="🕒 Recently added">
         {recent.length ? recent.map((x, i) => (
