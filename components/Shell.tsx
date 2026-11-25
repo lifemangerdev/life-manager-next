@@ -396,6 +396,8 @@ function Login() {
             <label>
               ✉️ Email
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoComplete="email" placeholder="you@example.com" required />
+              {/* ✉️ an account made with a phone number logs in with the email on its Profile too */}
+              {!forgot && !creating ? <small className="mu login-email-hint">Signed up with your phone number? Use the email in your Profile, with the same password.</small> : null}
             </label>
           ) : (
             <label>

@@ -495,9 +495,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [authenticated, pull]);
 
   // 📱 a phone number logs in as its made-up address (as always); ✉️ an email as itself
+  // ✉️ an email that isn't an account's login, but is on the Profile of one made with a phone number: that account
+  // (profile_email_login gives its login address only with that account's password)
   const login = useCallback(async (id: string, password: string) => {
     const { error } = await supabase.auth.signInWithPassword({ email: loginEmail(id), password });
-    return error ? authMessage(error.message, id.includes('@')) : '';
+    if (!error) return '';
+    if (id.includes('@') && /invalid login credentials/i.test(error.message)) {
+      const { data, error: e2 } = await supabase.rpc('profile_email_login', { mail: id.trim(), pass: password });
+      if (e2) return authMessage(e2.message, true);
+      if (typeof data === 'string' && data) {
+        const again = await supabase.auth.signInWithPassword({ email: data, password });
+        return again.error ? authMessage(again.error.message, true) : '';
+      }
+    }
+    return authMessage(error.message, id.includes('@'));
   }, []);
   const signup = useCallback(async (id: string, password: string) => {
     if (id.includes('@') && !isRealEmail(id)) return 'Enter a valid email address.';
