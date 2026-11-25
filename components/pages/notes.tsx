@@ -56,7 +56,7 @@ const tabBiz = (w: Which) => (w.startsWith('b:') ? w.slice(2) : '');
 const inTab = (n: any, which: Which) => which === '*' || (isWork(which) ? ['Work', 'Both'].includes(n.share) && (!tabBiz(which) || inBiz(n, tabBiz(which))) : n.share !== 'Work');
 
 /** Add / edit form: related to (personal / work / both, and which businesses), title, folder, tags, pin and a rich-text body. */
-function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders: string[]; onDone: () => void; which?: Which }) {
+function NoteForm({ note, folders, onDone, which = '*', defFolder = '' }: { note?: any; folders: string[]; onDone: () => void; which?: Which; defFolder?: string }) {
   const { add, patch, list } = useStore();
   const [share, setShare] = useState<string>(note?.share || (isWork(which) ? 'Work' : 'Personal'));
   const ed = useRef<HTMLDivElement | null>(null);
@@ -117,7 +117,7 @@ function NoteForm({ note, folders, onDone, which = '*' }: { note?: any; folders:
       <label style={{ flexBasis: '100%', gridColumn: '1 / -1' }}>📝 Title<input name="title" defaultValue={note?.title || ''} placeholder="Note title" autoFocus={!note} /></label>
       <label>
         📁 Folder
-        <input name="folder" list="note-folders" defaultValue={note?.folder || ''} placeholder="e.g. Ideas, Work" autoComplete="off" />
+        <input name="folder" list="note-folders" defaultValue={note ? note.folder || '' : defFolder} placeholder="e.g. Ideas, Work" autoComplete="off" />
         <datalist id="note-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
       </label>
       <label>🔖 Tags<input name="tags" defaultValue={(note?.tags || []).join(', ')} placeholder="e.g. recipe, travel" autoComplete="off" /></label>
@@ -186,8 +186,9 @@ function NoteList({ which: tabWhich }: { which: Which }) {
   // 🗂️ All follows the switch at the top: in 💼 Work mode no personal notes, in 👤 Personal no work ones
   const appScope = useScope();
   const which: Which = tabWhich === '*' && appScope !== 'all' ? appScope : tabWhich;
-  const { list, del, patch, add } = useStore();
+  const { S, setKey, list, del, patch, add } = useStore();
   const [q, setQ] = useState('');
+  const [newFolder, setNewFolder] = useState<string | null>(null);
   const [folder, setFolder] = useState('');
   const [tag, setTag] = useState('');
   const [filtersOpen, setFiltersOpen] = useState(false);
@@ -207,7 +208,18 @@ function NoteList({ which: tabWhich }: { which: Which }) {
   useEffect(() => { try { if (localStorage.getItem('lifemgr-notes-view') === 'table') setModeState('table'); } catch {} }, []);
   const setMode = (v: 'gallery' | 'table') => { setModeState(v); try { localStorage.setItem('lifemgr-notes-view', v); } catch {} };
   const all = list('note').filter((n: any) => inTab(n, which));
-  const folders = [...new Set(all.map((n: any) => n.folder).filter(Boolean))].sort() as string[];
+  // 📁 folders: the ones your notes are in, and the ones you made (＋ New folder) before putting a note in them
+  const madeFolders: string[] = Array.isArray(S.prof?.noteFolders) ? S.prof.noteFolders : [];
+  const folders = [...new Set([...all.map((n: any) => n.folder), ...madeFolders].filter(Boolean))].sort((a, b) => a.localeCompare(b)) as string[];
+  const inFolder = (f: string) => all.filter((n: any) => n.folder === f).length;
+  const makeFolder = () => {
+    const name = String(newFolder || '').trim();
+    setNewFolder(null);
+    if (!name) return;
+    if (!folders.includes(name)) setKey('prof', { ...(S.prof || {}), noteFolders: [...madeFolders, name] });
+    setFolder(name);
+  };
+  const dropFolder = (f: string) => { setKey('prof', { ...(S.prof || {}), noteFolders: madeFolders.filter((x) => x !== f) }); setFolder(''); };
   const tags = [...new Set(all.flatMap((n: any) => n.tags || []))].sort() as string[];
   const at = (n: any) => n.edited || n.created || '';
   const bizName = (n: any) => bizIds(n).map((id) => (id === '*' ? 'All businesses & jobs' : id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}).replace('💼 ', '') : list('biz').find((b: any) => String(b.id) === id)?.name)).filter(Boolean).join(', ');
@@ -255,13 +267,26 @@ function NoteList({ which: tabWhich }: { which: Which }) {
   return (
     <>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <AddPopup label="Add note" expandable>{(done) => <NoteForm folders={folders} onDone={done} which={which} />}</AddPopup>
+        <AddPopup label="Add note" expandable>{(done) => <NoteForm folders={folders} onDone={done} which={which} defFolder={folder} />}</AddPopup>
         {/* 📊 a note that's a spreadsheet: opens straight away to fill in */}
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => {
           const id = Date.now();
           add('note', { id, kind: 'sheet', title: 'Untitled sheet', sheet: blankSheet(), html: '', share: isWork(which) ? 'Work' : 'Personal', ...(tabBiz(which) ? { biz: [tabBiz(which)] } : {}), folder: folder || '', tags: [], created: new Date().toISOString() });
           setViewId(id);
         }}>📊 New sheet</button>
+      </div>
+      {/* 📁 folders: open one to see its notes (a new note goes in it); ＋ New folder makes one */}
+      <div className="sub note-folders" role="tablist" aria-label="Folders">
+        <button type="button" role="tab" aria-selected={!folder} className={!folder ? 'on' : ''} onClick={() => setFolder('')}>🗂️ All ({all.length})</button>
+        {folders.map((f) => <button key={f} type="button" role="tab" aria-selected={folder === f} className={folder === f ? 'on' : ''} onClick={() => setFolder(f)}>📁 {f} ({inFolder(f)})</button>)}
+        {newFolder === null ? <button type="button" className="fclear" onClick={() => setNewFolder('')}>＋ New folder</button> : (
+          <form style={{ display: 'inline-flex', gap: 6 }} onSubmit={(e) => { e.preventDefault(); makeFolder(); }}>
+            <input autoFocus value={newFolder} onChange={(e) => setNewFolder(e.target.value)} placeholder="Folder name" aria-label="New folder name" onKeyDown={(e) => { if (e.key === 'Escape') setNewFolder(null); }} />
+            <button className="btn" disabled={!newFolder.trim()}>Create</button>
+            <button type="button" className="fclear" onClick={() => setNewFolder(null)}>Cancel</button>
+          </form>
+        )}
+        {folder && !inFolder(folder) && madeFolders.includes(folder) ? <button type="button" className="fclear" onClick={() => dropFolder(folder)}>🗑️ Delete empty folder</button> : null}
       </div>
       {all.length ? (
         <div className="lbar">
