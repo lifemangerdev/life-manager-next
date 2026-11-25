@@ -1,4 +1,5 @@
 'use client';
+import { contactLeadBoardView } from '../LeadBoard';
 import { Fragment, ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { VendorDirectory } from './lists';
 import { analyzeImport, applyImport, contactsToCSV, contactsToVCard, downloadText, ImportAction, ImportMatch } from '@/lib/contacts-io';
@@ -1390,7 +1391,8 @@ export function Contacts({ teamOnly = false, designationOnly = false, organizati
         titleSuffix={(c) => (titleOf(c, S.me?.dob) ? ` ${titleOf(c, S.me?.dob)}` : null)}
         ownView={workRole === 'Team'
           ? { label: 'By role', ic: '⭐', first: true, render: (rows, act) => <TeamByRole rows={rows} onOpen={act.edit} /> }
-          : { label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }}
+          // 🎯 leads: also a 📋 Board, a column per lead status
+          : [...(workRole === 'Lead' ? [contactLeadBoardView] : []), { label: 'Hierarchy', ic: '🌳', render: (rows, act) => <FamilyTree rows={rows} act={act} /> }]}
         // a new contact starts as Not so close, speaking Hindi and English (still editable); in a business's tab it's that business's
         defaults={{ langs: ['Hindi', 'English'], close: 'Not so close', budRec: 'Monthly', ...(biz && biz !== '*' ? { side: 'Professional', biz } : { side: scope === 'work' ? 'Professional' : 'Personal' }), ...(workRole ? { bizRel: workRole } : {}), ...(workRole === 'Lead' ? { isLead: 'on' } : workRole === 'Customer' ? { isCust: 'on' } : workRole === 'Vendor' ? { isVen: 'on' } : workRole === 'Team' ? { prel: ['Team'], teamStatus: teamStatus || 'Active' } : {}) }}
         editable

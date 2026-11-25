@@ -42,3 +42,29 @@ it('📋 Leads › Board: a column per lead status with its count; tick, open, a
   await act(async () => { (card('Pankaj Dewan').querySelector('.lead-open') as HTMLButtonElement).click(); });
   expect((document.querySelector('form input[name="name"]') as HTMLInputElement)?.value).toBe('Pankaj Dewan');
 });
+
+it('📋 Relationships › Leads: contact leads on the Board by their own 🎯 Lead status (none yet: Not contacted)', async () => {
+  const { C, CON_LEAD_STATUS } = await import('@/lib/config');
+  expect(C.con.f.find((f) => f.n === 'lstat')).toMatchObject({ t: 'select', showWhen: ['bizRel', ['Lead']] });
+  expect(CON_LEAD_STATUS).not.toContain('Customer');
+  data.biz = [{ id: 7, name: 'Tiffin Co' }];
+  data.con = [
+    { id: 11, name: 'Tushar Rana', side: 'Professional', biz: ['7'], bizRel: ['Lead'], lstat: 'Interested lead › Warm lead', phone: '9873898914', desig: ['Manager'] },
+    { id: 12, name: 'Rahul Bunker', side: 'Professional', biz: ['7'], bizRel: ['Lead'], phone: '8225971064' },
+    { id: 13, name: 'A customer', side: 'Professional', biz: ['7'], bizRel: ['Customer'] },
+  ];
+  const { Contacts } = await import('@/components/pages/people');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Contacts, { organizationRole: 'Lead' })); });
+  await act(async () => { ([...el.querySelectorAll('[aria-label="View"] button')].find((b) => b.textContent?.includes('Board')) as HTMLButtonElement).click(); });
+  const col = (n: string) => [...el.querySelectorAll('.lead-col')].find((c) => c.getAttribute('aria-label')?.startsWith(n))!;
+  expect(col('Warm lead').textContent).toContain('Tushar Rana');
+  expect(col('Warm lead').textContent).toContain('Manager');
+  expect(col('Not contacted').textContent).toContain('Rahul Bunker');
+  expect(el.querySelector('.lead-board')!.textContent).not.toContain('A customer');
+  const dt = { data: '', setData(_t: string, v: string) { this.data = v; }, getData() { return this.data; }, effectAllowed: '' };
+  const fire = (node: Element, type: string) => { const e = new Event(type, { bubbles: true, cancelable: true }) as any; e.dataTransfer = dt; node.dispatchEvent(e); };
+  const card = [...el.querySelectorAll('.lead-card')].find((c) => c.textContent?.includes('Rahul Bunker'))!;
+  await act(async () => { fire(card, 'dragstart'); fire(col('Hot lead'), 'drop'); });
+  expect(patch).toHaveBeenCalledWith('con', 12, expect.objectContaining({ lstat: 'Interested lead › Hot lead' }));
+});

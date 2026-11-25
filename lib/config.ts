@@ -249,6 +249,8 @@ export const BIZ_NATURES = ['Manufacturer', 'Wholesaler / Distributor', 'Retaile
 /** ✨ a feature, from idea to release */
 export const FEAT_STATUS = ['Idea', 'Planned', 'In progress', 'Testing', 'Released', 'On hold', 'Dropped'];
 export const LEAD_STATUS = ['Not a lead', 'Not contacted', 'Not reachable', { g: 'Interested lead', self: true, o: ['Hot lead', 'Warm lead', 'Cold lead'] }, 'Customer', 'Not interested'];
+/** 🎯 A contact lead's status: the same steps, without Customer / Not a lead (its Professional Relationship says that). */
+export const CON_LEAD_STATUS = LEAD_STATUS.filter((x) => x !== 'Not a lead' && x !== 'Customer');
 const LEAD_IC: Record<string, string> = { 'Not a lead': '⚪', 'Not contacted': '📭', 'Not reachable': '📵', 'Interested lead': '🙋', 'Hot lead': '🔥', 'Warm lead': '🌤️', 'Cold lead': '🧊', Customer: '🛒', 'Not interested': '🚫' };
 export const leadIc = (v: string) => LEAD_IC[String(v || '').split(' › ').pop() || ''] || '';
 /** Its lead status, or (saved before Lead status was asked) Customer / Interested lead from the old ticks; '' when none. */
@@ -1087,6 +1089,8 @@ export const C: Record<string, Collection> = {
       { ...WCAT_F, l: 'Business area / department', showWhen: ['side', ['Professional', 'Both']] as [string, string[]] },
       f('bizRel', 'Professional Relationship', '💼', 'chips', { o: ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'], ph: 'Select one or more professional relationships', noCreate: true, full: true, opt: true, filter: true, showWhen: ['side', ['Personal', 'Professional', 'Both']], needWhen: (fd) => ['Professional', 'Both'].includes(String(fd.get('side') || '')) }),
       f('teamStatus', 'Team status', '👥', 'select', { o: ['Active', 'Applicant', 'Left'], default: 'Active', filter: true, showWhen: ['bizRel', ['Team']] }),
+      // 🎯 where a lead is (Relationships › Leads › 📋 Board has a column for each)
+      f('lstat', 'Lead status', '🎯', 'select', { o: CON_LEAD_STATUS, none: '—', opt: true, filter: true, showWhen: ['bizRel', ['Lead']], vic: (_l, v) => leadIc(v) }),
       // "Add in budget?": someone you pay for work gets a budget item; staff with a designation use the designation as the budget item instead of their name
       f('inBud', 'Add in budget?', '💰', 'checkbox', { noShow: true, showWhen: ['side', ['Professional', 'Both']] }),
       f('budCost', 'Pay', '💵', 'number', { m: true, opt: true, noCol: true, noShow: true, ph: 'e.g. 20000', showWhen: ['inBud', ['on']] }),
@@ -1140,7 +1144,7 @@ export const C: Record<string, Collection> = {
       f('notes', 'Notes', '🗒️'),
     ],
     workSections: [
-      ['Main', ['name', 'side', 'biz', 'bizRel', 'teamStatus', 'photo', 'phone', 'phone2', 'email', 'org', 'desig']],
+      ['Main', ['name', 'side', 'biz', 'bizRel', 'teamStatus', 'lstat', 'photo', 'phone', 'phone2', 'email', 'org', 'desig']],
       ['Work & follow-up', [ 'inBud', 'budCost', 'budRec', 'skills', 'metOnline', 'met', 'known', 'metAt', 'via', 'last', 'followEvery', 'followOn']],
       ['Other details', ['li', 'tags', 'notes', '__pics']],
       ['Personal & family (optional)', ['nick', 'gender', 'rel', 'close', 'fatherOf', 'motherOf', 'childOf', 'spouse', 'sibOf', 'grateful', 'bplace', 'bcountry', 'bstate', 'bcity', 'addr', 'lcountry', 'lstate', 'lcity', 'bday', 'anniv', 'died', 'edu', 'langs', 'ig', 'x', 'fb', 'yt']],
