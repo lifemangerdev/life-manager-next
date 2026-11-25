@@ -55,7 +55,8 @@ function PhotoEdit({ photo, onSave, social, tags = [] }: { photo: any; onSave: (
     setOpen(false); setMsg('Saved ✓');
   };
   return (
-    <form className="pedit" onSubmit={save}>
+    // opened: brought into view (a tall photo pushes it down); 💾 Save stays pinned at the bottom while you scroll
+    <form className="pedit" onSubmit={save} ref={(el) => { if (el && !el.dataset.shown) { el.dataset.shown = '1'; el.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }); } }}>
       <label>📅 Date<input type="date" name="date" defaultValue={photo.date} /></label>
       <label>💬 Caption<input name="caption" defaultValue={photo.caption || ''} /></label>
       <div className="ptags" role="group" aria-label="Tags"><span>🏷️ Tags</span><TagPick tags={tags} initial={photo.tags || []} /></div>

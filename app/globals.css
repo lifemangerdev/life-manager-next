@@ -1463,3 +1463,4 @@ button.cchip.cchip-open{width:100%;min-width:0;min-height:0;margin:2px 0 0;paddi
 .lead-name{font-weight:600;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .lead-name .logo{width:20px;height:20px}
 .ptags{display:grid;gap:4px;font-size:13px}
+.lbp .pedit .modal-act{position:sticky;bottom:-12px;background:var(--sf);padding:10px 0 12px;margin-bottom:-10px;z-index:2;border-top:1px solid var(--bd)}
