@@ -362,9 +362,19 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
     }
   }, [album, fixedAlbum, reload]);
 
-  // Esc closes the "Delete photo?" question first, then the photo
+  // ← / → : the previous / next photo as listed (set below, once the list is known)
+  const stepRef = useRef<(d: number) => void>(() => {});
+  // Esc closes the "Delete photo?" question first, then the photo; ← / → move between photos (not while typing in a box)
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (askDel) setAskDel(false); else setOpen(null); } };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') { if (askDel) setAskDel(false); else setOpen(null); return; }
+      if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !askDel && !e.altKey && !e.metaKey && !e.ctrlKey) {
+        const t = e.target as HTMLElement | null;
+        if (t?.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+        e.preventDefault();
+        stepRef.current(e.key === 'ArrowLeft' ? -1 : 1);
+      }
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [askDel]);
@@ -403,6 +413,8 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
     .filter((x) => !social || !postSt || (x.pstatus || 'Idea') === postSt)
     .sort(photoOrder);
   const cur = open ? pool.find((x) => x.id === open) : null;
+  const at = cur ? list.findIndex((x) => x.id === cur.id) : -1;
+  stepRef.current = (d: number) => { if (at < 0) return; const next = list[at + d]; if (next) setOpen(next.id); };
 
   const upload = async (e: FormEvent<HTMLFormElement>, done: () => void) => {
     e.preventDefault();
@@ -577,7 +589,13 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
           <button className="lbk" aria-label="Close" onClick={() => setOpen(null)} />
           <div className="lbp">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={curSrc} alt={cur.caption} referrerPolicy="no-referrer" />
+            <div className="lb-imgw">
+              <img src={curSrc} alt={cur.caption} referrerPolicy="no-referrer" />
+              {/* ‹ › (or the ← → keys): the previous / next photo */}
+              {at > 0 ? <button type="button" className="lb-nav prev" aria-label="Previous photo" title="Previous (←)" onClick={() => stepRef.current(-1)}>‹</button> : null}
+              {at >= 0 && at < list.length - 1 ? <button type="button" className="lb-nav next" aria-label="Next photo" title="Next (→)" onClick={() => stepRef.current(1)}>›</button> : null}
+            </div>
+            {at >= 0 && list.length > 1 ? <p className="mu" style={{ textAlign: 'center', fontSize: 12 }}>{at + 1} of {list.length} · ← → to move</p> : null}
             <p><b>{fmtDate(cur.date)}</b> · 📁 {cur.album}{cur.url ? <> · <a href={cur.url} target="_blank" rel="noopener noreferrer">🔗 Open link</a> <CopyBtn text={cur.url} /></> : null}</p>
             {cur.caption ? <p>{cur.caption}</p> : null}
             {cur.notes ? <p className="pnotes">🗒️ <LinkText text={cur.notes} /></p> : null}
@@ -633,7 +651,7 @@ function dayGroups(list: any[]): [string, any[]][] {
   return out;
 }
 
-/** 📋 Copies a photo (its full image) to the clipboard as a picture; a linked photo the site won't hand over is copied as its link. */
+/** 📋 Copies a photo (its full image) to the clipboard as a picture, with its caption as text; a linked photo the site won't hand over is copied as its caption and link. */
 export async function copyPhoto(p: any): Promise<'image' | 'link' | ''> {
   const full = await fullPhoto(p);
   const src = full?.data || full?.url || full?.th || p?.th || p?.url;
@@ -646,11 +664,15 @@ export async function copyPhoto(p: any): Promise<'image' | 'link' | ''> {
     im.onerror = () => no(new Error('no image'));
     im.src = src;
   });
+  // its caption goes along as text: pasted where text goes (a chat box, a doc), beside the picture where both are taken
+  const caption = String(full?.caption || p?.caption || '').trim();
   try {
-    await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]);
+    await navigator.clipboard.write([new ClipboardItem(caption ? { 'image/png': png, 'text/plain': new Blob([caption], { type: 'text/plain' }) } : { 'image/png': png })]);
     return 'image';
   } catch {
-    if (!src.startsWith('data:')) { try { await navigator.clipboard.writeText(src); return 'link'; } catch {} }
+    // a browser that takes one kind at a time: the picture alone
+    if (caption) { try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png })]); return 'image'; } catch {} }
+    if (!src.startsWith('data:')) { try { await navigator.clipboard.writeText(caption ? `${caption}\n${src}` : src); return 'link'; } catch {} }
     return '';
   }
 }

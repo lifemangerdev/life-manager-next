@@ -46,8 +46,33 @@ it('📋 a photo tile has a Copy photo button (shown on hover) that copies the p
   expect(btn.getAttribute('aria-label')).toBe('Copy photo');
   await act(async () => { btn.click(); await new Promise((r) => setTimeout(r, 10)); });
   expect(write).toHaveBeenCalledTimes(1);
+  // the picture and its caption, together
+  const item = (write.mock.calls[0] as any)[0][0].items;
+  expect(Object.keys(item)).toEqual(['image/png', 'text/plain']);
+  expect(await (item['text/plain'] as Blob).text()).toBe('Holi'); // the first tile: the newest
   // copying doesn't open the photo
   expect(el.querySelector('.lbp')).toBeNull();
   expect(btn.textContent).toBe('✓');
   (window as any).Image = RealImage;
+});
+
+it('← → move between photos when one is open (not while typing), and ‹ › buttons do too', async () => {
+  const { Photos } = await import('@/components/pages/photos');
+  const el = document.createElement('div'); document.body.append(el);
+  await act(async () => { createRoot(el).render(h(Photos)); });
+  const tiles = [...el.querySelectorAll('button.th')] as HTMLButtonElement[];
+  const first = tiles[0].querySelector('.jg-cap')!.textContent, second = tiles[1].querySelector('.jg-cap')!.textContent;
+  await act(async () => { tiles[0].click(); });
+  const shown = () => el.querySelector('.lbp img')?.getAttribute('alt');
+  expect(shown()).toBe(first);
+  await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); });
+  expect(shown()).toBe(second);
+  // the last one: → stays
+  await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' })); });
+  expect(shown()).toBe(second);
+  await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft' })); });
+  expect(shown()).toBe(first);
+  await act(async () => { (el.querySelector('.lb-nav.next') as HTMLButtonElement).click(); });
+  expect(shown()).toBe(second);
+  expect(el.querySelector('.lb-nav.next')).toBeNull();
 });
