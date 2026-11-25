@@ -2227,8 +2227,8 @@ const MOBILE_LIST_FIRST = ['tt'];
 // lists whose gallery starts with ℹ️ Info off (just photo and name) until you switch it
 const NOINFO_FIRST = ['val'];
 // a list that became a gallery first once more: the view picked before is forgotten once (its version here)
-const VIEW_RESET: Record<string, string> = { feat: 'gallery-1' };
-const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank', 'feat'];
+const VIEW_RESET: Record<string, string> = { feat: 'gallery-1', prob: 'gallery-1' };
+const GALLERY_FIRST = ['goal', 'ven', 'bag', 'pcat', 'biz', 'bk', 'mv', 'dcm', 'pod', 'mus', 'nm', 'plc', 'sw', 'crs', 'video', 'blog', 'val', 'bank', 'feat', 'prob'];
 
 /* ---------- Sorting ---------- */
 
