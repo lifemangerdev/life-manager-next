@@ -3,6 +3,7 @@ import { contactLeadBoardView, leadBoardView } from './LeadBoard';
 import { useState } from 'react';
 import { bizIds, inBiz, naturesOf, isCustOrg, isLeadOrg, jobLabel, leadIc, leadStatus } from '@/lib/config';
 import { useStore } from '@/lib/store';
+import { useScope } from '@/lib/scope';
 import { Crud } from './Crud';
 import { hasWorkRole, isBizRel, useContactPage } from './pages/people';
 import { Card, FullView, ListOrAnalytics, Pie, Stat, Stats, Tabbed } from './ui';
@@ -93,6 +94,8 @@ export function CustomersView({ bizKey }: { bizKey?: string }) {
   const { list } = useStore();
   const [kind, setKind] = useState<'org' | 'con'>('org');
   const conPage = useContactPage();
+  // 💼 Work mode: no 💞 Closeness column in the customers table
+  const work = useScope() === 'work';
   const mine = useMine(bizKey);
   const custOrgs = list('ven').filter((v: any) => mine(v) && isCustOrg(v)), custPeople = list('con').filter((c: any) => mine(c) && isBizRel(c, 'Customer'));
   return (
@@ -104,7 +107,7 @@ export function CustomersView({ bizKey }: { bizKey?: string }) {
       {kind === 'org' ? (
         <Crud key={`ven-cust-${bizKey}`} k="ven" anySide editable confirmDelete="organization" filter={(v) => mine(v) && isCustOrg(v)} defaults={orgNew(bizKey, { lstat: 'Customer' })} addLabel="Add customer organization" empty="No customer organizations yet." />
       ) : (
-        <Crud key={`con-cust-${bizKey}`} k="con" anySide editable confirmDelete="contact" {...conPage.props} filter={(c) => mine(c) && isBizRel(c, 'Customer')} defaults={conNew(bizKey, 'Customer')} addLabel="Add customer contact" empty="No contacts as customers yet." />
+        <Crud key={`con-cust-${bizKey}`} k="con" anySide editable confirmDelete="contact" {...conPage.props} tableHide={work ? ['close'] : undefined} filter={(c) => mine(c) && isBizRel(c, 'Customer')} defaults={conNew(bizKey, 'Customer')} addLabel="Add customer contact" empty="No contacts as customers yet." />
       )}
       {conPage.page}
     </>
