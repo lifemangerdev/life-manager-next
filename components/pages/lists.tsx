@@ -26,7 +26,7 @@ import { PlacesAnalytics } from './placesAnalytics';
 import { PlaceLogger } from './placeLogger';
 import { tabInUrl } from '@/lib/slug';
 import { CardLinks, SortedToggle } from '../CardLinks';
-import { catTxn, FIN_CATS_KEY, hasTwin, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
+import { catTxn, FIN_CATS_KEY, hasTwin, nameKey, PROD_CATS_KEY, prodCatNames, prodLabel, renameProdUses, syncTwin, topCat } from '@/lib/categories';
 import { budgetOf } from './finance';
 import { useBizAreas } from '../useBizAreas';
 import { syncBackLinks } from '@/lib/backlinks';
@@ -131,7 +131,7 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, fl
         stampFilters={stampFilters}
         onNarrow={onNarrow}
       />
-      {archivable ? <ArchivedFold n={shelved} id={k}><Crud reorderable={reorderable} cardTop={cardTop} galleryHide={galleryHide} sections={sections} k={k} stampFilters={stampFilters} empty="" editable confirmDelete={label.toLowerCase().replace(/s$/, '')} filter={(r) => !!r.arch} bulk={archBulk(true)} rowAct={archOne(true)} extra={extra} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} customSorts={customSorts} tableHide={tableHide} editInName={editInName} copyNames={copyNames} filtersExtra={filtersExtra} titleSuffix={titleSuffix} freeze={freeze} photoInTitle={photoInTitle} /></ArchivedFold> : null}
+      {archivable ? <ArchivedFold n={shelved} id={k}><Crud reorderable={reorderable} cardTop={cardTop} galleryHide={galleryHide} sections={sections} k={k} stampFilters={stampFilters} empty="" editable confirmDelete={label.toLowerCase().replace(/s$/, '')} filter={(r) => !!r.arch} bulk={archBulk(true)} rowAct={(r) => <>{rowAct?.(r)}{archOne(true)(r)}</>} extra={extra} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} customSorts={customSorts} tableHide={tableHide} editInName={editInName} copyNames={copyNames} filtersExtra={filtersExtra} titleSuffix={titleSuffix} freeze={freeze} photoInTitle={photoInTitle} /></ArchivedFold> : null}
     </>
   ) : (
     <Crud reorderable={reorderable} cardTop={cardTop} galleryHide={galleryHide} sections={sections} k={k} empty={empty} editable confirmDelete={label.toLowerCase().replace(/s$/, '')} onChange={onChange} extra={extra} onAdded={onSaved} onEdited={onSaved ? (b, r) => onSaved(r, b) : undefined} onOpen={onOpen} sortFields={sortFields} customSorts={customSorts} tableHide={tableHide} editInName={editInName} copyNames={copyNames} filtersExtra={filtersExtra} titleSuffix={titleSuffix} freeze={freeze} parentField={parentField} childLabel={childLabel} photoInTitle={photoInTitle} ownView={ownView} />
@@ -708,7 +708,7 @@ export function WordSheet({ w, onClose, onOpen }: { w: any; onClose: () => void;
 }
 
 /** 🌳 Words as a tree: main words, each with its sub-words (and theirs) indented under it; a word whose parent isn't listed sits at the top. */
-function WordTree({ rows, act, onOpen }: { rows: any[]; act: { edit: (r: any) => void; add: (d?: Record<string, string>) => void }; onOpen: (r: any) => void }) {
+function WordTree({ rows, act, onOpen, rowAct }: { rows: any[]; act: { edit: (r: any) => void; add: (d?: Record<string, string>) => void }; onOpen: (r: any) => void; rowAct: (r: any) => ReactNode }) {
   const { patch } = useStore();
   const [drawn, setDrawn] = useState(PAGE_ROWS);
   const ids = new Set(rows.map((r) => String(r.id)));
@@ -736,6 +736,7 @@ function WordTree({ rows, act, onOpen }: { rows: any[]; act: { edit: (r: any) =>
             <button type="button" className="x" title="Add a sub-word under this" onClick={() => act.add({ parent: String(r.id) })}>↳＋</button>
             <button type="button" className="x" title="Details sheet" onClick={() => onOpen(r)}>📄</button>
             <button type="button" className="x" title="Edit" onClick={() => act.edit(r)}>✏️</button>
+            {rowAct(r)}
             <button type="button" className="x" title="Archive" aria-label="Archive" onClick={() => patch('word', r.id, { arch: true, edited: new Date().toISOString() })}>🗄️</button>
           </span>
         </div>
@@ -884,7 +885,44 @@ export function Words() {
   const [open, setOpen] = useState<any>(null);
   const [importing, setImporting] = useState(false);
   const [many, setMany] = useState(false);
-  const { list, patch, setKey } = useStore();
+  const { S: St, list, add: addRow, del, patch, setKey, transaction, readOnly } = useStore();
+  const nav = useContext(NavCtx);
+  const [movingId, setMovingId] = useState<number | null>(null);
+  const [movedName, setMovedName] = useState('');
+  const movingWord = list('word').find((w: any) => w.id === movingId);
+  const matchingFigure = movingWord && list('nm').find((p: any) => nameKey(p.name) === nameKey(movingWord.word));
+  const moveWord = () => {
+    if (readOnly || !movingWord || !nameKey(movingWord.word)) return;
+    const name = String(movingWord.word).trim();
+    const sheet = inertBox();
+    sheet.innerHTML = cleanHtml(movingWord.html || '').replace(/<br\s*\/?\s*>|<\/(?:p|div|li|h[1-6]|tr|blockquote)>/gi, '$&\n');
+    const notes = [...new Set([matchingFigure?.notes, movingWord.meaning, movingWord.notes, movingWord.ex && `Example: ${movingWord.ex}`, sheet.textContent]
+      .map((text) => String(text || '').trim()).filter(Boolean))].join('\n\n');
+    const photo = matchingFigure?.photo || movingWord.photo || null;
+    const pics = [...(matchingFigure?.pics || [])];
+    for (const image of [movingWord.photo, ...(movingWord.pics || [])]) {
+      if (image && image.id !== photo?.id && !pics.some((p) => p.id === image.id)) pics.push(image);
+    }
+    const now = new Date().toISOString();
+    const transfer = () => {
+      if (matchingFigure) patch('nm', matchingFigure.id, { notes, photo, pics, edited: now });
+      else {
+        let id = Date.now();
+        while (list('nm').some((p: any) => String(p.id) === String(id))) id++;
+        addRow('nm', { id, name, notes, photo, pics, roles: [], known: [], created: now });
+      }
+      list('word').filter((w: any) => String(w.parent ?? '') === String(movingWord.id) && w.id !== movingWord.id)
+        .forEach((w: any) => patch('word', w.id, { parent: String(movingWord.parent) === String(w.id) ? '' : movingWord.parent || '' }));
+      del('word', movingWord.id);
+    };
+    if (transaction) transaction(transfer); else transfer();
+    if (open?.id === movingWord.id) setOpen(null);
+    setMovingId(null);
+    setMovedName(name);
+  };
+  const moveAction = (r: any) => readOnly || !nameKey(r.word) ? null : (
+    <button type="button" className="x" title="Move to Figures" aria-label={`Move ${r.word} to Figures`} onClick={() => setMovingId(r.id)}>⭐</button>
+  );
   // words with no part of speech get one (a best guess, on this device); one you've picked is never changed
   const noPos = list('word').filter((w: any) => !w.pos && String(w.word || '').trim());
   const latestWords = useRef<any[]>([]);
@@ -933,7 +971,6 @@ export function Words() {
   };
   const trOf = (r: any) => [r.sa, r.hi].map((x) => String(x || '').trim()).filter(Boolean);
   // the single template from before becomes the first (⭐ default) of the templates list
-  const { S: St, add: addRow } = useStore();
   useEffect(() => {
     if (!list('wtpl').length) addRow('wtpl', { id: Date.now(), name: 'Default', html: St.wordTemplate || DEFAULT_WORD_TEMPLATE, def: true, created: new Date().toISOString() });
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -962,6 +999,7 @@ export function Words() {
         <button onClick={() => setImporting(true)}>📥 Import</button>
         <button onClick={() => setMany(true)}>＋ Add many</button>
       </div>
+      {movedName ? <p role="status">Moved “{movedName}” to Figures. <button type="button" className="lk" onClick={() => nav('rel', 'notmet')}>Open Figures</button></p> : null}
       {many ? <AddManyWords onClose={() => setMany(false)} after={fillTr} /> : null}
       {tab === 'tpl' ? (
         <WordTemplates />
@@ -977,6 +1015,7 @@ export function Words() {
           freeze
           allFirst
           photoInTitle
+          rowAct={moveAction}
           archivable
           // 🔎 Filter: 🆕 Added on and ✏️ Edited on (from – to)
           stampFilters
@@ -985,12 +1024,19 @@ export function Words() {
           copyOf={(r) => String(r.word || '')}
           charts={(rows) => <WordPies rows={rows} />}
           // 🌳 Hierarchy: each word with the narrower ones under it (Capitalism under Economics); the other views stay a flat list
-          ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <WordTree rows={rows} act={act} onOpen={setOpen} /> }}
+          ownView={{ label: 'Hierarchy', ic: '🌳', render: (rows, act) => <WordTree rows={rows} act={act} onOpen={setOpen} rowAct={moveAction} /> }}
           titleSuffix={(r) => (trOf(r).length ? <span className="mu" style={{ fontWeight: 400 }}> ({trOf(r).join(', ')})</span> : null)}
         />
       )}
       {importing ? <WordImport onClose={() => setImporting(false)} /> : null}
       {open ? <WordSheet key={open.id} w={list('word').find((x: any) => x.id === open.id) || open} onClose={() => setOpen(null)} onOpen={setOpen} /> : null}
+      {movingWord ? <Popup title="Move to Figures?" onClose={() => setMovingId(null)}>
+        <p>{matchingFigure ? <>Move the details from “{movingWord.word}” into the existing figure “{matchingFigure.name}” and remove the entry from Words?</> : <>Move “{movingWord.word}” from Words to Relationships → Figures?</>}</p>
+        <div className="modal-act">
+          <button type="button" className="fclear" onClick={() => setMovingId(null)}>Cancel</button>
+          <button type="button" className="btn" onClick={moveWord}>Move to Figures</button>
+        </div>
+      </Popup> : null}
     </>
   );
 }

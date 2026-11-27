@@ -49,3 +49,29 @@ it('a nameless debt goes by its contact, else Debt and its date', async () => {
   expect(debtName({ date: '2026-11-01' }, [])).toBe('Debt · 2026-11-01');
   expect(debtName({}, [])).toBe('Debt');
 });
+
+it.each([['', 'Lent'], ['Lent', 'Owed']])('saves a debt in the selected direction (%s to %s)', async (before, direction) => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  const { Crud } = await import('@/components/Crud');
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  const patch = vi.spyOn(store, 'patch');
+  const debt = { ...rows.debt[1], direction: before, inc: 9 };
+  let edit: (row: any) => void = () => {};
+  try {
+    await act(async () => {
+      root.render(h(Crud as any, { k: 'debt', empty: '', editable: true, controller: (api: any) => { edit = api.edit; } }));
+    });
+    await act(async () => { edit(debt); });
+    const field = el.querySelector<HTMLSelectElement>('select[name="direction"]')!;
+    expect(field.value).toBe(before || 'Owed');
+    field.value = direction;
+    await act(async () => { field.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    expect(patch).toHaveBeenCalledWith('debt', debt.id, expect.objectContaining({ id: debt.id, direction, orig: debt.orig, inc: debt.inc }));
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    patch.mockRestore();
+  }
+});

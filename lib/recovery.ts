@@ -6,10 +6,10 @@ const same = (a: any, b: any) => JSON.stringify(a) === JSON.stringify(b);
 /** Retain only related rows changed by the same deletion, not a full app snapshot. */
 export function relatedChanges(before: any, after: any, section: string, removedId?: any): RecoveryChange[] {
   const out: RecoveryChange[] = [];
-  for (const key of Object.keys(before)) {
-    if ((key === section && removedId === undefined) || key === '_trash' || before[key] === after[key] || !Array.isArray(before[key]) || !Array.isArray(after[key])) continue;
-    const oldRows = new Map(before[key].map((r: any) => [String(r.id), r]));
-    const newRows = new Map(after[key].map((r: any) => [String(r.id), r]));
+  for (const key of new Set([...Object.keys(before), ...Object.keys(after)])) {
+    if ((key === section && removedId === undefined) || key === '_trash' || before[key] === after[key] || (before[key] !== undefined && !Array.isArray(before[key])) || !Array.isArray(after[key])) continue;
+    const oldRows = new Map<string, any>((before[key] || []).map((r: any) => [String(r.id), r]));
+    const newRows = new Map<string, any>(after[key].map((r: any) => [String(r.id), r]));
     for (const id of new Set([...oldRows.keys(), ...newRows.keys()])) {
       const old: any = oldRows.get(id), next: any = newRows.get(id);
       if (key === section && (String(id) === String(removedId) || !next)) continue;

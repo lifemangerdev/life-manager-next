@@ -13,13 +13,14 @@ export function Marketing() {
   return (
     <Tabbed
       label="📣 Social media"
+      aliases={{ 'target-audience': 'customer-persona' }}
       main={<><Hint>Content saved for posting: add the photo, its post copy, the platforms and when to post it, then move it from 💡 Idea to ✅ Ready, 📅 Scheduled and 🚀 Posted.</Hint><SocialMedia /></>}
       more={[
         ['🎯 Campaigns', <Campaigns key="camp" />],
         ['📡 Channels', <MarketingList key="mchan" k="mchan" add="Add channel" hint="Where you reach customers: owned (your Instagram, website), paid (ads), earned (word of mouth), partners and offline. What each costs and brings in a month." empty="No channels yet: add one, e.g. Instagram or Google Ads." />],
         ['🧭 Touchpoints', <MarketingList key="touch" k="touch" add="Add touchpoint" hint="Every place a customer meets the business, from first hearing of it to telling friends: the signboard, the WhatsApp reply, the packaging. How good each is now, and what to improve." empty="No touchpoints yet: add one, e.g. Shop signboard or Delivery packaging." group="stage" />],
         ['📚 Words', <MarketingWords key="words" />],
-        ['👥 Target audience', <MarketingList key="aud" k="aud" add="Add audience" hint="Who you're for, a persona each: age, where they are, what they care about and struggle with, and where they spend their time." empty="No audience yet: add one, e.g. Busy office-goers." />],
+        ['👥 Customer Persona', <MarketingList key="aud" k="aud" add="Add customer persona" hint="Describe a typical customer, their goals, pain points and where you can reach them." empty="No customer personas yet." />],
       ]}
     />
   );

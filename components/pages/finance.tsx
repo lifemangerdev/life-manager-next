@@ -2559,7 +2559,10 @@ function DebtSide({ side }: { side: Side }) {
             filter={(r: any) => onSide(r, side) && (tab === 'Owed' ? !r.direction || r.direction === 'Owed' : r.direction === 'Lent')}
             defaults={{ ...sideDefaults(side), direction: tab }}
             onAdded={nameDebt}
-            onEdited={(_, r) => nameDebt(r)}
+            onEdited={(before, r) => {
+              nameDebt(r);
+              if (r.direction !== (before.direction || 'Owed')) setTab(r.direction);
+            }}
             fieldTotals={{
               bal: (shown) => money(sumOf(shown, 'bal')),
               pay: (shown) => money(sumOf(shown, 'pay')),

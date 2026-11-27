@@ -273,7 +273,7 @@ export function useScopedList() {
 /** Same-page tabs: any `before` tabs (e.g. 🗂️ All — the page opens on the first of them), the main view, any `more` tabs ([label, content]), then 📊 Analytics. */
 // tabs inside tabs keep their own place in the address
 const TabDepth = createContext(0);
-export function Tabbed({ label, main, analytics, more: allMore, before: allBefore }: { label: string; main: ReactNode; analytics?: ReactNode; more?: [string, ReactNode][]; before?: [string, ReactNode][] }) {
+export function Tabbed({ label, main, analytics, more: allMore, before: allBefore, aliases }: { label: string; main: ReactNode; analytics?: ReactNode; more?: [string, ReactNode][]; before?: [string, ReactNode][]; aliases?: Record<string, string> }) {
   // 👤 Personal (the switch) hides a business's tabs (🏢 …), 💼 Work hides the 👤 Personal one
   const scope = useScope();
   const keep = ([l]: [string, ReactNode]) => !(scope === 'life' && (l.startsWith('🏢') || l === '💼 Work'));
@@ -282,7 +282,8 @@ export function Tabbed({ label, main, analytics, more: allMore, before: allBefor
   const depth = useContext(TabDepth), param = depth ? 'tab2' : 'tab';
   // the tab named in the address, else the first
   const fromUrl = () => {
-    const want = tabInUrl(param);
+    const slug = tabInUrl(param);
+    const want = slug && (aliases?.[slug] || slug);
     if (want === 'analytics' && analytics) return 'an';
     if (want && want === slugify(label)) return 'd';
     return [...(allBefore || []), ...(allMore || [])].find(([l]) => slugify(l) === want)?.[0] ?? allBefore?.[0]?.[0] ?? 'd';

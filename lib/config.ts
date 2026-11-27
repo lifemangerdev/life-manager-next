@@ -909,7 +909,7 @@ export const C: Record<string, Collection> = {
   debt: {
     f: [
       ...SIDE_F(),
-      f('direction', 'Direction', '↔️', 'text', { hide: true }),
+      f('direction', 'Direction', '↔️', 'select', { o: ['Owed', 'Lent'], noCol: true }),
       f('name', 'Debt name', '💳', 'text', { opt: true, ph: 'Optional: it takes the contact’s name if left blank' }),
       f('con', 'Contact', '👤', 'ref', { ref: 'con', rl: (r) => r.name, rimg: 'photo', none: 'No contact', opt: true }),
       // 📅 when the money was first taken (or lent), and 🎯 by when it's to be paid back
@@ -1657,7 +1657,8 @@ export const C: Record<string, Collection> = {
     ECON_F(),
     f('interests', 'Interests', '💡', 'chips', { opt: true, filter: true, from: [['aud', 'interests']], ph: 'e.g. fitness, home food' }),
     f('pains', 'Pain points', '😣', 'text', { para: true, opt: true, ph: 'What bothers them' }),
-    f('wants', 'What they want', '🎁', 'text', { para: true, opt: true }),
+    f('wants', 'Goals and needs', '🎁', 'text', { para: true, opt: true }),
+    f('buyingFactors', 'Buying factors and objections', '🛒', 'text', { para: true, opt: true }),
     f('hangout', 'Where they spend time', '📱', 'chips', { opt: true, filter: true, from: [['aud', 'hangout'], ['mchan', 'name']], ph: 'e.g. Instagram, Swiggy, office canteen' }),
     f('size', 'How many (estimate)', '👥', 'number', { opt: true }),
     f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }),

@@ -836,14 +836,14 @@ export const photoDB = {
 export const fullPhoto = async (p: any) => (p?._lite && !p.data ? { ...p, ...(await photoDB.get(p.id)) } : p);
 /** The picture to show when a photo is opened: its thumbnail straight away, then the full image. */
 export function useFullSrc(p: any) {
-  const [full, setFull] = useState<{ id: any; src: string } | null>(null);
+  const [full, setFull] = useState<{ photo: any; src: string } | null>(null);
   useEffect(() => {
     if (!p?._lite || p.data) return;
     let on = true;
-    photoDB.get(p.id).then((x) => { if (on && x?.data) setFull({ id: p.id, src: x.data }); }).catch(() => {});
+    photoDB.get(p.id).then((x) => { if (on && x?.data) setFull({ photo: p, src: x.data }); }).catch(() => {});
     return () => { on = false; };
-  }, [p?.id, p?._lite, p?.data]);
-  return p ? (full?.id === p.id ? full.src : p.data || p.url || p.th || '') : '';
+  }, [p]);
+  return p ? p.data || p.url || (full?.photo === p ? full.src : p.th) || '' : '';
 }
 
 /** Attachments: { id, name, type, data (data URL) }. Rows keep only { id, name, type }. */
@@ -927,7 +927,8 @@ export function usePhotos() {
     load();
     return () => { here.current = false; };
   }, [load]);
-  return { photos, reload: load };
+  const updatePhoto = (photo: any) => setPhotos((rows) => rows?.map((row) => row.id === photo.id ? photo : row) ?? null);
+  return { photos, reload: load, updatePhoto };
 }
 
 /**

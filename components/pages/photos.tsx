@@ -5,6 +5,7 @@ import { fmtDate, today } from '@/lib/util';
 import { AddPopup, Card, CopyBtn, Empty, Popup, SelBar, useSelection } from '../ui';
 import { Chips, isUrl, LinkText } from '../Crud';
 import { NavCtx } from '@/lib/navigation';
+import { captureAccount } from '@/lib/accountSession';
 import { useScope } from '@/lib/scope';
 import { bizIds, jobLabel, inBiz, type Field } from '@/lib/config';
 
@@ -298,7 +299,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
   const fixedAlbum = social ? SOCIAL_ALBUM : fixed0;
   const passport = !!fixedAlbum && !social;
   const [postSt, setPostSt] = useState('');
-  const { photos, reload } = usePhotos();
+  const { photos, reload, updatePhoto } = usePhotos();
   const { S, list: listOf } = useStore();
   const nav = useContext(NavCtx);
   const [album, setAlbum] = useState(startAlbum);
@@ -316,6 +317,25 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
   const [show, setShow] = useState<number | null>(null); // ▶ the slideshow, from this photo (index in the list shown)
   const [msg, setMsg] = useState('');
   const [askDel, setAskDel] = useState(false);
+  const replacementInput = useRef<HTMLInputElement>(null);
+  const [replacement, setReplacement] = useState<{ id: number; status: 'saving' | 'saved' | 'error' } | null>(null);
+  const replacing = replacement?.status === 'saving';
+  const replacePhoto = async (photo: any, file: File) => {
+    const account = captureAccount();
+    setReplacement({ id: photo.id, status: 'saving' });
+    try {
+      const image = await shrinkImage(file);
+      account.assert();
+      const { url, _lite, ...details } = photo;
+      const updated = { ...details, ...image };
+      await photoDB.put(updated);
+      account.assert();
+      updatePhoto(updated);
+      setReplacement({ id: photo.id, status: 'saved' });
+    } catch {
+      setReplacement({ id: photo.id, status: 'error' });
+    }
+  };
   // ✂️ the open photo's background removed, on this device: saved as a new photo next to it (the original stays)
   const [bg, setBg] = useState('');
   const scope = useScope();
@@ -367,6 +387,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
   // Esc closes the "Delete photo?" question first, then the photo; ← / → move between photos (not while typing in a box)
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (replacing) return;
       if (e.key === 'Escape') { if (askDel) setAskDel(false); else setOpen(null); return; }
       if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !askDel && !e.altKey && !e.metaKey && !e.ctrlKey) {
         const t = e.target as HTMLElement | null;
@@ -377,7 +398,7 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [askDel]);
+  }, [askDel, replacing]);
 
   useEffect(() => {
     const onPaste = (e: ClipboardEvent) => {
@@ -586,8 +607,8 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
       {show != null && list.length ? <Slideshow photos={list} start={show} onClose={() => setShow(null)} /> : null}
       {cur ? (
         <div className="lbw">
-          <button className="lbk" aria-label="Close" onClick={() => setOpen(null)} />
-          <div className="lbp">
+          <button className="lbk" aria-label="Close" disabled={replacing} onClick={() => setOpen(null)} />
+          <div className="lbp" inert={replacing}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <div className="lb-imgw">
               <img src={curSrc} alt={cur.caption} referrerPolicy="no-referrer" />
@@ -611,11 +632,19 @@ function Gallery({ fixedAlbum: fixed0, startAlbum = '', onCover, social, biz }: 
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} disabled={bgBusy} onClick={() => cutOut(cur)} title="Cut out the subject, on this device (the first time downloads a ~40 MB AI model)">✂️ {bgBusy ? 'Working…' : 'Remove background'}</button>{' '}
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => void downloadPhoto(cur)}>⬇️ Download</button>{' '}
             <button className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => void copyOne(cur)}>{copied === cur.id ? '✓ Copied' : '📋 Copy photo'}</button>{' '}
+            <input ref={replacementInput} type="file" accept="image/*" hidden onChange={(e) => {
+              const file = e.currentTarget.files?.[0];
+              e.currentTarget.value = '';
+              if (file && !replacing && !bgBusy) void replacePhoto(cur, file);
+            }} />
+            <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} disabled={replacing || bgBusy} onClick={() => replacementInput.current?.click()}>{replacing ? 'Replacing photo…' : 'Replace photo'}</button>{' '}
             <button className="btn" onClick={() => { setOpen(null); setBg(''); }}>Close</button>{' '}
             <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { const at = Math.max(0, list.findIndex((x) => x.id === cur.id)); setOpen(null); setShow(at); }}>▶ Slideshow from here</button>{' '}
             <button className="btn" style={{ background: 'var(--rd)' }} onClick={() => setAskDel(true)}>Delete</button>
+            {replacement?.id === cur.id && !replacing ? <p className="mu" role="status">{replacement.status === 'saved' ? 'Photo replaced.' : 'Couldn’t replace the photo. Try again or choose another image.'}</p> : null}
             {bg ? <p className="mu" role="status" style={{ fontSize: 12, marginBottom: 0 }}>{bg}</p> : null}
           </div>
+          {replacing ? <span className="sr-only" role="status">Replacing photo…</span> : null}
           {askDel ? (
             <div className="modal-bg top" onClick={() => setAskDel(false)}>
               <div className="modal" role="alertdialog" aria-modal="true" aria-labelledby="pdel-title" onClick={(e) => e.stopPropagation()}>
