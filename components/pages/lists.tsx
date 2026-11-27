@@ -887,29 +887,38 @@ export function Words() {
   const [many, setMany] = useState(false);
   const { S: St, list, add: addRow, del, patch, setKey, transaction, readOnly } = useStore();
   const nav = useContext(NavCtx);
-  const [movingId, setMovingId] = useState<number | null>(null);
-  const [movedName, setMovedName] = useState('');
-  const movingWord = list('word').find((w: any) => w.id === movingId);
-  const matchingFigure = movingWord && list('nm').find((p: any) => nameKey(p.name) === nameKey(movingWord.word));
+  const [moving, setMoving] = useState<{ id: number; destination: 'nm' | 'ven' } | null>(null);
+  const [moved, setMoved] = useState<{ name: string; destination: 'nm' | 'ven' } | null>(null);
+  const movingWord = moving && list('word').find((w: any) => w.id === moving.id);
+  const toVendor = moving?.destination === 'ven';
+  const destinationLabel = toVendor ? 'Organizations / Vendors' : 'Figures';
+  const matchingEntry = moving && movingWord && list(moving.destination).find((r: any) => (!toVendor || !r.arch) && nameKey(r.name) === nameKey(movingWord.word));
   const moveWord = () => {
-    if (readOnly || !movingWord || !nameKey(movingWord.word)) return;
+    if (readOnly || !moving || !movingWord || !nameKey(movingWord.word)) return;
+    const { destination } = moving;
     const name = String(movingWord.word).trim();
     const sheet = inertBox();
     sheet.innerHTML = cleanHtml(movingWord.html || '').replace(/<br\s*\/?\s*>|<\/(?:p|div|li|h[1-6]|tr|blockquote)>/gi, '$&\n');
-    const notes = [...new Set([matchingFigure?.notes, movingWord.meaning, movingWord.notes, movingWord.ex && `Example: ${movingWord.ex}`, sheet.textContent]
+    const notes = [...new Set([matchingEntry?.notes, movingWord.meaning, movingWord.notes, movingWord.ex && `Example: ${movingWord.ex}`, sheet.textContent]
       .map((text) => String(text || '').trim()).filter(Boolean))].join('\n\n');
-    const photo = matchingFigure?.photo || movingWord.photo || null;
-    const pics = [...(matchingFigure?.pics || [])];
+    const imageField = toVendor ? 'logo' : 'photo';
+    const photo = matchingEntry?.[imageField] || movingWord.photo || null;
+    const pics = [...(matchingEntry?.pics || [])];
     for (const image of [movingWord.photo, ...(movingWord.pics || [])]) {
       if (image && image.id !== photo?.id && !pics.some((p) => p.id === image.id)) pics.push(image);
     }
     const now = new Date().toISOString();
+    const details = {
+      notes, [imageField]: photo, pics,
+      ...(toVendor ? { tags: [...new Set(([] as string[]).concat(matchingEntry?.tags || [], movingWord.tags || []))] } : {}),
+    };
     const transfer = () => {
-      if (matchingFigure) patch('nm', matchingFigure.id, { notes, photo, pics, edited: now });
+      if (matchingEntry) patch(destination, matchingEntry.id, { ...details, edited: now });
       else {
         let id = Date.now();
-        while (list('nm').some((p: any) => String(p.id) === String(id))) id++;
-        addRow('nm', { id, name, notes, photo, pics, roles: [], known: [], created: now });
+        while (list(destination).some((r: any) => String(r.id) === String(id))) id++;
+        const defaults = toVendor ? { share: 'Personal', vcat: '' } : { roles: [], known: [] };
+        addRow(destination, { id, name, ...details, ...defaults, created: now });
       }
       list('word').filter((w: any) => String(w.parent ?? '') === String(movingWord.id) && w.id !== movingWord.id)
         .forEach((w: any) => patch('word', w.id, { parent: String(movingWord.parent) === String(w.id) ? '' : movingWord.parent || '' }));
@@ -917,11 +926,14 @@ export function Words() {
     };
     if (transaction) transaction(transfer); else transfer();
     if (open?.id === movingWord.id) setOpen(null);
-    setMovingId(null);
-    setMovedName(name);
+    setMoving(null);
+    setMoved({ name, destination });
   };
   const moveAction = (r: any) => readOnly || !nameKey(r.word) ? null : (
-    <button type="button" className="x" title="Move to Figures" aria-label={`Move ${r.word} to Figures`} onClick={() => setMovingId(r.id)}>⭐</button>
+    <>
+      <button type="button" className="x" title="Move to Figures" aria-label={`Move ${r.word} to Figures`} onClick={() => setMoving({ id: r.id, destination: 'nm' })}>⭐</button>
+      <button type="button" className="x" title="Move to Organizations / Vendors" aria-label={`Move ${r.word} to Organizations / Vendors`} onClick={() => setMoving({ id: r.id, destination: 'ven' })}>🏪</button>
+    </>
   );
   // words with no part of speech get one (a best guess, on this device); one you've picked is never changed
   const noPos = list('word').filter((w: any) => !w.pos && String(w.word || '').trim());
@@ -999,7 +1011,11 @@ export function Words() {
         <button onClick={() => setImporting(true)}>📥 Import</button>
         <button onClick={() => setMany(true)}>＋ Add many</button>
       </div>
-      {movedName ? <p role="status">Moved “{movedName}” to Figures. <button type="button" className="lk" onClick={() => nav('rel', 'notmet')}>Open Figures</button></p> : null}
+      {moved ? <p role="status">Moved “{moved.name}” to {moved.destination === 'ven' ? 'Organizations / Vendors' : 'Figures'}.{' '}
+        {moved.destination === 'ven'
+          ? <button type="button" className="lk" onClick={() => nav('lists', 'ven')}>Open Organizations</button>
+          : <button type="button" className="lk" onClick={() => nav('rel', 'notmet')}>Open Figures</button>}
+      </p> : null}
       {many ? <AddManyWords onClose={() => setMany(false)} after={fillTr} /> : null}
       {tab === 'tpl' ? (
         <WordTemplates />
@@ -1030,11 +1046,11 @@ export function Words() {
       )}
       {importing ? <WordImport onClose={() => setImporting(false)} /> : null}
       {open ? <WordSheet key={open.id} w={list('word').find((x: any) => x.id === open.id) || open} onClose={() => setOpen(null)} onOpen={setOpen} /> : null}
-      {movingWord ? <Popup title="Move to Figures?" onClose={() => setMovingId(null)}>
-        <p>{matchingFigure ? <>Move the details from “{movingWord.word}” into the existing figure “{matchingFigure.name}” and remove the entry from Words?</> : <>Move “{movingWord.word}” from Words to Relationships → Figures?</>}</p>
+      {movingWord ? <Popup title={`Move to ${destinationLabel}?`} onClose={() => setMoving(null)}>
+        <p>{matchingEntry ? <>Move the details from “{movingWord.word}” into the existing {toVendor ? 'vendor' : 'figure'} “{matchingEntry.name}” and remove the entry from Words?</> : <>Move “{movingWord.word}” from Words to {toVendor ? 'Lists → Organization → Vendors' : 'Relationships → Figures'}?</>}</p>
         <div className="modal-act">
-          <button type="button" className="fclear" onClick={() => setMovingId(null)}>Cancel</button>
-          <button type="button" className="btn" onClick={moveWord}>Move to Figures</button>
+          <button type="button" className="fclear" onClick={() => setMoving(null)}>Cancel</button>
+          <button type="button" className="btn" onClick={moveWord}>Move to {destinationLabel}</button>
         </div>
       </Popup> : null}
     </>
