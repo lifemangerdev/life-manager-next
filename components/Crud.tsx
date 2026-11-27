@@ -12,7 +12,8 @@ import { blocksOf, boldParts, indentLines, inList, isFormatted, ListNode, nextMa
 import { colourCss } from '@/lib/colours';
 import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocache';
 import { scopeLocked, setScope, useScope } from '@/lib/scope';
-import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, today, weekDays, daysAgo } from '@/lib/util';
+import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, moneyFine, today, weekDays, daysAgo } from '@/lib/util';
+import { expenseGstRate, gstAmounts } from '@/lib/expenseGst';
 import { placeManyIn, usePointerSort } from './PointerSort';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { isMapsLink, parseMapsLink } from '@/lib/geo';
@@ -3059,6 +3060,23 @@ export function Crud({
   // one save at a time: while a save waits (reading photos, a slow list) more clicks on Add / Save, or Enter, do nothing,
   // so a lagging form never adds the same row twice
   const saving = useRef(false);
+  const inferIndianGst = !S.prof?.cur || S.prof.cur === 'INR';
+  const formGst = (fd: FormData) => {
+    const gstRate = String(fd.get('gstRate') || '');
+    const rate = expenseGstRate({ gstRate, cat: fd.get('cat'), desc: fd.get('desc'), merch: fd.get('merch'), brand: fd.get('brand') }, inferIndianGst);
+    return { gstRate, rate, inclusive: fd.has('gstInclusive'), amount: fromCommas(String(fd.get('amt') || '')) };
+  };
+  const updateGstPreview = (form: HTMLFormElement) => {
+    const output = form.querySelector('output[data-gst]');
+    if (!output) return;
+    const { gstRate, rate, inclusive, amount } = formGst(new FormData(form));
+    if (rate === null) {
+      output.textContent = inclusive ? 'Choose the GST rate from your invoice if the rate is unknown.' : 'Choose a GST rate before saving a tax-exclusive amount.';
+      return;
+    }
+    const { tax, net, gross } = gstAmounts(amount, rate, inclusive);
+    output.textContent = `${gstRate ? '' : 'Estimated '}${rate}% GST · ${moneyFine(tax)} tax · ${moneyFine(net)} before tax · ${moneyFine(gross)} total`;
+  };
   const submit = async (e: FormEvent<HTMLFormElement>, edit: any) => {
     e.preventDefault();
     if (saving.current) return;
@@ -3080,6 +3098,8 @@ export function Crud({
     // a required multi-line box (e.g. 💭 Vision / purpose): browsers don't check those, so it's checked here (unless hidden)
     { const blank = c.f.find((f) => f.para && !f.opt && !f.hide && !(form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null)?.hidden && form.querySelector(`[data-f="${f.n}"]`) && !String(fd.get(f.n) ?? '').trim()); if (blank) return setErr(`${blank.l} is needed.`); }
     { const zero = c.f.find((f) => f.positive && !(Number(fromCommas(String(fd.get(f.n) ?? ''))) > 0)); if (zero) return setErr(`${zero.l} must be more than 0.`); }
+    const gst = k === 'exp' && fd.has('gstRate') ? formGst(fd) : null;
+    if (gst && !gst.inclusive && gst.rate === null) return setErr('Choose a GST rate for the tax-exclusive amount.');
     // ↳ a row can't be its own parent, nor sit under one of its own sub-items (a loop)
     if (parentField && edit) {
       const pid = String(fd.get(parentField) ?? '').trim();
@@ -3168,6 +3188,11 @@ export function Crud({
     if (k === 'word' && row.tpl && String(row.tpl) !== String(edit?.tpl ?? '') && (!row.status || row.status === 'Not started')) {
       row.status = 'Learning';
     }
+    // Reports, budgets and bank balances always use the actual amount paid.
+    if (gst && !gst.inclusive && gst.rate !== null) {
+      row.amt = gstAmounts(gst.amount, gst.rate, false).gross;
+      row.gstRate = String(gst.rate);
+    }
 
     if (edit) {
       const after = { ...edit, ...row, edited: new Date().toISOString() };
@@ -3204,9 +3229,55 @@ export function Crud({
   const subBox = (ed: any) => (parentField && !readOnly && !noSubBox ? <div data-subs="1" key={'subw-' + (ed ? ed.id : 'new' + formN)}><SubItemsBox key={'subs-' + (ed ? ed.id : 'new' + formN)} k={k} fields={c.f} parent={ed || null} parentField={parentField} label={childLabel || 'sub-item'} nameField={nameF?.n || 'name'} inherit={inheritFromParent} onAdded={onAdded} onOpen={startEdit} /></div> : null);
   const form = (ed: any) => {
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
-    const defs = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...(c.addDefs?.(list) || {}), ...defaults, ...addDefs };
+    const defs: Record<string, any> = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...(c.addDefs?.(list) || {}), ...defaults, ...addDefs };
+    if (k === 'exp') {
+      defs.gstInclusive = ed?.gstInclusive !== false;
+      // Optional numeric inputs from older saves can be zero because they were left blank.
+      if (ed && !Number(ed.unit)) defs.unit = '';
+      if (ed && !Number(ed.qty)) defs.qty = '';
+      if (ed?.gstInclusive === false) {
+        const rate = expenseGstRate(ed, inferIndianGst);
+        if (rate !== null) defs.amt = gstAmounts(Number(ed.amt), rate, true).net;
+      }
+    }
     return (
-      <form key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})} className={ed || moreCount < 3 ? 'fm-open' : undefined} ref={(el) => { if (el && !el.dataset.calc) { el.dataset.calc = '1'; el.addEventListener('chips:changed', (e) => { const n = (e as CustomEvent<string>).detail; autoCalc(el, n); applyHideWhen(el); applyPull(el, n); changeRef.current?.(el, n); }); autoCalc(el); applyHideWhen(el); applyPull(el); applyFollow(el); applySame(el); } }} onSubmit={(e) => submit(e, ed)} onInvalidCapture={(e) => (e.target as HTMLElement).closest?.('fieldset.shut')?.classList.remove('shut')} onChange={(e) => { autoCalc(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyFollow(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applySame(e.currentTarget); applyTod(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applySetsName(e.currentTarget, (e.target as unknown as HTMLInputElement).name); applyHideWhen(e.currentTarget); applyPull(e.currentTarget, (e.target as unknown as HTMLInputElement).name); onChange?.(e.currentTarget, (e.target as unknown as HTMLInputElement).name); }}>
+      <form
+        key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})}
+        className={ed || moreCount < 3 ? 'fm-open' : undefined}
+        ref={(el) => {
+          if (!el || el.dataset.calc) return;
+          el.dataset.calc = '1';
+          el.addEventListener('chips:changed', (e) => {
+            const name = (e as CustomEvent<string>).detail;
+            autoCalc(el, name);
+            applyHideWhen(el);
+            applyPull(el, name);
+            changeRef.current?.(el, name);
+            updateGstPreview(el);
+          });
+          autoCalc(el);
+          applyHideWhen(el);
+          applyPull(el);
+          applyFollow(el);
+          applySame(el);
+          updateGstPreview(el);
+        }}
+        onSubmit={(e) => submit(e, ed)}
+        onInvalidCapture={(e) => (e.target as HTMLElement).closest?.('fieldset.shut')?.classList.remove('shut')}
+        onChange={(e) => {
+          const form = e.currentTarget;
+          const name = e.target.name;
+          autoCalc(form, name);
+          applyFollow(form, name);
+          applySame(form);
+          applyTod(form, name);
+          applySetsName(form, name);
+          applyHideWhen(form);
+          applyPull(form, name);
+          onChange?.(form, name);
+          updateGstPreview(form);
+        }}
+      >
         {(() => {
           const one = (f: Field) => (() => {
           // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange
@@ -3256,6 +3327,7 @@ export function Crud({
               <fieldset key={title} className={'fsect' + (fold ? ' fold' : '') + (fold && !ed && si > 0 ? ' shut' : '')}>
                 <legend>{fold ? <button type="button" className="fsect-tog" onClick={flip}><span className="fsect-a" aria-hidden="true" />{title}</button> : title}</legend>
                 {[...ns, ...(si === formSections!.length - 1 ? rest : [])].map((n) => n === '__pics' ? pics
+                  : n === '__gstPreview' ? <output key={n} className="mu ffull" data-gst aria-live="polite" />
                   : n.startsWith('§ ') ? <div key={n} className="fsect-sub">{n.slice(2)}</div>
                   : byName.has(n) ? <Fragment key={n}>{one(byName.get(n)!)}</Fragment> : null)}
                 {/* ↳ sub-tasks (sub-goals…) in the Main box */}

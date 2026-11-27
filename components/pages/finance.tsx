@@ -1,5 +1,6 @@
 'use client';
 import { debtName } from '@/lib/debts';
+import { expenseGstRate, gstAmounts } from '@/lib/expenseGst';
 import { expensePhoto } from '@/lib/expensePhoto';
 import { serviceMode } from '@/lib/serviceMode';
 import { budgetAreaChanges } from '@/lib/budgetAreaSync';
@@ -650,7 +651,7 @@ function SplitCheck({ rows, buds, from, to, days }: { rows: any[]; buds: any[]; 
 const inScope = (biz: string) => (r: any) => biz === '*' || (biz ? inBiz(r, biz) : !bizIds(r).length);
 export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
   const list = useScopedList();
-  const { list: allLists } = useStore();
+  const { S, list: allLists } = useStore();
   const scope = useScope();
   const [chart, setChart] = useChartMode('expenses', 'pie');
   const [p, setP] = useState('month');
@@ -666,6 +667,16 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
   const [from, to] = periodRange(p);
   const rows = exps.filter((r: any) => (!from || r.date >= from) && (!to || r.date <= to));
   const total = sumOf(rows, 'amt');
+  const gstByRate = new Map<number, number>();
+  let gstPaise = 0, unknownGst = 0;
+  const inferIndianGst = !S?.prof?.cur || S.prof.cur === 'INR';
+  for (const row of rows) {
+    const rate = expenseGstRate(row, inferIndianGst);
+    if (rate === null) { unknownGst++; continue; }
+    const paise = Math.round(gstAmounts(myShare(row), rate, true).tax * 100);
+    gstPaise += paise;
+    gstByRate.set(rate, (gstByRate.get(rate) || 0) + paise);
+  }
   const serviceExpenses = rows.filter((r: any) => serviceMode(budgetForExpense(r)));
   const serviceTotal = sumOf(serviceExpenses, 'amt');
   // days covered, for the daily average
@@ -741,6 +752,13 @@ export function ExpenseAnalytics({ biz = '*' }: { biz?: string }) {
           </>
         );
       })() : null}
+      <Card title="Estimated GST on expenses">
+        <p><b>{gstByRate.size ? moneyFine(gstPaise / 100) : '—'}</b></p>
+        {[...gstByRate].sort(([a], [b]) => a - b).map(([rate, paise]) => (
+          <div key={rate} className="row"><span>{rate}% GST</span><b>{moneyFine(paise / 100)}</b></div>
+        ))}
+        <p className="mu">GST included in your spending, including your share of group expenses.{unknownGst ? ` ${unknownGst} expense${unknownGst === 1 ? ' has' : 's have'} an unknown GST rate and ${unknownGst === 1 ? 'is' : 'are'} excluded.` : ''}</p>
+      </Card>
       {biz === '' || (biz === '*' && scope !== 'work') ? <SplitCheck rows={rows} buds={buds} from={from} to={to} days={days} /> : null}
       {freq.length ? (
         <Card title="🔁 Most frequent expenses">

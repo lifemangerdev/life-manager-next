@@ -5,6 +5,7 @@ import { MEAL_SLOTS } from './meals';
 import { isSealed } from './vault';
 import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon, SUB_SEP, uniqByName } from './categories';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from './countries';
+import { GST_RATES } from './expenseGst';
 import { activities, actLists } from './activityList';
 
 export type Field = {
@@ -697,6 +698,8 @@ export const C: Record<string, Collection> = {
       f('rmType', 'R&M type', '🛠️', 'select', { noCol: true, o: ['Servicing', 'AMC (Annual Maintenance Contract)', 'Spare parts', 'Repair', 'Other'], none: '—', opt: true, filter: true, showWhen: ['rm', ['on']] }),
       f('rmFor', 'For which equipment / asset', '⚙️', 'ref', { ref: 'bud', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, filter: true, showWhen: ['rm', ['on']] }),
       f('qty', 'Qty', '🔢', 'number', { opt: true }), f('unit', 'Amount per qty', '💲', 'number', { m: true, opt: true }), f('amt', 'Total amount', '💵', 'number', { m: true, positive: true, mul: ['qty', 'unit'] }),
+      f('gstInclusive', 'Amount includes GST', '', 'checkbox', { noCol: true, noShow: true }),
+      f('gstRate', 'Indian GST rate (%)', '', 'select', { o: GST_RATES, none: 'Auto / unknown', opt: true, noCol: true, noShow: true }),
       f('budgetLink', 'Budget link', '🎯', 'select', { o: ['Linked with budget', 'Not linked with budget'], filter: true, hide: true, derive: (r, list) => {
         const budgets = list ? list('bud') : [];
         const explicit = r.bud !== undefined && r.bud !== '' && budgets.some((b) => String(b.id) === String(r.bud));
@@ -731,7 +734,7 @@ export const C: Record<string, Collection> = {
     // the add / edit form in three boxes: what it was, what it cost and who was paid, and the rest
     sections: [
       ['📝 Main', ['share', 'biz', 'wcat', 'desc', 'date', 'time', 'cat', 'rm', 'rmType', 'rmFor', 'nw', 'tags']],
-      ['💵 Qty & amount', ['qty', 'unit', 'amt', 'with', 'split', 'mine', 'payer', 'pay', 'bank', 'acct', 'debt', 'merch', 'brand', 'direct']],
+      ['💵 Qty & amount', ['qty', 'unit', 'amt', 'gstInclusive', 'gstRate', '__gstPreview', 'with', 'split', 'mine', 'payer', 'pay', 'bank', 'acct', 'debt', 'merch', 'brand', 'direct']],
       ['🗂️ Other', ['plc', 'room', 'notes', 'att']],
     ],
   },
