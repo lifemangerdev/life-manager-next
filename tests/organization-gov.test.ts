@@ -35,6 +35,8 @@ it('shows government organizations in Gov and preselects Government when adding 
     expect(el.textContent).not.toContain('Corner Shop');
     await click('Add government organization');
     const form = document.querySelector<HTMLFormElement>('form:has([name="name"])')!;
+    expect([...form.querySelectorAll('label')].map((label) => label.textContent)).toEqual(['Name']);
+    expect(form.querySelector('input[name="name"]')?.hasAttribute('required')).toBe(true);
     const data = new FormData(form);
     expect(data.get('orgType') ?? data.get('bnature')).toBe('Government');
     form.querySelector<HTMLInputElement>('input[name="name"]')!.value = 'Public Library';
@@ -70,8 +72,9 @@ it('asks for the organization type before opening the add form on All', async ()
       await click(el, '＋ Add organization in');
       expect(document.querySelector('[role="dialog"] h3')?.textContent).toBe('Which type of organization?');
       await click(document.querySelector('[role="dialog"]')!, label);
-      const form = document.querySelector<HTMLFormElement>('form:has(select[name="orgType"])')!;
+      const form = document.querySelector<HTMLFormElement>('form:has([name="orgType"])')!;
       expect(new FormData(form).get('orgType')).toBe(type);
+      if (type === 'Government') expect([...form.querySelectorAll('label')].map((field) => field.textContent)).toEqual(['Name']);
       await click(document, 'Cancel');
       const confirmation = document.querySelector('[role="alertdialog"]');
       if (confirmation) await click(confirmation, 'Exit');
