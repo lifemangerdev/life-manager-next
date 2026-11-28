@@ -87,13 +87,19 @@ it('▦ ☰ ¶ projects show as a gallery, a table or a list', async () => {
   const { Projects } = await import('@/components/Projects');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Projects)); });
-  const view = async (l: string) => { await act(async () => { ([...el.querySelectorAll('.vtog button')].find((b) => b.textContent?.includes(l)) as HTMLButtonElement).click(); }); };
+  const section = el.querySelector('section[aria-labelledby="your-projects-heading"]')!;
+  const views = section.querySelector('[aria-label="Project view"]')!;
+  expect(section.querySelector('h3')?.textContent).toBe('👑 Your projects');
+  const view = async (label: string) => {
+    await act(async () => [...views.querySelectorAll<HTMLButtonElement>('button')].find((button) => button.textContent?.includes(label))!.click());
+  };
   await view('Table');
-  expect(el.querySelectorAll('table tbody tr').length).toBe(2);
+  expect(section.querySelectorAll('table tbody tr')).toHaveLength(1);
+  expect(section.querySelector('table')?.textContent).toContain('Life Manager app');
   await view('List');
-  expect(el.querySelectorAll('.prj-list li').length).toBe(2);
+  expect(section.querySelectorAll('.prj-list li')).toHaveLength(1);
   await view('Gallery');
-  expect(el.querySelectorAll('button.prj-card').length).toBe(2);
+  expect(section.querySelectorAll('button.prj-card')).toHaveLength(1);
   expect(el.querySelector('button.prj-card img.hc-cover')?.getAttribute('src')).toBe('data:image/jpeg;base64,AAAA'); // 🖼️ cover
 });
 

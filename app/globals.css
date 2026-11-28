@@ -1188,6 +1188,8 @@ body.jr-paper :is(.jr-money,.jr-food,.day-moods,.day-spent) :is(h4,.mu){color:#7
 @media (max-width:640px){.prj-tl-row{grid-template-columns:90px 1fr}.prj-tl-now{display:none}}
 /* 🔗 Join a shared project */
 .join-page{min-height:100dvh;display:grid;place-items:center;padding:16px;background:var(--bg)}.join-card{width:100%;max-width:420px;display:flex;flex-direction:column;gap:10px}.join-card h1{font-size:22px;margin:0}.join-card label{display:flex;flex-direction:column;gap:4px}
+.prj-section-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin:1em 0}
+.prj-section-heading h3{margin:0}
 .prj-list{list-style:none;margin:0;padding:0}.prj-list li{padding:6px 0;border-bottom:1px solid var(--bd)}.prj-list li:last-child{border-bottom:0}
 .ov-drag-zone,.ov-drag{list-style:none;padding:0;margin:0}.ov-inner{margin:0;padding:0}.ov-drag{cursor:grab;touch-action:pan-y}.ov-drag[data-picked]{outline:2px solid var(--ac);border-radius:8px}
 /* 📋 Project board (Linear / Todoist style) */

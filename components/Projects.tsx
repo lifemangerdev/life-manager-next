@@ -109,6 +109,13 @@ export function Projects() {
     ))}</ul></div>
   );
   const show = (rows: Row[]) => (view === 'table' ? table(rows) : view === 'list' ? listV(rows) : <div className="hg">{rows.map(card)}</div>);
+  const views = (
+    <div className="vtog" role="group" aria-label="Project view">
+      {([['gallery', '▦', 'Gallery'], ['table', '☰', 'Table'], ['list', '¶', 'List']] as const).map(([value, icon, label]) => (
+        <button key={value} type="button" className={view === value ? 'on' : ''} aria-pressed={view === value} onClick={() => setView(value)}>{icon} {label}</button>
+      ))}
+    </div>
+  );
   return (
     <div className="prj">
       <p className="mu" style={{ marginTop: 0 }}>
@@ -120,18 +127,29 @@ export function Projects() {
           <Stat l="📁 Projects" v={projects.length} s={`${mine.length} yours · ${shared.length} shared with you`} />
           <Stat l="✅ Tasks done" v={`${projects.reduce((a, p) => a + p.tasks.filter((t) => t.status === 'done').length, 0)} / ${projects.reduce((a, p) => a + p.tasks.length, 0)}`} />
         </Stats>
-        <span style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-          <div className="vtog" role="group" aria-label="View">
-            {([['table', '☰', 'Table'], ['gallery', '▦', 'Gallery'], ['list', '¶', 'List']] as const).map(([v, i, l]) => <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{i} {l}</button>)}
-          </div>
-          <button type="button" className="btn" onClick={() => setAdding(true)}>＋ New project</button>
-        </span>
+        <button type="button" className="btn" onClick={() => setAdding(true)}>＋ New project</button>
       </div>
       {tabs.length > 1 ? <div className="sub" role="tablist" aria-label="Personal or work">{tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}</div> : null}
       {projects.length && !mine.length && !shared.length ? <Empty>No projects here yet: ＋ New project.</Empty> : null}
       {!projects.length ? <Empty>No projects yet: ＋ New project, then add the people working on it.</Empty> : null}
-      {mine.length ? <><h3>👑 Your projects</h3>{show(mine)}</> : null}
-      {shared.length ? <><h3>🤝 Shared with you</h3>{show(shared)}</> : null}
+      {mine.length ? (
+        <section aria-labelledby="your-projects-heading">
+          <div className="prj-section-heading">
+            <h3 id="your-projects-heading">👑 Your projects</h3>
+            {views}
+          </div>
+          {show(mine)}
+        </section>
+      ) : null}
+      {shared.length ? (
+        <section aria-labelledby="shared-projects-heading">
+          <div className="prj-section-heading">
+            <h3 id="shared-projects-heading">🤝 Shared with you</h3>
+            {!mine.length ? views : null}
+          </div>
+          {show(shared)}
+        </section>
+      ) : null}
       {adding ? <ProjectForm defaults={newDefaults} onClose={() => setAdding(false)} onSaved={(id) => { setAdding(false); reload(); setCoversAt(Date.now()); setOpen(id); }} /> : null}
       {cur ? <ProjectPage p={cur} cover={covers[cur.id]} me={me} onClose={() => { setOpen(null); reload(); }} onChanged={() => { reload(); setCoversAt(Date.now()); }} /> : null}
     </div>
