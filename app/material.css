@@ -91,7 +91,8 @@ form [data-f][hidden]{display:none!important}
 
 /* a budget card: who, what kind, how much, then the rest */
 .cgrid[data-k="bud"]{grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:16px}
-.cgrid[data-k="bud"] .ccard{gap:10px;padding:16px;padding-top:16px}
+.cgrid[data-k="activity"]{grid-template-columns:repeat(auto-fill,minmax(min(290px,100%),1fr));gap:16px}
+.cgrid[data-k="bud"] .ccard,.cgrid[data-k="activity"] .ccard{gap:10px;padding:16px;padding-top:16px}
 .bc-head{display:flex;gap:12px;align-items:center}
 .bc-pic{width:48px;height:48px;flex:none;border-radius:12px;object-fit:cover;background:var(--fill);display:flex;align-items:center;justify-content:center;font-size:22px}
 .bc-title{min-width:0;display:grid;gap:1px}.bc-title h4{margin:0;font-size:15px;line-height:1.25}.bc-title small{font-size:12.5px}
@@ -225,7 +226,7 @@ img[data-zoom]{cursor:zoom-in}.chk-pic img[data-zoom]{cursor:pointer}
 
 /* ---------- Sidebar in the theme colour, with white text (dark mode: the theme's own text-on-colour, so it stays readable) ---------- */
 :root{--tx-root:var(--tx);--mu-root:var(--mu);--bd-root:var(--bd);--acs-root:var(--acs);--ac-root:var(--ac);--bg-root:var(--bg);--hover-root:var(--hover,rgba(0,0,0,.06))}
-nav{background:var(--ac-root)!important;color:var(--acx,#fff);border-right:0;
+nav{background:var(--sidebar-bg,var(--ac-root))!important;color:var(--acx,#fff);border-right:0;
   --tx:var(--acx,#fff);--mu:color-mix(in srgb,var(--acx,#fff) 78%,transparent);--bd:color-mix(in srgb,var(--acx,#fff) 26%,transparent);
   --acs:color-mix(in srgb,var(--acx,#fff) 22%,transparent);--ac:var(--acx,#fff);--bg:color-mix(in srgb,var(--acx,#fff) 12%,transparent);--hover:color-mix(in srgb,var(--acx,#fff) 14%,transparent)}
 nav button,nav .g,nav .nk,nav .nsub,nav h1,nav .ncoll button,nav .ntog{color:var(--tx)}
@@ -238,7 +239,8 @@ nav select option{color:var(--tx-root);background:var(--bg-root)}
 nav .nsearch-list{--tx:var(--tx-root);--mu:var(--mu-root);--bd:var(--bd-root);--acs:var(--acs-root);--ac:var(--ac-root);--bg:var(--bg-root);--hover:var(--hover-root);color:var(--tx-root)}
 nav .nsearch-list button{color:var(--tx-root)}
 /* the All / Personal / Work switch in the coloured sidebar: the picked one is a light chip with the theme colour's text */
-nav .scope button.on{background:var(--acx,#fff);color:var(--ac-root);box-shadow:none}
+nav .scope button.on{background:var(--acx,#fff);color:var(--sidebar-bg,var(--ac-root));box-shadow:none}
+:root[data-accent="black"] nav[aria-label="Sections"]{--sidebar-bg:#000;--acx:#fff}
 
 /* ---------- Table headers a little darker than the rows (like a spreadsheet's header row) ---------- */
 :root{--th-bg:color-mix(in srgb,var(--ac) 15%,var(--sf));--th-bd:color-mix(in srgb,var(--ac) 28%,var(--sf))}
@@ -276,7 +278,7 @@ thead th:first-child{border-top-left-radius:8px}thead th:last-child{border-top-r
 :root[data-look="glass"] body{background:radial-gradient(60vmax 60vmax at 0% 0%,color-mix(in srgb,var(--ac) 50%,transparent),transparent 70%),radial-gradient(55vmax 55vmax at 100% 30%,color-mix(in srgb,var(--ac) 22%,#7aa2ff 18%),transparent 70%),radial-gradient(60vmax 60vmax at 40% 100%,color-mix(in srgb,var(--ac) 18%,#ff9ec4 16%),transparent 70%),color-mix(in srgb,var(--ac) 8%,color-mix(in srgb,var(--glass-tint) 92%,#888));background-attachment:fixed}
 :root[data-look="glass"] .card,:root[data-look="glass"] .stat{box-shadow:var(--lift)}
 /* the frost: on the bars and pop-up backdrops only (a filter on a card would trap pop-ups opened inside it) */
-:root[data-look="glass"] nav{background:color-mix(in srgb,var(--ac-root) 72%,transparent)!important}
+:root[data-look="glass"] nav{background:var(--sidebar-bg,color-mix(in srgb,var(--ac-root) 72%,transparent))!important}
 /* the top strip frosts what scrolls under it: on a layer behind its content, so pop-ups opened from it aren't trapped */
 :root[data-look="glass"] .nownext-bar,:root[data-look="glass"] .nownext{background:transparent}
 :root[data-look="glass"] .nownext-bar::before,:root[data-look="glass"] main>.nownext::before{content:'';position:absolute;inset:0;z-index:-1;background:var(--sf);-webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);pointer-events:none}

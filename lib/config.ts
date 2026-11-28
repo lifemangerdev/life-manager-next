@@ -32,6 +32,7 @@ export type Field = {
   addOnly?: boolean; // asked only when adding
   stepSchedule?: boolean; // 'checklist': each item can have its own scheduled date and time
   subCat?: boolean; // 'checklist': each item can have its own category (life area), like its activity's
+  subWhy?: boolean; // 'checklist': each item can have its own purpose
   budLink?: boolean; // 'checklist': an item can be linked to budget items, songs, words, movies, documentaries, podcasts, videos, books, courses, contacts, people not met, dishes or a meal of the meal plan (today's food), taking the name and photo
   needWhen?: (form: FormData) => boolean; // an 'opt' field that must still be filled in when this holds (e.g. a muscle, except for an every-day exercise)
   copy?: boolean; // shown with a copy to clipboard button
@@ -74,6 +75,7 @@ export type Field = {
   quiet?: boolean; // left blank it shows blank, not "Unassigned" (an extra detail most rows won't have)
   amounts?: (r: any) => string; // 'links': ask how much of each linked row, in this unit of it (stored on the link as "coll:id@amount")
   linkNew?: string; // 'links': a name not in the lists can be added to this one of them (e.g. 'sk' adds a new skill) and linked
+  legacyLinkNames?: boolean; // 'links': preserve older plain names and match them to the single source when possible
   scan?: import('./docscan').ScanKind; // 'file': read this kind of document's number from the upload into the row's `no`
   noCol?: boolean; // left out of the table view (still in the form and on cards)
   derive?: (row: any, list?: (key: string) => any[]) => any; // worked out from the row (not asked, not stored), e.g. time of day from the start time
@@ -585,7 +587,7 @@ const ROOM_F: Field = f('room', 'Room', '🛏️', 'ref', { ref: 'room', rl: (r)
 const ACT_NAMES = (l: (k: string) => any[]) => activities(actLists(l)).map((a) => a.name);
 // 🥦 healthy or unhealthy: asked when adding a dish and when logging a meal (Food logger)
 const HEALTH_F = f('health', 'Healthy or unhealthy?', '🥦', 'select', { o: ['🟢 Healthy', '🔴 Unhealthy'], pills: true, filter: true });
-const SCH_F: Field[] = [f('title', 'Activity', '🗓️', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], create: 'activity', ph: 'Pick from your Activity list, or type a new one' }), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Places', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, many: true, search: true, addNew: 'place', refExtra: ROOM_OPTS }), ROOM_F, SOUND_F, f('uses', 'Using', '🧰', 'links', { opt: true, links: [['sw', 'name', '💻 Software', 'photo'], ['bud', 'name', '💰 Budget', 'photo']], ph: 'Search your software and budget items' }), f('why', 'Why', '💭', 'text', { opt: true, ph: 'To… e.g. start the day early' }), f('sub', 'Sub', '☑️', 'checklist', { opt: true, reset: true, miss: true, budLink: true, subCat: true }), f('notes', 'Notes', '🗒️')];
+const SCH_F: Field[] = [f('title', 'Activity', '🗓️', 'combo', { opts: ACT_NAMES, oHint: '🧩 Activity list', from: [], create: 'activity', ph: 'Pick from your Activity list, or type a new one' }), ...SCH_REPEAT_F, f('from', 'Start time', '🕘', 'time'), f('to', 'End time', '🕔', 'time'), TOD_F('from'), f('cat', 'Category', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS }), WCAT_F, f('plc', 'Places', '📍', 'ref', { ref: 'plc', rl: (r) => r.title, rimg: 'photo', none: '—', opt: true, many: true, search: true, addNew: 'place', refExtra: ROOM_OPTS }), ROOM_F, SOUND_F, f('uses', 'Using', '🧰', 'links', { opt: true, links: [['sw', 'name', '💻 Software', 'photo'], ['bud', 'name', '💰 Budget', 'photo']], ph: 'Search your software and budget items' }), f('why', 'Why', '💭', 'text', { opt: true, ph: 'To… e.g. start the day early' }), f('sub', 'Sub', '☑️', 'checklist', { opt: true, reset: true, miss: true, budLink: true, subCat: true, subWhy: true }), f('notes', 'Notes', '🗒️')];
 
 const DOC_FILES = (scan?: Field['scan']): Field[] => [
   f('docImage', 'Photo / image', '🖼️', 'file', { opt: true, fileKind: 'image', scan }),
@@ -779,7 +781,7 @@ export const C: Record<string, Collection> = {
   // business expense / budget categories (Settings › Business); each category list can have a 🖼️ cover photo per category
   bcat: { f: [f('name', 'Category', '🏷️'), LINK_F('wcat', 'bcat', 'a business area', true), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 📦' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' }), READY_CAT_F()], sort: 'id', asc: true, unique: 'name' },
   // work categories for Todo, Habits, Schedule and Time Tracker (Settings › Business)
-  wcat: { f: [f('name', 'Business area', '🧩'), { ...BIZ_F, l: 'Which business or job', many: true, opt: true, showWhen: undefined, refExtra: (l: any) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) }, f('con', 'Assigned to', '👥', 'ref', { ref: 'con', rl: (r: any) => r.name, rimg: 'photo', none: '—', opt: true, many: true, search: true }), { ...LINK_F('bcat', 'wcat', 'a business finance category', true), hideWhen: ['parent', ['*']] as [string, string[]] }, f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍳' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'wcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true }), READY_CAT_F()], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent' },
+  wcat: { f: [f('name', 'Business area', '🧩'), { ...BIZ_F, l: 'Which business or job', many: true, opt: true, showWhen: undefined, refExtra: (l: any) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) }, f('con', 'Assigned to', '👥', 'ref', { ref: 'con', rl: (r: any) => r.name, rimg: 'photo', none: '—', opt: true, many: true, search: true }), { ...LINK_F('bcat', 'wcat', 'a business finance category', true), hideWhen: ['parent', ['*']] as [string, string[]] }, f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍳' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'wcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true }), READY_CAT_F()], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent', noScope: true },
   rcat: { f: [f('name', 'Relationship category', '🤝'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 👨‍👩‍👧' }), f('parent', 'Sub-category of', '↳', 'ref', { ref: 'rcat', rl: (r) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '— (a main area)', opt: true, noCol: true, noShow: true }), f('side', 'Personal or professional?', '🧭', 'select', { o: [...REL_SIDES], showWhen: ['parent', ['']], noCol: true, noShow: true })], sort: 'id', asc: true, unique: 'name', uniqueIn: 'parent', noScope: true }, // has its own Personal / Professional tabs
   fcat: { f: [f('name', 'Category', '🏷️'), LINK_F('pcat', 'fcat', 'an area'), f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true, fallbackIc: (_l, r) => r.icon || '🏷️' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. 🍔' }), f('color', 'Chart color', '🎨', 'color', { opt: true }), f('subs', 'Sub-categories', '🗂️', 'chips', { opt: true, ph: 'Type and press Enter' }), READY_CAT_F()], sort: 'id', asc: true, unique: 'name' },
   bud: {
@@ -791,7 +793,8 @@ export const C: Record<string, Collection> = {
       // asked first: what it's related to (a work one belongs to a business, uses its categories and shows in its tab), then its name
       // Both: bought for personal use and for a business (shows in the Personal tab and in that business's)
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
-      { ...BIZ_F, l: 'Which business', many: true, showWhen: ['share', ['Work', 'Both']] },
+      { ...BIZ_F, l: 'Which business or job', many: true, showWhen: ['share', ['Work', 'Both']],
+        refExtra: (list) => list('wk').map((job) => [`wk:${job.id}`, jobLabel(job)]) },
       f('isHab', 'Make it a habit also?', '🎯', 'checkbox', { last: true }),
       f('name', 'Name', '🎯', 'combo', { from: [['sw', 'name', '💻 Software'], ['bud', 'name', '🎯 Budget item']], logoFrom: ['sw', 'name', 'photo'], ph: 'Search software or budget items, or type a name' }),
       f('hi', 'Hindi name', '🇮🇳', 'text', { hide: true, noCol: true, noShow: true }),
@@ -1622,9 +1625,8 @@ export const C: Record<string, Collection> = {
   role: { f: [f('name', 'Role / designation', '🧑‍💼', 'text', { ph: 'e.g. Head chef, Sales executive' }),
     // 🖼️ its cover photo (gallery cards and its page)
     f('photo', 'Cover photo', '🖼️', 'file', { img: true, opt: true }),
-    f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
-    // 🏢 which business or job is optional, and only asked when Related to Work or Both
-    { ...BIZ_F, l: 'In which business or job', many: true, opt: true, noCol: false, filter: true, showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
+    // 🏢 which business or job is optional, and shared across modes
+    { ...BIZ_F, l: 'In which business or job', many: true, opt: true, noCol: false, filter: true, showWhen: undefined, refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]) },
     { ...WCAT_F, l: 'Department (business area)', showWhen: undefined },
     f('level', 'Level', '🪜', 'select', { o: ['Intern', 'Entry', 'Mid', 'Senior', 'Lead / manager', 'Head / director', 'Founder / owner'], ranked: true, none: '—', opt: true, filter: true }),
     f('reportsTo', 'Reports to', '⬆️', 'ref', { ref: 'role', rl: (r) => r.name, none: '—', opt: true, search: true }),
@@ -1637,11 +1639,17 @@ export const C: Record<string, Collection> = {
     f('activities', 'Activities', '🧩', 'multi', { opts: (l) => activities(actLists(l)).map((a) => a.name), opt: true, filter: true, search: true }),
     f('status', 'Status', '🔖', 'select', { o: ['Need asap', 'Maybe', 'Not needed', 'have'], filter: true }),
     f('does', 'What they do', '📋', 'text', { para: true, opt: true, ph: 'Key responsibilities' }),
-    f('skills', 'Skills needed', '🧠', 'chips', { opt: true, filter: true, from: [['role', 'skills'], ['sk', 'name']], ph: 'e.g. Inventory, Tandoor' }),
-    f('salMin', 'Salary from (a month)', '💰', 'number', { m: true, opt: true }), f('salMax', 'Salary up to (a month)', '💰', 'number', { m: true, opt: true }),
+    f('skills', 'Skills needed', '🧠', 'links', { opt: true, filter: true, links: [['sk', 'title', '🛠️ Skill', 'photo']], legacyLinkNames: true, ph: 'Search your skills list' }),
+    f('salMin', 'Minimum salary', '🔻', 'number', { m: true, opt: true, blank: true }),
+    f('salCurrent', 'Current salary', '💰', 'number', { m: true, opt: true, blank: true }),
+    // Keep the former upper salary value as Ideal salary for existing roles.
+    f('salMax', 'Ideal salary', '🎯', 'number', { m: true, opt: true, blank: true }),
+    f('isBud', 'Is it a budget also?', '💰', 'checkbox', { noCol: true, noShow: true }),
+    f('bud', 'Budget item', '🔗', 'ref', { ref: 'bud', rl: (r) => r.name, rimg: 'photo', opt: true, search: true, noCol: true,
+      none: 'Create a budget item', showWhen: ['isBud', ['on']], linkIf: (r) => !r.arch && !r.varOf }),
     f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }),
     f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'biz', noScope: true,
-    sections: [['📝 Main', ['name', 'photo', 'biz', 'wcat', 'level', 'reportsTo', 'need']], ['⏱️ Time', ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'toSame', 'activities']], ['📋 The role', ['does', 'skills', 'salMin', 'salMax']], ['🗂️ Other', ['notes']]] },
+    sections: [['📝 Main', ['name', 'photo', 'biz', 'wcat', 'level', 'reportsTo', 'need']], ['⏱️ Time', ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'toSame', 'activities']], ['📋 The role', ['does', 'skills', 'salMin', 'salCurrent', 'salMax', 'isBud', 'bud']], ['🗂️ Other', ['notes']]] },
   // 📡 Marketing › Channels: where you reach customers, what each costs and brings in
   mchan: { f: [f('name', 'Channel', '📡', 'text', { ph: 'e.g. Instagram, Google Ads, Flyers' }),
     // 🌐 online or 🏪 offline; an online one can be one of your 💻 apps / software (Lists › Software)

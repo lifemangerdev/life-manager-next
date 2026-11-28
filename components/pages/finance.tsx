@@ -31,7 +31,8 @@ import { ArchivedFold, Bar, Card, ChartMode, ChartModeToggle, useScopedList, Emp
 import { LinkText, AttImg, GroupedCards, RichText, Swatch, chipValues, copyAtt, Crud, Hint, linkedItems, setChipValues, setFieldValue, setSplitValue } from '../Crud';
 import { occursOn, workName } from './planner';
 import { withIcon } from '@/lib/chartIcons';
-import { budPrice } from '@/lib/budprice';
+import { bothLim, budPrice, variableLim } from '@/lib/budprice';
+import { budgetRoleFields, linkedBudgetRole } from '@/lib/roleBudget';
 import { BulkExpense } from '../BulkExpense';
 import { BulkIncome } from '../BulkIncome';
 import { incomeBulkBankDeltas } from '@/lib/bulkIncome';
@@ -40,6 +41,8 @@ import { FixedAssets } from '../FixedAssets';
 import { CardLinks, SortedToggle } from '../CardLinks';
 import { depreciation, isAsset } from '@/lib/assets';
 import { fromBudget as fromBudgetPlace } from '@/lib/placeitems';
+
+export { bothLim, variableLim } from '@/lib/budprice';
 
 /* ---------- Earning goal: a monthly target broken down per week, day and working hour (hours from the Ideal Schedule) ---------- */
 
@@ -232,25 +235,12 @@ export function FinOverview() {
 }
 
 /** The budget an expense counts against: the one picked on the expense, or (for older expenses) the one for its category. */
-/** The total of an item for Both with a work quantity: personal + work × its price; null when that doesn't apply. */
-export const bothLim = (r: any) => {
-  const price = budPrice(r);
-  return r.share === 'Both' && +r.qtyWork && price ? ((+r.qty || 0) + +r.qtyWork) * price : null;
-};
 /** What a budget item comes to in a month: as it is if monthly, weekly × 4, daily × 30, quarterly ÷ 3, yearly ÷ 12, 5-yearly ÷ 60. A one-time cost isn't monthly, so it's 0. */
 /** "1000 g", or just "g" with no amount. */
 export const unitText = (n: any, unit: any) => (+n ? `${+n} ${unit}` : String(unit));
 export const monthlyCost = (b: any) => {
   const per: Record<string, number> = { Daily: 30, Weekly: 4, Monthly: 1, Quarterly: 1 / 3, Yearly: 1 / 12, 'Every 5 years': 1 / 60 };
   return (+b.lim || 0) * (per[b.rec || 'Monthly'] ?? 0);
-};
-/** A variable cost grows with active customers: qty is per customer, so the total is qty × price × customers (a Both item's personal qty isn't multiplied). Null when it doesn't apply or customers aren't set. */
-export const variableLim = (r: any, customers: number) => {
-  const price = budPrice(r);
-  if (r.ctype !== 'Variable cost' || !customers || !price || !['Work', 'Both'].includes(r.share)) return null;
-  const perCustomer = r.share === 'Both' && +r.qtyWork ? +r.qtyWork : +r.qty || 1;
-  const own = r.share === 'Both' && +r.qtyWork ? (+r.qty || 0) * price : 0;
-  return Math.round((own + perCustomer * price * customers) * 100) / 100;
 };
 /** What follows a budget item's name, and its expenses': " (Steel) (Black)". */
 /** What it's bought in: "1 kg", or for one related to both, "👤 1 kg · 💼 5 kg" when work's differs. */
@@ -2152,7 +2142,17 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={() => { rows.forEach((r) => patch('bud', r.id, { arch: !archived, edited: new Date().toISOString() })); clear(); }}>
           {archived ? `📤 Unarchive ${rows.length}` : `🗄️ Archive ${rows.length}`}
         </button>
-        {archived ? null : <BulkBudget rows={rows} onDone={(pairs) => { pairs.forEach(([b, r]) => { bothTotal(r); syncStock(r); habSync(r); twinSync(b, r); }); clear(); }} />}
+        {archived ? null : <BulkBudget rows={rows} onDone={(pairs) => {
+          pairs.forEach(([b, r]) => {
+            bothTotal(r); syncStock(r); habSync(r); twinSync(b, r);
+            const role = linkedBudgetRole(r, list('role'));
+            if (role && (b.use !== r.use || b.rec !== r.rec)) {
+              const { rec, days } = budgetRoleFields(r);
+              if (rec) patch('role', role.id, { rec, days, edited: new Date().toISOString() });
+            }
+          });
+          clear();
+        }} />}
         </>
       )}
       // 🏷️ Brands is asked per version (minimum, current, ideal), so it isn't in the form

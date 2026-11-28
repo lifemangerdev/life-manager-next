@@ -1,5 +1,6 @@
 'use client';
 import { startsWithAction } from '@/lib/sentence';
+import { fmtSpan, ScheduleSentence } from '../ScheduleSentence';
 import { delegationLabel, delegationCounts, norm as actNorm } from '@/lib/activityList';
 import { scheduleTimerMatches, schPlanMins } from '@/lib/timerCore';
 import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
@@ -108,7 +109,47 @@ function todoTop(rows: any[], r: any) {
 
 const NO_AREA = '__none';
 
+function GoalSubtasksInTodo({ side, area, dueBy }: { side: Side; area: string; dueBy?: string }) {
+  const { list, patch } = useStore();
+  const goalEditor = useRef<{ edit: (goal: any) => void } | null>(null);
+  const rows = list('goal')
+    .filter((goal: any) => !goal.arch && goal.status !== 'Completed' && onSide(goal, side) && (!area || (goal.area || NO_AREA) === area))
+    .flatMap((goal: any) => checkItems(goal.steps).flatMap((step, index) => (
+      step.t.trim() && step.kind !== 'Goal' && !step.d && (!dueBy || (step.date && step.date <= dueBy)) ? [{ goal, step, index }] : []
+    )))
+    .sort((a, b) => (a.step.date || '9999').localeCompare(b.step.date || '9999') || (a.step.time || '99:99').localeCompare(b.step.time || '99:99'));
+  if (!rows.length) return null;
 
+  const complete = (goalId: number, index: number) => {
+    const goal = list('goal').find((entry: any) => entry.id === goalId);
+    const steps = checkItems(goal?.steps);
+    if (goal && steps[index]) {
+      patch('goal', goal.id, { steps: tickChecklistItem(steps, index, true), edited: new Date().toISOString() });
+    }
+  };
+
+  return (
+    <Card title="Goal subtasks">
+      <ul className="chk-view goal-todo-steps">
+        {rows.map(({ goal, step, index }) => (
+          <li key={`${goal.id}:${index}`}>
+            <label>
+              <input type="checkbox" checked={false} onChange={() => complete(goal.id, index)} />
+              <span>{step.t}</span>
+            </label>
+            <small className="mu">
+              <button type="button" className="ov-open" onClick={() => goalEditor.current?.edit(goal)}>{safeText(goal.title) || 'Untitled goal'}</button>
+              {step.date ? ` · ${fmtDate(step.date)}` : ''}{step.time ? ` · ${fmtTime(step.time)}` : ''}
+            </small>
+          </li>
+        ))}
+      </ul>
+      <div className="crud-ghost">
+        <Crud k="goal" filter={() => false} empty="" editable noAdd parentField="parent" childLabel="sub-goal" controller={(api) => { goalEditor.current = api; }} />
+      </div>
+    </Card>
+  );
+}
 
 
 /** Todo › 👤 Personal: all personal tasks, or one life area's (the choice is remembered in this browser). */
@@ -216,6 +257,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
         defaults={{ ...tabDefaults, due: t0 }}
         filter={(r) => inTab(r) && r.status !== 'Completed' && !!r.due && r.due <= t0}
       />
+      <GoalSubtasksInTodo side={which} area={area} dueBy={t0} />
     </div>
   );
   if (part === 'today') return todayTab;
@@ -230,6 +272,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
             <button type="button" role="tab" aria-selected={tview === 'related'} className={tview === 'related' ? 'on' : ''} onClick={() => setTview('related')}>{which === 'work' ? '👥 By related to which business/job' : '👥 By related to'}</button>
             <button type="button" role="tab" aria-selected={tview === 'priority'} className={tview === 'priority' ? 'on' : ''} onClick={() => setTview('priority')} title="Eisenhower matrix: important × urgent">⊞ By priority</button>
           </div>
+          <GoalSubtasksInTodo side={which} area={area} />
           <TodoDupCtx.Provider value={(r) => todoApi.current?.duplicate(r)}>
           {['horizon', 'cat', 'status', 'related', 'priority'].includes(tview) ? (
             <>
@@ -1841,8 +1884,6 @@ const spanMins = (from?: string, to?: string) => {
   const mins = h2 * 60 + m2 - (h1 * 60 + m1);
   return mins < 0 ? mins + 1440 : mins;
 };
-// "30 min (0.5 hr)", "90 min (1.5 hr)"
-const fmtSpan = (m: number) => (m ? `${m} min (${Math.round((m / 60) * 100) / 100} hr)` : '');
 // the Duration column on both schedule lists
 /** A task in the List view: its name, tags, life area and the time left (the sentence is under it). */
 function TodoLine({ r }: { r: any }) {
@@ -1878,20 +1919,12 @@ function SchPlay({ r }: { r: any }) {
 export function SchLine({ r }: { r: any }) {
   const { list } = useStore();
   const using = linkedItems(C.sch.f.find((f) => f.n === 'uses')!, r.uses, list).map((x) => x.name);
-  // reads on from the line, typed with its "to" or without
-  const why = String(r.why || '').trim().replace(/^to\s+/i, '');
   const place = r.plc ? placeTitle(list, r.plc) : '';
   // how long: from its start and end, else its minimum duration
-  const span = fmtSpan(spanMins(r.from, r.to) || (+r.minDur > 0 ? +r.minDur : 0));
+  const minutes = spanMins(r.from, r.to) || (+r.minDur > 0 ? +r.minDur : 0);
   return (
     <>
-      Do <b>{r.title || 'Untitled'}</b>
-      {r.from ? <> from <b>{fmtTime(r.from)}</b></> : null}
-      {r.to ? <> to <b>{fmtTime(r.to)}</b></> : null}
-      {place ? <> in <b>{place}</b></> : null}
-      {span ? <> for <b>{span}</b></> : null}
-      {using.length ? <> using <b>{using.join(', ')}</b></> : null}
-      {why ? <> to <b>{why}</b></> : null}
+      <ScheduleSentence name={r.title || 'Untitled'} from={r.from} to={r.to} place={place} minutes={minutes} using={using} why={String(r.why || '')} />
       {' '}<SchPlay r={r} />
     </>
   );

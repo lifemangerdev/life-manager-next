@@ -3241,7 +3241,9 @@ export function Passwords() {
     if (link && el.url && !el.url.value.trim()) setFieldValue(el.url, link);
   };
   // a tab's logins: Both shows in Personal and in Work; a new one starts as that tab's
-  const isMail = (r: any) => String(r.type || '') === 'Email';
+  const isMail = (r: any) => r.type
+    ? r.type === 'Email'
+    : /mail|gmail|outlook|yahoo|hotmail|proton/i.test(`${r.site || ''} ${r.url || ''} ${r.email || ''}`);
   const pwList = (which: '*' | 'Personal' | 'Work', mailOnly = false) => (
         <>
           <Card style={{ color: 'var(--am)' }}>
@@ -3253,7 +3255,7 @@ export function Passwords() {
             key={which}
             k="pw"
             filter={(r) => (which === '*' || r.share === which || r.share === 'Both') && (!mailOnly || isMail(r))}
-            defaults={which === '*' ? undefined : { share: which }}
+            defaults={{ ...(which === '*' ? {} : { share: which }), ...(mailOnly ? { type: 'Email' } : {}) }}
             onChange={linkSoftware}
             empty={mailOnly ? `No ${which === '*' ? '' : which.toLowerCase() + ' '}email accounts saved yet.` : (which === '*' ? 'No passwords saved yet.' : `No ${which.toLowerCase()} logins saved yet.`)}
             editable
@@ -3976,7 +3978,7 @@ export function Problems() {
   return (
     <>
       <Hint>{`🔴 ${act} active · 🕰️ ${all.length - act} past. `}What’s going wrong, in life or work. A 🚫 No habit (a habit you want to stop) is a problem too. When one is ✅ solved, change its 🚦 Status and it moves to 🕰️ Past.</Hint>
-      <Tabbed label="🔴 Active" main={tab(true)} before={[['🗂️ All', tab(null)]]} more={[['🕰️ Past', tab(false)]]} />
+      <Tabbed label="🔴 Active" main={tab(true)} more={[['🗂️ All', tab(null)], ['🕰️ Past', tab(false)]]} />
     </>
   );
 }
@@ -4039,13 +4041,16 @@ function RolePage({ r, holders, onClose }: { r: any; holders: (r: any) => any[];
   const people = holders(role);
   const bizName = (id: string) => (id === '*' ? 'All businesses & jobs' : id.startsWith('wk:') ? jobLabel(list('wk').find((j: any) => `wk:${j.id}` === id) || {}) : `🏢 ${list('biz').find((b: any) => String(b.id) === id)?.name || 'Business'}`);
   const boss = role.reportsTo ? list('role').find((x: any) => String(x.id) === String(role.reportsTo))?.name : '';
+  const monthlySalary = (value: number | string | undefined) => Number(value) > 0 ? `${money(value)} a month` : '';
   const facts: [string, any][] = ([
     ['👥 Related to', role.share || (role.side === 'Professional' ? 'Work' : '')],
     ['🏢 Business / job', bizIds(role).map(bizName).join(', ')],
     ['🧩 Department', role.wcat], ['🪜 Level', role.level], ['⬆️ Reports to', boss],
     ['👥 People needed', +role.need ? `${people.length} of ${role.need}` : ''],
-    ['💰 Salary', +role.salMin || +role.salMax ? [role.salMin ? money(+role.salMin) : '', role.salMax ? money(+role.salMax) : ''].filter(Boolean).join(' – ') + ' a month' : ''],
-    ['🧠 Skills', ([] as any[]).concat(role.skills || []).join(', ')],
+    ['🔻 Minimum salary', monthlySalary(role.salMin)],
+    ['💰 Current salary', monthlySalary(role.salCurrent)],
+    ['🎯 Ideal salary', monthlySalary(role.salMax)],
+    ['🧠 Skills', linkedItems(C.role.f.find((f) => f.n === 'skills')!, role.skills, list).map((skill) => skill.name).join(', ')],
   ] as [string, any][]).filter(([, v]) => v);
   return (
     <FullView title={<span className="withpic">{role.photo ? <AttImg att={role.photo} alt="" className="logo" /> : '🧑‍💼'} {role.name || 'Role'}</span>} onClose={onClose} meta={<span className="mu">{people.length} {people.length === 1 ? 'person' : 'people'}</span>}>

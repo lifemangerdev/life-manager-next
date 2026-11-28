@@ -39,3 +39,32 @@ it('🔒 Software rows show each login’s password hidden: tap to see it, 📋 
   expect(el.textContent).toContain('old-pass');
   expect(el.querySelector('.mask-cp button[aria-label^="Copy the Zomato password"], .mask-cp button[title^="Copy the Zomato password"]')).toBeTruthy();
 });
+
+it('Email Accounts includes older mail logins and defaults new logins to Email', async () => {
+  const { Passwords } = await import('@/components/pages/lists');
+  const original = data.pw;
+  data.pw = [
+    { id: 10, site: 'Gmail', share: 'Personal' },
+    { id: 11, site: 'Outlook calendar', share: 'Personal', type: 'Other' },
+    { id: 12, site: 'Company inbox', share: 'Personal', type: 'Email' },
+  ];
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  try {
+    await act(async () => root.render(h(Passwords)));
+    const mail = [...el.querySelectorAll('button')].find((button) => button.textContent === '📧 Email accounts')!;
+    await act(async () => mail.click());
+    expect(el.textContent).toContain('Gmail');
+    expect(el.textContent).toContain('Company inbox');
+    expect(el.textContent).not.toContain('Outlook calendar');
+    await act(async () => el.querySelector<HTMLButtonElement>('.addbtn')!.click());
+    const type = document.querySelector<HTMLSelectElement>('form select[name="type"]')!;
+    expect(type.value).toBe('Email');
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    data.pw = original;
+    history.replaceState(null, '', '/');
+  }
+});

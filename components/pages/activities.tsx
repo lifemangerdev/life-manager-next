@@ -75,10 +75,10 @@ export function ActivityList() {
             ))}
           </div>
           {view === 'gallery' ? (
-            <div className={'cgrid' + ' data-k=activity'}>
+            <div className="cgrid" data-k="activity">
               {shown.map((a) => (
                 <div key={a.key} className="card ccard" data-rid={a.key}>
-                  <span className="act-pic">{a.photo ? <AttImg att={a.photo} alt="" className="logo" /> : <span aria-hidden="true">🧩</span>}</span>
+                  {a.photo ? <AttImg att={a.photo} alt="" className="cph fit" /> : <div className="cph" aria-hidden="true">🧩</div>}
                   <div className="ccard-body">
                     <b>{a.name}</b><span className="tag">{a.delegatable ? 'Delegatable' : 'Non-delegatable'}</span>{' '}<LevelBadge a={a} />{a.cat ? <span className="tag" title="Life area"> {prodLabel(cats, a.cat)}</span> : null}{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}
                     {a.notes ? <span className="act-notes mu">🗒️ {a.notes}</span> : null}

@@ -135,7 +135,9 @@ export function useTheme() {
       // 🪟 Glass or Solid surfaces
       if (p.look === 'glass') r.dataset.look = 'glass'; else delete r.dataset.look;
       const dark = mode === 'dark' || (mode === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
-      const t = THEMES[p.accent] || THEMES.black;
+      const accent = Object.hasOwn(THEMES, p.accent) ? p.accent : 'black';
+      const t = THEMES[accent];
+      r.dataset.accent = accent;
       r.style.setProperty('--ac', dark ? t[4] : t[1]);
       r.style.setProperty('--acs', dark ? t[5] : t[2]);
       r.style.setProperty('--acx', dark ? t[6] : t[3]);

@@ -110,6 +110,7 @@ export const valuesOf = (f: Field, r: any, list?: (key: string) => any[]): strin
   // a number filtered by ranges (e.g. length) counts as the range it falls in
   if (f.ranges) { const r = f.ranges.find(([, lo, hi]) => +v >= lo && +v < hi); return r ? [r[0]] : []; }
   // 'links': each picked item ("ven:12"), without an amount kept after an @
+  if (f.t === 'links' && f.legacyLinkNames && list) return linkedItems(f, v, list).map((item) => item.key);
   if (f.t === 'links') return ([] as any[]).concat(v).map((x) => String(x).split('@')[0]);
   if (Array.isArray(v)) return v.map(String);
   const s = String(v);
@@ -129,6 +130,7 @@ export const exportCell = (f: Field, r: any, list: (k: string) => any[]): string
   if (f.t === 'checkbox') return f.yn ? f.yn[v ? 0 : 1] : v ? 'Yes' : 'No';
   if (v === undefined || v === null || v === '') return '';
   if (f.t === 'ref') return ([] as any[]).concat(v).map((x) => refLabel(f, list, x)).filter(Boolean).join(', ');
+  if (f.t === 'links' && f.legacyLinkNames) return linkedItems(f, v, list).map((item) => item.name).join(', ');
   if (f.t === 'number') return +v || 0;
   // a checklist (e.g. sub-activities): one per line, ticked ✓ / missed ✕, a sub-item indented
   if (f.t === 'checklist') { const items = checkItems(v), buds = items.some((x) => budIdsOf(x).length) ? linkables(list) : []; return items.map((x) => `${x.s ? '   ↳ ' : ''}${x.d ? '✓' : x.x ? '✕' : '☐'} ${fromBudget(x, buds).t}${+x.m! > 0 ? ` (${fmtMinsShort(+x.m!)})` : ''}`).join('\n'); }

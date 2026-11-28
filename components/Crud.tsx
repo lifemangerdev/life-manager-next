@@ -14,6 +14,7 @@ import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocac
 import { scopeLocked, setScope, useScope } from '@/lib/scope';
 import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, moneyFine, today, weekDays, daysAgo } from '@/lib/util';
 import { expenseGstRate, gstAmounts } from '@/lib/expenseGst';
+import { budgetRoleFields, linkedBudgetRole, roleBudgetFields } from '@/lib/roleBudget';
 import { placeManyIn, usePointerSort } from './PointerSort';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { isMapsLink, parseMapsLink } from '@/lib/geo';
@@ -23,7 +24,8 @@ import { appLang, t } from '@/lib/i18n';
 import { registerSheet, Sheet } from '@/lib/export';
 import { CopyBtn, Empty, LinkOut, MaskCell, SelAll, SelBar, useSelection, YNToggle } from './ui';
 import { GroupByView, groupsBy } from './crud/GroupedCards';
-import { activities, actLists, norm as actKey } from '@/lib/activityList';
+import { activities, actLists, norm as actKey, SCHED_KEYS } from '@/lib/activityList';
+import { ScheduleSentence } from './ScheduleSentence';
 import { FilterBar, type OwnView, UNASSIGNED, applyFilters, exportCell, filterCount, isHiddenBy, isUnassigned, orderColumns, valIn, refLabel, sortRows, totalLabel } from './crud/listTools';
 
 export * from './crud/GroupedCards';
@@ -1153,10 +1155,10 @@ export function RefMany({ f, initial }: { f: Field; initial: string[] }) {
   );
 }
 
-/** 🔎 A searchable `many` ref (`search: true`): the picked ones as chips (✕ takes one off), and a box to search and add more. */
-function MultiSearch({ f, initial }: { f: Field; initial: string[] }) {
+/** A searchable multi-choice field with selected choices shown as chips. */
+function MultiSearch({ f, initial, choices }: { f: Field; initial: string[]; choices: string[] }) {
   const [sel, setSel] = useState<string[]>(initial);
-  return <RefManySearch f={f} opts={((f.o || []) as string[]).map((o) => [o, o] as [string, ReactNode])} sel={sel} setSel={setSel} />;
+  return <RefManySearch f={f} opts={choices.map((choice) => [choice, choice])} sel={sel} setSel={setSel} />;
 }
 
 function RefManySearch({ f, opts, sel, setSel }: { f: Field; opts: [string, ReactNode][]; sel: string[]; setSel: (v: string[]) => void }) {
@@ -1236,7 +1238,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   if (t === 'tags') return <Chips f={f} k={k} hash initial={[].concat(defaults?.[f.n] || [])} />;
   if (t === 'file') return <FilePick f={f} current={current} />;
   // 🔎 a long choice list (search): picked from a searchable dropdown, as chips
-  if (t === 'multi' && f.search) return <MultiSearch f={f} initial={([] as string[]).concat(defaults?.[f.n] || [])} />;
+  if (t === 'multi' && f.search) return <MultiSearch f={f} choices={f.opts?.(list) ?? (f.o as string[] | undefined) ?? []} initial={([] as string[]).concat(defaults?.[f.n] || [])} />;
   if (t === 'multi') return <MultiCheck f={f} initial={([] as string[]).concat(defaults?.[f.n] || [])} list={list} />;
   if (t === 'checkbox') {
     return <input name={f.n} type="checkbox" defaultChecked={!!defaults?.[f.n]} />;
@@ -1258,7 +1260,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   // editing a row saved as "not sure" opens with the box ticked
   if (f.unsure) return <UnsureInput f={f} t={t} def={String(def)} startUnsure={defaults && f.n in defaults ? defaults[f.n] === '' : !!f.unsureFirst} />;
   if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" generate />;
-  if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} budLink={f.budLink} subCat={f.subCat} stepSchedule={f.stepSchedule} />;
+  if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} budLink={f.budLink} subCat={f.subCat} subWhy={f.subWhy} stepSchedule={f.stepSchedule} />;
   if (f.n === 'notes' || f.para) return <NotesInput name={f.n} def={String(def)} ph={f.ph} />;
   if (t === 'time' && f.opt && ['byT', 'dueT'].includes(f.n)) return (
     <span className="date-y">
@@ -1377,21 +1379,34 @@ export function RichText({ text, className, style }: { text: any; className?: st
 /** A linked row's name: its name field, or what the source works out (e.g. "Aadhaar Card ••••1234"). */
 const linkedName = (n: string | ((r: any) => string), r: any) => String((typeof n === 'function' ? n(r) : r[n]) || '').trim();
 
-/** A 'links' value ("crs:12", …) as the items it points to (ones since deleted are skipped). */
+/** Resolve saved links, keeping old plain names for fields that used to store them. */
 export function linkedItems(f: Field, v: any, list: (k: string) => any[]) {
   return ([].concat(v || []) as string[]).flatMap((stored) => {
     // with `amounts`, how much is kept after an @ ("bud:12@200")
-    const [key, amt = ''] = String(stored).split('@');
+    let [key, amt = ''] = String(stored).split('@');
     const [k, id] = key.split(':');
-    const src = (f.links || []).find(([c]) => c === k);
-    const r = src && list(k).find((x: any) => String(x.id) === id);
-    return r ? [{ key, amt, row: r, unit: f.amounts?.(r) || '', name: linkedName(src[1], r) || '—', label: src[2], img: src[3] ? r[src[3]] : null }] : [];
+    let src = (f.links || []).find(([c]) => c === k);
+    let r = src && list(k).find((x: any) => String(x.id) === id);
+    const legacySource = !src && f.legacyLinkNames ? f.links?.[0] : undefined;
+    if (legacySource) {
+      const name = String(stored);
+      const [collection, labelField] = legacySource;
+      const matches = list(collection).filter((row) => nameKey(linkedName(labelField, row)) === nameKey(name));
+      if (matches.length !== 1) return [{ key: name, amt: '', row: null, unit: '', name, label: legacySource[2], img: null }];
+      src = legacySource;
+      r = matches[0];
+      key = `${collection}:${r.id}`;
+      amt = '';
+    }
+    return src && r ? [{ key, amt, row: r, unit: f.amounts?.(r) || '', name: linkedName(src[1], r) || '—', label: src[2], img: src[3] ? r[src[3]] : null }] : [];
   });
 }
 
 function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
   const { list, add } = useStore();
-  const [vals, setVals] = useState<string[]>(() => [...new Set(initial)]);
+  const [vals, setVals] = useState<string[]>(() => [...new Set(
+    f.legacyLinkNames ? linkedItems(f, initial, list).map((item) => item.key) : initial,
+  )]);
   // values set from elsewhere (setChipValues, e.g. an exercise's equipment copied in when it's picked)
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -1407,7 +1422,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const needle = q.trim().toLowerCase();
-  const keyOf = (v: string) => v.split('@')[0];
+  const keyOf = (v: string) => f.legacyLinkNames ? v : v.split('@')[0];
   const setAmt = (key: string, amt: string) => setVals(vals.map((v) => (keyOf(v) === key ? (amt ? `${key}@${amt}` : key) : v)));
   const all = (f.links || []).flatMap(([k, n, label, pf]) => list(k).filter((r: any) => !f.linkIf || f.linkIf(r)).map((r: any) => ({ key: `${k}:${r.id}`, name: linkedName(n, r), unit: f.amounts?.(r) || '', label, img: pf ? r[pf] : null })))
     .filter((x) => x.name && !vals.some((v) => keyOf(v) === x.key));
@@ -1465,7 +1480,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
 
 /* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's Sub ---------- */
 
-type CheckItem = { t: string; delegatable?: boolean; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string; date?: string; time?: string; kind?: 'Goal' | 'Todo' }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
+type CheckItem = { t: string; delegatable?: boolean; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string; why?: string; date?: string; time?: string; kind?: 'Goal' | 'Todo' }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
 /** A stored checklist; notes saved as plain text before become one unticked item per line. */
 export const checkItems = (v: any): CheckItem[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
@@ -1737,7 +1752,7 @@ function DelegPick({ v, label, onSet }: { v?: string; label: string; onSet: (g: 
 const trimMins = (m: number) => String(Math.round(m * 100) / 100);
 export const fmtMinsShort = (m: number) => (m < 60 ? `${trimMins(m)}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${trimMins(m % 60)}m` : ''}`);
 
-function ChecklistInput({ name, initial, budLink, subCat, stepSchedule }: { name: string; initial: any; budLink?: boolean; subCat?: boolean; stepSchedule?: boolean }) {
+function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule }: { name: string; initial: any; budLink?: boolean; subCat?: boolean; subWhy?: boolean; stepSchedule?: boolean }) {
   const { list } = useStore();
   // 🧩 each item's own category, from the same list as its activity's (blank: the activity's)
   const cats = subCat ? prodCatNames(list(PROD_CATS_KEY)) : [];
@@ -1915,6 +1930,14 @@ function ChecklistInput({ name, initial, budLink, subCat, stepSchedule }: { name
           <button type="button" className="x" disabled={!x.s && i === 0} title={x.s ? 'Make it a main item' : 'Make it a sub-item of the one above'} onClick={() => set(i, { s: x.s ? undefined : 1 })}>{x.s ? '⇤' : '⇥'}</button>
           <button type="button" className="x" aria-label="Remove item" onClick={() => (fromBudget(x, buds).t.trim() ? setAskDel(i) : remove(i))}>✕</button>
           </span>
+          {subWhy ? (
+            <div className="chk-schedule chk-why">
+              <label>
+                <span>💭 Why <span className="field-mark optional">(optional)</span></span>
+                <input type="text" aria-label={`Why for ${x.t || 'sub-activity'}`} value={x.why || ''} onChange={(e) => set(i, { why: e.target.value || undefined })} placeholder="To… e.g. get ready for the day" />
+              </label>
+            </div>
+          ) : null}
           {stepSchedule ? (
             <div className="chk-schedule">
               <label>
@@ -2059,15 +2082,15 @@ export function FoldAllBar({ keys }: { keys: string[] }) {
   );
 }
 
-/** Which list a cell belongs to (e.g. 'sch' or 'schi'), for what needs it: a sub-activity's timer links to its activity. */
-const ListKeyCtx = createContext('');
+/** The list a checklist belongs to, for schedule summaries and timer links. */
+const ListCtx = createContext({ k: '', scheduleSummary: false });
 /** 🔒 Ticks locked (a schedule's ideal list, not Yesterday / Today): sub-activities show but can't be ticked; their ▶ stays. */
 const LockTicksCtx = createContext(false);
 
 /** ▶ a sub-activity's timer: named "Activity › Sub-activity", linked to its schedule activity (so it counts towards it). */
 function SubTimer({ r, x }: { r: any; x: { t: string; c?: string } }) {
   const { S, add, setKey } = useStore();
-  const k = useContext(ListKeyCtx);
+  const { k } = useContext(ListCtx);
   if (k !== 'sch' && k !== 'schi' && k !== 'scho' && k !== 'scha' && k !== 'schs' && k !== 'schos') return null;
   const task = `${String(r.title || '').trim()} › ${String(x.t || '').trim()}`, link = `${k}:${r.id}`;
   const run = S.ttRun;
@@ -2081,12 +2104,21 @@ function SubTimer({ r, x }: { r: any; x: { t: string; c?: string } }) {
 /** `fold` (e.g. a schedule activity's id): the list, and each item's sub-items, can be collapsed (▸) and opened again (▾), remembered in this browser. */
 export function ChecklistView({ v, onSet: setIt, reset, miss, fold, row }: { v: any; onSet?: (items: CheckItem[]) => void; reset?: boolean; miss?: boolean; fold?: string; row?: any }) {
   const locked = useContext(LockTicksCtx);
+  const { scheduleSummary } = useContext(ListCtx);
   const onSet = locked ? undefined : setIt;
   const { list } = useStore();
   const items = checkItems(v);
   const folds = useFolded(fold);
   if (!items.length) return null;
   const buds = items.some((x) => budIdsOf(x).length) ? linkables(list) : [];
+  const itemLabel = (name: ReactNode, item: CheckItem) => {
+    const minutes = Number(item.m);
+    return scheduleSummary ? (
+      <span className="chk-t"><ScheduleSentence name={name} minutes={minutes > 0 ? minutes : 0} why={item.why} /></span>
+    ) : (
+      <><span className="chk-t">{name}</span>{minutes > 0 ? <span className="mu chk-dur"> ⏱️ {fmtMinsShort(minutes)}</span> : null}</>
+    );
+  };
   const done = items.filter((x) => x.d).length, missedN = items.filter((x) => x.x).length;
   const mins = items.reduce((a, x) => a + (+x.m! || 0), 0);
   const summary = `${done} of ${items.length} done${missedN ? `, ${missedN} missed` : ''}${mins ? ` · ${fmtMinsShort(mins)} in all` : ''}`;
@@ -2103,7 +2135,7 @@ export function ChecklistView({ v, onSet: setIt, reset, miss, fold, row }: { v: 
   const anyFolded = !!fold && (folds.is(fold) || items.some((_, i) => hidden(i)));
   const forPrint = anyFolded ? (
     <ul className="chk-view chk-print" hidden>
-      {items.map((x, i) => <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '') + (x.x ? ' missed' : '')}><span className="chk-mark">{x.d ? '✓' : x.x ? '✕' : '☐'}</span> <span className="chk-t">{fromBudget(x, buds).t}</span>{+x.m! > 0 ? <span className="mu chk-dur"> ⏱️ {fmtMinsShort(+x.m!)}</span> : null}</li>)}
+      {items.map((x, i) => <li key={i} className={(x.s ? 'sub' : '') + (x.d ? ' done' : '') + (x.x ? ' missed' : '')}><span className="chk-mark">{x.d ? '✓' : x.x ? '✕' : '☐'}</span> {itemLabel(fromBudget(x, buds).t, x)}</li>)}
     </ul>
   ) : null;
   if (fold && folds.is(fold)) return <div className="chk-wrap"><div className="chk-view chk-folded" title={summary}>{foldBtn}</div>{forPrint}</div>;
@@ -2116,7 +2148,13 @@ export function ChecklistView({ v, onSet: setIt, reset, miss, fold, row }: { v: 
           <label>{miss && onSet ? (
             // like a habit's tick box, each click: blank → ✓ done → ✕ missed → blank
             <button type="button" className={'chk-cyc' + (x.d ? ' on' : x.x ? ' miss' : '')} title={x.d ? 'Done, click to mark missed' : x.x ? 'Missed, click to clear' : 'Click to mark done'} aria-label={`${x.t}: ${x.d ? 'done' : x.x ? 'missed' : 'not done'}`} onClick={(e) => { e.preventDefault(); onSet(x.d ? missItem(items, i, true) : x.x ? missItem(items, i, false) : tick(items, i, true)); }}>{x.d ? '✓' : x.x ? '✕' : ''}</button>
-          ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />}{fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}<span className="chk-t"><LinkText text={fromBudget(x, buds).t} /></span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.date ? <span className="mu chk-dur">📅 {fmtDate(x.date)}{x.time ? ` · ${fmtTime(x.time)}` : ''}</span> : null}{x.n ? <span className="mu chk-note" title={x.n} tabIndex={0} aria-label={`Notes: ${x.n}`}>🗒️</span> : null}{x.c && x.c !== row?.cat ? <span className="tag chk-cat-t" title="Category">{prodIcon(list(PROD_CATS_KEY), x.c) || '🧩'} {x.c}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
+          ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />}
+          {fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}
+          {itemLabel(<LinkText text={fromBudget(x, buds).t} />, x)}
+          {x.date ? <span className="mu chk-dur">📅 {fmtDate(x.date)}{x.time ? ` · ${fmtTime(x.time)}` : ''}</span> : null}
+          {x.n ? <span className="mu chk-note" title={x.n} tabIndex={0} aria-label={`Notes: ${x.n}`}>🗒️</span> : null}
+          {x.c && x.c !== row?.cat ? <span className="tag chk-cat-t" title="Category">{prodIcon(list(PROD_CATS_KEY), x.c) || '🧩'} {x.c}</span> : null}
+          {x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
           {/* right on the list only ticking and ▶ timing: its photo, who it's delegated to and the rest change in its activity's edit pop-up */}
           {(onSet || (locked && setIt)) && row && x.t ? <span className="chk-tools"><SubTimer r={row} x={fromBudget(x, buds)} /></span> : null}
           {/* 🔗 several linked items (e.g. Hair oil: the oil, a comb, a towel…) on a line of their own under the name */}
@@ -2579,6 +2617,14 @@ export function Crud({
     if (parentField) list(k).filter((x: any) => String(x[parentField] ?? '') === String(r.id)).forEach((x: any) => patch(k, x.id, { [parentField]: r[parentField] || '' }));
     // Attachments remain available when this record is restored from Deleted items.
     del(k, r.id);
+    if (k === 'role' && r.bud) {
+      const budget = list('bud').find((b) => String(b.id) === r.bud && b.role === String(r.id));
+      if (budget) patch('bud', budget.id, { role: '', edited: new Date().toISOString() });
+    }
+    if (k === 'bud' && r.role) {
+      const role = linkedBudgetRole(r, list('role'));
+      if (role) patch('role', role.id, { bud: '', isBud: false, edited: new Date().toISOString() });
+    }
     onDeleted?.(r);
     };
     if (transaction) transaction(action); else action();
@@ -2598,7 +2644,12 @@ export function Crud({
     import('@/lib/autoimage').then(({ findImage }) => findImage(name, hint, k === 'word')).then((url) => {
       // a photo it got meanwhile (e.g. from its Activity list activity) stays
       const now = listNow.current(k).find((x: any) => String(x.id) === String(r.id));
-      if (url && !now?.[pf.n]) patch(k, r.id, { [pf.n]: { id: `${k}-${r.id}-${pf.n}`, name: `${name} (auto)`, type: 'link', url, auto: true } });
+      if (url && now && !now[pf.n]) {
+        const photo = { id: `${k}-${r.id}-${pf.n}`, name: `${name} (auto)`, type: 'link', url, auto: true };
+        patch(k, r.id, { [pf.n]: photo });
+        const role = k === 'bud' ? linkedBudgetRole(now, listNow.current('role')) : undefined;
+        if (role && !role.photo) patch('role', role.id, { photo, edited: new Date().toISOString() });
+      }
     }).catch(() => {});
   };
   const quoted = (r: any) => (nameOf(r) ? `“${nameOf(r)}”` : `this ${noun}`);
@@ -2613,6 +2664,8 @@ export function Crud({
     const id = Date.now();
     const copy: any = { ...r, ...dupReset, id, created: new Date().toISOString() };
     delete copy.edited;
+    if (k === 'role') { delete copy.bud; delete copy.isBud; }
+    if (k === 'bud') delete copy.role;
     if (!dupSameName && nameF && typeof r[nameF.n] === 'string' && r[nameF.n]) copy[nameF.n] = `${r[nameF.n]} (copy)`;
     for (const f of c.f) {
       const a = r[f.n];
@@ -3129,6 +3182,11 @@ export function Crud({
     const fd = new FormData(form);
     const row: any = { id: edit ? edit.id : Date.now() };
     setErr('');
+    const budgetId = k === 'role' && fd.get('isBud') ? String(fd.get('bud') || '') : '';
+    const chosenBudget = budgetId ? listNow.current('bud').find((item) => String(item.id) === budgetId) : undefined;
+    if (budgetId && (!chosenBudget || (chosenBudget.role && chosenBudget.role !== String(row.id)))) {
+      return setErr('Choose an available budget item or clear the selection to create one.');
+    }
     // e.g. categories: no two rows may have the same name
     { const missing = c.f.find((f) => f.needWhen?.(fd) && !String(fd.get(f.n) ?? '').trim()); if (missing) return setErr(`${missing.l} is needed.`); }
     // a required multi-line box (e.g. 💭 Vision / purpose): browsers don't check those, so it's checked here (unless hidden)
@@ -3234,16 +3292,68 @@ export function Crud({
       row.gstRate = String(gst.rate);
     }
 
+    const stamp = new Date().toISOString();
+    const photoChanged = () => (fd.get('photo') as File | null)?.size || JSON.stringify(row.photo) !== JSON.stringify(edit?.photo ?? null);
+    let syncBudgetLink: (() => void) | undefined;
+    if (k === 'role' && (row.isBud || edit?.bud)) {
+      const oldBudget = edit?.bud && listNow.current('bud').find((item) => String(item.id) === edit.bud && item.role === String(row.id));
+      const budget = chosenBudget || {
+        id: Date.now(), created: stamp, share: row.biz?.length ? 'Work' : 'Personal', biz: row.biz, wcat: row.wcat,
+        kind: 'Service', ctype: 'Fixed cost', rec: 'Monthly', qty: 1,
+      };
+      if (!chosenBudget && row.isBud) {
+        const ids = new Set(listNow.current('bud').map((item) => item.id));
+        while (ids.has(budget.id)) budget.id++;
+      }
+      const relinking = String(budget.id) !== edit?.bud;
+      if (chosenBudget && relinking) {
+        // When adopting an existing budget, keep its prices and photo wherever the role has none.
+        const salary = budgetRoleFields(budget);
+        row.salMin = row.salMin === '' ? salary.salMin : row.salMin;
+        row.salCurrent = row.salCurrent === '' ? salary.salCurrent : row.salCurrent;
+        row.salMax = row.salMax === '' ? salary.salMax : row.salMax;
+        if (!row.photo && budget.photo) {
+          row.photo = await copyAtt(budget.photo, `role-${row.id}-photo`).catch(() => null);
+        }
+      }
+      const photo = row.isBud && (relinking || photoChanged())
+        ? await copyAtt(row.photo, `bud-${budget.id}-photo`, budget.photo).catch(() => null)
+        : budget.photo;
+      row.bud = row.isBud ? String(budget.id) : '';
+      syncBudgetLink = () => {
+        if (oldBudget && String(oldBudget.id) !== row.bud) patch('bud', oldBudget.id, { role: '', edited: stamp });
+        if (!row.isBud) return;
+        const changes = {
+          ...roleBudgetFields(row, budget, listNow.current('biz')),
+          photo: photo ?? (row.photo ? budget.photo ?? null : null), role: String(row.id), edited: stamp,
+        };
+        if (chosenBudget) patch('bud', budget.id, changes);
+        else add('bud', { ...budget, ...changes });
+      };
+    }
+    if (k === 'bud' && edit?.role) {
+      const role = linkedBudgetRole(edit, listNow.current('role'));
+      if (role) {
+        const photo = photoChanged() ? await copyAtt(row.photo, `role-${role.id}-photo`, role.photo).catch(() => null) : role.photo;
+        syncBudgetLink = () => patch('role', role.id, {
+          ...budgetRoleFields(row), photo: photo ?? (row.photo ? role.photo ?? null : null), edited: stamp,
+        });
+      }
+    }
+    if (!edit) row.created = stamp;
+    const after = edit ? { ...edit, ...row, edited: stamp } : row;
+    const save = () => {
+      if (edit) patch(k, edit.id, after);
+      else add(k, after);
+      syncBudgetLink?.();
+    };
+    if (syncBudgetLink && transaction) transaction(save); else save();
     if (edit) {
-      const after = { ...edit, ...row, edited: new Date().toISOString() };
-      patch(k, edit.id, after);
       onEdited?.(edit, after);
       autoPic(after);
       closeEdit();
       return;
     }
-    row.created = new Date().toISOString();
-    add(k, row);
     onAdded?.(row);
     autoPic(row);
     // ↳ sub-items typed while adding it
@@ -3407,7 +3517,7 @@ export function Crud({
     setFlt({ ...flt, __q: '' });
   };
   return (
-    <ListKeyCtx.Provider value={k}><LockTicksCtx.Provider value={!!lockTicks}>
+    <ListCtx.Provider value={{ k, scheduleSummary: (view === 'table' || view === 'list') && SCHED_KEYS.some((key) => key === k) }}><LockTicksCtx.Provider value={!!lockTicks}>
       <div className="lbar">
         {noAdd ? null : addButton ? addButton(openAdd) : <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => openAdd()}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>}
         {hasFilters ? <input type="search" className="lsearch" title="Shortcut: S" placeholder={quickAdd ? `🔎 ${t('Search…')} (or type new ones to add, comma-separated)` : `🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => setFlt({ ...flt, __q: e.target.value })} aria-label="Search"
@@ -3641,7 +3751,7 @@ export function Crud({
           </div>
         </div>
       ) : null}
-    </LockTicksCtx.Provider></ListKeyCtx.Provider>
+    </LockTicksCtx.Provider></ListCtx.Provider>
   );
 }
 

@@ -7,13 +7,15 @@ import { C, NAV } from '@/lib/config';
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const data: Record<string, any[]> = {
   biz: [{ id: 7, name: 'Owala Kitchen' }],
-  role: [{ id: 1, name: 'Head chef', share: 'Work', biz: ['7'], level: 'Senior', need: 2, does: 'Runs the kitchen' }],
+  role: [{ id: 1, name: 'Head chef', share: 'Work', biz: ['7'], level: 'Senior', need: 2, does: 'Runs the kitchen', skills: ['inventory', 'Tandoor'], salMin: 20000, salMax: 45000 }],
   con: [{ id: 10, name: 'Raju', desig: ['Head chef'], side: 'Professional' }, { id: 11, name: 'Asha', desig: ['Cashier'] }],
+  sch: [{ id: 20, title: 'Open the kitchen' }],
+  sk: [{ id: 30, title: 'Inventory' }],
 };
-const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add: vi.fn(), del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('🧑‍💼 a role has a cover photo, asks Personal / Work / Both (then which business or job), and shows in Personal mode too', () => {
+it('🧑‍💼 a role has a cover photo and optional business or job, and shows in Personal mode too', () => {
   // the same roles in every mode: no 👥 Related to; which business or job is optional
   expect(C.role.f.find((f) => f.n === 'share')).toBeUndefined();
   expect(C.role.noScope).toBe(true);
@@ -21,6 +23,53 @@ it('🧑‍💼 a role has a cover photo, asks Personal / Work / Both (then whic
   expect(C.role.sections![0][1].slice(0, 3)).toEqual(['name', 'photo', 'biz']);
   expect(C.role.f.find((f) => f.n === 'photo')).toMatchObject({ t: 'file', img: true }); // 🖼️ cover photo
   expect(NAV.find((n) => n.k === 'lists')!.subs.find((s) => s.k === 'role')!.hideIn).toBeUndefined();
+});
+
+it('saves the selected business, activity and skill when adding a role from a business tab', async () => {
+  window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) as any;
+  const { Roles } = await import('@/components/pages/lists');
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  localStorage.setItem('lifemgr-view-role', 'table');
+  try {
+    await act(async () => root.render(h(Roles)));
+    const business = [...el.querySelectorAll('button')].find((button) => button.textContent === '🏢 Owala Kitchen')!;
+    await act(async () => business.click());
+    await act(async () => el.querySelector<HTMLButtonElement>('.addbtn')!.click());
+    const search = document.querySelector<HTMLInputElement>('input[aria-label="Search Activities"]')!;
+    const form = search.form!;
+    const name = form.elements.namedItem('name') as HTMLInputElement;
+    name.value = 'Opening manager';
+    (form.elements.namedItem('salCurrent') as HTMLInputElement).value = '30000';
+    await act(async () => search.focus());
+    const activity = [...form.querySelectorAll('[role="option"]')].find((option) => option.textContent === 'Open the kitchen')!;
+    await act(async () => activity.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+    const skills = form.querySelector<HTMLInputElement>('[placeholder="Search your skills list"]')!;
+    await act(async () => skills.focus());
+    const skill = skills.closest('[data-chips="skills"]')!.querySelector('[role="option"]')!;
+    expect(skill.textContent).toContain('Inventory');
+    await act(async () => skill.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+    await act(async () => form.requestSubmit());
+    expect(store.add).toHaveBeenCalledWith('role', expect.objectContaining({
+      name: 'Opening manager',
+      biz: ['7'],
+      activities: ['Open the kitchen'],
+      skills: ['sk:30'],
+      salCurrent: 30000,
+    }));
+    await act(async () => el.querySelector<HTMLButtonElement>('[aria-label="Edit Head chef"]')!.click());
+    const edit = document.querySelector<HTMLInputElement>('[placeholder="Search your skills list"]')!.form!;
+    const values = new FormData(edit);
+    expect(values.getAll('skills')).toEqual(['sk:30', 'Tandoor']);
+    expect(values.get('salMin')).toBe('20000');
+    expect(values.get('salCurrent')).toBe('');
+    expect(values.get('salMax')).toBe('45000');
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    history.replaceState(null, '', '/');
+  }
 });
 
 it('🧑‍💼 each role opens as a page with its people (the contacts with that designation)', async () => {
@@ -36,4 +85,7 @@ it('🧑‍💼 each role opens as a page with its people (the contacts with tha
   expect(page).toContain('Raju');
   expect(page).toContain('Runs the kitchen');
   expect(page).toContain('Owala Kitchen');
+  expect(page).toContain('Inventory, Tandoor');
+  const salary = [...el.querySelectorAll('dt')].filter((label) => label.textContent?.includes('salary'));
+  expect(salary.map((label) => label.textContent)).toEqual(['🔻 Minimum salary', '🎯 Ideal salary']);
 });
