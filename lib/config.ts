@@ -1628,6 +1628,7 @@ export const C: Record<string, Collection> = {
     f('level', 'Level', '🪜', 'select', { o: ['Intern', 'Entry', 'Mid', 'Senior', 'Lead / manager', 'Head / director', 'Founder / owner'], ranked: true, none: '—', opt: true, filter: true }),
     f('reportsTo', 'Reports to', '⬆️', 'ref', { ref: 'role', rl: (r) => r.name, none: '—', opt: true, search: true }),
     f('need', 'People needed', '👥', 'number', { opt: true, ph: 'e.g. 2' }),
+    f('status', 'Status', '🔖', 'select', { o: ['Need asap', 'Maybe', 'Not needed'], filter: true }),
     f('does', 'What they do', '📋', 'text', { para: true, opt: true, ph: 'Key responsibilities' }),
     f('skills', 'Skills needed', '🧠', 'chips', { opt: true, filter: true, from: [['role', 'skills'], ['sk', 'name']], ph: 'e.g. Inventory, Tandoor' }),
     f('salMin', 'Salary from (a month)', '💰', 'number', { m: true, opt: true }), f('salMax', 'Salary up to (a month)', '💰', 'number', { m: true, opt: true }),
