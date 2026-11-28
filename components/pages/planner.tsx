@@ -1434,6 +1434,16 @@ type CalItem = { k: keyof typeof KINDS; t: string; id?: any };
 
 const yearsSince = (iso: string, d: string) => +d.slice(0, 4) - +iso.slice(0, 4);
 
+const isContentEvent = (event: { content?: boolean }) => event.content === true;
+const todIcon = (time?: string) => time ? timeOfDay(time).split(' ')[0] + ' ' : '';
+
+function eventChip(event: { id: unknown; title: string; time?: string; end?: string; status?: string; content?: boolean }): CalItem {
+  const time = event.time ? todIcon(event.time) + fmtTime(event.time) + (event.end ? ' ~ ' + fmtTime(event.end) : '') + ' ' : '';
+  const icon = isContentEvent(event) ? '📣 ' : time ? '' : '📅 ';
+  const status = event.status === 'Done' || event.status === 'Missed' ? ' ' + EV_STATUS_IC[event.status] : '';
+  return { k: 'ev', id: event.id, t: icon + time + event.title + status };
+}
+
 /** Everything on a date, festivals included, tagged by kind. */
 export function calItems(d: string, list: (k: string) => any[], me?: any, prof?: any): CalItem[] {
   const md = d.slice(5), out: CalItem[] = [];
@@ -1441,9 +1451,7 @@ export function calItems(d: string, list: (k: string) => any[], me?: any, prof?:
   if (fest) out.push({ k: 'fest', t: '🎊 ' + fest });
   if (FIXED_DAYS[md]) out.push({ k: 'fest', t: '🎊 ' + FIXED_DAYS[md] });
   if (me?.dob && me.dob.slice(5) === md && yearsSince(me.dob, d) >= 0) out.push({ k: 'bday', t: `🎂 Your birthday (${yearsSince(me.dob, d)})` });
-  // timed items show their time-of-day icon (🌅 ☀️ 🌇 🌙 🌌)
-  const todIcon = (t?: string) => (t ? timeOfDay(t).split(' ')[0] + ' ' : '');
-  list('ev').filter((e) => e.date === d).forEach((e) => out.push({ k: 'ev', id: e.id, t: (e.time ? todIcon(e.time) + fmtTime(e.time) + (e.end ? ' ~ ' + fmtTime(e.end) : '') + ' ' : '📅 ') + e.title + (e.status === 'Done' || e.status === 'Missed' ? ' ' + EV_STATUS_IC[e.status] : '') }));
+  list('ev').filter((e) => e.date === d).forEach((e) => out.push(eventChip(e)));
   list('mt').filter((m) => m.date === d).forEach((m) => out.push({ k: 'mt', t: '💼 ' + (m.time ? fmtTime(m.time) + ' ' : '') + m.title }));
   // a task with a start time shows as a time block (start – end), else at its due time
   const block = (a?: string, b?: string) => (a ? todIcon(a) + fmtTime(a) + (b ? '–' + fmtTime(b) : '') + ' ' : '');
@@ -1504,7 +1512,7 @@ type CalView = 'week' | 'month' | 'quarter' | 'year';
 const iso = (y: number, m: number, d: number) => ld(new Date(y, m, d));
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
 
-export function Calendar() {
+export function Calendar({ contentOnly = false }: { contentOnly?: boolean } = {}) {
   const { S, list } = useStore();
   const nav = useContext(NavCtx);
   const [view, setViewState] = useState<CalView>('month');
@@ -1534,13 +1542,16 @@ export function Calendar() {
   ]);
   const habs = activeHabits(list('hab'));
   const habChips = (d: string): CalItem[] => habs.filter((h: any) => habDueOn(h, d, list('hab'))).map((h: any) => ({ k: 'hab', t: `🔁 ${h.from ? fmtTime(h.from) + ' ' : ''}${h.name}` }));
-  const items = (d: string): CalItem[] => [
-    ...calItems(d, evScoped, S.me, S.prof).filter((x) => !(x.k in shown) || shown[x.k] || (x.k === 'mt' && shown.ev)),
-    ...(shown.goal ? goalChips(d) : []),
-    ...(shown.hab ? habChips(d) : []),
-    ...(personal && shown.wp ? workoutChip(d) : []),
-    ...(personal && shown.meal ? mealsOn(d, S.mealPlan, today()).map((x) => ({ k: 'meal' as const, t: `🍽️ ${x.slot}: ${x.food}` })) : []),
-  ];
+  const contentEvents = contentOnly ? evScoped('ev').filter(isContentEvent) : [];
+  const items = (d: string): CalItem[] => contentOnly
+    ? contentEvents.filter((event) => event.date === d).map(eventChip)
+    : [
+        ...calItems(d, evScoped, S.me, S.prof).filter((x) => !(x.k in shown) || shown[x.k] || (x.k === 'mt' && shown.ev)),
+        ...(shown.goal ? goalChips(d) : []),
+        ...(shown.hab ? habChips(d) : []),
+        ...(personal && shown.wp ? workoutChip(d) : []),
+        ...(personal && shown.meal ? mealsOn(d, S.mealPlan, today()).map((x) => ({ k: 'meal' as const, t: `🍽️ ${x.slot}: ${x.food}` })) : []),
+      ];
   const showHijri = S.prof?.islamicCal !== 'off';
   const s = new Date(sel + 'T12:00'), y = s.getFullYear(), m = s.getMonth();
   const q = Math.floor(m / 3);
@@ -1626,17 +1637,19 @@ export function Calendar() {
           <b>{title}</b>
           <button onClick={() => move(1)} aria-label="Next">›</button>
           <button onClick={() => setSel(today())}>Today</button>
-          <button type="button" className="btn addbtn" onClick={() => evApi.current?.add({ date: sel })} title={`Add an event on ${fmtDate(sel)}`}>＋ Add event</button>
+          <button type="button" className="btn addbtn" onClick={() => evApi.current?.add({ date: sel })} title={`Add ${contentOnly ? 'content' : 'an event'} on ${fmtDate(sel)}`}>＋ {contentOnly ? 'Add content' : 'Add event'}</button>
           <div className="vtog" role="group" aria-label="Calendar view" style={{ marginLeft: 'auto' }}>
             {(['week', 'month', 'quarter', 'year'] as CalView[]).map((v) => (
               <button key={v} type="button" className={view === v ? 'on' : ''} aria-pressed={view === v} onClick={() => setView(v)}>{v[0].toUpperCase() + v.slice(1)}</button>
             ))}
           </div>
         </div>
-        <div className="cal-show" role="group" aria-label="Show on the calendar">
-          <span className="mu">Show:</span>
-          {CAL_SHOW.map(([k, l]) => <button key={k} type="button" className={'cal-tog' + (shown[k] ? ' on' : '')} aria-pressed={!!shown[k]} onClick={() => flipShown(k)}>{shown[k] ? '✓ ' : ''}{l}</button>)}
-        </div>
+        {!contentOnly && (
+          <div className="cal-show" role="group" aria-label="Show on the calendar">
+            <span className="mu">Show:</span>
+            {CAL_SHOW.map(([k, l]) => <button key={k} type="button" className={'cal-tog' + (shown[k] ? ' on' : '')} aria-pressed={!!shown[k]} onClick={() => flipShown(k)}>{shown[k] ? '✓ ' : ''}{l}</button>)}
+          </div>
+        )}
         {countdown}
         {view === 'month' ? monthGrid(y, m, false) : null}
         {view === 'week' ? (
@@ -1662,13 +1675,28 @@ export function Calendar() {
             ))}
           </div>
         ) : null}
-        <div className="clegend">
-          {Object.entries(KINDS).map(([k, [l, c]]) => <span key={k}><i style={{ background: c }} />{l}</span>)}
-        </div>
+        {!contentOnly && (
+          <div className="clegend">
+            {Object.entries(KINDS).map(([k, [l, c]]) => <span key={k}><i style={{ background: c }} />{l}</span>)}
+          </div>
+        )}
       </div>
       <Card title={<>{fmtDate(sel)}{showHijri ? <span className="mu" style={{ fontWeight: 400, marginLeft: 8, fontSize: 13 }}>☪ {hijri(sel)}</span> : null}</>}>{selItems.length ? selItems.map((x, i) => <div key={i} style={{ margin: '3px 0' }}>{x.k === 'wp' ? <button type="button" className="lk cal-go" title="Open the workout plan" onClick={() => nav('health', 'x')}><Chip x={x} /></button> : <Chip x={x} onOpen={setOpenEv} />}</div>) : <span className="mu">Nothing on this day.</span>}</Card>
-      {/* (its ＋ Add event is at the top, by Today) */}
-      <Crud k="ev" defaults={{ date: sel }} key={sel} confirmDelete="event" editable noAdd onOpen={(r) => setOpenEv(r.id)} controller={(api) => (evApi.current = api)} />
+      <Crud
+        k="ev"
+        defaults={contentOnly ? { date: sel, share: 'Work', content: '1' } : { date: sel }}
+        key={sel}
+        filter={contentOnly ? isContentEvent : undefined}
+        formHide={contentOnly ? ['content'] : undefined}
+        hideCols={contentOnly ? ['content'] : undefined}
+        addLabel={contentOnly ? 'Add content' : undefined}
+        empty={contentOnly ? 'No content scheduled yet.' : undefined}
+        confirmDelete={contentOnly ? 'content item' : 'event'}
+        editable
+        noAdd
+        onOpen={(r) => setOpenEv(r.id)}
+        controller={(api) => (evApi.current = api)}
+      />
       {openEv != null ? <EventPage id={openEv} onClose={() => setOpenEv(null)} onEdit={() => { const r = list('ev').find((x: any) => String(x.id) === String(openEv)); if (r) evApi.current?.edit(r); }} /> : null}
     </>
   );

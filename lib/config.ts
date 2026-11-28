@@ -1217,7 +1217,7 @@ export const C: Record<string, Collection> = {
   // 👤 / 💼 what it's for: personal, or one of your businesses / jobs (so each mode's calendar shows its own)
   ev: { f: [f('share', 'It’s for', '👥', 'select', { o: ['Personal', 'Work'], filter: true }),
     { ...BIZ_F, l: 'Which business / job', many: true, showWhen: ['share', ['Work']], refExtra: (l) => l('wk').filter((j: any) => !j.end || j.end >= new Date().toISOString().slice(0, 10)).map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
-    f('title', 'Event', '📌'), f('date', 'Date', '📅', 'date'), f('time', 'Start time', '⏰', 'time'), f('end', 'End time', '🕔', 'time', { opt: true }), TOD_F('time'),
+    f('title', 'Event', '📌'), f('date', 'Date', '📅', 'date'), f('time', 'Start time', '⏰', 'time'), f('end', 'End time', '🕔', 'time', { opt: true }), TOD_F('time'), f('content', 'Marketing content', '📣', 'checkbox'),
     // 🔖 still to come, or it happened (✅ Done) or didn't (❌ Missed); set on the event's page too
     f('status', 'Status', '🔖', 'select', { o: EV_STATUS, inline: true, filter: true }), f('notes', 'Notes', '🗒️', 'text', { opt: true })], sort: 'date', asc: true },
   // 👥 Related to (personal, a business's, or both) and ⏳ a duration, as the Ideal schedule has
