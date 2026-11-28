@@ -2294,6 +2294,7 @@ export function Crud({
   card,
   hideSorts,
   addLabel,
+  addButton,
   noAdd,
   duplicable,
   dupReset,
@@ -2379,6 +2380,7 @@ export function Crud({
   /** show rows as cards (built by this function) instead of a table */
   card?: (row: any) => ReactNode;
   hideSorts?: string[]; // sort options this list leaves out, e.g. ['za']
+  addButton?: (open: (defaults?: Record<string, string>) => void) => ReactNode;
   addLabel?: string; // text of the add button and pop-up title, instead of "Add <noun>"
   noAdd?: boolean; // no ＋ Add button (e.g. a list of finished items under the main one)
   duplicable?: boolean; // a ⧉ button that copies a row and opens the copy for editing
@@ -3374,7 +3376,7 @@ export function Crud({
   return (
     <ListKeyCtx.Provider value={k}><LockTicksCtx.Provider value={!!lockTicks}>
       <div className="lbar">
-        {noAdd ? null : <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => openAdd()}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>}
+        {noAdd ? null : addButton ? addButton(openAdd) : <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => openAdd()}>＋ {appLang() === 'en' ? addLabel || `Add ${noun}` : t('Add')}</button>}
         {hasFilters ? <input type="search" className="lsearch" title="Shortcut: S" placeholder={quickAdd ? `🔎 ${t('Search…')} (or type new ones to add, comma-separated)` : `🔎 ${t('Search…')}`} value={flt.__q || ''} onChange={(e) => setFlt({ ...flt, __q: e.target.value })} aria-label="Search"
           onKeyDown={quickAdd ? (e) => { if (e.key === 'Enter' && quickNew.length) { e.preventDefault(); addQuick(); } } : undefined} /> : null}
         {quickAdd && quickNew.length ? <button type="button" className="btn quick-add" onClick={addQuick} title="Added straight away (press Enter in the search box too)">＋ Add {quickNew.length === 1 ? `“${quickNew[0]}”` : `${quickNew.length} ${noun}s`}</button> : null}

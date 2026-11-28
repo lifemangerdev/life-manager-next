@@ -48,3 +48,37 @@ it('shows government organizations in Gov and preselects Government when adding 
     history.replaceState(null, '', '/');
   }
 });
+
+it('asks for the organization type before opening the add form on All', async () => {
+  const { Organization } = await import('@/components/pages/lists');
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  const click = async (where: ParentNode, label: string) => {
+    const button = [...where.querySelectorAll('button')].find((item) => item.textContent?.trim() === label);
+    expect(button).toBeDefined();
+    await act(async () => button!.click());
+  };
+  try {
+    await act(async () => root.render(h(Organization)));
+    for (const [label, type] of [
+      ['Business / For profit', 'Company (for profit)'],
+      ['Gov', 'Government'],
+      ['NGO', 'NGO'],
+      ['Other', 'Other'],
+    ]) {
+      await click(el, '＋ Add organization in');
+      expect(document.querySelector('[role="dialog"] h3')?.textContent).toBe('Which type of organization?');
+      await click(document.querySelector('[role="dialog"]')!, label);
+      const form = document.querySelector<HTMLFormElement>('form:has(select[name="orgType"])')!;
+      expect(new FormData(form).get('orgType')).toBe(type);
+      await click(document, 'Cancel');
+      const confirmation = document.querySelector('[role="alertdialog"]');
+      if (confirmation) await click(confirmation, 'Exit');
+    }
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    history.replaceState(null, '', '/');
+  }
+});

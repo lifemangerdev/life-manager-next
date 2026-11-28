@@ -3307,11 +3307,18 @@ function VendorGroups({ rows, onOpen, by, work }: { rows: any[]; onOpen: (r: any
 }
 
 type OrgRole = 'Lead' | 'Customer';
-export function VendorDirectory({ role, business, government = false }: { role?: OrgRole; business?: string; government?: boolean } = {}) {
+const ORGANIZATION_TYPES = [
+  ['Business / For profit', 'Company (for profit)'],
+  ['Gov', 'Government'],
+  ['NGO', 'NGO'],
+  ['Other', 'Other'],
+] as const;
+export function VendorDirectory({ role, business, government = false, chooseType = false }: { role?: OrgRole; business?: string; government?: boolean; chooseType?: boolean } = {}) {
   const { list, patch, add, del } = useStore();
   const scopedList = useScopedList();
   const archBtn = useArchBtn();
   const scope = useScope();
+  const [openOrganizationForm, setOpenOrganizationForm] = useState<((defaults: Record<string, string>) => void) | null>(null);
   // 💻 a vendor that's also a software is listed in Software too (its own row there, kept in step); unticked, that row goes
   const swVendor = async (v: any) => {
     const same = (x: any) => String(x.name || '').trim().toLowerCase() === String(v.name || '').trim().toLowerCase();
@@ -3350,7 +3357,8 @@ export function VendorDirectory({ role, business, government = false }: { role?:
   const venIn = (v: any, biz?: string) => (biz === '*' ? true : biz ? inBiz(v, biz) : v.share !== 'Work');
   const matchesGovernment = (v: any) => {
     if (!government) return true;
-    return v.orgType === 'Government' || naturesOf(v.bnature).some((nature) => nature.toLowerCase() === 'government');
+    if (v.orgType && v.orgType !== 'N/A') return v.orgType === 'Government';
+    return naturesOf(v.bnature).some((nature) => nature.toLowerCase() === 'government');
   };
   const autoSect = useAutoSect();
   // 🏘️ a building picked but no sector: take the sector the building is in
@@ -3372,7 +3380,7 @@ export function VendorDirectory({ role, business, government = false }: { role?:
     const base = (v: any) => !!v.arch === archived && venIn(v, biz) && matchesGovernment(v) && (!role || (role === 'Lead' ? isLeadOrg(v) : isCustOrg(v)));
     return (
         <>
-          <Hint>{government ? 'Add Government under Business nature to show an organization here.' : 'Vendors show up as suggestions in the Merchant field when adding expenses. New merchants typed on an expense are added here automatically.'}</Hint>
+          <Hint>{government ? 'Set Organization type to Government to show an organization here.' : 'Vendors show up as suggestions in the Merchant field when adding expenses. New merchants typed on an expense are added here automatically.'}</Hint>
           {byStatus ? (
             <div className="sub" role="tablist" aria-label="Vendor status">
               {STATUSES.map(([k, l]) => <button key={k || 'none'} type="button" role="tab" aria-selected={st === k} className={st === k ? 'on' : ''} onClick={() => setStTab({ ...stTab, [biz!]: k })}>{l} ({list('ven').filter((v: any) => base(v) && stOk(v, k)).length})</button>)}
@@ -3385,10 +3393,11 @@ export function VendorDirectory({ role, business, government = false }: { role?:
             k="ven"
             stampFilters
             filter={(v) => base(v) && stOk(v, st)}
-            addLabel={government ? 'Add government organization' : undefined}
+            addLabel={government ? 'Add government organization' : chooseType ? 'Add organization' : undefined}
+            addButton={chooseType ? (open) => <button type="button" className="btn addbtn" title="Shortcut: N" onClick={() => setOpenOrganizationForm(() => open)}>＋ Add organization in</button> : undefined}
             noAdd={archived}
             bulk={(rows, clear) => archBtn('ven', rows, clear, archived)}
-            defaults={{ ...(biz && biz !== '*' ? { share: 'Work', biz } : { share: government && scope === 'work' ? 'Work' : 'Personal' }), ...(government ? { bnature: ['Government'] } : {}), ...(role === 'Lead' ? { lstat: 'Not contacted' } : role === 'Customer' ? { lstat: 'Customer' } : {}), ...(st !== '*' && st ? { vstatus: st } : {}) }}
+            defaults={{ ...(biz && biz !== '*' ? { share: 'Work', biz } : { share: (government || chooseType) && scope === 'work' ? 'Work' : 'Personal' }), ...(government ? { orgType: 'Government', bnature: ['Government'] } : {}), ...(role === 'Lead' ? { lstat: 'Not contacted' } : role === 'Customer' ? { lstat: 'Customer' } : {}), ...(st !== '*' && st ? { vstatus: st } : {}) }}
             empty={government ? 'No government organizations yet.' : role ? `No organization ${role.toLowerCase()}s yet.` : 'No vendors yet.'}
             editable
             confirmDelete="vendor"
@@ -3413,6 +3422,18 @@ export function VendorDirectory({ role, business, government = false }: { role?:
               { l: 'Comments', ic: '💬', cell: (v) => { const n = ([] as any[]).concat(v.comments || []).length; return <button type="button" className="fclear" title="Comments about this organization" onClick={(e) => { e.stopPropagation(); open(v); setTimeout(() => document.querySelector('.con-comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }}>💬 {n || 'Add'}</button>; } }]}
           />
           {archived ? null : <ArchivedFold n={list('ven').filter((v: any) => v.arch && venIn(v, biz) && matchesGovernment(v) && (!role || (role === 'Lead' ? isLeadOrg(v) : isCustOrg(v)))).length} id="ven">{venList(biz, true)}</ArchivedFold>}
+          {chooseType && !archived && openOrganizationForm ? (
+            <Popup title="Which type of organization?" onClose={() => setOpenOrganizationForm(null)}>
+              <div className="row" style={{ flexWrap: 'wrap', justifyContent: 'flex-start', gap: 8 }}>
+                {ORGANIZATION_TYPES.map(([label, orgType]) => (
+                  <button key={orgType} type="button" className="fclear" onClick={() => {
+                    setOpenOrganizationForm(null);
+                    openOrganizationForm({ orgType });
+                  }}>{label}</button>
+                ))}
+              </div>
+            </Popup>
+          ) : null}
           {ledger && !archived ? <Ledger contact={ledger} vendor onClose={() => setLedger(null)} /> : null}
         </>
     );
@@ -3452,7 +3473,7 @@ export function VendorDirectory({ role, business, government = false }: { role?:
       // always: 🗂️ All, then 👤 Personal, then each business (a vendor for Both shows in Personal and its business)
       before={venBiz.length ? [['🗂️ All', venList('*')]] : undefined}
       more={venBiz.map((b: any) => [`🏢 ${b.job ? '💼 ' : ''}${b.name}`, venList(String(b.id))] as [string, ReactNode])}
-      main={venList()}
+      main={venList(chooseType && scope === 'work' && !venBiz.length ? '*' : undefined)}
     />
   );
 }
@@ -3464,7 +3485,7 @@ export function Organization() {
       label="🗂️ All"
       main={<>
         <Hint>Organizations: your vendors, and the companies that are your leads and customers. Use the tabs for vendors, leads and customers (people are in Relationships › Contacts).</Hint>
-        <VendorDirectory />
+        <VendorDirectory chooseType />
       </>}
       more={[
         ['🏪 Vendors', <VendorDirectory key="vendors" />],
