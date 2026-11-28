@@ -34,3 +34,13 @@ it('⏱️ Ask starts / stops the Time Tracker and a countdown straight away', (
   expect(out.map((a) => a.op)).toEqual(['tracker-start', 'countdown-start', 'tracker-stop']);
   expect(out[1]).toMatchObject({ mins: 10, name: 'Tea' });
 });
+
+it('accepts only supported on/off settings and returns a proposal', () => {
+  const actions: AskAction[] = [];
+  expect(propose({}, 'set_app_setting', { key: 'dnd', value: 'on' }, actions)).toMatchObject({ status: 'proposed' });
+  expect(propose({}, 'set_app_setting', { key: 'remHab', value: 'off' }, actions)).toMatchObject({ status: 'proposed' });
+  expect(propose({}, 'set_app_setting', { key: 'geminiKey', value: 'off' }, actions)).toHaveProperty('error');
+  expect(propose({}, 'set_app_setting', { key: '__proto__', value: 'off' }, actions)).toHaveProperty('error');
+  expect(propose({}, 'set_app_setting', { key: 'dnd', value: 'one hour' }, actions)).toHaveProperty('error');
+  expect(actions).toMatchObject([{ op: 'setting', key: 'dnd', value: 'on' }, { op: 'setting', key: 'remHab', value: 'off' }]);
+});

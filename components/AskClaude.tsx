@@ -7,6 +7,7 @@ import { useScope } from '@/lib/scope';
 import { C } from '@/lib/config';
 import { sectionLabel } from '@/lib/askdata';
 import type { AskAction } from '@/lib/askwrite';
+import { directSettingCommand, settingAction } from '@/lib/askSettings';
 import { MiniMarkdown } from './MiniMarkdown';
 import { AttImg } from './Crud';
 import { askPhotos } from '@/lib/askPhotos';
@@ -55,7 +56,7 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
-  const { S, add, patch, list, setKey } = useStore();
+  const { S, add, patch, list, setKey, patchProfile } = useStore();
   const scope = useScope();
   const [ai, setAiState] = useState<AI>('claude');
   useEffect(() => { try { if (localStorage.getItem(AI_KEY) === 'gemini') setAiState('gemini'); } catch {} }, []);
@@ -163,7 +164,16 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
     const text = (said ?? q).trim();
     if (!text || busy) return;
     const next: Msg[] = [...msgs, { role: 'user', content: text }];
-    setMsgs(next); setQ(''); setErr(''); setBusy(true);
+    setQ(''); setErr('');
+    const setting = directSettingCommand(text);
+    if (setting) {
+      patchProfile({ [setting.key]: setting.value });
+      const answer = `Do Not Disturb is now ${setting.value}.`;
+      setMsgs([...next, { role: 'assistant', content: answer }]);
+      if (said !== undefined) void speak(answer);
+      return;
+    }
+    setMsgs(next); setBusy(true);
     try {
       const { data } = await supabase.auth.getSession();
       const r = await fetch(ENDPOINT(), {
@@ -197,6 +207,13 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
     const a = msgs[mi]?.actions?.[ai2];
     if (!a || a.state) return;
     if (runNow(a)) { mark(mi, ai2, 'done'); return; }
+    if (a.op === 'setting') {
+      const setting = settingAction(a.key, a.value);
+      if (!setting) { mark(mi, ai2, 'skip'); return; }
+      patchProfile({ [setting.key]: setting.value });
+      mark(mi, ai2, 'done');
+      return;
+    }
     if (a.op === 'add') {
       const sided = C[a.section]?.f?.some((f: any) => f.n === 'share');
       add(a.section, { id: Date.now() + ai2, created: new Date().toISOString(), ...(sided && !a.values.share ? { share: scope === 'work' ? 'Work' : 'Personal' } : {}), ...a.values });
@@ -216,7 +233,7 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
               <div><b>{a.op === 'add' ? '➕ Add to' : '✏️ Change in'} {sectionLabel(a.section)}</b></div>
               <div className="mu">{a.label || Object.entries(a.values).map(([k, v]) => `${k}: ${v}`).join(' · ')}</div>
             </> : <div><b>{a.label}</b></div>}
-            {a.state === 'done' ? <span className="tag">{a.op === 'add' || a.op === 'update' ? '✅ Saved' : '✅ Done'}</span> : a.state === 'skip' ? <span className="mu">Skipped</span> : (
+            {a.state === 'done' ? <span className="tag">{a.op === 'add' || a.op === 'update' || a.op === 'setting' ? '✅ Saved' : '✅ Done'}</span> : a.state === 'skip' ? <span className="mu">Skipped</span> : (
               <span className="ask-act-b"><button type="button" className="btn" onClick={() => apply(mi, j)}>✅ Apply</button><button type="button" className="fclear" onClick={() => mark(mi, j, 'skip')}>Skip</button></span>
             )}
           </div>

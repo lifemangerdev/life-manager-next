@@ -64,6 +64,7 @@ type Ctx = {
   del: (k: string, id: number) => void;
   patch: (k: string, id: number, changes: any) => void;
   setKey: (k: string, v: any) => void;
+  patchProfile: (changes: Record<string, unknown>) => void;
   replaceAll: (data: any) => void;
   /** ↶ what the last change you made was ('' when there's nothing to undo), and undoing it */
   undoLabel?: string;
@@ -613,6 +614,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (step) commit((s) => ({ ...s, ...step.prev }));
   }, [commit]);
   const setKey = useCallback((k: string, v: any) => commit((s) => ({ ...s, [k]: v })), [commit]);
+  const patchProfile = useCallback((changes: Record<string, unknown>) => commit((s) => ({ ...s, prof: { ...s.prof, ...changes } })), [commit]);
   // decrypted values shown in the app aren't a change: they don't count as edits to save
   const showOpened = useCallback(async () => {
     const key = vaultKey;
@@ -701,7 +703,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   setWeekStart(S.prof && S.prof.wstart);
   const list = (k: string) => S[k] || [];
   return (
-    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, resetPassword, recovering, setNewPassword, logout, syncedAt, saveError, saveStatus: saveError ? (isOffline() ? 'offline' : 'error') : saving ? 'saving' : 'saved', retrySync: async () => { await sendPendingFiles(); return flush(); }, restoreDeleted, purgeDeleted, transaction, loginPhone, add, del, patch, setKey, replaceAll, undo, undoLabel, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
+    <StoreCtx.Provider value={{ S, authReady, authenticated, login, signup, resetPassword, recovering, setNewPassword, logout, syncedAt, saveError, saveStatus: saveError ? (isOffline() ? 'offline' : 'error') : saving ? 'saving' : 'saved', retrySync: async () => { await sendPendingFiles(); return flush(); }, restoreDeleted, purgeDeleted, transaction, loginPhone, add, del, patch, setKey, patchProfile, replaceAll, undo, undoLabel, list, vault: !S.vault ? 'off' : vaultOpen ? 'open' : 'locked', vaultSetup, vaultUnlock, vaultLock, vaultChange }}>
       {children}
     </StoreCtx.Provider>
   );

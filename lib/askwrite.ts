@@ -4,9 +4,11 @@
  * store, so it syncs like anything you add). Nothing is ever deleted. Secrets, ID numbers and files can't be written.
  */
 import { C } from './config';
+import { ASK_SETTINGS, settingAction, type SettingAction } from './askSettings';
 import { BINARY, SECRET, type Sections } from './askdata';
 
 export type AskAction = { op: 'add' | 'update'; section: string; id?: string | number; values: Record<string, any>; label?: string }
+  | SettingAction
   // ⏱️ timer actions run straight away (like tapping Start / Stop), no Apply
   | { op: 'tracker-start'; task: string; cat: string; label?: string } | { op: 'tracker-stop'; label?: string }
   | { op: 'countdown-start'; mins: number; name: string; label?: string } | { op: 'countdown-stop'; label?: string };
@@ -14,6 +16,11 @@ export type AskAction = { op: 'add' | 'update'; section: string; id?: string | n
 const pairs = { type: 'array', description: 'The fields to set, each as { field, value }. Field names are the section\'s field keys (see the overview, or the error listing them). Dates YYYY-MM-DD, times HH:MM, numbers as plain digits.', items: { type: 'object', properties: { field: { type: 'string' }, value: { type: 'string' } }, required: ['field', 'value'] } };
 
 export const WRITE_TOOLS = [
+  {
+    name: 'set_app_setting',
+    description: 'Propose turning a Life Manager setting on or off. dnd = Do Not Disturb, reminders = all schedule/habit/todo reminders, remHab = habit reminders, remTodo = Todo and Goals reminders. Changes are permanent until changed again; this tool cannot schedule a temporary change or change phone settings. Proposals require Apply.',
+    input_schema: { type: 'object', properties: { key: { type: 'string', enum: Object.keys(ASK_SETTINGS) }, value: { type: 'string', enum: ['on', 'off'] } }, required: ['key', 'value'] },
+  },
   {
     name: 'add_row',
     description: 'Propose adding a new entry to one of the user\'s lists (e.g. an expense, a task, a contact, a habit log, a note). It is NOT saved yet: the user sees it and taps Apply to save it. Use when the user asks to add, log, create or record something.',
@@ -25,7 +32,7 @@ export const WRITE_TOOLS = [
     input_schema: { type: 'object', properties: { section: { type: 'string' }, id: { type: 'string', description: 'The entry\'s id from search_rows' }, fields: pairs, summary: { type: 'string' } }, required: ['section', 'id', 'fields'] },
   },
 ];
-export const isWriteTool = (name: string) => name === 'add_row' || name === 'update_row' || name in TIMER_TOOLS_BY_NAME;
+export const isWriteTool = (name: string) => WRITE_TOOLS.some((tool) => tool.name === name) || name in TIMER_TOOLS_BY_NAME;
 
 /** ⏱️ The Time Tracker and a ⏳ countdown: done as soon as the answer arrives. */
 export const TIMER_TOOLS = [
@@ -47,6 +54,13 @@ const numberField = (section: string, n: string) => C[section]?.f?.some((f: any)
 
 /** Check one proposal (against the lists, their fields and, for a change, the entry) and keep it; the result goes back to the model. */
 export function propose(S: Sections, name: string, input: any, out: AskAction[]) {
+  if (name === 'set_app_setting') {
+    const action = settingAction(input?.key, input?.value);
+    if (!action) return { error: 'Choose a supported setting and specify on or off.' };
+    if (out.length >= 20) return { error: 'Propose at most 20 changes at once.' };
+    out.push(action);
+    return { status: 'proposed', note: 'The user can tap Apply to save this setting.' };
+  }
   if (name === 'start_time_tracker') {
     const task = String(input?.task || '').trim().slice(0, 120);
     if (!task) return { error: 'Say what the timer is for (task).' };
