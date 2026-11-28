@@ -4,6 +4,7 @@ import { money } from '@/lib/util';
 import { Hint, Crud, GroupedCards, AttImg, setFieldValue } from '../Crud';
 import { Stat, Stats, Tabbed } from '../ui';
 import { SocialMedia } from './photos';
+import { MarketingNotes } from './notes';
 
 /**
  * 📣 Marketing (Work mode): 📣 social media content to post (photos with platforms, status and post date) and 🎯
@@ -21,6 +22,7 @@ export function Marketing() {
         ['🧭 Touchpoints', <MarketingList key="touch" k="touch" add="Add touchpoint" hint="Every place a customer meets the business, from first hearing of it to telling friends: the signboard, the WhatsApp reply, the packaging. How good each is now, and what to improve." empty="No touchpoints yet: add one, e.g. Shop signboard or Delivery packaging." group="stage" />],
         ['📚 Words', <MarketingWords key="words" />],
         ['👥 Customer Persona', <MarketingList key="aud" k="aud" add="Add customer persona" hint="Describe a typical customer, their goals, pain points and where you can reach them." empty="No customer personas yet." />],
+        ['Notes', <MarketingNotes key="notes" />],
       ]}
     />
   );

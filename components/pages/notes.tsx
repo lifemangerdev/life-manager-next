@@ -56,7 +56,7 @@ const tabBiz = (w: Which) => (w.startsWith('b:') ? w.slice(2) : '');
 const inTab = (n: any, which: Which) => which === '*' || (isWork(which) ? ['Work', 'Both'].includes(n.share) && (!tabBiz(which) || inBiz(n, tabBiz(which))) : n.share !== 'Work');
 
 /** Add / edit form: related to (personal / work / both, and which businesses), title, folder, tags, pin and a rich-text body. */
-function NoteForm({ note, folders, onDone, which = '*', defFolder = '' }: { note?: any; folders: string[]; onDone: () => void; which?: Which; defFolder?: string }) {
+function NoteForm({ note, folders, onDone, which = '*', defaultTag = '', defFolder = '' }: { note?: any; folders: string[]; onDone: () => void; which?: Which; defaultTag?: string; defFolder?: string }) {
   const { add, patch, list } = useStore();
   const [share, setShare] = useState<string>(note?.share || (isWork(which) ? 'Work' : 'Personal'));
   const ed = useRef<HTMLDivElement | null>(null);
@@ -120,7 +120,7 @@ function NoteForm({ note, folders, onDone, which = '*', defFolder = '' }: { note
         <input name="folder" list="note-folders" defaultValue={note ? note.folder || '' : defFolder} placeholder="e.g. Ideas, Work" autoComplete="off" />
         <datalist id="note-folders">{folders.map((f) => <option key={f} value={f} />)}</datalist>
       </label>
-      <label>🔖 Tags<input name="tags" defaultValue={(note?.tags || []).join(', ')} placeholder="e.g. recipe, travel" autoComplete="off" /></label>
+      <label>🔖 Tags<input name="tags" defaultValue={note ? (note.tags || []).join(', ') : defaultTag} placeholder="e.g. recipe, travel" autoComplete="off" /></label>
       <label className="fcheck"><input type="checkbox" name="pin" defaultChecked={!!note?.pin} /><span>📌 Pin to top</span></label>
       <div style={{ flexBasis: '100%', gridColumn: '1 / -1', fontSize: 12, color: 'var(--mu)' }}>
         🗒️ Note
@@ -181,8 +181,12 @@ export function Notes() {
   return <Tabbed label="👤 Personal" before={[['🗂️ All', <NoteList key="all" which="*" />]]} main={<NoteList key="life" which="life" />} more={[['💼 Work', <NoteList key="work" which="work" />], ...works.map(([k, l]) => [l, <NoteList key={`b:${k}`} which={`b:${k}`} />] as [string, ReactNode])]} />;
 }
 
+export function MarketingNotes() {
+  return <NoteList which="work" tagged="marketing" />;
+}
+
 /** Free-form notes: pinned first, then most recently changed; search, folder and tag filters. */
-function NoteList({ which: tabWhich }: { which: Which }) {
+function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }) {
   // 🗂️ All follows the switch at the top: in 💼 Work mode no personal notes, in 👤 Personal no work ones
   const appScope = useScope();
   const which: Which = tabWhich === '*' && appScope !== 'all' ? appScope : tabWhich;
@@ -196,9 +200,10 @@ function NoteList({ which: tabWhich }: { which: Which }) {
   const [pendingDel, setPendingDel] = useState<any>(null);
   const [viewId, setViewId] = useState<number | null>(null);
   useEffect(() => {
+    if (tagged) return;
     const take = () => { const target = takeFindInList('note'); if (target?.id != null) { setQ(''); setFolder(''); setTag(''); setViewId(target.id); } };
     take(); window.addEventListener('lm-find', take); return () => window.removeEventListener('lm-find', take);
-  }, []);
+  }, [tagged]);
   const [full, fullBtn] = useFullEditor();
   // ✏️ Edit from a note open full page keeps the whole screen, and comes back to the note after
   const [editFull, setEditFull] = useState<number | null>(null);
@@ -207,7 +212,9 @@ function NoteList({ which: tabWhich }: { which: Which }) {
   const [mode, setModeState] = useState<'gallery' | 'table'>('gallery');
   useEffect(() => { try { if (localStorage.getItem('lifemgr-notes-view') === 'table') setModeState('table'); } catch {} }, []);
   const setMode = (v: 'gallery' | 'table') => { setModeState(v); try { localStorage.setItem('lifemgr-notes-view', v); } catch {} };
-  const all = list('note').filter((n: any) => inTab(n, which));
+  const all = list('note').filter((n: any) => tagged
+    ? (n.tags || []).some((tag: string) => tag.trim().replace(/^#/, '').toLowerCase() === tagged)
+    : inTab(n, which));
   // 📁 folders: the ones your notes are in, and the ones you made (＋ New folder) before putting a note in them
   const madeFolders: string[] = Array.isArray(S.prof?.noteFolders) ? S.prof.noteFolders : [];
   const folders = [...new Set([...all.map((n: any) => n.folder), ...madeFolders].filter(Boolean))].sort((a, b) => a.localeCompare(b)) as string[];
@@ -267,11 +274,11 @@ function NoteList({ which: tabWhich }: { which: Which }) {
   return (
     <>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-        <AddPopup label="Add note" expandable>{(done) => <NoteForm folders={folders} onDone={done} which={which} defFolder={folder} />}</AddPopup>
+        <AddPopup label="Add note" expandable>{(done) => <NoteForm folders={folders} onDone={done} which={which} defaultTag={tagged} defFolder={folder} />}</AddPopup>
         {/* 📊 a note that's a spreadsheet: opens straight away to fill in */}
         <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--ac)' }} onClick={() => {
           const id = Date.now();
-          add('note', { id, kind: 'sheet', title: 'Untitled sheet', sheet: blankSheet(), html: '', share: isWork(which) ? 'Work' : 'Personal', ...(tabBiz(which) ? { biz: [tabBiz(which)] } : {}), folder: folder || '', tags: [], created: new Date().toISOString() });
+          add('note', { id, kind: 'sheet', title: 'Untitled sheet', sheet: blankSheet(), html: '', share: isWork(which) ? 'Work' : 'Personal', ...(tabBiz(which) ? { biz: [tabBiz(which)] } : {}), folder: folder || '', tags: tagged ? [tagged] : [], created: new Date().toISOString() });
           setViewId(id);
         }}>📊 New sheet</button>
       </div>
@@ -380,7 +387,7 @@ function NoteList({ which: tabWhich }: { which: Which }) {
           ))}
         </div>
       ) : (
-        <Empty>{all.length ? 'No notes match these filters.' : 'No notes yet — jot down anything you want to keep.'}</Empty>
+        <Empty>{all.length ? 'No notes match these filters.' : tagged ? `No notes tagged #${tagged} yet.` : 'No notes yet — jot down anything you want to keep.'}</Empty>
       )}
 
       {shown.length < rows.length ? <p className="mu">Showing {shown.length} of {rows.length} notes. <button type="button" className="fclear" onClick={() => setLimit((n) => n + 60)}>Show more notes</button></p> : null}
