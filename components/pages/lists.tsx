@@ -3241,7 +3241,7 @@ export function Passwords() {
     if (link && el.url && !el.url.value.trim()) setFieldValue(el.url, link);
   };
   // a tab's logins: Both shows in Personal and in Work; a new one starts as that tab's
-  const isMail = (r: any) => /mail|gmail|outlook|yahoo|hotmail|proton/i.test(String(r.site||'')+String(r.url||'')+String(r.email||''));
+  const isMail = (r: any) => String(r.type || '') === 'Email';
   const pwList = (which: '*' | 'Personal' | 'Work', mailOnly = false) => (
         <>
           <Card style={{ color: 'var(--am)' }}>
