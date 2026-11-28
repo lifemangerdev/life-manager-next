@@ -3258,6 +3258,7 @@ export function Passwords() {
             empty={mailOnly ? `No ${which === '*' ? '' : which.toLowerCase() + ' '}email accounts saved yet.` : (which === '*' ? 'No passwords saved yet.' : `No ${which.toLowerCase()} logins saved yet.`)}
             editable
             confirmDelete="login"
+            bulk={(rows, clear) => <BulkSet k="pw" rows={rows} onDone={clear} />}
           />
         </>
   );
