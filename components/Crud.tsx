@@ -1258,7 +1258,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   // editing a row saved as "not sure" opens with the box ticked
   if (f.unsure) return <UnsureInput f={f} t={t} def={String(def)} startUnsure={defaults && f.n in defaults ? defaults[f.n] === '' : !!f.unsureFirst} />;
   if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" generate />;
-  if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} budLink={f.budLink} subCat={f.subCat} />;
+  if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} budLink={f.budLink} subCat={f.subCat} stepSchedule={f.stepSchedule} />;
   if (f.n === 'notes' || f.para) return <NotesInput name={f.n} def={String(def)} ph={f.ph} />;
   if (f.yesterday) return (
     <span className="date-y">
@@ -1454,7 +1454,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
 
 /* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's Sub ---------- */
 
-type CheckItem = { t: string; delegatable?: boolean; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
+type CheckItem = { t: string; delegatable?: boolean; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string; date?: string; time?: string }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
 /** A stored checklist; notes saved as plain text before become one unticked item per line. */
 export const checkItems = (v: any): CheckItem[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
@@ -1725,7 +1725,7 @@ function DelegPick({ v, label, onSet }: { v?: string; label: string; onSet: (g: 
 const trimMins = (m: number) => String(Math.round(m * 100) / 100);
 export const fmtMinsShort = (m: number) => (m < 60 ? `${trimMins(m)}m` : `${Math.floor(m / 60)}h${m % 60 ? ` ${trimMins(m % 60)}m` : ''}`);
 
-function ChecklistInput({ name, initial, budLink, subCat }: { name: string; initial: any; budLink?: boolean; subCat?: boolean }) {
+function ChecklistInput({ name, initial, budLink, subCat, stepSchedule }: { name: string; initial: any; budLink?: boolean; subCat?: boolean; stepSchedule?: boolean }) {
   const { list } = useStore();
   // 🧩 each item's own category, from the same list as its activity's (blank: the activity's)
   const cats = subCat ? prodCatNames(list(PROD_CATS_KEY)) : [];
@@ -1808,7 +1808,7 @@ function ChecklistInput({ name, initial, budLink, subCat }: { name: string; init
     const moving = items.slice(a, b), rest = [...items.slice(0, a), ...items.slice(b)];
     const pos = at > a ? at - moving.length : at;
     const n = [...rest.slice(0, pos), ...moving, ...rest.slice(pos)];
-    if (n[0]?.s) n[0] = { t: n[0].t, ...(n[0].d ? { d: n[0].d } : {}) }; // the first item can't be a sub-item
+    if (n[0]?.s) n[0] = { ...n[0], s: undefined }; // the first item can't be a sub-item
     setItems(n); setFocus(pos);
   };
   // an item linked to budget items saves under the name it shows (theirs, unless you named it)
@@ -1903,6 +1903,12 @@ function ChecklistInput({ name, initial, budLink, subCat }: { name: string; init
           <button type="button" className="x" disabled={!x.s && i === 0} title={x.s ? 'Make it a main item' : 'Make it a sub-item of the one above'} onClick={() => set(i, { s: x.s ? undefined : 1 })}>{x.s ? '⇤' : '⇥'}</button>
           <button type="button" className="x" aria-label="Remove item" onClick={() => (fromBudget(x, buds).t.trim() ? setAskDel(i) : remove(i))}>✕</button>
           </span>
+          {stepSchedule ? (
+            <div className="chk-schedule">
+              <label>Date<input type="date" aria-label={`Schedule date for ${x.t || 'subtask'}`} value={x.date || ''} onChange={(e) => { const date = e.target.value; set(i, { date: date || undefined, time: date ? x.time : undefined }); }} /></label>
+              <label>Time<input type="time" aria-label={`Schedule time for ${x.t || 'subtask'}`} value={x.time || ''} disabled={!x.date} onChange={(e) => set(i, { time: e.target.value || undefined })} /></label>
+            </div>
+          ) : null}
           {budIdsOf(x).length > 1 ? buds_(x, i, true) : null}
         </div>
       ))}
@@ -2091,7 +2097,7 @@ export function ChecklistView({ v, onSet: setIt, reset, miss, fold, row }: { v: 
           <label>{miss && onSet ? (
             // like a habit's tick box, each click: blank → ✓ done → ✕ missed → blank
             <button type="button" className={'chk-cyc' + (x.d ? ' on' : x.x ? ' miss' : '')} title={x.d ? 'Done, click to mark missed' : x.x ? 'Missed, click to clear' : 'Click to mark done'} aria-label={`${x.t}: ${x.d ? 'done' : x.x ? 'missed' : 'not done'}`} onClick={(e) => { e.preventDefault(); onSet(x.d ? missItem(items, i, true) : x.x ? missItem(items, i, false) : tick(items, i, true)); }}>{x.d ? '✓' : x.x ? '✕' : ''}</button>
-          ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />}{fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}<span className="chk-t"><LinkText text={fromBudget(x, buds).t} /></span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.n ? <span className="mu chk-note" title={x.n} tabIndex={0} aria-label={`Notes: ${x.n}`}>🗒️</span> : null}{x.c && x.c !== row?.cat ? <span className="tag chk-cat-t" title="Category">{prodIcon(list(PROD_CATS_KEY), x.c) || '🧩'} {x.c}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
+          ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />}{fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}<span className="chk-t"><LinkText text={fromBudget(x, buds).t} /></span>{+x.m! > 0 ? <span className="mu chk-dur">⏱️ {fmtMinsShort(+x.m!)}</span> : null}{x.date ? <span className="mu chk-dur">📅 {fmtDate(x.date)}{x.time ? ` · ${fmtTime(x.time)}` : ''}</span> : null}{x.n ? <span className="mu chk-note" title={x.n} tabIndex={0} aria-label={`Notes: ${x.n}`}>🗒️</span> : null}{x.c && x.c !== row?.cat ? <span className="tag chk-cat-t" title="Category">{prodIcon(list(PROD_CATS_KEY), x.c) || '🧩'} {x.c}</span> : null}{x.g && delegName(list, x.g) ? <span className="tag chk-who" title="Delegated to">🤝 {delegName(list, x.g)}</span> : null}</label>
           {/* right on the list only ticking and ▶ timing: its photo, who it's delegated to and the rest change in its activity's edit pop-up */}
           {(onSet || (locked && setIt)) && row && x.t ? <span className="chk-tools"><SubTimer r={row} x={fromBudget(x, buds)} /></span> : null}
           {/* 🔗 several linked items (e.g. Hair oil: the oil, a comb, a towel…) on a line of their own under the name */}

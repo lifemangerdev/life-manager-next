@@ -1548,6 +1548,10 @@ export function Calendar({ contentOnly = false }: { contentOnly?: boolean } = {}
   const goalChips = (d: string): CalItem[] => list('goal').filter((g: any) => !g.arch && g.status !== 'Completed' && onSide(g, side)).flatMap((g: any) => [
     ...(g.by === d ? [{ k: 'goal' as const, t: `🏔️ ${safeText(g.title) || 'Goal'} (target)` }] : []),
     ...(g.start === d ? [{ k: 'goal' as const, t: `▶️ ${safeText(g.title) || 'Goal'} starts` }] : []),
+    ...checkItems(g.steps).filter((step) => step.date === d && !step.d).map((step) => ({
+      k: 'goal' as const,
+      t: `🪜 ${step.time ? fmtTime(step.time) + ' ' : ''}${step.t}`,
+    })),
   ]);
   const habs = activeHabits(list('hab'));
   const habChips = (d: string): CalItem[] => habs.filter((h: any) => habDueOn(h, d, list('hab'))).map((h: any) => ({ k: 'hab', t: `🔁 ${h.from ? fmtTime(h.from) + ' ' : ''}${h.name}` }));

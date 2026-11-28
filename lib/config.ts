@@ -30,6 +30,7 @@ export type Field = {
   groups?: [string, string[]][]; // 'multi': its choices under headings (e.g. feelings: pleasant, calm, low, tense)
   setsName?: boolean; // picking a value puts it in the name box (🔗 Link with: the same name links two category lists)
   addOnly?: boolean; // asked only when adding
+  stepSchedule?: boolean; // 'checklist': each item can have its own scheduled date and time
   subCat?: boolean; // 'checklist': each item can have its own category (life area), like its activity's
   budLink?: boolean; // 'checklist': an item can be linked to budget items, songs, words, movies, documentaries, podcasts, videos, books, courses, contacts, people not met, dishes or a meal of the meal plan (today's food), taking the name and photo
   needWhen?: (form: FormData) => boolean; // an 'opt' field that must still be filled in when this holds (e.g. a muscle, except for an every-day exercise)
@@ -1190,7 +1191,7 @@ export const C: Record<string, Collection> = {
       // (📏 Done when… is no longer asked or shown; what was saved stays)
       f('measure', 'Done when…', '📏', 'text', { opt: true, hide: true, noCol: true, noShow: true }),
       DELEG_F,
-      f('steps', 'Sub tasks', '🪜', 'checklist', { opt: true }),
+      f('steps', 'Sub tasks', '🪜', 'checklist', { opt: true, stepSchedule: true }),
       f('important', 'Important?', '📌', 'checkbox'),
       f('urgent', 'Urgent?', '🚨', 'checkbox'),
       f('status', 'Status', '🔖', 'select', { o: ['Not started', 'In progress', 'Completed'], inline: true, filter: true }),
