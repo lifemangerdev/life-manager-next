@@ -1,5 +1,5 @@
 'use client';
-import { FormEvent, useContext, useState } from 'react';
+import { FormEvent, useContext, useState, useEffect } from 'react';
 import { useStore } from '@/lib/store';
 import { activities, Activity, actLists, applyToSchedules, Change } from '@/lib/activityList';
 import { Card, Empty, Popup, Stat, Stats, useScopedList } from '../ui';
@@ -23,11 +23,24 @@ export function ActivityList() {
   const [q, setQ] = useState('');
   const [where, setWhere] = useState<'' | 'sch' | 'schi' | 'hab' | 'many'>('');
   const [level, setLevel] = useState<'' | 'main' | 'sub'>('');
+  const [view, setViewState] = useState<'gallery' | 'table' | 'list'>('list');
   const [edit, setEdit] = useState<Activity | null>(null);
   const shown = all.filter((a) => (!q.trim() || a.name.toLowerCase().includes(q.trim().toLowerCase()))
     && (!where || (where === 'many' ? a.uses.length > 1 : a.uses.some((u) => (where === 'schi' ? u.k !== 'sch' && u.k !== 'hab' : u.k === where))))
     && (!level || a.uses.some((u) => u.main === (level === 'main'))));
   const count = (k: string) => all.filter((a) => a.uses.some((u) => (k === 'schi' ? u.k !== 'sch' && u.k !== 'hab' : u.k === k))).length;
+
+  useEffect(() => {
+    try {
+      const v = localStorage.getItem('lifemgr-view-activity');
+      if (v === 'table' || v === 'gallery' || v === 'list') setViewState(v);
+    } catch {}
+  }, []);
+
+  const setView = (v: 'gallery' | 'table' | 'list') => {
+    setViewState(v);
+    try { localStorage.setItem('lifemgr-view-activity', v); } catch {}
+  };
 
   return (
     <>
@@ -53,23 +66,86 @@ export function ActivityList() {
         </div>
       </div>
       {!all.length ? <Empty>No sub-activities yet. Add some to a schedule activity’s ☑️ Sub, or add a sub-habit.</Empty>
-      : !shown.length ? <Empty>Nothing matches.</Empty> : (
+      : !shown.length ? <Empty>Nothing matches.</Empty>
+      : (
         <Card>
-          <ul className="actlist">
-            {shown.map((a) => (
-              <li key={a.key}>
-                <span className="act-pic">{a.photo ? <AttImg att={a.photo} alt="" className="logo" /> : <span aria-hidden="true">🧩</span>}</span>
-                <span className="act-main">
-                  <b>{a.name}</b><span className="tag">{a.delegatable ? 'Delegatable' : 'Non-delegatable'}</span>{' '}<LevelBadge a={a} />{a.cat ? <span className="tag" title="Life area"> {prodLabel(cats, a.cat)}</span> : null}{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}
-                  {a.notes ? <span className="act-notes mu">🗒️ {a.notes}</span> : null}
-                  <span className="act-uses">
-                    {a.uses.map((u) => <button key={`${u.k}-${u.id}-${u.main}`} type="button" className={'tag' + (u.main ? ' act-main-use' : '')} title={u.main ? 'The activity itself — open it' : 'A sub-activity of it — open it'} onClick={() => nav(...OPEN[u.k])}>{u.main ? '' : '↳ '}{u.where}</button>)}
-                  </span>
-                </span>
-                <button type="button" className="x" title="Edit everywhere" aria-label={`Edit ${a.name}`} onClick={() => setEdit(a)}>✏️</button>
-              </li>
+          <div className="vtog" role="group" aria-label="View">
+            {([['gallery', '▦', 'Gallery'], ['table', '☰', 'Table'], ['list', '¶', 'List']] as const).map(([value, icon, label]) => (
+              <button key={value} type="button" className={view === value ? 'on' : ''} aria-pressed={view === value} onClick={() => setView(value)}>{icon} {label}</button>
             ))}
-          </ul>
+          </div>
+          {view === 'gallery' ? (
+            <div className={'cgrid' + ' data-k=activity'}>
+              {shown.map((a) => (
+                <div key={a.key} className="card ccard" data-rid={a.key}>
+                  <span className="act-pic">{a.photo ? <AttImg att={a.photo} alt="" className="logo" /> : <span aria-hidden="true">🧩</span>}</span>
+                  <div className="ccard-body">
+                    <b>{a.name}</b><span className="tag">{a.delegatable ? 'Delegatable' : 'Non-delegatable'}</span>{' '}<LevelBadge a={a} />{a.cat ? <span className="tag" title="Life area"> {prodLabel(cats, a.cat)}</span> : null}{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}
+                    {a.notes ? <span className="act-notes mu">🗒️ {a.notes}</span> : null}
+                    <span className="act-uses">
+                      {a.uses.map((u) => <button key={`${u.k}-${u.id}-${u.main}`} type="button" className={'tag' + (u.main ? ' act-main-use' : '')} title={u.main ? 'The activity itself — open it' : 'A sub-activity of it — open it'} onClick={() => nav(...OPEN[u.k])}>{u.main ? '' : '↳ '}{u.where}</button>)}
+                    </span>
+                  </div>
+                  <button type="button" className="x" title="Edit everywhere" aria-label={`Edit ${a.name}`} onClick={() => setEdit(a)}>✏️</button>
+                </div>
+              ))}
+            </div>
+          ) : view === 'table' ? (
+            <div className="card tw">
+              <table>
+                <thead>
+                  <tr>
+                    <th>🧩 Activity</th>
+                    <th>🤝 Delegatable</th>
+                    <th>🧭 Level</th>
+                    <th>📂 Life area</th>
+                    <th>⏱️ Duration</th>
+                    <th>🗒️ Notes</th>
+                    <th>🔗 Used in</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {shown.map((a) => (
+                    <tr key={a.key}>
+                      <td>
+                        <span className="act-pic">{a.photo ? <AttImg att={a.photo} alt="" className="logo" /> : <span aria-hidden="true">🧩</span>}</span>
+                        <b>{a.name}</b>
+                        <button type="button" className="x name-edit" title="Edit everywhere" aria-label={`Edit ${a.name}`} onClick={() => setEdit(a)}>✏️</button>
+                      </td>
+                      <td><span className="tag">{a.delegatable ? 'Delegatable' : 'Non-delegatable'}</span></td>
+                      <td><LevelBadge a={a} /></td>
+                      <td>{a.cat ? <span className="tag" title="Life area"> {prodLabel(cats, a.cat)}</span> : null}</td>
+                      <td>{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}</td>
+                      <td>{a.notes ? <span className="act-notes mu">🗒️ {a.notes}</span> : null}</td>
+                      <td>
+                        <span className="act-uses">
+                          {a.uses.map((u) => <button key={`${u.k}-${u.id}-${u.main}`} type="button" className={'tag' + (u.main ? ' act-main-use' : '')} title={u.main ? 'The activity itself — open it' : 'A sub-activity of it — open it'} onClick={() => nav(...OPEN[u.k])}>{u.main ? '' : '↳ '}{u.where}</button>)}
+                        </span>
+                      </td>
+                      <td className="ract" style={{ whiteSpace: 'nowrap' }} />
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <ul className="actlist">
+              {shown.map((a) => (
+                <li key={a.key}>
+                  <span className="act-pic">{a.photo ? <AttImg att={a.photo} alt="" className="logo" /> : <span aria-hidden="true">🧩</span>}</span>
+                  <span className="act-main">
+                    <b>{a.name}</b><span className="tag">{a.delegatable ? 'Delegatable' : 'Non-delegatable'}</span>{' '}<LevelBadge a={a} />{a.cat ? <span className="tag" title="Life area"> {prodLabel(cats, a.cat)}</span> : null}{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}
+                    {a.notes ? <span className="act-notes mu">🗒️ {a.notes}</span> : null}
+                    <span className="act-uses">
+                      {a.uses.map((u) => <button key={`${u.k}-${u.id}-${u.main}`} type="button" className={'tag' + (u.main ? ' act-main-use' : '')} title={u.main ? 'The activity itself — open it' : 'A sub-activity of it — open it'} onClick={() => nav(...OPEN[u.k])}>{u.main ? '' : '↳ '}{u.where}</button>)}
+                    </span>
+                  </span>
+                  <button type="button" className="x" title="Edit everywhere" aria-label={`Edit ${a.name}`} onClick={() => setEdit(a)}>✏️</button>
+                </li>
+              ))}
+            </ul>
+          )}
         </Card>
       )}
       {edit ? <EditActivity a={edit} cats={prodCatNames(cats)} catLabel={(c) => prodLabel(cats, c)} onClose={() => setEdit(null)} onSave={async (ch: Change) => {

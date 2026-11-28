@@ -375,7 +375,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   );
   // `scheduled`: in 📅 Today / ⚠️ Overdue / 🌅 Tomorrow it reads as a task, "Buy …"
   // `star`: in 📅 Today / ⚠️ Overdue it can take that section's one ⭐ (shared with its goals and tasks)
-  const purchaseRow = (b: any, scheduled = false, star: '' | 'today' | 'overdue' = '') => (
+  const purchaseRow = (b: any, scheduled = false, star: '' | 'today' | 'overdue' = '', asap = false) => (
     <li key={`budget:${b.id}`} className={'ov-row ov-goal-row' + (starred(star, `b:${b.id}`) ? ' ov-starred' : '')} onClick={rowOpen(() => budgetApi.current?.edit(b))}>
       <div className="ov-row-body ov-item-line">
         {star ? starBtn(`b:${b.id}`, `Buy ${safeText(b.name) || 'item'}`, star) : null}
@@ -385,8 +385,10 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         </button>
         <small className="mu ov-row-category">{[price(b) ? money(price(b) * (+b.qty || 1)) : '', +b.qty > 1 ? `× ${b.qty}` : '', budHave(b) ? `📦 have ${budHave(b)} of ${budNeed(b)}` : ''].filter(Boolean).join(' · ')}</small>
         {dueChip('bud', b, safeText(b.name) || 'item')}
-        <button type="button" className="fclear" title="Bought: mark it in stock (it leaves this list)" onClick={() => patch('bud', b.id, { ...stockAs(b, true), edited: new Date().toISOString() })}>🛒 Bought</button>
-        {archBtn(() => patch('bud', b.id, { arch: true, edited: now() }), safeText(b.name) || 'this item')}
+        <span className={asap ? 'ov-buyasap-acts' : undefined}>
+          <button type="button" className="fclear" title="Bought: mark it in stock (it leaves this list)" onClick={() => patch('bud', b.id, { ...stockAs(b, true), edited: new Date().toISOString() })}>🛒 Bought</button>
+          {archBtn(() => patch('bud', b.id, { arch: true, edited: now() }), safeText(b.name) || 'this item')}
+        </span>
       </div>
     </li>
   );
@@ -535,7 +537,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         <div className="ov-h"><h3 {...foldH('asap', 'Buy ASAP')}>⚡ Buy ASAP <span className="mu">({asapOpen.length})</span></h3><button type="button" className="fclear" onClick={() => nav('fin', 'budget#buy-asap')}>Open →</button></div>
         {asapOpen.length ? (
           <ul className="ov-list">
-            {(allAsap ? asapOpen : asapOpen.slice(0, MAX)).map((b: any) => purchaseRow(b))}
+            {(allAsap ? asapOpen : asapOpen.slice(0, MAX)).map((b: any) => purchaseRow(b, false, '', true))}
           </ul>
         ) : <p className="mu">{query.trim() ? 'No urgent purchases match this search.' : <>Nothing to buy urgently 🎉 <small>(budget items marked Important and Urgent, and out of stock, show here)</small></>}</p>}
         {asapOpen.length > MAX ? <button type="button" className="fclear ov-more" onClick={() => setAllAsap(!allAsap)}>{allAsap ? '− Show fewer' : `＋ Show ${asapOpen.length - MAX} more items`}</button> : null}

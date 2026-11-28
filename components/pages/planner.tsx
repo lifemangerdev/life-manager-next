@@ -1484,6 +1484,10 @@ const KINDS: Record<string, [string, string]> = {
 /** 📅 What the calendar can show, each switched on or off (remembered in this browser); events, goals and festivals start on. */
 const CAL_SHOW: [string, string, boolean][] = [['ev', '📅 Events', true], ['goal', '🏔️ Goals', true], ['fest', '🎊 Festivals & holidays', true], ['todo', '☐ Todo', false], ['meal', '🍽️ Meal plan', false], ['wp', '🏋️ Workout plan', false], ['hab', '🔁 Habits', false]];
 const CAL_SHOW_KEY = 'lifemgr-cal-show';
+// 🎨 a distinct background colour per day column in the Week view (remembered in this browser); `i` is the day's index in weekDays()
+const CAL_DAY_COLORS_KEY = 'lifemgr-cal-day-colors';
+const DEFAULT_DAY_COLORS = ['#f87171', '#fb923c', '#facc15', '#4ade80', '#22d3ee', '#60a5fa', '#a78bfa'];
+const dayColorBg = (c: string) => `color-mix(in srgb, ${c} 16%, var(--bg))`;
 type CalItem = { k: keyof typeof KINDS; t: string; id?: any };
 
 const yearsSince = (iso: string, d: string) => +d.slice(0, 4) - +iso.slice(0, 4);
@@ -1585,6 +1589,11 @@ export function Calendar({ contentOnly = false }: { contentOnly?: boolean } = {}
   const [shown, setShownState] = useState<Record<string, boolean>>(() => Object.fromEntries(CAL_SHOW.map(([k, , on]) => [k, on])));
   useEffect(() => { try { const v = JSON.parse(localStorage.getItem(CAL_SHOW_KEY) || 'null'); if (v && typeof v === 'object') setShownState((cur) => ({ ...cur, ...v })); } catch {} }, []);
   const flipShown = (k: string) => setShownState((cur) => { const next = { ...cur, [k]: !cur[k] }; try { localStorage.setItem(CAL_SHOW_KEY, JSON.stringify(next)); } catch {} return next; });
+  // 🎨 each day column's background colour in the Week view
+  const [dayColors, setDayColors] = useState<string[]>(DEFAULT_DAY_COLORS);
+  useEffect(() => { try { const v = JSON.parse(localStorage.getItem(CAL_DAY_COLORS_KEY) || 'null'); if (Array.isArray(v) && v.length === 7 && v.every((c) => typeof c === 'string')) setDayColors(v); } catch {} }, []);
+  const setDayColor = (i: number, c: string) => setDayColors((cur) => { const next = cur.slice(); next[i] = c; try { localStorage.setItem(CAL_DAY_COLORS_KEY, JSON.stringify(next)); } catch {} return next; });
+  const resetDayColors = () => { setDayColors(DEFAULT_DAY_COLORS); try { localStorage.removeItem(CAL_DAY_COLORS_KEY); } catch {} };
   const scope = useScope();
   const side: Side = scope === 'all' ? '*' : scope;
   // 👤 / 💼 events for this mode only (personal ones, or a business's / job's)
@@ -1708,6 +1717,18 @@ export function Calendar({ contentOnly = false }: { contentOnly?: boolean } = {}
             {CAL_SHOW.map(([k, l]) => <button key={k} type="button" className={'cal-tog' + (shown[k] ? ' on' : '')} aria-pressed={!!shown[k]} onClick={() => flipShown(k)}>{shown[k] ? '✓ ' : ''}{l}</button>)}
           </div>
         )}
+        {view === 'week' ? (
+          <div className="cal-daycolors" role="group" aria-label="Week day background colours">
+            <span className="mu">🎨 Day colours:</span>
+            {weekDays().map((d, i) => (
+              <label key={d} className="cal-daycolor" title={`${d} background colour`}>
+                <input type="color" aria-label={`${d} background colour`} value={dayColors[i]} onChange={(e) => setDayColor(i, e.target.value)} />
+                <span>{d}</span>
+              </label>
+            ))}
+            <button type="button" className="fclear" onClick={resetDayColors}>Reset</button>
+          </div>
+        ) : null}
         {countdown}
         {view === 'month' ? monthGrid(y, m, false) : null}
         {view === 'week' ? (
@@ -1715,7 +1736,7 @@ export function Calendar({ contentOnly = false }: { contentOnly?: boolean } = {}
             {week.map((ds, i) => {
               const it = items(ds);
               return (
-                <div key={ds} className={`wkd ${ds === today() ? 't' : ''} ${ds === sel ? 's' : ''}`} onClick={() => setSel(ds)}>
+                <div key={ds} className={`wkd ${ds === today() ? 't' : ''} ${ds === sel ? 's' : ''}`} style={{ background: dayColorBg(dayColors[i]) }} onClick={() => setSel(ds)}>
                   <div className="wkh"><span className="mu">{weekDays()[i]}</span> <b>{fmtDate(ds)}</b>{showHijri ? <div className="mu" style={{ fontSize: 11 }}>☪ {hijri(ds)}</div> : null}</div>
                   {it.length ? it.map((x, j) => <Chip key={j} x={x} onOpen={setOpenEv} />) : <span className="mu" style={{ fontSize: 12 }}>—</span>}
                 </div>
