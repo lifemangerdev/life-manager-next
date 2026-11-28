@@ -1260,6 +1260,17 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   if (t === 'password') return <PasswordInput name={f.n} defaultValue={def} required={isRequired(f)} placeholder={f.ph} autoComplete="new-password" generate />;
   if (t === 'checklist') return <ChecklistInput name={f.n} initial={defaults?.[f.n]} budLink={f.budLink} subCat={f.subCat} stepSchedule={f.stepSchedule} />;
   if (f.n === 'notes' || f.para) return <NotesInput name={f.n} def={String(def)} ph={f.ph} />;
+  if (t === 'time' && f.opt && ['byT', 'dueT'].includes(f.n)) return (
+    <span className="date-y">
+      <input name={f.n} type="time" defaultValue={def} />
+      <button type="button" className="fclear" aria-label="Clear deadline time" onClick={(e) => {
+        const field = e.currentTarget.previousElementSibling as HTMLInputElement;
+        const end = field.form?.elements.namedItem('to');
+        if (field.value && end instanceof HTMLInputElement && end.value === field.value) setFieldValue(end, '');
+        setFieldValue(field, '');
+      }}>Clear</button>
+    </span>
+  );
   if (f.yesterday) return (
     <span className="date-y">
       <input name={f.n} type={t} defaultValue={def} required={isRequired(f)} />
