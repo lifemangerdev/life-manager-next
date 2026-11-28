@@ -4158,9 +4158,12 @@ export function Roles() {
     ...list('wk').filter((j: any) => !j.end || j.end >= new Date().toISOString().slice(0, 10)).map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]),
   ];
   const roleList = (id?: string, name?: string) => (
-    <Crud key={id || 'all'} k="role" editable pinnable editInName copyNames confirmDelete="role" addLabel="Add role" onOpen={(r) => setOpenRole(r)} openInTable="Open this role’s page"
-      filter={id ? (r: any) => inBiz(r, id) : undefined}
-      defaults={id ? { biz: id } : undefined}
+    <StatusList key={id || 'all'} k="role" editable pinnable editInName copyNames confirmDelete="role" addLabel="Add role" onOpen={(r) => setOpenRole(r)} openInTable="Open this role’s page"
+      only={id ? (r: any) => inBiz(r, id) : undefined}
+      statuses={['Need asap', 'Maybe', 'Not needed']}
+      tabs={[['Need asap', '🚨 Need asap'], ['Maybe', '🤔 Maybe'], ['Not needed', '✅ Not needed']]}
+      allFirst
+      addDefaults={id ? { biz: id } : undefined}
       empty={id ? `No roles for ${name || 'this business or job'} yet.` : 'No roles yet: add one, e.g. Head chef or Sales executive.'}
       extra={[{ l: 'People', ic: '👥', after: 'name', cell: (r) => { const ps = holders(r); const n = +r.need || 0; return ps.length || n ? <span title={ps.map((c: any) => c.name).join(', ')}><b>{ps.length}</b>{n ? <span className="mu"> of {n}</span> : null}{ps.length ? <span className="mu"> · {ps.slice(0, 3).map((c: any) => c.name).join(', ')}{ps.length > 3 ? '…' : ''}</span> : null}{n > ps.length ? <span style={{ color: 'var(--rd)' }}> · {n - ps.length} to hire</span> : null}</span> : <span className="mu">—</span>; } }]} />
   );
