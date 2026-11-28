@@ -1,5 +1,5 @@
 'use client';
-import { FormEvent, Fragment, useCallback, useEffect, useState } from 'react';
+import { type ComponentPropsWithoutRef, FormEvent, Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { placeManyIn, usePointerSort } from './PointerSort';
 import {
   addComment, addMember, Comment, createProject, deleteComment, deleteProject, deleteTask, loadProject, loadProjects, Member,
@@ -237,6 +237,16 @@ const DUE_CLASS = (d: string | null, done: boolean) => (!d || done ? '' : d < to
  * due date, the assignee's initials), ✋ drag a card to another place or column, and ＋ type a task's name at the
  * bottom of a column, Enter to add it.
  */
+function TaskTitleInput(props: ComponentPropsWithoutRef<'textarea'>) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const fit = (field: HTMLTextAreaElement) => {
+    field.style.height = 'auto';
+    field.style.height = `${field.scrollHeight + 2}px`;
+  };
+  useLayoutEffect(() => { if (ref.current) fit(ref.current); });
+  return <textarea {...props} ref={ref} rows={2} wrap="soft" className="prj-task-title" onInput={(e) => fit(e.currentTarget)} />;
+}
+
 function Board({ tasks, people, canEdit, onOpen, onQuickAdd, onPlace }: { tasks: Task[]; people: { email: string; name: string }[]; canEdit: boolean; onOpen: (t: Task) => void; onQuickAdd: (s: TaskStatus, title: string) => void; onPlace: (rows: Task[], status: TaskStatus) => void }) {
   const [mine, setMine] = useState('');
   const [adding, setAdding] = useState<TaskStatus | null>(null);
@@ -285,7 +295,16 @@ function Board({ tasks, people, canEdit, onOpen, onQuickAdd, onPlace }: { tasks:
                 {sort.showsAt(s, col.length, ids) ? <div className="pb-ph" aria-hidden="true" /> : null}
                 {canEdit ? (adding === s ? (
                   <form className="pb-quick" onSubmit={(e) => { e.preventDefault(); add(s); }}>
-                    <input value={title} onChange={(e) => setTitle(e.target.value)} autoFocus placeholder="Task name, then Enter" aria-label={`New task in ${l}`} onKeyDown={(e) => { if (e.key === 'Escape') setAdding(null); }} onBlur={() => { if (!title.trim()) setAdding(null); }} />
+                    <TaskTitleInput value={title} onChange={(e) => setTitle(e.target.value)} autoFocus placeholder="Task name, then Enter" aria-label={`New task in ${l}`}
+                      onKeyDown={(e) => {
+                        if (e.nativeEvent.isComposing) return;
+                        if (e.key === 'Escape') setAdding(null);
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          e.currentTarget.form?.requestSubmit();
+                        }
+                      }}
+                      onBlur={() => { if (!title.trim()) setAdding(null); }} />
                   </form>
                 ) : <button type="button" className="pb-add" onClick={() => { setAdding(s); setTitle(''); }}>＋ Add task</button>) : null}
               </div>
@@ -341,7 +360,7 @@ function TaskForm({ t, p, people, comments, me, canEdit, onClose, onSave, onDele
       ) : (
       <form onSubmit={save}>
         <fieldset disabled={!canEdit} style={{ border: 0, padding: 0, margin: 0, display: 'contents' }}>
-          <label>📋 Task<input name="title" defaultValue={t.title || ''} required autoFocus={!t.id} placeholder="e.g. Design the login screen" /></label>
+          <label style={{ flexBasis: '100%' }}>📋 Task<TaskTitleInput name="title" defaultValue={t.title || ''} required autoFocus={!t.id} placeholder="e.g. Design the login screen" /></label>
           <label>🔖 Status<select name="status" defaultValue={t.status === 'review' ? 'doing' : t.status || 'todo'}>{STATUSES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
           <label>🚩 Priority<select name="priority" defaultValue={t.priority || 'Medium'}>{PRIORITIES.map((x) => <option key={x} value={x}>{PRI_IC[x]} {x}</option>)}</select></label>
           <label>👤 Assigned to<select name="assignee" defaultValue={t.assignee || ''}><option value="">— No one yet</option>{t.assignee && !people.some((m) => m.email === t.assignee) ? <option value={t.assignee}>👤 Someone</option> : null}{people.map((m) => <option key={m.email} value={m.email}>{nameOf(m.email)}</option>)}</select></label>

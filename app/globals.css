@@ -1206,7 +1206,8 @@ body.jr-paper :is(.jr-money,.jr-food,.day-moods,.day-spent) :is(h4,.mu){color:#7
 .pb-av{margin-left:auto;width:22px;height:22px;border-radius:50%;color:#fff;font-size:10px;font-weight:700;display:grid;place-items:center}
 .pb-ph{height:38px;border-radius:10px;border:2px dashed var(--ac);opacity:.6}
 .pb-add{border:0;background:none;color:var(--mu);text-align:left;padding:6px 8px;border-radius:8px;cursor:pointer;font:inherit;font-size:13px}.pb-add:hover{background:var(--sf);color:var(--ac)}
-.pb-quick input{width:100%;border-radius:10px}
+.prj-task-title{width:100%;min-width:0;min-height:calc(2.8em + 16px);max-height:50vh;line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
+.pb-quick .prj-task-title{border-radius:10px}
 @media (max-width:640px){.pb{grid-template-columns:repeat(3,minmax(78vw,1fr));scroll-snap-type:x mandatory}.pb-col{scroll-snap-align:start}}
 .prj-cover{width:100%;max-height:220px;object-fit:cover;border-radius:12px;margin:0 0 10px;display:block}.prj-cover-pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;flex-basis:100%}.prj-cover-pick img{width:120px;height:68px;object-fit:cover;border-radius:8px}
 .prj-sees{display:inline-flex;align-items:center;gap:4px;font-size:12px;cursor:pointer}.prj-sees input{width:auto}

@@ -47,16 +47,31 @@ it('🤝 Vision and Goals › Projects: yours and shared with you; a board you m
   await act(async () => { ([...page.querySelectorAll('.pb-card')].find((c) => /Login screen/.test(c.textContent || '')) as HTMLElement).click(); });
   const tp = [...page.querySelectorAll('.prj-taskpage')].at(-1)!;
   expect(tp.textContent).toContain('High');
-  expect(tp.querySelector('input[name="title"]')).toBeNull();
+  expect(tp.querySelector('textarea[name="title"]')).toBeNull();
   await act(async () => { ([...page.querySelectorAll('button')].filter((b) => /Edit/.test(b.getAttribute('aria-label') || b.title || b.textContent || '')).at(-1) as HTMLButtonElement).click(); });
-  expect(([...page.querySelectorAll('.prj-taskpage')].at(-1)!.querySelector('input[name="title"]') as HTMLInputElement).value).toBe('Login screen');
-  // ＋ quick add: type a name in a column, Enter
-  await act(async () => { ([...page.querySelectorAll('.pb-doing .pb-add')][0] as HTMLButtonElement).click(); });
-  const input = page.querySelector('.pb-quick input') as HTMLInputElement;
-  await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Write tests'); input.dispatchEvent(new Event('input', { bubbles: true })); });
-  await act(async () => { (page.querySelector('.pb-quick') as HTMLFormElement).requestSubmit(); });
-  await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  expect(saved[0]).toMatchObject({ project_id: 'p1', title: 'Write tests', status: 'doing' });
+  expect(([...page.querySelectorAll('.prj-taskpage')].at(-1)!.querySelector('textarea[name="title"]') as HTMLTextAreaElement).value).toBe('Login screen');
+  const edited = tp.querySelector<HTMLTextAreaElement>('textarea[name="title"]')!;
+  const longTitle = 'Write tests for the project board and check that a long task title wraps while typing';
+  const typeTitle = async (field: HTMLTextAreaElement, title: string) => {
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, title);
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+  };
+  expect(edited.wrap).toBe('soft');
+  Object.defineProperty(edited, 'scrollHeight', { value: 90 });
+  await typeTitle(edited, longTitle);
+  expect(edited.style.height).toBe('92px');
+  await act(async () => edited.form!.requestSubmit());
+  expect(saved[0]).toMatchObject({ id: 't1', title: longTitle });
+
+  // ＋ quick add still submits with Enter, including when the text wraps.
+  await act(async () => { page.querySelector<HTMLButtonElement>('.pb-doing .pb-add')!.click(); });
+  const quick = page.querySelector<HTMLTextAreaElement>('.pb-quick textarea')!;
+  expect(quick.wrap).toBe('soft');
+  await typeTitle(quick, longTitle);
+  await act(async () => { quick.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true })); });
+  expect(saved[1]).toMatchObject({ project_id: 'p1', title: longTitle, status: 'doing' });
   await act(async () => { ([...page.querySelectorAll('[role=tab]')].find((b) => /People/.test(b.textContent || '')) as HTMLButtonElement).click(); });
   expect(page.textContent).toContain('Dev');
   expect(page.querySelector('input[aria-label="Email or phone"]')).toBeTruthy();
