@@ -1634,13 +1634,14 @@ export const C: Record<string, Collection> = {
     f('from', 'Start time', '🕘', 'time', { opt: true }),
     f('to', 'End time', '🕔', 'time', { opt: true, sameAs: ['toSame', 'from'] }),
     f('toSame', 'Same as start time', '🟰', 'checkbox', { noCol: true, noShow: true }),
+    f('activities', 'Activities', '🧩', 'multi', { opts: (l) => activities(actLists(l)).map((a) => a.name), opt: true, filter: true }),
     f('status', 'Status', '🔖', 'select', { o: ['Need asap', 'Maybe', 'Not needed', 'have'], filter: true }),
     f('does', 'What they do', '📋', 'text', { para: true, opt: true, ph: 'Key responsibilities' }),
     f('skills', 'Skills needed', '🧠', 'chips', { opt: true, filter: true, from: [['role', 'skills'], ['sk', 'name']], ph: 'e.g. Inventory, Tandoor' }),
     f('salMin', 'Salary from (a month)', '💰', 'number', { m: true, opt: true }), f('salMax', 'Salary up to (a month)', '💰', 'number', { m: true, opt: true }),
     f('side', 'Side', '💼', 'text', { hide: true, noCol: true, noShow: true }),
     f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', uniqueIn: 'biz', noScope: true,
-    sections: [['📝 Main', ['name', 'photo', 'biz', 'wcat', 'level', 'reportsTo', 'need']], ['⏱️ Time', ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'toSame']], ['📋 The role', ['does', 'skills', 'salMin', 'salMax']], ['🗂️ Other', ['notes']]] },
+    sections: [['📝 Main', ['name', 'photo', 'biz', 'wcat', 'level', 'reportsTo', 'need']], ['⏱️ Time', ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'toSame', 'activities']], ['📋 The role', ['does', 'skills', 'salMin', 'salMax']], ['🗂️ Other', ['notes']]] },
   // 📡 Marketing › Channels: where you reach customers, what each costs and brings in
   mchan: { f: [f('name', 'Channel', '📡', 'text', { ph: 'e.g. Instagram, Google Ads, Flyers' }),
     // 🌐 online or 🏪 offline; an online one can be one of your 💻 apps / software (Lists › Software)

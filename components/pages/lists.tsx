@@ -3967,16 +3967,16 @@ export function Problems() {
   // 🧩 its life area as a chip at the top of each gallery card
   const areaF = C.prob.f.find((f) => f.n === 'area');
   const areaChip = (r: any) => (r.area ? <span className="tag prob-area">{`${areaF?.vic?.(list, r.area) || '🧩'} ${r.area}`}</span> : null);
-  const tab = (active: boolean) => (
-    <Crud k="prob" editable photoInTitle confirmDelete="problem" extra={[habCol]} cardTop={areaChip} galleryHide={['area']} filter={(r: any) => isActiveProb(r) === active}
-      defaults={active ? { status: PROB_STATUS[0], since: today() } : { status: PROB_STATUS[1], end: today() }}
-      addLabel={active ? 'Add problem' : 'Add past problem'}
-      empty={active ? 'No active problems: ＋ add one (a 🚫 No habit, a habit to stop, counts too).' : 'No past problems yet: when one is solved, set its 🚦 Status and it moves here.'} />
+  const tab = (active: boolean | null) => (
+    <Crud k="prob" editable photoInTitle confirmDelete="problem" extra={[habCol]} cardTop={areaChip} galleryHide={['area']} filter={(r: any) => active === null ? true : isActiveProb(r) === active}
+      defaults={active === false ? { status: PROB_STATUS[1], end: today() } : { status: PROB_STATUS[0], since: today() }}
+      addLabel={active === false ? 'Add past problem' : 'Add problem'}
+      empty={active === null ? 'No problems yet.' : active ? 'No active problems: ＋ add one (a 🚫 No habit, a habit to stop, counts too).' : 'No past problems yet: when one is solved, set its 🚦 Status and it moves here.'} />
   );
   return (
     <>
       <Hint>{`🔴 ${act} active · 🕰️ ${all.length - act} past. `}What’s going wrong, in life or work. A 🚫 No habit (a habit you want to stop) is a problem too. When one is ✅ solved, change its 🚦 Status and it moves to 🕰️ Past.</Hint>
-      <Tabbed label="🔴 Active" main={tab(true)} more={[['🕰️ Past', tab(false)]]} />
+      <Tabbed label="🔴 Active" main={tab(true)} before={[['🗂️ All', tab(null)]]} more={[['🕰️ Past', tab(false)]]} />
     </>
   );
 }

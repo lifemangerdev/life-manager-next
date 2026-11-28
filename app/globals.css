@@ -755,11 +755,11 @@ body.sorting,body.sorting *{cursor:grabbing!important;-webkit-user-select:none;u
 /* Vision and Goals (Goals, Todo, Vision): a card's ✏️ edit / 🗄️ archive / other small buttons show only when it's hovered
    (or focused, for the keyboard); on a touch screen, with nothing to hover, they always show */
 @media(hover:hover){
-  .gt-page .goal-group-card .x,.gt-page .goal-list-row .x,.gt-page .tcat-list>li .x,.gt-page .ccard .cact,.gt-page .line .ract,.gt-page tr .ract,.gt-page .stmt.show>.x,.gt-page .goal-tasks .x{opacity:0;transition:opacity .15s}
+  .gt-page .goal-group-card .x,.gt-page .goal-list-row .x,.gt-page .tcat-list>li .x,.gt-page .ccard .cact,.gt-page .line .ract,.gt-page tr .ract,.gt-page .stmt.show>.x,.gt-page .goal-tasks .x,.gt-page .ttplay{opacity:0;transition:opacity .15s}
   .gt-page .goal-group-card:hover .x,.gt-page .goal-group-card:focus-within .x,.gt-page .goal-list-row:hover .x,.gt-page .goal-list-row:focus-within .x,
   .gt-page .tcat-list>li:hover .x,.gt-page .tcat-list>li:focus-within .x,.gt-page .ccard:hover .cact,.gt-page .ccard:focus-within .cact,
   .gt-page .line:hover .ract,.gt-page .line:focus-within .ract,.gt-page tr:hover .ract,.gt-page tr:focus-within .ract,
-  .gt-page .stmt.show:hover>.x,.gt-page .stmt.show:focus-within>.x,.gt-page .goal-tasks li:hover .x,.gt-page .goal-tasks li:focus-within .x{opacity:1}
+  .gt-page .stmt.show:hover>.x,.gt-page .stmt.show:focus-within>.x,.gt-page .goal-tasks li:hover .x,.gt-page .goal-tasks li:focus-within .x,.gt-page :hover .ttplay,.gt-page :focus-within .ttplay{opacity:1}
 }
 
 /* 📅 Calendar: what to show */

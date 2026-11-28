@@ -242,9 +242,9 @@ function UnsureInput({ f, t, def, startUnsure }: { f: Field; t: string; def: str
 }
 
 /** Tick-boxes for a 'multi' field (e.g. days of the week), with "Select all" in front — unless it has its own "all" choice (`any`, e.g. a budget's All seasons). */
-function MultiCheck({ f, initial }: { f: Field; initial: string[] }) {
+function MultiCheck({ f, initial, list }: { f: Field; initial: string[]; list?: (k: string) => any[] }) {
   // weekday pickers list the days from the week's first day (Settings)
-  const opts = f.o === DAYS ? weekDays() : (f.o as string[]);
+  const opts = f.o === DAYS ? weekDays() : (list && f.opts ? f.opts(list) : (f.o as string[]));
   const [sel, setSel] = useState<string[]>(initial.filter((o) => opts.includes(o)));
   const all = sel.length === opts.length, some = sel.length > 0 && !all;
   // values set from elsewhere in the form (setChipValues, e.g. Time of day from the start time)
@@ -1237,7 +1237,7 @@ function Input({ f, defaults, cc, k, current }: { f: Field; defaults?: Record<st
   if (t === 'file') return <FilePick f={f} current={current} />;
   // 🔎 a long choice list (search): picked from a searchable dropdown, as chips
   if (t === 'multi' && f.search) return <MultiSearch f={f} initial={([] as string[]).concat(defaults?.[f.n] || [])} />;
-  if (t === 'multi') return <MultiCheck f={f} initial={([] as string[]).concat(defaults?.[f.n] || [])} />;
+  if (t === 'multi') return <MultiCheck f={f} initial={([] as string[]).concat(defaults?.[f.n] || [])} list={list} />;
   if (t === 'checkbox') {
     return <input name={f.n} type="checkbox" defaultChecked={!!defaults?.[f.n]} />;
   }
