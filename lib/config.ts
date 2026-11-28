@@ -1094,8 +1094,8 @@ export const C: Record<string, Collection> = {
       f('side', 'Personal or professional?', '🧭', 'select', { o: ['Personal', 'Professional', 'Both', 'Other'], filter: true }),
       // one of your businesses (its id: the contact shows in that business's tab) or one of your jobs ("wk:<id>")
       { ...BIZ_F, l: 'Which work', many: true, ic: '🏢', none: '—', rl: (r: any) => `🏢 ${r.name}`, showWhen: ['side', ['Professional', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
-      // 🧩 their business area / department (a business area's page lists them under Team)
-      { ...WCAT_F, l: 'Business area / department', showWhen: ['side', ['Professional', 'Both']] as [string, string[]] },
+      // 🧩 their business area(s) / department (a business area's page lists them under Team)
+      f('wcat', 'Assigned to', '🧩', 'ref', { ref: 'wcat', rl: (r: any) => `${r.icon ? r.icon + ' ' : ''}${r.name}`, none: '—', opt: true, many: true, search: true, showWhen: ['side', ['Professional', 'Both']] as [string, string[]] }),
       f('bizRel', 'Professional Relationship', '💼', 'chips', { o: ['Lead', 'Customer', 'Vendor', 'Team', 'Operator', 'Competitor', 'Broker', 'Other'], ph: 'Select one or more professional relationships', noCreate: true, full: true, opt: true, filter: true, showWhen: ['side', ['Personal', 'Professional', 'Both']], needWhen: (fd) => ['Professional', 'Both'].includes(String(fd.get('side') || '')) }),
       f('teamStatus', 'Team status', '👥', 'select', { o: ['Active', 'Applicant', 'Left'], default: 'Active', filter: true, showWhen: ['bizRel', ['Team']] }),
       // 🎯 where a lead is (Relationships › Leads › 📋 Board has a column for each)
