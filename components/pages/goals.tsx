@@ -510,6 +510,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           )
         ) : <p className="mu">{query.trim() ? 'No goals match this search.' : goals.length ? 'Every open goal is in 📅 Today or ⚠️ Overdue above.' : 'No open goals.'}</p>}
         {more(restGoals.length, 'goals', 'goals')}
+        <p className="mu ov-more">＋ Business / Job</p>
       </section>
       <section className={secCls('todo')}>
         <div className="ov-h"><h3 {...foldH('todo', 'Todo')}>✅ Todo <span className="mu">({todoTasks.length})</span></h3><button type="button" className="fclear" onClick={() => open('todo')}>Open →</button></div>
@@ -525,6 +526,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         ) : <p className="mu">{query.trim() ? 'No tasks match this search.' : 'Nothing to do 🎉'}</p>}
         {more(byPrio.length, 'todo', 'tasks')}
         {taskEditor}
+        <p className="mu ov-more">＋ Business / Job</p>
       </section>
       </>}
       <section className={secCls('asap')}>
