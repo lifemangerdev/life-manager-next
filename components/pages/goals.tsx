@@ -274,6 +274,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
   const areaOf = (k: 'goal' | 'todo', r: any) => String((k === 'goal' ? (r.area ? prodLabel(list(PROD_CATS_KEY), r.area) : r.wcat || '') : todoCatLabel(list, r)) || '');
   const placeOf = (r: any) => {
     const pv = String(r.plc || ''), room = pv.startsWith('room:') ? list('room').find((x: any) => `room:${x.id}` === pv) : null;
+    if (pv.startsWith('bldg:')) return String(list('bldg').find((b: any) => `bldg:${b.id}` === pv)?.name || '');
     if (pv.startsWith('sect:')) return String(list('sect').find((x: any) => `sect:${x.id}` === pv)?.name || ''); // 🏘️ a sector / locality
     return room ? String(room.name || '') : pv ? String(list('plc').find((x: any) => String(x.id) === pv)?.title || '') : '';
   };

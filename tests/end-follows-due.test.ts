@@ -29,3 +29,24 @@ it('⏰ to-dos and goals ask no End time (the deadline time is it); 📍 Place a
     expect(f.refExtra(store.list).map((o: any) => o[0]), k).toContain('sect:3');
   }
 });
+
+it('offers office buildings in both Place at fields and resolves a saved selection after a rename', async () => {
+  const { C, placeTitle } = await import('@/lib/config');
+  const building = { id: 1, name: 'Tower B' };
+  const list = (key: string) => key === 'bldg' ? [building] : store.list(key);
+  for (const key of ['todo', 'goal']) {
+    const field = C[key].f.find((f) => f.n === 'plc')!;
+    const options = field.refExtra;
+    expect(typeof options === 'function' ? options(list) : options).toContainEqual(['bldg:1', '🏢 Tower B']);
+  }
+  const saved = 'bldg:1';
+  expect(placeTitle(list, '1')).toBe('Home');
+  expect(placeTitle(list, saved)).toBe('🏢 Tower B');
+  building.name = 'North Tower';
+  expect(placeTitle(list, saved)).toBe('🏢 North Tower');
+  for (const key of ['todo', 'goal']) {
+    const field = C[key].f.find((f) => f.n === 'plc')!;
+    const options = field.refExtra;
+    expect(typeof options === 'function' ? options(list) : options).toContainEqual([saved, '🏢 North Tower']);
+  }
+});

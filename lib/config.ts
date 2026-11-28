@@ -550,6 +550,7 @@ export const placeTitle = (l: (k: string) => any[], v: any): string => {
   if (Array.isArray(v)) return v.map((x) => placeTitle(l, x)).filter(Boolean).join(', ');
   const id = String(v ?? '');
   if (!id) return '';
+  if (id.startsWith('bldg:')) { const b = l('bldg').find((x: any) => `bldg:${x.id}` === id); return b?.name ? `🏢 ${b.name}` : ''; }
   if (id.startsWith('sect:')) { const x = l('sect').find((y: any) => `sect:${y.id}` === id); return x ? `🏘️ ${x.name || 'Locality'}` : ''; }
   if (id.startsWith('room:')) { const r = l('room').find((x: any) => `room:${x.id}` === id); if (!r) return ''; const p = l('plc').find((x: any) => String(x.id) === String(r.plc)); return `🛏️ ${r.name || 'Room'}${p?.title ? ` · ${p.title}` : ''}`; }
   return String(l('plc').find((x: any) => String(x.id) === id)?.title || '');
@@ -570,7 +571,11 @@ export const receivedFromName = (l: (k: string) => any[], v: any): string => {
 // 🔖 a calendar event's status
 export const EV_STATUS = ['Scheduled', 'Done', 'Missed'];
 export const EV_STATUS_IC: Record<string, string> = { Scheduled: '🗓️', Done: '✅', Missed: '❌' };
-const PLACE_AT_OPTS = (l: (k: string) => any[]): [string, string][] => [...ROOM_OPTS(l), ...SECT_OPTS(l)];
+const PLACE_AT_OPTS = (l: (k: string) => any[]): [string, string][] => [
+  ...ROOM_OPTS(l),
+  ...SECT_OPTS(l),
+  ...l('bldg').filter((b: any) => b.name).map((b: any): [string, string] => [`bldg:${b.id}`, `🏢 ${b.name}`]),
+];
 // 🛏️ which room of your places it was for (Places › Rooms), from before rooms were offered in the place pick
 // not asked any more: rooms are picked in the 📍 Place field (as "room:<id>"); rows linked before keep theirs
 const ROOM_F: Field = f('room', 'Room', '🛏️', 'ref', { ref: 'room', rl: (r) => r.name, rimg: 'photo', none: '—', opt: true, search: true, noCol: true, hide: true });
