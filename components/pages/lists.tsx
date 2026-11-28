@@ -164,6 +164,9 @@ function StatusList({ sections, addDefaults, k, label, statuses, empty, tabs, fl
  */
 export function StudyOverview() {
   const { list } = useStore();
+  const [noInfo, setNoInfoState] = useState(false);
+  useEffect(() => { try { setNoInfoState(localStorage.getItem('lifemgr-noinfo-studyov') === '1'); } catch {} }, []);
+  const setNoInfo = (v: boolean) => { setNoInfoState(v); try { localStorage.setItem('lifemgr-noinfo-studyov', v ? '1' : '0'); } catch {} };
   const n = (k: string, st?: string) => list(k).filter((x: any) => !st || x.status === st).length;
   const of = (k: string, st: string) => `${n(k, st)} / ${n(k)}`;
   const words = list('word').filter((w: any) => !w.arch && !isWeakness(w));
@@ -181,20 +184,24 @@ export function StudyOverview() {
         <Stat l="▶️ Watching now" v={n('mv', 'Watching') + n('dcm', 'Watching') + n('video', 'In progress')} />
         <Stat l="🎓 Courses in progress" v={n('crs', 'In progress')} />
       </Stats>
+      {/* ℹ️ info on / off: each card's numbers, or just its cover and title (remembered in this browser) */}
+      <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 8px' }}>
+        <button type="button" className={'fclear info-tog' + (noInfo ? '' : ' set')} aria-pressed={!noInfo} onClick={() => setNoInfo(!noInfo)}>{noInfo ? 'ℹ️ Info off' : 'ℹ️ Info on'}</button>
+      </div>
       <div className="hg">
-        <HomeCard cover defCover go="study:word" icon="🔤" title="Words" rows={[['Words', words.length], ['Archived', list('word').filter((w: any) => w.arch).length]]} />
-        <HomeCard cover defCover go="study:subj" icon="📘" title="Subjects" rows={[['Subjects', n('wsub')], ['Words in a subject', words.filter((w: any) => w.subj).length]]} />
-        <HomeCard cover defCover go="study:sk" icon="🛠️" title="Skills" rows={[['Skills', n('sk')]]} />
-        <HomeCard cover defCover go="study:edu" icon="🏫" title="Educational Institutes" rows={[['Institutes', n('edu')]]} />
-        <HomeCard cover defCover go="study:qt" icon="💬" title="Quotes" rows={[['Quotes', n('qt')], ['Favourites', list('qt').filter((q: any) => q.fav).length]]} />
-        <HomeCard cover defCover go="study:bk" icon="📖" title="Books" rows={[['Finished', of('bk', 'Finished')], ['Reading', n('bk', 'Reading')], ['To read', n('bk', 'To read')]]} />
-        <HomeCard cover defCover go="study:mv" icon="🎬" title="Movies" rows={[['Watched', of('mv', 'Watched')], ['Watching', n('mv', 'Watching')], ['To watch', n('mv', 'To watch')]]} />
-        <HomeCard cover defCover go="study:mus" icon="🎵" title="Favourite Music" rows={[['Songs', n('mus')], ['Singers', new Set(list('mus').map((x: any) => String(x.artist || '').trim()).filter(Boolean)).size]]} />
-        <HomeCard cover defCover go="study:crs" icon="🎓" title="Courses" rows={[['Completed', of('crs', 'Completed')], ['In progress', n('crs', 'In progress')], ['Want to take', n('crs', 'Want to take')]]} />
-        <HomeCard cover defCover go="study:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
-        <HomeCard cover defCover go="study:dcm" icon="📽️" title="Documentaries" rows={[['Watched', of('dcm', 'Watched')], ['To watch', n('dcm', 'To watch')]]} />
-        <HomeCard cover defCover go="study:pod" icon="🎙️" title="Podcasts" rows={[['Listened', of('pod', 'Listened')], ['Listening', n('pod', 'Listening')], ['To listen', n('pod', 'To listen')]]} />
-        <HomeCard cover defCover go="study:blog" icon="📰" title="Blogs" rows={[['Read', of('blog', 'Read')], ['Reading', n('blog', 'Reading')], ['To read', n('blog', 'To read')]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:word" icon="🔤" title="Words" rows={[['Words', words.length], ['Archived', list('word').filter((w: any) => w.arch).length]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:subj" icon="📘" title="Subjects" rows={[['Subjects', n('wsub')], ['Words in a subject', words.filter((w: any) => w.subj).length]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:sk" icon="🛠️" title="Skills" rows={[['Skills', n('sk')]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:edu" icon="🏫" title="Educational Institutes" rows={[['Institutes', n('edu')]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:qt" icon="💬" title="Quotes" rows={[['Quotes', n('qt')], ['Favourites', list('qt').filter((q: any) => q.fav).length]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:bk" icon="📖" title="Books" rows={[['Finished', of('bk', 'Finished')], ['Reading', n('bk', 'Reading')], ['To read', n('bk', 'To read')]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:mv" icon="🎬" title="Movies" rows={[['Watched', of('mv', 'Watched')], ['Watching', n('mv', 'Watching')], ['To watch', n('mv', 'To watch')]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:mus" icon="🎵" title="Favourite Music" rows={[['Songs', n('mus')], ['Singers', new Set(list('mus').map((x: any) => String(x.artist || '').trim()).filter(Boolean)).size]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:crs" icon="🎓" title="Courses" rows={[['Completed', of('crs', 'Completed')], ['In progress', n('crs', 'In progress')], ['Want to take', n('crs', 'Want to take')]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:video" icon="▶️" title="Videos" rows={[['Watched', of('video', 'Watched')], ['In progress', n('video', 'In progress')], ['To watch', n('video', 'To watch')]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:dcm" icon="📽️" title="Documentaries" rows={[['Watched', of('dcm', 'Watched')], ['To watch', n('dcm', 'To watch')]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:pod" icon="🎙️" title="Podcasts" rows={[['Listened', of('pod', 'Listened')], ['Listening', n('pod', 'Listening')], ['To listen', n('pod', 'To listen')]]} />
+        <HomeCard cover defCover bare={noInfo} go="study:blog" icon="📰" title="Blogs" rows={[['Read', of('blog', 'Read')], ['Reading', n('blog', 'Reading')], ['To read', n('blog', 'To read')]]} />
       </div>
       <Card title="🕒 Recently added">
         {recent.length ? recent.map((x, i) => (
@@ -4143,13 +4150,23 @@ export function Roles() {
   const holders = (r: any) => list('con').filter((c: any) => !c.arch && ([] as any[]).concat(c.desig ?? []).some((d) => key(d) === key(r.name)));
   // 🧑‍💼 a role opens as its page: what it is, and its people
   const [openRole, setOpenRole] = useState<any>(null);
+  // 🏢 each business / job gets its own tab, like Expenses; the main tab is all roles
+  const work: [string, string][] = [
+    ...list('biz').filter((b: any) => !['Closed', 'Sold'].includes(b.status) && !b.noTab).map((b: any) => [String(b.id), `🏢 ${b.name || 'Business'}`] as [string, string]),
+    ...list('wk').filter((j: any) => !j.end || j.end >= new Date().toISOString().slice(0, 10)).map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]),
+  ];
+  const roleList = (id?: string, name?: string) => (
+    <Crud key={id || 'all'} k="role" editable pinnable editInName copyNames confirmDelete="role" addLabel="Add role" onOpen={(r) => setOpenRole(r)} openInTable="Open this role’s page"
+      filter={id ? (r: any) => inBiz(r, id) : undefined}
+      defaults={id ? { biz: id } : undefined}
+      empty={id ? `No roles for ${name || 'this business or job'} yet.` : 'No roles yet: add one, e.g. Head chef or Sales executive.'}
+      extra={[{ l: 'People', ic: '👥', after: 'name', cell: (r) => { const ps = holders(r); const n = +r.need || 0; return ps.length || n ? <span title={ps.map((c: any) => c.name).join(', ')}><b>{ps.length}</b>{n ? <span className="mu"> of {n}</span> : null}{ps.length ? <span className="mu"> · {ps.slice(0, 3).map((c: any) => c.name).join(', ')}{ps.length > 3 ? '…' : ''}</span> : null}{n > ps.length ? <span style={{ color: 'var(--rd)' }}> · {n - ps.length} to hire</span> : null}</span> : <span className="mu">—</span>; } }]} />
+  );
   return (
     <>
       <Hint>Each role in your businesses and jobs: what it does, the skills and salary, who it reports to and how many people it needs. 👥 People are the contacts with that designation (set on the contact); roles here are suggested there.</Hint>
       {openRole ? <RolePage r={openRole} holders={holders} onClose={() => setOpenRole(null)} /> : null}
-      <Crud k="role" editable pinnable editInName copyNames confirmDelete="role" addLabel="Add role" onOpen={(r) => setOpenRole(r)} openInTable="Open this role’s page"
-        empty="No roles yet: add one, e.g. Head chef or Sales executive."
-        extra={[{ l: 'People', ic: '👥', after: 'name', cell: (r) => { const ps = holders(r); const n = +r.need || 0; return ps.length || n ? <span title={ps.map((c: any) => c.name).join(', ')}><b>{ps.length}</b>{n ? <span className="mu"> of {n}</span> : null}{ps.length ? <span className="mu"> · {ps.slice(0, 3).map((c: any) => c.name).join(', ')}{ps.length > 3 ? '…' : ''}</span> : null}{n > ps.length ? <span style={{ color: 'var(--rd)' }}> · {n - ps.length} to hire</span> : null}</span> : <span className="mu">—</span>; } }]} />
+      <Tabbed label="Roles" main={roleList()} more={work.map(([id, name]) => [name, roleList(id, name)] as [string, ReactNode])} />
     </>
   );
 }
