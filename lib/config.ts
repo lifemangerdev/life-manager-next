@@ -1634,7 +1634,7 @@ export const C: Record<string, Collection> = {
     f('from', 'Start time', '🕘', 'time', { opt: true }),
     f('to', 'End time', '🕔', 'time', { opt: true, sameAs: ['toSame', 'from'] }),
     f('toSame', 'Same as start time', '🟰', 'checkbox', { noCol: true, noShow: true }),
-    f('activities', 'Activities', '🧩', 'multi', { opts: (l) => activities(actLists(l)).map((a) => a.name), opt: true, filter: true }),
+    f('activities', 'Activities', '🧩', 'multi', { opts: (l) => activities(actLists(l)).map((a) => a.name), opt: true, filter: true, search: true }),
     f('status', 'Status', '🔖', 'select', { o: ['Need asap', 'Maybe', 'Not needed', 'have'], filter: true }),
     f('does', 'What they do', '📋', 'text', { para: true, opt: true, ph: 'Key responsibilities' }),
     f('skills', 'Skills needed', '🧠', 'chips', { opt: true, filter: true, from: [['role', 'skills'], ['sk', 'name']], ph: 'e.g. Inventory, Tandoor' }),
