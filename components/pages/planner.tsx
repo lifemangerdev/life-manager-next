@@ -170,8 +170,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
     return (
       <>
         {task.photo || linkedBudgetPhoto(task) ? <AttImg att={task.photo || linkedBudgetPhoto(task)} alt={task.text || ''} className="cph fit" /> : null}
-        <h4><input type="checkbox" className="done-ck" style={{ width: 'auto', marginRight: 6, verticalAlign: 'middle' }} aria-label={`Completed: ${task.text || 'task'}`} title="Mark completed" checked={task.status === 'Completed'} onChange={(e) => tick.set(task, e.target.checked)} />{task.text || 'Untitled task'}</h4>
-        <div style={{ fontSize: 13 }}><TodoSentence r={task} /></div>
+        <h4><input type="checkbox" className="done-ck" style={{ width: 'auto', marginRight: 6, verticalAlign: 'middle' }} aria-label={`Completed: ${task.text || 'task'}`} title="Mark completed" checked={task.status === 'Completed'} onChange={(e) => tick.set(task, e.target.checked)} /><TodoSentence r={task} fallback="Untitled task" /></h4>
         <div className="mu" style={{ fontSize: 13 }}>
           {[task.cat, task.due ? `Due ${fmtDate(task.due)}` : '', +task.dur ? `⏱️ ${fmtMins(task.dur)}` : '', task.status || 'Not started'].filter(Boolean).join(' · ')}
         </div>
@@ -414,7 +413,7 @@ function TaskCards({ groups, onAdd, onEdit, grid = 'tcat-grid', listMode = false
                 >
                   <input type="checkbox" aria-label={`Mark “${r.text}” completed`} onChange={() => patch('todo', r.id, { status: 'Completed', done: true, edited: new Date().toISOString() })} />
                   <button type="button" className="tcat-t" onClick={() => onEdit(r)} title="Edit">
-                    {r.text || 'Untitled task'}
+                    {listMode ? r.text || 'Untitled task' : <TodoSentence r={r} fallback="Untitled task" />}
                     <small className="mu">{[listMode ? todoCatLabel(list, r) : '', r.due ? (r.due < t ? `⚠️ ${fmtDate(r.due)}` : fmtDate(r.due)) : '', todoLeft(r) ? `⌛ ${todoLeft(r)}` : '', r.status && r.status !== 'Not started' ? r.status : ''].filter(Boolean).join(' · ')}</small>
                   </button>
                   {/* the buttons float over a corner (shown on hover), so the task's text has the card's full width */}
@@ -851,13 +850,13 @@ export const habitSentence = (h: any, placeName = '') => {
  * ✍️ A todo as a sentence, under its name: "Do <name> on or before <date> <time> (from … to …) in <place> by <me / who
  * it's delegated to> to <why>". Shown when it has a date, time, place, delegate or reason; what you set in bold.
  */
-export function TodoSentence({ r }: { r: any }) {
+export function TodoSentence({ r, fallback }: { r: any; fallback?: string }) {
   const { list } = useStore();
   const place = r.plc ? placeTitle(list, r.plc) : '';
   const who = r.deleg ? delegName(list, r.deleg) : '';
   const why = String(r.why || '').trim().replace(/^to\s+/i, '');
   const work = summaryWorkName(list, r);
-  if (!r.due && !r.dueT && !r.from && !place && !who && !why && !work) return null;
+  if (!r.due && !r.dueT && !r.from && !place && !who && !why && !work) return fallback ? String(r.text || '').trim() || fallback : null;
   return (
     <span className="hab-line todo-line">
       {startsWithAction(String(r.text || '')) ? null : 'Do '}<b>{String(r.text || '').trim() || 'this'}</b>

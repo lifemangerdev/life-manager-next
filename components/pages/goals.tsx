@@ -115,6 +115,44 @@ export const TODAY_STAR_KEY = 'todayStar';
 /** ⭐ The one goal or task starred in ⚠️ Overdue, for each mode (🗂️ All / 👤 Personal / 💼 Work): { [mode]: "g:<id>" | "t:<id>" }. */
 export const OVERDUE_STAR_KEY = 'overdueStar';
 /** `today`: just ⚠️ Overdue, 📅 Today (goals and tasks due today) and ⚡ Buy ASAP, for Overview; `open` then goes to Vision and Goals. */
+// 🧭 a row's area, 📍 its place and 🤝 who it's delegated to, as words (for its sentence and for sorting)
+const summaryArea = (list: (k: string) => any[], k: 'goal' | 'todo', r: any) => String((k === 'goal' ? (r.area ? prodLabel(list(PROD_CATS_KEY), r.area) : r.wcat || '') : todoCatLabel(list, r)) || '');
+const summaryPlace = (list: (k: string) => any[], r: any) => {
+  const pv = String(r.plc || ''), room = pv.startsWith('room:') ? list('room').find((x: any) => `room:${x.id}` === pv) : null;
+  if (pv.startsWith('bldg:')) return String(list('bldg').find((b: any) => `bldg:${b.id}` === pv)?.name || '');
+  if (pv.startsWith('sect:')) return String(list('sect').find((x: any) => `sect:${x.id}` === pv)?.name || ''); // 🏘️ a sector / locality
+  return room ? String(room.name || '') : pv ? String(list('plc').find((x: any) => String(x.id) === pv)?.title || '') : '';
+};
+const summaryDelegate = (list: (k: string) => any[], r: any) => (r.deleg ? String(delegName(list, r.deleg) || '') : '');
+/**
+ * 🗣️ each row as a sentence: a to-do "Do {name} of {area} at {place} before the end of {date} at {time} to {purpose}.
+ * Assigned to {who}.", a goal the same with "Complete"; parts not filled in are left out
+ */
+function goalTodoSummary(list: (k: string) => any[], k: 'goal' | 'todo', r: any) {
+  const name = String((k === 'goal' ? safeText(r.title) : r.text) || '').trim() || (k === 'goal' ? 'this goal' : 'this');
+  const area = summaryArea(list, k, r);
+  const date = r[k === 'goal' ? 'by' : 'due'], time = r[k === 'goal' ? 'byT' : 'dueT'];
+  const why = String(r.why || '').trim().replace(/^to\s+/i, '');
+  const who = summaryDelegate(list, r);
+  const work = summaryWorkName(list, r);
+  // 📍 Place at: a place, or a room ("room:<id>") of one
+  const place = summaryPlace(list, r);
+  // a name that already starts with an action ("Give …", "Call …", "Run …") reads on its own, without "Do" / "Complete"
+  const lead = startsWithAction(name) ? '' : k === 'goal' ? 'Complete ' : 'Do ';
+  return (
+    <span className="ov-sentence">
+      {lead}<b>{name}</b>
+      {area ? <> of <b>{area}</b></> : null}
+      {place ? <> at <b><u className="ov-place">{place}</u></b></> : null}
+      {date ? <> before the end of <b>{fmtDate(date)}</b></> : null}
+      {time ? <> at <b>{fmtTime(time)}</b>{timeOfDay(time) ? <> (<b>{timeOfDay(time).replace(/^\S+\s/, '')}</b>)</> : null}</> : null}
+      {why ? <> to <b>{why}</b></> : null}.
+      {' '}Assigned to <b>{who || 'me'}</b>.
+      {work ? <> For <b>{work}</b>.</> : null}
+    </span>
+  );
+}
+
 export function GoalsOverview({ open, today: compact = false }: { open: (level: 'goals' | 'todo' | 'vision') => void; today?: boolean }) {
   const { list, patch, S, setKey } = useStore();
   const scope = useScope();
@@ -270,43 +308,6 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     ...list('todo').filter((r: any) => r.arch && !r.archBy && (side === '*' || [side, 'both'].includes(rowScope(C.todo, r))) && matches(r)).map((r: any) => ['todo', r, '✅ Task', String(r.text || '')] as const),
     ...list('bud').filter((b: any) => b.arch && b.important && b.urgent && onSide(b, side) && matches(b)).map((b: any) => ['bud', b, '⚡ Buy ASAP', safeText(b.name)] as const),
   ].sort((a, b) => String(b[1].edited || '').localeCompare(String(a[1].edited || '')));
-  // 🧭 a row's area, 📍 its place and 🤝 who it's delegated to, as words (for its sentence and for sorting)
-  const areaOf = (k: 'goal' | 'todo', r: any) => String((k === 'goal' ? (r.area ? prodLabel(list(PROD_CATS_KEY), r.area) : r.wcat || '') : todoCatLabel(list, r)) || '');
-  const placeOf = (r: any) => {
-    const pv = String(r.plc || ''), room = pv.startsWith('room:') ? list('room').find((x: any) => `room:${x.id}` === pv) : null;
-    if (pv.startsWith('bldg:')) return String(list('bldg').find((b: any) => `bldg:${b.id}` === pv)?.name || '');
-    if (pv.startsWith('sect:')) return String(list('sect').find((x: any) => `sect:${x.id}` === pv)?.name || ''); // 🏘️ a sector / locality
-    return room ? String(room.name || '') : pv ? String(list('plc').find((x: any) => String(x.id) === pv)?.title || '') : '';
-  };
-  const whoOf = (r: any) => (r.deleg ? String(delegName(list, r.deleg) || '') : '');
-  /**
-   * 🗣️ each row as a sentence: a to-do "Do {name} of {area} at {place} before the end of {date} at {time} to {purpose}.
-   * Assigned to {who}.", a goal the same with "Complete"; parts not filled in are left out
-   */
-  const summary = (k: 'goal' | 'todo', r: any) => {
-    const name = String((k === 'goal' ? safeText(r.title) : r.text) || '').trim() || (k === 'goal' ? 'this goal' : 'this');
-    const area = areaOf(k, r);
-    const date = r[k === 'goal' ? 'by' : 'due'], time = r[k === 'goal' ? 'byT' : 'dueT'];
-    const why = String(r.why || '').trim().replace(/^to\s+/i, '');
-    const who = whoOf(r);
-    const work = summaryWorkName(list, r);
-    // 📍 Place at: a place, or a room ("room:<id>") of one
-    const place = placeOf(r);
-    // a name that already starts with an action ("Give …", "Call …", "Run …") reads on its own, without "Do" / "Complete"
-    const lead = startsWithAction(name) ? '' : k === 'goal' ? 'Complete ' : 'Do ';
-    return (
-      <span className="ov-sentence">
-        {lead}<b>{name}</b>
-        {area ? <> of <b>{area}</b></> : null}
-        {place ? <> at <b><u className="ov-place">{place}</u></b></> : null}
-        {date ? <> before the end of <b>{fmtDate(date)}</b></> : null}
-        {time ? <> at <b>{fmtTime(time)}</b>{timeOfDay(time) ? <> (<b>{timeOfDay(time).replace(/^\S+\s/, '')}</b>)</> : null}</> : null}
-        {why ? <> to <b>{why}</b></> : null}.
-        {' '}Assigned to <b>{who || 'me'}</b>.
-        {work ? <> For <b>{work}</b>.</> : null}
-      </span>
-    );
-  };
   // 🖼️ its cover photo, beside it
   const cover = (r: any) => (r?.photo ? <AttImg att={r.photo} alt="" className="ov-cover" /> : null);
   // `noDue`: in 📅 Today the deadline box is left out (it's today)
@@ -327,7 +328,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           <div className={'ov-row-body ov-item-line ov-named' + (noDue ? ' ov-nodue' : '')}>
             {/* just its sentence (the name is in it), and ⚠️ how long it's been overdue when it was moved on */}
             <div className="ov-namecell">
-              <span className="ov-name-row">{star ? starBtn(`t:${r.id}`, r.text || 'this task', star) : null}<button type="button" className="ov-t ov-open ov-sum-open" title="Open this task" aria-label={`Open ${r.text || 'this task'}`}>{cover(sourceRow)}<span className="ov-sum">{summary(sourceKind, sourceRow)}{kids.length ? ` · ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''}</span></button></span>
+              <span className="ov-name-row">{star ? starBtn(`t:${r.id}`, r.text || 'this task', star) : null}<button type="button" className="ov-t ov-open ov-sum-open" title="Open this task" aria-label={`Open ${r.text || 'this task'}`}>{cover(sourceRow)}<span className="ov-sum">{goalTodoSummary(list, sourceKind, sourceRow)}{kids.length ? ` · ${kids.length} sub-task${kids.length === 1 ? '' : 's'}` : ''}</span></button></span>
               {overdueSinceText(sourceRow, t0) ? <small className="ov-od-since">⚠️ {overdueSinceText(sourceRow, t0)}</small> : null}
             </div>
             {noDue ? null : dueChip(sourceKind, sourceRow, r.text || 'task')}
@@ -363,7 +364,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     <li key={g.id} className={'ov-row ov-goal-row' + (starred(star, `g:${g.id}`) ? ' ov-starred' : '')} onClick={rowOpen(() => goalApi.current?.edit(g))}>
       <div className={'ov-row-body ov-item-line ov-named' + (noDue ? ' ov-nodue' : '')}>
         <div className="ov-namecell">
-          <span className="ov-name-row">{star ? starBtn(`g:${g.id}`, safeText(g.title) || 'this goal', star) : null}<button type="button" className="ov-t ov-open ov-sum-open" title="Open this goal" aria-label={`Open ${safeText(g.title) || 'this goal'}`}>{cover(g)}<span className="ov-sum">{summary('goal', g)}</span></button></span>
+          <span className="ov-name-row">{star ? starBtn(`g:${g.id}`, safeText(g.title) || 'this goal', star) : null}<button type="button" className="ov-t ov-open ov-sum-open" title="Open this goal" aria-label={`Open ${safeText(g.title) || 'this goal'}`}>{cover(g)}<span className="ov-sum">{goalTodoSummary(list, 'goal', g)}</span></button></span>
           {overdueSinceText(g, t0) ? <small className="ov-od-since">⚠️ {overdueSinceText(g, t0)}</small> : null}
         </div>
         {noDue ? null : dueChip('goal', g, safeText(g.title) || 'goal')}
@@ -429,9 +430,9 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           const key = (r: any) => {
             if (r.overviewBudget) return '';
             const [k, x] = src(r);
-            if (sortBy === 'place') return placeOf(x);
-            if (sortBy === 'area') return areaOf(k, x);
-            if (sortBy === 'deleg') return whoOf(x);
+            if (sortBy === 'place') return summaryPlace(list, x);
+            if (sortBy === 'area') return summaryArea(list, k, x);
+            if (sortBy === 'deleg') return summaryDelegate(list, x);
             if (sortBy === 'status') return String(['In progress', 'Not started'].indexOf(x.status || 'Not started') + 1 || 3);
             return dueKey(r);
           };
@@ -601,7 +602,7 @@ export function Goals() {
     return (
       <>
         {g.photo || linkedBudgetPhoto(g) ? <AttImg att={g.photo || linkedBudgetPhoto(g)} alt={safeText(g.title)} className="cph fit" /> : <div className="cph">🏔️</div>}
-        <h4>{done ? '🏆 ' : ''}{safeText(g.title)}</h4>
+        <h4>{done ? '🏆 ' : ''}{goalTodoSummary(list, 'goal', g)}</h4>
         <div className="mu" style={{ fontSize: 13 }}>
           {[forWork.length ? `🏢 ${forWork.join(', ')}` : '', g.horizon, g.start ? `▶️ ${fmtDate(g.start)}` : '', g.area ? prodLabel(list(PROD_CATS_KEY), g.area) : '', g.by ? `🎯 ${fmtDate(g.by)}${!done && g.by < t0 ? ' (passed)' : ''}` : ''].filter(Boolean).join(' · ')}
         </div>

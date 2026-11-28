@@ -55,3 +55,40 @@ it('📅 Today rows leave out the deadline box (it’s today); other sections ke
   expect(todaySec.querySelectorAll('input.ov-date-chip').length).toBe(0);
   expect(todaySec.querySelectorAll('select.goal-status-chip').length).toBeGreaterThan(0);
 });
+
+it('uses summary text as the heading in standard and grouped galleries', async () => {
+  (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
+  localStorage.setItem('lifemgr-view-goal', 'gallery');
+  localStorage.setItem('lifemgr-view-todo', 'gallery');
+  const { Goals } = await import('@/components/pages/goals');
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  const click = async (selector: string, label: string) => {
+    const button = [...el.querySelectorAll<HTMLButtonElement>(selector)].find((item) => item.textContent?.includes(label));
+    expect(button).toBeDefined();
+    await act(async () => button!.click());
+  };
+
+  try {
+    await act(async () => root.render(h(Goals)));
+    await click('.goals-main-level button', 'Goals');
+    expect(el.querySelector('.ccard h4')?.textContent).toContain('Assigned to me. For Studio, Acme · Designer.');
+    await click('[aria-label="Goals view"] button', 'By status');
+    expect(el.querySelector('.goal-group-card h4')?.textContent).toContain('Assigned to me. For Studio, Acme · Designer.');
+
+    await click('.goals-main-level button', 'Todo');
+    const todo = el.querySelector('.ccard h4')?.textContent;
+    expect(todo).toContain('by Ravi to fix my card for Studio');
+    expect(todo?.match(/Call the bank/g)).toHaveLength(1);
+    await click('[aria-label="Todo view"] button', 'By status');
+    expect(el.querySelector('.tcat-t .todo-line')?.textContent).toContain('by Ravi to fix my card for Studio');
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    localStorage.removeItem('lifemgr-view-goal');
+    localStorage.removeItem('lifemgr-view-todo');
+    localStorage.removeItem('lifemgr-todo-view');
+    history.replaceState(null, '', '/');
+  }
+});
