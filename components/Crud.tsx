@@ -3302,15 +3302,6 @@ export function Crud({
         }}
       >
         {(() => {
-          if (government && !ed) {
-            const preset = c.f.filter((f) => ['orgType', 'share', 'biz', 'bnature'].includes(f.n));
-            return <>
-              <label className="fnotes fwide">Name<input name="name" defaultValue={defs.name || ''} required autoFocus /></label>
-              {preset.flatMap(({ n }) => ([] as string[]).concat(defs[n] ?? []).map((value, i) => (
-                <input key={`${n}-${i}`} type="hidden" name={n} value={value} />
-              )))}
-            </>;
-          }
           const one = (f: Field) => (() => {
           // set once: React would reset a hidden input's defaultValue on every re-render, undoing values set by onChange
           // worked out from other fields, never typed in
@@ -3328,7 +3319,7 @@ export function Crud({
           const body = (
             <>
               <span className="field-label">{government && f.n === 'name' ? 'Name' : `${f.ic ? f.ic + ' ' : ''}${f.l}`} {fieldMark(f)}</span>
-              <Input f={f} defaults={defs} k={k} current={ed?.[f.n]} />
+              <Input f={government && f.n === 'name' ? { ...f, t: 'text', ph: undefined } : f} defaults={defs} k={k} current={ed?.[f.n]} />
             </>
           );
           return f.t === 'multi' ? (

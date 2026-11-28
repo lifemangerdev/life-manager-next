@@ -36,7 +36,8 @@ it('shows government organizations in Gov and preselects Government when adding 
     expect(el.textContent).not.toContain('Corner Shop');
     await click('Add government organization');
     const form = document.querySelector<HTMLFormElement>('form:has([name="name"])')!;
-    expect([...form.querySelectorAll('label')].map((label) => label.textContent)).toEqual(['Name']);
+    expect(form.querySelector('[data-f="name"] .field-label')?.textContent).toMatch(/^Name/);
+    expect(form.querySelector('[data-f="orgType"]')).toBeTruthy();
     expect(form.querySelector('input[name="name"]')?.hasAttribute('required')).toBe(true);
     const data = new FormData(form);
     expect(data.get('orgType') ?? data.get('bnature')).toBe('Government');
@@ -75,7 +76,7 @@ it('asks for the organization type before opening the add form on All', async ()
       await click(document.querySelector('[role="dialog"]')!, label);
       const form = document.querySelector<HTMLFormElement>('form:has([name="orgType"])')!;
       expect(new FormData(form).get('orgType')).toBe(type);
-      if (type === 'Government') expect([...form.querySelectorAll('label')].map((field) => field.textContent)).toEqual(['Name']);
+      if (type === 'Government') expect(form.querySelector('[data-f="name"] .field-label')?.textContent).toMatch(/^Name/);
       await click(document, 'Cancel');
       const confirmation = document.querySelector('[role="alertdialog"]');
       if (confirmation) await click(confirmation, 'Exit');
@@ -101,7 +102,8 @@ it('saves a Work government organization without asking for a business and keeps
   try {
     await act(async () => root.render(h(Crud, { k: 'ven', editable: true, controller: (value) => { api = value; } })));
     await act(async () => api!.add({ orgType: 'Government', share: 'Work', name: 'State Agency' }));
-    expect(currentForm().querySelectorAll('label')).toHaveLength(1);
+    expect(currentForm().querySelector<HTMLElement>('[data-f="share"]')?.hidden).toBe(true);
+    expect(currentForm().querySelector<HTMLElement>('[data-f="biz"]')?.hidden).toBe(true);
     await submit();
     expect(store.add).toHaveBeenLastCalledWith('ven', expect.objectContaining({
       name: 'State Agency', share: 'Work', orgType: 'Government', biz: [],
