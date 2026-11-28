@@ -1454,7 +1454,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
 
 /* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's Sub ---------- */
 
-type CheckItem = { t: string; delegatable?: boolean; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string; date?: string; time?: string }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
+type CheckItem = { t: string; delegatable?: boolean; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string; date?: string; time?: string; kind?: 'Goal' | 'Todo' }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
 /** A stored checklist; notes saved as plain text before become one unticked item per line. */
 export const checkItems = (v: any): CheckItem[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
@@ -1813,7 +1813,7 @@ function ChecklistInput({ name, initial, budLink, subCat, stepSchedule }: { name
     setItems(n); setFocus(pos);
   };
   // an item linked to budget items saves under the name it shows (theirs, unless you named it)
-  const saved = items.map((x) => ({ ...x, t: (budIdsOf(x).length ? fromBudget(x, buds).t : x.t).trim() })).map(({ p, ...x }) => (budIdsOf(x).length === 1 ? x : { ...x, ...(p ? { p } : {}) })).filter((x) => x.t);
+  const saved = items.map((x): CheckItem => ({ ...x, ...(stepSchedule ? { kind: x.kind === 'Goal' ? 'Goal' : 'Todo' } : {}), t: (budIdsOf(x).length ? fromBudget(x, buds).t : x.t).trim() })).map(({ p, ...x }) => (budIdsOf(x).length === 1 ? x : { ...x, ...(p ? { p } : {}) })).filter((x) => x.t);
   // 🔗 what an item is linked to, with ＋ Link: beside its tools, or on a line of its own under the name once there are several
   const buds_ = (x: CheckItem, i: number, row?: boolean) => (budLink ? (
             <span className={'chk-buds' + (row ? ' chk-buds-row' : '')}>
@@ -1906,6 +1906,13 @@ function ChecklistInput({ name, initial, budLink, subCat, stepSchedule }: { name
           </span>
           {stepSchedule ? (
             <div className="chk-schedule">
+              <label>
+                <span>🏷️ Type <span className="field-mark required" title="Required">*</span></span>
+                <select aria-label={`Type for ${x.t || 'sub goal or todo'}`} value={x.kind === 'Goal' ? 'Goal' : 'Todo'} required={!!x.t.trim()} onChange={(e) => set(i, { kind: e.target.value === 'Goal' ? 'Goal' : 'Todo' })}>
+                  <option>Todo</option>
+                  <option>Goal</option>
+                </select>
+              </label>
               <label>Date<input type="date" aria-label={`Schedule date for ${x.t || 'subtask'}`} value={x.date || ''} onChange={(e) => { const date = e.target.value; set(i, { date: date || undefined, time: date ? x.time : undefined }); }} /></label>
               <label>Time<input type="time" aria-label={`Schedule time for ${x.t || 'subtask'}`} value={x.time || ''} disabled={!x.date} onChange={(e) => set(i, { time: e.target.value || undefined })} /></label>
             </div>

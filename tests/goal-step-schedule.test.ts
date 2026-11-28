@@ -42,20 +42,24 @@ it('saves and edits a subtask schedule from a goal and shows it in Calendar', as
     await set(form.querySelector<HTMLTextAreaElement>('.chk-txt')!, 'Write brief');
     const date = form.querySelector<HTMLInputElement>('.chk-schedule input[type="date"]')!;
     const time = form.querySelector<HTMLInputElement>('.chk-schedule input[type="time"]')!;
+    expect(form.querySelector('[data-f="steps"] .field-label')?.textContent).toContain('Sub goals/todo');
+    expect(form.querySelector<HTMLSelectElement>('.chk-schedule select')?.value).toBe('Todo');
     expect(time.disabled).toBe(true);
     await set(date, '2026-11-28');
     await set(time, '14:15');
     await submit(form);
     const goal = store.list('goal')[0];
-    expect(goal.steps).toEqual([{ t: 'Write brief', date: '2026-11-28', time: '14:15' }]);
+    expect(goal.steps).toEqual([{ t: 'Write brief', kind: 'Todo', date: '2026-11-28', time: '14:15' }]);
 
     await act(async () => api!.edit(goal));
     const edit = document.querySelector<HTMLFormElement>('form:has([name="steps"])')!;
     const editedTime = edit.querySelector<HTMLInputElement>('.chk-schedule input[type="time"]')!;
     expect(editedTime.value).toBe('14:15');
     await set(editedTime, '15:30');
+    const type = edit.querySelector<HTMLSelectElement>('.chk-schedule select')!;
+    await act(async () => { type.value = 'Goal'; type.dispatchEvent(new Event('change', { bubbles: true })); });
     await submit(edit);
-    expect(goal.steps[0].time).toBe('15:30');
+    expect(goal.steps[0]).toMatchObject({ time: '15:30', kind: 'Goal' });
 
     await act(async () => root.render(h(Calendar)));
     expect(el.querySelector('.cal')?.textContent).toMatch(/3:30\s*pm Write brief/i);

@@ -609,7 +609,7 @@ export function Goals() {
         <div className="goal-card-status" style={{ marginTop: 6 }}>{statusChip}{archiveButton}</div>
         {g.why ? <p style={{ margin: '4px 0', fontSize: 13, whiteSpace: 'pre-line' }}>💭 <LinkText text={g.why} /></p> : null}
         {g.measure ? <div style={{ fontSize: 13 }}>📏 Done when: <LinkText text={g.measure} /></div> : null}
-        {checkItems(g.steps).length ? <div style={{ fontSize: 13 }}><span className="mu">🪜 Sub tasks {stepsDone(g)}</span><ChecklistView v={g.steps} onSet={(v) => patch('goal', g.id, { steps: v, edited: new Date().toISOString() })} /></div> : null}
+        {checkItems(g.steps).length ? <div style={{ fontSize: 13 }}><span className="mu">🪜 Sub goals/todo {stepsDone(g)}</span><ChecklistView v={g.steps} onSet={(v) => patch('goal', g.id, { steps: v, edited: new Date().toISOString() })} /></div> : null}
         <GoalTasks rows={tasksFor(g)} />
       </>
     );

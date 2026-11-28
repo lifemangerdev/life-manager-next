@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest';
 
 const fixture = vi.hoisted(() => {
   const goals = [
-    { id: 1, title: 'Publish the app', share: 'Work', steps: [{ t: 'Submit verification documents' }, { t: 'Check approval', date: '2026-11-28', time: '15:00' }, { t: 'Draft release notes', d: true }] },
+    { id: 1, title: 'Publish the app', share: 'Work', steps: [{ t: 'Submit verification documents' }, { t: 'Check approval', date: '2026-11-28', time: '15:00' }, { t: 'Draft release notes', d: true }, { t: 'Launch milestone', kind: 'Goal' }] },
     { id: 2, title: 'Archived goal', share: 'Work', arch: true, steps: [{ t: 'Archived checklist entry' }] },
   ];
   return {
@@ -42,6 +42,7 @@ it('lists existing goal subtasks in Todo and marks them complete on the original
     expect(rows().textContent).toMatch(/3:00\s*pm/i);
     expect(rows().textContent).not.toContain('Archived checklist entry');
     expect(rows().textContent).not.toContain('Draft release notes');
+    expect(rows().textContent).not.toContain('Launch milestone');
 
     await act(async () => rows().querySelector<HTMLButtonElement>('button')!.click());
     expect(el.querySelector('#edit-title')?.textContent).toContain('Publish the app');

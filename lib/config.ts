@@ -1191,7 +1191,7 @@ export const C: Record<string, Collection> = {
       // (📏 Done when… is no longer asked or shown; what was saved stays)
       f('measure', 'Done when…', '📏', 'text', { opt: true, hide: true, noCol: true, noShow: true }),
       DELEG_F,
-      f('steps', 'Sub tasks', '🪜', 'checklist', { opt: true, stepSchedule: true }),
+      f('steps', 'Sub goals/todo', '🪜', 'checklist', { opt: true, stepSchedule: true }),
       f('important', 'Important?', '📌', 'checkbox'),
       f('urgent', 'Urgent?', '🚨', 'checkbox'),
       f('status', 'Status', '🔖', 'select', { o: ['Not started', 'In progress', 'Completed'], inline: true, filter: true }),

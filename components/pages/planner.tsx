@@ -114,7 +114,7 @@ function GoalSubtasksInTodo({ side, area, dueBy }: { side: Side; area: string; d
   const rows = list('goal')
     .filter((goal: any) => !goal.arch && goal.status !== 'Completed' && onSide(goal, side) && (!area || (goal.area || NO_AREA) === area))
     .flatMap((goal: any) => checkItems(goal.steps).flatMap((step, index) => (
-      step.t.trim() && !step.d && (!dueBy || (step.date && step.date <= dueBy)) ? [{ goal, step, index }] : []
+      step.t.trim() && step.kind !== 'Goal' && !step.d && (!dueBy || (step.date && step.date <= dueBy)) ? [{ goal, step, index }] : []
     )))
     .sort((a, b) => (a.step.date || '9999').localeCompare(b.step.date || '9999') || (a.step.time || '99:99').localeCompare(b.step.time || '99:99'));
   if (!rows.length) return null;

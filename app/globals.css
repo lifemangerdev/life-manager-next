@@ -908,7 +908,7 @@ a.lk{white-space:normal;overflow-wrap:anywhere;word-break:break-word}
 .chk-view .chk-links .chk-bud{display:inline-flex;align-items:center;gap:3px;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .chk-schedule{flex-basis:100%;display:flex;flex-wrap:wrap;gap:6px 12px;padding-left:44px}
 .chk-schedule label{display:flex;flex-direction:column;gap:3px;flex:0 1 auto;font-size:12px;color:var(--mu)}
-.chk-schedule input{width:auto;max-width:100%}
+.chk-schedule input,.chk-schedule select{width:auto;max-width:100%}
 .chk-row .chk-buds-row{flex-basis:100%;display:flex;flex-wrap:wrap;gap:4px;padding:2px 0 4px 44px}
 .chk-buds .tag.withpic{display:inline-flex;align-items:center;gap:3px;white-space:nowrap}
 .chk-buds .tag .logo,.chk-view .chk-links .logo{width:18px;height:18px}
