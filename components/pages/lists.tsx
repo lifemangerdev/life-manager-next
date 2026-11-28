@@ -3241,7 +3241,8 @@ export function Passwords() {
     if (link && el.url && !el.url.value.trim()) setFieldValue(el.url, link);
   };
   // a tab's logins: Both shows in Personal and in Work; a new one starts as that tab's
-  const pwList = (which: '*' | 'Personal' | 'Work') => (
+  const isMail = (r: any) => /mail|gmail|outlook|yahoo|hotmail|proton/i.test(String(r.site||'')+String(r.url||'')+String(r.email||''));
+  const pwList = (which: '*' | 'Personal' | 'Work', mailOnly = false) => (
         <>
           <Card style={{ color: 'var(--am)' }}>
             ⚠️ Passwords are saved as plain text in this browser, and they are included in Export data. Anyone using this device or
@@ -3251,10 +3252,10 @@ export function Passwords() {
           <Crud
             key={which}
             k="pw"
-            filter={which === '*' ? undefined : (r) => r.share === which || r.share === 'Both'}
+            filter={(r) => (which === '*' || r.share === which || r.share === 'Both') && (!mailOnly || isMail(r))}
             defaults={which === '*' ? undefined : { share: which }}
             onChange={linkSoftware}
-            empty={which === '*' ? 'No passwords saved yet.' : `No ${which.toLowerCase()} logins saved yet.`}
+            empty={mailOnly ? `No ${which === '*' ? '' : which.toLowerCase() + ' '}email accounts saved yet.` : (which === '*' ? 'No passwords saved yet.' : `No ${which.toLowerCase()} logins saved yet.`)}
             editable
             confirmDelete="login"
           />
@@ -3266,7 +3267,7 @@ export function Passwords() {
       before={[['🗂️ All', pwList('*')]]}
       analytics={<Stats><Stat l="Saved logins" v={list('pw').length} /></Stats>}
       main={pwList('Personal')}
-      more={[['💼 Work', pwList('Work')]]}
+      more={[['💼 Work', pwList('Work')], ['📧 Email accounts', <Tabbed label="👤 Personal" before={[]} analytics={<Stats><Stat l="Email accounts" v={list('pw').filter(isMail).length} /></Stats>} main={pwList('Personal', true)} more={[['💼 Work', pwList('Work', true)]]} />]]}
     />
   );
 }
