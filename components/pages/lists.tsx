@@ -4158,7 +4158,7 @@ export function Roles() {
     ...list('wk').filter((j: any) => !j.end || j.end >= new Date().toISOString().slice(0, 10)).map((j: any) => [`wk:${j.id}`, `💼 ${jobLabel(j)}`] as [string, string]),
   ];
   const roleList = (id?: string, name?: string) => (
-    <StatusList key={id || 'all'} k="role" pinnable editInName copyNames confirmDelete="role" addLabel="Add role" onOpen={(r) => setOpenRole(r)} openInTable="Open this role’s page"
+    <StatusList key={id || 'all'} k="role" label="Roles" pinnable editInName copyNames onOpen={(r) => setOpenRole(r)} openInTable="Open this role’s page"
       only={id ? (r: any) => inBiz(r, id) : undefined}
       statuses={['Need asap', 'Maybe', 'Not needed']}
       tabs={[['Need asap', '🚨 Need asap'], ['Maybe', '🤔 Maybe'], ['Not needed', '✅ Not needed']]}
