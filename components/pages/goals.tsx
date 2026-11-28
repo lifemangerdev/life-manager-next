@@ -14,7 +14,7 @@ import { PROD_CATS_KEY, prodCatNames, prodLabel, SUB_SEP } from '@/lib/categorie
 import { ArchivedFold, ChartModeToggle, Pie, Stat, Stats, Tabbed, useChartMode } from '../ui';
 import { Projects } from '../Projects';
 import { AttImg, checkItems, ChecklistView, Crud, FoldAllBar, FoldBtn, Hint, LinkText, safeText, statusCls, useFolded } from '../Crud';
-import { Todo, TodoAnalytics, todoCatLabel, useTodoEditor } from './planner';
+import { summaryWorkName, Todo, TodoAnalytics, todoCatLabel, useTodoEditor } from './planner';
 import { startsWithAction } from '@/lib/sentence';
 export { startsWithAction } from '@/lib/sentence';
 import { Budget } from './finance';
@@ -76,9 +76,9 @@ function StatementCard({ side, query = '' }: { side: Side; query?: string }) {
     <div className="card stmt show">
       <button type="button" className="x" title="Edit this statement" onClick={() => setEdit(true)} style={{ float: 'right' }}>✏️</button>
       {pick}
-      {!pick && !mine ? <b>{name}</b> : null}
       {st.vision ? <div><small>🌟 Vision</small><p>{st.vision}</p></div> : null}
       {st.mission ? <div><small>🧭 Mission</small><p>{st.mission}</p></div> : null}
+      {!mine ? <p className="mu">For <b>{name.replace(/^(?:🏢 |💼 )/, '')}</b>.</p> : null}
     </div>
   );
 }
@@ -289,6 +289,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
     const date = r[k === 'goal' ? 'by' : 'due'], time = r[k === 'goal' ? 'byT' : 'dueT'];
     const why = String(r.why || '').trim().replace(/^to\s+/i, '');
     const who = whoOf(r);
+    const work = summaryWorkName(list, r);
     // 📍 Place at: a place, or a room ("room:<id>") of one
     const place = placeOf(r);
     // a name that already starts with an action ("Give …", "Call …", "Run …") reads on its own, without "Do" / "Complete"
@@ -302,6 +303,7 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         {time ? <> at <b>{fmtTime(time)}</b>{timeOfDay(time) ? <> (<b>{timeOfDay(time).replace(/^\S+\s/, '')}</b>)</> : null}</> : null}
         {why ? <> to <b>{why}</b></> : null}.
         {' '}Assigned to <b>{who || 'me'}</b>.
+        {work ? <> For <b>{work}</b>.</> : null}
       </span>
     );
   };
@@ -511,7 +513,6 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
           )
         ) : <p className="mu">{query.trim() ? 'No goals match this search.' : goals.length ? 'Every open goal is in 📅 Today or ⚠️ Overdue above.' : 'No open goals.'}</p>}
         {more(restGoals.length, 'goals', 'goals')}
-        <p className="mu ov-more">＋ Business / Job</p>
       </section>
       <section className={secCls('todo')}>
         <div className="ov-h"><h3 {...foldH('todo', 'Todo')}>✅ Todo <span className="mu">({todoTasks.length})</span></h3><button type="button" className="fclear" onClick={() => open('todo')}>Open →</button></div>
@@ -527,7 +528,6 @@ export function GoalsOverview({ open, today: compact = false }: { open: (level: 
         ) : <p className="mu">{query.trim() ? 'No tasks match this search.' : 'Nothing to do 🎉'}</p>}
         {more(byPrio.length, 'todo', 'tasks')}
         {taskEditor}
-        <p className="mu ov-more">＋ Business / Job</p>
       </section>
       </>}
       <section className={secCls('asap')}>

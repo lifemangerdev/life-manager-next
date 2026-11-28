@@ -6,7 +6,7 @@ import { openJournalEntry, takeJournalEntry } from '@/lib/journalLink';
 import { createContext, FormEvent, Fragment, ReactNode, useContext, useEffect, useRef, useState } from 'react';
 import { useActivityFill } from '../activityFill';
 import { BulkSet } from '../BulkSet';
-import { bizIds, C, placesOf, MOODS, PROB_STATUS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, EV_STATUS, EV_STATUS_IC, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle, delegIds } from '@/lib/config';
+import { ALL_BIZ, bizIds, C, placesOf, MOODS, PROB_STATUS, NAV, onSide, type Side, delegName, isNthWeekday, MONTH_WD, habTimes, rowScope, Field, FIXED_DAYS, festivalOn, inBiz, inScope, jobLabel, timeOfDay, TIMES_OF_DAY, TODO_STATUS, EV_STATUS, EV_STATUS_IC, todoLeft, todoOpen, wcatIcon, wcatValues, placeTitle, delegIds } from '@/lib/config';
 import { useScope } from '@/lib/scope';
 import { dndOn } from '@/lib/dnd';
 import { MEAL_SLOTS, mealsOn } from '@/lib/meals';
@@ -49,6 +49,14 @@ export function workName(list: (k: string) => any[], v: any) {
   if (k === 'frl') { const c = list('frl').find((x: any) => String(x.id) === id); return c ? `🤝 ${c.client}` : ''; }
   const j = list('wk').find((x: any) => String(x.id) === id);
   return j ? `💼 ${jobLabel(j)}` : '';
+}
+
+export function summaryWorkName(list: (k: string) => any[], row: { biz?: unknown; work?: unknown }) {
+  const ids = bizIds(row);
+  if (ids.includes(ALL_BIZ)) return 'all businesses and jobs';
+  const refs = [...ids.map((id) => id.startsWith('wk:') ? id : `biz:${id}`), row.work];
+  const names = refs.map((ref) => workName(list, ref).replace(/^(?:🏢 |💼 |🤝 )+/, '')).filter(Boolean);
+  return [...new Set(names)].join(', ');
 }
 
 /** Today's open tasks (and overdue ones) as a printable checklist. */
@@ -848,7 +856,8 @@ export function TodoSentence({ r }: { r: any }) {
   const place = r.plc ? placeTitle(list, r.plc) : '';
   const who = r.deleg ? delegName(list, r.deleg) : '';
   const why = String(r.why || '').trim().replace(/^to\s+/i, '');
-  if (!r.due && !r.dueT && !r.from && !place && !who && !why) return null;
+  const work = summaryWorkName(list, r);
+  if (!r.due && !r.dueT && !r.from && !place && !who && !why && !work) return null;
   return (
     <span className="hab-line todo-line">
       {startsWithAction(String(r.text || '')) ? null : 'Do '}<b>{String(r.text || '').trim() || 'this'}</b>
@@ -857,6 +866,7 @@ export function TodoSentence({ r }: { r: any }) {
       {place ? <> in <b>{place}</b></> : null}
       {' '}by <b>{who || 'me'}</b>
       {why ? <> to <b>{why}</b></> : null}
+      {work ? <> for <b>{work}</b></> : null}
     </span>
   );
 }
