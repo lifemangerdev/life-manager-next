@@ -3307,7 +3307,7 @@ function VendorGroups({ rows, onOpen, by, work }: { rows: any[]; onOpen: (r: any
 }
 
 type OrgRole = 'Lead' | 'Customer';
-export function VendorDirectory({ role, business }: { role?: OrgRole; business?: string } = {}) {
+export function VendorDirectory({ role, business, government = false }: { role?: OrgRole; business?: string; government?: boolean } = {}) {
   const { list, patch, add, del } = useStore();
   const scopedList = useScopedList();
   const archBtn = useArchBtn();
@@ -3348,6 +3348,10 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
   };
   // a tab's vendors: '*' all, a business's id, or (none) the personal ones
   const venIn = (v: any, biz?: string) => (biz === '*' ? true : biz ? inBiz(v, biz) : v.share !== 'Work');
+  const matchesGovernment = (v: any) => {
+    if (!government) return true;
+    return v.orgType === 'Government' || naturesOf(v.bnature).some((nature) => nature.toLowerCase() === 'government');
+  };
   const autoSect = useAutoSect();
   // 🏘️ a building picked but no sector: take the sector the building is in
   const sectFromBldg = (v: any) => {
@@ -3365,26 +3369,27 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
     const st = byStatus ? stTab[biz!] ?? '*' : '*';
     // 💼 a business's or job's vendors, or everything in 💼 Work mode: business areas and business categories
     const workView = (!!biz && biz !== '*') || scope === 'work';
-    const base = (v: any) => !!v.arch === archived && venIn(v, biz) && (!role || (role === 'Lead' ? isLeadOrg(v) : isCustOrg(v)));
+    const base = (v: any) => !!v.arch === archived && venIn(v, biz) && matchesGovernment(v) && (!role || (role === 'Lead' ? isLeadOrg(v) : isCustOrg(v)));
     return (
         <>
-          <Hint>Vendors show up as suggestions in the Merchant field when adding expenses. New merchants typed on an expense are added here automatically.</Hint>
+          <Hint>{government ? 'Add Government under Business nature to show an organization here.' : 'Vendors show up as suggestions in the Merchant field when adding expenses. New merchants typed on an expense are added here automatically.'}</Hint>
           {byStatus ? (
             <div className="sub" role="tablist" aria-label="Vendor status">
               {STATUSES.map(([k, l]) => <button key={k || 'none'} type="button" role="tab" aria-selected={st === k} className={st === k ? 'on' : ''} onClick={() => setStTab({ ...stTab, [biz!]: k })}>{l} ({list('ven').filter((v: any) => base(v) && stOk(v, k)).length})</button>)}
             </div>
           ) : null}
           {/* 📥 many at once, e.g. brands copied from Notion or a sheet: name and logo (image link) columns, for the businesses ticked */}
-          {archived || role ? null : <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><PlacesImport k="ven" label="vendors / organizations" bizPick={biz && biz !== '*' ? [biz] : []} askAll={['bnature']} /></div>}
+          {archived || role || government ? null : <div className="lbar" style={{ justifyContent: 'flex-end', margin: '0 0 6px' }}><PlacesImport k="ven" label="vendors / organizations" bizPick={biz && biz !== '*' ? [biz] : []} askAll={['bnature']} /></div>}
           <Crud
             key={`${biz || 'personal'}-${archived}-${st}`}
             k="ven"
             stampFilters
             filter={(v) => base(v) && stOk(v, st)}
+            addLabel={government ? 'Add government organization' : undefined}
             noAdd={archived}
             bulk={(rows, clear) => archBtn('ven', rows, clear, archived)}
-            defaults={{ ...(biz && biz !== '*' ? { share: 'Work', biz } : { share: 'Personal' }), ...(role === 'Lead' ? { lstat: 'Not contacted' } : role === 'Customer' ? { lstat: 'Customer' } : {}), ...(st !== '*' && st ? { vstatus: st } : {}) }}
-            empty={role ? `No organization ${role.toLowerCase()}s yet.` : 'No vendors yet.'}
+            defaults={{ ...(biz && biz !== '*' ? { share: 'Work', biz } : { share: government && scope === 'work' ? 'Work' : 'Personal' }), ...(government ? { bnature: ['Government'] } : {}), ...(role === 'Lead' ? { lstat: 'Not contacted' } : role === 'Customer' ? { lstat: 'Customer' } : {}), ...(st !== '*' && st ? { vstatus: st } : {}) }}
+            empty={government ? 'No government organizations yet.' : role ? `No organization ${role.toLowerCase()}s yet.` : 'No vendors yet.'}
             editable
             confirmDelete="vendor"
             // how many vendors are listed (filters included): under the Name heading, and above the list
@@ -3407,7 +3412,7 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
               // 💬 its comments: the count, and straight to them on its page
               { l: 'Comments', ic: '💬', cell: (v) => { const n = ([] as any[]).concat(v.comments || []).length; return <button type="button" className="fclear" title="Comments about this organization" onClick={(e) => { e.stopPropagation(); open(v); setTimeout(() => document.querySelector('.con-comments')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 120); }}>💬 {n || 'Add'}</button>; } }]}
           />
-          {archived ? null : <ArchivedFold n={list('ven').filter((v: any) => v.arch && venIn(v, biz) && (!role || (role === 'Lead' ? isLeadOrg(v) : isCustOrg(v)))).length} id="ven">{venList(biz, true)}</ArchivedFold>}
+          {archived ? null : <ArchivedFold n={list('ven').filter((v: any) => v.arch && venIn(v, biz) && matchesGovernment(v) && (!role || (role === 'Lead' ? isLeadOrg(v) : isCustOrg(v)))).length} id="ven">{venList(biz, true)}</ArchivedFold>}
           {ledger && !archived ? <Ledger contact={ledger} vendor onClose={() => setLedger(null)} /> : null}
         </>
     );
@@ -3419,6 +3424,7 @@ export function VendorDirectory({ role, business }: { role?: OrgRole; business?:
     ...list('wk').filter((j: any) => list('ven').some((v: any) => !v.arch && v.share !== 'Personal' && inBiz(v, `wk:${j.id}`))).map((j: any) => ({ id: `wk:${j.id}`, name: j.company || jobLabel(j), job: true })),
   ];
   const rows = scopedList('ven').filter((v: any) => !v.arch).map((v: any) => ({ v, ...spent(v.name) })).sort((a: any, b: any) => b.total - a.total);
+  if (government) return venList('*');
   if (business) return venList(business);
   if (role) {
     const work = [...list('biz').map((b: any) => ({ id: String(b.id), name: b.name || 'Business' })), ...list('wk').map((j: any) => ({ id: `wk:${j.id}`, name: j.company || 'Job' }))];
@@ -3464,6 +3470,7 @@ export function Organization() {
         ['🏪 Vendors', <VendorDirectory key="vendors" />],
         ['🎯 Leads', <OrganizationRoleView key="leads" role="Lead" />],
         ['🛒 Customers', <OrganizationRoleView key="customers" role="Customer" />],
+        ['🏛️ Gov', <VendorDirectory key="gov" government />],
       ]}
     />
   );
