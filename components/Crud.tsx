@@ -2767,6 +2767,11 @@ export function Crud({
   };
   // fields that only apply for some values of another field (e.g. "Starts on" isn't needed for a daily repeat)
   const applyHideWhen = (form: HTMLFormElement) => {
+    const government = k === 'ven' && (form.elements.namedItem('orgType') as HTMLInputElement | HTMLSelectElement | null)?.value === 'Government';
+    if (k === 'ven') {
+      const related = form.querySelector<HTMLElement>('[data-f="share"]');
+      if (related) related.hidden = government;
+    }
     c.f.filter((f) => f.labelWhen).forEach((f) => {
       const [dep, vals, text] = f.labelWhen!;
       const on = vals.includes(String((form.elements as any).namedItem(dep)?.value ?? ''));
@@ -2777,6 +2782,10 @@ export function Crud({
     if (c.subsHideWhen) { const sb = form.querySelector('[data-subs]') as HTMLElement | null; if (sb) sb.hidden = c.subsHideWhen[1].includes(String((form.elements as any).namedItem(c.subsHideWhen[0])?.value ?? '')); }
     c.f.filter((f) => f.hideWhen || f.showWhen || f.notIfOther).forEach((f) => {
       const wrap = form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null;
+      if (government && f.n === 'biz') {
+        if (wrap) wrap.hidden = true;
+        return;
+      }
       const matches = ([dep, vals]: [string, string[]]) => {
         const el = (form.elements as any).namedItem(dep) as any;
         // a tick box counts as 'on' when ticked and '' when not; a group of tick boxes (e.g. platforms) as the ticked ones
@@ -3179,6 +3188,10 @@ export function Crud({
     // a field hidden by showWhen / hideWhen is saved empty: an input that keeps its own value (e.g. chips) would otherwise
     // save what was picked before it was hidden (a professional contact keeping its old personal relation)
     c.f.forEach((f) => {
+      if (k === 'ven' && row.orgType === 'Government' && (f.n === 'share' || f.n === 'biz')) {
+        if (edit?.[f.n] != null) row[f.n] = edit[f.n];
+        return;
+      }
       if (!(f.showWhen || f.hideWhen) || f.t === 'file' || f.derive) return;
       if ((form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null)?.hidden) row[f.n] = ['multi', 'chips', 'tags', 'links'].includes(f.t || '') || f.many ? [] : f.t === 'checkbox' ? false : f.t === 'number' && !f.blank ? 0 : '';
     });

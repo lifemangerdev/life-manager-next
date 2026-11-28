@@ -12,6 +12,7 @@ const store = vi.hoisted(() => {
     S: { prof: {}, me: {} },
     list: (key: string) => key === 'ven' ? organizations : [],
     add: vi.fn(),
+    patch: vi.fn(),
   };
 });
 vi.mock('@/lib/store', async (original) => ({ ...(await original<object>()), useStore: () => store }));
@@ -83,5 +84,37 @@ it('asks for the organization type before opening the add form on All', async ()
     await act(async () => root.unmount());
     el.remove();
     history.replaceState(null, '', '/');
+  }
+});
+
+
+it('saves a Work government organization without asking for a business and keeps saved links on edit', async () => {
+  const { Crud } = await import('@/components/Crud');
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  let api: { add: (defaults: Record<string, string>) => void; edit: (row: any) => void } | undefined;
+  const currentForm = () => el.querySelector<HTMLFormElement>('[role="dialog"] form')!;
+  const submit = async () => act(async () => {
+    currentForm().dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  });
+  try {
+    await act(async () => root.render(h(Crud, { k: 'ven', editable: true, controller: (value) => { api = value; } })));
+    await act(async () => api!.add({ orgType: 'Government', share: 'Work', name: 'State Agency' }));
+    expect(currentForm().querySelectorAll('label')).toHaveLength(1);
+    await submit();
+    expect(store.add).toHaveBeenLastCalledWith('ven', expect.objectContaining({
+      name: 'State Agency', share: 'Work', orgType: 'Government', biz: [],
+    }));
+
+    const existing = { id: 9, name: 'City Agency', share: 'Work', orgType: 'Government', biz: ['7', 'wk:42'] };
+    await act(async () => api!.edit(existing));
+    expect(currentForm().querySelector<HTMLElement>('[data-f="share"]')?.hidden).toBe(true);
+    expect(currentForm().querySelector<HTMLElement>('[data-f="biz"]')?.hidden).toBe(true);
+    await submit();
+    expect(store.patch).toHaveBeenLastCalledWith('ven', 9, expect.objectContaining({ share: 'Work', biz: ['7', 'wk:42'] }));
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
   }
 });

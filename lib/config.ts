@@ -1793,7 +1793,7 @@ export const C: Record<string, Collection> = {
     f: [
       // asked first: personal, a business's (Which business: its own tab), or both
       f('share', 'Related to', '👥', 'select', { o: ['Personal', 'Work', 'Both'], filter: true }),
-      { ...BIZ_F, l: 'Which business or job', many: true, showWhen: ['share', ['Work', 'Both']], refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
+      { ...BIZ_F, l: 'Which business or job', many: true, showWhen: ['share', ['Work', 'Both']], needWhen: (fd) => fd.get('orgType') !== 'Government' && ['Work', 'Both'].includes(String(fd.get('share') || '')), refExtra: (l) => l('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string]) },
       // 🧩 the business area it serves (Lists › Areas › a business area's page lists it under Vendors)
       { ...WCAT_F, showWhen: ['share', ['Work', 'Both']] as [string, string[]] },
       // 🎯 where it stands as a lead (Lists › Organization › Leads / Customers); replaces the Lead? and Customer? ticks
