@@ -206,8 +206,9 @@ function ProjectPage({ p, cover, me, guest, onClose, onChanged }: { p: Row; cove
         {([['board', '📋 Board'], ...(seesPeople ? [['people', `👥 People (${people.length})`] as const] : []), ['about', 'ℹ️ About']] as const).map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={tab === k ? 'on' : ''} onClick={() => setTab(k)}>{l}</button>)}
       </div>
       {!data ? <p className="mu">Loading…</p> : tab === 'board' ? (
-        <Board tasks={tasks} people={people} canEdit={canEdit}
+        <ProjectTasks tasks={tasks} people={people} canEdit={canEdit}
           onOpen={(t) => setTask(t)}
+          onAdd={() => setTask({ status: 'todo' })}
           onQuickAdd={(status, title) => act(() => api.save({ title, status, priority: 'Medium', ord: tasks.filter((t) => t.status === status).length }))}
           onPlace={(rows, status) => act(async () => { for (const [i, t] of rows.entries()) { const was = tasks.find((x) => x.id === t.id); if (!was || was.ord !== i || was.status !== status) await api.save({ id: t.id, status, ord: i }); } })} />
       ) : tab === 'people' ? (
@@ -219,7 +220,7 @@ function ProjectPage({ p, cover, me, guest, onClose, onChanged }: { p: Row; cove
         </Card>
       )}
       {task ? <TaskForm key={task.id || 'new'} t={(task.id && tasks.find((x) => x.id === task.id)) || task} p={p} people={people} comments={(data?.comments || []).filter((c) => c.task_id === task.id)} me={me} canEdit={canEdit}
-        onClose={() => setTask(null)} onSave={(t) => act(() => api.save(t)).then(() => { if (!t.id) setTask(null); })}
+        onClose={() => setTask(null)} onSave={(t) => act(async () => { await api.save(t.id ? t : { ...t, ord: tasks.filter((row) => row.status === t.status).length }); if (!t.id) setTask(null); })}
         onDelete={(t) => act(() => api.del(t.id!)).then(() => setTask(null))}
         onComment={(body) => act(() => api.comment(task.id!, body))} onUncomment={(c) => act(() => api.uncomment(c.id))} /> : null}
       {editing ? <ProjectForm p={p} cover={cover} onClose={() => setEditing(false)} onSaved={() => { setEditing(false); onChanged(); }} /> : null}
@@ -247,19 +248,51 @@ function TaskTitleInput(props: ComponentPropsWithoutRef<'textarea'>) {
   return <textarea {...props} ref={ref} rows={2} wrap="soft" className="prj-task-title" onInput={(e) => fit(e.currentTarget)} />;
 }
 
-function Board({ tasks, people, canEdit, onOpen, onQuickAdd, onPlace }: { tasks: Task[]; people: { email: string; name: string }[]; canEdit: boolean; onOpen: (t: Task) => void; onQuickAdd: (s: TaskStatus, title: string) => void; onPlace: (rows: Task[], status: TaskStatus) => void }) {
+const TASK_VIEWS = [['board', 'Board'], ['gallery', 'Gallery'], ['table', 'Table'], ['list', 'List']] as const;
+type TaskView = typeof TASK_VIEWS[number][0];
+const TASK_VIEW_KEY = 'lifemgr-view-project-tasks';
+const taskStatus = (t: Task) => t.status === 'review' ? 'doing' : t.status;
+
+function ProjectTasks({ tasks, people, canEdit, onOpen, onAdd, onQuickAdd, onPlace }: { tasks: Task[]; people: { email: string; name: string }[]; canEdit: boolean; onOpen: (t: Task) => void; onAdd: () => void; onQuickAdd: (s: TaskStatus, title: string) => void; onPlace: (rows: Task[], status: TaskStatus) => void }) {
   const [mine, setMine] = useState('');
   const [adding, setAdding] = useState<TaskStatus | null>(null);
   const [title, setTitle] = useState('');
+  const [view, setView] = useState<TaskView>('board');
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(TASK_VIEW_KEY);
+      if (saved === 'board' || saved === 'gallery' || saved === 'table' || saved === 'list') setView(saved);
+    } catch {}
+  }, []);
+  const pickView = (next: TaskView) => {
+    setView(next);
+    setAdding(null);
+    try { localStorage.setItem(TASK_VIEW_KEY, next); } catch {}
+  };
   const nameOf = (e: string) => (e === 'someone' || !people.some((x) => x.email === e) ? 'Someone' : who(e, people.find((x) => x.email === e)?.name));
   const shown = mine ? tasks.filter((t) => t.assignee === mine) : tasks;
-  const colOf = (s: TaskStatus) => shown.filter((t) => (t.status === 'review' ? 'doing' : t.status) === s).sort((a, b) => a.ord - b.ord || a.updated_at.localeCompare(b.updated_at));
+  const colOf = (s: TaskStatus) => shown.filter((t) => taskStatus(t) === s).sort((a, b) => a.ord - b.ord || a.updated_at.localeCompare(b.updated_at));
   const sort = usePointerSort((_id, group, index, ids) => {
     const s = group as TaskStatus, rows = colOf(s), moved = ids.map((id) => tasks.find((t) => t.id === id)).filter(Boolean) as Task[];
     if (!moved.length) return;
     onPlace(placeManyIn(rows, moved.map((t) => ({ ...t, status: s })), index), s);
   });
   const add = (s: TaskStatus) => { const t = title.trim(); if (t) onQuickAdd(s, t); setTitle(''); };
+  const ordered = view === 'board' ? [] : STATUSES.flatMap(([status]) => colOf(status));
+  const statusLabel = (t: Task) => STATUSES.find(([status]) => status === taskStatus(t))?.[1] || '—';
+  const dueLabel = (t: Task) => t.due_on ? fmtDate(t.due_on) : '—';
+  const cardDetails = (t: Task, showStatus = false) => (
+    <>
+      <span className="pb-title"><span className={`pb-check pb-${taskStatus(t)}`} aria-hidden="true" />{t.title}</span>
+      {t.notes ? <span className="pb-notes">{t.notes}</span> : null}
+      <span className="pb-meta">
+        {showStatus ? <span>{statusLabel(t)}</span> : null}
+        {t.priority !== 'Medium' ? <span className={`pb-pri ${t.priority.toLowerCase()}`} title={`${t.priority} priority`}>⚑ {t.priority}</span> : null}
+        {t.due_on ? <span className={'pb-due' + DUE_CLASS(t.due_on, t.status === 'done')}>📅 {fmtDate(t.due_on)}</span> : null}
+        {t.assignee ? <span className="pb-av" title={nameOf(t.assignee)} style={{ background: `hsl(${hue(t.assignee)} 55% 45%)` }}>{initials(nameOf(t.assignee))}</span> : null}
+      </span>
+    </>
+  );
   return (
     <>
       <div className="pb-bar">
@@ -267,9 +300,15 @@ function Board({ tasks, people, canEdit, onOpen, onQuickAdd, onPlace }: { tasks:
           <option value="">👥 Everyone</option>
           {people.map((m) => <option key={m.email} value={m.email}>{nameOf(m.email)}</option>)}
         </select>
-        <span className="mu">{shown.length} task{shown.length === 1 ? '' : 's'} · {shown.filter((t) => t.status === 'done').length} done{canEdit ? ' · drag cards to move them' : ''}</span>
+        <span className="mu">{shown.length} task{shown.length === 1 ? '' : 's'} · {shown.filter((t) => t.status === 'done').length} done{canEdit && view === 'board' ? ' · drag cards to move them' : ''}</span>
+        <div className="vtog" role="group" aria-label="Project task view">
+          {TASK_VIEWS.map(([value, label]) => (
+            <button key={value} type="button" className={view === value ? 'on' : ''} aria-pressed={view === value} onClick={() => pickView(value)}>{label}</button>
+          ))}
+        </div>
+        {canEdit && view !== 'board' ? <button type="button" className="btn" onClick={onAdd}>＋ Add task</button> : null}
       </div>
-      <div className="pb">
+      {view === 'board' ? <div className="pb">
         {STATUSES.map(([s, l]) => {
           const col = colOf(s), ids = col.map((t) => t.id);
           return (
@@ -282,13 +321,7 @@ function Board({ tasks, people, canEdit, onOpen, onQuickAdd, onPlace }: { tasks:
                   <Fragment key={t.id}>
                     {sort.showsAt(s, i, ids) ? <div className="pb-ph" aria-hidden="true" /> : null}
                     <article className={'pb-card' + (t.status === 'done' ? ' done' : '')} {...(canEdit ? sort.item(t.id, s, i) : {})} role="button" tabIndex={0} onClick={() => onOpen(t)} onKeyDown={(e) => { if (e.key === 'Enter') onOpen(t); }}>
-                      <div className="pb-title"><span className={`pb-check pb-${s}`} aria-hidden="true" />{t.title}</div>
-                      {t.notes ? <div className="pb-notes">{t.notes}</div> : null}
-                      <div className="pb-meta">
-                        {t.priority !== 'Medium' ? <span className={`pb-pri ${t.priority.toLowerCase()}`} title={`${t.priority} priority`}>⚑ {t.priority}</span> : null}
-                        {t.due_on ? <span className={'pb-due' + DUE_CLASS(t.due_on, t.status === 'done')}>📅 {fmtDate(t.due_on)}</span> : null}
-                        {t.assignee ? <span className="pb-av" title={nameOf(t.assignee)} style={{ background: `hsl(${hue(t.assignee)} 55% 45%)` }}>{initials(nameOf(t.assignee))}</span> : null}
-                      </div>
+                      {cardDetails(t)}
                     </article>
                   </Fragment>
                 ))}
@@ -311,7 +344,30 @@ function Board({ tasks, people, canEdit, onOpen, onQuickAdd, onPlace }: { tasks:
             </section>
           );
         })}
-      </div>
+      </div> : !ordered.length ? <Empty>No tasks to show.</Empty> : view === 'gallery' ? (
+        <div className="prj-task-gallery">
+          {ordered.map((t) => <button key={t.id} type="button" className={'pb-card' + (t.status === 'done' ? ' done' : '')} onClick={() => onOpen(t)}>{cardDetails(t, true)}</button>)}
+        </div>
+      ) : view === 'table' ? (
+        <div className="tw prj-task-table"><table aria-label="Project tasks">
+          <thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Due</th><th scope="col">Assigned to</th></tr></thead>
+          <tbody>{ordered.map((t) => (
+            <tr key={t.id}>
+              <td className="tname"><button type="button" className="ov-open" onClick={() => onOpen(t)}>{t.title}</button></td>
+              <td>{statusLabel(t)}</td><td>{t.priority || 'Medium'}</td><td>{dueLabel(t)}</td><td>{t.assignee ? nameOf(t.assignee) : '—'}</td>
+            </tr>
+          ))}</tbody>
+        </table></div>
+      ) : (
+        <div className="card"><ul className="prj-list prj-task-list" aria-label="Project tasks">
+          {ordered.map((t) => (
+            <li key={t.id}>
+              <button type="button" className="ov-open" onClick={() => onOpen(t)}>{t.title}</button>
+              <small className="mu">{[statusLabel(t), t.priority, t.due_on ? `Due ${dueLabel(t)}` : '', t.assignee ? nameOf(t.assignee) : ''].filter(Boolean).join(' · ')}</small>
+            </li>
+          ))}
+        </ul></div>
+      )}
     </>
   );
 }

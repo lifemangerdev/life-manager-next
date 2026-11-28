@@ -136,3 +136,49 @@ it('👤 / 💼 each project is personal or for a business / job: tabs All → P
   expect(el.querySelectorAll('button.prj-card').length).toBe(1); // only the one shared with you
   scope = 'all';
 });
+
+it('switches project tasks among Gallery, Table, List and the drag-and-drop Board', async () => {
+  const { Projects } = await import('@/components/Projects');
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  const click = async (button: HTMLElement) => act(async () => button.click());
+  const selectView = async (name: string) => {
+    const options = [...el.querySelectorAll<HTMLButtonElement>('[aria-label="Project task view"] button')];
+    await click(options.find((button) => button.textContent === name)!);
+  };
+  try {
+    await act(async () => root.render(h(Projects)));
+    await click(el.querySelector<HTMLButtonElement>('button.prj-card')!);
+    await selectView('Gallery');
+    expect(el.querySelectorAll('.prj-task-gallery .pb-card')).toHaveLength(2);
+    expect(el.querySelector('.prj-task-gallery')?.textContent).toContain('Done');
+    await selectView('Table');
+    expect(el.querySelectorAll('.prj-task-table tbody tr')).toHaveLength(2);
+    expect(el.querySelector('.prj-task-table')?.textContent).toContain('Budget page');
+    await selectView('List');
+    expect(el.querySelectorAll('.prj-task-list li')).toHaveLength(2);
+    expect(localStorage.getItem('lifemgr-view-project-tasks')).toBe('list');
+
+    const add = [...el.querySelectorAll<HTMLButtonElement>('.pb-bar button')].find((button) => button.textContent?.includes('Add task'))!;
+    await click(add);
+    const title = el.querySelector<HTMLTextAreaElement>('.prj-taskpage textarea[name="title"]')!;
+    expect(title.value).toBe('');
+    const newTitle = 'Add a task from List';
+    const saveIndex = saved.length;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(title, newTitle);
+      title.form!.requestSubmit();
+    });
+    expect(saved[saveIndex]).toMatchObject({ project_id: 'p1', title: newTitle, status: 'todo', ord: 1 });
+
+    await click(el.querySelector<HTMLButtonElement>('.prj-task-list button')!);
+    expect(el.querySelector('.prj-taskpage')).toBeTruthy();
+    await selectView('Board');
+    expect(el.querySelectorAll('.pb-card[data-sort-id]')).toHaveLength(2);
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    localStorage.removeItem('lifemgr-view-project-tasks');
+  }
+});

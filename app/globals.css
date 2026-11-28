@@ -1189,6 +1189,10 @@ body.jr-paper :is(.jr-money,.jr-food,.day-moods,.day-spent) :is(h4,.mu){color:#7
 /* 📋 Project board (Linear / Todoist style) */
 .pb-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:4px 0 10px}.pb-bar select{width:auto;min-width:0}.pb-bar .mu{font-size:12px}
 .pb{display:grid;grid-template-columns:repeat(3,minmax(240px,1fr));gap:14px;overflow-x:auto;padding-bottom:6px;align-items:start}
+.prj-task-gallery{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:10px;align-items:start}
+.prj-task-gallery .pb-card{width:100%;color:var(--tx);text-align:left;font:inherit}
+.prj-task-table .ov-open,.prj-task-list .ov-open{text-align:left;white-space:normal;overflow-wrap:anywhere}
+.prj-task-list small{display:block;margin-top:3px}
 .pb-col{min-width:0;border-radius:12px;background:color-mix(in srgb,var(--bd) 22%,transparent);padding:6px}
 .pb-head{display:flex;align-items:center;gap:8px;padding:6px 6px 8px;font-size:13px}.pb-head b{font-weight:600}
 .pb-dot{width:12px;height:12px;border-radius:50%;border:2px solid var(--mu);flex:none}
