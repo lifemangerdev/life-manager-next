@@ -4160,8 +4160,8 @@ export function Roles() {
   const roleList = (id?: string, name?: string) => (
     <StatusList key={id || 'all'} k="role" label="Roles" pinnable editInName copyNames onOpen={(r) => setOpenRole(r)} openInTable="Open this role’s page"
       only={id ? (r: any) => inBiz(r, id) : undefined}
-      statuses={['Need asap', 'Maybe', 'Not needed']}
-      tabs={[['Need asap', '🚨 Need asap'], ['Maybe', '🤔 Maybe'], ['Not needed', '✅ Not needed']]}
+      statuses={['Need asap', 'Maybe', 'Not needed', 'have']}
+      tabs={[['Need asap', '🚨 Need asap'], ['Maybe', '🤔 Maybe'], ['have', '✅ Have'], ['Not needed', '✅ Not needed']]}
       allFirst
       addDefaults={id ? { biz: id } : undefined}
       empty={id ? `No roles for ${name || 'this business or job'} yet.` : 'No roles yet: add one, e.g. Head chef or Sales executive.'}
