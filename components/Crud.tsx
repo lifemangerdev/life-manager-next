@@ -1537,6 +1537,7 @@ const tick = (items: CheckItem[], i: number, d: boolean) => {
   }
   return n;
 };
+export { tick as tickChecklistItem };
 /** ✕ Mark item i missed (it wasn't done, so its tick goes), or clear that; a main item takes its sub-items with it. */
 const missItem = (items: CheckItem[], i: number, on: boolean) => {
   const n = items.map((x) => ({ ...x }));

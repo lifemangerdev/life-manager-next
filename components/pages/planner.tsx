@@ -27,7 +27,7 @@ import { inertBox, linkHtml } from '@/lib/links';
 import { searchData } from '@/lib/search';
 import { AddPopup, ArchivedFold, Card, Popup, ChartModeToggle, Empty, FullView, Pie, SelAll, SelBar, Stat, Stats, Tabbed, useChartMode, useFullEditor, useSelection, useScopedList } from '../ui';
 import { BulkTodo } from '../BulkTodo';
-import { takeFindInList, AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder, onMobile, fmtMinsShort } from '../Crud';
+import { takeFindInList, AttImg, ChecklistView, FoldAllBar, FoldBtn, MorePics, readMorePics, safeText, statusCls, checkItems, tickChecklistItem, foldAll, useFolded, linkedItems, untick, copyAtt, createdIso, Crud, findingIn, fmtStamp, Hint, readFileField, Stamps, SearchPick, textOrder, onMobile, fmtMinsShort } from '../Crud';
 import { habBudgetPatch } from '@/lib/habbudget';
 import { dayBlocks, fmtDur, habLink, minsOf, RUN_KEY, schLink, startTimerFor, startTimerForHabit, startTimerForTodo, stopTimer, TimeDay, totalMins } from './timer';
 import { HomeCard, NavCtx } from './home';
@@ -107,6 +107,49 @@ function todoTop(rows: any[], r: any) {
 }
 
 const NO_AREA = '__none';
+
+function GoalSubtasksInTodo({ side, area, dueBy }: { side: Side; area: string; dueBy?: string }) {
+  const { list, patch } = useStore();
+  const goalEditor = useRef<{ edit: (goal: any) => void } | null>(null);
+  const rows = list('goal')
+    .filter((goal: any) => !goal.arch && goal.status !== 'Completed' && onSide(goal, side) && (!area || (goal.area || NO_AREA) === area))
+    .flatMap((goal: any) => checkItems(goal.steps).flatMap((step, index) => (
+      step.t.trim() && !step.d && (!dueBy || (step.date && step.date <= dueBy)) ? [{ goal, step, index }] : []
+    )))
+    .sort((a, b) => (a.step.date || '9999').localeCompare(b.step.date || '9999') || (a.step.time || '99:99').localeCompare(b.step.time || '99:99'));
+  if (!rows.length) return null;
+
+  const complete = (goalId: number, index: number) => {
+    const goal = list('goal').find((entry: any) => entry.id === goalId);
+    const steps = checkItems(goal?.steps);
+    if (goal && steps[index]) {
+      patch('goal', goal.id, { steps: tickChecklistItem(steps, index, true), edited: new Date().toISOString() });
+    }
+  };
+
+  return (
+    <Card title="Goal subtasks">
+      <ul className="chk-view goal-todo-steps">
+        {rows.map(({ goal, step, index }) => (
+          <li key={`${goal.id}:${index}`}>
+            <label>
+              <input type="checkbox" checked={false} onChange={() => complete(goal.id, index)} />
+              <span>{step.t}</span>
+            </label>
+            <small className="mu">
+              <button type="button" className="ov-open" onClick={() => goalEditor.current?.edit(goal)}>{safeText(goal.title) || 'Untitled goal'}</button>
+              {step.date ? ` · ${fmtDate(step.date)}` : ''}{step.time ? ` · ${fmtTime(step.time)}` : ''}
+            </small>
+          </li>
+        ))}
+      </ul>
+      <div className="crud-ghost">
+        <Crud k="goal" filter={() => false} empty="" editable noAdd parentField="parent" childLabel="sub-goal" controller={(api) => { goalEditor.current = api; }} />
+      </div>
+    </Card>
+  );
+}
+
 
 /** Todo › 👤 Personal: all personal tasks, or one life area's (the choice is remembered in this browser). */
 function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 'life' | 'work'; area?: string; part?: 'tasks' | 'today' }) {
@@ -213,6 +256,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
         defaults={{ ...tabDefaults, due: t0 }}
         filter={(r) => inTab(r) && r.status !== 'Completed' && !!r.due && r.due <= t0}
       />
+      <GoalSubtasksInTodo side={which} area={area} dueBy={t0} />
     </div>
   );
   if (part === 'today') return todayTab;
@@ -227,6 +271,7 @@ function TodoTab({ which: tabWhich, area = '', part = 'tasks' }: { which: '*' | 
             <button type="button" role="tab" aria-selected={tview === 'related'} className={tview === 'related' ? 'on' : ''} onClick={() => setTview('related')}>{which === 'work' ? '👥 By related to which business/job' : '👥 By related to'}</button>
             <button type="button" role="tab" aria-selected={tview === 'priority'} className={tview === 'priority' ? 'on' : ''} onClick={() => setTview('priority')} title="Eisenhower matrix: important × urgent">⊞ By priority</button>
           </div>
+          <GoalSubtasksInTodo side={which} area={area} />
           <TodoDupCtx.Provider value={(r) => todoApi.current?.duplicate(r)}>
           {['horizon', 'cat', 'status', 'related', 'priority'].includes(tview) ? (
             <>

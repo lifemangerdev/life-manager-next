@@ -402,6 +402,10 @@ table.freeze tr.picked td.selcol,table.freeze tr.picked td.tname{background:var(
 .chk-row.dragover{box-shadow:inset 0 3px 0 var(--ac)}.chk-row .draghd{cursor:grab}
 
 /* a checklist in a table cell / card: each box beside its text (not the form's stacked label layout) */
+.goal-todo-steps li{padding:6px 0}
+.goal-todo-steps li+li{border-top:1px solid var(--bd)}
+.goal-todo-steps small{display:block;margin-left:20px;overflow-wrap:anywhere}
+.goal-todo-steps button{text-align:left;white-space:normal}
 .chk-view label{flex-direction:row;align-items:flex-start;flex:none;min-width:0;font-size:13px;color:var(--tx);gap:6px}
 .nsearch-g{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);padding:6px 10px 2px;border-top:1px solid var(--bd);margin-top:2px}
 .nsearch-list button.nsearch-d{display:flex;flex-direction:column;align-items:flex-start;gap:1px}.nsearch-d small{font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
