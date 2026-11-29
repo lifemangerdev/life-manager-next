@@ -1836,6 +1836,12 @@ export const C: Record<string, Collection> = {
     { ...WCAT_F, showWhen: ['share', ['Work', 'Both']] as [string, string[]] },
     f('date', 'Date', '📅', 'date'), f('title', 'Idea', '💡'), f('itype', 'Type', '🏷️', 'select', { o: ['Business', 'App / Software', 'Project', 'Content', 'Personal', 'Other'] }), f('status', 'Status', '🔖', 'select', { o: ['New', 'Exploring', 'In progress', 'Done', 'Dropped'] }), f('notes', 'Notes', '🗒️')], sort: 'date' },
 
+  decision: { f: [
+    f('title', 'Decision', '⚖️'),
+    f('pros', 'Pros', '👍', 'text', { para: true, opt: true }),
+    f('cons', 'Cons', '👎', 'text', { para: true, opt: true }),
+  ], sort: 'id' },
+
   ven: {
     f: [
       // asked first: personal, a business's (Which business: its own tab), or both
@@ -1986,7 +1992,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Time Tracker' }], hrAfter: true }, // (📱 App usage is a tab inside it)
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'dream', t: 'Sleep dream log', hideIn: 'work' }, { k: 'prob', t: 'Problems' }, { k: 'tags', t: 'Custom tags' }, { k: PRODCAT_KEY, t: 'Product Categories' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'feat', t: 'Features', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'decision', t: 'Decisions' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'dream', t: 'Sleep dream log', hideIn: 'work' }, { k: 'prob', t: 'Problems' }, { k: 'tags', t: 'Custom tags' }, { k: PRODCAT_KEY, t: 'Product Categories' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'feat', t: 'Features', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
     { k: 'skin', t: 'Skin care', g: 'Belongings', hideIn: 'work' }, { k: 'cloth', t: 'Grooming', g: 'Belongings', hideIn: 'work' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings', hideIn: 'work' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   // 📍 Places (was Lists › Places) and, at work, 🏢 Organization (also in Lists) have their own place under Archive

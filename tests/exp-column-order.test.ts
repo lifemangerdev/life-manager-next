@@ -19,8 +19,10 @@ it('💸 the expenses table ends with Business area, Product category and Budget
   await act(async () => { createRoot(el).render(h(Expenses)); });
   const heads = [...el.querySelector('table')!.querySelectorAll('thead th')].map((t) => (t.textContent || '').trim()).filter(Boolean);
   expect(heads).not.toEqual(expect.arrayContaining([expect.stringMatching(/For which equipment/)]));
+  expect(heads.some((heading) => heading.includes('Need or want?'))).toBe(true);
   const bankColumn = heads.findIndex((heading) => heading.includes('Bank account'));
   expect(bankColumn).toBeGreaterThan(-1);
+  expect(heads[bankColumn + 1]).toContain('Payment method');
   const rows = Array.from(el.querySelectorAll('table tbody tr'), (row) =>
     Array.from(row.querySelectorAll('td')).map((cell) => cell.textContent),
   );

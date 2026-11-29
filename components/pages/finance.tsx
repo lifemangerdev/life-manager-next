@@ -840,6 +840,8 @@ export function Expenses() {
   const keepAcct = (r: any) => { if (!r.acct) patch('exp', r.id, { acct: expHead(r, budgetOf(r, list('bud'))) }); };
   // 💼 Work: the table leaves out what's for personal spending (who it's shared with, splits, the time, the accounting head)
   const inWork = useScope() === 'work';
+  const expenseColumns = C.exp.f.map((field) => field.n);
+  const beforePayment = expenseColumns.slice(0, expenseColumns.indexOf('pay')).filter((name) => !['desc', 'time', 'wcat', 'pcatg', 'budgetLink'].includes(name));
   const expList = (biz?: string) => (
     <Crud
       key={biz || 'personal'}
@@ -850,7 +852,7 @@ export function Expenses() {
       dupReset={{ date: today(), time: '', att: null }}
       // the tick box and Name stay put while the table scrolls sideways (the name is the first column)
       freeze
-      tableOrder={['desc', '*', 'time', 'wcat', 'pcatg', 'budgetLink']}
+      tableOrder={['desc', ...beforePayment, 'bank', 'pay', '*', 'time', 'wcat', 'pcatg', 'budgetLink']}
       notesUnderName
       // the total of what's shown, following search and filters as they change
       fieldTotals={{ amt: (shown) => money(sumOf(shown, 'amt')) }}
@@ -862,7 +864,7 @@ export function Expenses() {
       filter={biz === '*' ? undefined : (r) => (biz ? inBiz(r, biz) : !bizIds(r).length)}
       exportable="Expenses"
       hideSorts={['za']}
-      tableHide={inWork ? ['rmFor', 'share', 'with', 'time', 'acct'] : ['rmFor']}
+      tableHide={inWork ? ['rmFor', 'share', 'with', 'time', 'acct', 'nw'] : ['rmFor']}
       ownView={{ label: 'Curve', ic: '📈', render: (rows) => <TxCurve rows={rows} what="Expenses" /> }}
       extra={[
         { l: 'Budgeted?', ic: '🎯', cell: (r) => { const b = budgetOf(r, list('bud')); return b ? <span className="tag">🎯 {b.name || b.cat}</span> : <span className="tag" style={{ color: 'var(--am)' }}>⚠️ Unbudgeted</span>; } },

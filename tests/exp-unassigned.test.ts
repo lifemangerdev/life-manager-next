@@ -27,6 +27,10 @@ it('with the middleman set, nothing says Paid to / for is unassigned, and a blan
     expect(el.textContent, v).toContain('Blinkit');
     const brandCells = [...el.querySelectorAll('td')].filter((td) => /Unassigned/.test(td.textContent || ''));
     const heads = [...el.querySelectorAll('thead th')].map((t) => t.textContent);
+    if (v === 'Table') {
+      expect(heads.length).toBeGreaterThan(0);
+      expect(heads.some((t) => /Need or want/.test(t || ''))).toBe(false);
+    }
     const bi = heads.findIndex((t) => /Brand/.test(t || ''));
     if (bi >= 0) expect(el.querySelectorAll('tbody tr')[0].children[bi].textContent, v).not.toContain('Unassigned');
     void brandCells;

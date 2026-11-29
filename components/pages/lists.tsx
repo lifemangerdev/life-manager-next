@@ -234,7 +234,7 @@ export function ListsOverview() {
   const roles = scoped('role');
   // newest items across these lists
   const LISTS: [string, string, string, string][] = [
-    ['pcat', '🧭', 'Areas', 'name'], ['plc', '📍', 'Places', 'title'], ['pw', '🔑', 'Passwords', 'site'], ['idea', '💡', 'Ideas', 'title'],
+    ['pcat', '🧭', 'Areas', 'name'], ['plc', '📍', 'Places', 'title'], ['pw', '🔑', 'Passwords', 'site'], ['idea', '💡', 'Ideas', 'title'], ['decision', '⚖️', 'Decisions', 'title'],
     [PRODCAT_KEY, '🛍️', 'Product Categories', 'name'], ['sw', '💻', 'Software', 'name'], ['bag', '👜', 'Bags', 'name'], ['ven', '🏢', 'Organization', 'name'],
   ];
   const recent = [
@@ -261,6 +261,7 @@ export function ListsOverview() {
                 <HomeCard cover bare={noInfo} go="places:x" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
         <HomeCard cover bare={noInfo} go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
         <HomeCard cover bare={noInfo} go="lists:idea" icon="💡" title="Ideas" rows={[['Open', ideas], ['In progress', n('idea', 'In progress')], ['Done', n('idea', 'Done')]]} />
+        <HomeCard bare={noInfo} go="lists:decision" icon="⚖️" title="Decisions" rows={[['Decisions', n('decision')]]} />
         {shownHere('weak') ? <HomeCard cover bare={noInfo} go="lists:weak" icon="🪫" title="Weaknesses" rows={[['Weaknesses', weak.length], ['With details', weak.filter((w: any) => w.html).length]]} /> : null}
         <HomeCard cover bare={noInfo} go="lists:act" icon="🧩" title="Activity list" rows={[['Activities', acts.filter((a) => a.uses.some((u) => u.main)).length], ['Sub-activities', acts.filter((a) => a.uses.some((u) => !u.main)).length], ['With a photo', acts.filter((a) => a.photo).length]]} />
         <HomeCard cover bare={noInfo} go="lists:prob" icon="🧱" title="Problems" rows={[['Active', list('prob').filter(isActiveProb).length], ['Past', list('prob').filter((r: any) => !isActiveProb(r)).length]]} />
@@ -3086,6 +3087,8 @@ export function Features() {
   );
 }
 export const Ideas = () => <StatusList k="idea" label="Ideas" statuses={['New', 'Exploring', 'In progress', 'Done']} empty="No ideas yet — jot one down." />;
+
+export const Decisions = () => <Crud k="decision" empty="No decisions yet." editable />;
 
 const PLAT_PILLS: [string, string][] = [['', 'All'], ['Mobile application', '📱 Mobile'], ['Desktop application', '🖥️ Desktop'], ['Web application', '🌐 Web'], ['Browser extension', '🧩 Extensions']];
 /** A browser extension also counts as web software, so it shows under Web too. */
