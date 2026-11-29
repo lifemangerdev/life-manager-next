@@ -1,7 +1,7 @@
 'use client';
-import { ComponentType, ReactNode, useRef, useState } from 'react';
+import { ComponentType, ReactNode, useEffect, useRef, useState } from 'react';
 import { DOC_LINKS, inBiz, onSide, Side, sideDefaults, tabBiz } from '@/lib/config';
-import { FullView, MaskCell, Tabbed } from '../ui';
+import { FullView, MaskCell, Popup, Tabbed } from '../ui';
 import { useScope } from '@/lib/scope';
 import { attDB, useStore } from '@/lib/store';
 import { fmtDate, maskLast4 } from '@/lib/util';
@@ -70,12 +70,7 @@ const docFiles = (row: any) => {
   return { image, pdf };
 };
 
-export async function docBudgetCover(row: any, id: string) {
-  const { image, pdf } = docFiles(row);
-  if (image) {
-    const photo = await copyAtt(image, id);
-    if (photo) return photo;
-  }
+async function pdfPreview(pdf: any) {
   if (!pdf?.id || pdf.url) return null;
   const stored = await attDB.get(pdf.id);
   if (!stored?.data) return null;
@@ -94,12 +89,34 @@ export async function docBudgetCover(row: any, id: string) {
     const context = canvas.getContext('2d');
     if (!context) return null;
     await page.render({ canvasContext: context, viewport }).promise;
-    const photo = { id, type: 'image/jpeg', name: `${pdf.name?.replace(/\.pdf$/i, '') || 'Document'} preview.jpg` };
-    await attDB.put({ ...photo, data: canvas.toDataURL(photo.type, 0.85) });
-    return photo;
+    return canvas.toDataURL('image/jpeg', 0.85);
   } finally {
     await task.destroy();
   }
+}
+
+export async function docBudgetCover(row: any, id: string) {
+  const { image, pdf } = docFiles(row);
+  if (image) {
+    const photo = await copyAtt(image, id);
+    if (photo) return photo;
+  }
+  const data = await pdfPreview(pdf);
+  if (!data) return null;
+  const photo = { id, type: 'image/jpeg', name: `${pdf.name?.replace(/\.pdf$/i, '') || 'Document'} preview.jpg` };
+  await attDB.put({ ...photo, data });
+  return photo;
+}
+
+function DocPdfPreview({ pdf, revision }: { pdf: any; revision?: string }) {
+  const [preview, setPreview] = useState('');
+  useEffect(() => {
+    let live = true;
+    setPreview('');
+    pdfPreview(pdf).then((data) => { if (live && data) setPreview(data); }).catch(() => {});
+    return () => { live = false; };
+  }, [pdf, revision]);
+  return preview ? <img src={preview} alt="First page preview" /> : <span className="doc-thumb-ic" aria-hidden="true">📄</span>;
 }
 
 /** ⌛ how a document's expiry reads: expired, soon (within 90 days) or the date. */
@@ -112,7 +129,7 @@ const expiryOf = (r: any): { t: string; cls: string } | null => {
 };
 
 /**
- * 📄 An opened document type, as cards (no table): the file's picture (a photo, or a 📄 PDF / 📎 file tile), the name, the
+ * 📄 An opened document type, as cards with separate document and photo previews, the name, the
  * number (hidden but the last 4, tap to show), who issued it, ⌛ expiry and 🖨️ / 🪪 ready, with 👁️ ⬇️ 📤 ✏️ always there.
  */
 function DocCards({ k, rows, act, inBudget }: { k: string; rows: any[]; act: { edit: (r: any) => void; remove: (r: any) => void }; inBudget: (r: any) => boolean }) {
@@ -120,17 +137,28 @@ function DocCards({ k, rows, act, inBudget }: { k: string; rows: any[]; act: { e
   return (
     <div className="doc-cards">
       {rows.map((r) => {
-        const file = r.docPdf || r.docImage || r.att;
-        const isPdf = file?.type === 'application/pdf';
-        const img = docFiles(r).image;
+        const { image, pdf } = docFiles(r);
+        const documentFile = pdf || (String(r.att?.type || '').startsWith('image/') ? null : r.att);
+        const primary = documentFile || image;
         const exp = expiryOf(r), name = docTitle(k, r);
         const sub = [r.qual, r.board, r.year, r.kind, r.cls].filter(Boolean).join(' · ');
         return (
           <article key={r.id} className="doc-cardx">
-            <button type="button" className="doc-thumb" onClick={() => act.edit(r)} aria-label={`Edit ${name}`}>
-              {img ? <AttImg att={img} alt="" /> : <span className="doc-thumb-ic" aria-hidden>{file ? (isPdf ? '📄' : file.url ? '🔗' : '📎') : '＋'}</span>}
-              {file && isPdf ? <small className="doc-thumb-name">{file.name || 'PDF'}</small> : !file ? <small className="doc-thumb-name">No file yet</small> : null}
-            </button>
+            <div className="doc-previews">
+              <button type="button" className="doc-thumb" onClick={() => act.edit(r)} aria-label={`Edit document for ${name}`}>
+                <small className="doc-thumb-name">Document</small>
+                {pdf ? <DocPdfPreview key={pdf.id} pdf={pdf} revision={r.edited} />
+                  : <span className="doc-thumb-ic" aria-hidden="true">{documentFile ? (documentFile.url ? '🔗' : '📎') : '📄'}</span>}
+                <small className="doc-thumb-name">{documentFile ? documentFile.name || 'Attachment' : 'No document'}</small>
+              </button>
+              <button type="button" className="doc-thumb" onClick={() => act.edit(r)} aria-label={`Edit photo for ${name}`}>
+                <small className="doc-thumb-name">Photo</small>
+                {image ? <AttImg att={image} alt="Document photo" /> : <>
+                  <span className="doc-thumb-ic" aria-hidden="true">🖼️</span>
+                  <small className="doc-thumb-name">No photo</small>
+                </>}
+              </button>
+            </div>
             <div className="doc-body">
               <b className="doc-name">{name}</b>
               {r.no && name !== String(r.no) ? <span className="doc-no"><MaskCell value={String(r.no)} hidden={maskLast4(r.no)} /></span> : null}
@@ -144,7 +172,8 @@ function DocCards({ k, rows, act, inBudget }: { k: string; rows: any[]; act: { e
               </span>
             </div>
             <div className="doc-acts">
-              <AttQuickActs att={file} name={name} />
+              <AttQuickActs att={primary} name={name} />
+              {image && documentFile ? <AttQuickActs att={image} name={`${name} photo`} /> : null}
               <button type="button" className="x" title={`Edit ${name}`} aria-label={`Edit ${name}`} onClick={() => act.edit(r)}>✏️</button>
               <button type="button" className="x" title={`Delete ${name}`} aria-label={`Delete ${name}`} onClick={() => act.remove(r)}>🗑️</button>
             </div>
@@ -170,20 +199,53 @@ export function Docs() {
 // only custom documents can be for work
 const WORK_DOCS = ['cdoc', 'wgov', ...WORK_DOC_TYPES.map(([id]) => id)];
 
+type FolderStyle = { name?: string; color?: string };
+
+function EditDocFolder({ folder, style, onClose, onSave }: {
+  folder: DocSection;
+  style?: FolderStyle;
+  onClose: () => void;
+  onSave: (style: FolderStyle) => void;
+}) {
+  const [name, setName] = useState(style?.name || folder.t);
+  const [color, setColor] = useState(style?.color || '');
+  return (
+    <Popup title="Edit folder" onClose={onClose}>
+      <form onSubmit={(event) => {
+        event.preventDefault();
+        const next = name.trim();
+        if (next) onSave({ ...(next !== folder.t ? { name: next } : {}), ...(color ? { color } : {}) });
+      }}>
+        <label>Folder name<input autoFocus required value={name} onChange={(event) => setName(event.target.value)} /></label>
+        <label>Folder color<input type="color" value={color || '#64748b'} onChange={(event) => setColor(event.target.value)} /></label>
+        {color ? <button type="button" className="fclear" onClick={() => setColor('')}>Default color</button> : null}
+        <div className="modal-act">
+          <button type="button" className="fclear" onClick={onClose}>Cancel</button>
+          <button type="submit" className="btn" disabled={!name.trim()}>Save folder</button>
+        </div>
+      </form>
+    </Popup>
+  );
+}
+
 export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
   // 💼 Work, by tab or by the top switch, shows only what can be for work
   const scope = useScope();
   const workOnly = side === 'work' || scope === 'work';
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<DocSection | null>(null);
+  const [editingFolder, setEditingFolder] = useState(false);
+  const { S, list, patch, add, del, setKey, readOnly } = useStore();
+  const folderStyles: Record<string, FolderStyle> = S?.docFolderStyles || {};
+  const folderStyle = (d: DocSection) => folderStyles[d.id || d.k];
+  const folderName = (d: DocSection) => folderStyle(d)?.name || d.t;
   const words = query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const matches = (d: DocSection, r?: any) => {
-    const text = [d.t, r?.title, r?.no, r?.qual, r?.board, r?.year, r?.by, r?.notes, ...(r?.tags || []), r?.docImage?.name, r?.docPdf?.name, r?.att?.name].filter(Boolean).join(' ').toLocaleLowerCase();
+    const text = [folderName(d), d.t, r?.title, r?.no, r?.qual, r?.board, r?.year, r?.by, r?.notes, ...(r?.tags || []), r?.docImage?.name, r?.docPdf?.name, r?.att?.name].filter(Boolean).join(' ').toLocaleLowerCase();
     return words.every((word) => text.includes(word));
   };
   const groups = DOC_GROUPS.map((g) => ({ ...g, items: g.items.filter((d) => (workOnly ? WORK_DOCS.includes(d.id || d.k) && d.id !== 'wgov' : !(side === 'life' || scope === 'life') || !(d.id === 'wgov' || WORK_DOC_TYPES.some(([id]) => id === d.id)))) })).filter((g) => g.items.length);
   const sided = (k: string) => WORK_DOCS.includes(k);
-  const { list, patch, add, del } = useStore();
   const latestList = useRef(list);
   latestList.current = list;
   const coverRequests = useRef(new Map<string, string>());
@@ -264,17 +326,19 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
           {words.length ? grp.items.map((d) => (
             // 🔎 searching: the matching documents, right here
             <section key={d.id || d.k} id={`doc-${side}-${d.id || d.k}`} className="dsec">
-              <h3>{d.i} {d.t}</h3>
+              <h3>{d.i} {folderName(d)}</h3>
               {body(d)}
             </section>
           )) : (
             <div className="doc-grid">
               {grp.items.map((d) => {
                 const rows = d.page ? [] : rowsOf(d), due = expiry(rows);
+                const color = folderStyle(d)?.color;
+                const style = color ? { borderColor: color, backgroundColor: `color-mix(in srgb, ${color} 18%, var(--sf))` } : undefined;
                 return (
-                  <button key={d.id || d.k} type="button" className={`doc-card${rows.length || d.page ? ' has' : ''}`} onClick={() => setOpen(d)} aria-label={`Open ${d.t}`}>
+                  <button style={style} key={d.id || d.k} type="button" className={`doc-card${rows.length || d.page ? ' has' : ''}`} onClick={() => setOpen(d)} aria-label={`Open ${folderName(d)}`}>
                     <span className="doc-ic" aria-hidden>{d.i}</span>
-                    <b>{d.t}</b>
+                    <b>{folderName(d)}</b>
                     <span className="mu">{d.page ? 'Photos' : rows.length ? `✅ ${rows.length} saved` : '＋ Not added yet'}</span>
                     {due ? <span className={`tag${due.days < 0 ? ' bad' : ''}`}>{due.days < 0 ? '⌛ Expired' : `⌛ Expires in ${due.days} d`}</span> : null}
                   </button>
@@ -285,8 +349,13 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
         </section>
       ))}
       {open ? (
-        <FullView title={`${open.i} ${open.t}`} onClose={() => setOpen(null)}>
+        <FullView title={`${open.i} ${folderName(open)}`} onClose={() => { setEditingFolder(false); setOpen(null); }}>
+          {readOnly ? null : <div className="lbar"><button type="button" className="fclear" onClick={() => setEditingFolder(true)}>✏️ Edit folder</button></div>}
           {body(open)}
+          {editingFolder ? <EditDocFolder folder={open} style={folderStyle(open)} onClose={() => setEditingFolder(false)} onSave={(style) => {
+            setKey('docFolderStyles', { ...folderStyles, [open.id || open.k]: style });
+            setEditingFolder(false);
+          }} /> : null}
         </FullView>
       ) : null}
     </>
