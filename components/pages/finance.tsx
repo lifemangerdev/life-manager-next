@@ -1596,8 +1596,57 @@ export const budgetInTab = (r: any, biz: string | undefined, scope: string) => {
   return (!bizIds(r).length && r.share !== 'Work') || r.share === 'Both';
 };
 
+function MonthlyBudgetSheet({ rows, budgets, expenses, edit }: {
+  rows: any[];
+  budgets: any[];
+  expenses: any[];
+  edit?: (row: any) => void;
+}) {
+  const [month, setMonth] = useState(cm);
+  const spentByBudget = new Map<string, number>();
+  for (const expense of expenses) {
+    if (ym(expense.date) !== month) continue;
+    const budget = budgetOf(expense, budgets);
+    if (!budget) continue;
+    const id = String(budget.id);
+    spentByBudget.set(id, (spentByBudget.get(id) || 0) + (+expense.amt || 0));
+  }
+  const sheet = rows.map((budget) => ({
+    budget,
+    planned: monthlyCost(budget),
+    spent: spentByBudget.get(String(budget.id)) || 0,
+  }));
+  const planned = sheet.reduce((sum, row) => sum + row.planned, 0);
+  const spent = sheet.reduce((sum, row) => sum + row.spent, 0);
+  return (
+    <>
+      <div className="lbar">
+        <label>Month <input aria-label="Budget month" type="month" value={month} onChange={(e) => { if (e.target.value) setMonth(e.target.value); }} /></label>
+      </div>
+      <p className="mu">Monthly planned amounts are based on your current recurring budgets. Spending comes from expenses linked to those items in the selected month.</p>
+      <div className="tw">
+        <table aria-label="Monthly budget sheet">
+          <thead><tr>{['Budget item', 'Payment recurring', 'Planned per month', 'Spent this month', 'Remaining'].map((column) => <th scope="col" key={column}>{column}</th>)}</tr></thead>
+          <tbody>{sheet.map(({ budget, planned, spent }) => (
+            <tr key={budget.id}>
+              <th scope="row">{edit ? (
+                <button type="button" className="lk" title="Edit budget item" onClick={() => edit(budget)}>{budget.name || 'Untitled budget item'}</button>
+              ) : budget.name || 'Untitled budget item'}</th>
+              <td>{budget.rec || 'Monthly'}</td>
+              <td>{moneyFine(planned)}</td>
+              <td>{moneyFine(spent)}</td>
+              <td>{moneyFine(planned - spent)}</td>
+            </tr>
+          ))}</tbody>
+          <tfoot><tr><th scope="row" colSpan={2}>Total</th><td>{moneyFine(planned)}</td><td>{moneyFine(spent)}</td><td>{moneyFine(planned - spent)}</td></tr></tfoot>
+        </table>
+      </div>
+    </>
+  );
+}
+
 export function Budget({ editorOnly = false, controller }: { editorOnly?: boolean; controller?: (api: { edit: (row: any) => void }) => void } = {}) {
-  const { list, patch: storePatch, add, setKey } = useStore();
+  const { list, patch: storePatch, add, setKey, readOnly } = useStore();
   const patch = (k: string, id: any, changes: any) => {
     const before = k === 'bud' ? list('bud').find((r: any) => r.id === id) : null;
     const synced = before && ('cat' in changes || 'area' in changes)
@@ -1941,7 +1990,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
     if (scope === 'work') return biz === '*' && work.length ? work : [{ biz: '', name: 'Work', share: 'Work' as const }];
     return biz === '*' && scope === 'all' ? [personal, ...work] : [personal];
   };
-  const budList = (mode: '' | 'asap' | 'today' = '', biz?: string, archived = false): ReactNode => {
+  const budList = (mode: '' | 'asap' | 'today' | 'sheet' = '', biz?: string, archived = false): ReactNode => {
     // this list's edit pop-up, for ✏️ Edit on an item's page
     let budgetApi: { edit: (row: any) => void } | undefined;
     // the category an item is filed by here: in a business's tab, an item for Both goes by its 💼 Category for work
@@ -1980,7 +2029,11 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
       onOpen={(r) => openBudget(r, budgetApi?.edit)}
       // 🎨 variations (the same item in another colour) sit under their item, each added with ↳＋ Variation
       // 🧩 in a business's or job's tab: its items as a card per business area (Lists › Areas), like Goals' By area
-      ownView={[
+      ownView={mode === 'sheet' ? {
+        label: 'Sheet', ic: '📊', only: true,
+        render: (rows, actions) => <MonthlyBudgetSheet rows={rows} budgets={buds}
+          expenses={exps.filter((expense) => inTopScope(C.exp, expense, scope))} edit={readOnly ? undefined : actions.edit} />,
+      } : [
         // 🏷️ in every tab: a card per category (its sub-categories with it); dragged into another card, an item takes that category
         // (an item for Both has a 💼 Category for work too: a business's tab goes by that one, Personal and All by its own)
         { label: 'By category', ic: '🏷️', render: (rows, act) => (
@@ -2186,7 +2239,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
       main={<ListOrAnalytics list={budList()} analytics={budAnalytics('')} />}
       // always: 🗂️ All, then 👤 Personal, then each business (then Buy ASAP / Buy today)
       before={[['🗂️ All', <ListOrAnalytics key="all" list={budList('', '*')} analytics={budAnalytics('*')} />]]}
-      more={[...activeBiz.map((b: any) => [`🏢 ${b.name}`, <ListOrAnalytics key={b.id} list={budList('', String(b.id))} analytics={budAnalytics(String(b.id))} />] as [string, ReactNode]), ['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>], ['⚙️ Settings', <BudgetSettings key="settings" />]]}
+      more={[...activeBiz.map((b: any) => [`🏢 ${b.name}`, <ListOrAnalytics key={b.id} list={budList('', String(b.id))} analytics={budAnalytics(String(b.id))} />] as [string, ReactNode]), ['📊 Monthly budget sheet', budList('sheet', '*')], ['⚡ Buy ASAP', budList('asap')], ['🛒 Buy today', <>{todayMoney}{budList('today')}</>], ['⚙️ Settings', <BudgetSettings key="settings" />]]}
     />
     {openBudgetItem ? <BudgetItemPage key={openBudgetId} b={openBudgetItem} onClose={() => setOpenBudgetId(null)} onEdit={editBudget ? () => { setOpenBudgetId(null); editBudget(openBudgetItem); } : undefined} /> : null}
     </>

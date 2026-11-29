@@ -41,3 +41,38 @@ it('Budget offers views by life area and payment recurring', async () => {
   expect(rc.slice(0, 7)).toEqual(['One-time', 'Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years']);
   await act(async () => { root.unmount(); });
 });
+
+it('shows monthly amounts and linked spending, and opens the synced Budget item editor', async () => {
+  const { Budget } = await import('@/components/pages/finance');
+  const { cm, moneyFine } = await import('@/lib/util');
+  const notebook = rows.bud[0];
+  const month = cm();
+  rows.exp = [
+    { id: 1, date: `${month}-01`, bud: notebook.id, amt: 30, share: 'Personal' },
+    { id: 2, date: '2025-01-01', bud: notebook.id, amt: 80, share: 'Personal' },
+  ];
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  try {
+    await act(async () => root.render(h(Budget)));
+    const tab = Array.from(el.querySelectorAll('button')).find((button) => button.textContent?.includes('Monthly budget sheet'))!;
+    await act(async () => tab.click());
+    const notebookRow = () => Array.from(el.querySelectorAll('[aria-label="Monthly budget sheet"] tbody tr')).find((row) => row.textContent?.includes('Notebook'))!;
+    const amounts = () => Array.from(notebookRow().querySelectorAll('td')).slice(1).map((cell) => cell.textContent);
+    expect(amounts()).toEqual([100, 30, 70].map((value) => moneyFine(value)));
+    const monthField = el.querySelector<HTMLInputElement>('[aria-label="Budget month"]')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(monthField, '2025-01');
+      monthField.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(amounts()).toEqual([100, 80, 20].map((value) => moneyFine(value)));
+    await act(async () => notebookRow().querySelector('button')!.click());
+    expect(document.querySelector<HTMLInputElement>('.modal input[name="name"]')?.value).toBe('Notebook');
+  } finally {
+    await act(async () => root.unmount());
+    delete rows.exp;
+    el.remove();
+    history.replaceState(null, '', '/');
+  }
+});
