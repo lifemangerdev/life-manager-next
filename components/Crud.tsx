@@ -13,6 +13,7 @@ import { colourCss } from '@/lib/colours';
 import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocache';
 import { scopeLocked, setScope, useScope } from '@/lib/scope';
 import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, moneyFine, today, weekDays, daysAgo } from '@/lib/util';
+import { OTHER_EXPENSE_BANK } from '@/lib/bankflow';
 import { expenseGstRate, gstAmounts, productCategoryGstRates } from '@/lib/expenseGst';
 import { budgetRoleFields, linkedBudgetRole, roleBudgetFields } from '@/lib/roleBudget';
 import { placeManyIn, usePointerSort } from './PointerSort';
@@ -2223,7 +2224,7 @@ export const safeText = (v: any): string => {
 
 function Cell({ f, r, onSet }: { f: Field; r: any; onSet?: (v: any) => void }) {
   const { list } = useStore();
-  const v = fieldVal(f, r);
+  const v = fieldVal(f, r, list);
   if (f.onlyIf && !f.onlyIf(r)) return <>—</>;
   // 🔁 a monthly one on a weekday of the month says which: "Monthly · 4th Sunday of the month"
   if (f.n === 'rec' && monthlyLabel(r)) return <>Monthly · {monthlyLabel(r)}</>;
@@ -2936,6 +2937,7 @@ export function Crud({
   const tblBase = showF.filter((f) => !f.noShow && !f.noCol && !hideCols?.includes(f.n) && !tableHide?.includes(f.n) && !(notesUnderName && f.n === 'notes') && !(photoInTitle && f === photoF));
   const tblOrdered = tableOrder ? orderColumns(tblBase, (extra || []).filter((column) => !tableHideExtras?.includes(column.l)), tableOrder) : null;
   const tblF = tblOrdered ? tblOrdered.cols : tblBase;
+  const bankContactField = k === 'exp' ? c.f.find((f) => f.n === 'bankContact') : undefined;
   const tblAfter = (n: string | undefined) => (tblOrdered ? (n === undefined ? [] : tblOrdered.after.get(n) || []) : extrasAfter(n).filter((column) => !tableHideExtras?.includes(column.l)));
   /** A yes-no switch or inline status changed from the list counts as an edit, so the list's onEdited hook (e.g. syncing linked rows) runs. */
   const flip = (r: any, f: Field, v: any) => {
@@ -3796,6 +3798,9 @@ export function Crud({
                         ) : f === titleF && !photoF && picOf?.(r) ? (
                           <span className="withpic"><AttImg att={picOf(r)} alt="" className="logo tpic" /><Cell f={f} r={r} /></span>
                         ) : isUnassigned(f, r) ? <span className="unasg">{UNASSIGNED}</span> : <>{f === titleF ? titlePrefix?.(r) : null}<Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></>}
+                        {bankContactField && f.n === 'bank' && r.bank === OTHER_EXPENSE_BANK && r.pay !== 'Cash' ? (
+                          <> · {bankContactField.ic} {bankContactField.l} <Cell f={bankContactField} r={r} /></>
+                        ) : null}
                         {f === titleF ? titleSuffix?.(r) : null}
                         {f === titleF ? <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} /> : null}
                         {fi === 0 && editable && !isLinked(r) && editInName ? <button type="button" className="x name-edit" title="Edit" aria-label={`Edit ${nameOf(r) || ''}`} onClick={() => startEdit(r)}>✏️</button> : null}
