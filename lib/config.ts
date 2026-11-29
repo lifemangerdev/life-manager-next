@@ -836,7 +836,7 @@ export const C: Record<string, Collection> = {
       // also a habit (e.g. Beard trimming, ₹50 each time): the two share their repeat, days, life area and photo; Qty = times per period
       f('hab', 'Habit', '🎯', 'ref', { ref: 'hab', rl: (r) => r.name, none: '—', hide: true }),
       // how often you pay (due dates, bills, totals) and how often you use it (cost per use, a linked habit): a recharge paid quarterly, used daily
-      f('rec', 'Payment recurring', '🔁', 'select', { o: RECUR }),
+      f('rec', 'Payment recurring', '🔁', 'select', { o: RECUR, none: 'Select payment frequency…', must: true }),
       f('due', 'Purchase due date', '📅', 'date', { blank: true, opt: true }),
       f('use', 'Usage recurring', '♻️', 'select', { o: [...RECUR.filter((x) => x !== 'One-time'), 'On demand'], none: 'Same as payment', opt: true, filter: true }),
       f('useDays', 'Used on', '📆', 'multi', { o: DAYS, opt: true, noCol: true, showWhen: ['use', ['Weekly']] }),

@@ -2,7 +2,7 @@
 import { FormEvent, useContext, useState, useEffect, useRef } from 'react';
 import { useStore } from '@/lib/store';
 import { activities, activityDetailChanges, activityNamed, Activity, actLists, applyToSchedules, Change, norm } from '@/lib/activityList';
-import { ACTIVITY_USING, C } from '@/lib/config';
+import { ACTIVITY_USING, C, RECUR } from '@/lib/config';
 import { Card, Empty, Popup, Stat, Stats, useScopedList } from '../ui';
 import { AttImg, CheckPhoto, copyAtt, fmtMinsShort, Hint, linkedItems, LinksInput, RefMany } from '../Crud';
 import { InlineTableCell } from '../crud/InlineTableCell';
@@ -18,7 +18,7 @@ const businessField = { ...C.role.f.find((field) => field.n === 'biz')!, search:
  * sub-habit, once each, with where it's used.
  */
 export function ActivityList() {
-  const { list, patch, transaction, S, readOnly } = useStore();
+  const { list, add, patch, transaction, S, readOnly } = useStore();
   const listNow = useRef(list);
   listNow.current = list;
   const scoped = useScopedList();
@@ -51,7 +51,52 @@ export function ActivityList() {
     try { localStorage.setItem('lifemgr-view-activity', v); } catch {}
   };
 
-  const saveActivity = async (key: string, ch: Change) => {
+  const saveActivity = async (key: string, ch: Change, inBudget?: boolean, recurring?: string) => {
+    const activity = activityNamed(actLists(scoped), key) ?? activityNamed(actLists(listNow.current), key);
+    if (!activity) return;
+    const budgets = listNow.current('bud');
+    const linked = budgets.find((budget) => budget.activityKey === key);
+    const syncBudget = inBudget ?? Boolean(linked && linked.activitySync !== false);
+    const nextKey = norm(ch.name ?? activity.name);
+    if ((syncBudget || linked) && budgets.some((budget) => budget !== linked && budget.activityKey === nextKey)) {
+      throw new Error('That activity already has a budget item.');
+    }
+    const habitIds = new Set(activity.uses.filter((use) => use.k === 'hab').map((use) => String(use.id)));
+    const habitBudget = syncBudget && !linked
+      ? budgets.find((budget) => !budget.activityKey && habitIds.has(String(budget.hab)))
+      : undefined;
+    const budget = linked || habitBudget;
+    const budgetId = budget?.id ?? Date.now();
+    const startSync = syncBudget && (!linked || linked.activitySync === false);
+    const fields = startSync ? { ...activity, ...Object.fromEntries(Object.entries(ch).filter(([, value]) => value !== undefined)) } : ch;
+    const share = fields.share || (fields.biz?.length ? 'Work' : 'Personal');
+    const copyCover = syncBudget && ((ch.photo !== undefined && ch.photo !== activity.photo) || (startSync && fields.photo));
+    const cover = copyCover ? await copyAtt(fields.photo, `bud-${budgetId}-photo`, budget?.photo) : undefined;
+    const saveBudget = () => {
+      if (!syncBudget) {
+        if (linked && (inBudget === false || nextKey !== key)) patch('bud', linked.id, { activityKey: nextKey, activitySync: false });
+        return;
+      }
+      const changes = {
+        activityKey: nextKey,
+        activitySync: true,
+        ...(recurring ? { rec: recurring } : {}),
+        ...(fields.name !== undefined ? { name: fields.name } : {}),
+        ...(fields.cat !== undefined ? { area: fields.cat } : {}),
+        ...(fields.notes !== undefined ? { notes: fields.notes } : {}),
+        ...(fields.plc !== undefined ? { plc: fields.plc[0] || '' } : {}),
+        ...(fields.share !== undefined || startSync ? { share } : {}),
+        ...(fields.biz !== undefined || startSync ? { biz: share === 'Personal' ? [] : fields.biz || [] } : {}),
+        ...(cover !== undefined ? { photo: cover } : {}),
+      };
+      if (!budget) {
+        add('bud', { id: budgetId, kind: 'Service', nw: 'Need', qty: '1', ...changes, created: new Date().toISOString() });
+        return;
+      }
+      const changed = Object.fromEntries(Object.entries(changes).filter(([field, value]) => JSON.stringify(budget[field]) !== JSON.stringify(value)));
+      if (Object.keys(changed).length) patch('bud', budgetId, { ...changed, edited: new Date().toISOString() });
+    };
+
     // each activity / habit gets its own copy of the photo (so replacing one later doesn't take the others' with it);
     // Sub items share one, as linked sub-activities do
     const own = async (k: string, r: any) => (!ch.photo ? null : r.photo?.id && r.photo.id === ch.photo.id ? r.photo : await copyAtt(ch.photo, `${k}-${r.id}-photo`, r.photo));
@@ -69,6 +114,7 @@ export function ActivityList() {
     const current = actLists(listNow.current);
     const lists = applyToSchedules(current, key, ch, (k, r) => photos.has(`${k}|${r.id}`) ? photos.get(`${k}|${r.id}`) : r.photo, itemPhoto);
     const save = () => {
+      saveBudget();
       Object.entries(lists).forEach(([k, rows]) => rows.forEach((row, index) => {
         const before = current[k as keyof typeof current]?.[index];
         if (before && row !== before) patch(k, row.id, Object.fromEntries(Object.entries(row).filter(([field, value]) => value !== before[field])));
@@ -96,6 +142,10 @@ export function ActivityList() {
       if (next !== (value ?? (field === 'mins' ? null : ''))) await saveActivity(activity.key, { [field]: next });
     }}>{content}</InlineTableCell>;
   };
+
+  const editedBudget = edit ? list('bud').find((budget) => budget.activityKey === edit.key)
+    || list('bud').find((budget) => !budget.activityKey && edit.uses.some((use) => use.k === 'hab' && String(use.id) === String(budget.hab)))
+    : undefined;
 
   return (
     <>
@@ -207,7 +257,7 @@ export function ActivityList() {
           )}
         </Card>
       )}
-      {edit ? <EditActivity a={edit} cats={prodCatNames(cats)} catLabel={(c) => prodLabel(cats, c)} onClose={() => setEdit(null)} onSave={async (ch) => { await saveActivity(edit.key, ch); setEdit(null); }} /> : null}
+      {edit ? <EditActivity a={edit} cats={prodCatNames(cats)} catLabel={(c) => prodLabel(cats, c)} inBudget={editedBudget?.activityKey === edit.key && editedBudget?.activitySync !== false} recurring={editedBudget?.rec || ''} onClose={() => setEdit(null)} onSave={async (ch, inBudget, recurring) => { await saveActivity(edit.key, ch, inBudget, recurring); setEdit(null); }} /> : null}
     </>
   );
 }
@@ -219,9 +269,11 @@ export function LevelBadge({ a }: { a: Activity }) {
   return <span className={`act-level ${cls}`} title={main && sub ? 'An activity in one place, a sub-activity in another' : main ? 'An activity in its own right' : 'A sub-activity of another activity or habit'}>{label}</span>;
 }
 
-function EditActivity({ a, cats, catLabel, onClose, onSave }: { a: Activity; cats: string[]; catLabel: (c: string) => string; onClose: () => void; onSave: (ch: Change) => Promise<void> }) {
+function EditActivity({ a, cats, catLabel, inBudget, recurring, onClose, onSave }: { a: Activity; cats: string[]; catLabel: (c: string) => string; inBudget: boolean; recurring: string; onClose: () => void; onSave: (ch: Change, inBudget?: boolean, recurring?: string) => Promise<void> }) {
   const { list } = useStore();
   const [name, setName] = useState(a.name);
+  const [addToBudget, setAddToBudget] = useState(inBudget);
+  const [paymentRecurring, setPaymentRecurring] = useState(recurring);
   const [mins, setMins] = useState(a.mins == null ? '' : String(a.mins));
   const [photo, setPhoto] = useState<any>(a.photo);
   const [notes, setNotes] = useState(a.notes || '');
@@ -238,6 +290,7 @@ function EditActivity({ a, cats, catLabel, onClose, onSave }: { a: Activity; cat
     // Why and notes only sync when changed here, so each use can keep its own value.
     const data = new FormData(e.currentTarget);
     const relatedChanged = share !== initialShare;
+    if (addToBudget && !RECUR.includes(paymentRecurring)) return;
     const diff = (field: string, initial?: string[]) => {
       const values = data.getAll(field).map(String).filter(Boolean);
       return JSON.stringify(values) === JSON.stringify(initial || []) ? undefined : values;
@@ -254,7 +307,8 @@ function EditActivity({ a, cats, catLabel, onClose, onSave }: { a: Activity; cat
         biz: relatedChanged ? (share === 'Personal' ? [] : data.getAll('biz').map(String)) : share !== 'Personal' ? diff('biz', a.biz) : undefined,
         plc: diff('plc', a.plc),
         using: diff('uses', linkedItems(ACTIVITY_USING, a.using, list).map((item) => item.key)),
-      });
+      }, addToBudget !== inBudget ? addToBudget : undefined,
+      addToBudget && paymentRecurring !== recurring ? paymentRecurring : undefined);
     } catch {
       setError(true);
     } finally {
@@ -268,6 +322,13 @@ function EditActivity({ a, cats, catLabel, onClose, onSave }: { a: Activity; cat
         <label>👥 Related to<select value={share} onChange={(e) => setShare(e.target.value)}>{['Personal', 'Work', 'Both'].map((side) => <option key={side}>{side}</option>)}</select></label>
         {share !== 'Personal' ? <div className="mf"><span>🏢 Business or job</span><RefMany f={businessField} initial={a.biz || []} /></div> : null}
         <label><span>🤝 Is delegatable?</span><input type="checkbox" checked={delegatable} onChange={(e) => setDelegatable(e.target.checked)} /></label>
+        <label><span>💰 Is it a budget also?</span><input name="inBudget" type="checkbox" checked={addToBudget} onChange={(e) => setAddToBudget(e.target.checked)} /></label>
+        {addToBudget ? <label>🔁 Payment recurring <span aria-hidden="true">*</span>
+          <select name="paymentRecurring" required value={paymentRecurring} onChange={(e) => setPaymentRecurring(e.target.value)}>
+            <option value="">Select payment frequency…</option>
+            {RECUR.map((period) => <option key={period}>{period}</option>)}
+          </select>
+        </label> : null}
         <label>⏱️ Duration (min)<input type="text" inputMode="decimal" value={mins} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value)) setMins(e.target.value); }} placeholder="e.g. 3" /></label>
         <label>🧩 Life area<select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">—</option>{[...new Set([...cats, ...(a.cat ? [a.cat] : [])])].map((c) => <option key={c} value={c}>{catLabel(c)}</option>)}</select></label>
         <div className="mf"><span>🖼️ Photo</span> <CheckPhoto p={photo} onSet={setPhoto} /></div>

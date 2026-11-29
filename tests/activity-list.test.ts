@@ -14,8 +14,8 @@ const rows: Record<string, any[]> = {
   plc: [{ id: 10, title: 'Studio' }],
   sw: [{ id: 11, name: 'Checklist app' }],
 };
-const patch = vi.fn();
-const store: any = { S: { prof: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch, setKey() {}, replaceAll() {}, vault: 'off' };
+const patch = vi.fn(), add = vi.fn();
+const store: any = { S: { prof: {} }, list: (k: string) => rows[k] || [], add, del() {}, patch, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('every activity and sub-activity, of both schedules and habits, once each by name, with where it\'s used', () => {
@@ -72,6 +72,16 @@ it('Lists › Activity list shows them, and ✏️ saves everywhere (habits too)
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(notes, 'Use a soft brush');
     notes.dispatchEvent(new Event('input', { bubbles: true }));
   });
+  const inBudget = form.querySelector<HTMLInputElement>('[name="inBudget"]')!;
+  expect(inBudget.checked).toBe(false);
+  await act(async () => inBudget.click());
+  const recurring = form.querySelector<HTMLSelectElement>('[name="paymentRecurring"]')!;
+  expect(recurring.required).toBe(true);
+  expect(recurring.validity.valueMissing).toBe(true);
+  await act(async () => {
+    recurring.value = 'Monthly';
+    recurring.dispatchEvent(new Event('change', { bubbles: true }));
+  });
   for (const [selector, label] of [['[aria-label="Search Places"]', 'Studio'], ['[placeholder="Search your software and budget items"]', 'Checklist app']]) {
     await act(async () => form.querySelector<HTMLInputElement>(selector)!.focus());
     const option = [...form.querySelectorAll('[role="option"]')].find((item) => item.textContent?.includes(label))!;
@@ -86,6 +96,10 @@ it('Lists › Activity list shows them, and ✏️ saves everywhere (habits too)
     ]) }));
   }
   expect(patch).toHaveBeenCalledWith('hab', 6, expect.objectContaining({ name: 'Brush teeth', minDur: 3, delegatable: true, notes: 'Use a soft brush', ...details }));
+  expect(add).toHaveBeenCalledWith('bud', expect.objectContaining({
+    activityKey: 'brush teeth', activitySync: true, rec: 'Monthly', name: 'Brush teeth', share: 'Both', photo: pic,
+    notes: 'Use a soft brush', plc: '10',
+  }));
   await act(async () => { root.unmount(); });
 });
 
@@ -112,7 +126,7 @@ it('Activity list: notes for an activity and a sub-activity, saved everywhere on
   expect(cleared.schi[0].sub[0].why).toBe('');
 });
 
-it('edits Why in the Activity List table and updates only that field across schedules and habits', async () => {
+it('syncs inline activity edits to the relevant schedules, habits and budget item', async () => {
   const { ActivityList } = await import('@/components/pages/activities');
   const { setFieldValue } = await import('@/components/Crud');
   const host = document.createElement('div');
@@ -120,6 +134,7 @@ it('edits Why in the Activity List table and updates only that field across sche
   const root = createRoot(host);
   localStorage.setItem('lifemgr-view-activity', 'table');
   patch.mockClear();
+  rows.bud = [{ id: 12, activityKey: 'toothbrushing', activitySync: true, name: 'Toothbrushing', cur: 50 }];
   try {
     await act(async () => root.render(h(ActivityList)));
     const row = [...host.querySelectorAll('tbody tr')].find((item) => item.textContent?.includes('Toothbrushing'))!;
@@ -132,7 +147,17 @@ it('edits Why in the Activity List table and updates only that field across sche
       sub: expect.arrayContaining([expect.objectContaining({ t: 'Toothbrushing', why: 'Protect teeth', m: 3, p: pic })]),
     }));
     expect(patch).toHaveBeenCalledWith('hab', 6, { why: 'Protect teeth', edited: expect.any(String) });
+    const notesCell = row.querySelector('[title="Double-click to edit Notes"]')!;
+    await act(async () => notesCell.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+    const notes = notesCell.querySelector<HTMLTextAreaElement>('textarea')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(notes, 'Use a soft brush');
+      notes.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => notes.form!.requestSubmit());
+    expect(patch).toHaveBeenCalledWith('bud', 12, { notes: 'Use a soft brush', edited: expect.any(String) });
   } finally {
+    delete rows.bud;
     localStorage.removeItem('lifemgr-view-activity');
     await act(async () => root.unmount());
     host.remove();
