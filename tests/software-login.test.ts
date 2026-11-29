@@ -68,3 +68,35 @@ it('Email Accounts includes older mail logins and defaults new logins to Email',
     history.replaceState(null, '', '/');
   }
 });
+
+it('links software to a saved email account by ID', async () => {
+  const { Software } = await import('@/components/pages/lists');
+  const original = data.pw;
+  data.pw = [
+    { id: 10, site: 'Gmail', email: 'personal@example.com' },
+    { id: 11, site: 'Outlook calendar', type: 'Other' },
+    { id: 12, site: 'Company inbox', email: 'work@example.com', type: 'Email' },
+  ];
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  try {
+    localStorage.setItem('lifemgr-view-sw', 'table');
+    await act(async () => root.render(h(Software)));
+    await act(async () => el.querySelector<HTMLButtonElement>('button[title="Edit"]')!.click());
+    const picker = document.querySelector<HTMLInputElement>('[aria-label="Email account"]')!;
+    const form = picker.form!;
+    await act(async () => picker.focus());
+    const options = [...form.querySelectorAll('[role="option"]')];
+    expect(options.map((option) => option.textContent)).toContain('personal@example.com · Gmail');
+    expect(options.map((option) => option.textContent)).not.toContain('Outlook calendar');
+    const account = options.find((option) => option.textContent === 'work@example.com · Company inbox')!;
+    await act(async () => account.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+    await act(async () => form.requestSubmit());
+    expect(ops).toContainEqual(['patch', 'sw', 4, expect.objectContaining({ emailAccount: '12' })]);
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    data.pw = original;
+  }
+});

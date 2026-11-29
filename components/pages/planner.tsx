@@ -781,8 +781,8 @@ const perWeek = (x: any) => {
 };
 
 // properties an activity and its linked habit share; changing them on either side updates the other
-// 📍 the details a habit and its linked schedule activities keep the same: place, why, duration and notes
-const DETAILS = ['plc', 'why', 'minDur', 'notes'];
+// Details a habit and its linked schedule activities share.
+const DETAILS = ['plc', 'uses', 'why', 'minDur', 'notes'];
 const ROLLED = ['rec', 'mby', 'mnth', 'mwd', 'days', 'start', 'from', 'to', 'cat', 'ideal'];
 // only those filled in: one side's empty detail never wipes the other's (they were set apart before they were linked)
 const detailsOf = (r: any) => Object.fromEntries(DETAILS.filter((k) => r[k] !== undefined && r[k] !== null && String(r[k]).trim() !== '' && !(k === 'minDur' && !(+r[k] > 0))).map((k) => [k, r[k]]));
@@ -1851,7 +1851,7 @@ export function NowNext({ onOpen, right }: { onOpen: () => void; right?: ReactNo
     if (x.k === 'todo' && !remOn(p, 'todo')) return tr('to-do reminders off');
     if ((x.k === 'schi' || x.k === 'scho' || x.k === 'scha' || x.k === 'schs' || x.k === 'schos') && !remOn(p, x.k)) return tr('schedule reminders off');
     const [h, m] = x.t.split(':').map(Number), at = new Date(); at.setHours(h, m - lead, 0, 0);
-    if (dndOn(p, at)) return tr('do not disturb');
+    if (dndOn(p)) return tr('do not disturb');
     return '';
   };
   const rings = (x: { t: string; k: string }) => !whyNot(x);

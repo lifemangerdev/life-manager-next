@@ -1,6 +1,16 @@
-/** Do not disturb (Settings › Reminders): on until turned off. (Daily quiet hours are gone; hours saved before are ignored.) */
-export function dndOn(prof: any, _now = new Date()) {
-  return prof?.dnd === 'on';
+import { Capacitor } from '@capacitor/core';
+
+export const DND_KEYS = { mobile: 'dndMobile', web: 'dndWeb' } as const;
+type DndPlatform = keyof typeof DND_KEYS;
+
+/** Installed mobile app and browser each use their own setting, falling back to the old shared setting. */
+export function dndOn(prof: any, platform: DndPlatform = Capacitor.isNativePlatform() ? 'mobile' : 'web') {
+  return (prof?.[DND_KEYS[platform]] ?? prof?.dnd) === 'on';
+}
+
+export function dndPatch(target: DndPlatform | 'all', on: boolean) {
+  const value = on ? 'on' : 'off';
+  return target === 'all' ? { dnd: value, dndMobile: value, dndWeb: value } : { [DND_KEYS[target]]: value };
 }
 
 /** Whether a time falls in daily hours, which can run past midnight. */

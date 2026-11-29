@@ -12,12 +12,23 @@ it('🏢 Lists › Organization: organizations only, no 👥 Contacts section (i
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Organization } = await import('@/components/pages/lists');
   const el = document.createElement('div'); document.body.append(el);
-  await act(async () => { createRoot(el).render(h(Organization)); });
+  const root = createRoot(el);
+  await act(async () => { root.render(h(Organization)); });
   const heads = () => [...el.querySelectorAll('h3')].map((x) => x.textContent || '');
+  expect(el.querySelector('.sub button.on')?.textContent).toBe('🗺️ Overview');
+  const leads = [...el.querySelectorAll<HTMLButtonElement>('button.hc')].find((card) => card.querySelector('h3')?.textContent === '🎯 Leads')!;
+  expect(leads.querySelector('.row b')?.textContent).toBe('1');
+  await act(async () => leads.click());
+  expect(el.querySelector('.sub button.on')?.textContent).toBe('🎯 Leads');
+  expect(new URLSearchParams(location.search).get('tab')).toBe('leads');
+  await act(async () => { ([...el.querySelectorAll('.sub button')].find((b) => b.textContent === '🗂️ All') as HTMLButtonElement).click(); });
   expect(heads().some((t) => /👥 Contacts/.test(t))).toBe(false);
   expect(el.textContent).not.toContain('Ravi Kumar');
   for (const t of ['🎯 Leads', '🛒 Customers']) {
     await act(async () => { ([...el.querySelectorAll('.sub button')].find((b) => b.textContent === t) as HTMLButtonElement).click(); });
     expect(heads().some((x) => /👥 Contacts/.test(x)), t).toBe(false);
   }
+  await act(async () => root.unmount());
+  el.remove();
+  history.replaceState(null, '', '/');
 });

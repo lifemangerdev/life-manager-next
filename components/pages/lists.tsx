@@ -7,7 +7,7 @@ import { loadXlsx, registerSheet, type Sheet } from '@/lib/export';
 import { ListExport } from '../ListExport';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, BIZ_NATURES, C, Field, naturesOf, FEAT_STATUS, PROB_STATUS, isCustOrg, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, BIZ_NATURES, C, Field, naturesOf, FEAT_STATUS, PROB_STATUS, isCustOrg, isEmailAccount, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { activities, actLists } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -3241,9 +3241,6 @@ export function Passwords() {
     if (link && el.url && !el.url.value.trim()) setFieldValue(el.url, link);
   };
   // a tab's logins: Both shows in Personal and in Work; a new one starts as that tab's
-  const isMail = (r: any) => r.type
-    ? r.type === 'Email'
-    : /mail|gmail|outlook|yahoo|hotmail|proton/i.test(`${r.site || ''} ${r.url || ''} ${r.email || ''}`);
   const pwList = (which: '*' | 'Personal' | 'Work', mailOnly = false) => (
         <>
           <Card style={{ color: 'var(--am)' }}>
@@ -3254,7 +3251,7 @@ export function Passwords() {
           <Crud
             key={which}
             k="pw"
-            filter={(r) => (which === '*' || r.share === which || r.share === 'Both') && (!mailOnly || isMail(r))}
+            filter={(r) => (which === '*' || r.share === which || r.share === 'Both') && (!mailOnly || isEmailAccount(r))}
             defaults={{ ...(which === '*' ? {} : { share: which }), ...(mailOnly ? { type: 'Email' } : {}) }}
             onChange={linkSoftware}
             empty={mailOnly ? `No ${which === '*' ? '' : which.toLowerCase() + ' '}email accounts saved yet.` : (which === '*' ? 'No passwords saved yet.' : `No ${which.toLowerCase()} logins saved yet.`)}
@@ -3270,7 +3267,7 @@ export function Passwords() {
       before={[['🗂️ All', pwList('*')]]}
       analytics={<Stats><Stat l="Saved logins" v={list('pw').length} /></Stats>}
       main={pwList('Personal')}
-      more={[['💼 Work', pwList('Work')], ['📧 Email accounts', <Tabbed label="👤 Personal" before={[]} analytics={<Stats><Stat l="Email accounts" v={list('pw').filter(isMail).length} /></Stats>} main={pwList('Personal', true)} more={[['💼 Work', pwList('Work', true)]]} />]]}
+      more={[['💼 Work', pwList('Work')], ['📧 Email accounts', <Tabbed label="👤 Personal" before={[]} analytics={<Stats><Stat l="Email accounts" v={list('pw').filter(isEmailAccount).length} /></Stats>} main={pwList('Personal', true)} more={[['💼 Work', pwList('Work', true)]]} />]]}
     />
   );
 }
@@ -3367,9 +3364,7 @@ export function VendorDirectory({ role, business, government = false, chooseType
   // a tab's vendors: '*' all, a business's id, or (none) the personal ones
   const venIn = (v: any, biz?: string) => (biz === '*' ? true : biz ? inBiz(v, biz) : v.share !== 'Work');
   const matchesGovernment = (v: any) => {
-    if (!government) return true;
-    if (v.orgType && v.orgType !== 'N/A') return v.orgType === 'Government';
-    return naturesOf(v.bnature).some((nature) => nature.toLowerCase() === 'government');
+    return !government || isGovernmentOrg(v);
   };
   const autoSect = useAutoSect();
   // 🏘️ a building picked but no sector: take the sector the building is in
@@ -3489,16 +3484,36 @@ export function VendorDirectory({ role, business, government = false, chooseType
   );
 }
 
-/** Lists › Organization: vendors plus work contacts, with leads and customers scoped to each business or job. */
+function isGovernmentOrg(v: any) {
+  if (v.orgType && v.orgType !== 'N/A') return v.orgType === 'Government';
+  return naturesOf(v.bnature).some((nature) => nature.toLowerCase() === 'government');
+}
+
+function OrganizationOverview({ open }: { open: (label: string) => void }) {
+  const list = useScopedList();
+  const organizations = list('ven').filter((org) => !org.arch);
+  return (
+    <div className="hg">
+      <HomeCard icon="🗂️" title="All organizations" rows={[['Saved', organizations.length]]} onOpen={() => open('🗂️ All')} />
+      <HomeCard icon="🏪" title="Vendors" rows={[]} onOpen={() => open('🏪 Vendors')} />
+      <HomeCard icon="🎯" title="Leads" rows={[['Leads', organizations.filter(isLeadOrg).length]]} onOpen={() => open('🎯 Leads')} />
+      <HomeCard icon="🛒" title="Customers" rows={[['Customers', organizations.filter(isCustOrg).length]]} onOpen={() => open('🛒 Customers')} />
+      <HomeCard icon="🏛️" title="Government" rows={[['Organizations', organizations.filter(isGovernmentOrg).length]]} onOpen={() => open('🏛️ Gov')} />
+    </div>
+  );
+}
+
+/** Organizations, with leads and customers filed under a business or job. */
 export function Organization() {
   return (
     <Tabbed
-      label="🗂️ All"
-      main={<>
-        <Hint>Organizations: your vendors, and the companies that are your leads and customers. Use the tabs for vendors, leads and customers (people are in Relationships › Contacts).</Hint>
-        <VendorDirectory chooseType />
-      </>}
+      label="🗺️ Overview"
+      main={(open) => <OrganizationOverview open={open} />}
       more={[
+        ['🗂️ All', <>
+          <Hint>Organizations: your vendors, and the companies that are your leads and customers. Use the tabs for vendors, leads and customers (people are in Relationships › Contacts).</Hint>
+          <VendorDirectory chooseType />
+        </>],
         ['🏪 Vendors', <VendorDirectory key="vendors" />],
         ['🎯 Leads', <OrganizationRoleView key="leads" role="Lead" />],
         ['🛒 Customers', <OrganizationRoleView key="customers" role="Customer" />],

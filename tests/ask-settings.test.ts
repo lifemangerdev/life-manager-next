@@ -16,6 +16,8 @@ vi.mock('@/lib/speak', () => ({ speak: vi.fn(), stopSpeaking: vi.fn() }));
 it('recognizes direct DND commands without treating questions or timed requests as changes', () => {
   expect(directSettingCommand('Please turn on Do Not Disturb mode.')).toMatchObject({ key: 'dnd', value: 'on' });
   expect(directSettingCommand("Switch don't disturb off")).toMatchObject({ key: 'dnd', value: 'off' });
+  expect(directSettingCommand('Turn on Do Not Disturb for the mobile app')).toMatchObject({ key: 'dndMobile', value: 'on' });
+  expect(directSettingCommand('Turn off Do Not Disturb on the web app')).toMatchObject({ key: 'dndWeb', value: 'off' });
   expect(directSettingCommand('How do I turn on DND?')).toBeNull();
   expect(directSettingCommand('Turn on DND for 15 minutes')).toBeNull();
   expect(directSettingCommand('Do not turn on DND')).toBeNull();
@@ -53,7 +55,7 @@ it('changes DND from typed and spoken commands and applies proposed settings onl
     await act(async () => root.render(h(AskClaude)));
     await click('.ask-fab');
     await ask('Turn on Do Not Disturb');
-    expect(store.patchProfile).toHaveBeenLastCalledWith({ dnd: 'on' });
+    expect(store.patchProfile).toHaveBeenLastCalledWith({ dnd: 'on', dndMobile: 'on', dndWeb: 'on' });
     expect(el.textContent).toContain('Do Not Disturb is now on.');
     expect(fetchMock).not.toHaveBeenCalled();
 
@@ -62,7 +64,7 @@ it('changes DND from typed and spoken commands and applies proposed settings onl
       recognition.onresult({ results: [[{ transcript: 'Turn DND off' }]] });
       recognition.onend();
     });
-    expect(store.patchProfile).toHaveBeenLastCalledWith({ dnd: 'off' });
+    expect(store.patchProfile).toHaveBeenLastCalledWith({ dnd: 'off', dndMobile: 'off', dndWeb: 'off' });
     expect(speak).toHaveBeenCalledWith('Do Not Disturb is now off.');
 
     await ask('Please pause reminders for my habits');

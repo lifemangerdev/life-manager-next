@@ -2,7 +2,7 @@
 import { createElement as h, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { dndOn } from '@/lib/dnd';
+import { dndOn, dndPatch } from '@/lib/dnd';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const store: any = { S: { prof: {} }, list: () => [], add() {}, patch() {}, setKey() {} };
@@ -15,7 +15,19 @@ afterEach(() => { vi.useRealTimers(); });
 it('is on only when switched on (daily quiet hours are gone; saved ones are ignored)', () => {
   expect(dndOn({ dnd: 'on' })).toBe(true);
   expect(dndOn({ dnd: 'off' })).toBe(false);
-  expect(dndOn({ dndFrom: '22:00', dndTo: '07:00' }, at('23:00'))).toBe(false);
+  expect(dndOn({ dndFrom: '22:00', dndTo: '07:00' })).toBe(false);
+});
+
+it('keeps app settings independent and lets All set both together', () => {
+  const prof = { dnd: 'on', ...dndPatch('web', false) };
+  expect(dndOn(prof, 'mobile')).toBe(true);
+  expect(dndOn(prof, 'web')).toBe(false);
+  const allQuiet = { ...prof, ...dndPatch('all', true) };
+  expect(dndOn(allQuiet, 'mobile')).toBe(true);
+  expect(dndOn(allQuiet, 'web')).toBe(true);
+  const allAudible = { ...prof, ...dndPatch('all', false) };
+  expect(dndOn(allAudible, 'mobile')).toBe(false);
+  expect(dndOn(allAudible, 'web')).toBe(false);
 });
 
 const show = async (prof: any, run?: any) => {
@@ -34,6 +46,10 @@ it('keeps reminders quiet but lets the timer ring', async () => {
   const quiet = await show({ dnd: 'on' }, { start: at('09:00').toISOString(), plan: 5, task: 'Deep work' });
   expect(quiet.textContent).not.toContain('Call bank');
   expect(quiet.textContent).toContain('Deep work');
+  localStorage.clear();
+  expect((await show({ dndMobile: 'on', dndWeb: 'off' })).textContent).toContain('Call bank');
+  localStorage.clear();
+  expect((await show({ dndMobile: 'off', dndWeb: 'on' })).textContent).not.toContain('Call bank');
 });
 
 it('the timer rings with its own sound, leaving the others alone', async () => {

@@ -18,7 +18,7 @@ const pairs = { type: 'array', description: 'The fields to set, each as { field,
 export const WRITE_TOOLS = [
   {
     name: 'set_app_setting',
-    description: 'Propose turning a Life Manager setting on or off. dnd = Do Not Disturb, reminders = all schedule/habit/todo reminders, remHab = habit reminders, remTodo = Todo and Goals reminders. Changes are permanent until changed again; this tool cannot schedule a temporary change or change phone settings. Proposals require Apply.',
+    description: 'Propose turning a Life Manager setting on or off. dnd = Do Not Disturb for all apps, dndMobile = mobile app only, dndWeb = web app only, reminders = all schedule/habit/todo reminders, remHab = habit reminders, remTodo = Todo and Goals reminders. Changes are permanent until changed again; this tool cannot schedule a temporary change or change phone settings. Proposals require Apply.',
     input_schema: { type: 'object', properties: { key: { type: 'string', enum: Object.keys(ASK_SETTINGS) }, value: { type: 'string', enum: ['on', 'off'] } }, required: ['key', 'value'] },
   },
   {

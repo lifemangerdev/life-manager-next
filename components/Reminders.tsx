@@ -181,7 +181,7 @@ export function Reminders() {
     const check = () => {
       const now = new Date(), day = ld(now), nowM = now.getHours() * 60 + now.getMinutes();
       // 🔕 do not disturb: reminders stay silent and any open one closes; the timer still rings
-      const quiet = dndOn(profRef.current, now);
+      const quiet = dndOn(profRef.current);
       if (quiet) setPops((cur) => (cur.some((p) => !p.up) ? cur.filter((p) => p.up) : cur));
       const due = new Map<string, Pop>();
       const soon = (from: string, name: string, to: string | undefined, tab: string, sub: string, sound?: string, work?: boolean, src?: [string, any]) => {

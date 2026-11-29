@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { scheduleTimerMatches, stopTimer, RUN_KEY } from '@/lib/timerCore';
 import { scheduleDayMinute } from '@/lib/shiftSchedule';
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, timeOfDay, workDefaults } from '@/lib/config';
+import { ACTIVITY_USING, ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, placeTitle, timeOfDay, workDefaults } from '@/lib/config';
 import { shortUrl, splitLinks } from '@/lib/links';
 import { goalToTodo, todoToGoal } from '@/lib/convertTask';
 import { MEAL_SLOTS } from '@/lib/meals';
@@ -1402,7 +1402,7 @@ export function linkedItems(f: Field, v: any, list: (k: string) => any[]) {
   });
 }
 
-function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
+export function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
   const { list, add } = useStore();
   const [vals, setVals] = useState<string[]>(() => [...new Set(
     f.legacyLinkNames ? linkedItems(f, initial, list).map((item) => item.key) : initial,
@@ -1480,7 +1480,7 @@ function LinksInput({ f, initial }: { f: Field; initial: string[] }) {
 
 /* ---------- Checklists: items with an optional level of sub-items, e.g. a schedule activity's Sub ---------- */
 
-type CheckItem = { t: string; delegatable?: boolean; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string; why?: string; date?: string; time?: string; kind?: 'Goal' | 'Todo' }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
+type CheckItem = { t: string; delegatable?: boolean; d?: boolean; x?: 1; s?: 1; p?: any; g?: string; m?: number; b?: string | string[]; own?: 1; c?: string; n?: string; why?: string; share?: string; biz?: string[]; plc?: string[]; uses?: string[]; date?: string; time?: string; kind?: 'Goal' | 'Todo' }; // n: its notes (Lists › Activity list) // c: its own category (blank: its activity's) // b: the budget item(s) it's linked to; own: named by you, not after them // text, done, missed, sub-item, photo, delegated to (a contact id or "ven:<id>"), minutes it takes
 /** A stored checklist; notes saved as plain text before become one unticked item per line. */
 export const checkItems = (v: any): CheckItem[] =>
   Array.isArray(v) ? v.filter((x) => x && typeof x.t === 'string')
@@ -1778,6 +1778,9 @@ function ChecklistInput({ name, initial, budLink, subCat, subWhy, stepSchedule }
     if (!y.p && a.photo) y.p = a.photo;
     if (y.m == null && a.mins != null) y.m = a.mins;
     if (!y.n && a.notes) y.n = a.notes;
+    if (!y.share && a.share) { y.share = a.share; y.biz = a.biz; }
+    if (!y.plc?.length && a.plc?.length) y.plc = a.plc;
+    if (!y.uses?.length && a.using?.length) y.uses = a.using;
     const n = [...items]; n[i] = y;
     // a sub-activity (not a sub-sub one) brings that activity's steps, unless it has its own already
     const kids = !x.s && !items[i + 1]?.s ? activitySteps(a.name, [...list('schi'), ...list('sch')], items, i) : [];
@@ -2114,7 +2117,7 @@ export function ChecklistView({ v, onSet: setIt, reset, miss, fold, row }: { v: 
   const itemLabel = (name: ReactNode, item: CheckItem) => {
     const minutes = Number(item.m);
     return scheduleSummary ? (
-      <span className="chk-t"><ScheduleSentence name={name} minutes={minutes > 0 ? minutes : 0} why={item.why} /></span>
+      <span className="chk-t"><ScheduleSentence name={name} minutes={minutes > 0 ? minutes : 0} place={placeTitle(list, item.plc)} using={linkedItems(ACTIVITY_USING, item.uses, list).map((x) => x.name)} why={item.why} /></span>
     ) : (
       <><span className="chk-t">{name}</span>{minutes > 0 ? <span className="mu chk-dur"> ⏱️ {fmtMinsShort(minutes)}</span> : null}</>
     );
@@ -2151,6 +2154,7 @@ export function ChecklistView({ v, onSet: setIt, reset, miss, fold, row }: { v: 
           ) : <input type="checkbox" checked={!!x.d} disabled={!onSet} onChange={(e) => onSet?.(tick(items, i, e.target.checked))} />}
           {fromBudget(x, buds).p ? <AttImg att={fromBudget(x, buds).p} alt="" className="logo" /> : null}
           {itemLabel(<LinkText text={fromBudget(x, buds).t} />, x)}
+          {scheduleSummary && x.share ? <span className="tag" title="Related to">👥 {x.share}</span> : null}
           {x.date ? <span className="mu chk-dur">📅 {fmtDate(x.date)}{x.time ? ` · ${fmtTime(x.time)}` : ''}</span> : null}
           {x.n ? <span className="mu chk-note" title={x.n} tabIndex={0} aria-label={`Notes: ${x.n}`}>🗒️</span> : null}
           {x.c && x.c !== row?.cat ? <span className="tag chk-cat-t" title="Category">{prodIcon(list(PROD_CATS_KEY), x.c) || '🧩'} {x.c}</span> : null}

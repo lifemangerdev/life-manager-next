@@ -142,6 +142,9 @@ export function DefaultCover({ page }: { page: string }) {
  */
 export function PageCover({ page: base }: { page: string }) {
   const { S, setKey } = useStore();
+  const covers = S[COVERS_KEY] || {};
+  const latest = useRef(covers);
+  latest.current = covers;
   // the open tab's own cover, on a page whose tabs each have one
   const [tab, setTab] = useState(() => coverTabs[base] || '');
   useEffect(() => {
@@ -151,11 +154,20 @@ export function PageCover({ page: base }: { page: string }) {
     return () => window.removeEventListener('cover:tab', on);
   }, [base]);
   const page = tab ? `${base}>${tab}` : base;
+  const setCover = (value: any) => {
+    const next = { ...latest.current };
+    if (value === undefined) delete next[page]; else next[page] = value;
+    latest.current = next;
+    setKey(COVERS_KEY, next);
+  };
+  const cover = covers[page] ?? covers[MOVED_COVERS[page]];
+  return <CoverEditor key={page} page={page} cur={cover} setCover={setCover} showControls={base === 'places:x'} />;
+}
+
+function CoverEditor({ page, cur, setCover, showControls }: { page: string; cur: any; setCover: (value: any) => void; showControls: boolean }) {
   const file = useRef<HTMLInputElement>(null);
   const [err, setErr] = useState('');
-  const covers = S[COVERS_KEY] || {};
-  // a page that moved keeps the cover set for it at its old place (Quotes was Lists › Quotes)
-  const cur = covers[page] ?? covers[MOVED_COVERS[page]];
+  const controlsClass = showControls ? ' cover-edit-visible' : '';
   // repositioning your own photo: drag it (or use the arrow keys), then save; kept as the cover's `pos` [x %, y %]
   const box = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<[number, number] | null>(null);
@@ -163,12 +175,12 @@ export function PageCover({ page: base }: { page: string }) {
   const pos: [number, number] = draft || (cur && cur.pos) || [50, 50];
   const clamp = (v: number) => Math.max(0, Math.min(100, Math.round(v)));
   const nudge = (dx: number, dy: number) => setDraft(([x, y] = pos) => [clamp(x + dx), clamp(y + dy)]);
-  const savePos = () => { if (draft && cur) setKey(COVERS_KEY, { ...covers, [page]: { ...cur, pos: draft } }); setDraft(null); };
+  const savePos = () => { if (draft && cur) setCover({ ...cur, pos: draft }); setDraft(null); };
 
   const set = (v: any) => {
     // a stored photo is replaced, so drop the old one
     if (cur && !cur.url) attDB.remove(cur.id).catch(() => {});
-    setKey(COVERS_KEY, { ...covers, [page]: v });
+    setCover(v);
   };
   const upload = async (f: File | undefined) => {
     if (!f) return;
@@ -227,20 +239,18 @@ export function PageCover({ page: base }: { page: string }) {
   // removing your own photo goes back to the built-in cover
   const remove = () => {
     if (cur && !cur.url) attDB.remove(cur.id).catch(() => {});
-    const next = { ...covers };
-    delete next[page];
-    setKey(COVERS_KEY, next);
+    setCover(undefined);
   };
   const hide = () => {
     if (cur && !cur.url) attDB.remove(cur.id).catch(() => {});
-    setKey(COVERS_KEY, { ...covers, [page]: false });
+    setCover(false);
   };
 
   const input = <input ref={file} type="file" accept="image/*" hidden onChange={(e) => upload(e.target.files?.[0])} />;
   // hidden: just the links to bring a cover back
   if (cur === false)
     return (
-      <div className="cover-add" data-paste-cover tabIndex={0} onClick={(e) => { if (!(e.target instanceof HTMLElement && e.target.closest('button'))) e.currentTarget.focus(); }}>
+      <div className={'cover-add' + controlsClass} data-paste-cover tabIndex={0} onClick={(e) => { if (!(e.target instanceof HTMLElement && e.target.closest('button'))) e.currentTarget.focus(); }}>
         {input}
         <button type="button" className="lk" onClick={remove}>🎨 Show default cover</button>
         <button type="button" className="lk" onClick={() => file.current?.click()}>🖼️ Add cover photo</button>
@@ -285,12 +295,12 @@ export function PageCover({ page: base }: { page: string }) {
     );
   }
   return (
-    <div className="cover" data-paste-cover tabIndex={0} onClick={(e) => { if (!(e.target instanceof HTMLElement && e.target.closest('button'))) e.currentTarget.focus(); }}>
+    <div className={'cover' + controlsClass} data-paste-cover tabIndex={0} onClick={(e) => { if (!(e.target instanceof HTMLElement && e.target.closest('button'))) e.currentTarget.focus(); }}>
       {input}
       {cur ? <AttImg key={cur.id} att={cur} alt="" className="cover-img" style={cur.pos ? { objectPosition: `${cur.pos[0]}% ${cur.pos[1]}%` } : undefined} /> : <DefaultCover page={page} />}
       <div className="cover-act">
         {cur ? <button type="button" onClick={() => { setDraft(cur.pos || [50, 50]); setTimeout(() => box.current?.focus(), 0); }} title="Drag the photo to show a different part of it">↕ Reposition</button> : null}
-        <button type="button" onClick={() => file.current?.click()}>🖼️ {cur ? 'Change cover' : 'Use my photo'}</button>
+        <button type="button" onClick={() => file.current?.click()}>🖼️ {showControls ? (cur ? 'Change tab cover' : 'Add tab cover') : cur ? 'Change cover' : 'Use my photo'}</button>
         <button type="button" onClick={pasteCover}>📋 Paste</button>
         <button type="button" onClick={() => setPicking(true)} title="Use a picture from your Photos tab">📷 From Photos</button>
         <button type="button" onClick={fromLink}>🔗 Link</button>

@@ -11,9 +11,11 @@ const rows: Record<string, any[]> = {
   sch: [{ id: 1, title: 'Morning routine', from: '07:00', to: '07:30', sub: [{ t: 'Toothbrushing', m: 3, p: pic }, { t: 'Bath', m: 10 }] }],
   schi: [{ id: 2, title: 'Night routine', from: '22:00', to: '22:15', minDur: 10, sub: [{ t: 'toothbrushing' }] }],
   hab: [{ id: 5, name: 'Hygiene' }, { id: 6, name: 'Toothbrushing', parent: '5', minDur: 3 }, { id: 7, name: 'Old', arch: true }],
+  plc: [{ id: 10, title: 'Studio' }],
+  sw: [{ id: 11, name: 'Checklist app' }],
 };
-const setKey = vi.fn(), patch = vi.fn();
-const store: any = { S: { prof: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch, setKey, replaceAll() {}, vault: 'off' };
+const patch = vi.fn();
+const store: any = { S: { prof: {} }, list: (k: string) => rows[k] || [], add() {}, del() {}, patch, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('every activity and sub-activity, of both schedules and habits, once each by name, with where it\'s used', () => {
@@ -45,6 +47,9 @@ it('Lists › Activity list shows them, and ✏️ saves everywhere (habits too)
   const root = createRoot(el);
   await act(async () => { root.render(h(ActivityList)); });
   expect([...el.querySelectorAll('.actlist b')].map((b) => b.textContent)).toEqual(['Bath', 'Hygiene', 'Morning routine', 'Night routine', 'Toothbrushing']);
+  const schedule = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent === '🗓️ Schedule (4)')!;
+  await act(async () => schedule.click());
+  expect([...el.querySelectorAll('.actlist b')].map((b) => b.textContent)).toEqual(['Bath', 'Morning routine', 'Night routine', 'Toothbrushing']);
   // only the sub-activities
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent === '↳ Sub-activities') as HTMLElement).click(); });
   expect([...el.querySelectorAll('.actlist b')].map((b) => b.textContent)).toEqual(['Bath', 'Toothbrushing']);
@@ -54,11 +59,29 @@ it('Lists › Activity list shows them, and ✏️ saves everywhere (habits too)
   await act(async () => { delegatable.click(); });
   const name = el.querySelector('.act-edit input') as HTMLInputElement;
   await act(async () => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(name, 'Brush teeth'); name.dispatchEvent(new Event('input', { bubbles: true })); });
+  const form = el.querySelector<HTMLFormElement>('.act-edit')!;
+  const share = form.querySelector('select')!;
+  const notes = form.querySelector('textarea')!;
+  await act(async () => {
+    share.value = 'Both';
+    share.dispatchEvent(new Event('change', { bubbles: true }));
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(notes, 'Use a soft brush');
+    notes.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  for (const [selector, label] of [['[aria-label="Search Places"]', 'Studio'], ['[placeholder="Search your software and budget items"]', 'Checklist app']]) {
+    await act(async () => form.querySelector<HTMLInputElement>(selector)!.focus());
+    const option = [...form.querySelectorAll('[role="option"]')].find((item) => item.textContent?.includes(label))!;
+    await act(async () => option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+  }
   await act(async () => { (el.querySelector('.act-edit') as HTMLFormElement).requestSubmit(); });
   await act(async () => { await new Promise((r) => setTimeout(r, 0)); });
-  expect(setKey.mock.calls.map((c) => c[0]).sort()).toEqual(['sch', 'schi']);
-  expect(setKey.mock.calls.find((c) => c[0] === 'schi')![1][0].sub[0]).toMatchObject({ t: 'Brush teeth', m: 3, p: pic, delegatable: true });
-  expect(patch).toHaveBeenCalledWith('hab', 6, expect.objectContaining({ name: 'Brush teeth', minDur: 3, delegatable: true }));
+  const details = { share: 'Both', plc: ['10'], uses: ['sw:11'] };
+  for (const [section, id] of [['sch', 1], ['schi', 2]]) {
+    expect(patch).toHaveBeenCalledWith(section, id, expect.objectContaining({ sub: expect.arrayContaining([
+      expect.objectContaining({ t: 'Brush teeth', m: 3, p: pic, delegatable: true, n: 'Use a soft brush', ...details }),
+    ]) }));
+  }
+  expect(patch).toHaveBeenCalledWith('hab', 6, expect.objectContaining({ name: 'Brush teeth', minDur: 3, delegatable: true, notes: 'Use a soft brush', ...details }));
   await act(async () => { root.unmount(); });
 });
 

@@ -273,7 +273,7 @@ export function useScopedList() {
 /** Same-page tabs: any `before` tabs (e.g. 🗂️ All — the page opens on the first of them), the main view, any `more` tabs ([label, content]), then 📊 Analytics. */
 // tabs inside tabs keep their own place in the address
 const TabDepth = createContext(0);
-export function Tabbed({ label, main, analytics, more: allMore, before: allBefore, aliases }: { label: string; main: ReactNode; analytics?: ReactNode; more?: [string, ReactNode][]; before?: [string, ReactNode][]; aliases?: Record<string, string> }) {
+export function Tabbed({ label, main, analytics, more: allMore, before: allBefore, aliases }: { label: string; main: ReactNode | ((open: (label: string) => void) => ReactNode); analytics?: ReactNode; more?: [string, ReactNode][]; before?: [string, ReactNode][]; aliases?: Record<string, string> }) {
   // 👤 Personal (the switch) hides a business's tabs (🏢 …), 💼 Work hides the 👤 Personal one
   const scope = useScope();
   const keep = ([l]: [string, ReactNode]) => !(scope === 'life' && (l.startsWith('🏢') || l === '💼 Work'));
@@ -298,7 +298,8 @@ export function Tabbed({ label, main, analytics, more: allMore, before: allBefor
   const shown = [...(before || []), ...(more || [])];
   // a tab the switch hid falls back to the first one still shown
   const tab = (picked === 'd' && noMain) || (picked !== 'd' && picked !== 'an' && !shown.some(([l]) => l === picked)) ? (noMain ? shown[0]?.[0] : 'd') ?? 'd' : picked;
-  if (!analytics && !more?.length && !before?.length) return <>{main}</>;
+  const renderMain = () => typeof main === 'function' ? main(setTab) : main;
+  if (!analytics && !more?.length && !before?.length) return <>{renderMain()}</>;
   const extra = shown.find(([l]) => l === tab);
   return (
     <>
@@ -308,7 +309,7 @@ export function Tabbed({ label, main, analytics, more: allMore, before: allBefor
         {(more || []).map(([l]) => <button key={l} className={tab === l ? 'on' : ''} onClick={() => setTab(l)}>{l}</button>)}
         {analytics ? <button className={tab === 'an' ? 'on' : ''} onClick={() => setTab('an')}>📊 Analytics</button> : null}
       </div>
-      <TabDepth.Provider value={depth + 1}>{tab === 'an' ? analytics : extra ? extra[1] : main}</TabDepth.Provider>
+      <TabDepth.Provider value={depth + 1}>{tab === 'an' ? analytics : extra ? extra[1] : renderMain()}</TabDepth.Provider>
     </>
   );
 }

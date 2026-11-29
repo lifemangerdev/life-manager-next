@@ -23,7 +23,7 @@ import { NavCtx } from '@/lib/navigation';
 import { VaultSettings } from '../Vault';
 import { WorkShareSettings } from '../WorkShare';
 import { MIN_PASSWORD } from '@/lib/store';
-import { DARK_FROM, DARK_TO } from '@/lib/dnd';
+import { DARK_FROM, DARK_TO, dndOn, dndPatch } from '@/lib/dnd';
 import { previewSound, SOUNDS } from '../Reminders';
 import { firstName, speak, testCloudVoice, withName, listVoices, setVoicePrefs, VoiceOption } from '@/lib/speak';
 import { WidgetLinks } from '../WidgetInstall';
@@ -659,10 +659,12 @@ function DefaultLocation() {
 
 export function Settings() {
   const [modePick, setModePick] = useState<string | null>(null);
-  const { S, setKey, replaceAll, logout, syncedAt } = useStore();
+  const { S, setKey, patchProfile, replaceAll, logout, syncedAt } = useStore();
   const canInstall = useInstall().show;
   const [note, setNote] = useState('');
   const p = S.prof || {};
+  const mobileQuiet = dndOn(p, 'mobile');
+  const webQuiet = dndOn(p, 'web');
 
   const saveLook = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -964,15 +966,21 @@ export function Settings() {
             ))}
           </div>
         ) : null}
-        <label className="toggle">
-          <input type="checkbox" role="switch" checked={p.dnd === 'on'} onChange={(e) => setKey('prof', { ...p, dnd: e.target.checked ? 'on' : 'off' })} />
-          <span className="sw" aria-hidden="true" />
-          <span>
-            <b>🔕 Do not disturb</b>
-            <br />
-            <small className="mu">No reminder pop-ups, sounds or notifications until you turn this off, and anything that comes due meanwhile is skipped. The timer still rings.</small>
-          </span>
-        </label>
+        <div role="group" aria-label="Do Not Disturb">
+          <b>🔕 Do Not Disturb</b>
+          <p className="mu" style={{ margin: '4px 0' }}>Skips reminder pop-ups, sounds and notifications on the selected apps. Your timer alarm still rings.</p>
+          {([['mobile', 'Mobile app', mobileQuiet], ['web', 'Web app', webQuiet]] as const).map(([target, label, on]) => (
+            <label key={target} className="toggle">
+              <input type="checkbox" role="switch" checked={on} onChange={(e) => patchProfile(dndPatch(target, e.target.checked))} />
+              <span className="sw" aria-hidden="true" />
+              <span>{label}</span>
+            </label>
+          ))}
+          <div role="group" aria-label="All apps" style={{ display: 'flex', flexWrap: 'wrap', gap: 8, margin: '8px 0' }}>
+            <button type="button" className="fclear" disabled={mobileQuiet && webQuiet} onClick={() => patchProfile(dndPatch('all', true))}>Turn on for all</button>
+            <button type="button" className="fclear" disabled={!mobileQuiet && !webQuiet} onClick={() => patchProfile(dndPatch('all', false))}>Turn off for all</button>
+          </div>
+        </div>
         <label style={{ display: 'flex', alignItems: 'center', gap: 8, margin: '8px 0', flexWrap: 'wrap' }}>
           ⏱️ Remind me
           <input type="number" min="0" max="120" style={{ width: 80 }} defaultValue={p.remLead ?? 2} key={p.remLead ?? 2}

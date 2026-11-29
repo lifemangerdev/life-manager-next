@@ -1,34 +1,42 @@
 'use client';
-import { FormEvent, useContext, useState, useEffect } from 'react';
+import { FormEvent, useContext, useState, useEffect, useRef } from 'react';
 import { useStore } from '@/lib/store';
-import { activities, Activity, actLists, applyToSchedules, Change } from '@/lib/activityList';
+import { activities, activityDetailChanges, activityNamed, Activity, actLists, applyToSchedules, Change, norm } from '@/lib/activityList';
+import { ACTIVITY_USING, C } from '@/lib/config';
 import { Card, Empty, Popup, Stat, Stats, useScopedList } from '../ui';
-import { AttImg, CheckPhoto, copyAtt, fmtMinsShort, Hint } from '../Crud';
+import { AttImg, CheckPhoto, copyAtt, fmtMinsShort, Hint, linkedItems, LinksInput, RefMany } from '../Crud';
 import { NavCtx } from './home';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 
 const OPEN: Record<string, [string, string]> = { sch: ['sched', 'ideal'], schi: ['sched', 'ideal'], scho: ['sched', 'ideal'], scha: ['sched', 'ideal'], schs: ['sched', 'ideal'], schos: ['sched', 'ideal'], hab: ['habits', 'x'] };
+const placesField = C.sch.f.find((field) => field.n === 'plc')!;
+const businessField = { ...C.role.f.find((field) => field.n === 'biz')!, search: true };
 
 /**
  * 🧩 Lists › Activity list: every activity and sub-activity of the Current and Ideal schedules and every habit and
- * sub-habit, once each, with where it's used. ✏️ changes its name, duration, photo and notes everywhere at once.
+ * sub-habit, once each, with where it's used.
  */
 export function ActivityList() {
-  const { list, setKey, patch, S } = useStore();
+  const { list, patch, transaction, S } = useStore();
+  const listNow = useRef(list);
+  listNow.current = list;
   const scoped = useScopedList();
   const cats = S[PROD_CATS_KEY] || [];
   const nav = useContext(NavCtx);
   const lists = actLists(scoped);
   const all = activities(lists);
   const [q, setQ] = useState('');
-  const [where, setWhere] = useState<'' | 'sch' | 'schi' | 'hab' | 'many'>('');
+  const [where, setWhere] = useState<'' | 'schedule' | 'hab' | 'many'>('');
   const [level, setLevel] = useState<'' | 'main' | 'sub'>('');
   const [view, setViewState] = useState<'gallery' | 'table' | 'list'>('list');
   const [edit, setEdit] = useState<Activity | null>(null);
+  const openEdit = (a: Activity) => setEdit({ ...a, uses: activityNamed(actLists(list), a.name)?.uses ?? a.uses });
+  const usedIn = (a: Activity, source: 'schedule' | 'hab') =>
+    a.uses.some((u) => source === 'schedule' ? u.k !== 'hab' : u.k === 'hab');
   const shown = all.filter((a) => (!q.trim() || a.name.toLowerCase().includes(q.trim().toLowerCase()))
-    && (!where || (where === 'many' ? a.uses.length > 1 : a.uses.some((u) => (where === 'schi' ? u.k !== 'sch' && u.k !== 'hab' : u.k === where))))
+    && (!where || (where === 'many' ? a.uses.length > 1 : usedIn(a, where)))
     && (!level || a.uses.some((u) => u.main === (level === 'main'))));
-  const count = (k: string) => all.filter((a) => a.uses.some((u) => (k === 'schi' ? u.k !== 'sch' && u.k !== 'hab' : u.k === k))).length;
+  const count = (source: 'schedule' | 'hab') => all.filter((a) => usedIn(a, source)).length;
 
   useEffect(() => {
     try {
@@ -44,7 +52,7 @@ export function ActivityList() {
 
   return (
     <>
-      <Hint>Every activity and sub-activity of your 🗓️ Current and ✨ Ideal schedules and every 🎯 habit and sub-habit, once each. ✏️ Edit changes its name, duration, photo and delegatability everywhere it’s used.</Hint>
+      <Hint>Every activity and sub-activity from your schedules and habits, once each. Use ✏️ Edit to update its details everywhere it’s used.</Hint>
       <Stats>
         <Stat l="🧩 Activities" v={all.filter((a) => a.uses.some((u) => u.main)).length} />
         <Stat l="↳ Sub-activities" v={all.filter((a) => a.uses.some((u) => !u.main)).length} />
@@ -55,8 +63,8 @@ export function ActivityList() {
       <div className="filters" style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '12px 0' }}>
         <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="🔎 Search activities…" aria-label="Search activities" style={{ flex: '1 1 220px' }} />
         <div className="sub" role="group" aria-label="Where it's used">
-          {([['', `All (${all.length})`], ['sch', `🗓️ Current (${count('sch')})`], ['schi', `✨ Ideal (${count('schi')})`], ['hab', `🎯 Habits (${count('hab')})`], ['many', '🔗 In several']] as const).map(([k, l]) => (
-            <button key={k} type="button" className={where === k ? 'on' : ''} onClick={() => setWhere(k)}>{l}</button>
+          {([['', `All (${all.length})`], ['schedule', `🗓️ Schedule (${count('schedule')})`], ['hab', `🎯 Habits (${count('hab')})`], ['many', '🔗 In several']] as const).map(([k, l]) => (
+            <button key={k} type="button" className={where === k ? 'on' : ''} aria-pressed={where === k} onClick={() => setWhere(k)}>{l}</button>
           ))}
         </div>
         <div className="sub" role="group" aria-label="Activities or sub-activities">
@@ -86,7 +94,7 @@ export function ActivityList() {
                       {a.uses.map((u) => <button key={`${u.k}-${u.id}-${u.main}`} type="button" className={'tag' + (u.main ? ' act-main-use' : '')} title={u.main ? 'The activity itself — open it' : 'A sub-activity of it — open it'} onClick={() => nav(...OPEN[u.k])}>{u.main ? '' : '↳ '}{u.where}</button>)}
                     </span>
                   </div>
-                  <button type="button" className="x" title="Edit everywhere" aria-label={`Edit ${a.name}`} onClick={() => setEdit(a)}>✏️</button>
+                  <button type="button" className="x" title="Edit everywhere" aria-label={`Edit ${a.name}`} onClick={() => openEdit(a)}>✏️</button>
                 </div>
               ))}
             </div>
@@ -111,7 +119,7 @@ export function ActivityList() {
                       <td>
                         <span className="act-pic">{a.photo ? <AttImg att={a.photo} alt="" className="logo" /> : <span aria-hidden="true">🧩</span>}</span>
                         <b>{a.name}</b>
-                        <button type="button" className="x name-edit" title="Edit everywhere" aria-label={`Edit ${a.name}`} onClick={() => setEdit(a)}>✏️</button>
+                        <button type="button" className="x name-edit" title="Edit everywhere" aria-label={`Edit ${a.name}`} onClick={() => openEdit(a)}>✏️</button>
                       </td>
                       <td><span className="tag">{a.delegatable ? 'Delegatable' : 'Non-delegatable'}</span></td>
                       <td><LevelBadge a={a} /></td>
@@ -141,7 +149,7 @@ export function ActivityList() {
                       {a.uses.map((u) => <button key={`${u.k}-${u.id}-${u.main}`} type="button" className={'tag' + (u.main ? ' act-main-use' : '')} title={u.main ? 'The activity itself — open it' : 'A sub-activity of it — open it'} onClick={() => nav(...OPEN[u.k])}>{u.main ? '' : '↳ '}{u.where}</button>)}
                     </span>
                   </span>
-                  <button type="button" className="x" title="Edit everywhere" aria-label={`Edit ${a.name}`} onClick={() => setEdit(a)}>✏️</button>
+                  <button type="button" className="x" title="Edit everywhere" aria-label={`Edit ${a.name}`} onClick={() => openEdit(a)}>✏️</button>
                 </li>
               ))}
             </ul>
@@ -153,17 +161,28 @@ export function ActivityList() {
         // Sub items share one, as linked sub-activities do
         const own = async (k: string, r: any) => (!ch.photo ? null : r.photo?.id && r.photo.id === ch.photo.id ? r.photo : await copyAtt(ch.photo, `${k}-${r.id}-photo`, r.photo));
         const photos = new Map<string, any>();
-        for (const u of edit.uses.filter((x) => x.main && x.k !== 'hab')) {
-          const r = list(u.k).find((x: any) => String(x.id) === String(u.id));
-          if (r) photos.set(`${u.k}|${r.id}`, await own(u.k, r));
+        const originals = actLists(list);
+        for (const [k, rows] of Object.entries(originals)) {
+          if (k === 'hab') continue;
+          for (const r of rows.filter((x) => norm(x.title) === edit.key)) {
+            photos.set(`${k}|${r.id}`, await own(k, r));
+          }
         }
         const itemPhoto = !ch.photo ? null : ch.photo.url || String(ch.photo.id || '').startsWith('chk-') ? ch.photo : await copyAtt(ch.photo, `chk-${Date.now()}`);
-        const lists = applyToSchedules(actLists(list), edit.key, ch, (k, r) => photos.get(`${k}|${r.id}`) ?? r.photo, itemPhoto);
-        Object.entries(lists).forEach(([k, rows]) => setKey(k, rows));
-        for (const u of edit.uses.filter((x) => x.k === 'hab')) {
-          const h = list('hab').find((x: any) => String(x.id) === String(u.id));
-          if (h) patch('hab', h.id, { ...(ch.delegatable !== undefined ? { delegatable: ch.delegatable } : {}), name: ch.name, minDur: ch.mins ?? '', photo: await own('hab', h), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}), edited: new Date().toISOString() });
-        }
+        const habits = await Promise.all(listNow.current('hab').filter((h) => !h.arch && norm(h.name) === edit.key)
+          .map(async (h) => ({ id: h.id, photo: await own('hab', h) })));
+        const current = actLists(listNow.current);
+        const lists = applyToSchedules(current, edit.key, ch, (k, r) => photos.has(`${k}|${r.id}`) ? photos.get(`${k}|${r.id}`) : r.photo, itemPhoto);
+        const save = () => {
+          Object.entries(lists).forEach(([k, rows]) => rows.forEach((row, index) => {
+            const before = current[k as keyof typeof current]?.[index];
+            if (before && row !== before) patch(k, row.id, Object.fromEntries(Object.entries(row).filter(([field, value]) => value !== before[field])));
+          }));
+          for (const { id, photo } of habits) {
+            patch('hab', id, { ...activityDetailChanges(ch), ...(ch.delegatable !== undefined ? { delegatable: ch.delegatable } : {}), name: ch.name, minDur: ch.mins ?? '', photo, ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}), edited: new Date().toISOString() });
+          }
+        };
+        if (transaction) transaction(save); else save();
         setEdit(null);
       }} /> : null}
     </>
@@ -177,32 +196,64 @@ export function LevelBadge({ a }: { a: Activity }) {
   return <span className={`act-level ${cls}`} title={main && sub ? 'An activity in one place, a sub-activity in another' : main ? 'An activity in its own right' : 'A sub-activity of another activity or habit'}>{label}</span>;
 }
 
-function EditActivity({ a, cats, catLabel, onClose, onSave }: { a: Activity; cats: string[]; catLabel: (c: string) => string; onClose: () => void; onSave: (ch: Change) => void }) {
+function EditActivity({ a, cats, catLabel, onClose, onSave }: { a: Activity; cats: string[]; catLabel: (c: string) => string; onClose: () => void; onSave: (ch: Change) => Promise<void> }) {
+  const { list } = useStore();
   const [name, setName] = useState(a.name);
   const [mins, setMins] = useState(a.mins == null ? '' : String(a.mins));
   const [photo, setPhoto] = useState<any>(a.photo);
   const [notes, setNotes] = useState(a.notes || '');
   const [delegatable, setDelegatable] = useState(a.delegatable);
   const [cat, setCat] = useState(a.cat || '');
-  const submit = (e: FormEvent) => {
+  const initialShare = a.share || (a.biz?.length ? 'Work' : 'Personal');
+  const [share, setShare] = useState(initialShare);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || saving) return;
     // notes go everywhere only when changed here (each place keeps its own otherwise)
-    onSave({ delegatable, name: name.trim(), mins: mins.trim() && +mins > 0 ? +mins : null, photo, ...(notes.trim() !== (a.notes || '') ? { notes: notes.trim() } : {}), ...(cat !== (a.cat || '') ? { cat } : {}) });
+    const data = new FormData(e.currentTarget);
+    const relatedChanged = share !== initialShare;
+    const diff = (field: string, initial?: string[]) => {
+      const values = data.getAll(field).map(String).filter(Boolean);
+      return JSON.stringify(values) === JSON.stringify(initial || []) ? undefined : values;
+    };
+    setSaving(true);
+    setError(false);
+    try {
+      await onSave({
+        delegatable, name: name.trim(), mins: mins.trim() && +mins > 0 ? +mins : null, photo,
+        notes: notes.trim() !== a.notes ? notes.trim() : undefined,
+        cat: cat !== (a.cat || '') ? cat : undefined,
+        share: relatedChanged ? share : undefined,
+        biz: relatedChanged ? (share === 'Personal' ? [] : data.getAll('biz').map(String)) : share !== 'Personal' ? diff('biz', a.biz) : undefined,
+        plc: diff('plc', a.plc),
+        using: diff('uses', linkedItems(ACTIVITY_USING, a.using, list).map((item) => item.key)),
+      });
+    } catch {
+      setError(true);
+    } finally {
+      setSaving(false);
+    }
   };
   return (
     <Popup title={`✏️ ${a.name}`} onClose={onClose}>
       <form onSubmit={submit} className="act-edit">
         <label>🧩 Name<input value={name} onChange={(e) => setName(e.target.value)} required autoFocus /></label>
+        <label>👥 Related to<select value={share} onChange={(e) => setShare(e.target.value)}>{['Personal', 'Work', 'Both'].map((side) => <option key={side}>{side}</option>)}</select></label>
+        {share !== 'Personal' ? <div className="mf"><span>🏢 Business or job</span><RefMany f={businessField} initial={a.biz || []} /></div> : null}
         <label><span>🤝 Is delegatable?</span><input type="checkbox" checked={delegatable} onChange={(e) => setDelegatable(e.target.checked)} /></label>
         <label>⏱️ Duration (min)<input type="text" inputMode="decimal" value={mins} onChange={(e) => { if (/^\d*\.?\d*$/.test(e.target.value)) setMins(e.target.value); }} placeholder="e.g. 3" /></label>
         <label>🧩 Life area<select value={cat} onChange={(e) => setCat(e.target.value)}><option value="">—</option>{[...new Set([...cats, ...(a.cat ? [a.cat] : [])])].map((c) => <option key={c} value={c}>{catLabel(c)}</option>)}</select></label>
         <div className="mf"><span>🖼️ Photo</span> <CheckPhoto p={photo} onSet={setPhoto} /></div>
+        <div className="mf"><span>📍 Places</span><RefMany f={placesField} initial={a.plc || []} /></div>
+        <div className="mf"><span>🧰 Using <span className="mu">(optional)</span></span><LinksInput f={ACTIVITY_USING} initial={a.using || []} /></div>
         <label className="fnotes">🗒️ Notes <span className="mu">(optional)</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="How you do it, what you need, tips…" /></label>
         <p className="mu" style={{ margin: 0 }}>Changes it in all {a.uses.length} place{a.uses.length === 1 ? '' : 's'}: {a.uses.map((u) => (u.main ? '' : '↳ ') + u.where).join(', ')}.{a.uses.some((u) => u.main && u.k === 'sch') ? ' A 🗓️ Current schedule activity keeps its start and end time.' : ''}</p>
+        {error ? <p role="alert">Could not save activity changes. Try again.</p> : null}
         <div className="modal-act">
           <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={onClose}>Cancel</button>
-          <button className="btn">Save everywhere</button>
+          <button className="btn" disabled={saving}>{saving ? 'Saving…' : 'Save everywhere'}</button>
         </div>
       </form>
     </Popup>

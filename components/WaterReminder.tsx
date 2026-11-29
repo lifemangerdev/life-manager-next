@@ -38,7 +38,7 @@ export function WaterReminder() {
     if (!on) return;
     const check = () => {
       const d = new Date(), now = minNow(d), L = live.current;
-      if (Date.now() < snooze.current || dndOn(L.prof || {}, d)) return;
+      if (Date.now() < snooze.current || dndOn(L.prof)) return;
       let last: number | null = null;
       try { const v = JSON.parse(localStorage.getItem(LAST) || 'null'); if (v?.day === today()) last = v.m; } catch {}
       const r = waterDue({ now, wake: L.wake, sleep: L.sleep, goal: L.goal, drunk: L.drunk, last, meals: L.meals });

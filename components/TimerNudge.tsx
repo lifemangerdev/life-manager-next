@@ -35,7 +35,7 @@ export function TimerNudge({ go }: { go?: (tab: string, sub: string) => void }) 
   const sleep = timeOf(/\b(sleep|bed ?time|go to bed)\b/i) ?? toMin(S.prof?.sleepAt || '23:00')!;
   const live = useRef({ wake, sleep, prof: S.prof });
   live.current = { wake, sleep, prof: S.prof };
-  const quiet = (d: Date) => !awakeAt(minsNow(d), live.current.wake, live.current.sleep) || dndOn(live.current.prof || {}, d);
+  const quiet = (d: Date) => !awakeAt(minsNow(d), live.current.wake, live.current.sleep) || dndOn(live.current.prof);
   // 📱 the phone's own notifications: every 5 minutes from the idle mark, for an hour (cancelled when a timer starts)
   const schedulePhone = () => {
     if (!native()) return;

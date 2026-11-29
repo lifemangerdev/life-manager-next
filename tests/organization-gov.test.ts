@@ -65,6 +65,7 @@ it('asks for the organization type before opening the add form on All', async ()
   };
   try {
     await act(async () => root.render(h(Organization)));
+    await click(el, '🗂️ All');
     for (const [label, type] of [
       ['Business / For profit', 'Company (for profit)'],
       ['Gov', 'Government'],

@@ -88,9 +88,11 @@ td{padding:8px;border-bottom:1px solid var(--bd)}.done td:not(:last-child){text-
 .cover-emoji{position:absolute;right:6%;top:50%;transform:translateY(-50%) rotate(-6deg);font-size:clamp(64px,10vw,110px);filter:drop-shadow(0 6px 14px rgba(0,0,0,.25))}
 .cover-act{position:absolute;right:10px;bottom:10px;display:flex;gap:6px;opacity:0;transition:opacity .15s}
 .cover:hover .cover-act,.cover-act:focus-within{opacity:1}@media(hover:none){.cover-act{opacity:1}}
+.cover-edit-visible .cover-act{left:10px;justify-content:flex-end;flex-wrap:wrap;opacity:1}
 .cover-act button{font:inherit;font-size:12px;padding:5px 10px;border-radius:8px;border:0;background:rgba(0,0,0,.55);color:#fff;cursor:pointer;backdrop-filter:blur(4px)}.cover-act button:hover{background:rgba(0,0,0,.75)}
 .cover-err{position:absolute;left:10px;bottom:10px;background:var(--sf);color:var(--rd);padding:3px 8px;border-radius:6px}
 .cover-add{display:flex;gap:14px;align-items:center;margin:-6px 0 6px;font-size:12px;opacity:0;transition:opacity .15s}main:hover .cover-add,.cover-add:focus-within{opacity:.8}@media(hover:none){.cover-add{opacity:.8}}
+.cover-add.cover-edit-visible{flex-wrap:wrap;opacity:1}
 .macros{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px 16px;margin-top:12px}.macro .row{font-size:13px;margin-bottom:4px}
 .macro-goals{flex-basis:100%;display:flex;flex-wrap:wrap;gap:8px;border:1px solid var(--bd);border-radius:10px;padding:8px 12px 12px;margin:0}.macro-goals legend{font-size:12px;color:var(--mu);padding:0 4px}.macro-goals label{flex:1 1 110px}
 .cbar.io2{display:flex;align-items:flex-end;gap:3px;background:none}.cbar.io2 i{flex:1;width:auto;min-width:0;border-radius:4px 4px 0 0;background:var(--ac)}.cbar.io2 i.out{background:var(--rd);opacity:.8}

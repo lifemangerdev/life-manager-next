@@ -6,7 +6,7 @@ import { NAV } from '@/lib/config';
 import { parseRoute, routePath } from '@/lib/slug';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-const store: any = { S: { prof: {}, me: {} }, list: () => [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off', loginPhone: '', logout() {} };
+const store: any = { S: { prof: {}, me: {} }, list: () => [], add() {}, del() {}, patch() {}, setKey() {}, patchProfile(changes: object) { store.S.prof = { ...store.S.prof, ...changes }; }, replaceAll() {}, vault: 'off', loginPhone: '', logout() {} };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('Habits is called Habit Tracker, at its own address', () => {
@@ -29,6 +29,16 @@ it('general settings sit in a third tab, All', async () => {
   const moved = ['Appearance', 'Google Maps', 'Date, time & week', 'Weather', 'Seasons', 'Currency'];
   for (const x of moved) expect(el.textContent, x).not.toContain(x);
   for (const x of ['Account', 'Reminders', 'Work access', 'Backups']) expect(el.textContent, x).toContain(x);
+  const quiet = el.querySelector('[aria-label="Do Not Disturb"]')!;
+  const [mobile, web] = quiet.querySelectorAll<HTMLInputElement>('input[role="switch"]');
+  await act(async () => { mobile.click(); root.render(h(Settings)); });
+  expect(mobile.checked).toBe(true);
+  expect(web.checked).toBe(false);
+  const off = [...quiet.querySelectorAll('button')].find((button) => button.textContent === 'Turn off for all')!;
+  await act(async () => { off.click(); root.render(h(Settings)); });
+  expect(mobile.checked).toBe(false);
+  expect(web.checked).toBe(false);
+  store.S.prof = {};
   await act(async () => { ([...el.querySelectorAll('button')].find((b) => b.textContent!.includes('🗂️ All')) as HTMLElement).click(); });
   for (const x of [...moved, 'Summer', 'Monsoon', 'Autumn', 'Winter', 'Spring']) expect(el.textContent, x).toContain(x);
   expect(el.textContent).not.toContain('Work access');

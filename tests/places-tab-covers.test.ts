@@ -28,4 +28,19 @@ it('🖼️ Places: each tab has its own cover; 📍 Places keeps the page’s',
   await act(async () => { tab(/Malls/).click(); });
   expect(el.querySelector('.cover-img')).toBeNull();
   expect(el.querySelector('.cover-def')).toBeTruthy();
+  expect(el.querySelector('.cover-edit-visible')?.textContent).toContain('Add tab cover');
+  const prompt = vi.spyOn(window, 'prompt').mockReturnValue('https://example.com/malls.jpg');
+  try {
+    const link = [...el.querySelectorAll<HTMLButtonElement>('.cover-act button')].find((button) => button.textContent?.endsWith('Link'))!;
+    await act(async () => { link.click(); draw(); });
+    expect(src()).toContain('malls.jpg');
+    expect(store.S.covers['places:x>mall'].url).toContain('malls.jpg');
+    await act(async () => { tab(/Hotels/).click(); });
+    expect(src()).toContain('hotels.jpg');
+    expect(el.querySelector('.cover-edit-visible')?.textContent).toContain('Change tab cover');
+  } finally {
+    prompt.mockRestore();
+    await act(async () => root.unmount());
+    el.remove();
+  }
 });

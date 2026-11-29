@@ -19,6 +19,11 @@ describe('phone reminders handed to Android', () => {
     const a = upcomingAlarms(list, { prof: { reminders: 'off' }, ttRun: { start: '2026-11-06T07:50:00', plan: 30, task: 'Read' } }, now);
     expect(a.map((x) => x.title)).toEqual(["⏱️ Time's up: Read"]);
   });
+  it('uses mobile Do Not Disturb for phone reminders even when the browser setting differs', () => {
+    expect(upcomingAlarms(list, { prof: { dndMobile: 'off', dndWeb: 'on' } }, now).some((alarm) => alarm.name === 'Gym')).toBe(true);
+    const quiet = upcomingAlarms(list, { prof: { dndMobile: 'on', dndWeb: 'off' }, ttRun: { start: '2026-11-06T07:50:00', plan: 30, task: 'Read' } }, now);
+    expect(quiet.map((alarm) => alarm.title)).toEqual(["⏱️ Time's up: Read"]);
+  });
   it('gives each reminder a stable id', () => { expect(alarmId('x')).toBe(alarmId('x')); expect(alarmId('x')).not.toBe(alarmId('y')); });
 });
 

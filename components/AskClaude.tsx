@@ -7,7 +7,8 @@ import { useScope } from '@/lib/scope';
 import { C } from '@/lib/config';
 import { sectionLabel } from '@/lib/askdata';
 import type { AskAction } from '@/lib/askwrite';
-import { directSettingCommand, settingAction } from '@/lib/askSettings';
+import { ASK_SETTINGS, directSettingCommand, settingAction, type SettingAction } from '@/lib/askSettings';
+import { dndPatch } from '@/lib/dnd';
 import { MiniMarkdown } from './MiniMarkdown';
 import { AttImg } from './Crud';
 import { askPhotos } from '@/lib/askPhotos';
@@ -25,6 +26,8 @@ import { startCountdown, stopCountdown } from '@/lib/countdown';
 
 // the website answers; the Android app (its own static copy) asks the website
 const ENDPOINT = () => ((window as any).Capacitor?.isNativePlatform?.() ? 'https://life-manager-next.vercel.app/api/ask' : '/api/ask');
+const profileSettingPatch = (setting: SettingAction) =>
+  setting.key === 'dnd' ? dndPatch('all', setting.value === 'on') : { [setting.key]: setting.value };
 
 // ✍️ an answer can carry proposed adds / changes, each saved only when you tap Apply
 type Act = AskAction & { state?: 'done' | 'skip' };
@@ -167,8 +170,8 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
     setQ(''); setErr('');
     const setting = directSettingCommand(text);
     if (setting) {
-      patchProfile({ [setting.key]: setting.value });
-      const answer = `Do Not Disturb is now ${setting.value}.`;
+      patchProfile(profileSettingPatch(setting));
+      const answer = `${ASK_SETTINGS[setting.key]} is now ${setting.value}.`;
       setMsgs([...next, { role: 'assistant', content: answer }]);
       if (said !== undefined) void speak(answer);
       return;
@@ -210,7 +213,7 @@ export function AskClaude({ go }: { go?: (tab: string, sub: string) => void } = 
     if (a.op === 'setting') {
       const setting = settingAction(a.key, a.value);
       if (!setting) { mark(mi, ai2, 'skip'); return; }
-      patchProfile({ [setting.key]: setting.value });
+      patchProfile(profileSettingPatch(setting));
       mark(mi, ai2, 'done');
       return;
     }

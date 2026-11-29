@@ -40,11 +40,11 @@ export function upcomingAlarms(list: (k: string) => any[], S: any, now = new Dat
     const start = at(day, from);
     if (Number.isNaN(start)) return;
     const when = start - lead * 60000;
-    if (when <= now.getTime() || dndOn(prof, new Date(when))) return;
+    if (when <= now.getTime()) return;
     const key = `${day}|${from}|${String(name).trim().toLowerCase()}`;
     if (!out.has(key)) out.set(key, { key, at: when, title: `⏰ ${name}`, body: `Starts at ${fmtTime(from)}${to ? ' ~ ' + fmtTime(to) : ''}`, name, start, go, say: withName(spokenFor({ name, from }, lead, fmtTime), firstName(S.me)) });
   };
-  if (prof.reminders !== 'off') {
+  if (prof.reminders !== 'off' && !dndOn(prof, 'mobile')) {
     for (let n = 0; n <= DAYS_AHEAD; n++) {
       const d = new Date(now); d.setDate(d.getDate() + n);
       const day = ld(d);
@@ -87,6 +87,7 @@ export function NativeAlarms() {
   const latest = useRef({ S, list });
   latest.current = { S, list };
   const sig = useRef('');
+  const pendingSync = useRef(Promise.resolve());
   // a new day brings its reminders into the window: checked again every hour, and when the app is opened again
   const [tick, setTick] = useState(0);
   useEffect(() => {
@@ -99,29 +100,32 @@ export function NativeAlarms() {
   }, []);
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
-    const t = setTimeout(async () => {
-      try {
-        ready ??= setUp();
-        if (!(await ready)) return;
-        const { LocalNotifications } = await import('@capacitor/local-notifications');
-        const alarms = upcomingAlarms(latest.current.list, latest.current.S);
-        const speakOn = latest.current.S.prof?.remSpeak !== 'off';
-        const next = JSON.stringify([speakOn, alarms.map((a) => [a.key, a.at, a.title, a.body, a.say])]);
-        if (next === sig.current) return;
-        sig.current = next;
-        const pending = await LocalNotifications.getPending();
-        if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
-        if (alarms.length) {
-          await LocalNotifications.schedule({
-            notifications: alarms.map((a) => ({ id: alarmId(a.key), title: a.title, body: a.body, channelId: CHANNEL, schedule: { at: new Date(a.at), allowWhileIdle: true }, autoCancel: true })),
-          });
+    const t = setTimeout(() => {
+      // Finish any previous reschedule before applying the latest preferences.
+      pendingSync.current = pendingSync.current.then(async () => {
+        try {
+          ready ??= setUp();
+          if (!(await ready)) return;
+          const { LocalNotifications } = await import('@capacitor/local-notifications');
+          const alarms = upcomingAlarms(latest.current.list, latest.current.S);
+          const speakOn = latest.current.S.prof?.remSpeak !== 'off';
+          const next = JSON.stringify([speakOn, alarms.map((a) => [a.key, a.at, a.title, a.body, a.say])]);
+          if (next === sig.current) return;
+          const pending = await LocalNotifications.getPending();
+          if (pending.notifications.length) await LocalNotifications.cancel({ notifications: pending.notifications.map((n) => ({ id: n.id })) });
+          if (alarms.length) {
+            await LocalNotifications.schedule({
+              notifications: alarms.map((a) => ({ id: alarmId(a.key), title: a.title, body: a.body, channelId: CHANNEL, schedule: { at: new Date(a.at), allowWhileIdle: true }, autoCancel: true })),
+            });
+          }
+          // and read out as it rings (Settings › Reminders can turn that off); an app without this part just doesn't speak
+          await SpeakAlarms.set({ alarms: speakOn ? alarms.filter((a) => a.say).map((a) => ({ id: alarmId(a.key), at: a.at, text: a.say! })) : [] }).catch((e) => console.warn('Spoken reminders unavailable.', e));
+          sig.current = next;
+        } catch (e) {
+          console.error('Could not set the phone reminders.', e);
         }
-        // and read out as it rings (Settings › Reminders can turn that off); an app without this part just doesn't speak
-        await SpeakAlarms.set({ alarms: speakOn ? alarms.filter((a) => a.say).map((a) => ({ id: alarmId(a.key), at: a.at, text: a.say! })) : [] }).catch((e) => console.warn('Spoken reminders unavailable.', e));
-      } catch (e) {
-        console.error('Could not set the phone reminders.', e);
-      }
-    }, 3000);
+      });
+    }, dndOn(S.prof, 'mobile') ? 0 : 3000);
     return () => clearTimeout(t);
   }, [S, tick]);
   return null;
