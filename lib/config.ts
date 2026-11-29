@@ -336,6 +336,7 @@ const MEAL_TYPES = MEAL_SLOTS.map(([, l]) => l);
 const NOT_MET_PICK: Partial<Field> = { opt: true, from: [['nm', 'name']], sl: (r) => [].concat(r.roles || []).join(', '), logoFrom: ['nm', 'name', 'photo'] };
 // Doc checklist: is a photocopy / the original ready to hand over?
 const READY_F = [
+  f('updated', 'Updated?', '✅', 'checkbox', { mini: true }),
   f('copy', 'Photo copy ready?', '🖨️', 'checkbox', { yn: ['Ready', 'Not ready'], mini: true }),
   f('orig', 'Original card ready?', '🪪', 'checkbox', { yn: ['Ready', 'Not ready'], mini: true }),
 ];

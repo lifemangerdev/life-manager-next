@@ -79,7 +79,7 @@ export function GroupByView({ k, fields, rows, onOpen, nameOf, photoF, readOnly 
  * come first in its group, right there; a row can be in several groups (`groupOf` gives a list), and one in none goes in `none`, last.
  */
 export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, groupExtra, none, mark, onOpen, img, onMove, badge, onReorder, subOf, subsOf, subLabel, groupOrder, nameOf }: {
-  k: string; rows: any[]; groupOf: (r: any) => string | string[]; groupLabel?: (g: string) => ReactNode; none: string;
+  k: string; rows: any[]; groupOf: (r: any) => string | string[]; groupLabel?: (g: string, rows: any[]) => ReactNode; none: string;
   /** a 📌 / ⭐ to mark a row (marked ones first); without it, none */
   mark?: { field: string; on: string; off: string; word: string; done?: string }; onOpen: (r: any) => void; img: (r: any) => ReactNode;
   groupExtra?: (g: string) => ReactNode; extraGroups?: string[];
@@ -146,7 +146,7 @@ export function GroupedCards({ k, rows, extraGroups = [], groupOf, groupLabel, g
         const subs = subOf && grp !== none ? [...new Set([...(subsOf?.(grp) || []), ...all.map((r) => subIn(r, grp))])].filter(Boolean).sort((a, b) => a.localeCompare(b)) : [];
         return (
           <section key={grp} className={'card role-c' + (onMove && sort.dragging && sort.at?.group === grp ? ' drop-into' : '')} {...(onMove ? sort.zone(grp, items.length) : {})}>
-            <h4><FoldBtn folded={folds.is(`grp:${k}:${grp}`)} onFlip={() => folds.flip(`grp:${k}:${grp}`)} label={grp} />{grp === none ? <span className="mu">{grp}</span> : groupLabel ? groupLabel(grp) : grp} <small className="mu">{all.length}{marked && mark ? ` · ${mark.on} ${marked}` : ''}</small></h4>
+            <h4><FoldBtn folded={folds.is(`grp:${k}:${grp}`)} onFlip={() => folds.flip(`grp:${k}:${grp}`)} label={grp} />{grp === none ? <span className="mu">{grp}</span> : groupLabel ? groupLabel(grp, all) : grp} <small className="mu">{all.length}{marked && mark ? ` · ${mark.on} ${marked}` : ''}</small></h4>
             {folds.is(`grp:${k}:${grp}`) ? null : <>
             {groupExtra?.(grp)}
             {list(grp, items)}

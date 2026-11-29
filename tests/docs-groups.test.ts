@@ -4,7 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
-const data: Record<string, any[]> = { adh: [{ id: 1, no: '1234' }], psp: [{ id: 2, no: 'P1' }], msh: [{ id: 3, qual: '10th' }] };
+const data: Record<string, any[]> = { adh: [{ id: 1, no: '1234' }], psp: [{ id: 2, no: 'P1', updated: true }], msh: [{ id: 3, qual: '10th' }] };
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey(k: string, value: unknown) { store.S[k] = value; }, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
@@ -20,11 +20,17 @@ it('🪪 Docs is one page divided into Government docs and Other docs', async ()
   // each document type is a card: saved or not yet; one opens as its page
   const aadhaar = el.querySelector('[aria-label="Open Aadhaar Card"]') as HTMLButtonElement;
   expect(aadhaar.textContent).toContain('1 saved');
+  expect(aadhaar.textContent).toContain('1 to update');
+  expect(el.querySelector('[aria-label="Open Passport"]')?.textContent).not.toContain('to update');
   expect((el.querySelector('[aria-label="Open Voter ID"]') as HTMLElement).textContent).toContain('Not added yet');
   await act(async () => { aadhaar.click(); });
   const previews = document.querySelector('.doc-cardx .doc-previews')!;
   expect(previews.textContent).toContain('No document');
   expect(previews.textContent).toContain('No photo');
+  expect(document.querySelector('.doc-cardx .doc-tags')?.textContent).toContain('Needs update');
+  const edit = el.querySelector<HTMLButtonElement>('.doc-acts button[aria-label^="Edit"]')!;
+  await act(async () => edit.click());
+  expect(document.querySelector<HTMLInputElement>('.modal input[name="updated"]')?.checked).toBe(false);
 });
 
 it('🏛️ government docs are separate for Personal and Work', async () => {

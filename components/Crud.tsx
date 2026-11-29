@@ -347,7 +347,7 @@ function AttActions({ att }: { att: any }) {
  * 👁️ ⬇️ 📤 A row's file, as icon buttons (shown on hover with the row's other actions): preview it, download it, or share
  * it (the phone's / browser's share sheet with the file itself; a link is shared as its address). Without sharing, it downloads.
  */
-export function AttQuickActs({ att, name }: { att: any; name?: string }) {
+export function AttQuickActs({ att, name, labeled = false }: { att: any; name?: string; labeled?: boolean }) {
   const [src, setSrc] = useState('');
   useEffect(() => {
     if (!src) return;
@@ -371,8 +371,8 @@ export function AttQuickActs({ att, name }: { att: any; name?: string }) {
   };
   return (
     <>
-      <button type="button" className="x" title={`Preview ${label}`} aria-label={`Preview ${label}`} onClick={async (e) => { e.stopPropagation(); if (att.url) openAtt(att); else setSrc(await attBlobUrl(att)); }}>👁️</button>
-      {att.url ? null : <button type="button" className="x" title={`Download ${label}`} aria-label={`Download ${label}`} onClick={(e) => { e.stopPropagation(); void downloadAtt(att); }}>⬇️</button>}
+      <button type="button" className={labeled ? "fclear" : "x"} title={`Preview ${label}`} aria-label={`Preview ${label}`} onClick={async (e) => { e.stopPropagation(); if (att.url) openAtt(att); else setSrc(await attBlobUrl(att)); }}>👁️{labeled ? " Preview" : null}</button>
+      {att.url ? null : <button type="button" className={labeled ? "fclear" : "x"} title={`Download ${label}`} aria-label={`Download ${label}`} onClick={(e) => { e.stopPropagation(); void downloadAtt(att); }}>⬇️{labeled ? " Download" : null}</button>}
       <button type="button" className="x" title={`Share ${label}`} aria-label={`Share ${label}`} onClick={(e) => { e.stopPropagation(); void share(); }}>📤</button>
       {src ? (
         <div className="modal-bg top" onClick={(e) => { e.stopPropagation(); setSrc(''); }}>

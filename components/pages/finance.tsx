@@ -2081,7 +2081,7 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
         { label: 'By payment recurring', ic: '🔁', render: (rows: any[], act: any) => (
           <GroupedCards k="bud" rows={rows} none="Not set"
             groupOf={(r) => r.rec || 'Monthly'}
-            groupLabel={(g) => `${({ 'One-time': '1️⃣', Daily: '📆', Weekly: '🗓️', Monthly: '🌙', Quarterly: '🔂', Yearly: '🎂', 'Every 5 years': '⏳' } as Record<string, string>)[g] || '🔁'} ${g}`}
+            groupLabel={(g, items) => `${({ 'One-time': '1️⃣', Daily: '📆', Weekly: '🗓️', Monthly: '🌙', Quarterly: '🔂', Yearly: '🎂', 'Every 5 years': '⏳' } as Record<string, string>)[g] || '🔁'} ${g} (${money(items.reduce((total, item) => total + totalCurrent(item), 0))})`}
             extraGroups={RECUR} groupOrder={RECUR}
             onOpen={(r) => openBudget(r, act.edit)}
             // ✋ dragged into another card, an item is paid that often instead

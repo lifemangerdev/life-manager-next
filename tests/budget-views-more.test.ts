@@ -2,11 +2,12 @@
 import { createElement as h, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
+import { money } from '@/lib/util';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const rows: Record<string, any[]> = {
   bud: [
-    { id: 1, name: 'Notebook', share: 'Personal', rec: 'Monthly', pcatg: ['Stationery'], area: 'Study', lim: 100 },
+    { id: 1, name: 'Notebook', cur: 50, qty: 2, share: 'Personal', rec: 'Monthly', pcatg: ['Stationery'], area: 'Study', lim: 100 },
     { id: 2, name: 'Headphones', share: 'Personal', rec: 'One-time', pcatg: ['Electronics', 'Music'], area: 'Health › Fitness', lim: 3000 },
     { id: 3, name: 'Netflix', share: 'Personal', rec: 'Yearly', lim: 1500 },
   ],
@@ -38,7 +39,8 @@ it('Budget offers views by life area and payment recurring', async () => {
   await view(/By payment recurring/);
   const rc = cards(el).map(([g]) => g.replace(/^\S+\s/, ''));
   // in the order things repeat, not A–Z
-  expect(rc.slice(0, 7)).toEqual(['One-time', 'Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years']);
+  const periods = ['One-time', 'Daily', 'Weekly', 'Monthly', 'Quarterly', 'Yearly', 'Every 5 years'];
+  expect(rc.slice(0, 7)).toEqual(periods.map((period) => `${period} (${money(period === 'Monthly' ? 100 : 0)})`));
   await act(async () => { root.unmount(); });
 });
 

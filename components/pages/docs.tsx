@@ -139,25 +139,30 @@ function DocCards({ k, rows, act, inBudget }: { k: string; rows: any[]; act: { e
       {rows.map((r) => {
         const { image, pdf } = docFiles(r);
         const documentFile = pdf || (String(r.att?.type || '').startsWith('image/') ? null : r.att);
-        const primary = documentFile || image;
         const exp = expiryOf(r), name = docTitle(k, r);
         const sub = [r.qual, r.board, r.year, r.kind, r.cls].filter(Boolean).join(' · ');
         return (
           <article key={r.id} className="doc-cardx">
             <div className="doc-previews">
-              <button type="button" className="doc-thumb" onClick={() => act.edit(r)} aria-label={`Edit document for ${name}`}>
-                <small className="doc-thumb-name">Document</small>
-                {pdf ? <DocPdfPreview key={pdf.id} pdf={pdf} revision={r.edited} />
-                  : <span className="doc-thumb-ic" aria-hidden="true">{documentFile ? (documentFile.url ? '🔗' : '📎') : '📄'}</span>}
-                <small className="doc-thumb-name">{documentFile ? documentFile.name || 'Attachment' : 'No document'}</small>
-              </button>
-              <button type="button" className="doc-thumb" onClick={() => act.edit(r)} aria-label={`Edit photo for ${name}`}>
-                <small className="doc-thumb-name">Photo</small>
-                {image ? <AttImg att={image} alt="Document photo" /> : <>
-                  <span className="doc-thumb-ic" aria-hidden="true">🖼️</span>
-                  <small className="doc-thumb-name">No photo</small>
-                </>}
-              </button>
+              <section className="doc-file-panel" aria-label="Document file">
+                <button type="button" className="doc-thumb" onClick={() => act.edit(r)} aria-label={`Edit document for ${name}`}>
+                  <small className="doc-thumb-name">Document</small>
+                  {pdf ? <DocPdfPreview key={pdf.id} pdf={pdf} revision={r.edited} />
+                    : <span className="doc-thumb-ic" aria-hidden="true">{documentFile ? (documentFile.url ? '🔗' : '📎') : '📄'}</span>}
+                  <small className="doc-thumb-name">{documentFile ? documentFile.name || 'Attachment' : 'No document'}</small>
+                </button>
+                <div className="doc-file-acts"><AttQuickActs att={documentFile} name={`${name} document`} labeled /></div>
+              </section>
+              <section className="doc-file-panel" aria-label="Image file">
+                <button type="button" className="doc-thumb" onClick={() => act.edit(r)} aria-label={`Edit photo for ${name}`}>
+                  <small className="doc-thumb-name">Photo</small>
+                  {image ? <AttImg att={image} alt="Document photo" /> : <>
+                    <span className="doc-thumb-ic" aria-hidden="true">🖼️</span>
+                    <small className="doc-thumb-name">No photo</small>
+                  </>}
+                </button>
+                <div className="doc-file-acts"><AttQuickActs att={image} name={`${name} photo`} labeled /></div>
+              </section>
             </div>
             <div className="doc-body">
               <b className="doc-name">{name}</b>
@@ -165,6 +170,7 @@ function DocCards({ k, rows, act, inBudget }: { k: string; rows: any[]; act: { e
               {sub ? <span className="mu doc-sub">{sub}</span> : null}
               {r.by ? <span className="mu doc-sub">🏛️ {String(r.by)}</span> : null}
               <span className="doc-tags">
+                {!r.updated ? <span className="tag warn">⚠️ Needs update</span> : null}
                 {exp ? <span className={exp.cls}>{exp.t}</span> : null}
                 {r.copy ? <span className="tag">🖨️ Copy ready</span> : null}
                 {r.orig ? <span className="tag">🪪 Original ready</span> : null}
@@ -172,8 +178,6 @@ function DocCards({ k, rows, act, inBudget }: { k: string; rows: any[]; act: { e
               </span>
             </div>
             <div className="doc-acts">
-              <AttQuickActs att={primary} name={name} />
-              {image && documentFile ? <AttQuickActs att={image} name={`${name} photo`} /> : null}
               <button type="button" className="x" title={`Edit ${name}`} aria-label={`Edit ${name}`} onClick={() => act.edit(r)}>✏️</button>
               <button type="button" className="x" title={`Delete ${name}`} aria-label={`Delete ${name}`} onClick={() => act.remove(r)}>🗑️</button>
             </div>
@@ -333,6 +337,7 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
             <div className="doc-grid">
               {grp.items.map((d) => {
                 const rows = d.page ? [] : rowsOf(d), due = expiry(rows);
+                const pending = rows.filter((row) => !row.updated).length;
                 const color = folderStyle(d)?.color;
                 const style = color ? { borderColor: color, backgroundColor: `color-mix(in srgb, ${color} 18%, var(--sf))` } : undefined;
                 return (
@@ -340,6 +345,7 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
                     <span className="doc-ic" aria-hidden>{d.i}</span>
                     <b>{folderName(d)}</b>
                     <span className="mu">{d.page ? 'Photos' : rows.length ? `✅ ${rows.length} saved` : '＋ Not added yet'}</span>
+                    {pending ? <span className="tag warn">⚠️ {pending} to update</span> : null}
                     {due ? <span className={`tag${due.days < 0 ? ' bad' : ''}`}>{due.days < 0 ? '⌛ Expired' : `⌛ Expires in ${due.days} d`}</span> : null}
                   </button>
                 );

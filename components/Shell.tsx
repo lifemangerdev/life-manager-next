@@ -1,6 +1,6 @@
 'use client';
 import { ComponentType, FormEvent, useDeferredValue, lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { FONTS, NAV, Scope, THEMES } from '@/lib/config';
+import { DOC_LINKS, FONTS, NAV, onSide, Scope, THEMES } from '@/lib/config';
 import { INNER_TABS } from '@/lib/innerTabs';
 import { parseRoute, parseRouteScope, routePath } from '@/lib/slug';
 import { PhotoZoom } from './PhotoZoom';
@@ -505,6 +505,9 @@ function AppShell() {
   const { S, setKey, saveError, saveStatus, retrySync, syncedAt, readOnly } = useStore();
   // (the sidebar shows every page: no favorites row or All pages switch)
   const scope = useScope();
+  const docsNeedUpdate = DOC_LINKS.some(([key]) => (S?.[key] || []).some((doc: any) =>
+    !doc.updated && (scope === 'all' || (key === 'cdoc' ? onSide(doc, scope) : scope === 'life')),
+  ));
   useEffect(() => {
     if (readOnly) return;
     const urlScope = parseRouteScope(location.pathname);
@@ -743,6 +746,7 @@ function AppShell() {
                 }}
               >
                 {n.i}<span className="lbl"> {t(n.t)}</span>
+                {n.k === 'docs' && docsNeedUpdate ? <span role="img" aria-label="Documents need updating" title="Documents need updating"> ⚠️</span> : null}
                 {multi ? <span className="ch">{isOpen ? '▾' : '▸'}</span> : null}
               </button>
               {isOpen ? (
