@@ -1,7 +1,24 @@
 'use client';
 import React, { ClipboardEvent, KeyboardEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { blankSheet, cellName, clearLine, colName, deleteCol, deleteRow, evaluate, insertCols, insertRows, pasteInto, Sheet, showValue, toCSV } from '@/lib/sheet';
+import { blankSheet, cellName, clearLine, colName, deleteCol, deleteRow, evaluate, insertCols, insertRows, pasteInto, type CellFmt, Sheet, showValue, toCSV } from '@/lib/sheet';
 import { downloadText } from '@/lib/contacts-io';
+
+const textToggles = [
+  { key: 'b', label: 'Bold', sample: <b>B</b> },
+  { key: 'italic', label: 'Italic', sample: <i>I</i> },
+  { key: 'underline', label: 'Underline', sample: <u>U</u> },
+  { key: 'strike', label: 'Strikethrough', sample: <s>S</s> },
+] as const;
+
+function cellTextStyle(fmt?: CellFmt): React.CSSProperties | undefined {
+  if (!fmt) return;
+  return {
+    color: fmt.fg,
+    fontWeight: fmt.b ? 700 : undefined,
+    fontStyle: fmt.italic ? 'italic' : undefined,
+    textDecorationLine: [fmt.underline && 'underline', fmt.strike && 'line-through'].filter(Boolean).join(' ') || undefined,
+  };
+}
 
 /**
  * 📊 A spreadsheet in a note: type in cells (numbers, text or =formulas like =SUM(A1:A5)), move with Enter / Tab / arrows,
@@ -15,7 +32,7 @@ export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet
   const [line, setLine] = useState<{ axis: 'r' | 'c'; i: number } | null>(null);
   const lineDo = (fn: (cur: Sheet) => Sheet, after: { axis: 'r' | 'c'; i: number } | null = line) => { setS(fn); setLine(after); };
   const vals = useMemo(() => evaluate(s), [s]);
-  const boxes = useRef(new Map<string, HTMLInputElement>());
+  const boxes = useRef(new Map<string, HTMLInputElement | HTMLTextAreaElement>());
   // saved a moment after the last change (and when it closes)
   const latest = useRef(s);
   latest.current = s;
@@ -34,9 +51,8 @@ export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet
     if (v === '') delete cells[key]; else cells[key] = v;
     return { ...cur, cells };
   });
-  // 🎨 the cell's fill, text colour and bold
   const fmtAt = (s.fmt || {})[at] || {};
-  const setFmt = (key: string, ch: Partial<{ bg: string; fg: string; b: boolean }> | null) => setS((cur) => {
+  const setFmt = (key: string, ch: CellFmt | null) => setS((cur) => {
     const fmt = { ...(cur.fmt || {}) };
     const next = ch === null ? {} : { ...(fmt[key] || {}), ...ch };
     (Object.keys(next) as (keyof typeof next)[]).forEach((k) => { if (!next[k]) delete next[k]; });
@@ -48,7 +64,7 @@ export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet
     setSel({ r: rr, c: cc });
     setTimeout(() => boxes.current.get(cellName(rr, cc))?.focus(), 0);
   };
-  const onKey = (e: KeyboardEvent<HTMLInputElement>, r: number, c: number) => {
+  const onKey = (e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>, r: number, c: number) => {
     const box = e.currentTarget, atStart = box.selectionStart === 0 && box.selectionEnd === 0, atEnd = box.selectionStart === box.value.length;
     if (e.key === 'Enter') { e.preventDefault(); if (r + 1 >= s.rows) setS((cur) => ({ ...cur, rows: cur.rows + 1 })); go(r + (e.shiftKey ? -1 : 1), c); }
     else if (e.key === 'ArrowDown') { e.preventDefault(); go(r + 1, c); }
@@ -58,7 +74,7 @@ export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet
     else if (e.key === 'Escape') box.blur();
   };
   // a block copied from Excel / Google Sheets (tabs and lines) fills cells from this one
-  const onPaste = (e: ClipboardEvent<HTMLInputElement>, r: number, c: number) => {
+  const onPaste = (e: ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>, r: number, c: number) => {
     const text = e.clipboardData.getData('text/plain');
     if (!/[\t\n]/.test(text.replace(/\n$/, ''))) return;
     e.preventDefault();
@@ -98,11 +114,16 @@ export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet
           onChange={(e) => setCell(at, e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); go(sel.r + 1, sel.c); } }} />
       </div>
       <div className="sheet-tools">
-        {/* the cell you're on: its fill, text colour and bold */}
         <label className="sheet-color" title={`Fill colour of ${at}`}>🎨<input type="color" aria-label={`Fill colour of ${at}`} value={fmtAt.bg || '#ffffff'} onChange={(e) => setFmt(at, { bg: e.target.value })} /></label>
         <label className="sheet-color" title={`Text colour of ${at}`}><b style={{ color: fmtAt.fg || 'inherit' }}>A</b><input type="color" aria-label={`Text colour of ${at}`} value={fmtAt.fg || '#000000'} onChange={(e) => setFmt(at, { fg: e.target.value })} /></label>
-        <button type="button" className={'fclear' + (fmtAt.b ? ' on' : '')} aria-pressed={!!fmtAt.b} title={`Bold ${at}`} onClick={() => setFmt(at, { b: !fmtAt.b })}><b>B</b></button>
-        {fmtAt.bg || fmtAt.fg || fmtAt.b ? <button type="button" className="fclear" title={`Clear ${at}'s colours`} onClick={() => setFmt(at, null)}>⨯ Colours</button> : null}
+        {textToggles.map(({ key, label, sample }) => (
+          <button key={key} type="button" className={'fclear' + (fmtAt[key] ? ' on' : '')}
+            aria-label={`${label} ${at}`} aria-pressed={!!fmtAt[key]} title={`${label} ${at}`}
+            onClick={() => setFmt(at, { [key]: !fmtAt[key] })}>{sample}</button>
+        ))}
+        <button type="button" className={'fclear' + (fmtAt.wrap ? ' on' : '')}
+          aria-pressed={!!fmtAt.wrap} onClick={() => setFmt(at, { wrap: !fmtAt.wrap })}>Wrap text</button>
+        {Object.keys(fmtAt).length ? <button type="button" className="fclear" title={`Clear formatting for ${at}`} onClick={() => setFmt(at, null)}>⨯ Clear formatting</button> : null}
         <button type="button" className="fclear" onClick={() => resize(1, 0)}>＋ Row</button>
         <button type="button" className="fclear" onClick={() => resize(0, 1)}>＋ Column</button>
         <button type="button" className="fclear" onClick={() => shrink(1, 0)} disabled={s.rows <= 1}>− Row</button>
@@ -137,19 +158,27 @@ export function SheetEditor({ sheet, onChange, name = 'sheet' }: { sheet?: Sheet
                 <th className={(r === sel.r ? 'on' : '') + (line?.axis === 'r' && line.i === r ? ' line-on' : '')} onClick={(e) => { if (!(e.target as HTMLElement).closest('.sheet-rh')) setLine({ axis: 'r', i: r }); }} title={`Row ${r + 1}: insert, delete or clear`} style={{ cursor: 'pointer' }}>{r + 1}<span className="sheet-rh" role="separator" aria-orientation="horizontal" aria-label={`Resize row ${r + 1}`} title="Drag to resize · double-click to reset" {...sizer('h', r)} /></th>
                 {Array.from({ length: s.cols }, (_, c) => {
                   const key = cellName(r, c), here = r === sel.r && c === sel.c, v = vals[key];
-                  const raw = s.cells[key] ?? '';
+                  const raw = s.cells[key] ?? '', fmt = s.fmt?.[key];
+                  const value = here ? raw : String(showValue(v ?? (raw.startsWith('=') ? '' : raw)));
+                  const CellInput = fmt?.wrap ? 'textarea' : 'input';
+                  const control = (
+                    <CellInput
+                      style={cellTextStyle(fmt)}
+                      ref={(el: HTMLInputElement | HTMLTextAreaElement | null) => { if (el) boxes.current.set(key, el); else boxes.current.delete(key); }}
+                      aria-label={key}
+                      value={value}
+                      onFocus={() => setSel({ r, c })}
+                      onChange={(e) => setCell(key, e.target.value)}
+                      onKeyDown={(e) => onKey(e, r, c)}
+                      onPaste={(e) => onPaste(e, r, c)}
+                    />
+                  );
                   return (
-                    <td key={c} className={(here ? 'on ' : '') + ((line?.axis === 'r' && line.i === r) || (line?.axis === 'c' && line.i === c) ? 'line-on ' : '') + (typeof v === 'number' ? 'num' : '') + (typeof v === 'string' && v.startsWith('#') ? ' err' : '')} style={(s.fmt || {})[key]?.bg ? { background: (s.fmt || {})[key]!.bg } : undefined}>
-                      <input
-                        style={(s.fmt || {})[key]?.fg || (s.fmt || {})[key]?.b ? { color: (s.fmt || {})[key]?.fg, fontWeight: (s.fmt || {})[key]?.b ? 700 : undefined } : undefined}
-                        ref={(el) => { if (el) boxes.current.set(key, el); else boxes.current.delete(key); }}
-                        aria-label={key}
-                        value={here ? raw : String(showValue(v ?? (raw.startsWith('=') ? '' : raw)))}
-                        onFocus={() => setSel({ r, c })}
-                        onChange={(e) => setCell(key, e.target.value)}
-                        onKeyDown={(e) => onKey(e, r, c)}
-                        onPaste={(e) => onPaste(e, r, c)}
-                      />
+                    <td key={c} className={(here ? 'on ' : '') + ((line?.axis === 'r' && line.i === r) || (line?.axis === 'c' && line.i === c) ? 'line-on ' : '') + (typeof v === 'number' ? 'num' : '') + (typeof v === 'string' && v.startsWith('#') ? ' err' : '')} style={fmt?.bg ? { background: fmt.bg } : undefined}>
+                      {fmt?.wrap ? <div className="sheet-wrap-cell">
+                        <span aria-hidden="true" style={cellTextStyle(fmt)}>{value}{'\u200b'}</span>
+                        {control}
+                      </div> : control}
                     </td>
                   );
                 })}
@@ -172,7 +201,7 @@ export function SheetPreview({ sheet }: { sheet?: Sheet }) {
     <div className="sheet-prev">
       <small className="mu">📊 Sheet · {s.rows} rows × {s.cols} columns{filled ? '' : ' · empty'}</small>
       {filled ? (
-        <table><tbody>{Array.from({ length: rows }, (_, r) => <tr key={r}>{Array.from({ length: cols }, (_, c) => { const v = vals[cellName(r, c)]; return <td key={c} className={typeof v === 'number' ? 'num' : ''}>{String(showValue(v ?? ''))}</td>; })}</tr>)}</tbody></table>
+        <table><tbody>{Array.from({ length: rows }, (_, r) => <tr key={r}>{Array.from({ length: cols }, (_, c) => { const key = cellName(r, c), v = vals[key], fmt = s.fmt?.[key]; return <td key={c} className={typeof v === 'number' ? 'num' : ''} style={fmt ? { ...cellTextStyle(fmt), background: fmt.bg, whiteSpace: fmt.wrap ? 'pre-wrap' : undefined, overflowWrap: fmt.wrap ? 'anywhere' : undefined } : undefined}>{String(showValue(v ?? ''))}</td>; })}</tr>)}</tbody></table>
       ) : null}
     </div>
   );

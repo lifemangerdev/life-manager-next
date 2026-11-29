@@ -4,8 +4,8 @@
  */
 
 /** w / h: a column's width and a row's height in pixels, where they've been dragged (else the usual). */
-/** fmt: a cell's look, by its name: fill (bg), text colour (fg), bold (b). */
-export type CellFmt = { bg?: string; fg?: string; b?: boolean };
+/** fmt: a cell's look, by its name: fill, text colour and text styles. */
+export type CellFmt = { bg?: string; fg?: string; b?: boolean; italic?: boolean; underline?: boolean; strike?: boolean; wrap?: boolean };
 export type Sheet = { rows: number; cols: number; cells: Record<string, string>; w?: Record<string, number>; h?: Record<string, number>; fmt?: Record<string, CellFmt> };
 export const blankSheet = (rows = 20, cols = 8): Sheet => ({ rows, cols, cells: {} });
 

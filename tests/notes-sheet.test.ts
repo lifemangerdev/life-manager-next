@@ -58,7 +58,7 @@ it('a sheet’s columns and rows can be resized by dragging their edge (and rese
   expect((el.querySelectorAll('col')[1] as HTMLElement).style.width).toBe('96px');
 });
 
-it('a sheet’s cells can have a fill colour, a text colour and bold', async () => {
+it('a sheet’s cells save colours and text formatting', async () => {
   const { SheetEditor } = await import('@/components/SheetEditor');
   const saved: any[] = [];
   const el = document.createElement('div'); document.body.append(el);
@@ -67,13 +67,38 @@ it('a sheet’s cells can have a fill colour, a text colour and bold', async () 
   const pick = async (label: string, v: string) => { const i = el.querySelector(`input[aria-label="${label}"]`) as HTMLInputElement; await act(async () => { set.call(i, v); i.dispatchEvent(new Event('input', { bubbles: true })); }); };
   await pick('Fill colour of A1', '#ffee00');
   await pick('Text colour of A1', '#cc0000');
-  await act(async () => { (el.querySelector('button[title="Bold A1"]') as HTMLElement).click(); });
+  for (const label of ['Bold', 'Italic', 'Underline', 'Strikethrough']) {
+    await act(async () => { el.querySelector<HTMLButtonElement>(`button[title="${label} A1"]`)!.click(); });
+  }
   const td = (el.querySelector('table.sheet input[aria-label="A1"]') as HTMLInputElement);
   expect((td.parentElement as HTMLElement).style.background).toMatch(/rgb\(255, 238, 0\)|#ffee00/);
   expect(td.style.color).toMatch(/rgb\(204, 0, 0\)|#cc0000/);
   expect(td.style.fontWeight).toBe('700');
+  expect(td.style.fontStyle).toBe('italic');
+  expect(td.style.textDecorationLine).toBe('underline line-through');
   await act(async () => { await new Promise((r) => setTimeout(r, 500)); });
-  expect(saved.pop().fmt).toEqual({ A1: { bg: '#ffee00', fg: '#cc0000', b: true } });
+  expect(saved.pop().fmt).toEqual({ A1: { bg: '#ffee00', fg: '#cc0000', b: true, italic: true, underline: true, strike: true } });
+});
+
+it('wraps a cell, keeps it editable and saves the wrap setting', async () => {
+  const { SheetEditor } = await import('@/components/SheetEditor');
+  const save = vi.fn();
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  const text = 'A long cell value that wraps onto several lines';
+  await act(async () => { root.render(h(SheetEditor, { sheet: { rows: 2, cols: 2, cells: { A1: text } }, onChange: save })); });
+  const toggle = Array.from(el.querySelectorAll('button')).find((button) => button.textContent === 'Wrap text')!;
+  await act(async () => { toggle.click(); });
+  const cell = el.querySelector<HTMLTextAreaElement>('textarea[aria-label="A1"]')!;
+  expect(cell.value).toBe(text);
+  await act(async () => {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(cell, 'Edited ' + text);
+    cell.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await act(async () => { root.unmount(); });
+  expect(save).toHaveBeenLastCalledWith(expect.objectContaining({ cells: { A1: 'Edited ' + text }, fmt: { A1: { wrap: true } } }));
+  el.remove();
 });
 
 it('clicking a row number or column letter offers insert above / below (left / right), clear and delete', async () => {

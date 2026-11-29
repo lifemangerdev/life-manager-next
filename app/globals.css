@@ -816,11 +816,15 @@ table.sheet tbody th{left:0;top:auto;min-width:38px;width:38px;text-align:center
 table.sheet .sheet-corner{left:0;z-index:2;min-width:38px;width:38px}
 table.sheet th.on{background:var(--acs);color:var(--tx)}
 table.sheet td{border:1px solid var(--bd);padding:0;overflow:hidden}table.sheet td input{height:100%}
-table.sheet td input{width:100%;border:0;border-radius:0;background:transparent;padding:5px 6px;font:inherit;color:var(--tx);min-height:28px;box-shadow:none}
-table.sheet td.num input{text-align:right;font-variant-numeric:tabular-nums}
-table.sheet td.err input{color:var(--rd)}
+table.sheet td :is(input,textarea){width:100%;border:0;border-radius:0;background:transparent;padding:5px 6px;font:inherit;color:var(--tx);min-height:28px;box-shadow:none}
+table.sheet td.num :is(input,textarea){text-align:right;font-variant-numeric:tabular-nums}
+table.sheet td.err :is(input,textarea){color:var(--rd)}
 table.sheet td.on{outline:2px solid var(--ac);outline-offset:-2px;background:color-mix(in srgb,var(--ac) 6%,transparent)}
-table.sheet td input:focus{outline:none}
+table.sheet td :is(input,textarea):focus{outline:none}
+.sheet-wrap-cell{position:relative}
+.sheet-wrap-cell span,.sheet-wrap-cell textarea{box-sizing:border-box;padding:5px 6px;min-height:28px;white-space:pre-wrap;overflow-wrap:anywhere}
+.sheet-wrap-cell span{display:block;visibility:hidden}
+table.sheet td .sheet-wrap-cell textarea{position:absolute;inset:0;height:100%;resize:none;overflow:hidden}
 .sheet-prev{display:flex;flex-direction:column;gap:4px}.sheet-prev table{border-collapse:collapse;font-size:12px;width:100%;table-layout:fixed}.sheet-prev td{border:1px solid var(--bd);padding:2px 5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sheet-prev td.num{text-align:right}
 .sheet-cw{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:3;touch-action:none}.sheet-rh{position:absolute;left:0;bottom:-3px;height:7px;width:100%;cursor:row-resize;z-index:3;touch-action:none}.sheet-cw:hover,.sheet-rh:hover{background:color-mix(in srgb,var(--ac) 45%,transparent)}table.sheet th{position:sticky}table.sheet thead th{overflow:visible}body.sheet-sizing,body.sheet-sizing *{cursor:col-resize!important;user-select:none!important}
 .grp-fold{background:none;border:0;padding:0 4px 0 0;cursor:pointer;color:var(--mu);font-size:13px;line-height:1}.grp-fold:hover{color:var(--ac)}.grp-fold::before{content:'▾'}.grp-fold[aria-expanded="false"]::before{content:'▸'}
