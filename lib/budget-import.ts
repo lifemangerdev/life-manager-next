@@ -1,5 +1,5 @@
 /*
- * Importing budget items from someone else's table (a PDF report, a CSV): columns are found by what their headings mean, since
+ * Importing budget items from someone else's table (a PDF report or spreadsheet): columns are found by what their headings mean, since
  * every source names them differently, and items whose names are already there, or nearly, are left out. Runs on this device.
  */
 export type TextItem = { str: string; x: number; y: number };
@@ -43,28 +43,33 @@ export function tableFromPages(pages: TextItem[][]): Table {
   return { head, rows: rows.filter((r) => r[0]) };
 }
 
-/** A CSV as a table: first line is the heading. */
-export function tableFromCSV(text: string): Table {
+/** Spreadsheet cells with blank rows dropped. The first remaining row holds the headings. */
+export function tableFromCells(cells: unknown[][]): Table {
+  const [head = [], ...rows] = cells.map((row) => row.map((cell) => clean(String(cell ?? '')))).filter((row) => row.some(Boolean));
+  return { head, rows };
+}
+
+/** Delimited spreadsheet text, including quoted cells with embedded line breaks. */
+export function tableFromCSV(text: string, separator = ','): Table {
   const rows: string[][] = [];
   let row: string[] = [], cur = '', q = false;
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (q) { if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; }
     else if (c === '"') q = true;
-    else if (c === ',') { row.push(cur); cur = ''; }
+    else if (c === separator) { row.push(cur); cur = ''; }
     else if (c === '\n' || c === '\r') { if (c === '\r' && text[i + 1] === '\n') i++; row.push(cur); rows.push(row); row = []; cur = ''; }
     else cur += c;
   }
   if (cur || row.length) { row.push(cur); rows.push(row); }
-  const all = rows.filter((r) => r.some((x) => x.trim())).map((r) => r.map(clean));
-  return { head: all[0] || [], rows: all.slice(1) };
+  return tableFromCells(rows);
 }
 
 // what a heading means: first match wins, so the specific ones come first
 const HEADINGS: [string, RegExp][] = [
-  ['lim', /\b(total|amount)\b/i], ['ideal', /\b(cost|price|rate|per (qty|piece|unit))\b/i], ['qty', /\b(qty|quantity|units?)\b/i],
+  ['ideal', /\b(?:unit (?:price|cost)|(?:amount|price|cost) per (?:qty|piece|unit))\b/i], ['lim', /\b(total|amount)\b/i], ['ideal', /\b(cost|price|rate|per (qty|piece|unit))\b/i], ['qty', /\b(qty|quantity|units?)\b/i],
   ['kind', /\b(goods|service)\b/i], ['rec', /\b(buying|recurr|frequency|repeat|billing|payment)\b/i], ['nw', /\b(priority|need|want)\b/i],
-  ['stock', /\bstock\b/i], ['merch', /\b(vendor|merchant|supplier|brand|store|shop)\b/i], ['cat', /\b(category|group)\b/i],
+  ['stock', /\bstock\b/i], ['merch', /\b(vendor|merchant|supplier|brand|store|shop)\b/i], ['pcatg', /\bproduct categor(?:y|ies)\b/i], ['cat', /\b(category|group)\b/i],
   ['tags', /\btags?\b/i], ['notes', /\b(notes?|description|remarks?)\b/i], ['name', /\b(name|item|title|resource|product)\b/i],
 ];
 /** Column index for each budget field, from the table's headings. */
@@ -121,12 +126,14 @@ export function planImport(t: Table, existing: { name?: string }[], cats: { name
     const qty = num(at(r, 'qty')), price = num(at(r, 'ideal')), total = num(at(r, 'lim'));
     const rec = RECURS.find((x) => norm(x) === norm(at(r, 'rec')));
     const kind = at(r, 'kind'), pr = at(r, 'nw'), st = at(r, 'stock'), v = at(r, 'merch'), merch = v && v !== '-' ? [v] : [];
+    const values = (field: string) => [...new Set(at(r, field).split(/[,;|]/).map((value) => value.trim()).filter(Boolean))];
+    const pcatg = values('pcatg');
     plan.rows.push({
       id: firstId + plan.rows.length, created: new Date().toISOString(), ...base, name, cat: catOf(at(r, 'cat')),
       rec: rec || 'One-time', kind: /service/i.test(kind) ? (/goods/i.test(kind) ? 'Both' : 'Service') : 'Goods',
       nw: /good to have|want|optional/i.test(pr) ? 'Want' : 'Need', stock: /^in\b/i.test(st),
       qty: String(qty), ...(price ? { ideal: price } : {}), ...(total || (qty * price) ? { lim: total || qty * price } : {}),
-      merch, notes: at(r, 'notes'), tags: [],
+      merch, notes: at(r, 'notes'), tags: values('tags'), ...(pcatg.length ? { pcatg } : {}),
     });
   });
   return plan;

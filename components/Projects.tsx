@@ -1,5 +1,6 @@
 'use client';
 import { type ComponentPropsWithoutRef, FormEvent, Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { InlineTableCell } from './crud/InlineTableCell';
 import { placeManyIn, usePointerSort } from './PointerSort';
 import {
   addComment, addMember, Comment, createProject, deleteComment, deleteProject, deleteTask, loadProject, loadProjects, Member,
@@ -19,6 +20,12 @@ import { Card, CopyBtn, Empty, FullView, Popup, Stat, Stats } from './ui';
  */
 type Row = Project & { role: Role; sees?: boolean; members: Member[]; tasks: { id: string; status: string }[] };
 const ROLE_L: Record<Role, string> = { owner: '👑 Owner', editor: '✏️ Editor', viewer: '👀 Viewer' };
+const tableInput = (label: string, value: string, type = 'text', required = false) =>
+  <input name="value" aria-label={label} defaultValue={value} type={type} required={required} autoFocus />;
+const tableSelect = (label: string, current: string, options: [string, string][]) =>
+  <select name="value" aria-label={label} defaultValue={current} autoFocus>{options.map(([value, text]) => <option key={value} value={value}>{text}</option>)}</select>;
+const tableValue = (form: HTMLFormElement) => String(new FormData(form).get('value') || '').trim();
+
 const PRI_IC: Record<string, string> = { High: '🔴', Medium: '🟠', Low: '🟢' };
 
 /** Load, then again every 30 seconds while the page is open (others may be changing it too). */
@@ -90,16 +97,27 @@ export function Projects() {
   const table = (rows: Row[]) => (
     <div className="tw"><table>
       <thead><tr><th>Project</th><th>Status</th><th>Progress</th><th>Due</th><th>People</th><th>Your role</th></tr></thead>
-      <tbody>{rows.map((p) => (
-        <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => setOpen(p.id)}>
-          <td className="tname">{covers[p.id] ? <img src={covers[p.id]} alt="" className="logo" /> : null}<b>📁 {p.name}</b>{p.role !== 'owner' ? <small className="mu"> · by {who(p.owner_email)}</small> : null}</td>
-          <td>{p.status}</td>
+      <tbody>{rows.map((p) => {
+        const save = (field: 'name' | 'status' | 'due_on') => p.role === 'viewer' ? undefined : async (form: HTMLFormElement) => {
+          const value = tableValue(form);
+          if (field === 'name' && !value) return 'Enter a project name.';
+          await updateProject(p.id, { [field]: field === 'due_on' ? value || null : value });
+          await reload();
+        };
+        return <tr key={p.id} onClick={(e) => {
+          if (!(e.target as HTMLElement).closest('[data-cell-editable], button')) setOpen(p.id);
+        }}>
+          <InlineTableCell label="Project" className="tname" editor={tableInput('Project', p.name, 'text', true)} save={save('name')}>
+            {covers[p.id] ? <img src={covers[p.id]} alt="" className="logo" /> : null}<b>📁 {p.name}</b>{p.role !== 'owner' ? <small className="mu"> · by {who(p.owner_email)}</small> : null}
+            <button type="button" className="x name-open" aria-label={`Open ${p.name}`} onClick={() => setOpen(p.id)}>📄</button>
+          </InlineTableCell>
+          <InlineTableCell label="Status" editor={tableSelect('Status', p.status, PROJECT_STATUSES.map((status) => [status, status]))} save={save('status')}>{p.status}</InlineTableCell>
           <td>{done(p)} / {p.tasks.length} <span className="mu">({progress(p.tasks)}%)</span></td>
-          <td>{p.due_on ? fmtDate(p.due_on) : <span className="mu">—</span>}</td>
+          <InlineTableCell label="Due" editor={tableInput('Due', p.due_on || '', 'date')} save={save('due_on')}>{p.due_on ? fmtDate(p.due_on) : '—'}</InlineTableCell>
           <td>{p.members.length + 1}</td>
           <td>{ROLE_L[p.role]}</td>
-        </tr>
-      ))}</tbody>
+        </tr>;
+      })}</tbody>
     </table></div>
   );
   const listV = (rows: Row[]) => (
@@ -226,6 +244,7 @@ function ProjectPage({ p, cover, me, guest, onClose, onChanged }: { p: Row; cove
       {!data ? <p className="mu">Loading…</p> : tab === 'board' ? (
         <ProjectTasks tasks={tasks} people={people} canEdit={canEdit}
           onOpen={(t) => setTask(t)}
+          onEdit={async (changes) => { await api.save(changes); await reload(); onChanged(); }}
           onAdd={() => setTask({ status: 'todo' })}
           onQuickAdd={(status, title) => act(() => api.save({ title, status, priority: 'Medium', ord: tasks.filter((t) => t.status === status).length }))}
           onPlace={(rows, status) => act(async () => { for (const [i, t] of rows.entries()) { const was = tasks.find((x) => x.id === t.id); if (!was || was.ord !== i || was.status !== status) await api.save({ id: t.id, status, ord: i }); } })} />
@@ -271,7 +290,7 @@ type TaskView = typeof TASK_VIEWS[number][0];
 const TASK_VIEW_KEY = 'lifemgr-view-project-tasks';
 const taskStatus = (t: Task) => t.status === 'review' ? 'doing' : t.status;
 
-function ProjectTasks({ tasks, people, canEdit, onOpen, onAdd, onQuickAdd, onPlace }: { tasks: Task[]; people: { email: string; name: string }[]; canEdit: boolean; onOpen: (t: Task) => void; onAdd: () => void; onQuickAdd: (s: TaskStatus, title: string) => void; onPlace: (rows: Task[], status: TaskStatus) => void }) {
+function ProjectTasks({ tasks, people, canEdit, onOpen, onEdit, onAdd, onQuickAdd, onPlace }: { tasks: Task[]; people: { email: string; name: string }[]; canEdit: boolean; onOpen: (t: Task) => void; onEdit: (changes: Partial<Task>) => Promise<void>; onAdd: () => void; onQuickAdd: (s: TaskStatus, title: string) => void; onPlace: (rows: Task[], status: TaskStatus) => void }) {
   const [mine, setMine] = useState('');
   const [adding, setAdding] = useState<TaskStatus | null>(null);
   const [title, setTitle] = useState('');
@@ -369,12 +388,25 @@ function ProjectTasks({ tasks, people, canEdit, onOpen, onAdd, onQuickAdd, onPla
       ) : view === 'table' ? (
         <div className="tw prj-task-table"><table aria-label="Project tasks">
           <thead><tr><th scope="col">Task</th><th scope="col">Status</th><th scope="col">Priority</th><th scope="col">Due</th><th scope="col">Assigned to</th></tr></thead>
-          <tbody>{ordered.map((t) => (
-            <tr key={t.id}>
-              <td className="tname"><button type="button" className="ov-open" onClick={() => onOpen(t)}>{t.title}</button></td>
-              <td>{statusLabel(t)}</td><td>{t.priority || 'Medium'}</td><td>{dueLabel(t)}</td><td>{t.assignee ? nameOf(t.assignee) : '—'}</td>
-            </tr>
-          ))}</tbody>
+          <tbody>{ordered.map((task) => {
+            const save = (field: 'title' | 'status' | 'priority' | 'due_on' | 'assignee') => !canEdit ? undefined : async (form: HTMLFormElement) => {
+              const value = tableValue(form);
+              if (field === 'title' && !value) return 'Enter a task name.';
+              await onEdit({ id: task.id, [field]: field === 'due_on' ? value || null : value });
+            };
+            const assignees: [string, string][] = [['', 'Unassigned'], ...people.map((person): [string, string] => [person.email, nameOf(person.email)])];
+            if (task.assignee && !assignees.some(([email]) => email === task.assignee)) assignees.push([task.assignee, nameOf(task.assignee)]);
+            return <tr key={task.id}>
+              <InlineTableCell label="Task" className="tname" editor={tableInput('Task', task.title, 'text', true)} save={save('title')}>
+                {canEdit ? <>{task.title}<button type="button" className="x name-open" aria-label={`Open ${task.title}`} onClick={() => onOpen(task)}>📄</button></>
+                  : <button type="button" className="ov-open" onClick={() => onOpen(task)}>{task.title}</button>}
+              </InlineTableCell>
+              <InlineTableCell label="Status" editor={tableSelect('Status', taskStatus(task), STATUSES)} save={save('status')}>{statusLabel(task)}</InlineTableCell>
+              <InlineTableCell label="Priority" editor={tableSelect('Priority', task.priority || 'Medium', PRIORITIES.map((item) => [item, item]))} save={save('priority')}>{task.priority || 'Medium'}</InlineTableCell>
+              <InlineTableCell label="Due" editor={tableInput('Due', task.due_on || '', 'date')} save={save('due_on')}>{dueLabel(task)}</InlineTableCell>
+              <InlineTableCell label="Assigned to" editor={tableSelect('Assigned to', task.assignee || '', assignees)} save={save('assignee')}>{task.assignee ? nameOf(task.assignee) : '—'}</InlineTableCell>
+            </tr>;
+          })}</tbody>
         </table></div>
       ) : (
         <div className="card"><ul className="prj-list prj-task-list" aria-label="Project tasks">

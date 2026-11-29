@@ -590,8 +590,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const del = useCallback((k: string, id: number) => commit((s) => {
     const row = (s[k] || []).find((r: any) => r.id === id);
     if (!row) return s;
-    const entry = { id: crypto.randomUUID(), section: k, row, index: s[k].indexOf(row), deletedAt: new Date().toISOString() };
-    return { ...s, [k]: s[k].filter((r: any) => r.id !== id), _trash: [...(s._trash || []), entry] };
+    const next = { ...s, [k]: s[k].filter((r: any) => r.id !== id) };
+    if (k === 'cdoc' && s.exp?.some((expense: any) => String(expense.doc) === String(id))) {
+      next.exp = s.exp.map((expense: any) => String(expense.doc) === String(id) ? { ...expense, doc: null } : expense);
+    }
+    const entry = { id: crypto.randomUUID(), section: k, row, index: s[k].indexOf(row), deletedAt: new Date().toISOString(),
+      ...(next.exp !== s.exp ? { changes: relatedChanges(s, next, k, id) } : {}) };
+    return { ...next, _trash: [...(s._trash || []), entry] };
   }, 'deleting'), [commit]);
   const restoreDeleted = useCallback((id: string) => commit((s) => {
     const entry = (s._trash || []).find((x: any) => x.id === id);

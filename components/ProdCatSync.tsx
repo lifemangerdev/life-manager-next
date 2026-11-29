@@ -3,7 +3,7 @@ import { useEffect } from 'react';
 import { useStore } from '@/lib/store';
 import { PRODCAT_KEY } from '@/lib/config';
 
-/** 🛍️ A product category typed on a budget item, expense or vendor that isn't in Finance › Categories › Product categories yet joins it. */
+/** 🛍️ A product category typed on a budget item, expense or vendor that isn't in Lists › Product Categories yet joins it. */
 export const newProdCats = (S: any): string[] => {
   const have = new Set([].concat(S[PRODCAT_KEY] || []).map((c: any) => String(c?.name || '').trim().toLowerCase()));
   const out = new Map<string, string>();

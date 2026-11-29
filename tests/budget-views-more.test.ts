@@ -19,7 +19,7 @@ vi.mock('@/lib/scope', async (o) => ({ ...(await o<any>()), useScope: () => 'lif
 
 const cards = (el: Element): [string, (string | null)[]][] => [...el.querySelectorAll('.role-c')].map((g) => [g.querySelector('h4')!.textContent!.replace(/\s+\d+$/, '').replace(/\d+$/, '').trim(), [...g.querySelectorAll('.role-n')].map((n) => n.lastElementChild!.textContent)]);
 
-it('Budget offers life area and payment recurring without product categories', async () => {
+it('Budget offers views by life area and payment recurring', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   const { Budget } = await import('@/components/pages/finance');
   const el = document.createElement('div'); document.body.append(el);

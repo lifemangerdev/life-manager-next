@@ -86,7 +86,7 @@ export type Field = {
   full?: boolean; // takes a whole row of the form (e.g. chips that grow, like a contact's relations)
   noShow?: boolean; // asked in the form but not shown as its own column / card line (the page shows it its own way)
   addHide?: boolean; // not asked when adding (starts at its default), but can be changed when editing
-  sl?: (r: any) => string; // hint shown next to each 'combo' suggestion
+  sl?: (r: any, source?: string) => string; // hint shown next to each 'combo' suggestion
   oBy?: [string, Record<string, string[]>]; // 'combo' suggestions picked by another field's value, e.g. cities by the chosen state
   para?: boolean; // text in paragraphs: a box that grows as you type (Shift + Enter for a new line), shown with its line breaks
   avatar?: boolean; // 'file' photo: without one, a person's initials on a colour by gender (Avatar)
@@ -143,8 +143,8 @@ export const UNITS = ['g', 'kg', 'ml', 'litre', 'piece', 'dozen', 'packet', 'box
 /** On a new row's form, optional questions wait under "More details"; these are asked straight away. */
 export const ASK_FIRST: Record<string, string[]> = {
   adh: ['docImage', 'docPdf'], pan: ['docImage', 'docPdf'], vid: ['docImage', 'docPdf'], bcert: ['docImage', 'docPdf'], dlc: ['docImage', 'docPdf'], psp: ['docImage', 'docPdf'], msh: ['docImage', 'docPdf'],
-  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr', 'cal', 'pro', 'carb', 'fat', 'fib', 'season', 'notes'], hab: ['share'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], scho: ['uses', 'why'], scha: ['uses', 'why'], schs: ['uses', 'why'], schos: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['tags', 'idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw', 'inBag'], exp: ['tags', 'brand', 'merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen', 'emailAccount'],
-  video: ['prio', 'tags'], ven: ['web', 'phone', 'email', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['docImage', 'docPdf', 'expd'],
+  wp: ['mus'], debt: ['name', 'con', 'date'], meal: ['food', 'photo', 'cal'], dish: ['photo', 'cuisine', 'mtype', 'dkind', 'ingr', 'cal', 'pro', 'carb', 'fat', 'fib', 'season', 'notes'], hab: ['share'], word: ['area', 'prio', 'subj'], goal: ['biz', 'horizon', 'start'], sch: ['uses', 'why'], schi: ['uses', 'why'], scho: ['uses', 'why'], scha: ['uses', 'why'], schs: ['uses', 'why'], schos: ['uses', 'why'], mus: ['url'], con: ['phone', 'photo', 'close', 'biz'], bud: ['pcatg', 'tags', 'idealName', 'minName', 'curName', 'photo', 'plc', 'ctype', 'cdir', 'use', 'brands', 'merch', 'qty', 'ideal', 'min', 'cur', 'lim', 'sw', 'inBag'], exp: ['pcatg', 'tags', 'brand', 'merch', 'qty', 'unit', 'bud'], inc: ['con', 'bank'], sw: ['plat', 'vendor', 'photo', 'isVen', 'emailAccount'],
+  prodcat: ['gstRate'], video: ['prio', 'tags'], ven: ['web', 'phone', 'email', 'logo'], pw: ['user', 'email', 'pw', 'url', 'brand'], bank: ['bal'], todo: ['plc', 'from', 'to', 'due', 'dur'], edu: ['course', 'from', 'addr'], plc: ['loc', 'photo', 'carpet', 'super'], cdoc: ['docImage', 'docPdf', 'expd'],
 };
 export const DEFAULT_BIZ_CATS: [string, string][] = [['Raw materials / Ingredients', '🧺'], ['Packaging', '📦'], ['Rent', '🏠'], ['Salaries & wages', '👥'], ['Utilities', '💡'], ['Marketing & ads', '📣'], ['Equipment', '🛠️'], ['Delivery & transport', '🚚'], ['Licences, fees & taxes', '🧾'], ['Software & subscriptions', '💻'], ['Other', '📌']];
 
@@ -468,10 +468,14 @@ const REPEAT_F: Field[] = [
 ];
 // what a workout day / exercise works on (pick one, or type your own)
 export const VIA = ['Equipment', 'Bodyweight'];
-/** 🛍️ Product categories (Finance › Categories): what kind of thing an expense or budget item is, the same for personal and work. */
+/** 🛍️ Product categories (Lists › Product Categories): what kind of thing an expense or budget item is, the same for personal and work. */
 export const PRODCAT_KEY = 'prodcat';
 export const PRODUCT_CATS = ['Stationery', 'Electronics', 'Groceries', 'Clothing', 'Footwear', 'Accessories', 'Personal care', 'Medicines', 'Kitchenware', 'Appliances', 'Furniture', 'Home decor', 'Cleaning supplies', 'Books', 'Toys', 'Sports & fitness', 'Jewellery', 'Software & apps', 'Tools & hardware', 'Gifts'];
 export const prodCatIcon = (l: (k: string) => any[], v: any) => l(PRODCAT_KEY).find((c: any) => String(c.name || '').trim().toLowerCase() === String(v || '').trim().toLowerCase())?.icon || '';
+const PRODUCT_CAT_F = () => f('pcatg', 'Product category', '🛍️', 'chips', {
+  from: [[PRODCAT_KEY, 'name']], opt: true, filter: true, noCreate: true, ph: 'Search product categories',
+  sl: (category) => String(category.gstRate ?? '') === '' ? '' : `${category.gstRate}% GST`,
+});
 /** 💧 250 → "250 ml", 1500 → "1.5 L". */
 export const fmtWater = (ml: number) => (!ml ? '—' : ml >= 1000 ? `${Math.round(ml / 100) / 10} L` : `${Math.round(ml)} ml`);
 export const WATER_GOAL = 3000; // ml a day, until you set your own
@@ -699,13 +703,24 @@ export const C: Record<string, Collection> = {
       { ...WCAT_F, showWhen: ['share', ['Work']] as [string, string[]] },
       // a budget item or a dish (Diet › Dishes) picked here links the expense to it (its photo shows with the name)
       // and past expenses' names not in the budget (a name in both shows once, as the budget)
-      f('desc', 'Name', '📝', 'combo', { from: [['bud', 'name', '🎯 Budget'], ['dish', 'name', '🍲 Dish'], ['crs', 'title', '🎓 Course'], ['exp', 'desc', '🧾 Past expense']], sl: (r) => ('desc' in r ? `🧾 Past expense${r.cat ? ` · ${r.cat}` : ''}` : 'title' in r ? `🎓 Course${r.plat ? ` · ${r.plat}` : ''}` : r.cat || r.cuisine), ph: 'Search budgets, dishes, courses and past expenses, or type a name' }),
+      f('desc', 'Name', '📝', 'combo', {
+        from: [['bud', 'name', '🎯 Budget'], ['dish', 'name', '🍲 Dish'], ['crs', 'title', '🎓 Course'], ['cdoc', 'title', '📄 Document'], ['exp', 'desc', '🧾 Past expense']],
+        sl: (r, source) => {
+          if (source === 'cdoc') return ['📄 Document', r.by, r.issue].filter(Boolean).join(' · ');
+          if (source === 'crs') return `🎓 Course${r.plat ? ` · ${r.plat}` : ''}`;
+          if (source === 'exp') return `🧾 Past expense${r.cat ? ` · ${r.cat}` : ''}`;
+          return r.cat || r.cuisine;
+        },
+        ph: 'Search budgets, dishes, courses, documents and past expenses, or type a name',
+      }),
       f('dish', 'Dish', '🍲', 'ref', { ref: 'dish', rl: (r) => r.name, none: '—', hide: true, noCol: true, noShow: true }),
       // 🎓 a paid course (Study › Courses) named here: linked, like a dish (its cover shows with the name; the course shows what it cost)
       f('crs', 'Course', '🎓', 'ref', { ref: 'crs', rl: (r) => r.title, none: '—', hide: true, noCol: true, noShow: true }),
+      f('doc', 'Document', '📄', 'ref', { ref: 'cdoc', rl: (r) => r.title, none: '—', hide: true, noCol: true, noShow: true }),
       f('date', 'Date', '📅', 'date', { yesterday: true }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }),
       // work expenses use the business categories (Settings › Business)
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work', 'Both']]) }),
+      PRODUCT_CAT_F(),
       // 🔧 Repairs & Maintenance: servicing, AMCs and spare parts kept apart from buying the equipment (CapEx), so the
       // month's running cost of keeping things working is clear (Money Out › Analytics)
       f('rm', 'Repairs & Maintenance (R&M)?', '🔧', 'checkbox', { yn: ['R&M', 'Not R&M'], filter: true, noCol: true }),
@@ -747,7 +762,7 @@ export const C: Record<string, Collection> = {
     sort: 'date',
     // the add / edit form in three boxes: what it was, what it cost and who was paid, and the rest
     sections: [
-      ['📝 Main', ['share', 'biz', 'wcat', 'desc', 'date', 'time', 'cat', 'rm', 'rmType', 'rmFor', 'nw', 'tags']],
+      ['📝 Main', ['share', 'biz', 'wcat', 'desc', 'date', 'time', 'cat', 'pcatg', 'rm', 'rmType', 'rmFor', 'nw', 'tags']],
       ['💵 Qty & amount', ['qty', 'unit', 'amt', 'gstInclusive', 'gstRate', '__gstPreview', 'with', 'split', 'mine', 'payer', 'pay', 'bank', 'acct', 'debt', 'merch', 'brand', 'direct']],
       ['🗂️ Other', ['plc', 'room', 'notes', 'att']],
     ],
@@ -831,6 +846,7 @@ export const C: Record<string, Collection> = {
       // related to both: a category for each side, personal here and work below
       f('cat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: bizCats(['share', ['Work']]), labelWhen: ['share', ['Both'], 'Category for personal'] }),
       f('catWork', 'Category for work', '💼', 'select', { opts: (l) => catOptions(bizCatList(l)), vic: (l, v) => catIcon(bizCatList(l), v), split: 'Sub-category', opt: true, showWhen: ['share', ['Both']] }),
+      PRODUCT_CAT_F(),
       // the part of life it's for: the same categories as tasks and habits (Settings)
       // not asked for a work budget (it belongs to a business)
       f('area', 'Area', '🧩', 'select', { vic: PROD_VIC, opts: PROD_OPTS, none: '—', opt: true, filter: true, hideWhen: ['share', ['Work']] }),
@@ -916,7 +932,7 @@ export const C: Record<string, Collection> = {
     // the form in three boxes: what it is, what it costs, and the rest
     sections: [
       ['📝 Main', ['varOf', 'share', 'biz', 'photo', 'name', 'relOf', 'important', 'urgent', 'due', 'tags',
-        '§ 🏷️ Categories', 'cat', 'catWork', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
+        '§ 🏷️ Categories', 'cat', 'catWork', 'pcatg', 'area', 'wcat', 'work', 'nw', 'season', 'gender']],
       ['📦 Product info', ['kind', 'material', 'color', 'brands', 'direct', 'merch',
         '§ 📏 Sizing', 'dimL', 'dimW', 'dimH', 'dimU', 'gross', 'tare', 'wt', 'wtU', 'vol', 'netVol', 'volU', 'baseUnit', 'baseQty', 'buyUnit', 'buyQty', 'buyQtyWork', 'buyPrice', '§ 🥗 Nutrition', 'nPer', 'nCal', 'nPro', 'nCarb', 'nFat', 'nFib']],
       ['💰 Pricing', ['ctype', 'cdir', 'rec', 'days', 'mday', 'ymon', 'use', 'useDays', 'qty', 'qtyWork', 'minName', 'minBrand', 'minUrl', 'min', 'curName', 'curBrand', 'curUrl', 'cur', 'idealName', 'idealBrand', 'idealUrl', 'ideal', 'lim']],
@@ -966,7 +982,7 @@ export const C: Record<string, Collection> = {
   /* ---------- Health ---------- */
   // Diet › Dishes: what the Food logger and Meal planner pick from; what one's typed there joins it
   dish: { f: [f('name', 'Name', '🍲'), f('isIngr', 'Is it an ingredient also?', '🧺', 'checkbox', { yn: ['Also an ingredient', 'Just a dish'], noCol: true }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), f('vegt', 'Vegetarian or eggetarian?', '🥗', 'select', { o: ['🟢 Vegetarian', '🟡 Eggetarian'], pills: true, filter: true }), HEALTH_F, f('mtype', 'Meal time type', '🍽️', 'multi', { o: MEAL_TYPES, opt: true, filter: true }), f('cuisine', 'Cuisine type', '🌍', 'combo', { opt: true, o: ['Indian', 'North Indian', 'South Indian', 'Gujarati', 'Punjabi', 'Bengali', 'Chinese', 'Italian', 'Mexican', 'Thai', 'Japanese', 'Continental', 'Middle Eastern', 'American'], from: [['dish', 'cuisine']], filter: true, ph: 'Search or type a cuisine' }), f('cal', 'Calories', '🔥', 'number', { opt: true }), f('pro', 'Protein (g)', '💪', 'number', { opt: true }), f('carb', 'Carbs (g)', '🍞', 'number', { opt: true }), f('fat', 'Fats (g)', '🥑', 'number', { opt: true }), f('fib', 'Fiber (g)', '🌾', 'number', { opt: true }), f('dkind', 'Meal type', '🍛', 'select', { o: ['Sabzi', 'Curry', 'Snack', 'Beverage', 'Bread', 'Other', 'Sweet', 'Rice'], none: '—', opt: true, filter: true }), f('ingr', 'Ingredients', '🧺', 'links', { opt: true, links: [['bud', 'name', '🧺 Budget', 'photo']], linkIf: isFoodBudget, amounts: (b) => b.baseUnit || '', ph: 'Search food items in your budget' }), f('season', 'Season', '🌦️', 'multi', { o: ['Summer', 'Monsoon', 'Autumn', 'Winter', 'Spring', 'All seasons'], opt: true, filter: true, any: 'All seasons' }), f('notes', 'Notes', '🗒️')], sort: 'name', asc: true, unique: 'name', noScope: true, sections: [['Main', ['name', 'photo', 'vegt', 'health', 'mtype', 'cuisine', 'isIngr']], ['Macros', ['cal', 'pro', 'carb', 'fat', 'fib']], ['Other', ['season', 'notes', '__pics', 'dkind', 'ingr']]] },
-  prodcat: { f: [f('name', 'Product category', '🛍️', 'text', { ph: 'e.g. Stationery' }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. ✏️' }), f('notes', 'Notes', '🗒️', 'text', { opt: true, quiet: true })], sort: 'name', asc: true, unique: 'name', noScope: true },
+  prodcat: { f: [f('name', 'Product category', '🛍️', 'text', { ph: 'e.g. Stationery' }), f('gstRate', 'GST (%)', '🧾', 'select', { o: GST_RATES, none: 'Unspecified', opt: true, fmt: (v) => String(v ?? '') === '' ? '—' : `${v}%` }), f('icon', 'Icon', '😀', 'text', { opt: true, ph: 'An emoji, e.g. ✏️' }), f('notes', 'Notes', '🗒️', 'text', { opt: true, quiet: true })], sort: 'name', asc: true, unique: 'name', noScope: true },
   // 💧 Diet › Water: how much you drank, to stay hydrated (goal: S.waterGoal ml a day)
   water: { f: [f('date', 'Date', '📅', 'date'), f('time', 'Time', '🕒', 'time', { now: true, opt: true }), f('ml', 'How much (ml)', '💧', 'number', { ph: 'e.g. 250 for a glass, 1000 for a litre', fmt: (v) => fmtWater(+v) }), f('notes', 'Notes', '🗒️', 'text', { opt: true, quiet: true })], sort: 'date', noScope: true },
   meal: { f: [f('date', 'Date', '📅', 'date', { yesterday: true }), f('meal', 'Meal time type', '🍽️', 'select', { o: MEAL_TYPES }), f('time', 'Time', '🕒', 'time', { now: true, unsure: 'Not sure', unsureFirst: true }), f('food', 'Meal or ingredients', '🥗', 'chips', { opt: true, from: [['dish', 'name', '🍲 Dish'], ['meal', 'food']], logoFrom: ['dish', 'name', 'photo'], opts: dietBudgetItems, oHint: '🛒 Diet budget item', ph: 'Search your dishes and Diet budget items, or type a new one', qtyIn: 'fqty' }), f('fqty', 'Quantities', '🔢', 'text', { opt: true, hide: true, noCol: true, noShow: true }), f('source', 'Homemade or outside?', '🍳', 'select', { o: ['Homemade', 'Outside'], none: 'Choose homemade or outside', filter: true }), HEALTH_F, f('madeBy', 'Made by whom', '👨‍🍳', 'combo', { opt: true, filter: true, from: [['con', 'name', '👤 Contact'], ['ven', 'name', '🏪 Organization'], ['meal', 'madeBy']], logoFrom: ['ven', 'name', 'logo'], create: 'maker', createAs: [['con', '👤 a person (Contacts)'], ['ven', '🏪 a shop / restaurant / brand (Organization)']], ph: 'e.g. Mom, the cook, a restaurant or brand' }), f('photo', 'Photo', '🖼️', 'file', { img: true, opt: true }), // calories and macros aren't asked: they come from the meal's dishes (Diet › Dishes)
@@ -1963,7 +1979,7 @@ export const NAV: NavItem[] = [
   { k: 'timer', t: 'Time Tracker', i: '⏱️', sub: 'Time', subs: [{ k: 'x', t: 'Time Tracker' }], hrAfter: true }, // (📱 App usage is a tab inside it)
   // the things you own (Belongings) are grouped at the end, under their heading
   { k: 'lists', t: 'Lists', i: '📋', group: 'Archive', subs: [
-    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'dream', t: 'Sleep dream log', hideIn: 'work' }, { k: 'prob', t: 'Problems' }, { k: 'tags', t: 'Custom tags' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'feat', t: 'Features', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
+    { k: 'ov', t: 'Overview' }, { k: 'area', t: 'Areas' }, { k: 'val', t: 'Values' }, { k: 'pw', t: 'Passwords' }, { k: 'idea', t: 'Ideas' }, { k: 'weak', t: 'Weaknesses', hideIn: 'work' }, { k: 'act', t: 'Activity list' }, { k: 'mood', t: 'Feelings, mood & urges', hideIn: 'work' }, { k: 'dream', t: 'Sleep dream log', hideIn: 'work' }, { k: 'prob', t: 'Problems' }, { k: 'tags', t: 'Custom tags' }, { k: PRODCAT_KEY, t: 'Product Categories' }, { k: 'comp', t: 'Competitors', scope: 'work' }, { k: 'feat', t: 'Features', scope: 'work' }, { k: 'role', t: 'Roles (designations)' }, { k: 'bnat', t: 'Business natures', scope: 'work' },
     { k: 'skin', t: 'Skin care', g: 'Belongings', hideIn: 'work' }, { k: 'cloth', t: 'Grooming', g: 'Belongings', hideIn: 'work' }, { k: 'sw', t: 'Software', g: 'Belongings' }, { k: 'bag', t: 'Bags (Storage)', g: 'Belongings', hideIn: 'work' }, { k: 'ven', t: 'Organization', g: 'Belongings' },
   ] },
   // 📍 Places (was Lists › Places) and, at work, 🏢 Organization (also in Lists) have their own place under Archive

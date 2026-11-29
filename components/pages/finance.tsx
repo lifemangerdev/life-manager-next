@@ -1933,6 +1933,13 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
   // asap: Buy ASAP (important, urgent, out of stock); today: Buy today (falls on today)
   // biz: one business's budgets (its own tab), or '*' for everything (All); without it, personal ones only (the main, Buy ASAP and Buy today tabs)
   const inBudTab = (r: any, biz?: string) => budgetInTab(r, biz, scope);
+  const importDestinations = (biz?: string) => {
+    const work = activeBiz.map((business: any) => ({ biz: String(business.id), name: business.name || 'Work', share: 'Work' as const }));
+    if (biz && biz !== '*') return work.filter((target) => target.biz === biz);
+    const personal = { biz: '', name: 'Personal', share: 'Personal' as const };
+    if (scope === 'work') return biz === '*' && work.length ? work : [{ biz: '', name: 'Work', share: 'Work' as const }];
+    return biz === '*' && scope === 'all' ? [personal, ...work] : [personal];
+  };
   const budList = (mode: '' | 'asap' | 'today' = '', biz?: string, archived = false): ReactNode => {
     // this list's edit pop-up, for ✏️ Edit on an item's page
     let budgetApi: { edit: (row: any) => void } | undefined;
@@ -1959,8 +1966,11 @@ export function Budget({ editorOnly = false, controller }: { editorOnly?: boolea
     <>
     {archived ? null : bagBar}
     {mode === '' && biz && biz !== '*' && !archived ? <CustomerBar key={biz} value={+list('biz').find((b: any) => String(b.id) === biz)?.customers || 0} variable={buds.filter((b: any) => !b.arch && b.ctype === 'Variable cost' && inBiz(b, biz)).length} onSave={(n) => setCustomers(biz, n)} /> : null}
-    {/* ⬆️ import a report into this tab: the main list of a business, or your personal one */}
-    {mode === '' && biz !== '*' && !archived ? <div style={{ margin: '0 0 8px' }}><BudgetImport biz={biz || ''} bizName={list('biz').find((b: any) => String(b.id) === biz)?.name || 'Personal'} onDone={addVendors} /></div> : null}
+    {!editorOnly && mode === '' && !archived ? (
+      <div style={{ margin: '0 0 8px' }}>
+        <BudgetImport destinations={importDestinations(biz)} onDone={addVendors} />
+      </div>
+    ) : null}
     {/* which category a card goes by: an item for Both in a business's tab, its 💼 Category for work */}
     <Crud
       key={`${mode}-${biz || 'personal'}-${archived}`}

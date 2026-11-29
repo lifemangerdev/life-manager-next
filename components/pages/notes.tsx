@@ -5,12 +5,13 @@ import { linkHtml } from '@/lib/links';
 import { attDB, useStore } from '@/lib/store';
 import { VoiceClip, VoicePlayer, VoiceRecorder } from '../VoiceNotes';
 import { SheetEditor, SheetPreview } from '../SheetEditor';
-import { blankSheet, cellName, evaluate, showValue, toCSV } from '@/lib/sheet';
+import { blankSheet, cellName, evaluate, showValue, toCSV, type Sheet } from '@/lib/sheet';
 import { AddPopup, CopyBtn, Empty, FullView, SelAll, SelBar, Tabbed, useFullEditor, useSelection } from '../ui';
 import { BIZ_F, bizIds, Field, inBiz, jobLabel } from '@/lib/config';
 import { createdIso, fmtStamp, RefMany, Stamps } from '../Crud';
 import { takeFindInList } from '../Crud';
 import { cleanHtml, makeChecklist, runTool, tabIndent, tickChecklistAt, toggleChecklistItem, TOOLBAR } from './planner';
+import { InlineTableCell } from '../crud/InlineTableCell';
 import { printRich } from '@/lib/print';
 
 const plain = (html: string) => {
@@ -186,11 +187,18 @@ export function MarketingNotes() {
 }
 
 /** Free-form notes: pinned first, then most recently changed; search, folder and tag filters. */
+function InlineNoteSheet({ sheet, title }: { sheet?: Sheet; title?: string }) {
+  const [value, setValue] = useState(() => sheet || blankSheet());
+  return <>
+    <SheetEditor sheet={value} onChange={setValue} name={title || 'sheet'} />
+    <input type="hidden" name="value" value={JSON.stringify(value)} />
+  </>;
+}
 function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }) {
   // 🗂️ All follows the switch at the top: in 💼 Work mode no personal notes, in 👤 Personal no work ones
   const appScope = useScope();
   const which: Which = tabWhich === '*' && appScope !== 'all' ? appScope : tabWhich;
-  const { S, setKey, list, del, patch, add } = useStore();
+  const { S, setKey, list, del, patch, add, readOnly } = useStore();
   const [q, setQ] = useState('');
   const [newFolder, setNewFolder] = useState<string | null>(null);
   const [folder, setFolder] = useState('');
@@ -271,6 +279,19 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
     onDoubleClick: (e: React.MouseEvent) => { e.stopPropagation(); clearTimeout(clickTimer.current); setViewId(null); setEditing(n); },
   });
 
+  const startCell = () => { clearTimeout(clickTimer.current); setViewId(null); };
+  const saveCell = (id: number, field: 'title' | 'folder' | 'tags' | 'html' | 'sheet', form: HTMLFormElement) => {
+    const note = list('note').find((row: any) => row.id === id);
+    if (!note) return 'This note was deleted.';
+    const value = field === 'html' ? cleanHtml(form.querySelector('[contenteditable]')?.innerHTML || '')
+      : String(new FormData(form).get('value') || '').trim();
+    if ((field === 'title' || field === 'html') && !(field === 'title' ? value : note.title)
+      && !plain(field === 'html' ? value : note.html) && !note.voice?.length && note.kind !== 'sheet') {
+      return 'Give the note a title or write something.';
+    }
+    patch('note', id, { [field]: field === 'tags' ? tagsOf(value) : field === 'sheet' ? JSON.parse(value) : value, edited: new Date().toISOString() });
+  };
+
   return (
     <>
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -342,10 +363,31 @@ function NoteList({ which: tabWhich, tagged }: { which: Which; tagged?: string }
                 return (
                   <tr key={n.id} className={(pick.has(n.id) ? 'picked' : '') + noteBg(n)} {...openOrEdit(n)} style={{ cursor: 'pointer' }} title="Click to open · double-click to edit">
                     <td className="selcol" onClick={stop}><input type="checkbox" className="selck" aria-label="Select" checked={pick.has(n.id)} onChange={() => pick.toggle(n.id)} /></td>
-                    <td style={{ fontWeight: 600 }}>{n.pin ? '📌 ' : ''}{n.title || 'Untitled'}</td>
-                    <td className="mu" style={{ maxWidth: 360 }}>{(n.voice || []).length ? `🎙️ ${n.voice.length} · ` : ''}{txt.length > 90 ? txt.slice(0, 89) + '…' : txt || '—'}</td>
-                    <td>{n.folder ? <span className="tag">📁 {n.folder}</span> : '—'}</td>
-                    <td>{(n.tags || []).length ? (n.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>) : '—'}</td>
+                    <InlineTableCell label="Title" style={{ fontWeight: 600 }} onBegin={startCell}
+                      editor={<input name="value" aria-label="Title" defaultValue={n.title || ''} autoFocus />}
+                      save={readOnly ? undefined : (form) => saveCell(n.id, 'title', form)}>
+                      {n.pin ? '📌 ' : ''}{n.title || 'Untitled'}
+                    </InlineTableCell>
+                    <InlineTableCell label="Note" className="mu" style={{ maxWidth: 360 }} onBegin={startCell}
+                      editor={n.kind === 'sheet' ? <InlineNoteSheet sheet={n.sheet} title={n.title} /> : <>
+                        <div className="tb">{TOOLBAR.map(([cmd, label, title, arg]) => <button key={title} type="button" className="tbb" data-tip={title} aria-label={title} onMouseDown={(e) => { e.preventDefault(); runTool(cmd, arg); }}>{label}</button>)}</div>
+                        <div className="ed rt" role="textbox" aria-label="Note" contentEditable suppressContentEditableWarning
+                          ref={(el) => { if (el && !el.dataset.init) { el.dataset.init = '1'; el.innerHTML = cleanHtml(n.html || ''); el.focus(); } }}
+                          onKeyDown={tabIndent} />
+                      </>}
+                      save={readOnly ? undefined : (form) => saveCell(n.id, n.kind === 'sheet' ? 'sheet' : 'html', form)}>
+                      {(n.voice || []).length ? `🎙️ ${n.voice.length} · ` : ''}{txt.length > 90 ? txt.slice(0, 89) + '…' : txt || '—'}
+                    </InlineTableCell>
+                    <InlineTableCell label="Folder" onBegin={startCell}
+                      editor={<input name="value" aria-label="Folder" defaultValue={n.folder || ''} autoFocus />}
+                      save={readOnly ? undefined : (form) => saveCell(n.id, 'folder', form)}>
+                      {n.folder ? <span className="tag">📁 {n.folder}</span> : '—'}
+                    </InlineTableCell>
+                    <InlineTableCell label="Tags" onBegin={startCell}
+                      editor={<input name="value" aria-label="Tags" defaultValue={(n.tags || []).join(', ')} autoFocus />}
+                      save={readOnly ? undefined : (form) => saveCell(n.id, 'tags', form)}>
+                      {(n.tags || []).length ? (n.tags || []).map((t: string) => <span key={t} className="tag">#{t}</span>) : '—'}
+                    </InlineTableCell>
                     <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{createdIso(n) ? fmtStamp(createdIso(n)) : '—'}</td>
                     <td className="mu" style={{ whiteSpace: 'nowrap', fontSize: 12 }}>{n.edited ? fmtStamp(n.edited) : '—'}</td>
                     <td className="ract" style={{ whiteSpace: 'nowrap' }}>

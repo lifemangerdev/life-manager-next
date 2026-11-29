@@ -110,3 +110,30 @@ it('in Work mode, “By related to which business/job” groups by each business
   expect(goals).not.toContain('🏢 Which job or business (optional)');
   expect(todo).toContain("...list('biz').map((b: any) => ({ key: `biz:${b.id}`, title: `🏢 ${b.name}` }))");
 });
+
+it('shows the personal vision board in Vision and saves a card for the selected owner', async () => {
+  localStorage.setItem('lifemgr-goal-level', 'all');
+  const add = vi.spyOn(store, 'add');
+  rows.visionBoard = [
+    { id: 11, owner: 'me', title: 'Explore the mountains' },
+    { id: 12, owner: 'work-id', title: 'Open a studio' },
+  ];
+  try {
+    const { Goals } = await import('@/components/pages/goals');
+    const { el, click } = await mount(Goals);
+    expect(el.querySelector('.vision-board')).toBeNull();
+    await click(/🌟 Vision/, '.goals-main-level button');
+    const board = el.querySelector('.vision-board')!;
+    expect(board.textContent).toContain('Explore the mountains');
+    expect(board.textContent).not.toContain('Open a studio');
+    await click(/Add card/, '.vision-board button');
+    const title = board.querySelector<HTMLInputElement>('input[name="title"]')!;
+    title.value = '  Visit Japan  ';
+    await click(/Save card/, '.vision-board button');
+    expect(add).toHaveBeenCalledWith('visionBoard', expect.objectContaining({ owner: 'me', title: 'Visit Japan' }));
+  } finally {
+    delete rows.visionBoard;
+    add.mockRestore();
+    localStorage.removeItem('lifemgr-goal-level');
+  }
+});

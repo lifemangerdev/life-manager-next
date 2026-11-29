@@ -18,6 +18,7 @@ import { summaryWorkName, Todo, TodoAnalytics, todoCatLabel, useTodoEditor } fro
 import { startsWithAction } from '@/lib/sentence';
 export { startsWithAction } from '@/lib/sentence';
 import { Budget } from './finance';
+import { VisionBoard } from './VisionBoard';
 import { placeManyIn, usePointerSort } from '../PointerSort';
 
 /** Sub tasks ticked off, as "3 / 5". */
@@ -38,7 +39,7 @@ const goalArea = (rows: any[], g: any) => {
 const stepsDone = (g: any) => { const s = checkItems(g.steps); return s.length ? `${s.filter((x) => x.d).length} / ${s.length}` : ''; };
 
 /** 🌟 Vision and mission at the top of Goals: your own, and a separate one for each business and job. */
-function StatementCard({ side, query = '' }: { side: Side; query?: string }) {
+function StatementCard({ side, query = '', showBoard = false }: { side: Side; query?: string; showBoard?: boolean }) {
   const { S, list, setKey } = useStore();
   const work: [string, string][] = [...list('biz').map((b: any) => [String(b.id), `🏢 ${b.name}`] as [string, string]), ...list('wk').map((j: any) => [`wk:${j.id}`, jobLabel(j)] as [string, string])];
   const owners: [string, string][] = side === 'life' ? [[PERSONAL, '👤 Personal']] : side === 'work' ? work : [[PERSONAL, '👤 Personal'], ...work];
@@ -54,8 +55,8 @@ function StatementCard({ side, query = '' }: { side: Side; query?: string }) {
       {shownOwners.map(([o, l]) => <option key={o} value={o}>{l}</option>)}
     </select>
   ) : null;
-  if (edit || empty) {
-    return (
+  return (<>
+    {edit || empty ? (
       <form key={owner} className="card stmt" onSubmit={(e) => { e.preventDefault(); const fd = new FormData(e.currentTarget); const [k, v] = savedStatement(S, owner, { vision: String(fd.get('vision') || '').trim(), mission: String(fd.get('mission') || '').trim() }); setKey(k, v); setEdit(false); }}>
         {pick}
         <b>🌟 {mine ? 'My personal statement' : `Statement for ${name}`}</b>
@@ -70,17 +71,17 @@ function StatementCard({ side, query = '' }: { side: Side; query?: string }) {
           {!empty ? <button type="button" className="fclear" onClick={() => setEdit(false)}>Cancel</button> : null}
         </div>
       </form>
-    );
-  }
-  return (
-    <div className="card stmt show">
-      <button type="button" className="x" title="Edit this statement" onClick={() => setEdit(true)} style={{ float: 'right' }}>✏️</button>
-      {pick}
-      {st.vision ? <div><small>🌟 Vision</small><p>{st.vision}</p></div> : null}
-      {st.mission ? <div><small>🧭 Mission</small><p>{st.mission}</p></div> : null}
-      {!mine ? <p className="mu">For <b>{name.replace(/^(?:🏢 |💼 )/, '')}</b>.</p> : null}
-    </div>
-  );
+    ) : (
+      <div className="card stmt show">
+        <button type="button" className="x" title="Edit this statement" onClick={() => setEdit(true)} style={{ float: 'right' }}>✏️</button>
+        {pick}
+        {st.vision ? <div><small>🌟 Vision</small><p>{st.vision}</p></div> : null}
+        {st.mission ? <div><small>🧭 Mission</small><p>{st.mission}</p></div> : null}
+        {!mine ? <p className="mu">For <b>{name.replace(/^(?:🏢 |💼 )/, '')}</b>.</p> : null}
+      </div>
+    )}
+    {showBoard && <VisionBoard key={`board:${owner}`} owner={owner} />}
+  </>);
 }
 
 const TENURES: [string, string][] = [['1 day', 'By day'], ['1 week', 'By week'], ['1 month', 'By month'], ['1 quarter', 'By quarter'], ['1 year', 'By year'], ['5 years', 'By 5 years'], ['10 years', 'By 10 years'], ['Lifetime', 'Lifetime']];
@@ -976,7 +977,7 @@ export function Goals() {
         ? goalsPage
         : goalLevel === 'todo'
           ? <Todo />
-          : (appScope !== 'all' ? <StatementCard side={appScope} /> : <Tabbed label="👤 Personal" before={[['🗂️ All', <StatementCard key="all" side="*" />]]} main={<StatementCard side="life" />} more={[['💼 Work', <StatementCard key="work" side="work" />]]} />)}
+          : (appScope !== 'all' ? <StatementCard side={appScope} showBoard /> : <Tabbed label="👤 Personal" before={[['🗂️ All', <StatementCard key="all" side="*" showBoard />]]} main={<StatementCard side="life" showBoard />} more={[['💼 Work', <StatementCard key="work" side="work" showBoard />]]} />)}
     </div>
   );
 }

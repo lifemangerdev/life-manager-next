@@ -5,15 +5,16 @@ import { sharedMap } from '@/lib/gmap';
 import { buildRows, keyOf, matchField, nameFieldOf, rowsFromPaste, sheetCsvUrl } from '@/lib/importRows';
 import { loadXlsx, registerSheet, type Sheet } from '@/lib/export';
 import { ListExport } from '../ListExport';
+import { InlineTableCell } from '../crud/InlineTableCell';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, BIZ_NATURES, C, Field, naturesOf, FEAT_STATUS, PROB_STATUS, isCustOrg, isEmailAccount, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, BIZ_NATURES, C, Field, naturesOf, FEAT_STATUS, PROB_STATUS, isCustOrg, isEmailAccount, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, PRODCAT_KEY, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { activities, actLists } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
 import { cm, fmtDate, fmtMins, money, sumOf, today, ym, weekDays, weekStartOf, ld } from '@/lib/util';
 import { ArchivedFold, Card, ChartModeToggle, ListOrAnalytics, CopyBtn, MaskCell, Empty, FullView, InfoTip, Pie, Popup, Stat, Stats, Tabbed, useChartMode, useScopedList } from '../ui';
-import { addInList, AddressInput, AttImg, PasswordInput, SearchPick, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
+import { addInList, AddressInput, AttImg, PasswordInput, SearchPick, RichText, GroupedCards, readFileField, chipValues, copyAtt, Crud, findingIn, findInList, flatOptions, fmtStamp, Hint, linkedItems, RefMany, PAGE_ROWS, PicStrip, setChipValues, setFieldValue, LinkText, linkName, textOrder } from '../Crud';
 import { guessArea, guessSubjects } from '@/lib/guessarea';
 import { wordsContaining } from '@/lib/wordrelated';
 import { IMPORT_TAG, parseWords, untouchedImports, wordRows } from '@/lib/wordimport';
@@ -234,7 +235,7 @@ export function ListsOverview() {
   // newest items across these lists
   const LISTS: [string, string, string, string][] = [
     ['pcat', '🧭', 'Areas', 'name'], ['plc', '📍', 'Places', 'title'], ['pw', '🔑', 'Passwords', 'site'], ['idea', '💡', 'Ideas', 'title'],
-    ['sw', '💻', 'Software', 'name'], ['bag', '👜', 'Bags', 'name'], ['ven', '🏢', 'Organization', 'name'],
+    [PRODCAT_KEY, '🛍️', 'Product Categories', 'name'], ['sw', '💻', 'Software', 'name'], ['bag', '👜', 'Bags', 'name'], ['ven', '🏢', 'Organization', 'name'],
   ];
   const recent = [
     ...LISTS.flatMap(([k, i, l, nf]) => list(k).map((x: any) => ({ k, i, l, name: x[nf], at: x.created || '' }))),
@@ -255,6 +256,7 @@ export function ListsOverview() {
       </div>
       <div className="hg">
         <HomeCard cover bare={noInfo} go="lists:area" icon="🧭" title="Areas" rows={[['Life areas', n('pcat')], ['With a cover photo', list('pcat').filter((a: any) => a.photo).length]]} />
+        <HomeCard bare={noInfo} go="lists:prodcat" icon="🛍️" title="Product Categories" rows={[['Categories', n(PRODCAT_KEY)]]} />
         <HomeCard cover bare={noInfo} go="lists:val" icon="💎" title="Values" rows={[['Values', scoped('val').length], ['With a cover photo', scoped('val').filter((v: any) => v.photo).length]]} />
                 <HomeCard cover bare={noInfo} go="places:x" icon="📍" title="Places" rows={[['Visited', of('plc', 'Visited')], ['Want to visit', n('plc', 'Want to visit')]]} />
         <HomeCard cover bare={noInfo} go="lists:pw" icon="🔑" title="Passwords" rows={[['Saved logins', n('pw')], ['Linked to software', list('pw').filter((p: any) => p.sw).length]]} />
@@ -1804,6 +1806,28 @@ export function tagUses(list: (k: string) => any[]) {
   return uses;
 }
 const ADD_NAMES: Record<string, string> = { exp: 'Expenses', inc: 'Money in', bud: 'Budget', todo: 'Todo', goal: 'Goals', word: 'Words', road: 'Roads', ven: 'Organization', bank: 'Banks', con: 'Contacts', note: 'Notes' };
+export function ProductCategories() {
+  const { list, patch, transaction } = useStore();
+  const rename = (before: any, after: any) => {
+    if (before.name === after.name) return;
+    const oldName = nameKey(before.name);
+    const update = () => {
+      for (const key of ['bud', 'exp', 'ven']) {
+        for (const row of list(key)) {
+          const categories = ([] as string[]).concat(row.pcatg || []);
+          if (!categories.some((category) => nameKey(category) === oldName)) continue;
+          const names = categories.map((category) => nameKey(category) === oldName ? after.name : category);
+          patch(key, row.id, { pcatg: [...new Map(names.map((name) => [nameKey(name), name])).values()] });
+        }
+      }
+    };
+    if (transaction) transaction(update); else update();
+  };
+  return <Crud k={PRODCAT_KEY} editable confirmDelete="product category" addLabel="Add product category"
+    empty="No product categories yet. Add one to use it in Expenses and Budget."
+    onEdited={rename} />;
+}
+
 export function CustomTags() {
   const { list, add } = useStore();
   const uses = tagUses(list);
@@ -2427,8 +2451,37 @@ export function placesSheet(rows: any[], list: (k: string) => any[], dist?: { on
     }),
   };
 }
-function AllPlaces({ rows, kinds, dist, onOpen, onPage }: { rows: any[]; kinds: [string, string, string][]; dist: ReturnType<typeof usePlaceDistances>; onOpen: (r: any) => void; onPage?: (r: any) => void }) {
-  const { list } = useStore();
+function AllPlaces({ rows, kinds, dist, onOpen, onPage, onEdited }: { rows: any[]; kinds: [string, string, string][]; dist: ReturnType<typeof usePlaceDistances>; onOpen: (r: any) => void; onPage?: (r: any) => void; onEdited: (kind: string, before: any, after: any) => void }) {
+  const { list, patch, readOnly } = useStore();
+  const cell = (row: any, label: string, fieldName: string, children: ReactNode, className?: string) => {
+    const kind = row.__k;
+    const config = C[kind];
+    const field = config.f.find((item) => item.n === fieldName && !item.hide && !item.derive);
+    if (!field || readOnly) return <td className={className}>{children}</td>;
+    const editor = field.t === 'ref' ? field.many
+      ? <RefMany f={field} initial={([] as any[]).concat(row[fieldName] || []).map(String)} />
+      : <select name={fieldName} aria-label={label} defaultValue={String(row[fieldName] ?? '')} autoFocus>
+          <option value="">—</option>
+          {list(field.ref!).map((entry: any) => <option key={entry.id} value={entry.id}>{field.rl?.(entry) || entry.name}</option>)}
+        </select>
+      : <input name={fieldName} aria-label={label} defaultValue={String(row[fieldName] ?? '')} required={!field.opt} autoFocus />;
+    return <InlineTableCell label={label} className={className} editor={editor} save={(form) => {
+      const before = list(kind).find((item: any) => item.id === row.id);
+      if (!before) return 'This place was deleted.';
+      const data = new FormData(form);
+      const value = field.many ? data.getAll(fieldName).map(String) : String(data.get(fieldName) || '').trim();
+      if (!field.opt && !value.length) return `Enter ${label.toLowerCase()}.`;
+      if (config.unique === fieldName && nameKey(value) && list(kind).some((item: any) =>
+        item.id !== before.id && nameKey(item[fieldName]) === nameKey(value)
+        && (!config.uniqueIn || String(item[config.uniqueIn] ?? '') === String(before[config.uniqueIn] ?? '')))) {
+        return 'That name already exists.';
+      }
+      if (JSON.stringify(value) === JSON.stringify(before[fieldName])) return;
+      const changes = { [fieldName]: value, edited: new Date().toISOString() };
+      patch(kind, before.id, changes);
+      onEdited(kind, before, { ...before, ...changes });
+    }}>{children}</InlineTableCell>;
+  };
   const [only, setOnly] = useState<string>('');
   const [q, setQ] = useState('');
   const [order, setOrder] = useState<'name' | 'asc' | 'desc'>('name');
@@ -2468,10 +2521,14 @@ function AllPlaces({ rows, kinds, dist, onOpen, onPage }: { rows: any[]; kinds: 
             const head = !pinN || pinN === shown.length ? '' : i === 0 && isPinned(r) ? `📌 Pinned (${pinN})` : i > 0 && isPinned(shown[i - 1]) && !isPinned(r) ? `Everything else (${shown.length - pinN})` : '';
             return (
               <Fragment key={`${r.__k}:${r.id}`}>{head ? <tr className="hdivrow"><td colSpan={99}><div className="hdiv pin-div" role="separator"><span>{head}</span></div></td></tr> : null}
-              <tr style={{ cursor: 'pointer' }} onClick={() => onOpen(r)} title={`Open in ${r.__kind}s`}>
+              <tr style={{ cursor: 'pointer' }} onClick={(e) => {
+                if (!(e.target as HTMLElement).closest('[data-cell-editable], button')) onOpen(r);
+              }}>
                 <td className="selcol" aria-hidden="true">{r.__ic}</td>
-                <td className="tname"><span className="withpic">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : null}<b>{r.__name || '—'}</b></span></td>
-                <td>{r.__kind}</td><td>{sectName(r) || '—'}</td><td>{roadName(r) || '—'}</td>
+                {cell(r, 'Name', nameFieldOf(r.__k), <span className="withpic">{r.photo ? <AttImg att={r.photo} alt="" className="logo" /> : null}<b>{r.__name || '—'}</b>
+                  <button type="button" className="x name-open" aria-label={`Open ${r.__name}`} onClick={() => onOpen(r)}>📄</button>
+                </span>, 'tname')}
+                <td>{r.__kind}</td>{cell(r, 'Sector / locality', 'sect', sectName(r) || '—')}{cell(r, 'Road', 'road', roadName(r) || '—')}
                 <td>{!dist.on ? <span className="mu">—</span> : !dist.has(r) ? <span className="mu" title="No location saved">—</span> : d === undefined ? <span className="mu">…</span> : d === null ? <span className="mu">?</span> : <b>{fmtDist(d)}</b>}</td>
                 <td>{dist.here && d?.to ? (() => { const c = compass(dist.here!, d.to!); return <span>{COMPASS_IC[c]} {c}</span>; })() : <span className="mu">—</span>}</td>
               </tr></Fragment>
@@ -2749,7 +2806,12 @@ export function Places() {
       </Popup>
     ) : null}
   </>);
-  if (plcView === 'all') return (<>{tabs}{viewPick}<ListOrAnalytics list={<AllPlaces rows={allRows.filter(nearOk)} kinds={KINDS} dist={dist} onOpen={openIn} onPage={(r) => setPlacePage({ k: r.__k, r })} />} analytics={<PlacesAnalytics k="all" rows={allRows.filter(nearOk)} dist={dist} noun="places" kinds={KINDS} />} /></>);
+  if (plcView === 'all') return (<>{tabs}{viewPick}<ListOrAnalytics list={<AllPlaces rows={allRows.filter(nearOk)} kinds={KINDS} dist={dist} onOpen={openIn} onPage={(r) => setPlacePage({ k: r.__k, r })}
+    onEdited={(kind, before, after) => {
+      if (kind === 'sect') { cityFromParent(after); syncKids(after); void autoSectLoc(after); }
+      else if (!['plc', 'soc', 'road', 'room'].includes(kind)) void autoSect(kind, after);
+      if (kind !== 'room') fillRegion(kind, after, before);
+    }} />} analytics={<PlacesAnalytics k="all" rows={allRows.filter(nearOk)} dist={dist} noun="places" kinds={KINDS} />} /></>);
   return (
     <>
       {tabs}

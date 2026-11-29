@@ -4,7 +4,7 @@ import { createPortal } from 'react-dom';
 import { scheduleTimerMatches, stopTimer, RUN_KEY } from '@/lib/timerCore';
 import { scheduleDayMinute } from '@/lib/shiftSchedule';
 import { createContext, FormEvent, Fragment, InputHTMLAttributes, ReactNode, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { ACTIVITY_USING, ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, placeTitle, timeOfDay, workDefaults } from '@/lib/config';
+import { ACTIVITY_USING, ASK_FIRST, C, isPinned, pinPatch, COUNTRY_CODES, delegName, Field, inScope, LEARNING_RESOURCES, monthlyLabel, placeTitle, PRODCAT_KEY, timeOfDay, workDefaults } from '@/lib/config';
 import { shortUrl, splitLinks } from '@/lib/links';
 import { goalToTodo, todoToGoal } from '@/lib/convertTask';
 import { MEAL_SLOTS } from '@/lib/meals';
@@ -13,7 +13,7 @@ import { colourCss } from '@/lib/colours';
 import { fullInMemory, keepSmallCopy, loadFull, smallCopy } from '@/lib/photocache';
 import { scopeLocked, setScope, useScope } from '@/lib/scope';
 import { fromCommas, DAYS, fmtDate, fmtDateTime, fmtTime, maskLast4, money, moneyFine, today, weekDays, daysAgo } from '@/lib/util';
-import { expenseGstRate, gstAmounts } from '@/lib/expenseGst';
+import { expenseGstRate, gstAmounts, productCategoryGstRates } from '@/lib/expenseGst';
 import { budgetRoleFields, linkedBudgetRole, roleBudgetFields } from '@/lib/roleBudget';
 import { placeManyIn, usePointerSort } from './PointerSort';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -396,7 +396,7 @@ const fieldMark = (f: Field) => f.needWhen ? (f.showWhen ? <span className="fiel
   ? <span className="field-mark optional">(optional)</span>
   : <span className="field-mark required" title="Required">*</span>;
 
-type Sug = { v: string; hint?: string; img?: any; rank?: number; after?: string };
+type Sug = { v: string; hint?: string; img?: any; rank?: number; after?: string; docId?: string };
 /** 🎨 a round swatch of a colour's name, beside the text (nothing for a name that isn't a colour). */
 export const Swatch = ({ c }: { c: any }) => { const bg = colourCss(c); return bg ? <span className="swatch" style={{ background: bg }} aria-hidden="true" /> : null; };
 
@@ -412,8 +412,10 @@ function useSuggestions(f: Field, k: string): Sug[] {
   (f.from || [[k, f.n]]).forEach(([c, n, label, after], i) =>
     list(c).forEach((r: any) =>
       [].concat(r[n] || []).forEach((v: string) => {
-        const key = String(v).trim().toLowerCase();
-        if (key && !out.has(key)) out.set(key, { v, hint: f.sl ? f.sl(r) : label, rank: i, after: after?.(r) || undefined });
+        const name = nameKey(v);
+        const docId = k === 'exp' && f.n === 'desc' && c === 'cdoc' ? String(r.id) : undefined;
+        const key = docId === undefined ? name : `cdoc:${docId}`;
+        if (name && !out.has(key)) out.set(key, { v, docId, hint: f.sl ? f.sl(r, c) : label, rank: i, after: after?.(r) || undefined });
       })
     )
   );
@@ -430,7 +432,7 @@ function useSuggestions(f: Field, k: string): Sug[] {
 }
 
 /** Dropdown under a text input: opens on focus, filters as you type, arrow keys + Enter or click to pick. */
-function useDropdown(items: Sug[], q: string, onPick: (v: string, as?: string) => void, create?: (v: string) => boolean, noun = '', swatch = false, createAs?: [string, string][]) {
+function useDropdown(items: Sug[], q: string, onPick: (v: string, as?: string, suggestion?: Sug) => void, create?: (v: string) => boolean, noun = '', swatch = false, createAs?: [string, string][]) {
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
   const needle = q.trim().toLowerCase();
@@ -441,7 +443,7 @@ function useDropdown(items: Sug[], q: string, onPick: (v: string, as?: string) =
   const offer = !!create && !!needle && !items.some((s) => s.v.toLowerCase() === needle) && create(q.trim());
   // `createAs`: one "＋ Add “…” as …" per kind (a contact, a vendor…)
   const shown: (Sug & { isNew?: boolean; as?: [string, string] })[] = offer ? [...matches, ...(createAs?.length ? createAs.map((a) => ({ v: q.trim(), isNew: true, as: a })) : [{ v: q.trim(), isNew: true }])] : matches;
-  const pick = (v: string, as?: string) => { onPick(v, as); setOpen(false); setHi(0); };
+  const pick = (s: typeof shown[number]) => { onPick(s.v, s.as?.[0], s); setOpen(false); setHi(0); };
   const inputProps = {
     onFocus: () => setOpen(true),
     onClick: () => setOpen(true),
@@ -458,7 +460,7 @@ function useDropdown(items: Sug[], q: string, onPick: (v: string, as?: string) =
       setHi((h) => Math.max(0, Math.min(shown.length - 1, h + (e.key === 'ArrowDown' ? 1 : -1))));
       return true;
     }
-    if (e.key === 'Enter' && open && shown[hi] && needle) { e.preventDefault(); pick(shown[hi].v, shown[hi].as?.[0]); return true; }
+    if (e.key === 'Enter' && open && shown[hi] && needle) { e.preventDefault(); pick(shown[hi]); return true; }
     if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); setOpen(false); return true; }
     return false;
   };
@@ -467,13 +469,13 @@ function useDropdown(items: Sug[], q: string, onPick: (v: string, as?: string) =
       <ul className="sug-list" role="listbox">
         {shown.map((s, i) => (
           <li
-            key={s.v + (s.as ? `|${s.as[0]}` : '')}
+            key={(s.docId === undefined ? s.v : `cdoc:${s.docId}`) + (s.as ? `|${s.as[0]}` : '')}
             role="option"
             aria-selected={i === hi}
             className={i === hi ? 'on' : ''}
             onMouseEnter={() => setHi(i)}
             // mousedown, not click: keeps focus in the input so onBlur doesn't close the list first
-            onMouseDown={(e) => { e.preventDefault(); pick(s.v, s.as?.[0]); }}
+            onMouseDown={(e) => { e.preventDefault(); pick(s); }}
           >
             {s.isNew ? <span className="sug-new">{s.as ? <>＋ Add “{s.v}” as {s.as[1]}</> : <>＋ Create {noun ? `${noun} ` : ''}“{s.v}”</>}</span> : <>
             {s.img ? <AttImg att={s.img} alt="" className="logo" /> : null}
@@ -493,6 +495,27 @@ export const setFieldValue = (el: HTMLInputElement, v: string) => {
   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(el, v);
   el.dispatchEvent(new Event('input', { bubbles: true }));
 };
+
+/** Use the site's hostname for the favicon lookup, without sending the rest of the website URL. */
+function suggestVendorLogo(form: HTMLFormElement) {
+  const website = form.elements.namedItem('web');
+  const logo = form.elements.namedItem('logo__url');
+  const upload = form.elements.namedItem('logo');
+  if (!(website instanceof HTMLInputElement) || !(logo instanceof HTMLInputElement)) return;
+  // Once the suggestion has been edited or cleared, leave the user's choice alone.
+  if (logo.value !== (logo.dataset.websiteFavicon || '') || (upload instanceof HTMLInputElement && upload.files?.length)) return;
+  let favicon = '';
+  const entered = website.value.trim();
+  if (isUrl(entered)) {
+    try {
+      const { hostname } = new URL(entered);
+      if (hostname.includes('.')) favicon = `https://icons.duckduckgo.com/ip3/${encodeURIComponent(hostname)}.ico`;
+    } catch { /* A partially entered website has no favicon yet. */ }
+  }
+  if (favicon === logo.value) return;
+  logo.dataset.websiteFavicon = favicon;
+  setFieldValue(logo, favicon);
+}
 
 // a pasted Google Maps link opens as it is, and its map preview uses the pinned spot
 const gmapsLink = (q: string) => (isMapsLink(q) ? q.trim() : `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}`);
@@ -613,8 +636,11 @@ export function Combo({ f: field, k, initial }: { f: Field; k: string; initial: 
   const { list: lst, add: addRow } = useStore();
   const scope = useScope();
   // ＋ Add “…” as a contact / a vendor: added there now, so it's found by name when the row is saved
-  const pickAs = (v: string, as?: string) => {
-    setFieldValue(ref.current!, v);
+  const expenseName = k === 'exp' && f.n === 'desc';
+  const pickAs = (v: string, as?: string, suggestion?: Sug) => {
+    const input = ref.current!;
+    setFieldValue(input, v);
+    if (expenseName) input.dataset.documentChoice = suggestion?.docId ?? '';
     const n = v.trim(), low = n.toLowerCase();
     if (!as || !n) return;
     const now = new Date().toISOString();
@@ -637,7 +663,7 @@ export function Combo({ f: field, k, initial }: { f: Field; k: string; initial: 
         autoComplete="off"
         required={!f.opt}
         {...dd.inputProps}
-        onChange={(e) => { setQ(e.target.value); dd.setHi(0); }}
+        onChange={(e) => { if (expenseName) delete e.currentTarget.dataset.documentChoice; setQ(e.target.value); dd.setHi(0); }}
         onKeyDown={(e) => dd.onKey(e)}
       />
       {dd.menu}
@@ -2554,6 +2580,11 @@ export function Crud({
   if (readOnly) { editable = false; noAdd = true; duplicable = false; bulk = undefined; reorderable = false; doneTick = undefined; rowAct = undefined; }
   const [err, setErr] = useState<ReactNode>('');
   const [edit, setEdit] = useState<any>(null);
+  const [cellEdit, setCellEdit] = useState<{ row: any; field: string } | null>(null);
+  const inlineDefaults = useRef(new WeakMap<HTMLFormElement, FormData>());
+  const tableOpenTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(tableOpenTimer.current), []);
+  const closeCell = () => { setCellEdit(null); setErr(''); onFormReset?.(); };
   const collectionBase = C[k];
   // fieldPatch: this page's own take on a field (e.g. Weaknesses: the Word box called Weakness, room for a paragraph)
   // 💼 bookkeeping fields (workOnly, e.g. the accounting head) aren't asked or shown in 👤 Personal mode
@@ -2571,7 +2602,7 @@ export function Crud({
   const formOnly = useRef(false);
   const listSnap = useRef<ReactNode>(null);
   useLayoutEffect(() => { formOnly.current = false; });
-  const openAdd = (defs?: Record<string, any> | null) => { formOnly.current = true; setErr(''); setAddDefs(defs || null); setAdding(true); };
+  const openAdd = (defs?: Record<string, any> | null) => { setCellEdit(null); formOnly.current = true; setErr(''); setAddDefs(defs || null); setAdding(true); };
   const closeEdit = () => { setEdit(null); setAdding(false); setAddDefs(null); setErr(''); setAskExit(false); onFormReset?.(); };
   // extra starting values for the add form, e.g. the parent when adding a sub-task
   const [addDefs, setAddDefs] = useState<Record<string, any> | null>(null);
@@ -2699,6 +2730,7 @@ export function Crud({
   };
   const startEdit = (r: any) => {
     if (isLinked(r)) return;
+    setCellEdit(null);
     r = nowRow(r);
     setErr('');
     formOnly.current = true;
@@ -2749,6 +2781,7 @@ export function Crud({
   const view = onlyOwn >= 0 ? ownKey(onlyOwn) : savedView;
   const shownOwn = owns.find((_, i) => ownKey(i) === view);
   const setView = (v: string) => {
+    if (cellEdit) closeCell();
     setViewState(v);
     try { localStorage.setItem(activeViewKey(), v); } catch {}
   };
@@ -3156,34 +3189,51 @@ export function Crud({
   const inferIndianGst = !S.prof?.cur || S.prof.cur === 'INR';
   const formGst = (fd: FormData) => {
     const gstRate = String(fd.get('gstRate') || '');
-    const rate = expenseGstRate({ gstRate, cat: fd.get('cat'), desc: fd.get('desc'), merch: fd.get('merch'), brand: fd.get('brand') }, inferIndianGst);
-    return { gstRate, rate, inclusive: fd.has('gstInclusive'), amount: fromCommas(String(fd.get('amt') || '')) };
+    const categoryRates = gstRate ? [] : productCategoryGstRates(fd.getAll('pcatg').map(String), listNow.current(PRODCAT_KEY));
+    const categoryRate = categoryRates.length === 1 ? categoryRates[0] : null;
+    const conflictingRates = categoryRates.length > 1;
+    const rate = conflictingRates ? null : categoryRate ?? expenseGstRate({
+      gstRate, cat: fd.get('cat'), desc: fd.get('desc'), merch: fd.get('merch'), brand: fd.get('brand'),
+    }, inferIndianGst);
+    return { gstRate, categoryRate, conflictingRates, rate, inclusive: fd.has('gstInclusive'), amount: fromCommas(String(fd.get('amt') || '')) };
   };
   const updateGstPreview = (form: HTMLFormElement) => {
     const output = form.querySelector('output[data-gst]');
     if (!output) return;
-    const { gstRate, rate, inclusive, amount } = formGst(new FormData(form));
+    const { gstRate, categoryRate, conflictingRates, rate, inclusive, amount } = formGst(new FormData(form));
     if (rate === null) {
-      output.textContent = inclusive ? 'Choose the GST rate from your invoice if the rate is unknown.' : 'Choose a GST rate before saving a tax-exclusive amount.';
+      output.textContent = conflictingRates ? 'Product categories have different GST rates. Choose the rate from your invoice.' : inclusive ? 'Choose the GST rate from your invoice if the rate is unknown.' : 'Choose a GST rate before saving a tax-exclusive amount.';
       return;
     }
     const { tax, net, gross } = gstAmounts(amount, rate, inclusive);
-    output.textContent = `${gstRate ? '' : 'Estimated '}${rate}% GST · ${moneyFine(tax)} tax · ${moneyFine(net)} before tax · ${moneyFine(gross)} total`;
+    const source = categoryRate !== null ? ' (product category)' : '';
+    output.textContent = `${gstRate || source ? '' : 'Estimated '}${rate}% GST${source} · ${moneyFine(tax)} tax · ${moneyFine(net)} before tax · ${moneyFine(gross)} total`;
   };
-  const submit = async (e: FormEvent<HTMLFormElement>, edit: any) => {
+  const submit = async (e: FormEvent<HTMLFormElement>, edit: any, inlineField?: string) => {
     e.preventDefault();
     if (saving.current) return;
+    if (inlineField) {
+      const field = e.currentTarget.querySelector(`[data-f="${inlineField}"]`);
+      const controls = field?.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>('input, select, textarea');
+      if (controls && [...controls].some((control) => !control.reportValidity())) return;
+    }
     saving.current = true;
     const btn = e.currentTarget.querySelector<HTMLButtonElement>('.modal-act button:not([type="button"])');
     if (btn) btn.disabled = true;
-    try { await saveForm(e, edit); } finally {
+    try { await saveForm(e, edit, inlineField); } finally {
       saving.current = false;
       if (btn) btn.disabled = false;
     }
   };
-  const saveForm = async (e: FormEvent<HTMLFormElement>, edit: any) => {
+  const saveForm = async (e: FormEvent<HTMLFormElement>, edit: any, inlineField?: string) => {
     const form = e.currentTarget;
+    if (k === 'ven' && !edit) suggestVendorLogo(form);
     const fd = new FormData(form);
+    const initial = inlineField ? inlineDefaults.current.get(form) : undefined;
+    if (inlineField && !initial) return;
+    const values = (data: FormData, name: string) => data.getAll(name).map((value) => typeof value === 'string' ? value : value.size ? [value.name, value.size, value.lastModified] : '');
+    const changed = (name: string) => !initial || JSON.stringify(values(initial, name)) !== JSON.stringify(values(fd, name));
+    const documentChoice = k === 'exp' ? form.querySelector<HTMLInputElement>('input[name="desc"]')?.dataset.documentChoice : undefined;
     const row: any = { id: edit ? edit.id : Date.now() };
     setErr('');
     const budgetId = k === 'role' && fd.get('isBud') ? String(fd.get('bud') || '') : '';
@@ -3192,11 +3242,13 @@ export function Crud({
       return setErr('Choose an available budget item or clear the selection to create one.');
     }
     // e.g. categories: no two rows may have the same name
-    { const missing = c.f.find((f) => f.needWhen?.(fd) && !String(fd.get(f.n) ?? '').trim()); if (missing) return setErr(`${missing.l} is needed.`); }
+    { const missing = c.f.find((f) => f.needWhen?.(fd) && !String(fd.get(f.n) ?? '').trim() && (!initial || changed(f.n) || !f.needWhen?.(initial))); if (missing) return setErr(`${missing.l} is needed.`); }
     // a required multi-line box (e.g. 💭 Vision / purpose): browsers don't check those, so it's checked here (unless hidden)
-    { const blank = c.f.find((f) => f.para && !f.opt && !f.hide && !(form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null)?.hidden && form.querySelector(`[data-f="${f.n}"]`) && !String(fd.get(f.n) ?? '').trim()); if (blank) return setErr(`${blank.l} is needed.`); }
-    { const zero = c.f.find((f) => f.positive && !(Number(fromCommas(String(fd.get(f.n) ?? ''))) > 0)); if (zero) return setErr(`${zero.l} must be more than 0.`); }
-    const gst = k === 'exp' && fd.has('gstRate') ? formGst(fd) : null;
+    { const blank = c.f.find((f) => (!initial || changed(f.n)) && f.para && !f.opt && !f.hide && !(form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null)?.hidden && form.querySelector(`[data-f="${f.n}"]`) && !String(fd.get(f.n) ?? '').trim()); if (blank) return setErr(`${blank.l} is needed.`); }
+    { const zero = c.f.find((f) => changed(f.n) && f.positive && !(Number(fromCommas(String(fd.get(f.n) ?? ''))) > 0)); if (zero) return setErr(`${zero.l} must be more than 0.`); }
+    const gst = k === 'exp' && fd.has('gstRate') && ['gstRate', 'gstInclusive', 'amt', 'pcatg', 'cat', 'desc', 'merch', 'brand'].some(changed)
+      ? formGst(fd) : null;
+    if (gst?.conflictingRates) return setErr('Product categories have different GST rates. Choose the rate from your invoice.');
     if (gst && !gst.inclusive && gst.rate === null) return setErr('Choose a GST rate for the tax-exclusive amount.');
     // ↳ a row can't be its own parent, nor sit under one of its own sub-items (a loop)
     if (parentField && edit) {
@@ -3210,7 +3262,7 @@ export function Crud({
       }
     }
     const uf = c.unique ? c.f.find((f) => f.n === c.unique) : undefined;
-    if (uf) {
+    if (uf && (changed(uf.n) || (c.uniqueIn && changed(c.uniqueIn)))) {
       const v = String(fd.get(uf.n) ?? '').trim();
       const scope = c.uniqueIn ? String(fd.get(c.uniqueIn) ?? '') : '';
       if (v && list(k).some((r: any) => r.id !== edit?.id && nameKey(r[uf.n]) === nameKey(v) && (!c.uniqueIn || String(r[c.uniqueIn] ?? '') === scope))) return setErr(`“${v}” already exists — use a different ${uf.l.toLowerCase()}.`);
@@ -3219,6 +3271,7 @@ export function Crud({
     {
       const pfs = c.f.filter((f) => f.t === 'phone'), typed = pfs.map((f) => [f, String(fd.get(f.n) ?? '').trim()] as const).filter(([, v]) => phoneKey(v).length >= 6);
       for (const [i, [f, v]] of typed.entries()) {
+        if (!changed(f.n) && !changed(f.cc || 'cc')) continue;
         if (typed.slice(0, i).some(([, w]) => phoneKey(w) === phoneKey(v))) return setErr(`📞 ${v} is typed twice. Leave the ${f.l.toLowerCase()} blank, or use another number.`);
         const other = list(k).find((r: any) => r.id !== edit?.id && pfs.some((g) => phoneKey(r[g.n]) === phoneKey(v)));
         if (other) {
@@ -3236,12 +3289,12 @@ export function Crud({
       }
     }
     for (const f of c.f) {
-      if (f.t !== 'file') continue;
+      if (f.t !== 'file' || (initial && ![f.n, f.n + '__url', f.n + '__rm'].some(changed))) continue;
       const r = await readFileField(f, fd, edit?.[f.n], `${k}-${row.id}-${f.n}`);
       if ('err' in r) return setErr(r.err);
       row[f.n] = r.v;
     }
-    if (hasPics) {
+    if (hasPics && !initial) {
       const r = await readMorePics(fd, edit?.pics, `${k}-${row.id}`);
       if ('err' in r) return setErr(r.err);
       row.pics = r.v;
@@ -3265,6 +3318,18 @@ export function Crud({
       }
       if (f.t === 'phone') row[f.cc || 'cc'] = String(fd.get(f.cc || 'cc') || '+91');
     });
+    if (k === 'exp' && (changed('desc') || documentChoice !== undefined)) {
+      const name = nameKey(row.desc);
+      const documents = listNow.current('cdoc');
+      if (documentChoice !== undefined) {
+        row.doc = documentChoice ? documents.find((doc: any) => String(doc.id) === documentChoice)?.id ?? null : null;
+      } else if (edit && name === nameKey(edit.desc) && edit.doc !== undefined) {
+        row.doc = documents.find((doc: any) => String(doc.id) === String(edit.doc))?.id ?? null;
+      } else {
+        const matches = name ? documents.filter((doc: any) => nameKey(doc.title) === name) : [];
+        row.doc = matches.length === 1 ? matches[0].id : null;
+      }
+    }
     // a field hidden by showWhen / hideWhen is saved empty: an input that keeps its own value (e.g. chips) would otherwise
     // save what was picked before it was hidden (a professional contact keeping its old personal relation)
     c.f.forEach((f) => {
@@ -3276,10 +3341,12 @@ export function Crud({
       if ((form.querySelector(`[data-f="${f.n}"]`) as HTMLElement | null)?.hidden) row[f.n] = ['multi', 'chips', 'tags', 'links'].includes(f.t || '') || f.many ? [] : f.t === 'checkbox' ? false : f.t === 'number' && !f.blank ? 0 : '';
     });
     // locked fields of a linked row come from it, photos as this row's own copy
-    for (const f of c.f.filter((f) => f.pull && row[f.n])) {
+    const pulled = new Set<string>();
+    for (const f of c.f.filter((f) => f.pull && row[f.n] && changed(f.n))) {
       const src = list(f.ref!).find((r: any) => String(r.id) === String(row[f.n]));
       if (!src) continue;
       for (const n of f.pull!.lock) {
+        pulled.add(n);
         const lf = c.f.find((x) => x.n === n);
         if (lf?.t === 'file') row[n] = await copyAtt(src[n], `${k}-${row.id}-${n}`, edit?.[n]);
         else row[n] = src[n] ?? '';
@@ -3291,11 +3358,30 @@ export function Crud({
       row.status = 'Learning';
     }
     // Reports, budgets and bank balances always use the actual amount paid.
-    if (gst && !gst.inclusive && gst.rate !== null) {
-      row.amt = gstAmounts(gst.amount, gst.rate, false).gross;
-      row.gstRate = String(gst.rate);
+    if (gst && gst.rate !== null) {
+      if (!gst.inclusive) row.amt = gstAmounts(gst.amount, gst.rate, false).gross;
+      // Keep the applied rate on the expense so changing a category's rate doesn't change past tax totals.
+      if (!gst.inclusive || gst.categoryRate !== null) row.gstRate = String(gst.rate);
     }
 
+    let latestEdit = edit;
+    if (initial) {
+      latestEdit = listNow.current(k).find((item: any) => item.id === edit.id);
+      if (!latestEdit) return setErr('This entry was deleted while you were editing.');
+      for (const key of Object.keys(row)) {
+        const file = c.f.some((field) => field.n === key && field.t === 'file');
+        const dependent = pulled.has(key) || (gst?.rate != null
+          && ((key === 'amt' && !gst.inclusive) || (key === 'gstRate' && (!gst.inclusive || gst.categoryRate !== null))))
+          || (k === 'exp' && key === 'doc' && (changed('desc') || documentChoice !== undefined))
+          || (k === 'word' && key === 'status' && changed('tpl'));
+        if (!dependent && !changed(key) && !(file && [key + '__url', key + '__rm'].some(changed))) delete row[key];
+      }
+      if (Object.keys(row).every((name) => name === 'id' || JSON.stringify(row[name]) === JSON.stringify(latestEdit[name]))) {
+        closeCell();
+        return;
+      }
+      Object.assign(row, { ...latestEdit, ...row });
+    }
     const stamp = new Date().toISOString();
     const photoChanged = () => (fd.get('photo') as File | null)?.size || JSON.stringify(row.photo) !== JSON.stringify(edit?.photo ?? null);
     let syncBudgetLink: (() => void) | undefined;
@@ -3345,17 +3431,18 @@ export function Crud({
       }
     }
     if (!edit) row.created = stamp;
-    const after = edit ? { ...edit, ...row, edited: stamp } : row;
+    const after = edit ? { ...latestEdit, ...row, edited: stamp } : row;
     const save = () => {
-      if (edit) patch(k, edit.id, after);
+      if (initial) patch(k, edit.id, Object.fromEntries(Object.entries(after).filter(([field, value]) => JSON.stringify(value) !== JSON.stringify(latestEdit[field]))));
+      else if (edit) patch(k, edit.id, after);
       else add(k, after);
       syncBudgetLink?.();
     };
     if (syncBudgetLink && transaction) transaction(save); else save();
     if (edit) {
-      onEdited?.(edit, after);
+      onEdited?.(latestEdit, after);
       autoPic(after);
-      closeEdit();
+      if (inlineField) closeCell(); else closeEdit();
       return;
     }
     onAdded?.(row);
@@ -3381,7 +3468,7 @@ export function Crud({
   changeRef.current = onChange;
   // ↳ a task's sub-tasks (a goal's sub-goals…): them, and a box to add one
   const subBox = (ed: any) => (parentField && !readOnly && !noSubBox ? <div data-subs="1" key={'subw-' + (ed ? ed.id : 'new' + formN)}><SubItemsBox key={'subs-' + (ed ? ed.id : 'new' + formN)} k={k} fields={c.f} parent={ed || null} parentField={parentField} label={childLabel || 'sub-item'} nameField={nameF?.n || 'name'} inherit={inheritFromParent} onAdded={onAdded} onOpen={startEdit} /></div> : null);
-  const form = (ed: any) => {
+  const form = (ed: any, inlineField?: string) => {
     // adding in 💼 Work: it starts as work (the page's own starting values still win)
     const defs: Record<string, any> = ed ? { ...Object.fromEntries(c.f.map((f) => [f.n, ed[f.n] ?? ''])), cc: ed.cc, cc2: ed.cc2, id: ed.id } : { ...(scope === 'work' ? workDefaults(c) : {}), ...(c.addDefs?.(list) || {}), ...defaults, ...addDefs };
     if (k === 'exp') {
@@ -3398,7 +3485,11 @@ export function Crud({
     return (
       <form
         key={ed ? 'edit' + ed.id : 'new' + formN + JSON.stringify(defaults || {})}
-        className={ed || moreCount < 3 ? 'fm-open' : undefined}
+        className={inlineField ? 'table-cell-editor fm-open' : ed || moreCount < 3 ? 'fm-open' : undefined}
+        noValidate={!!inlineField}
+        onKeyDown={inlineField ? (e) => {
+          if (e.key === 'Escape' && !saving.current) { e.preventDefault(); e.stopPropagation(); closeCell(); }
+        } : undefined}
         ref={(el) => {
           if (!el || el.dataset.calc) return;
           el.dataset.calc = '1';
@@ -3416,8 +3507,16 @@ export function Crud({
           applyFollow(el);
           applySame(el);
           updateGstPreview(el);
+          if (inlineField) queueMicrotask(() => {
+            if (!el.isConnected) return;
+            inlineDefaults.current.set(el, new FormData(el));
+            el.querySelector<HTMLElement>(`[data-f="${inlineField}"]:not([hidden]) :is(input:not([type=hidden]):not([readonly]),select,textarea,button)`)?.focus();
+          });
         }}
-        onSubmit={(e) => submit(e, ed)}
+        onSubmit={(e) => void submit(e, ed, inlineField)}
+        onBlur={k === 'ven' && !ed ? (e) => {
+          if (e.target.name === 'web') suggestVendorLogo(e.currentTarget);
+        } : undefined}
         onInvalidCapture={(e) => (e.target as HTMLElement).closest?.('fieldset.shut')?.classList.remove('shut')}
         onChange={(e) => {
           const form = e.currentTarget;
@@ -3462,6 +3561,11 @@ export function Crud({
             : <label key={f.n} data-f={f.n} className={f.t === 'phone' ? 'fphone' : f.wide || f.para ? 'fnotes fwide' : f.n === 'notes' || f.maps ? 'fnotes' : f.t === 'file' ? 'ffile' : f.full ? 'ffull' : undefined}>{body}</label>
           );
         })();
+          if (inlineField) return <>
+            {c.f.filter((f) => f.n === inlineField).map(one)}
+            <div hidden>{c.f.filter((f) => f.n !== inlineField).map(one)}</div>
+            {err ? <div role="alert" className="cell-edit-error">{err}</div> : null}
+          </>;
           const pics = hasPics ? (ed ? <MorePics key="__pics" current={ed.pics} /> : <MorePics key="__pics" />) : null;
           const subs = formSections ? subBox(ed) : null;
           // 🗂️ in titled boxes (the list's `sections`), every field in place; fields not listed join the last box
@@ -3496,16 +3600,16 @@ export function Crud({
           </>;
         })()}
         {/* ↳ a list with sub-items without boxes (sections): its sub-items box after the fields */}
-        {formSections ? null : subBox(ed)}
+        {inlineField || formSections ? null : subBox(ed)}
         {moreCount >= 3 && !ed && !formSections ? <button type="button" className="fclear fm-tog" onClick={(e) => e.currentTarget.form?.classList.toggle('fm-open')}><span className="fm-a">＋ More details ({moreCount})</span><span className="fm-b">− Fewer details</span></button> : null}
         <div className="modal-act" style={{ flexBasis: '100%' }}>
-          {ed ? <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff', marginRight: 'auto' }} onClick={() => setPendingDel(ed)}>Delete</button> : null}
+          {ed && !inlineField ? <button type="button" className="btn" style={{ background: 'var(--rd)', color: '#fff', marginRight: 'auto' }} onClick={() => setPendingDel(ed)}>Delete</button> : null}
           {/* ✅ ⇄ 🏔️ a todo made into a goal, or a goal into a todo */}
-          {ed && (k === 'todo' || k === 'goal') && !readOnly ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
+          {ed && !inlineField && (k === 'todo' || k === 'goal') && !readOnly ? <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }}
             onClick={() => { const name = k === 'todo' ? ed.text : ed.title; if (!confirm(`Make “${name || 'this'}” a ${k === 'todo' ? 'goal' : 'todo'}? It moves to ${k === 'todo' ? 'Goals' : 'Todo'}.`)) return; add(k === 'todo' ? 'goal' : 'todo', k === 'todo' ? todoToGoal(ed) : goalToTodo(ed)); del(k, ed.id); closeEdit(); }}>
             {k === 'todo' ? '🏔️ Make it a goal' : '✅ Make it a todo'}</button> : null}
-          <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={requestClose}>{t('Cancel')}</button>
-          <button className="btn">{t(ed ? 'Save changes' : 'Add')}</button>
+          <button type="button" className="btn" style={{ background: 'var(--sf)', color: 'var(--tx)', border: '1px solid var(--bd)' }} onClick={inlineField ? () => { if (!saving.current) closeCell(); } : requestClose}>{t('Cancel')}</button>
+          <button className="btn">{inlineField ? t('Save') : t(ed ? 'Save changes' : 'Add')}</button>
         </div>
       </form>
     );
@@ -3655,9 +3759,35 @@ export function Crud({
                       />
                     </td>
                   ) : null}
-                  {tblF.map((f, fi) => (
+                  {tblF.map((f, fi) => {
+                    const current = nowRow(r);
+                    const editableCell = editable && !isLinked(r) && !f.hide && !f.addOnly && !f.derive && !formHide?.includes(f.n)
+                      && !isHiddenBy(f, ([name, options]) => {
+                        const values = ([] as any[]).concat(current[name] ?? '').map((value) => value === true ? 'on' : value === false ? '' : String(value));
+                        return options.includes('*') ? values.some(Boolean) : values.some((value) => valIn(options, value));
+                      })
+                      && !c.f.some((source) => source.pull?.lock.includes(f.n) && current[source.n]);
+                    const active = !!cellEdit && cellEdit.row.id === r.id && cellEdit.field === f.n;
+                    const startCell = () => {
+                      if (saving.current) return;
+                      clearTimeout(tableOpenTimer.current);
+                      setErr('');
+                      setCellEdit({ row: prepEdit ? prepEdit(current) : current, field: f.n });
+                    };
+                    return (
                     // the name column has room to wrap (and the sub-item arrow beside it); long text wraps; short values stay on one line
-                    <td key={f.n} onClick={fi === 0 && onOpen && openInTable ? (e) => { if (!(e.target as HTMLElement).closest('button, a, input, select, label, textarea')) onOpen(r); } : undefined} className={fi === 0 ? (onOpen && openInTable ? 'tname topen' : 'tname') : f.para ? 'twrap tnotes tpara' : f.n === 'notes' ? 'twrap tnotes' : f.wide || f.t === 'tags' || f.t === 'chips' || f.t === 'multi' || f.t === 'links' ? 'twrap' : undefined} style={fi === 0 && ind(r) ? { paddingLeft: 10 + ind(r) * 24 } : undefined}>
+                    <td key={f.n} data-cell-editable={editableCell || undefined}
+                      title={editableCell && !active ? `Double-click to edit ${f.l}` : undefined}
+                      tabIndex={editableCell && !active ? 0 : undefined}
+                      onDoubleClick={editableCell && !active ? (e) => { if (!(e.target as HTMLElement).closest('button, a, input, select, label, textarea')) startCell(); } : undefined}
+                      onKeyDown={editableCell && !active ? (e) => { if (e.target === e.currentTarget && (e.key === 'Enter' || e.key === 'F2')) { e.preventDefault(); startCell(); } } : undefined}
+                      onClick={!active && fi === 0 && onOpen && openInTable ? (e) => {
+                        if ((e.target as HTMLElement).closest('button, a, input, select, label, textarea')) return;
+                        if (!editableCell) { onOpen(r); return; }
+                        clearTimeout(tableOpenTimer.current);
+                        tableOpenTimer.current = setTimeout(() => onOpen(r), 250);
+                      } : undefined} className={fi === 0 ? (onOpen && openInTable ? 'tname topen' : 'tname') : f.para ? 'twrap tnotes tpara' : f.n === 'notes' ? 'twrap tnotes' : f.wide || f.t === 'tags' || f.t === 'chips' || f.t === 'multi' || f.t === 'links' ? 'twrap' : undefined} style={fi === 0 && ind(r) ? { paddingLeft: 10 + ind(r) * 24 } : undefined}>
+                      {active && editableCell ? form(cellEdit.row, f.n) : <>
                       <span className={fi === 0 ? 'tname-in' : undefined}>
                         {fi === 0 && ind(r) ? <span className="subarrow" aria-hidden="true">↳</span> : null}
                         {photoInTitle && f === titleF && photoF ? (
@@ -3672,8 +3802,10 @@ export function Crud({
                         {fi === 0 && onOpen && openInTable ? <button type="button" className="x name-edit name-open" title={openInTable} aria-label={`${openInTable}: ${nameOf(r) || ''}`} onClick={() => onOpen(r)}>📄</button> : null}
                       </span>
                       {f === titleF ? nameNote(r) : null}
+                      </>}
                     </td>
-                  )).flatMap((td) => {
+                    );
+                  }).flatMap((td) => {
                     // extra columns placed right after a field (e.g. Duration after End time)
                     const n = String(td.key);
                     return [td, ...tblAfter(n).map((x) => <td key={'x-' + x.l}>{x.cell(r) ?? '—'}</td>)];

@@ -5,6 +5,7 @@ import { activities, activityDetailChanges, activityNamed, Activity, actLists, a
 import { ACTIVITY_USING, C } from '@/lib/config';
 import { Card, Empty, Popup, Stat, Stats, useScopedList } from '../ui';
 import { AttImg, CheckPhoto, copyAtt, fmtMinsShort, Hint, linkedItems, LinksInput, RefMany } from '../Crud';
+import { InlineTableCell } from '../crud/InlineTableCell';
 import { NavCtx } from './home';
 import { PROD_CATS_KEY, prodCatNames, prodLabel } from '@/lib/categories';
 
@@ -17,7 +18,7 @@ const businessField = { ...C.role.f.find((field) => field.n === 'biz')!, search:
  * sub-habit, once each, with where it's used.
  */
 export function ActivityList() {
-  const { list, patch, transaction, S } = useStore();
+  const { list, patch, transaction, S, readOnly } = useStore();
   const listNow = useRef(list);
   listNow.current = list;
   const scoped = useScopedList();
@@ -48,6 +49,52 @@ export function ActivityList() {
   const setView = (v: 'gallery' | 'table' | 'list') => {
     setViewState(v);
     try { localStorage.setItem('lifemgr-view-activity', v); } catch {}
+  };
+
+  const saveActivity = async (key: string, ch: Change) => {
+    // each activity / habit gets its own copy of the photo (so replacing one later doesn't take the others' with it);
+    // Sub items share one, as linked sub-activities do
+    const own = async (k: string, r: any) => (!ch.photo ? null : r.photo?.id && r.photo.id === ch.photo.id ? r.photo : await copyAtt(ch.photo, `${k}-${r.id}-photo`, r.photo));
+    const photos = new Map<string, any>();
+    const originals = actLists(list);
+    if (ch.photo !== undefined) for (const [k, rows] of Object.entries(originals)) {
+      if (k === 'hab') continue;
+      for (const r of rows.filter((x) => norm(x.title) === key)) {
+        photos.set(`${k}|${r.id}`, await own(k, r));
+      }
+    }
+    const itemPhoto = !ch.photo ? null : ch.photo.url || String(ch.photo.id || '').startsWith('chk-') ? ch.photo : await copyAtt(ch.photo, `chk-${Date.now()}`);
+    const habits = await Promise.all(listNow.current('hab').filter((h) => !h.arch && norm(h.name) === key)
+      .map(async (h) => ({ id: h.id, photo: ch.photo === undefined ? undefined : await own('hab', h) })));
+    const current = actLists(listNow.current);
+    const lists = applyToSchedules(current, key, ch, (k, r) => photos.has(`${k}|${r.id}`) ? photos.get(`${k}|${r.id}`) : r.photo, itemPhoto);
+    const save = () => {
+      Object.entries(lists).forEach(([k, rows]) => rows.forEach((row, index) => {
+        const before = current[k as keyof typeof current]?.[index];
+        if (before && row !== before) patch(k, row.id, Object.fromEntries(Object.entries(row).filter(([field, value]) => value !== before[field])));
+      }));
+      for (const { id, photo } of habits) {
+        patch('hab', id, { ...activityDetailChanges(ch), ...(ch.delegatable !== undefined ? { delegatable: ch.delegatable } : {}), ...(ch.name !== undefined ? { name: ch.name } : {}), ...(ch.mins !== undefined ? { minDur: ch.mins ?? '' } : {}), ...(ch.photo !== undefined ? { photo } : {}), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}), edited: new Date().toISOString() });
+      }
+    };
+    if (transaction) transaction(save); else save();
+  };
+  const tableCell = (activity: Activity, field: 'name' | 'delegatable' | 'cat' | 'mins' | 'why' | 'notes', label: string, content: React.ReactNode) => {
+    const value = activity[field];
+    const choose = (current: string, options: [string, string][]) => <select name="value" aria-label={label} defaultValue={current} autoFocus>
+      {options.map(([key, title]) => <option key={key} value={key}>{title}</option>)}
+    </select>;
+    const editor = field === 'delegatable' ? choose(value ? 'yes' : 'no', [['yes', 'Delegatable'], ['no', 'Non-delegatable']])
+      : field === 'cat' ? choose(String(value || ''), [['', '—'], ...[...new Set([...prodCatNames(cats), ...(activity.cat ? [activity.cat] : [])])].map((name): [string, string] => [name, prodLabel(cats, name)])])
+      : field === 'notes' ? <textarea name="value" aria-label={label} defaultValue={String(value ?? '')} autoFocus rows={3} />
+      : <input name="value" aria-label={label} type={field === 'mins' ? 'number' : 'text'} min={field === 'mins' ? 0.01 : undefined}
+          step={field === 'mins' ? 'any' : undefined} required={field === 'name'} defaultValue={String(value ?? '')} autoFocus />;
+    return <InlineTableCell label={label} editor={editor} save={readOnly ? undefined : async (form) => {
+      const raw = String(new FormData(form).get('value') || '').trim();
+      if (field === 'name' && !raw) return 'Enter a name.';
+      const next = field === 'mins' ? raw ? Number(raw) : null : field === 'delegatable' ? raw === 'yes' : raw;
+      if (next !== (value ?? (field === 'mins' ? null : ''))) await saveActivity(activity.key, { [field]: next });
+    }}>{content}</InlineTableCell>;
   };
 
   return (
@@ -89,6 +136,7 @@ export function ActivityList() {
                   {a.photo ? <AttImg att={a.photo} alt="" className="cph fit" /> : <div className="cph" aria-hidden="true">🧩</div>}
                   <div className="ccard-body">
                     <b>{a.name}</b><span className="tag">{a.delegatable ? 'Delegatable' : 'Non-delegatable'}</span>{' '}<LevelBadge a={a} />{a.cat ? <span className="tag" title="Life area"> {prodLabel(cats, a.cat)}</span> : null}{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}
+                    {a.why ? <span className="act-notes mu">💭 {a.why}</span> : null}
                     {a.notes ? <span className="act-notes mu">🗒️ {a.notes}</span> : null}
                     <span className="act-uses">
                       {a.uses.map((u) => <button key={`${u.k}-${u.id}-${u.main}`} type="button" className={'tag' + (u.main ? ' act-main-use' : '')} title={u.main ? 'The activity itself — open it' : 'A sub-activity of it — open it'} onClick={() => nav(...OPEN[u.k])}>{u.main ? '' : '↳ '}{u.where}</button>)}
@@ -108,6 +156,7 @@ export function ActivityList() {
                     <th>🧭 Level</th>
                     <th>📂 Life area</th>
                     <th>⏱️ Duration</th>
+                    <th>💭 Why</th>
                     <th>🗒️ Notes</th>
                     <th>🔗 Used in</th>
                     <th />
@@ -116,16 +165,17 @@ export function ActivityList() {
                 <tbody>
                   {shown.map((a) => (
                     <tr key={a.key}>
-                      <td>
+                      {tableCell(a, 'name', 'Activity', <>
                         <span className="act-pic">{a.photo ? <AttImg att={a.photo} alt="" className="logo" /> : <span aria-hidden="true">🧩</span>}</span>
                         <b>{a.name}</b>
-                        <button type="button" className="x name-edit" title="Edit everywhere" aria-label={`Edit ${a.name}`} onClick={() => openEdit(a)}>✏️</button>
-                      </td>
-                      <td><span className="tag">{a.delegatable ? 'Delegatable' : 'Non-delegatable'}</span></td>
+                        {!readOnly ? <button type="button" className="x name-edit" title="Edit everywhere" aria-label={`Edit ${a.name}`} onClick={() => openEdit(a)}>✏️</button> : null}
+                      </>)}
+                      {tableCell(a, 'delegatable', 'Delegatable', <span className="tag">{a.delegatable ? 'Delegatable' : 'Non-delegatable'}</span>)}
                       <td><LevelBadge a={a} /></td>
-                      <td>{a.cat ? <span className="tag" title="Life area"> {prodLabel(cats, a.cat)}</span> : null}</td>
-                      <td>{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}</td>
-                      <td>{a.notes ? <span className="act-notes mu">🗒️ {a.notes}</span> : null}</td>
+                      {tableCell(a, 'cat', 'Life area', a.cat ? <span className="tag">{prodLabel(cats, a.cat)}</span> : '—')}
+                      {tableCell(a, 'mins', 'Duration', a.mins != null ? <span className="mu">⏱️ {fmtMinsShort(a.mins)}</span> : '—')}
+                      {tableCell(a, 'why', 'Why', a.why ? <span className="act-notes mu">{a.why}</span> : '—')}
+                      {tableCell(a, 'notes', 'Notes', a.notes ? <span className="act-notes mu">🗒️ {a.notes}</span> : '—')}
                       <td>
                         <span className="act-uses">
                           {a.uses.map((u) => <button key={`${u.k}-${u.id}-${u.main}`} type="button" className={'tag' + (u.main ? ' act-main-use' : '')} title={u.main ? 'The activity itself — open it' : 'A sub-activity of it — open it'} onClick={() => nav(...OPEN[u.k])}>{u.main ? '' : '↳ '}{u.where}</button>)}
@@ -144,6 +194,7 @@ export function ActivityList() {
                   <span className="act-pic">{a.photo ? <AttImg att={a.photo} alt="" className="logo" /> : <span aria-hidden="true">🧩</span>}</span>
                   <span className="act-main">
                     <b>{a.name}</b><span className="tag">{a.delegatable ? 'Delegatable' : 'Non-delegatable'}</span>{' '}<LevelBadge a={a} />{a.cat ? <span className="tag" title="Life area"> {prodLabel(cats, a.cat)}</span> : null}{a.mins != null ? <span className="mu"> · ⏱️ {fmtMinsShort(a.mins)}</span> : null}
+                    {a.why ? <span className="act-notes mu">💭 {a.why}</span> : null}
                     {a.notes ? <span className="act-notes mu">🗒️ {a.notes}</span> : null}
                     <span className="act-uses">
                       {a.uses.map((u) => <button key={`${u.k}-${u.id}-${u.main}`} type="button" className={'tag' + (u.main ? ' act-main-use' : '')} title={u.main ? 'The activity itself — open it' : 'A sub-activity of it — open it'} onClick={() => nav(...OPEN[u.k])}>{u.main ? '' : '↳ '}{u.where}</button>)}
@@ -156,35 +207,7 @@ export function ActivityList() {
           )}
         </Card>
       )}
-      {edit ? <EditActivity a={edit} cats={prodCatNames(cats)} catLabel={(c) => prodLabel(cats, c)} onClose={() => setEdit(null)} onSave={async (ch: Change) => {
-        // each activity / habit gets its own copy of the photo (so replacing one later doesn't take the others' with it);
-        // Sub items share one, as linked sub-activities do
-        const own = async (k: string, r: any) => (!ch.photo ? null : r.photo?.id && r.photo.id === ch.photo.id ? r.photo : await copyAtt(ch.photo, `${k}-${r.id}-photo`, r.photo));
-        const photos = new Map<string, any>();
-        const originals = actLists(list);
-        for (const [k, rows] of Object.entries(originals)) {
-          if (k === 'hab') continue;
-          for (const r of rows.filter((x) => norm(x.title) === edit.key)) {
-            photos.set(`${k}|${r.id}`, await own(k, r));
-          }
-        }
-        const itemPhoto = !ch.photo ? null : ch.photo.url || String(ch.photo.id || '').startsWith('chk-') ? ch.photo : await copyAtt(ch.photo, `chk-${Date.now()}`);
-        const habits = await Promise.all(listNow.current('hab').filter((h) => !h.arch && norm(h.name) === edit.key)
-          .map(async (h) => ({ id: h.id, photo: await own('hab', h) })));
-        const current = actLists(listNow.current);
-        const lists = applyToSchedules(current, edit.key, ch, (k, r) => photos.has(`${k}|${r.id}`) ? photos.get(`${k}|${r.id}`) : r.photo, itemPhoto);
-        const save = () => {
-          Object.entries(lists).forEach(([k, rows]) => rows.forEach((row, index) => {
-            const before = current[k as keyof typeof current]?.[index];
-            if (before && row !== before) patch(k, row.id, Object.fromEntries(Object.entries(row).filter(([field, value]) => value !== before[field])));
-          }));
-          for (const { id, photo } of habits) {
-            patch('hab', id, { ...activityDetailChanges(ch), ...(ch.delegatable !== undefined ? { delegatable: ch.delegatable } : {}), name: ch.name, minDur: ch.mins ?? '', photo, ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}), edited: new Date().toISOString() });
-          }
-        };
-        if (transaction) transaction(save); else save();
-        setEdit(null);
-      }} /> : null}
+      {edit ? <EditActivity a={edit} cats={prodCatNames(cats)} catLabel={(c) => prodLabel(cats, c)} onClose={() => setEdit(null)} onSave={async (ch) => { await saveActivity(edit.key, ch); setEdit(null); }} /> : null}
     </>
   );
 }
@@ -202,6 +225,7 @@ function EditActivity({ a, cats, catLabel, onClose, onSave }: { a: Activity; cat
   const [mins, setMins] = useState(a.mins == null ? '' : String(a.mins));
   const [photo, setPhoto] = useState<any>(a.photo);
   const [notes, setNotes] = useState(a.notes || '');
+  const [why, setWhy] = useState(a.why || '');
   const [delegatable, setDelegatable] = useState(a.delegatable);
   const [cat, setCat] = useState(a.cat || '');
   const initialShare = a.share || (a.biz?.length ? 'Work' : 'Personal');
@@ -211,7 +235,7 @@ function EditActivity({ a, cats, catLabel, onClose, onSave }: { a: Activity; cat
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!name.trim() || saving) return;
-    // notes go everywhere only when changed here (each place keeps its own otherwise)
+    // Why and notes only sync when changed here, so each use can keep its own value.
     const data = new FormData(e.currentTarget);
     const relatedChanged = share !== initialShare;
     const diff = (field: string, initial?: string[]) => {
@@ -223,6 +247,7 @@ function EditActivity({ a, cats, catLabel, onClose, onSave }: { a: Activity; cat
     try {
       await onSave({
         delegatable, name: name.trim(), mins: mins.trim() && +mins > 0 ? +mins : null, photo,
+        why: why.trim() !== (a.why || '') ? why.trim() : undefined,
         notes: notes.trim() !== a.notes ? notes.trim() : undefined,
         cat: cat !== (a.cat || '') ? cat : undefined,
         share: relatedChanged ? share : undefined,
@@ -248,6 +273,7 @@ function EditActivity({ a, cats, catLabel, onClose, onSave }: { a: Activity; cat
         <div className="mf"><span>🖼️ Photo</span> <CheckPhoto p={photo} onSet={setPhoto} /></div>
         <div className="mf"><span>📍 Places</span><RefMany f={placesField} initial={a.plc || []} /></div>
         <div className="mf"><span>🧰 Using <span className="mu">(optional)</span></span><LinksInput f={ACTIVITY_USING} initial={a.using || []} /></div>
+        <label className="fnotes"><span>💭 Why <span className="mu">(optional)</span></span><input name="why" value={why} onChange={(e) => setWhy(e.target.value)} placeholder="To… e.g. start the day early" /></label>
         <label className="fnotes">🗒️ Notes <span className="mu">(optional)</span><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} placeholder="How you do it, what you need, tips…" /></label>
         <p className="mu" style={{ margin: 0 }}>Changes it in all {a.uses.length} place{a.uses.length === 1 ? '' : 's'}: {a.uses.map((u) => (u.main ? '' : '↳ ') + u.where).join(', ')}.{a.uses.some((u) => u.main && u.k === 'sch') ? ' A 🗓️ Current schedule activity keeps its start and end time.' : ''}</p>
         {error ? <p role="alert">Could not save activity changes. Try again.</p> : null}

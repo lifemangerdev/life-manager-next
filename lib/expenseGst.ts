@@ -1,4 +1,15 @@
+import { nameKey } from './categories';
+
 export const GST_RATES = ['0', '0.25', '1', '1.5', '3', '5', '6', '7.5', '12', '18', '28', '40'];
+
+export function productCategoryGstRates(names: string[], categories: { name: string; gstRate?: string | number }[]): number[] {
+  const selected = new Set(names.map(nameKey));
+  const rates = categories
+    .filter((category) => selected.has(nameKey(category.name)))
+    .map((category) => String(category.gstRate ?? '').trim())
+    .filter((rate) => GST_RATES.includes(rate));
+  return [...new Set(rates.map(Number))];
+}
 
 type ExpenseGstFields = { gstRate?: unknown; cat?: unknown; desc?: unknown; merch?: unknown; brand?: unknown };
 

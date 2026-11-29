@@ -18,3 +18,12 @@ it('restores reparented children while leaving the deleted parent to the main re
   expect(changes).toHaveLength(1);
   expect(restoreRelated(after, changes).todo).toEqual([{ id: 2, parent: 1, text: 'Child' }]);
 });
+
+it('restores a deleted document link only if the expense still matches the cleared relationship', () => {
+  const before = { exp: [{ id: 1, desc: 'Licence', doc: 47, amt: 100 }] };
+  const after = { exp: [{ ...before.exp[0], doc: null }] };
+  const changes = relatedChanges(before, after, 'cdoc', 47);
+  expect(restoreRelated({ exp: [{ ...after.exp[0], amt: 150 }] }, changes).exp[0]).toMatchObject({ doc: 47, amt: 150 });
+  expect(restoreRelated({ exp: [{ ...after.exp[0], doc: 48 }] }, changes).exp[0].doc).toBe(48);
+  expect(restoreRelated({ exp: [{ ...after.exp[0], desc: 'Other expense' }] }, changes).exp[0].doc).toBeNull();
+});

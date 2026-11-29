@@ -1,7 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { describe, expect, it } from 'vitest';
-import { mapColumns, planImport, similarName, tableFromCSV, tableFromPages } from '@/lib/budget-import';
+import { mapColumns, planImport, similarName, tableFromCells, tableFromCSV, tableFromPages } from '@/lib/budget-import';
 
 const I = (str: string, x: number, y: number) => ({ str, x, y });
 const HEAD = [I('Name', 45, 456), I('Category', 257, 456), I('Stock', 605, 456), I('Qty', 655, 456), I('needed', 655, 446), I('Total', 760, 456), I('cost', 760, 446)];
@@ -16,6 +16,10 @@ describe('reading a PDF table', () => {
     expect(t.head).toEqual(['Name', 'Category', 'Stock', 'Qty needed', 'Total cost']);
     expect(t.rows).toEqual([['Audit (FSSAI agency', 'Safety', 'Out of stock', '1 pcs', 'Rs. 0'], ['Canva', 'Online', 'Out of stock', '1 pcs', 'Rs. 1,590']]);
   });
+  it('reads typed workbook cells and quoted cells pasted from a spreadsheet', () => {
+    expect(tableFromCells([[], ['Name', 'Quantity'], ['Pens', 2]])).toEqual({ head: ['Name', 'Quantity'], rows: [['Pens', '2']] });
+    expect(tableFromCSV('Name\tNotes\r\nPens\t"For\nthe office"', '\t')).toEqual({ head: ['Name', 'Notes'], rows: [['Pens', 'For the office']] });
+  });
   it('reads CSV, with quotes', () => {
     expect(tableFromCSV('Item,"Unit, price"\n"A, b",5\n')).toEqual({ head: ['Item', 'Unit, price'], rows: [['A, b', '5']] });
   });
@@ -25,6 +29,7 @@ describe('matching columns whatever they are called', () => {
   it('maps different headings', () => {
     expect(mapColumns(['Name', 'Category', 'Vendor', 'Goods / Service', 'Buying type', 'Priority', 'Stock', 'Qty needed', 'Cost per qty', 'Total cost'])).toEqual({ name: 0, cat: 1, merch: 2, kind: 3, rec: 4, nw: 5, stock: 6, qty: 7, ideal: 8, lim: 9 });
     expect(mapColumns(['Item', 'Supplier', 'Quantity', 'Rate', 'Amount', 'Frequency'])).toEqual({ name: 0, merch: 1, qty: 2, ideal: 3, lim: 4, rec: 5 });
+    expect(mapColumns(['Name', 'Product Category', 'Category', 'Amount per qty', 'Total'])).toEqual({ name: 0, pcatg: 1, cat: 2, ideal: 3, lim: 4 });
   });
 });
 

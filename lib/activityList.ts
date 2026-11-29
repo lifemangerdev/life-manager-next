@@ -9,17 +9,18 @@ export type Lists = Partial<Record<SchedKey | 'hab', any[]>>;
 /** The lists the Activity list reads, from the store. */
 export const actLists = (list: (k: string) => any[]): Lists => Object.fromEntries([...SCHED_KEYS, 'hab'].map((k) => [k, list(k)]));
 export type Use = { k: SchedKey | 'hab'; id: any; where: string; main: boolean };
-type Details = { share?: string; biz?: string[]; plc?: string[]; using?: string[] };
+type Details = { share?: string; biz?: string[]; plc?: string[]; using?: string[]; why?: string };
 export type Activity = Details & { key: string; name: string; photo: any; mins: number | null; notes: string; delegatable: boolean; uses: Use[]; cat?: string };
 /** Optional fields left undefined keep each use's own value. */
-export type Change = Details & { name: string; mins: number | null; photo: any; notes?: string; delegatable?: boolean; cat?: string };
+export type Change = Details & { name?: string; mins?: number | null; photo?: any; notes?: string; delegatable?: boolean; cat?: string };
 
-export function activityDetailChanges({ share, biz, plc, using }: Details) {
+export function activityDetailChanges({ share, biz, plc, using, why }: Details) {
   return {
     ...(share !== undefined ? { share } : {}),
     ...(biz !== undefined ? { biz } : {}),
     ...(plc !== undefined ? { plc } : {}),
     ...(using !== undefined ? { uses: using } : {}),
+    ...(why !== undefined ? { why } : {}),
   };
 }
 
@@ -40,6 +41,7 @@ export function activities(lists: Lists): Activity[] {
     const a: Activity = by.get(key) || { key, name: String(name).trim(), photo: null, mins: null, notes: '', delegatable: false, uses: [] };
     if (details.delegatable) a.delegatable = true;
     if (!a.photo && photo) a.photo = photo;
+    if (!a.why && String(details.why ?? '').trim()) a.why = String(details.why).trim();
     if (!a.notes && String(notes ?? '').trim()) a.notes = String(notes).trim();
     if (a.mins == null) a.mins = num(mins);
     if (!a.cat && String(cat ?? '').trim()) a.cat = String(cat).trim();
@@ -80,11 +82,11 @@ export function applyToSchedules(lists: Lists, key: string, ch: Change, rowPhoto
       if (!isIt && !inSub) return r;
       hit = true;
       let row = { ...r, edited: now };
-      if (isIt) row = { ...row, ...details, ...(ch.delegatable !== undefined ? { delegatable: ch.delegatable } : {}), title: ch.name, photo: rowPhoto(k, r), ...(k !== 'sch' ? { minDur: ch.mins ?? '' } : {}), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}) };
+      if (isIt) row = { ...row, ...details, ...(ch.delegatable !== undefined ? { delegatable: ch.delegatable } : {}), title: ch.name ?? r.title, ...(ch.photo !== undefined ? { photo: rowPhoto(k, r) } : {}), ...(k !== 'sch' && ch.mins !== undefined ? { minDur: ch.mins ?? '' } : {}), ...(ch.notes !== undefined ? { notes: ch.notes } : {}), ...(ch.cat !== undefined ? { cat: ch.cat } : {}) };
       if (inSub) row.sub = r.sub.map((x: any) => {
         if (norm(x?.t) !== key) return x;
         const { p, m, ...rest } = x;
-        const out: any = { ...rest, ...details, ...(ch.delegatable !== undefined ? { delegatable: ch.delegatable } : {}), t: ch.name, ...(ch.mins != null ? { m: ch.mins } : {}), ...(itemPhoto ? { p: itemPhoto } : {}) };
+        const out: any = { ...rest, ...details, ...(ch.delegatable !== undefined ? { delegatable: ch.delegatable } : {}), t: ch.name ?? x.t, ...(ch.mins === undefined ? (m != null ? { m } : {}) : ch.mins === null ? {} : { m: ch.mins }), ...(ch.photo === undefined ? (p ? { p } : {}) : itemPhoto ? { p: itemPhoto } : {}) };
         if (ch.notes !== undefined) { if (ch.notes) out.n = ch.notes; else delete out.n; }
         // a sub-activity's own life area (blank: its activity's)
         if (ch.cat !== undefined) { if (ch.cat && ch.cat !== row.cat) out.c = ch.cat; else delete out.c; }

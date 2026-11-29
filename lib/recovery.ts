@@ -29,6 +29,7 @@ export function restoreRelated(state: any, changes: RecoveryChange[]) {
       const row = { ...rows[at] };
       for (const field of new Set([...Object.keys(change.before), ...Object.keys(change.after)])) {
         if (same(change.before[field], change.after[field])) continue;
+        if (change.key === 'exp' && field === 'doc' && row.desc !== change.after.desc) continue;
         if (change.key === 'bank' && field === 'bal') row.bal = Math.round(((+row.bal || 0) + (+change.before.bal || 0) - (+change.after.bal || 0)) * 100) / 100;
         else if (same(row[field], change.after[field])) {
           if (change.before[field] === undefined) delete row[field]; else row[field] = change.before[field];

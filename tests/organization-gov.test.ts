@@ -121,3 +121,39 @@ it('saves a Work government organization without asking for a business and keeps
     el.remove();
   }
 });
+
+it('suggests a website favicon for a new vendor and preserves a logo chosen in the form', async () => {
+  const { Crud, setFieldValue } = await import('@/components/Crud');
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  let open: (defaults: Record<string, string>) => void;
+  const input = (name: string) => el.querySelector<HTMLInputElement>(`[role="dialog"] form input[name="${name}"]`)!;
+  try {
+    await act(async () => root.render(h(Crud, { k: 'ven', editable: true, controller: (api) => { open = api.add; } })));
+    for (const manualLogo of ['', 'https://example.org/logo.png']) {
+      await act(async () => open({ name: 'Example Store' }));
+      const website = input('web');
+      const logo = input('logo__url');
+      await act(async () => {
+        setFieldValue(website, 'https://shop.example.com/products?ref=private');
+        website.dispatchEvent(new FocusEvent('focusout', { bubbles: true }));
+      });
+      expect(logo.value).toBe('https://icons.duckduckgo.com/ip3/shop.example.com.ico');
+      expect(el.querySelector('.fprev')?.getAttribute('src')).toBe(logo.value);
+      if (manualLogo) await act(async () => setFieldValue(logo, manualLogo));
+      await act(async () => {
+        setFieldValue(website, 'https://new.example.com');
+        website.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      });
+      expect(store.add).toHaveBeenLastCalledWith('ven', expect.objectContaining({
+        web: 'https://new.example.com',
+        logo: expect.objectContaining({ url: manualLogo || 'https://icons.duckduckgo.com/ip3/new.example.com.ico' }),
+      }));
+    }
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    history.replaceState(null, '', '/');
+  }
+});
