@@ -722,7 +722,7 @@ export const C: Record<string, Collection> = {
       } }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
       // needed, so its balance keeps up: not for cash, or when someone else paid
-      f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', filter: true, hideWhen: ['pay', ['Cash']], needWhen: (fd) => fd.get('pay') !== 'Cash' && fd.get('payer') !== 'Someone else paid' }),
+      f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: 'Other', filter: true, hideWhen: ['pay', ['Cash']], needWhen: (fd) => fd.get('pay') !== 'Cash' && fd.get('payer') !== 'Someone else paid' }),
       f('acct', 'Accounting head', '📒', 'select', { o: EXP_HEADS, none: ACCT_PH, opt: true, filter: true, workOnly: true }),
       f('with', 'Split with', '🧑‍🤝‍🧑', 'chips', { opt: true, from: [['con', 'name']], ph: 'Search contacts or type a name', showWhen: ['share', ['Group']] }),
       f('split', 'How to split', '➗', 'select', { o: ['Equally', 'My share is a set amount', 'I pay all'], showWhen: ['share', ['Group']], noCol: true }),
@@ -757,7 +757,7 @@ export const C: Record<string, Collection> = {
     f('con', 'Refunded to', '👤', 'ref', { ref: 'con', rl: (r) => [r.name, contactPhoneLabel(r)].filter(Boolean).join(' '), rimg: 'photo', search: true, none: 'No one', addNew: 'contact' }),
     f('sale', 'For sale', '🧾', 'ref', { ref: 'inc', rl: (r) => `${r.date || ''} · ${r.notes || r.type || 'Money in'} · ₹${r.amt || 0}`, linkIf: (r) => r.type === 'Earning', none: '—', opt: true, noCol: true }),
     f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
-    f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: '—', filter: true, hideWhen: ['pay', ['Cash']] }),
+    f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: 'Other', filter: true, hideWhen: ['pay', ['Cash']] }),
     f('notes', 'Reason / notes', '🗒️', 'text', { opt: true, ph: 'e.g. order cancelled, damaged item' })], sort: 'date' },
   // 🔁 your own money moved: bank to bank, or to / from cash in hand (lib/transfers); not money out, so in no total
   xfer: { f: [...SIDE_F(), f('date', 'Date', '📅', 'date', { yesterday: true }), f('amt', 'Amount', '💵', 'number', { m: true, positive: true }),
