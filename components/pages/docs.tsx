@@ -1,11 +1,11 @@
 'use client';
-import { ComponentType, ReactNode, useState } from 'react';
+import { ComponentType, ReactNode, useRef, useState } from 'react';
 import { DOC_LINKS, inBiz, onSide, Side, sideDefaults, tabBiz } from '@/lib/config';
 import { FullView, MaskCell, Tabbed } from '../ui';
 import { useScope } from '@/lib/scope';
-import { useStore } from '@/lib/store';
+import { attDB, useStore } from '@/lib/store';
 import { fmtDate, maskLast4 } from '@/lib/util';
-import { AttImg, AttQuickActs, Crud } from '../Crud';
+import { AttImg, AttQuickActs, copyAtt, Crud } from '../Crud';
 import { PassportPhotos } from './photos';
 
 // `id`: when one collection has two sections (💼 work government docs are custom documents ticked 🏛️ Government)
@@ -64,6 +64,44 @@ export const budgetFromDoc = (k: string, r: any, id: number) => {
   return { id, name: docTitle(k, r), share: r.share || 'Personal', biz: [].concat(r.biz ?? []), rec: 'One-time', qty: '1', kind: 'Service', nw: 'Need', docs: [`${k}:${r.id}`], madeByDoc: true, created: new Date().toISOString(), ...(cost ? { ideal: cost, lim: cost } : {}) };
 };
 
+const docFiles = (row: any) => {
+  const image = row.docImage || (String(row.att?.type || '').startsWith('image/') ? row.att : null);
+  const pdf = row.docPdf || (row.att?.type === 'application/pdf' ? row.att : null);
+  return { image, pdf };
+};
+
+export async function docBudgetCover(row: any, id: string) {
+  const { image, pdf } = docFiles(row);
+  if (image) {
+    const photo = await copyAtt(image, id);
+    if (photo) return photo;
+  }
+  if (!pdf?.id || pdf.url) return null;
+  const stored = await attDB.get(pdf.id);
+  if (!stored?.data) return null;
+  const { pdfjs } = await import('@/lib/docscan');
+  const lib = await pdfjs();
+  const bytes = Uint8Array.from(atob(stored.data.split(',')[1]), (char) => char.charCodeAt(0));
+  const task = lib.getDocument({ data: bytes, isEvalSupported: false });
+  try {
+    const doc = await task.promise;
+    const page = await doc.getPage(1);
+    const size = page.getViewport({ scale: 1 });
+    const viewport = page.getViewport({ scale: Math.min(2, 800 / Math.max(size.width, size.height)) });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(viewport.width);
+    canvas.height = Math.ceil(viewport.height);
+    const context = canvas.getContext('2d');
+    if (!context) return null;
+    await page.render({ canvasContext: context, viewport }).promise;
+    const photo = { id, type: 'image/jpeg', name: `${pdf.name?.replace(/\.pdf$/i, '') || 'Document'} preview.jpg` };
+    await attDB.put({ ...photo, data: canvas.toDataURL(photo.type, 0.85) });
+    return photo;
+  } finally {
+    await task.destroy();
+  }
+}
+
 /** ⌛ how a document's expiry reads: expired, soon (within 90 days) or the date. */
 const expiryOf = (r: any): { t: string; cls: string } | null => {
   const d = r.expd || r.valid;
@@ -84,7 +122,7 @@ function DocCards({ k, rows, act, inBudget }: { k: string; rows: any[]; act: { e
       {rows.map((r) => {
         const file = r.docPdf || r.docImage || r.att;
         const isPdf = file?.type === 'application/pdf';
-        const img = r.docImage || (file && !isPdf && !file.url && String(file.type || '').startsWith('image/') ? file : null);
+        const img = docFiles(r).image;
         const exp = expiryOf(r), name = docTitle(k, r);
         const sub = [r.qual, r.board, r.year, r.kind, r.cls].filter(Boolean).join(' · ');
         return (
@@ -146,6 +184,26 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
   const groups = DOC_GROUPS.map((g) => ({ ...g, items: g.items.filter((d) => (workOnly ? WORK_DOCS.includes(d.id || d.k) && d.id !== 'wgov' : !(side === 'life' || scope === 'life') || !(d.id === 'wgov' || WORK_DOC_TYPES.some(([id]) => id === d.id)))) })).filter((g) => g.items.length);
   const sided = (k: string) => WORK_DOCS.includes(k);
   const { list, patch, add, del } = useStore();
+  const latestList = useRef(list);
+  latestList.current = list;
+  const coverRequests = useRef(new Map<string, string>());
+  const fillBudgetCover = async (key: string, row: any, budgetId: number) => {
+    const { image, pdf } = docFiles(row);
+    if (!image && !pdf) { coverRequests.current.delete(key); return; }
+    const id = `bud-${budgetId}-doc-cover-${crypto.randomUUID()}`;
+    coverRequests.current.set(key, id);
+    try {
+      const photo = await docBudgetCover(row, id);
+      if (!photo) return;
+      const current = latestList.current('bud').find((budget) => budget.id === budgetId);
+      if (coverRequests.current.get(key) === id && !current?.photo) patch('bud', budgetId, { photo });
+      else if (!photo.url) await attDB.remove(id);
+    } catch {
+      // The document stays linked if the attachment is unavailable or the PDF cannot be rendered.
+    } finally {
+      if (coverRequests.current.get(key) === id) coverRequests.current.delete(key);
+    }
+  };
   const inSide = (k: string, r: any) => (!sided(k) || onSide(r, side)) && (scope === 'all' || !sided(k) || onSide(r, scope === 'work' ? 'work' : 'life')) && (!biz || !sided(k) || inBiz(r, biz)); // 🏢 a business's / job's tab: just its documents
   // 💼 work mode has no 🏛️ Government docs: a work document ticked Government shows in 📄 My Documents there
   const onlyOf = (d: DocSection) => (r: any) => (workOnly && d.k === 'cdoc' && !d.id ? !workTyped(r) : !d.only || d.only(r));
@@ -158,12 +216,19 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
   const toBudget = (k: string, r: any) => {
     const key = `${k}:${r.id}`, have = linkedBud(k, r), cost = +r.budCost || 0;
     if (r.inBud) {
-      if (have.length) { if (cost) patch('bud', have[0].id, { ideal: cost, lim: cost * (+have[0].qty || 1), edited: new Date().toISOString() }); return; }
+      if (have.length) {
+        const [budget] = have;
+        if (cost) patch('bud', budget.id, { ideal: cost, lim: cost * (+budget.qty || 1), edited: new Date().toISOString() });
+        if (!budget.photo) void fillBudgetCover(key, r, budget.id);
+        return;
+      }
       const id = Date.now() + 8;
       add('bud', budgetFromDoc(k, r, id));
       patch(k, r.id, { buds: [`bud:${id}`] });
+      void fillBudgetCover(key, r, id);
       return;
     }
+    coverRequests.current.delete(key);
     have.forEach((b: any) => {
       if (b.madeByDoc && !list('exp').some((e: any) => String(e.bud) === String(b.id))) del('bud', b.id);
       else patch('bud', b.id, { docs: ([] as string[]).concat(b.docs || []).filter((x) => x !== key) });
@@ -171,7 +236,11 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
     if (have.length) patch(k, r.id, { buds: [] });
   };
   // deleted: its budget item stays, without the link
-  const unlink = (k: string, r: any) => linkedBud(k, r).forEach((b: any) => patch('bud', b.id, { docs: ([] as string[]).concat(b.docs || []).filter((x) => x !== `${k}:${r.id}`) }));
+  const unlink = (k: string, r: any) => {
+    const key = `${k}:${r.id}`;
+    coverRequests.current.delete(key);
+    linkedBud(k, r).forEach((b: any) => patch('bud', b.id, { docs: ([] as string[]).concat(b.docs || []).filter((x) => x !== key) }));
+  };
   // opens ticked when it's in the budget, with what it costs there
   const prep = (k: string) => (r: any) => { const b = linkedBud(k, r)[0]; return { ...r, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '' }; };
   const body = (d: DocSection) => (d.page ? <d.page /> : <Crud key={`${side}-${biz || ''}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && onlyOf(d)(r) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' || WORK_DOC_TYPES.some(([id]) => id === d.id) ? 'work' : side), ...(biz ? { biz: [biz] } : {}), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} ownView={{ label: 'Cards', ic: '🪪', only: true, render: (rows, act) => <DocCards k={d.k} rows={rows} act={act} inBudget={(r) => linkedBud(d.k, r).length > 0} /> }} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />);

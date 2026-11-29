@@ -2427,6 +2427,7 @@ export function Crud({
   reorderable,
   lockTicks,
   subRows,
+  listDetails,
   parentField,
   inheritFromParent,
   noSubBox,
@@ -2515,6 +2516,7 @@ export function Crud({
   /** rows can be dragged into your own order (saved as `ord`), used while sorted by Default order */
   reorderable?: boolean;
   lockTicks?: boolean; // 🔒 sub-items show but can't be ticked (e.g. a schedule's ideal list outside Yesterday / Today)
+  listDetails?: (row: any) => ReactNode; // additional details in List view
   subRows?: (row: any) => ReactNode; // shown under a row: indented in the list and table views, inside its card in Cards (a gallery's own card shows its own)
   /** a field holding the id of another row of this list: rows show indented under that parent (sub-tasks, sub-habits) */
   parentField?: string;
@@ -3692,6 +3694,7 @@ export function Crud({
                     .map((f) => (
                       <span key={f.n} className={'line-m' + (f.para ? ' line-para' : '') + (c.keepInfo?.includes(f.n) ? ' line-keep' : '')} title={f.l}>{f.t === 'checkbox' ? `${f.ic} ${f.l.replace(/\?$/, '')}` : <>{f.ic} <Cell f={f} r={r} onSet={isLinked(r) ? undefined : (v) => flip(r, f, v)} /></>}</span>
                     ))}</>}
+                  {listDetails?.(r)}
                   {!notesUnderName && r.notes ? <RichText className="line-n" text={r.notes} /> : null}
                   <PicStrip pics={r.pics} alt={String(nameOf(r) ?? '')} />
                 </div>

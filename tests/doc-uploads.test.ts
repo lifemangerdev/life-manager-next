@@ -52,3 +52,36 @@ it('previews a selected PDF before saving and provides a download link', async (
   await act(async () => root.unmount());
   expect(URL.revokeObjectURL).toHaveBeenCalledWith('blob:pan-pdf');
 });
+
+it('copies a document photo into its own budget cover attachment', async () => {
+  const { docBudgetCover } = await import('@/components/pages/docs');
+  const image = { id: 'cdoc-3-docImage', name: 'policy.jpg', type: 'image/jpeg' };
+  const data = 'data:image/jpeg;base64,AA==';
+  using get = vi.spyOn(attDB, 'get').mockResolvedValue({ ...image, data });
+  using put = vi.spyOn(attDB, 'put').mockResolvedValue(undefined);
+  const cover = await docBudgetCover({ docImage: image, docPdf: { id: 'pdf' } }, 'budget-cover');
+  expect(cover).toEqual({ ...image, id: 'budget-cover' });
+  expect(get).toHaveBeenCalledExactlyOnceWith(image.id);
+  expect(put).toHaveBeenCalledExactlyOnceWith({ ...cover, data });
+});
+
+it('uses the first PDF page as an image when the document has no photo', async () => {
+  const docscan = await import('@/lib/docscan');
+  const { docBudgetCover } = await import('@/components/pages/docs');
+  const pdf = { id: 'cdoc-3-docPdf', name: 'policy.pdf', type: 'application/pdf' };
+  using get = vi.spyOn(attDB, 'get').mockResolvedValue({ ...pdf, data: 'data:application/pdf;base64,AA==' });
+  using put = vi.spyOn(attDB, 'put').mockResolvedValue(undefined);
+  const render = vi.fn(() => ({ promise: Promise.resolve() }));
+  const getPage = vi.fn(async () => ({ getViewport: () => ({ width: 1200, height: 1600 }), render }));
+  const destroy = vi.fn(async () => {});
+  const getDocument = vi.fn(() => ({ promise: Promise.resolve({ getPage }), destroy }));
+  using pdfjs = vi.spyOn(docscan, 'pdfjs').mockResolvedValue({ getDocument } as unknown as Awaited<ReturnType<typeof docscan.pdfjs>>);
+  using context = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({} as CanvasRenderingContext2D);
+  using dataUrl = vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,AA==');
+  const cover = await docBudgetCover({ docPdf: pdf }, 'budget-cover');
+  expect(cover).toEqual({ id: 'budget-cover', name: 'policy preview.jpg', type: 'image/jpeg' });
+  expect(getPage).toHaveBeenCalledExactlyOnceWith(1);
+  expect(render).toHaveBeenCalledTimes(1);
+  expect(put).toHaveBeenCalledExactlyOnceWith({ ...cover, data: 'data:image/jpeg;base64,AA==' });
+  expect(destroy).toHaveBeenCalledTimes(1);
+});

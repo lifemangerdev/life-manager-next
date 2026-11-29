@@ -1842,6 +1842,15 @@ export const C: Record<string, Collection> = {
     f('cons', 'Cons', '👎', 'text', { para: true, opt: true }),
   ], sort: 'id' },
 
+  orgPurpose: { f: [
+    f('name', 'Purpose', '🎯', 'text', { ph: 'e.g. Vegetables, packaging, custom printing' }),
+    f('organizations', 'Organizations', '🏢', 'ref', {
+      ref: 'ven', rl: (org) => org.name, rimg: 'logo',
+      many: true, search: true, opt: true, none: 'Search organizations…',
+    }),
+    f('owner', 'Business or job', '💼', 'text', { hide: true, noCol: true, noShow: true }),
+  ], sort: 'name', asc: true, unique: 'name', uniqueIn: 'owner' },
+
   ven: {
     f: [
       // asked first: personal, a business's (Which business: its own tab), or both
@@ -1854,8 +1863,8 @@ export const C: Record<string, Collection> = {
       // (no longer asked: what was ticked still counts, see leadStatus)
       f('isLead', 'Lead?', '🎯', 'checkbox', { hide: true, noCol: true, noShow: true }),
       f('isCust', 'Customer?', '🛒', 'checkbox', { hide: true, noCol: true, noShow: true }),
-      f('name', 'Vendor / Brand', '🏪', 'combo', { from: OWN_WORK, ph: 'Type a name, or pick a business or job of yours' }), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), // a work vendor picks from the business categories and the Work categories (Settings › Business); one for Both, from those and the personal ones too
-      f('orgType', 'Organization type', '🏢', 'select', { o: ['Company (for profit)', 'Government', 'NGO', 'Other', 'N/A'], none: 'Select type', opt: true, filter: true }),
+      f('name', 'Name', '🏪', 'combo', { from: OWN_WORK, ph: 'Type a name, or pick a business or job of yours' }), f('logo', 'Logo', '🏷️', 'file', { img: true, opt: true, fallbackIc: (l, r) => catIcon(l(FIN_CATS_KEY), r.vcat) || '🏪' }), // a work vendor picks from the business categories and the Work categories (Settings › Business); one for Both, from those and the personal ones too
+      f('orgType', 'Organization type', '🏢', 'select', { o: ['Company (for profit)', 'Government', 'NGO', 'Other', 'N/A'], none: 'Select type', must: true, filter: true }),
       f('vcat', 'Category', '🏷️', 'select', { ...FIN_CAT_SEL, alt: { when: ['share', ['Work', 'Both']], opts: (l, dep) => catOptions(uniqByName([...(dep === 'Both' ? l(FIN_CATS_KEY) : []), ...bizCatList(l), ...l(WORK_CATS_KEY)])), vic: (l, v) => catIcon(l(FIN_CATS_KEY), v) || catIcon(bizCatList(l), v) || catIcon(l(WORK_CATS_KEY), v) } }),
       // ⭐ a vendor you'd rather buy from: starred on the cards (and first there), and a filter
       // 🏭 what kind of business it is (pick or type your own; past ones suggested)

@@ -15,6 +15,13 @@ it('shows one contents section and one stock control, while keeping one editable
     const button = [...el.querySelectorAll('.vtog button')].find((b) => b.textContent?.includes(label)) as HTMLButtonElement;
     expect(button).toBeTruthy(); button.click();
   });
+  await switchView('List');
+  const details = el.querySelector<HTMLDetailsElement>('.line details')!;
+  expect(details.querySelector('summary')?.textContent).toContain("What's inside");
+  expect(details.open).toBe(false);
+  await act(async () => details.querySelector('summary')!.click());
+  expect(details.open).toBe(true);
+  expect(details.querySelectorAll('button[aria-label="Notebook: in stock"]')).toHaveLength(1);
   for (const view of ['Table', 'Gallery']) {
     await switchView(view);
     expect([...el.querySelectorAll('th, dt')].filter((n) => n.textContent?.includes("What's inside"))).toHaveLength(1);

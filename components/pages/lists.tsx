@@ -3014,6 +3014,12 @@ export function Bags() {
   } };
   return <Crud k="bag" empty="No bags yet — add one and list what's inside." editable confirmDelete="bag" titlePrefix={(g) => (g.icon ? <span className="bag-ic">{g.icon} </span> : null)} fieldTotals={{ name: (rows) => `${rows.length} bag${rows.length === 1 ? '' : 's'} · ${qtyIn(rows)} qty`, inside: (rows) => `${qtyIn(rows)} qty` }}
     fieldPatch={{ inside: { noShow: true } }}
+    listDetails={(bag) => (
+      <details style={{ flexBasis: '100%' }}>
+        <summary>📦 What's inside</summary>
+        {insideCol.cell(bag)}
+      </details>
+    )}
     extra={[insideCol]}
     onAdded={(g) => toBudget(null, g)} onEdited={(b, g) => toBudget(b, g)} onDeleted={(g) => toBudget(g, null)} />;
 }
@@ -3568,6 +3574,23 @@ function OrganizationOverview({ open }: { open: (label: string) => void }) {
   );
 }
 
+function OrganizationPurposes() {
+  const { list } = useStore();
+  const owners = [
+    ...list('biz').map((business) => ({
+      id: String(business.id), label: business.name || 'Business',
+    })),
+    ...list('wk').map((job) => ({ id: `wk:${job.id}`, label: jobLabel(job) })),
+  ];
+  const tabs = owners.map(({ id, label }): [string, ReactNode] => [
+    label,
+    <Crud key={id} k="orgPurpose" editable addLabel="Add purpose" empty="No purposes yet."
+      defaults={{ owner: id }} filter={(purpose) => purpose.owner === id} />,
+  ]);
+  const [first, ...more] = tabs;
+  return first ? <Tabbed label={first[0]} main={first[1]} more={more} /> : <Empty>Add a business or job first.</Empty>;
+}
+
 /** Organizations, with leads and customers filed under a business or job. */
 export function Organization() {
   return (
@@ -3580,6 +3603,7 @@ export function Organization() {
           <VendorDirectory chooseType />
         </>],
         ['🏪 Vendors', <VendorDirectory key="vendors" />],
+        ['🎯 For', <OrganizationPurposes />],
         ['🎯 Leads', <OrganizationRoleView key="leads" role="Lead" />],
         ['🛒 Customers', <OrganizationRoleView key="customers" role="Customer" />],
         ['🏛️ Gov', <VendorDirectory key="gov" government />],

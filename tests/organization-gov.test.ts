@@ -10,7 +10,15 @@ const store = vi.hoisted(() => {
   ];
   return {
     S: { prof: {}, me: {} },
-    list: (key: string) => key === 'ven' ? organizations : [],
+    list: (key: string) => ({
+      ven: organizations,
+      biz: [{ id: 7, name: 'Kitchen' }],
+      wk: [{ id: 7, company: 'Studio' }],
+      orgPurpose: [
+        { id: 10, name: 'Vegetables', owner: '7', organizations: ['2'] },
+        { id: 11, name: 'Custom printing', owner: 'wk:7', organizations: ['2'] },
+      ],
+    } as Record<string, any[]>)[key] || [],
     add: vi.fn(),
     patch: vi.fn(),
   };
@@ -77,6 +85,11 @@ it('asks for the organization type before opening the add form on All', async ()
       await click(document.querySelector('[role="dialog"]')!, label);
       const form = document.querySelector<HTMLFormElement>('form:has([name="orgType"])')!;
       expect(new FormData(form).get('orgType')).toBe(type);
+      const typeField = form.querySelector<HTMLSelectElement>('select[name="orgType"]')!;
+      expect(typeField.required).toBe(true);
+      typeField.value = '';
+      expect(typeField.validity.valueMissing).toBe(true);
+      typeField.value = type;
       if (type === 'Government') expect(form.querySelector('[data-f="name"] .field-label')?.textContent).toMatch(/^Name/);
       await click(document, 'Cancel');
       const confirmation = document.querySelector('[role="alertdialog"]');
@@ -151,6 +164,41 @@ it('suggests a website favicon for a new vendor and preserves a logo chosen in t
         logo: expect.objectContaining({ url: manualLogo || 'https://icons.duckduckgo.com/ip3/new.example.com.ico' }),
       }));
     }
+  } finally {
+    await act(async () => root.unmount());
+    el.remove();
+    history.replaceState(null, '', '/');
+  }
+});
+
+it('groups linked organizations by purpose separately for businesses and jobs', async () => {
+  const { Organization } = await import('@/components/pages/lists');
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  const click = async (label: string) => {
+    const button = Array.from(el.querySelectorAll('button')).find((item) => item.textContent?.includes(label));
+    await act(async () => button!.click());
+  };
+  try {
+    await act(async () => root.render(h(Organization)));
+    await click('🎯 For');
+    expect(el.textContent).toContain('Vegetables');
+    expect(el.textContent).toContain('Corner Shop');
+    expect(el.textContent).not.toContain('Custom printing');
+    await click('Studio');
+    expect(el.textContent).toContain('Custom printing');
+    expect(el.textContent).not.toContain('Vegetables');
+    await click('Add purpose');
+    const form = document.querySelector<HTMLFormElement>('form:has([name="owner"])')!;
+    form.querySelector<HTMLInputElement>('[name="name"]')!.value = 'Packaging';
+    await act(async () => form.querySelector<HTMLInputElement>('[aria-label="Search Organizations"]')!.focus());
+    const shop = Array.from(form.querySelectorAll('[role="option"]')).find((option) => option.textContent === 'Corner Shop')!;
+    await act(async () => shop.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })));
+    await act(async () => form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })));
+    expect(store.add).toHaveBeenLastCalledWith('orgPurpose', expect.objectContaining({
+      name: 'Packaging', owner: 'wk:7', organizations: ['2'],
+    }));
   } finally {
     await act(async () => root.unmount());
     el.remove();
