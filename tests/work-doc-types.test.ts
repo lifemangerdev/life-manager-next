@@ -10,6 +10,9 @@ const data: Record<string, any[]> = {
     { id: 2, title: 'GST Certificate', dtype: 'GST Certificate', share: 'Work' },
     { id: 3, title: 'Office lease', dtype: 'Rent / Lease Agreement', share: 'Work' },
     { id: 4, title: 'Home insurance', share: 'Personal' },
+    { id: 5, title: 'Company cheque', dtype: 'Cancelled Cheque', share: 'Work' },
+    { id: 6, title: 'Personal cheque', dtype: 'Cancelled Cheque', share: 'Personal' },
+    { id: 7, title: 'Home lease', dtype: 'Rent / Lease Agreement', share: 'Personal' },
   ],
 };
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
@@ -26,9 +29,16 @@ it('💼 Work docs: a section each for GST certificate, NOC, rent / lease agreem
   expect(card('GST Certificate').textContent).toContain('1 saved');
   expect(card('Rent / Lease Agreement').textContent).toContain('1 saved');
   expect(card('NOC').textContent).toContain('Not added yet');
+  expect(card('Cancelled Cheque').textContent).toContain('1 saved');
   // they're not counted again in My Documents, and 👤 Personal doesn't show them
   expect(card('My Documents').textContent).toContain('Not added yet');
   await act(async () => { root.render(h(DocsSide, { side: 'life', key: 'l' })); });
   expect(card('GST Certificate')).toBeNull();
+  expect(card('Rent / Lease Agreement').closest('section')?.getAttribute('aria-label')).toBe('Other docs');
+  expect(card('Rent / Lease Agreement').textContent).toContain('1 saved');
+  expect(card('Cancelled Cheque').textContent).toContain('1 saved');
+  await act(async () => card('Cancelled Cheque').click());
+  expect(el.querySelector('.doc-cardx .doc-name')?.textContent).toBe('Personal cheque');
+  expect(el.textContent).not.toContain('Company cheque');
   expect(card('My Documents').textContent).toContain('1 saved');
 });

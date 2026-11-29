@@ -33,7 +33,7 @@ it('searches document types and attachment filenames, clears results, and respec
   expect(el.querySelector('[role=status]')?.textContent).toContain('No documents match');
   await act(async () => ([...el.querySelectorAll('button')].find((b) => b.textContent === 'Clear search') as HTMLButtonElement).click());
   // cleared: every document type is back as a card
-  expect(el.querySelectorAll('.doc-card').length).toBe(9);
+  expect(el.querySelectorAll('.doc-card').length).toBe(11);
   expect(search.value).toBe('');
   await act(async () => root.unmount());
 });

@@ -12,13 +12,21 @@ import { PassportPhotos } from './photos';
 type DocSection = { k: string; id?: string; t: string; i: string; empty: string; page?: ComponentType; only?: (r: any) => boolean; defaults?: Record<string, any> };
 /** 💼 A work custom document ticked 🏛️ Government (GST, company PAN, licences…): it sits with the government docs. */
 // 💼 the business's own document sections: each a custom document of its 🗂️ Type, for work
+const RENT_AGREEMENT = 'Rent / Lease Agreement';
+const RENT_AGREEMENT_ID = 'wrent';
 export const WORK_DOC_TYPES: [string, string, string][] = [
-  ['wgst', 'GST Certificate', '🧾'], ['wnoc', 'NOC', '📝'], ['wrent', 'Rent / Lease Agreement', '🏠'],
+  ['wgst', 'GST Certificate', '🧾'], ['wnoc', 'NOC', '📝'], [RENT_AGREEMENT_ID, RENT_AGREEMENT, '🏠'],
   ['welec', 'Electricity Bill', '💡'], ['wwifi', 'Wi-Fi Bill', '📶'], ['wreg', 'Company Registration Doc', '🏢'], ['wtm', 'Trademark Doc', '™️'], ['wpitch', 'Pitch Deck', '📊'], ['wproforma', 'Proforma Invoice', '📃'], ['wbrochure', 'One-page Brochure', '📰'],
 ];
+const CANCELLED_CHEQUE = 'Cancelled Cheque';
+const sharedDocumentType = (r: any) => r.dtype === CANCELLED_CHEQUE || r.dtype === RENT_AGREEMENT;
+const rentAgreement: DocSection = {
+  k: 'cdoc', id: RENT_AGREEMENT_ID, t: RENT_AGREEMENT, i: '🏠', empty: 'No rent agreements added.',
+  only: (row) => row.dtype === RENT_AGREEMENT, defaults: { dtype: RENT_AGREEMENT, title: RENT_AGREEMENT },
+};
 const WORK_TYPE_NAMES = WORK_DOC_TYPES.map(([, t]) => t);
 const workTyped = (r: any) => WORK_TYPE_NAMES.includes(r.dtype) && onSide(r, 'work');
-const workGov = (r: any) => !!r.gov && onSide(r, 'work') && !workTyped(r);
+const workGov = (r: any) => !!r.gov && onSide(r, 'work') && !workTyped(r) && !sharedDocumentType(r);
 
 // All document types live on one page, divided into 🏛️ Government docs and 📁 Other docs
 const DOC_GROUPS: { g: string; i: string; items: DocSection[] }[] = [
@@ -36,12 +44,13 @@ const DOC_GROUPS: { g: string; i: string; items: DocSection[] }[] = [
   },
   {
     g: 'Business docs', i: '💼',
-    items: WORK_DOC_TYPES.map(([id, t, i]) => ({ k: 'cdoc', id, t, i, empty: `No ${t} added yet.`, only: (r: any) => r.dtype === t && onSide(r, 'work'), defaults: { dtype: t, title: t } })),
+    items: WORK_DOC_TYPES.map(([id, t, i]) => id === RENT_AGREEMENT_ID ? rentAgreement : ({ k: 'cdoc', id, t, i, empty: `No ${t} added yet.`, only: (r: any) => r.dtype === t && onSide(r, 'work'), defaults: { dtype: t, title: t } })),
   },
   {
     g: 'Other docs', i: '📁',
     items: [
-      { k: 'cdoc', t: 'My Documents', i: '📄', empty: 'No custom documents yet — add insurance policies, agreements, warranties, certificates…', only: (r) => !workGov(r) && !workTyped(r) },
+      { k: 'cdoc', t: 'My Documents', i: '📄', empty: 'No custom documents yet — add insurance policies, agreements, warranties, certificates…', only: (r) => !workGov(r) && !workTyped(r) && !sharedDocumentType(r) },
+      { k: 'cdoc', id: 'cancelled-cheque', t: CANCELLED_CHEQUE, i: '🏦', empty: 'No cancelled cheques added.', only: (r) => r.dtype === CANCELLED_CHEQUE, defaults: { dtype: CANCELLED_CHEQUE, title: CANCELLED_CHEQUE } },
       { k: 'msh', t: 'Formal Education Marksheets', i: '🎓', empty: 'No formal education marksheets added.' },
       { k: 'ppp', t: 'Passport-size Photos', i: '🖼️', empty: '', page: PassportPhotos },
     ],
@@ -201,7 +210,7 @@ export function Docs() {
 
 // 🏛️ Government docs are separate for 👤 personal (Aadhaar, PAN…, always your own) and 💼 work (business government docs);
 // only custom documents can be for work
-const WORK_DOCS = ['cdoc', 'wgov', ...WORK_DOC_TYPES.map(([id]) => id)];
+const WORK_DOCS = ['cdoc', 'wgov', 'cancelled-cheque', ...WORK_DOC_TYPES.map(([id]) => id)];
 
 type FolderStyle = { name?: string; color?: string };
 
@@ -248,7 +257,14 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
     const text = [folderName(d), d.t, r?.title, r?.no, r?.qual, r?.board, r?.year, r?.by, r?.notes, ...(r?.tags || []), r?.docImage?.name, r?.docPdf?.name, r?.att?.name].filter(Boolean).join(' ').toLocaleLowerCase();
     return words.every((word) => text.includes(word));
   };
-  const groups = DOC_GROUPS.map((g) => ({ ...g, items: g.items.filter((d) => (workOnly ? WORK_DOCS.includes(d.id || d.k) && d.id !== 'wgov' : !(side === 'life' || scope === 'life') || !(d.id === 'wgov' || WORK_DOC_TYPES.some(([id]) => id === d.id)))) })).filter((g) => g.items.length);
+  const personalOnly = !workOnly && (side === 'life' || scope === 'life');
+  const groups = DOC_GROUPS.map((group) => {
+    const items = group.items.filter((d) => {
+      if (workOnly) return WORK_DOCS.includes(d.id || d.k) && d.id !== 'wgov';
+      return !personalOnly || !(d.id === 'wgov' || WORK_DOC_TYPES.some(([id]) => id === d.id));
+    });
+    return { ...group, items: personalOnly && group.g === 'Other docs' ? [...items, rentAgreement] : items };
+  }).filter((group) => group.items.length);
   const sided = (k: string) => WORK_DOCS.includes(k);
   const latestList = useRef(list);
   latestList.current = list;
@@ -272,7 +288,7 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
   };
   const inSide = (k: string, r: any) => (!sided(k) || onSide(r, side)) && (scope === 'all' || !sided(k) || onSide(r, scope === 'work' ? 'work' : 'life')) && (!biz || !sided(k) || inBiz(r, biz)); // 🏢 a business's / job's tab: just its documents
   // 💼 work mode has no 🏛️ Government docs: a work document ticked Government shows in 📄 My Documents there
-  const onlyOf = (d: DocSection) => (r: any) => (workOnly && d.k === 'cdoc' && !d.id ? !workTyped(r) : !d.only || d.only(r));
+  const onlyOf = (d: DocSection) => (r: any) => (workOnly && d.k === 'cdoc' && !d.id ? !workTyped(r) && !sharedDocumentType(r) : !d.only || d.only(r));
   const rowsOf = (d: DocSection) => list(d.k).filter((r: any) => inSide(d.k, r) && onlyOf(d)(r));
   const shownGroups = groups.map((g) => ({ ...g, items: g.items.filter((d) => matches(d) || (!d.page && rowsOf(d).some((r: any) => matches(d, r)))) })).filter((g) => g.items.length);
   // documents saved in a group (on this tab)
@@ -309,7 +325,7 @@ export function DocsSide({ side, biz }: { side: Side; biz?: string }) {
   };
   // opens ticked when it's in the budget, with what it costs there
   const prep = (k: string) => (r: any) => { const b = linkedBud(k, r)[0]; return { ...r, inBud: !!b, budCost: b ? b.ideal || b.lim || '' : '' }; };
-  const body = (d: DocSection) => (d.page ? <d.page /> : <Crud key={`${side}-${biz || ''}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && onlyOf(d)(r) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' || WORK_DOC_TYPES.some(([id]) => id === d.id) ? 'work' : side), ...(biz ? { biz: [biz] } : {}), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} ownView={{ label: 'Cards', ic: '🪪', only: true, render: (rows, act) => <DocCards k={d.k} rows={rows} act={act} inBudget={(r) => linkedBud(d.k, r).length > 0} /> }} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />);
+  const body = (d: DocSection) => (d.page ? <d.page /> : <Crud key={`${side}-${biz || ''}-${d.id || d.k}`} k={d.k} filter={(r) => inSide(d.k, r) && onlyOf(d)(r) && matches(d, r)} defaults={sided(d.k) ? { ...sideDefaults(d.id === 'wgov' || ((d.id === 'cancelled-cheque' || d.id === RENT_AGREEMENT_ID) && workOnly) || WORK_DOC_TYPES.some(([id]) => id === d.id && id !== RENT_AGREEMENT_ID) ? 'work' : side), ...(biz ? { biz: [biz] } : {}), ...d.defaults } : d.defaults} empty={d.empty} editable confirmDelete={d.t} prepEdit={prep(d.k)} onAdded={(r) => toBudget(d.k, r)} onEdited={(_, r) => toBudget(d.k, r)} onDeleted={(r) => unlink(d.k, r)} ownView={{ label: 'Cards', ic: '🪪', only: true, render: (rows, act) => <DocCards k={d.k} rows={rows} act={act} inBudget={(r) => linkedBud(d.k, r).length > 0} /> }} extra={[{ l: 'Budget', ic: '🎯', cell: (r) => (linkedBud(d.k, r).length ? <span className="tag">🎯 In budget</span> : null) }]} />);
   return (
     <>
       <div className="lbar" role="search" aria-label="Search documents" style={{ gap: 8, marginBottom: 12 }}>

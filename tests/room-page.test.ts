@@ -6,13 +6,14 @@ import { C } from '@/lib/config';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 const data: Record<string, any[]> = {
-  plc: [{ id: 1, title: 'Home' }],
+  plc: [{ id: 1, title: 'Home', items: ['bud:4'] }],
   room: [{ id: 2, name: 'Kitchen', plc: 1, floor: 'Ground' }],
-  bud: [{ id: 3, name: 'Fridge', room: '2', cur: 30000 }, { id: 4, name: 'Car', cur: 9 }],
+  bud: [{ id: 3, name: 'Fridge', room: '2', cur: 30000 }, { id: 4, name: 'Car', cur: 9, plc: '1' }],
   exp: [{ id: 5, desc: 'Gas refill', amt: 900, room: '2', date: '2026-11-01' }, { id: 6, desc: 'Fridge repair', amt: 1500, bud: 3, date: '2026-11-02' }, { id: 7, desc: 'Petrol', amt: 100, date: '2026-11-02' }],
   sch: [{ id: 8, title: 'Cook dinner', room: '2', from: '19:00', to: '20:00' }],
 };
-const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
+const patch = vi.fn();
+const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
 it('🛏️ Rooms: no Type asked; budget, expenses, activities… can be linked to a room', () => {
@@ -32,6 +33,16 @@ it('🛏️ a room’s page shows its items / budget, expenses (its own and its 
   expect(t).toContain('Fridge repair');
   expect(t).not.toContain('Petrol');
   expect(t).toContain('Cook dinner');
+  const link = Array.from(el.querySelectorAll('button')).find((button) => button.textContent?.includes('Link existing budget items'))!;
+  await act(async () => link.click());
+  const picker = document.querySelector('.modal[role="dialog"]')!;
+  const car = Array.from(picker.querySelectorAll('label')).find((label) => label.textContent?.includes('Car'))!;
+  expect(car.textContent).toContain('Move from Home');
+  await act(async () => car.querySelector('input')!.click());
+  const save = Array.from(picker.querySelectorAll('button')).find((button) => button.textContent === 'Link selected items')!;
+  await act(async () => save.click());
+  expect(patch).toHaveBeenCalledWith('bud', 4, expect.objectContaining({ plc: 'room:2', room: '' }));
+  expect(patch).toHaveBeenCalledWith('plc', 1, { items: [] });
 });
 
 it('🗺️ Places › Overview: a card for each kind of place', async () => {

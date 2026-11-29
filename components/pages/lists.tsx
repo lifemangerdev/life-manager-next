@@ -8,7 +8,7 @@ import { ListExport } from '../ListExport';
 import { InlineTableCell } from '../crud/InlineTableCell';
 import { bearing, COMPASS_IC, compass, type Dist, fmtDist, lineMetres, nearestOf, useCoords, usePlaceDistances } from '@/lib/distance';
 import { addressParts, googleMapsLinkFor } from '@/lib/geo';
-import { bizIds, BIZ_NATURES, C, Field, naturesOf, FEAT_STATUS, PROB_STATUS, isCustOrg, isEmailAccount, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, PRODCAT_KEY, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
+import { bizIds, BIZ_NATURES, C, Field, naturesOf, FEAT_STATUS, PROB_STATUS, isCustOrg, isEmailAccount, isLeadOrg, leadIc, leadStatus, isPinned, jobLabel, MOODS, NAV, PRODCAT_KEY, placeTitle, URGES, URGE_OUTCOMES, sectLabel, inBiz, PLATS, WATCH, WORK_CATS_KEY } from '@/lib/config';
 import { autoSaver } from '@/lib/autosave';
 import { activities, actLists } from '@/lib/activityList';
 import { attDB, shrinkImage, useStore } from '@/lib/store';
@@ -36,7 +36,7 @@ import { Comments, hasWorkRole, isBizRel, Ledger } from './people';
 import { crsLink, fmtDur, minsOf, RUN_KEY, startTimerFor, startTimerForCourse, timeAtPlace, TimeSpent, totalMins } from './timer';
 import { inertBox } from '@/lib/links';
 import { cleanHtml, makeChecklist, runTool, JournalTemplateEditor, stampOnAt, TOOLBAR } from './planner';
-import { fromPlace } from '@/lib/placeitems';
+import { fromBudget, fromPlace } from '@/lib/placeitems';
 export { ActivityList } from './activities';
 import { CategoryPage, lifeAreaGroups, openBtn, workAreaGroups } from '../CategoryPage';
 
@@ -2127,8 +2127,66 @@ export function LeadChip({ v }: { v: any }) {
   return <span className={'tag lead-chip lead-' + st.toLowerCase().replace(/\s+/g, '-')}>{`${leadIc(st)} ${st}`.trim()}</span>;
 }
 
+function LinkExistingBudgetItems({ place, here, onClose }: {
+  place: string;
+  here: (row: any) => boolean;
+  onClose: () => void;
+}) {
+  const { list, patch, transaction } = useStore();
+  const scoped = useScopedList();
+  const [query, setQuery] = useState('');
+  const [selected, setSelected] = useState<string[]>([]);
+  const available = scoped('bud').filter((item) => !item.arch && !here(item));
+  const matches = available.filter((item) => keyOf(item.name).includes(keyOf(query)));
+  const save = () => {
+    const items = available.filter((item) => selected.includes(String(item.id)));
+    const places = new Map(list('plc').map((row) => [String(row.id), row]));
+    const touched = new Set<string>();
+    const apply = () => {
+      for (const item of items) {
+        const changes = { plc: place, room: '' };
+        patch('bud', item.id, { ...changes, edited: new Date().toISOString() });
+        for (const [id, next] of fromBudget(item, { ...item, ...changes }, [...places.values()])) {
+          const key = String(id);
+          places.set(key, { ...places.get(key), items: next });
+          touched.add(key);
+        }
+      }
+      for (const key of touched) {
+        const row = places.get(key);
+        patch('plc', row.id, { items: row.items });
+      }
+    };
+    if (transaction) transaction(apply); else apply();
+    onClose();
+  };
+  return (
+    <Popup title="Link existing budget items" onClose={onClose}>
+      <label>Search budget items<input type="search" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} /></label>
+      {matches.length ? <div className="ms">
+        {matches.map((item) => {
+          const id = String(item.id);
+          const current = placeTitle(list, item.plc || (item.room ? `room:${item.room}` : ''));
+          return <label key={id}><input type="checkbox" checked={selected.includes(id)} onChange={(e) => {
+            setSelected((values) => e.target.checked ? [...values, id] : values.filter((value) => value !== id));
+          }} /> {item.name || 'Untitled item'}{current ? <small className="mu"> · Move from {current}</small> : null}</label>;
+        })}
+      </div> : <p className="mu">{available.length ? 'No matching budget items.' : 'No other budget items available.'}</p>}
+      <div className="modal-act">
+        <button type="button" className="fclear" onClick={onClose}>Cancel</button>
+        <button type="button" className="btn" onClick={save} disabled={!selected.length}>Link selected items</button>
+      </div>
+    </Popup>
+  );
+}
+
 export function PlacePage({ k, r, dist, onClose, onEdit, onOpenSect }: { k: string; r: any; dist: ReturnType<typeof usePlaceDistances>; onClose: () => void; onEdit: () => void; onOpenSect: (s: any) => void }) {
-  const { list } = useStore();
+  const { list, readOnly } = useStore();
+  const [linking, setLinking] = useState(false);
+  const scoped = useScopedList();
+  const legacyItems = new Set(([] as string[]).concat(r.items || []).map((key) => String(key).split('@')[0]));
+  const here = (item: any) => item.plc ? String(item.plc) === String(r.id) : !item.room && legacyItems.has(`bud:${item.id}`);
+  const budgetItems = k === 'plc' ? scoped('bud').filter(here) : [];
   const shown = (f: Field): ReactNode => {
     const v = r[f.n];
     if (v === undefined || v === null || v === '' || (Array.isArray(v) && !v.length) || f.t === 'file') return null;
@@ -2146,7 +2204,7 @@ export function PlacePage({ k, r, dist, onClose, onEdit, onOpenSect }: { k: stri
     return String(v);
   };
   const d = dist.on ? dist.get(r) : undefined;
-  const fields = C[k].f.filter((f) => f.n !== 'notes' && f !== C[k].f[0]);
+  const fields = C[k].f.filter((f) => f.n !== 'notes' && f.n !== 'items' && f !== C[k].f[0]);
   // 📏 how far and 🧭 which way it is from you, right under its name
   const dir = d?.to && dist.here ? compass(dist.here, d.to) : '';
   const far: [string, string, ReactNode][] = [
@@ -2166,6 +2224,12 @@ export function PlacePage({ k, r, dist, onClose, onEdit, onOpenSect }: { k: stri
         {facts.length ? <dl className="kv">{facts.map(([f, v]) => <div key={f.n}><dt>{f.ic} {f.l}</dt><dd>{v}</dd></div>)}</dl> : <p className="mu">No details yet: ✏️ Edit to add some.</p>}
         <PicStrip pics={r.pics} alt={name} />
         {r.notes ? <section><h3>🗒️ Notes</h3><RichText text={String(r.notes)} /></section> : null}
+        {k === 'plc' ? <section>
+          <h3>💰 Budget items</h3>
+          {budgetItems.length ? <ul>{budgetItems.map((item) => <li key={item.id}>{item.name}</li>)}</ul> : null}
+          {readOnly ? null : <button type="button" className="fclear" onClick={() => setLinking(true)}>🔗 Link existing budget items</button>}
+          {linking ? <LinkExistingBudgetItems place={String(r.id)} here={here} onClose={() => setLinking(false)} /> : null}
+        </section> : null}
         <Comments k={k} id={r.id} name={name} />
       </div>
     </FullView>
@@ -4524,7 +4588,8 @@ function YearInPixels({ rows, label }: { rows: { r: any; s: number }[]; label: (
  * Each is the usual list, just this room's; one added here starts in this room.
  */
 export function RoomPage({ id, onClose, onEdit }: { id: any; onClose: () => void; onEdit?: () => void }) {
-  const { list } = useStore();
+  const { list, readOnly } = useStore();
+  const [linking, setLinking] = useState(false);
   const [shut, setShut] = useState<Set<string>>(new Set());
   const r = list('room').find((x: any) => String(x.id) === String(id));
   if (!r) return null;
@@ -4558,10 +4623,12 @@ export function RoomPage({ id, onClose, onEdit }: { id: any; onClose: () => void
         {shown.map(([k, label, noun, ok]) => (
           <section key={k} className="catpage-sec">
             <h3><button type="button" className="catpage-fold" aria-expanded={!shut.has(k)} onClick={() => flip(k)}>{shut.has(k) ? '▸' : '▾'} {label} <span className="mu">({n(k, ok)})</span></button></h3>
+            {shut.has(k) || k !== 'bud' || readOnly ? null : <button type="button" className="fclear" onClick={() => setLinking(true)}>🔗 Link existing budget items</button>}
             {shut.has(k) ? null : <Crud k={k} filter={ok} editable freeze defaults={{ plc: `room:${r.id}` }} empty={`No ${noun} in ${r.name || 'this room'} yet: ＋ add one here and it’s linked to this room.`} />}
           </section>
         ))}
       </div>
+      {linking ? <LinkExistingBudgetItems place={`room:${r.id}`} here={here} onClose={() => setLinking(false)} /> : null}
     </FullView>
   );
 }
