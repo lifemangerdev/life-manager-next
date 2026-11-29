@@ -8,15 +8,14 @@ const data: Record<string, any[]> = { exp: [{ id: 1, desc: 'Milk', amt: 60, date
 const store: any = { S: { prof: {}, me: {} }, list: (k: string) => data[k] || [], add() {}, del() {}, patch() {}, setKey() {}, replaceAll() {}, vault: 'off' };
 vi.mock('@/lib/store', async (o) => ({ ...(await o<any>()), useStore: () => store }));
 
-it('💸 the expenses table shows Time as its last column', async () => {
+it('💸 the expenses table ends with Time, Business area and Product category', async () => {
   (window as any).matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} });
   localStorage.setItem('lifemgr-view-exp', 'table');
   const { Expenses } = await import('@/components/pages/finance');
   const el = document.createElement('div'); document.body.append(el);
   await act(async () => { createRoot(el).render(h(Expenses)); });
   const heads = [...el.querySelector('table')!.querySelectorAll('thead th')].map((t) => (t.textContent || '').trim()).filter(Boolean);
-  const timeAt = heads.findIndex((t) => /^⏰?\s*Time\b/.test(t) || t === 'Time');
-  expect(timeAt).toBeGreaterThan(-1);
+  expect(heads).not.toEqual(expect.arrayContaining([expect.stringMatching(/For which equipment/)]));
   const fieldHeads = heads.filter((t) => !/^(Added|Edited)/.test(t));
-  expect(fieldHeads[fieldHeads.length - 1]).toMatch(/Time/);
+  expect(fieldHeads.slice(-3)).toEqual([expect.stringMatching(/Time/), expect.stringMatching(/Business area/i), expect.stringMatching(/Product category/)]);
 });

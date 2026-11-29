@@ -6,6 +6,7 @@ import { isSealed } from './vault';
 import { catIcon, catOptions, FIN_CATS_KEY, PROD_CATS_KEY, prodCatNames, prodIcon, SUB_SEP, uniqByName } from './categories';
 import { COUNTRIES, INDIAN_CITIES, INDIAN_STATES } from './countries';
 import { GST_RATES } from './expenseGst';
+import { OTHER_EXPENSE_BANK } from './bankflow';
 import { activities, actLists } from './activityList';
 
 export type Field = {
@@ -736,8 +737,14 @@ export const C: Record<string, Collection> = {
         return explicit || byName ? 'Linked with budget' : 'Not linked with budget';
       } }),
       f('pay', 'Payment method', '💳', 'select', { o: PAY_METHODS }),
-      // needed, so its balance keeps up: not for cash, or when someone else paid
-      f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: 'Other', filter: true, hideWhen: ['pay', ['Cash']], needWhen: (fd) => fd.get('pay') !== 'Cash' && fd.get('payer') !== 'Someone else paid' }),
+      // Non-cash expenses you paid need an account or a contact who owns the account.
+      f('bank', 'Bank account', '🏦', 'ref', { ref: 'bank', rimg: 'logo', rl: (r) => `${r.bank} ${r.acc ? '••' + String(r.acc).slice(-4) : ''}`.trim(), none: 'Select…', refExtra: [[OTHER_EXPENSE_BANK, 'Other']], filter: true, hideWhen: ['pay', ['Cash']], needWhen: (fd) => fd.get('pay') !== 'Cash' && fd.get('payer') !== 'Someone else paid' }),
+      f('bankContact', 'Whose bank account?', '👤', 'ref', {
+        ref: 'con', rl: (r) => [r.name, contactPhoneLabel(r)].filter(Boolean).join(' '), rimg: 'photo',
+        search: true, none: 'Select a contact…', noCol: true,
+        showWhen: ['bank', [OTHER_EXPENSE_BANK]], hideWhen: ['pay', ['Cash']],
+        needWhen: (fd) => fd.get('pay') !== 'Cash' && fd.get('bank') === OTHER_EXPENSE_BANK,
+      }),
       f('acct', 'Accounting head', '📒', 'select', { o: EXP_HEADS, none: ACCT_PH, opt: true, filter: true, workOnly: true }),
       f('with', 'Split with', '🧑‍🤝‍🧑', 'chips', { opt: true, from: [['con', 'name']], rl: (r: any) => [r.name, contactPhoneLabel(r)].filter(Boolean).join(' '), ph: 'Search contacts or type a name', showWhen: ['share', ['Group']] }),
       f('split', 'How to split', '➗', 'select', { o: ['Equally', 'My share is a set amount', 'I pay all'], showWhen: ['share', ['Group']], noCol: true }),
@@ -763,7 +770,7 @@ export const C: Record<string, Collection> = {
     // the add / edit form in three boxes: what it was, what it cost and who was paid, and the rest
     sections: [
       ['📝 Main', ['share', 'biz', 'wcat', 'desc', 'date', 'time', 'cat', 'pcatg', 'rm', 'rmType', 'rmFor', 'nw', 'tags']],
-      ['💵 Qty & amount', ['qty', 'unit', 'amt', 'gstInclusive', 'gstRate', '__gstPreview', 'with', 'split', 'mine', 'payer', 'pay', 'bank', 'acct', 'debt', 'merch', 'brand', 'direct']],
+      ['💵 Qty & amount', ['qty', 'unit', 'amt', 'gstInclusive', 'gstRate', '__gstPreview', 'with', 'split', 'mine', 'payer', 'pay', 'bank', 'bankContact', 'acct', 'debt', 'merch', 'brand', 'direct']],
       ['🗂️ Other', ['plc', 'room', 'notes', 'att']],
     ],
   },

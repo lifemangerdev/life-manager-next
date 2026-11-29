@@ -54,3 +54,56 @@ it('the bank account comes straight after the payment method; tags stay visible 
   const tags = C.exp.f.find((f) => f.n === 'tags')!;
   expect(tags.opt && !tags.showWhen && !tags.hideWhen && (ASK_FIRST.exp || []).includes('tags')).toBe(true);
 });
+
+it('links the account holder when an expense uses Other and clears the link when edited to Cash', async () => {
+  const { Crud } = await import('@/components/Crud');
+  const { OTHER_EXPENSE_BANK } = await import('@/lib/bankflow');
+  const contact = { id: 'holder', name: 'Ravi' };
+  const patch = vi.fn();
+  const originalList = store.list;
+  const originalPatch = store.patch;
+  store.list = (key: string) => key === 'con' ? [contact] : [];
+  store.patch = patch;
+  add.mockClear();
+  const el = document.createElement('div');
+  document.body.append(el);
+  const root = createRoot(el);
+  let api: any;
+  try {
+    await act(async () => { root.render(h(Crud as any, { k: 'exp', empty: '', editable: true, controller: (a: any) => (api = a) })); });
+    await act(async () => { api.add({ desc: 'Tea', pay: 'UPI', cat: 'Food', amt: '20', nw: 'Want' }); });
+    const holder = () => el.querySelector<HTMLElement>('[data-f="bankContact"]')!;
+    const change = async (name: string, value: string) => {
+      const select = el.querySelector<HTMLSelectElement>(`select[name="${name}"]`)!;
+      await act(async () => {
+        select.value = value;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+    };
+    const submit = () => act(async () => {
+      holder().closest('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(holder().hidden).toBe(true);
+    await change('bank', OTHER_EXPENSE_BANK);
+    expect(holder().hidden).toBe(false);
+    await submit();
+    expect(el.textContent).toContain('Whose bank account? is needed.');
+    await act(async () => { holder().querySelector<HTMLInputElement>('[role="combobox"]')!.focus(); });
+    const option = Array.from(holder().querySelectorAll('[role="option"]')).find((node) => node.textContent === contact.name)!;
+    await act(async () => { option.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true })); });
+    await submit();
+    expect(add).toHaveBeenCalledWith('exp', expect.objectContaining({ bank: OTHER_EXPENSE_BANK, bankContact: contact.id }));
+    const saved = add.mock.calls[0][1];
+    await act(async () => { api.edit(saved); });
+    expect(holder().querySelector<HTMLInputElement>('[role="combobox"]')!.value).toBe(contact.name);
+    await change('pay', 'Cash');
+    expect(holder().hidden).toBe(true);
+    await submit();
+    expect(patch).toHaveBeenCalledWith('exp', saved.id, expect.objectContaining({ bank: '', bankContact: '' }));
+  } finally {
+    await act(async () => { root.unmount(); });
+    el.remove();
+    store.list = originalList;
+    store.patch = originalPatch;
+  }
+});

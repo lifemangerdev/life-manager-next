@@ -2,7 +2,7 @@
 import { createElement as h, act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
-import { bankDeltas } from '@/lib/bankflow';
+import { bankDeltas, OTHER_EXPENSE_BANK } from '@/lib/bankflow';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -11,6 +11,7 @@ it('money in adds, an expense takes; edits move the difference; cash and othersâ
   expect([...bankDeltas('exp', null, { bank: 1, amt: 200 })]).toEqual([['1', -200]]);
   expect([...bankDeltas('exp', { bank: 1, amt: 200 }, { bank: 1, amt: 250 })]).toEqual([['1', -50]]);
   expect([...bankDeltas('exp', { bank: 1, amt: 200 }, { bank: 2, amt: 200 })]).toEqual([['1', 200], ['2', -200]]);
+  expect([...bankDeltas('exp', { bank: 1, amt: 200 }, { bank: OTHER_EXPENSE_BANK, bankContact: 'holder', amt: 200 })]).toEqual([['1', 200]]);
   expect([...bankDeltas('exp', { bank: 1, amt: 200 }, null)]).toEqual([['1', 200]]);
   expect([...bankDeltas('exp', null, { bank: 1, amt: 200, pay: 'Cash' })]).toEqual([]);
   expect([...bankDeltas('exp', null, { bank: 1, amt: 200, share: 'Group', payer: 'Someone else paid' })]).toEqual([]);
